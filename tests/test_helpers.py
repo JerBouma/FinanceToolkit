@@ -439,6 +439,37 @@ def test_availability_dates_without_statistics_are_empty():
     assert availability.loc["AAPL"].isna().all()
 
 
+def test_availability_dates_with_a_deadline_fill_the_periods_without_a_filing():
+    periods = pd.PeriodIndex(["2022", "2023"], freq="Y")
+    period_end_dates = pd.DataFrame(
+        [pd.to_datetime(["2022-09-30", "2023-09-30"])] * 2,
+        index=["SEC", "NONSEC"],
+        columns=periods,
+    )
+    statistics = pd.DataFrame(
+        [["2022-10-28", "2023-11-03"], ["2022-09-30", "2023-09-30"]],
+        index=pd.MultiIndex.from_tuples(
+            [("SEC", "Filing Date"), ("NONSEC", "Filing Date")]
+        ),
+        columns=periods.astype(str),
+    )
+
+    availability = helpers.determine_availability_dates(
+        period_end_dates, statistics, deadline_months=4
+    )
+
+    # A real filing keeps its day; a period end given as the filing date counts from the deadline.
+    assert availability.loc["SEC"].tolist() == list(
+        pd.to_datetime(["2022-10-29", "2023-11-04"])
+    )
+    assert availability.loc["NONSEC"].tolist() == list(
+        pd.to_datetime(["2023-01-30", "2024-01-30"])
+    )
+    assert helpers.determine_availability_dates(
+        period_end_dates, None, deadline_months=3
+    ).loc["SEC"].tolist() == list(pd.to_datetime(["2022-12-30", "2023-12-30"]))
+
+
 def test_importing_the_package_keeps_runtime_warnings_visible():
     import subprocess  # noqa: PLC0415
     import sys  # noqa: PLC0415

@@ -423,10 +423,18 @@ MINIMUM_FILING_DAYS = 7
 # day's prices.
 MARKET_CLOSE_HOUR = 16
 
+# The latest common deadlines for filing a period's figures: four months after a fiscal year (the
+# annual report of the EU Transparency Directive and a foreign private issuer's 20-F; a US 10-K is due
+# within 90 days) and three months after a half year or quarter (the EU half-yearly report; a US 10-Q
+# is due within 45 days). A backtest applies the figures of a period without a filing date from then.
+ANNUAL_FILING_DEADLINE_MONTHS = 4
+QUARTERLY_FILING_DEADLINE_MONTHS = 3
+
 
 def determine_availability_dates(
     period_end_dates: pd.DataFrame,
     statistics_statement: pd.DataFrame | None,
+    deadline_months: int | None = None,
 ) -> pd.DataFrame:
     """
     Determines the first day the figures of every statement period were public per ticker.
@@ -442,7 +450,9 @@ def determine_availability_dates(
     A filing date within a week of the period end is not a real filing date
     (FinancialModelingPrep reports about the period end for companies that do not file with
     the SEC), so such a period has no availability date, as has a period without either date
-    (Yahoo Finance and supplied statements report none).
+    (Yahoo Finance and supplied statements report none). With deadline_months, such a period
+    is available from its period end plus that many months instead, the latest day it can have
+    been filed by.
 
     Args:
         period_end_dates (pd.DataFrame): The last day of the fiscal period behind every
@@ -451,22 +461,32 @@ def determine_availability_dates(
         statistics_statement (pd.DataFrame | None): The statistics statement with a
             (ticker, item) index and the periods as columns, holding the Accepted Date and
             Filing Date rows when the source reports them.
+        deadline_months (int | None, optional): The months after the period end from which a
+            period without a filing date is available. Defaults to None, which leaves such a
+            period without an availability date (NaT).
 
     Returns:
-        pd.DataFrame: The availability dates (Timestamps, NaT without a filing date) with the
-        tickers as index and the periods as columns.
+        pd.DataFrame: The availability dates (Timestamps, NaT without a filing date unless
+        deadline_months is given) with the tickers as index and the periods as columns.
     """
     period_ends = period_end_dates.apply(pd.to_datetime).astype("datetime64[ns]")
     availability = pd.DataFrame(
         pd.NaT, index=period_ends.index, columns=period_ends.columns
     ).astype("datetime64[ns]")
+    deadline = (
+        availability
+        if deadline_months is None
+        else period_ends.apply(
+            lambda column: column + pd.DateOffset(months=deadline_months)
+        )
+    )
 
     if (
         statistics_statement is None
         or statistics_statement.empty
         or not isinstance(statistics_statement.index, pd.MultiIndex)
     ):
-        return availability
+        return deadline
 
     items = statistics_statement.index.get_level_values(1)
 
@@ -496,7 +516,7 @@ def determine_availability_dates(
     accepted_day = accepted_day.where(accepted_day > earliest_filing)
     filed_day = filed_day.where(filed_day > earliest_filing + pd.Timedelta(days=1))
 
-    return accepted_day.fillna(filed_day)
+    return accepted_day.fillna(filed_day).fillna(deadline)
 
 
 def enrich_historical_data(

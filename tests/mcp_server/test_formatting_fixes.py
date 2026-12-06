@@ -161,3 +161,74 @@ def test_a_week_to_sunday_belongs_to_the_month_of_its_last_weekday():
         pd.Period("2026-01", "M"): 3.0,
         pd.Period("2026-02", "M"): 4.0,
     }
+
+
+def test_a_cut_table_of_several_tickers_keeps_the_latest_rows_of_each():
+    import json  # noqa: PLC0415
+
+    from financetoolkit.mcp_server.registry.formatting_model import (  # noqa: PLC0415
+        format_result,
+    )
+
+    dates = pd.bdate_range("2021-01-01", "2025-12-31")
+    ratings = pd.concat(
+        {
+            ticker: pd.DataFrame(
+                {"rating": "A", "score": range(len(dates))}, index=dates
+            )
+            for ticker in ("AAPL", "ASML.AS", "ULVR.L")
+        },
+        names=["ticker", "date"],
+    )
+
+    answer = json.loads(format_result(ratings, max_characters=20000))
+    rows = pd.DataFrame(answer["rows"], columns=answer["columns"])
+
+    # Every ticker is in the answer with its rows up to the end of the range, not the
+    # oldest rows of the first ticker.
+    assert sorted(rows["ticker"].unique()) == ["AAPL", "ASML.AS", "ULVR.L"]
+    assert (rows.groupby("ticker")["date"].max() == "2025-12-31").all()
+    sizes = rows.groupby("ticker").size()
+    assert (sizes == sizes.iloc[0]).all()
+    assert f"rows of each ticker ({len(rows):,} of {len(ratings):,} rows)" in (
+        answer["_notes"][0]
+    )
+
+
+def test_the_last_periods_are_kept_when_no_period_has_most_rows():
+    import numpy as np  # noqa: PLC0415
+
+    from financetoolkit.mcp_server.registry.formatting_model import (  # noqa: PLC0415
+        select_rows,
+    )
+
+    # Banks have no inventory turnover: the rows without any value don't make every
+    # year one that most rows have not reported yet.
+    turnover = pd.DataFrame(
+        [[np.nan] * 7, [np.nan] * 7, [40.1, 41.0, 42.0, 43.0, 38.0, 30.9, 34.0]],
+        index=["JPM", "BAC", "AAPL"],
+        columns=pd.period_range("2019", periods=7, freq="Y"),
+    )
+    assert select_rows(turnover, -3).columns.astype(str).tolist() == [
+        "2023",
+        "2024",
+        "2025",
+    ]
+
+    # A year most companies with values have not reported yet is still left out.
+    turnover.loc["KO"] = [5.0, 5.1, 5.2, 5.3, 5.4, 5.5, np.nan]
+    turnover.loc["PEP"] = [8.0, 8.1, 8.2, 8.3, 8.4, 8.5, np.nan]
+    assert select_rows(turnover, -1).columns.astype(str).tolist() == ["2024"]
+
+    # Quarters only one of three tickers has.
+    quarterly = pd.DataFrame(
+        [[np.nan] * 8, [np.nan] * 8, list(range(8))],
+        index=["NESN.SW", "ULVR.L", "ASML.AS"],
+        columns=pd.period_range("2024Q1", periods=8, freq="Q"),
+    )
+    assert select_rows(quarterly, -4).columns.astype(str).tolist() == [
+        "2025Q1",
+        "2025Q2",
+        "2025Q3",
+        "2025Q4",
+    ]

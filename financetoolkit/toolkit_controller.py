@@ -61,6 +61,8 @@ from financetoolkit.fmp_model import (
 )
 from financetoolkit.fundamentals_model import collect_financial_statements
 from financetoolkit.helpers import (
+    ANNUAL_FILING_DEADLINE_MONTHS,
+    QUARTERLY_FILING_DEADLINE_MONTHS,
     LazyDict,
     add_basket_total,
     determine_availability_dates,
@@ -435,6 +437,11 @@ class Toolkit:
             first published (FRED's real-time archive, ALFRED), indexed by the day each was published;
             every other indicator and country is left out with a warning, as their publishers keep only
             their revised figures. This needs a FRED API key.
+
+            The factor backtests (get_factor_analysis of the ratios and the models, and
+            get_factor_portfolios) apply each period's figures from its filing day whether or not
+            point_in_time is set, and a period without one from the latest common deadline for filing
+            it: four months after the end of a fiscal year, three months after a quarter.
 
             ```python
             from financetoolkit import Toolkit
@@ -908,6 +915,10 @@ class Toolkit:
             period_end_dates=lambda: self._get_daily_start_dates(
                 self._get_module_statement("balance_sheet_statement", "Ratios")
             ),
+            filing_dates=lambda: self._get_availability_dates(
+                self._get_module_statement("balance_sheet_statement", "Ratios"),
+                filing_deadline=True,
+            ),
             currency_function=self._get_listing_currencies,
             gross_domestic_product_function=lambda: economics_model.get_gross_domestic_product(
                 self._allow_stale_oecd_cache, self._cache, self._api_key
@@ -1018,6 +1029,10 @@ class Toolkit:
             country_risk_premiums=self._get_country_risk_premiums,
             period_end_dates=lambda: self._get_daily_start_dates(
                 self._get_module_statement("balance_sheet_statement", "Models")
+            ),
+            filing_dates=lambda: self._get_availability_dates(
+                self._get_module_statement("balance_sheet_statement", "Models"),
+                filing_deadline=True,
             ),
             sp500_function=lambda start, end: market_model.get_sp500_data(
                 start, end, self._other_toolkit, self._api_key, self._fmp_plan
@@ -9046,7 +9061,7 @@ class Toolkit:
         )
 
     def _get_availability_dates(
-        self, statement: pd.DataFrame | None = None
+        self, statement: pd.DataFrame | None = None, filing_deadline: bool = False
     ) -> pd.DataFrame:
         """
         Returns the first day the figures of every statement column were public per ticker:
@@ -9054,9 +9069,17 @@ class Toolkit:
         helpers.determine_availability_dates and "Point in time" on the Toolkit). The Total of a
         basket is public once every ticker in it has filed, the latest of their days.
 
+        The factor backtests take these days whether or not point_in_time is set, with
+        filing_deadline: a period without a filing date (Yahoo Finance data, supplied statements
+        and companies that do not file with the SEC) then counts from its period end plus the
+        latest common deadline for filing it, four months after a fiscal year and three after a
+        quarter, so that none of their returns uses figures that were not public yet.
+
         Args:
             statement (pd.DataFrame | None, optional): The statement whose periods and tickers
                 to use. Defaults to None, which uses the balance sheet statement.
+            filing_deadline (bool, optional): Whether a period without a filing date counts from
+                its filing deadline. Defaults to False, which leaves it NaT.
 
         Returns:
             pd.DataFrame: The availability dates with the tickers as index and the periods as
@@ -9070,6 +9093,15 @@ class Toolkit:
         availability = determine_availability_dates(
             period_end_dates=period_end_dates,
             statistics_statement=self._statistics_statement,
+            deadline_months=(
+                (
+                    QUARTERLY_FILING_DEADLINE_MONTHS
+                    if self._quarterly
+                    else ANNUAL_FILING_DEADLINE_MONTHS
+                )
+                if filing_deadline
+                else None
+            ),
         )
 
         if "Total" in availability.index and len(availability.index) > 1:

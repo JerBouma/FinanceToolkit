@@ -4486,7 +4486,7 @@ class ToolRegistry:
                             notes.append(
                                 f"{', '.join(map(str, skipped))} "
                                 f"{'is' if len(skipped) == 1 else 'are'} left out: most rows "
-                                "have no value for it yet. Use start_date/end_date to see it."
+                                "with values have none for it yet. limit=0 shows every period."
                             )
                         # A column per country or ticker over dated rows: the last rows are those of the series published latest, so a series that lags behind (a month not published yet) is empty in them, while it has a value just before.  # noqa: E501
                         if (

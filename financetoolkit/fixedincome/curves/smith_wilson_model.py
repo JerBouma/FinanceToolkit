@@ -75,17 +75,16 @@ def get_smith_wilson_curve(
     - W(t, u) = exp(-omega * (t + u)) * (alpha * min(t, u) - 0.5 * exp(-alpha * max(t, u)) *
       (exp(alpha * min(t, u)) - exp(-alpha * min(t, u))))
     - zeta = C' * (C * W * C')^(-1) * (m - C * mu)
-    - where W_{j,k} = W(u_j, u_k)
-    - where mu_j = exp(-omega * u_j)
     - f(t) = -P_d(t) / P(t)
 
-    where f(t) is the instantaneous forward rate, P_d(t) the derivative of P(t) in t, zeta the
-    vector of the N coefficients zeta_j, C' the transpose of C, omega = ln(1 + UFR) is the ultimate forward intensity,
-    u_j the cash flow times, C the cash flows of every instrument (rows) at those times (columns) and m the
-    instruments' prices. A zero-coupon bond paying 1 at u is a row with a 1 at u and price P(u); a par swap or par
-    bond with coupon c paid f times a year is a row of c / f at every coupon time and 1 + c / f at maturity, with
-    price 1. Smith-Wilson keeps the curve exactly on the inputs; between and beyond them it is the smoothest curve (in
-    the sense of Smith and Wilson) that does, and the forward rate tends to the UFR as t grows.
+    where f(t) is the instantaneous forward rate, P_d(t) the derivative of P(t) in t, zeta the vector of the N
+    coefficients zeta_j, W the matrix of W(u_j, u_k), mu the vector of the discount factors exp(-omega * u_j) at the
+    ultimate forward rate, C' the transpose of C, omega = ln(1 + UFR) is the ultimate forward intensity, u_j the cash flow
+    times, C the cash flows of every instrument (rows) at those times (columns) and m the instruments' prices. A
+    zero-coupon bond paying 1 at u is a row with a 1 at u and price P(u); a par swap or par bond with coupon c paid f
+    times a year is a row of c / f at every coupon time and 1 + c / f at maturity, with price 1. Smith-Wilson keeps the
+    curve exactly on the inputs; between and beyond them it is the smoothest curve (in the sense of Smith and Wilson) that
+    does, and the forward rate tends to the UFR as t grows.
 
     The zero rates are annually compounded, as EIOPA publishes them, r(t) = P(t)^(-1/t) - 1,
     and the instantaneous forward rate is continuously compounded, so it converges to

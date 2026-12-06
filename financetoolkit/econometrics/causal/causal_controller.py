@@ -59,7 +59,7 @@ class CausalEconometrics:
         - hat(X) = Z * (Z' * Z)^(-1) * Z' * X
         - hat(beta) = (hat(X)' * X)^(-1) * hat(X)' * y
         - cov(hat(beta)) = hat(sigma)^2 * (hat(X)' * hat(X))^(-1)
-        - where hat(sigma)^2 = sum(t=1..n, (y_t - x_t' * hat(beta))^2) / (n - k)
+        - hat(sigma)^2 = sum(t=1..n, (y_t - x_t' * hat(beta))^2) / (n - k)
 
         Where Z holds a constant (when one is added), the exogenous variables and the instruments, and X the constant,
         the exogenous variables and the endogenous variables. The first stage fits each endogenous variable on Z,
@@ -959,7 +959,7 @@ class CausalEconometrics:
         - CAR = sum(t=-`pre_event_days`..`post_event_days`, AR_t)
         - L = `pre_event_days` + `post_event_days` + 1
         - t = CAR / sqrt(L * hat(sigma)^2)
-        - where hat(sigma)^2 = sum(hat(epsilon_t)^2) / (N - 2)
+        - hat(sigma)^2 = sum(hat(epsilon_t)^2) / (N - 2)
 
         Where R_t is the stock's return, R_{m,t} the market return, alpha and beta the market model's coefficients,
         AR_t the abnormal return on day t of the event window, L the number of days in the event window, hat(sigma)^2

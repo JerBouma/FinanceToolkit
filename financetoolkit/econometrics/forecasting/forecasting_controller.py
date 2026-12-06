@@ -242,7 +242,7 @@ class ForecastingEconometrics:
         - sigma_t^2 = lambda * sigma(t-1)^2 + (1 - lambda) * r(t-1)^2
         - r_t^2 = a + b * hat(sigma_t)^2 + e_t
         - W = D' * cov(hat(beta))^(-1) * D
-        - where D = hat(beta) - beta_0
+        - D = hat(beta) - beta_0
         - F = W / 2
 
         Where r_t is the return and sigma_t^2 the EWMA forecast with the decay lambda, so the forecast for t uses
@@ -1568,16 +1568,18 @@ class ForecastingEconometrics:
 
         - Q = T^2 * sum(j=1..h, Tr(C_j' * C_0^(-1) * C_j * C_0^(-1)) / (T - j))
         - w_t = P^(-1) * (u_t - bar(u))
+        - b_1 = sum(t=1..T, w_t^3) / T
+        - b_2 = sum(t=1..T, w_t^4) / T - 3
         - JB = T * b_1' * b_1 / 6 + T * b_2' * b_2 / 24
         - R_m^2 = 1 - 2 * Tr(hat(Omega) * hat(Omega_0)^(-1)) / (k * (k + 1))
         - LM = T_a * k * (k + 1) * R_m^2 / 2
 
-        Where k is the number of tickers, T the observations of the fit, p its lags, uₜ its residuals and Cⱼ = Σₜ
-        uₜuₜ₋ⱼ' / T their autocovariances. Q is the portmanteau (Hosking) statistic, chi-squared with k^2 * (h - p)
-        degrees of freedom up to the lag h, and Tr the trace. The normality (Lütkepohl) test uses P with P * P' the
-        residual covariance and b_1 and b_2 the skewness and excess kurtosis of every component of w; JB is
-        chi-squared with 2k degrees of freedom. The ARCH (multivariate LM) test regresses vech(u_t * u_t') on a
-        constant and its q = 5 lags, with hat(Omega) and hat(Omega_0) the residual covariances of that regression and
+        Where k is the number of tickers, T the observations of the fit, p its lags, uₜ its residuals and Cⱼ = Σₜ uₜuₜ₋ⱼ'
+        / T their autocovariances. Q is the portmanteau (Hosking) statistic, chi-squared with k^2 * (h - p) degrees of
+        freedom up to the lag h, and Tr the trace. The normality (Lütkepohl) test uses P with P * P' the residual
+        covariance and b_1 and b_2 the skewness and excess kurtosis of every component of w_t, the powers taken element by
+        element; JB is chi-squared with 2k degrees of freedom. The ARCH (multivariate LM) test regresses vech(u_t * u_t')
+        on a constant and its q = 5 lags, with hat(Omega) and hat(Omega_0) the residual covariances of that regression and
         of the constant only; LM is over its T_a observations and chi-squared with q * k^2 * (k + 1)^2 / 4 degrees of
         freedom.
 
@@ -2751,15 +2753,14 @@ class ForecastingEconometrics:
         - z_t = Phi_inv(PIT_t)
         - z_t - mu = rho * (z(t-1) - mu) + epsilon_t
         - Berkowitz Statistic = -2 * (ln(L(0, 1, 0)) - ln(L(hat(mu), hat(sigma), hat(rho))))
-        - q = Phi_inv(alpha)
         - Berkowitz Statistic_alpha = -2 * (ln(L(0, 1)) - ln(L(hat(mu), hat(sigma))))
 
-        Where F is the distribution function of the standardized innovations with their fitted Shape and Skew, Mu the
-        mean and Volatility_t the volatility forecast, Phi_inv the standard normal quantile function, epsilon_t normal
-        with mean 0 and variance sigma^2, L the exact Gaussian AR(1) likelihood and alpha the tail probability. The
-        PITs come from a GARCH(1, 1) with normal innovations fitted on the 504 returns before t, refitted every 21
-        returns. The Berkowitz Statistic is compared with a chi-squared distribution with 3 degrees of freedom. With
-        alpha, every z_t above q is censored at q, the AR(1) term is left out and the statistic is compared with a
+        Where F is the distribution function of the standardized innovations with their fitted Shape and Skew, Mu the mean
+        and Volatility_t the volatility forecast, Phi_inv the standard normal quantile function, epsilon_t normal with
+        mean 0 and variance sigma^2, L the exact Gaussian AR(1) likelihood and alpha the tail probability. The PITs come
+        from a GARCH(1, 1) with normal innovations fitted on the 504 returns before t, refitted every 21 returns. The
+        Berkowitz Statistic is compared with a chi-squared distribution with 3 degrees of freedom. With alpha, every z_t
+        above q = Phi_inv(alpha) is censored at q, the AR(1) term is left out and the statistic is compared with a
         chi-squared distribution with 2 degrees of freedom.
 
         A low p-value rejects the forecasts: a mean away from 0 means they are biased, a standard deviation above 1

@@ -672,7 +672,7 @@ def get_factor_attribution(
     - Contribution_{f,t} = x_{f,t} * F_{f,t}
     - Common Return_t = sum(f=1..K, Contribution_{f,t})
     - Specific Return_t = R_t - Common Return_t
-    - where R_t = sum(i=1..N, w_{i,t} * r_{i,t})
+    - R_t = sum(i=1..N, w_{i,t} * r_{i,t})
     - Tilt Return_t = sum(f=1..K, bar(x_f) * F_{f,t})
     - Timing Return_t = Common Return_t - Tilt Return_t
 

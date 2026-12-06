@@ -134,13 +134,16 @@ class LabelingTechnicals:
         - Upper Sum = max(0, Upper Sum(t-1) + y_t)
         - Lower Sum = min(0, Lower Sum(t-1) + y_t)
         - h_t = `threshold` * sigma_t
+        - Event_t = -1 if Lower Sum < -h_t
+        - Event_t = 1 if Upper Sum > h_t
         - z_t = (p_t - mean(p, `window`)) / std(p, `window`)
+        - Event_t = 1 if z_t >= `threshold`
+        - Event_t = -1 if z_t <= -`threshold`
 
         Where p_t is the price, y_t its log return and sigma_t the AFML daily volatility (an exponentially weighted
-        standard deviation of the returns). The CUSUM filter gives an event of -1 when the Lower Sum falls below -h_t
-        (the Lower Sum then resets to 0), or else of 1 when the Upper Sum rises above h_t (the Upper Sum resets). The
-        Z-score filter gives an event of 1 when z_t reaches the threshold and of -1 when it falls to minus the
-        threshold.
+        standard deviation of the returns). The first two Event_t lines are the CUSUM filter: a Lower Sum below -h_t comes
+        first and resets to 0, and an Upper Sum above h_t resets likewise. The last two are the Z-score filter. Every
+        other date has an Event_t of 0.
 
         Each value uses the prices up to its date only.
 

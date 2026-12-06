@@ -102,11 +102,12 @@ def get_bodnar_okhrin_parolya_expected_returns(
     The formula is as follows, with S the sample covariance matrix (ddof=1), T periods and N
     assets:
 
+    - mu_BOP = alpha * hat(mu) + beta * b
     - alpha = ((u - N / (T - N)) * w - v^2) / (u * w - v^2)
     - beta = (1 - alpha) * v / w
-    - where u = hat(mu)' * S^(-1) * hat(mu)
-    - where v = hat(mu)' * S^(-1) * b
-    - where w = b' * S^(-1) * b
+    - u = hat(mu)' * S^(-1) * hat(mu)
+    - v = hat(mu)' * S^(-1) * b
+    - w = b' * S^(-1) * b
 
     See Bodnar, T., Okhrin, O. and Parolya, N. (2019), "Optimal Shrinkage Estimator for
     High-Dimensional Mean Vector", Journal of Multivariate Analysis, 170, 63-79.
@@ -241,8 +242,8 @@ def get_gerber_covariance(
     - g_{i,j} = (n_c - n_d) / (n_c + n_d)
     - g_{i,j} = (n_c - n_d) / (T - n_n)
     - G = H / sqrt(h * h')
-    - where H = U' * U + D' * D - U' * D - D' * U
-    - where h = Diag(H)
+    - H = U' * U + D' * D - U' * D - D' * U
+    - h = Diag(H)
 
     The first line is statistic 0, the original pairwise statistic, which need not give a
     positive semidefinite matrix; the second is statistic 1; the third is statistic 2, the

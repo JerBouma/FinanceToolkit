@@ -267,7 +267,7 @@ class StationarityEconometrics:
 
         - hat(delta) = (Z_alpha' * Z_alpha)^(-1) * Z_alpha' * Y_alpha
         - S(bar(alpha)) = U' * U
-        - where U = Y_alpha - Z_alpha * hat(delta)
+        - U = Y_alpha - Z_alpha * hat(delta)
 
         The long-run variance omega^2 of the errors comes from an autoregression of the changes, fitted by OLS with k
         lagged changes:
@@ -2060,16 +2060,15 @@ class StationarityEconometrics:
 
         - Delta y_t = alpha + beta * y(t-1) + sum(i=1..k, gamma_i * Delta y(t-i)) + epsilon_t
         - ADF(r_1, r_2) = hat(beta) / SE(hat(beta))
-        - w = floor((0.01 + 1.8 / sqrt(T)) * T)
         - SADF = max(ADF(0, r_2))
         - GSADF = max(BSADF(r_2))
         - BSADF(r_2) = max(ADF(r_1, r_2))
 
-        Where yₜ is the log price over T observations, the regression runs on the observations r_1 to r_2 with k
-        lagged differences, and w is the minimum window of PSY (2015). SADF takes the maximum over r_2 >= w - 1, GSADF
-        over r_2 and BSADF over r_1 <= r_2 - w + 1. The critical values and the p-value come from random walks y_t =
-        y(t-1) + 1 / T + epsilon_t, with standard normal epsilon_t and the same T, w and k: the 90%, 95% and 99%
-        quantiles of the simulated statistic and the share of simulated statistics at least as large.
+        Where yₜ is the log price over T observations, the regression runs on the observations r_1 to r_2 with k lagged
+        differences, and w = floor((0.01 + 1.8 / sqrt(T)) * T) is the minimum window of PSY (2015). SADF takes the maximum
+        over r_2 >= w - 1, GSADF over r_2 and BSADF over r_1 <= r_2 - w + 1. The critical values and the p-value come from
+        random walks y_t = y(t-1) + 1 / T + epsilon_t, with standard normal epsilon_t and the same T, w and k: the 90%,
+        95% and 99% quantiles of the simulated statistic and the share of simulated statistics at least as large.
 
         A statistic above its critical value rejects the random walk in favour of explosive behaviour somewhere in the
         sample; which dates are explosive follows from the date-stamping of the bubble episodes.

@@ -317,7 +317,7 @@ def get_unlevered_beta(
         - Hamada Beta = (beta_L + beta_D * (1 - T) * D / E) / (1 + (1 - T) * D / E)
         - Harris Pringle Beta = (beta_L + beta_D * D / E) / (1 + D / E)
         - Miles Ezzell Beta = (beta_L + beta_D * x * D / E) / (1 + x * D / E)
-        - where x = 1 - T * k_d / (1 + k_d)
+        - x = 1 - T * k_d / (1 + k_d)
 
     Each line is the Unlevered Beta of one method. Hamada (1972) assumes a fixed amount of debt
     whose tax shields are as risky as the debt; with beta_D = 0 it is beta_L / (1 + (1 - T) *

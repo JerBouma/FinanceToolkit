@@ -117,7 +117,7 @@ def get_futures_convexity_adjustment(
     - Adjustment = sigma^2 * t_1 * t_2 / 2 if a = 0
     - Adjustment = B(t_1, t_2) / (t_2 - t_1) * (B(t_1, t_2) * (1 - exp(-2 * a * t_1)) + 2 * a * B(0, t_1)^2) *
       sigma^2 / (4 * a) if a != 0
-    - where B(t, T) = (1 - exp(-a * (T - t))) / a
+    - B(t, T) = (1 - exp(-a * (T - t))) / a
     - Forward Rate = Futures Rate - Adjustment
 
     where the first line is the Ho-Lee model (a mean reversion below 1e-10 counts as zero) and

@@ -91,7 +91,7 @@ def get_fourier_price(
 
     - Call(k) = exp(-alpha * k) / pi * Integral(0, Infinity, Re(exp(-i * v * k) * psi(v)))
     - psi(v) = exp(-r * T) * phi_lnS(v - (alpha + 1) * i) / (alpha^2 + alpha - v^2 + i * (2 * alpha + 1) * v)
-    - where phi_lnS(v) = exp(i * v * ln(F)) * phi(v)
+    - phi_lnS(v) = exp(i * v * ln(F)) * phi(v)
 
     The formula for the put of Lewis and Carr-Madan (put-call parity) is as follows:
 

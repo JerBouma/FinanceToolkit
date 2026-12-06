@@ -273,7 +273,7 @@ class CycleTechnicals:
         The formula for the Hilbert Transform Dominant Cycle Period is as follows:
 
         - Smooth = (4 * Price + 3 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 10
-        - where H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) *
+        - H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) *
           (0.075 * Period(t-1) + 0.54)
         - Detrender = H(Smooth)
         - Q_1 = H(Detrender)
@@ -423,7 +423,7 @@ class CycleTechnicals:
         The formula for the Hilbert Transform Dominant Cycle Phase is as follows:
 
         - Smooth = (4 * Price + 3 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 10
-        - where H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) *
+        - H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) *
           (0.075 * Period(t-1) + 0.54)
         - Detrender = H(Smooth)
         - Q_1 = H(Detrender)
@@ -581,7 +581,7 @@ class CycleTechnicals:
         The formula for the Hilbert Transform Phasor Components is as follows:
 
         - Smooth = (4 * Price + 3 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 10
-        - where H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) *
+        - H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) *
           (0.075 * Period(t-1) + 0.54)
         - Detrender = H(Smooth)
         - In Phase = Detrender(t-3)
@@ -749,7 +749,7 @@ class CycleTechnicals:
         It splits the smoothed price into an in-phase component I_1 and a quadrature component Q_1, a quarter cycle
         apart, with the Hilbert transform H, whose bandwidth follows the Period of the period before:
 
-        - where H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) * (0.075 * Period(t-1) + 0.54)
+        - H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) * (0.075 * Period(t-1) + 0.54)
         - Detrender = H(Smooth)
         - Q_1 = H(Detrender)
         - I_1 = Detrender(t-3)

@@ -2542,7 +2542,7 @@ class Performance:
         - r_{i,t} - RF_t = alpha_i + beta_i' * f_t + epsilon_{i,t}
         - hat(Sigma) = hat(epsilon)' * hat(epsilon) / T
         - hat(Omega) = sum(t=1..T, d_t * d_t') / T
-        - where d_t = f_t - bar(f)
+        - d_t = f_t - bar(f)
         - GRS = (T - N - L) / N * hat(alpha)' * hat(Sigma)^(-1) * hat(alpha) / (1 + bar(f)' * hat(Omega)^(-1) * bar(f))
         - hat(theta_p)^2 = bar(f)' * hat(Omega)^(-1) * bar(f)
         - hat(theta)^2 = hat(theta_p)^2 + hat(alpha)' * hat(Sigma)^(-1) * hat(alpha)
@@ -11540,10 +11540,8 @@ class Performance:
         - Delta = mu_a / sqrt(gamma_a - mu_a^2) - mu_b / sqrt(gamma_b - mu_b^2)
 
         The delta method needs the gradient G of Delta in those four moments, G = (gamma_a / c_a, -gamma_b / c_b, -mu_a /
-        (2 * c_a), mu_b / (2 * c_b)), with c_a and c_b the cubed standard deviations:
-
-        - c_a = (gamma_a - mu_a^2)^(3 / 2)
-        - c_b = (gamma_b - mu_b^2)^(3 / 2)
+        (2 * c_a), mu_b / (2 * c_b)), with c_a = (gamma_a - mu_a^2)^(3 / 2) and c_b = (gamma_b - mu_b^2)^(3 / 2) the
+        cubed standard deviations.
 
         The moment conditions of date t, y_t = (r_a(t) - mu_a, r_b(t) - mu_b, r_a(t)^2 - gamma_a, r_b(t)^2 - gamma_b),
         with r_a and r_b the excess returns, give the autocovariances Gamma_j at lag j over the n dates, and their
@@ -12985,14 +12983,13 @@ class Performance:
 
         - Excess Return = prod(i=1..252, 1 + Return_i) - prod(i=1..252, 1 + Risk Free Return_i)
         - sigma_t^2 = Observations per Year * sum(i=0..Infinity, (1 - delta) * delta^i * (Return(t-i) - EWMA Mean_t)^2)
-        - where delta / (1 - delta) = 60
         - Time Series Momentum = sign(Excess Return) * 0.4 / sigma_t
 
-        Where the products run over the last 252 days, sigma_t is the annualized exponentially weighted volatility
-        of the daily returns with a center of mass of 60
-        days, the ex ante volatility of the paper, and 0.4 the 40% target volatility the paper scales a single
-        position to. A position of 0.5 is long half the capital and -2 short twice the capital. Each period shows
-        the position at its last trading day, the one held over the next period.
+        Where the products run over the last 252 days, sigma_t is the annualized exponentially weighted volatility of
+        the daily returns, with the decay factor delta set by the center of mass delta / (1 - delta) = 60 days, the ex
+        ante volatility of the paper, and 0.4 the 40% target volatility the paper scales a single position to. A
+        position of 0.5 is long half the capital and -2 short twice the capital. Each period shows the position at its
+        last trading day, the one held over the next period.
 
         For more information, see the following paper:
 
@@ -14739,7 +14736,7 @@ class Performance:
         The formula for the return concentration is as follows:
 
         - h = (sum(j=1..N, w_j^2) - 1 / N) / (1 - 1 / N)
-        - where w_j = x_j / sum(k=1..N, x_k)
+        - w_j = x_j / sum(k=1..N, x_k)
 
         Where x_1 to x_N are N values. The Positive Concentration is h of the returns of 0 or more, the Negative
         Concentration h of the returns below 0 and the Time Concentration h of the number of returns in each
@@ -14856,9 +14853,9 @@ class Performance:
         - Binomial Sharpe Ratio = ((pi_plus - pi_minus) * p + pi_minus) / ((pi_plus - pi_minus) * sqrt(p * (1 - p))) *
           sqrt(n)
         - p_star = (-b + sqrt(b^2 - 4 * a * c)) / (2 * a)
-        - where a = (n + theta^2) * (pi_plus - pi_minus)^2
-        - where b = (2 * n * pi_minus - theta^2 * (pi_plus - pi_minus)) * (pi_plus - pi_minus)
-        - where c = n * pi_minus^2
+        - a = (n + theta^2) * (pi_plus - pi_minus)^2
+        - b = (2 * n * pi_minus - theta^2 * (pi_plus - pi_minus)) * (pi_plus - pi_minus)
+        - c = n * pi_minus^2
         - n_star = theta^2 * (pi_plus - pi_minus)^2 * p * (1 - p) / ((pi_plus - pi_minus) * p + pi_minus)^2
         - Probability of Failure = Phi((p_star - p) / sqrt(p * (1 - p) / N))
 

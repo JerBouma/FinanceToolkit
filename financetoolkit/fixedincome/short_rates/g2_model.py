@@ -232,7 +232,7 @@ def get_g2_zero_coupon_bond_option(
 
     - ZBC = P(0, S) * N(h) - K * P(0, T) * N(h - Sigma)
     - ZBP = K * P(0, T) * N(-h + Sigma) - P(0, S) * N(-h)
-    - where h = ln(P(0, S) / (K * P(0, T))) / Sigma + Sigma / 2
+    - h = ln(P(0, S) / (K * P(0, T))) / Sigma + Sigma / 2
     - Sigma^2 = sigma^2 / (2 * a^3) * (1 - exp(-a * (S - T)))^2 * (1 - exp(-2 * a * T)) +
       eta^2 / (2 * b^3) * (1 - exp(-b * (S - T)))^2 * (1 - exp(-2 * b * T)) +
       2 * rho * sigma * eta / (a * b * (a + b)) * (1 - exp(-a * (S - T))) * (1 - exp(-b * (S - T))) *

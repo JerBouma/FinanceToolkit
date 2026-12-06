@@ -526,9 +526,9 @@ class StatisticsEconometrics:
 
         - Position = `percentile` * (n - 1)
         - Linear = y_j + (Position - j) * (y_{j+1} - y_j)
-        - where j = floor(Position)
+        - j = floor(Position)
         - Nearest Rank = y_{k-1}
-        - where k = ceil(`percentile` * n)
+        - k = ceil(`percentile` * n)
 
         Where n is the number of observations of the whole sample or of the rolling window and y_0 <= ... <= y_(n - 1)
         are the sorted values, positions counted from 0. Linear interpolates between the two values around the

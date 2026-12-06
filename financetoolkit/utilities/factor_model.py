@@ -749,7 +749,7 @@ def get_factor_weights(
     The formula is as follows, with f_{i,t} the factor of each of the N tickers on date t:
 
     - w_{i,t} = (f_{i,t} - bar(f_t)) / sum(j=1..N, abs(f_{j,t} - bar(f_t)))
-    - where bar(f_t) = sum(j=1..N, f_{j,t}) / N
+    - bar(f_t) = sum(j=1..N, f_{j,t}) / N
 
     Args:
         factor (pd.DataFrame): The factor with the dates as index and the tickers as columns.

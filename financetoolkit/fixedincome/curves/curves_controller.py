@@ -700,16 +700,15 @@ class CurvesFixedIncome:
         - W(t, u) = exp(-omega * (t + u)) * (alpha * min(t, u) - 0.5 * exp(-alpha * max(t, u)) *
           (exp(alpha * min(t, u)) - exp(-alpha * min(t, u))))
         - zeta = C' * (C * W * C')^(-1) * (m - C * mu)
-        - where mu_j = exp(-omega * u_j)
         - omega = ln(1 + UFR)
 
-        Where zeta is the vector of the N coefficients zeta_j, W the matrix of W(u_j, u_k), C' the
-        transpose of C, alpha the convergence speed, u_j are the cash flow times of the instruments, C their cash
-        flows and m their prices. The instruments are the curve's quotes of the day up to the last liquid point: the
-        bills (a year or less) as zero-coupon bonds whose price follows from their yield in the country's quote
-        convention, and the longer maturities as par bonds paying their par yield in coupons twice a year (once for
-        Sweden and Norway) at a price of par. The Euro Area and German curves are zero-coupon curves, so every
-        maturity is a zero-coupon bond.
+        Where zeta is the vector of the N coefficients zeta_j, W the matrix of W(u_j, u_k), mu the vector of the discount
+        factors exp(-omega * u_j) at the ultimate forward rate, C' the transpose of C, alpha the convergence speed, u_j
+        are the cash flow times of the instruments, C their cash flows and m their prices. The instruments are the curve's
+        quotes of the day up to the last liquid point: the bills (a year or less) as zero-coupon bonds whose price follows
+        from their yield in the country's quote convention, and the longer maturities as par bonds paying their par yield
+        in coupons twice a year (once for Sweden and Norway) at a price of par. The Euro Area and German curves are
+        zero-coupon curves, so every maturity is a zero-coupon bond.
 
         The convergence speed α, EIOPA's alpha, sets how fast the forward rate converges to the UFR. EIOPA sets it
         as the smallest alpha of at least 0.05 for which the instantaneous forward rate at the convergence point lies

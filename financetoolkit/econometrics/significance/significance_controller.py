@@ -102,7 +102,7 @@ class SignificanceEconometrics:
         - Multiple Since Start = x(T) / x(0)
         - Annualised Change = (x(T) / x(0))^(1 / Years) - 1
         - Largest Drawdown = min((x(t) - Peak(t)) / abs(Peak(t)))
-        - where Peak(t) = max(x(s))
+        - Peak(t) = max(x(s))
 
         Where x(T) is the latest value of a series, x(0) its first observation and s runs over its earlier
         observations. N is the number of earlier observations s < T, and N_below, N_equal and N_above are those below,

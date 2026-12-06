@@ -306,7 +306,7 @@ def get_change_points(
     observations:
 
     - C(s) = sum((y_t - bar(y_s))^2) / hat(sigma)^2
-    - where hat(sigma) = MAD(Delta y) / (0.6745 * sqrt(2))
+    - hat(sigma) = MAD(Delta y) / (0.6745 * sqrt(2))
     - C(s) = n_s * ln(sum((y_t - bar(y))^2) / n_s)
     - C(s) = n_s * ln(sum((y_t - bar(y_s))^2) / n_s)
     - F(t) = min(F(tau) + C(tau + 1, t) + beta)

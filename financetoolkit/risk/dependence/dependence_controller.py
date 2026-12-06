@@ -1600,7 +1600,7 @@ class DependenceRisk:
         - Turbulence = d' * Sigma^(-1) * d / N
         - Magnitude Surprise = d' * D^(-1) * d / N
         - Correlation Surprise = Turbulence / Magnitude Surprise
-        - where d = y - mu
+        - d = y - mu
 
         Where y are the returns of the N tickers on the day, mu and Sigma the mean and the sample covariance matrix
         (with n - 1 in the denominator) of their returns before that day and D the diagonal of Σ (the variances,

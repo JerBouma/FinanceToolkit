@@ -1152,7 +1152,7 @@ class ValuationModels:
         Its positive root is the MPEG rate:
 
         - r_MPEG = A + sqrt(A^2 + (EPS_2 - EPS_1) / P_0)
-        - where A = DPS_1 / (2 * P_0)
+        - A = DPS_1 / (2 * P_0)
 
         Without the dividends (DPS_1 = 0) the root is the PEG rate:
 
@@ -1229,7 +1229,7 @@ class ValuationModels:
         P_0 at the end of the period:
 
         - r = A + sqrt(A^2 + EPS_1 / P_0 * (g_2 - g))
-        - where A = 0.5 * (g + DPS_1 / P_0)
+        - A = 0.5 * (g + DPS_1 / P_0)
 
         The rate rises with the short-term growth above the perpetual growth; like the Easton Model it rests on the
         estimates of two years, so a revision of either moves it.
@@ -8085,7 +8085,7 @@ class ValuationModels:
         - Investment_t = NOPAT * (1 + Growth Rate)^(t - 1) * Growth Rate / RONIC
         - Value Created_t = Investment_t * (RONIC - WACC) / (WACC * (1 + WACC)^t)
         - (Steady State Value + sum(t=1..T, Value Created_t) + Net Cash) / Shares Outstanding = Share Price
-        - where Net Cash = Cash + Short Term Investments - Total Debt - Minority Interest - Preferred Stock
+        - Net Cash = Cash + Short Term Investments - Total Debt - Minority Interest - Preferred Stock
 
         The Competitive Advantage Period is the T that solves the fourth line, interpolated within the year
         in which the value reaches the share price.

@@ -161,7 +161,7 @@ def get_vasicek_loss_density(
 
     - f(x) = 1 / (1 - R) * sqrt((1 - rho) / rho) * exp(0.5 * Phi_inv(theta)^2 - (Phi_inv(p) - sqrt(1 - rho) *
       Phi_inv(theta))^2 / (2 * rho))
-    - where theta = x / (1 - R)
+    - theta = x / (1 - R)
 
     for 0 < x < 1 - R, and f(x) = 0 elsewhere, with Phi_inv the inverse standard normal
     distribution function, p the default probability, ρ the asset correlation and R the recovery rate.
@@ -244,7 +244,7 @@ def get_vasicek_tranche_loss(
     - E(min(L, K)) = K * Phi(A) + (1 - R) * Integral(A, Infinity, Phi((Phi_inv(p) - sqrt(rho) * z) / sqrt(1 - rho)) *
       phi(z)) if K < 1 - R
     - E(min(L, K)) = (1 - R) * p if K >= 1 - R
-    - where A = (Phi_inv(p) - sqrt(1 - rho) * Phi_inv(K / (1 - R))) / sqrt(rho)
+    - A = (Phi_inv(p) - sqrt(1 - rho) * Phi_inv(K / (1 - R))) / sqrt(rho)
 
     where L = (1 - R) p(Z) is the conditional loss, which exceeds K when the factor Z falls
     below A, Integral(a, b, f) the integral of f over z from a to b, phi and Phi the standard

@@ -67,15 +67,17 @@ class DiagnosticsEconometrics:
         - epsilon_t = r_t - mean(r)
         - epsilon_t^2 = a_0 + sum(i=1..q, a_i * epsilon(t-i)^2) + u_t
         - ARCH-LM = (T - q) * R^2
+        - p_LM = 1 - ChiSquaredCDF(ARCH-LM, q)
         - Q_W = T * sum(k=1..q, ((q - k + 1) / q) * rho_k^2)
-        - where Shape = 3 * (q + 1)^2 * q / (4 * (2 * q^2 + 3 * q + 1))
-        - where Scale = 2 * (2 * q^2 + 3 * q + 1) / (3 * q * (q + 1))
+        - p_W = 1 - GammaCDF(Q_W, Shape, Scale)
+        - Shape = 3 * (q + 1)^2 * q / (4 * (2 * q^2 + 3 * q + 1))
+        - Scale = 2 * (2 * q^2 + 3 * q + 1) / (3 * q * (q + 1))
 
         Where r_t are the returns, epsilon_t the returns demeaned by their sample mean, q the number of lags, T - q
         the number of observations in the auxiliary regression and R^2 its R-squared. ARCH-LM is chi-squared with q
-        degrees of freedom. Q_W is the weighted test, with rho_k the autocorrelation of epsilon_t^2 at lag k; its
-        p-value comes from the Gamma distribution with the Shape and Scale above, which has the mean and variance of
-        Q_W.
+        degrees of freedom, which gives its p-value p_LM. Q_W is the weighted test, with rho_k the autocorrelation of
+        epsilon_t^2 at lag k; its p-value p_W comes from the Gamma distribution, whose Shape and Scale give it the mean
+        and variance of Q_W.
 
         A significant result (low p-value) indicates that the returns exhibit volatility clustering, and a
         GARCH-family model is an appropriate choice for them. A high p-value suggests fitting a GARCH model would not
@@ -194,10 +196,10 @@ class DiagnosticsEconometrics:
         - JB = (n / 6) * (S^2 + (K - 3)^2 / 4)
         - S = m_3 / m_2^(3 / 2)
         - K = m_4 / m_2^2
-        - where m_k = sum(t=1..n, (r_t - mean(r))^k) / n
 
-        Where n is the number of returns r_t, S their skewness, K their kurtosis and m_k their (biased) central
-        moments. Under the null hypothesis JB is chi-squared with 2 degrees of freedom.
+        Where n is the number of returns r_t, S their skewness, K their kurtosis and m_k their (biased) k-th central
+        moment, the mean of (r_t - mean(r))^k over the n returns. Under the null hypothesis JB is chi-squared with 2
+        degrees of freedom.
 
         A significant result (low p-value) indicates that the returns are not normally distributed. The skewness and
         the kurtosis show which of the two departures drives it.
@@ -665,7 +667,7 @@ class DiagnosticsEconometrics:
         - n_m = n - m + 1
         - C_m = 2 / (n_m * (n_m - 1)) * sum(prod(j=0..m-1, I_{s+j,t+j}))
         - K = sum(t=1..n, c_t^2 - c_t) / (n * (n - 1) * (n - 2))
-        - where c_t = sum(I_{s,t})
+        - c_t = sum(I_{s,t})
         - sigma_m^2 = 4 * (K^m + 2 * sum(j=1..m-1, K^(m - j) * C^(2 * j)) + (m - 1)^2 * C^(2 * m) - m^2 * K * C^(2 * m - 2))
         - W = sqrt(n_m) * (C_m - C_{1,m}^m) / sigma_m
         - P Value = 2 * (1 - Phi(abs(W)))
@@ -808,17 +810,19 @@ class DiagnosticsEconometrics:
         The statistic Q sums the squared autocorrelations up to lag h, each scaled by (n + 2) / (n - k):
 
         - Q = n * (n + 2) * sum(k=1..h, rho_k^2 / (n - k))
+        - p_Q = 1 - ChiSquaredCDF(Q, h)
 
-        Under the null hypothesis Q is chi-squared with h degrees of freedom. The weighted version of Fisher and
-        Gallagher (2012) gives lag k the weight (h - k + 1) / h, so the first lags count most and a test over many lags
-        is not diluted by the later ones:
+        Under the null hypothesis Q is chi-squared with h degrees of freedom, which gives its p-value p_Q. The weighted
+        version of Fisher and Gallagher (2012) gives lag k the weight (h - k + 1) / h, so the first lags count most and
+        a test over many lags is not diluted by the later ones:
 
         - Q_W = n * (n + 2) * sum(k=1..h, ((h - k + 1) / h) * rho_k^2 / (n - k))
-
-        Its p-value comes from the Gamma distribution with the mean and the variance of Q_W, whose shape and scale are:
-
+        - p_W = 1 - GammaCDF(Q_W, Shape, Scale)
         - Shape = 3 * (h + 1)^2 * h / (4 * (2 * h^2 + 3 * h + 1))
         - Scale = 2 * (2 * h^2 + 3 * h + 1) / (3 * h * (h + 1))
+
+        Where p_W is the p-value of Q_W from the Gamma distribution, whose Shape and Scale give it the mean and the
+        variance of Q_W.
 
         A large Q, with a p-value below the significance level, means the returns are autocorrelated. The result depends
         on h:
@@ -838,17 +842,19 @@ class DiagnosticsEconometrics:
         The statistic Q_BP is n times the sum of the squared autocorrelations up to lag h:
 
         - Q_BP = n * sum(k=1..h, rho_k^2)
+        - p_BP = 1 - ChiSquaredCDF(Q_BP, h)
 
-        Under the null hypothesis Q_BP is chi-squared with h degrees of freedom. The weighted version of Fisher and
-        Gallagher (2012) gives lag k the weight (h - k + 1) / h, so the first lags count most:
+        Under the null hypothesis Q_BP is chi-squared with h degrees of freedom, which gives its p-value p_BP. The
+        weighted version of Fisher and Gallagher (2012) gives lag k the weight (h - k + 1) / h, so the first lags count
+        most:
 
         - Q_{BP,W} = n * sum(k=1..h, ((h - k + 1) / h) * rho_k^2)
-
-        Its p-value comes from the Gamma distribution with the mean and the variance of Q_{BP,W}, whose shape and scale
-        are:
-
+        - p_{BP,W} = 1 - GammaCDF(Q_{BP,W}, Shape, Scale)
         - Shape = 3 * (h + 1)^2 * h / (4 * (2 * h^2 + 3 * h + 1))
         - Scale = 2 * (2 * h^2 + 3 * h + 1) / (3 * h * (h + 1))
+
+        Where p_{BP,W} is the p-value of Q_{BP,W} from the Gamma distribution, whose Shape and Scale give it the mean
+        and the variance of Q_{BP,W}.
 
         A large Q_BP, with a p-value below the significance level, means the returns are autocorrelated. In short
         samples the statistic is smaller than its chi-squared distribution assumes, so the test rejects too rarely; the
@@ -2016,16 +2022,15 @@ class DiagnosticsEconometrics:
         - g_{Q4,j,t} = (z_t^4 - kappa) * (z(t-j)^4 - kappa)
         - bar(g) = sum(t=1..T, g_t) / T
         - S_{a,b} = m_{a+b} - m_a * m_b
-        - where m_k = E(z^k)
         - t Statistic_i = bar(g_i) / sqrt(S_{i,i} / T)
         - Q Statistic = T * bar(g)' * S^(-1) * bar(g)
 
         Where z_t are the standardized residuals, and s and kappa the skewness and kurtosis (not excess) of the fitted
-        innovation distribution. Each condition has expectation 0 under the null, with j = 1, ..., L for L lags. g_t
-        holds the conditions of return t over the T returns after the first L. S is their covariance under the null of
-        independent innovations: S_{a,b} between the mean, variance, skewness and kurtosis conditions (powers a and
-        b), with m_k the moments of the fitted innovation distribution, E(a_t * c_t)^2 between the products of the
-        centred powers a and c at the same lag, and 0 between different lags and between the moments and the products.
+        innovation distribution. Each condition has expectation 0 under the null, with j = 1, ..., L for L lags. g_t holds
+        the conditions of return t over the T returns after the first L. S is their covariance under the null of
+        independent innovations: S_{a,b} between the mean, variance, skewness and kurtosis conditions (powers a and b),
+        with m_k = E(z^k) the raw moments of the fitted innovation distribution, E(a_t * c_t)^2 between the products of
+        the centred powers a and c at the same lag, and 0 between different lags and between the moments and the products.
 
         The t Statistic has two-sided p-values from the normal distribution. The Q2, Q3 and Q4 Statistics take their L
         conditions and are chi-squared with L degrees of freedom; the Joint Statistic takes all 4 + 3 * L conditions

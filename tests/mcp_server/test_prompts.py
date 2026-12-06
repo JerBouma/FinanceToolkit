@@ -100,3 +100,21 @@ def test_every_prompt_runs_without_arguments():
 
     for prompt in prompts:
         assert not [argument.name for argument in prompt.arguments if argument.required]
+
+
+async def _server_info():
+    async with create_connected_server_and_client_session(
+        mcp_controller.mcp._mcp_server
+    ) as client:
+        return (await client.initialize()).serverInfo
+
+
+def test_server_info_names_the_finance_toolkit_with_an_embedded_icon():
+    info = asyncio.run(_server_info())
+
+    assert info.name == "Finance Toolkit"  # noqa
+    # The first icon is embedded, for clients that load no images from other hosts.
+    assert info.icons[0].src.startswith("data:image/png;base64,iVBORw0KGgo")  # noqa
+    assert (
+        info.icons[1].src == "https://financetoolkit.jeroenbouma.com/oauth/icon"
+    )  # noqa

@@ -3,6 +3,7 @@ Finance Toolkit MCP Server
 """
 
 import argparse
+import base64
 import contextlib
 import logging
 import os
@@ -316,15 +317,29 @@ def _build_mcp_app(transport: str = "stdio") -> FastMCP:
     )
 
     mcp = FastMCP(
-        name="Finance Toolkit Analyst",
+        name="Finance Toolkit",
         instructions=configuration.get("instructions"),
         website_url="https://www.jeroenbouma.com/projects/financetoolkit/mcp",
+        # A small icon travels inside the server info for clients that load no images from
+        # other hosts (Gemini's web app showed the linked icon as a broken image).
         icons=[
+            Icon(
+                src="data:image/png;base64,"
+                + base64.b64encode(
+                    (
+                        pathlib.Path(__file__).parent
+                        / "mcpb"
+                        / "finance_toolkit_icon_96.png"
+                    ).read_bytes()
+                ).decode(),
+                mimeType="image/png",
+                sizes=["96x96"],
+            ),
             Icon(
                 src="https://financetoolkit.jeroenbouma.com/oauth/icon",
                 mimeType="image/png",
                 sizes=["512x512"],
-            )
+            ),
         ],
         log_level="CRITICAL",
         # The interface is set by main(). A loopback host here would switch on the

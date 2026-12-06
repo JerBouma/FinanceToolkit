@@ -1232,9 +1232,9 @@ class ValuationModels:
         The rate rises with the short-term growth above the perpetual growth; like the Easton Model it rests on the
         estimates of two years, so a revision of either moves it.
 
-        The Gordon Growth Model, as Hou, van Dijk and Zhang (2012) apply it, takes the expected earnings yield of the
-        next year as the cost of equity: with all earnings paid out and no growth, the dividend discount model of
-        Gordon (1962) reduces to the next year's earnings over the price.
+        The Gordon Growth Model cost of equity, as Hou, van Dijk and Zhang (2012) apply it, is the expected earnings
+        yield of the next year: with all earnings paid out and no growth, the dividend discount model of Gordon
+        (1962) reduces to the next year's earnings over the price.
 
         The formula for the Gordon Growth Model divides the consensus EPS estimate of the next fiscal year EPS_1 by
         the share price P_0 at the end of the period:
@@ -1855,7 +1855,8 @@ class ValuationModels:
 
         Where FY0 is the last fiscal year of the statements (its reported EPS), FY1 the year after it, FYn the
         furthest year whose consensus enough analysts cover and Y the years between FY1 and FYn. Short Term
-        Growth is the Short-Term Growth and Long Term Growth the Long-Term Growth.
+        Growth is the growth over the next fiscal year and Long Term Growth the compound growth per year from FY1
+        to FYn.
 
         For more information, see the following papers:
 
@@ -2146,7 +2147,7 @@ class ValuationModels:
         - Return on Invested Capital = NOPAT / Invested Capital
         - EVA Spread = Return on Invested Capital - Weighted Average Cost of Capital
 
-        The Economic Value Added charges the cost of the capital against the NOPAT, which equals the EVA Spread
+        The Economic Value Added subtracts the cost of the capital from the NOPAT; the result equals the EVA Spread
         times the Invested Capital:
 
         - EVA = NOPAT - Weighted Average Cost of Capital * Invested Capital
@@ -3424,8 +3425,8 @@ class ValuationModels:
           (1 + (1 - Tax Rate) * Debt to Equity)
 
         With a debt beta of zero this is the familiar Unlevered Beta = Levered Beta / (1 + (1 - Tax Rate) * Debt to
-        Equity). Of the three formulas it gives the highest unlevered beta for the same leverage (with a debt beta
-        below the Levered Beta), as it counts the debt net of its tax shield.
+        Equity). It gives a higher unlevered beta than the Harris-Pringle and Miles-Ezzell formulas for the same
+        leverage (with a debt beta below the Levered Beta), as it counts the debt net of its tax shield.
 
         The Harris-Pringle Unlevered Beta assumes that the company keeps its debt at a fixed share of its value,
         so that the debt and its tax shields rise and fall with the value of the business and
@@ -3441,8 +3442,8 @@ class ValuationModels:
 
         - Unlevered Beta = (Levered Beta + beta_D * Debt to Equity) / (1 + Debt to Equity)
 
-        With a debt beta of zero this is the "practitioners'" formula of Fernandez (2004). Of the three formulas it
-        gives the lowest unlevered beta for the same leverage.
+        With a debt beta of zero this is the "practitioners'" formula of Fernandez (2004). It gives a lower unlevered
+        beta than the Hamada and Miles-Ezzell formulas for the same leverage.
 
         The Miles-Ezzell Unlevered Beta assumes that the company rebalances its debt to a target share of its value
         once a year: the tax shield of the coming year is known and as risky as the debt, those of later years as
@@ -3462,8 +3463,8 @@ class ValuationModels:
 
         - Unlevered Beta = (Levered Beta + beta_D * x * Debt to Equity) / (1 + x * Debt to Equity)
 
-        As x lies just below 1, the Miles-Ezzell Unlevered Beta lies between the other two and close to the
-        Harris-Pringle Unlevered Beta.
+        As x lies just below 1, the Miles-Ezzell Unlevered Beta lies between the Hamada and the Harris-Pringle
+        Unlevered Beta, close to the Harris-Pringle Unlevered Beta.
 
         For more information, see the following sources:
 
@@ -4585,11 +4586,11 @@ class ValuationModels:
         Intrinsic value shows what a share is worth by its discounted future cash flows,
         independent of its market price.
 
-        A Discounted Cash Flow (DCF) valuation estimates the intrinsic value of a share, what it is worth
-        independent of its market price, from the cash flows the business is expected to generate. Those cash
-        flows are projected for a number of periods and discounted to the present to account for the time value
-        of money, and a terminal value captures everything after them. Comparing the intrinsic value with the
-        share price shows whether the market prices the share above or below it.
+        The intrinsic value of a share is what it is worth independent of its market price. A Discounted Cash Flow
+        (DCF) valuation estimates it from the cash flows the business is expected to generate: those cash flows are
+        projected for a number of periods and discounted to the present to account for the time value of money,
+        and a terminal value captures everything after them. Comparing the intrinsic value with the share price
+        shows whether the market prices the share above or below it.
 
         The formula for the Discounted Cash Flow valuation is as follows:
 
@@ -5690,9 +5691,9 @@ class ValuationModels:
         The Gordon Growth Model shows the intrinsic value of a stock from its expected future
         dividends.
 
-        A dividend discount model values a share at the present value of the cash it pays its owners. It compares
-        the intrinsic value of a stock with its market price: an intrinsic value above the price may indicate that
-        the stock is undervalued.
+        The intrinsic value of a stock in a dividend discount model is the present value of the cash the stock pays
+        its owners. Compared with the market price, an intrinsic value above the price may indicate that the stock
+        is undervalued.
 
         The Gordon Growth Model, the dividend discount model with constant growth, values a share by its dividends
         alone. It is named after Gordon (1959), who used it to study how dividends and earnings drive share prices.
@@ -6477,7 +6478,7 @@ class ValuationModels:
 
         Residual income is the profit a company generates in excess of the return required by its equity
         holders. It is the equity-side counterpart to Economic Value Added (EVA), and underpins the Residual
-        Income Model, an alternative equity valuation lens to a traditional Discounted Cash Flow (DCF) that is
+        Income Model, an alternative equity valuation lens to a traditional Discounted Cash Flow (DCF) that
         also applies when a company's free cash flows are negative or unpredictable but its accounting earnings are
         more stable.
 

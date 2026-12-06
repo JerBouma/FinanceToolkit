@@ -137,9 +137,9 @@ class VolatilityOptions:
 
         - Black Scholes Price(Implied Volatility) - Actual Option Price = 0
 
-        Solved for the Implied Volatility, the sigma at which the theoretical price equals the actual price, the
-        middle of the option's bid and ask. Since that price rises strictly with sigma, there is one such volatility
-        for every price within the no-arbitrage bounds; prices outside them have none.
+        The equation is solved for the Implied Volatility, the sigma at which the theoretical price equals the actual
+        price, the middle of the option's bid and ask. Since that price rises strictly with sigma, there is one such
+        volatility for every price within the no-arbitrage bounds; prices outside them have none.
 
         Listed options on single stocks are American and can be exercised before expiration, which the Black Scholes
         price leaves out. For American options the implied volatility is the sigma at which the American price of

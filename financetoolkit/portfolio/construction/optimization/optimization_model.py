@@ -2310,8 +2310,8 @@ def get_codependence(
     - The lower tail dependence: how often two assets fall into their lowest returns
       together (see estimation_model.get_lower_tail_dependence_matrix).
     - The absolute and squared angular codependences: |ρ| and ρ² of the linear correlation
-      of the covariance matrix, which treat a negative correlation as as close as a positive
-      one of the same size (López de Prado, 2020, chapter 3).
+      of the covariance matrix, which treat a negative correlation as just as close as a
+      positive one of the same size (López de Prado, 2020, chapter 3).
     - The GNPR codependence: 1 - d², with d the distance of the Generic Non-Parametric
       Representation of Marti et al. (2016), a mix of the rank co-movement and the
       difference between the distributions of the returns (see

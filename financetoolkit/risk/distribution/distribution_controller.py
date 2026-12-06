@@ -489,16 +489,16 @@ class DistributionRisk:
         Calculate the Hill Estimator of the tail index of returns: how heavy the tail of each asset's
         return distribution is, smaller for a heavier tail.
 
-        The tail index measures how fast the probability of an extreme return falls as the return gets more extreme.
-        Financial returns have fat tails: crashes and spikes occur far more often than the normal distribution allows,
-        and the sample skewness and kurtosis say little about how fat, as a handful of observations dominate them and
-        the population values need not even exist. Extreme value theory describes the tail with a power law instead,
-        in which the probability of a loss larger than x falls as x to the power minus alpha, the tail index. Its
-        reciprocal xi = 1 / alpha is the shape of the tail, the extreme value index: a positive shape is a heavy,
-        power-law tail (as in the Student-t distribution), a shape of 0 a thin tail that falls exponentially (as in
-        the normal distribution) and a negative shape a tail with an end point. The estimators use only the k largest
-        losses, the order statistics of the tail, so they describe the tail without assuming a distribution for the
-        rest of the returns.
+        The Hill, Pickands and Moment Estimators measure how heavy the tail of a return distribution is through the tail
+        index: how fast the probability of an extreme return falls as the return gets more extreme. Financial returns have
+        fat tails: crashes and spikes occur far more often than the normal distribution allows, and the sample skewness
+        and kurtosis say little about how fat, as a handful of observations dominate them and the population values need
+        not even exist. Extreme value theory describes the tail with a power law instead, in which the probability of a
+        loss larger than x falls as x to the power minus alpha, the tail index. Its reciprocal xi = 1 / alpha is the shape
+        of the tail, the extreme value index: a positive shape is a heavy, power-law tail (as in the Student-t
+        distribution), a shape of 0 a thin tail that falls exponentially (as in the normal distribution) and a negative
+        shape a tail with an end point. The estimators use only the k largest losses, the order statistics of the tail, so
+        they describe the tail without assuming a distribution for the rest of the returns.
 
         The smaller the tail index, the heavier the tail: every moment of an order at or above the tail index is
         infinite, so with a tail index below 4 the kurtosis does not exist and below 2 not even the variance. For
@@ -508,9 +508,9 @@ class DistributionRisk:
         and read where it is stable.
 
         The Hill Estimator, introduced by Bruce Hill in 1975, is the maximum likelihood estimator of the shape of a
-        power-law tail: the average log distance of the k largest losses from the threshold where the tail starts. It
-        is, for a heavy tail, the most precise of the three estimators, but it assumes a
-        positive shape and changes when all returns are shifted by a constant.
+        power-law tail: the average log distance of the k largest losses from the threshold where the tail starts. For a
+        heavy tail it is more precise than the Pickands and Moment Estimators, but it assumes a positive shape and changes
+        when all returns are shifted by a constant.
 
         The formula for the Hill Estimator starts from the shape of the tail, the average log ratio of the k largest
         losses X_1 >= X_2 >= ... >= X_k to the threshold X_{k+1}, the next largest loss:
@@ -1265,12 +1265,10 @@ class DistributionRisk:
         Calculate the Hurst Exponent of each asset: its long-term memory, which shows whether the price
         is mean-reverting, trending, or a random walk.
 
-        The Hurst Exponent (H) measures the long-term memory of a series: whether a move tends to be followed by a
-        move in the same direction or by a reversal. Hurst (1951) found it in the yearly floods of the Nile, whose wet
-        and dry years cluster more than independent years would, and Peters (1994) applied it to prices. Each method
-        measures how fast some spread of the price path grows with the horizon: for a random walk it grows with the square
-        root of the horizon, which gives H = 0.5. The Hurst Exponent is interpreted as
-        follows:
+        The Hurst Exponent (H) measures the long-term memory of a series: whether a move tends to be followed by a move in
+        the same direction or by a reversal. Hurst (1951) found it in the yearly floods of the Nile, whose wet and dry
+        years cluster more than independent years would, and Peters (1994) applied it to prices. The Hurst Exponent is
+        interpreted as follows:
 
         - H < 0.5: the series is mean-reverting (anti-persistent).
         - H = 0.5: the series is a random walk (no memory).
@@ -1281,10 +1279,10 @@ class DistributionRisk:
         over a few years can be estimation noise rather than evidence of a tradable pattern, so the exponent is mostly of
         use to compare assets with each other or a rolling estimate over time.
 
-        The Generalized Hurst Exponent of Di Matteo, Aste and Dacorogna (2005) measures how the q-th moment of the
-        price changes grows with the horizon over which they are measured. With q = 2 it is the scaling of the
-        standard deviation of the changes, the classic Hurst exponent; other orders show whether small and large moves
-        scale alike. It uses every overlapping change, so it needs less data than the window-based methods.
+        The Generalized Hurst Exponent of Di Matteo, Aste and Dacorogna (2005) measures how the q-th moment of the price
+        changes grows with the horizon over which they are measured. With q = 2 it is the scaling of the standard
+        deviation of the changes, the classic Hurst exponent; other orders show whether small and large moves scale alike.
+        It uses every overlapping change, so it needs less data than a method that splits the returns into windows.
 
         The formula for the Generalized Hurst Exponent starts from the change d_t of the log prices X = ln(P) over tau
         periods, taken at every period t:
@@ -1301,13 +1299,15 @@ class DistributionRisk:
 
         - ln(K_q(tau)) = c + q * H(q) * ln(tau)
 
-        H(2) above 0.5 is a trending and below 0.5 a mean-reverting price. For fat-tailed returns H(1) above H(2)
-        points to multifractality: small and large moves scale differently (Di Matteo, 2007).
+        For a random walk the changes spread with the square root of the horizon, which gives H(q) = 0.5; H(2) above 0.5
+        is a trending and below 0.5 a mean-reverting price. For fat-tailed returns H(1) above H(2) points to
+        multifractality: small and large moves scale differently (Di Matteo, 2007).
 
-        The Rescaled Range Analysis (R/S analysis) is the original method of Hurst (1951), studied further by
-        Mandelbrot and Wallis (1969) and applied to prices by Peters (1994). It measures how far the cumulative sum of the
-        returns wanders from its trend within a window, in units of the standard deviation of the window, and how that
-        range grows with the length of the window.
+        The Rescaled Range Analysis (R/S analysis) is the original method of Hurst (1951), studied further by Mandelbrot
+        and Wallis (1969) and applied to prices by Peters (1994). It measures how far the cumulative sum of the returns
+        wanders from its trend within a window, in units of the standard deviation of the window, and how that range grows
+        with the length of the window: for returns without memory it grows with the square root of the window length,
+        which gives H = 0.5.
 
         The formula for the Rescaled Range Analysis starts from the profile of a window of n log returns x: the
         cumulative sum of their deviations from the window mean, for k = 1, ..., n:
@@ -2053,9 +2053,9 @@ class DistributionRisk:
         fall below it on average (the downside potential, the expected shortfall below the target), order 2
         the downside variance behind the Sortino Ratio and higher orders the weight of the extreme losses.
 
-        Fishburn (1977) puts a lower partial moment in place of the variance for investors who care about losses
-        rather than about deviations in either direction, and the ratio of an upper to a lower partial moment is the Omega
-        Ratio (order 1) and the Upside Potential Ratio's building block.
+        Fishburn (1977) puts a lower partial moment in place of the variance for investors who care about losses rather
+        than about deviations in either direction, and the ratio of an upper to a lower partial moment of order 1 is the
+        Omega Ratio. Partial moments are also the building blocks of the Upside Potential Ratio.
 
         The formula for the Lower and Upper Partial Moments is as follows:
 

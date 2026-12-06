@@ -3204,8 +3204,8 @@ class MomentumTechnicals:
         trend, it is read by its crossings back from the extremes rather than by its level.
 
         The Dynamic Momentum Index is an RSI by Tushar Chande and Stanley Kroll whose period changes with the
-        volatility. A fixed period is a compromise: short enough to react in a fast market is too nervous in a quiet
-        one. The Dynamic Momentum Index shortens its period when the recent volatility is above its average and
+        volatility. A fixed period is a compromise: a period short enough to react in a fast market is too nervous in a
+        quiet one. The Dynamic Momentum Index shortens its period when the recent volatility is above its average and
         lengthens it when it is below, so it reacts quickly in volatile markets and stays calm in quiet ones.
 
         The formula for the Dynamic Momentum Index starts from a volatility index: the standard deviation of the close
@@ -3547,10 +3547,10 @@ class MomentumTechnicals:
         momentum has turned, and crossing its signal line is the faster trigger. Divergences between the TSI and the price
         warn that a trend loses strength.
 
-        The SMI Ergodic Indicator is the True Strength Index with short smoothing periods, also by William Blau,
-        together with its signal line and the gap between the two, the SMI Ergodic Oscillator. The shorter smoothing
-        makes it react faster than the TSI, and the oscillator shows the crossings of the indicator and its signal
-        line as a histogram, in the way the MACD histogram shows those of the MACD.
+        The SMI Ergodic Indicator of William Blau is the True Strength Index with short smoothing periods. It comes with
+        a signal line, and the gap between the indicator and its signal line is the SMI Ergodic Oscillator. The shorter
+        smoothing makes it react faster than the TSI, and the oscillator shows the crossings of the indicator and its
+        signal line as a histogram, in the way the MACD histogram shows those of the MACD.
 
         The formula for the SMI Ergodic Indicator starts from the momentum, the change of the closing price over one
         period, and smooths it and its absolute value with an exponential moving average over the last r periods and
@@ -4957,7 +4957,8 @@ class MomentumTechnicals:
         are whipsawed. Its level depends on the window: over a longer window the noise adds up while the net change
         does not, so the ratio is lower for the same market.
 
-        The Polarized Fractal Efficiency (PFE) measures the same efficiency with the geometry of the path. Hans
+        The Polarized Fractal Efficiency (PFE) measures how efficiently the price moved, the share of its path that the
+        net change covers, with the geometry of the path. Hans
         Hannula drew the price as a line in which each period is one step in time and the price change the step in
         height, and compared the straight-line distance from the first to the last price of the window with the length
         of that line. Unlike the Efficiency Ratio it carries the sign of the move, so it shows the direction of an
@@ -5905,9 +5906,12 @@ class MomentumTechnicals:
         - D = Wilder MA(K, `d_window`)
         - J = 3 * K - 2 * D
 
-        Where RSV is the raw stochastic value and Wilder's moving average the recursion
-        K(t) = K(t - 1) + (RSV(t) - K(t - 1)) / k, with k its window, written SMA(RSV, 3, 1) in the formula
-        language of Asian charting platforms. The KDJ has no single primary source; it extends Lane's stochastic.
+        Where RSV is the raw stochastic value. Wilder's moving average with window k is the following recursion, written
+        SMA(RSV, 3, 1) in the formula language of Asian charting platforms:
+
+        - K(t) = K(t - 1) + (RSV(t) - K(t - 1)) / k
+
+        The KDJ has no single primary source; it extends Lane's stochastic.
 
         For more information, see the following sources:
 

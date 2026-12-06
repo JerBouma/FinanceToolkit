@@ -1007,7 +1007,7 @@ class TestingEconometrics:
         level), the larger LM the more of the residual variance the regressors explain. It only detects a variance that
         moves linearly with the regressors.
 
-        The White Test of White (1980) is the more general version: its auxiliary regression adds the squares and
+        The White Test of White (1980) generalises the Breusch-Pagan Test: its auxiliary regression adds the squares and
         cross-products of the regressors, so it also detects a residual variance that moves non-linearly with them,
         without specifying the form of the heteroskedasticity. White introduced it together with the
         heteroskedasticity-consistent covariance that corrects for it.
@@ -1029,9 +1029,9 @@ class TestingEconometrics:
         auxiliary terms grows quadratically; a rejection can also come from a misspecified mean instead of
         heteroskedasticity.
 
-        The Goldfeld-Quandt Test of Goldfeld and Quandt (1965) splits the sample in time instead: it fits the regression
-        again on the first and on the second half and compares their residual variances, so it detects a variance that
-        rose or fell over the sample, a calmer or a more turbulent period.
+        The Goldfeld-Quandt Test of Goldfeld and Quandt (1965) splits the sample in time: it fits the regression
+        separately on the first and on the second half and compares their residual variances, so it detects a variance
+        that rose or fell over the sample, a calmer or a more turbulent period.
 
         The formula for the Goldfeld-Quandt Test splits the n observations into a first part of n_1 and a second part of
         n_2:

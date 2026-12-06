@@ -596,11 +596,11 @@ class OverlapTechnicals:
         periods, with alpha = 2 / (n + 1). The ZLEMA turns with the price, almost without lag, but the extrapolation
         makes it noisier than the EMA.
 
-        The Wilder's Moving Average (RMA), also called Wilder's smoothing or the smoothed moving average, is the
+        The Wilder Moving Average (RMA), also called Wilder's smoothing or the smoothed moving average, is the
         average J. Welles Wilder (1978) built his Relative Strength Index, Average True Range and Average Directional
-        Index on: an EMA with a smoothing factor of 1 / n instead of 2 / (n + 1).
+        Index on: an EMA with a smoothing factor of 1 / n rather than 2 / (n + 1).
 
-        The formula for the Wilder's Moving Average is as follows:
+        The formula for the Wilder Moving Average is as follows:
 
         - RMA = RMA(t-1) + (Close - RMA(t-1)) / n
 
@@ -978,7 +978,7 @@ class OverlapTechnicals:
         of Stocks & Commodities, 12(2).
         - Zero Lag Exponential Moving Average: Ehlers, J.F. & Way, R. (2010). "Zero Lag (Well, Almost)." Technical
         Analysis of Stocks & Commodities, November 2010.
-        - Wilder's Moving Average: Wilder, J.W. Jr. (1978). "New Concepts in Technical Trading Systems." Trend
+        - Wilder Moving Average: Wilder, J.W. Jr. (1978). "New Concepts in Technical Trading Systems." Trend
         Research.
         - Hull Moving Average: Hull, A. (2005). "Hull Moving Average."
         - Sine Weighted Moving Average: Everget (2018). "Sine Weighted Moving Average." TradingView script.
@@ -1047,7 +1047,7 @@ class OverlapTechnicals:
         - pandas-ta-classic, ht_trendline (Hilbert Transform Instantaneous Trendline): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/ht_trendline.py#L14
 
         Shares similar logic:
-        - TA-Lib, RMA (Wilder's Moving Average): https://ta-lib.org/functions/rma.html
+        - TA-Lib, RMA (Wilder Moving Average): https://ta-lib.org/functions/rma.html
         - Tulip Indicators, vwma (Volume Weighted Moving Average): https://tulipindicators.org/vwma
 
         Also known as:
@@ -1056,7 +1056,7 @@ class OverlapTechnicals:
         - Double Exponential Moving Average: DEMA
         - Triple Exponential Moving Average: TEMA
         - Zero Lag Exponential Moving Average: ZLEMA, ZLMA, zero lag moving average
-        - Wilder's Moving Average: RMA, SMMA, Wilder's smoothing, smoothed moving average, running moving average
+        - Wilder Moving Average: Wilder's moving average, RMA, SMMA, Wilder's smoothing, smoothed moving average, running moving average
         - Triangular Moving Average: TRIMA, TMA, SWMA, symmetric weighted moving average
         - Weighted Moving Average: WMA, linear weighted moving average, linearly weighted moving average
         - Hull Moving Average: HMA, Hull MA
@@ -1104,7 +1104,7 @@ class OverlapTechnicals:
             method (str, optional): The moving average. Options are: "simple" (Simple Moving Average),
                 "exponential" (Exponential Moving Average), "double_exponential" (Double Exponential Moving
                 Average), "triple_exponential" (Triple Exponential Moving Average), "zero_lag" (Zero Lag
-                Exponential Moving Average), "wilder" (Wilder's Moving Average), "triangular" (Triangular Moving
+                Exponential Moving Average), "wilder" (Wilder Moving Average), "triangular" (Triangular Moving
                 Average), "weighted" (Weighted Moving Average), "hull" (Hull Moving Average), "sine" (Sine
                 Weighted Moving Average), "fibonacci" (Fibonacci Weighted Moving Average), "pascal" (Pascal
                 Weighted Moving Average), "kaufman_adaptive" (Kaufman Adaptive Moving Average), "t3" (Tillson T3
@@ -1162,7 +1162,7 @@ class OverlapTechnicals:
           Wilder, triangular, weighted and Hull moving averages agree with TA-Lib's SMA, EMA, DEMA, TEMA,
           ZLEMA, RMA, TRIMA, WMA and HMA, and the triangular, sine, Fibonacci and Pascal's weighted
           averages agree with pandas-ta-classic's swma, sinwma, fwma and pwma.
-        - The EMA, the Wilder's Moving Average and the McGinley Dynamic are seeded with SMA(Close, `window`) on the
+        - The EMA, the Wilder Moving Average and the McGinley Dynamic are seeded with SMA(Close, `window`) on the
           `window`-th period, as TA-Lib and StockCharts do, which leaves the first `window` - 1 periods of the price
           history empty. The DEMA, TRIX, MACD, Percentage Price Oscillator, Force Index, Elder Ray Index, Keltner
           Channels and Chaikin and McClellan Oscillators use the same EMA and start once their own EMAs are seeded;
@@ -2758,15 +2758,15 @@ class OverlapTechnicals:
         support levels serve as targets and as places where a move may stall, and a break through one points to a
         move to the next (Person, 2004).
 
-        The Fibonacci Pivot Points take the same pivot point as the Classic Pivot Points and place the levels at the
-        Fibonacci ratios of the previous period's range from it.
+        The Fibonacci Pivot Points place three levels of resistance and support around the classic pivot point, at the
+        Fibonacci ratios of the previous period's range.
 
         The formula for the Fibonacci Pivot Points starts from the pivot point P, the average of the previous period's
         high H, low L and close C:
 
         - P = (H + L + C) / 3
 
-        The levels lie the fraction Ratio_n of the previous period's range H - L above and below it, with Ratio_n
+        The levels lie the fraction Ratio_n of the previous period's range H - L above and below it, where Ratio_n is
         0.382, 0.618 and 1.0 for n = 1, 2 and 3:
 
         - Fibonacci R_n = P + Ratio_n * (H - L)
@@ -2785,7 +2785,7 @@ class OverlapTechnicals:
         - P = (H + L + C) / 3
 
         The levels lie 1.1 times the previous period's range H - L, divided by Divisor_n, above and below the previous
-        close C, with Divisor_n 12, 6, 4 and 2 for n = 1, 2, 3 and 4:
+        close C, where Divisor_n is 12, 6, 4 and 2 for n = 1, 2, 3 and 4:
 
         - Camarilla R_n = C + (H - L) * 1.1 / Divisor_n
         - Camarilla S_n = C - (H - L) * 1.1 / Divisor_n

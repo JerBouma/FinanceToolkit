@@ -1062,9 +1062,9 @@ class AnalysisConstruction:
           and Tütüncü, 2018).
         - The greedy allocation: every position is first rounded down to whole shares and the
           leftover cash then buys one more share at a time of the asset furthest below
-          its target amount, while its price fits the cash. Quick and close to the
-          integer programme, which can do better by leaving out a share of one asset to
-          buy more of another.
+          its target amount, while its price fits the cash. It is quick and its result is
+          close to that of the integer programme, which can do better by leaving out a
+          share of one asset to buy more of another.
 
         A short weight becomes a negative number of shares, with the proceeds funding
         the long positions: weights that sum to one keep a net investment of the
@@ -3011,9 +3011,8 @@ class AnalysisConstruction:
         A value of 1 means the two always crash together, 0 that they never share a tail period; with a tail of a few
         periods the estimate moves in large steps.
 
-        The Absolute Angular Codependence treats a negative correlation as as close as a positive one of the same
-        size: the absolute value of the Pearson correlation of the covariance estimate (López de Prado, 2020, chapter
-        3).
+        The Absolute Angular Codependence treats a negative correlation as just as close as a positive one of the same
+        size: the absolute value of the Pearson correlation of the covariance estimate (López de Prado, 2020, chapter 3).
 
         The formula for the Absolute Angular Codependence and its distance d_{i,j} is as follows:
 
@@ -3247,14 +3246,14 @@ class AnalysisConstruction:
         HERC and NCO allocate across.
 
         Clustering groups the assets by how much they move together, on the distance of a codependence, so that a
-        portfolio can spread its risk across groups rather than across individual assets that partly duplicate each
-        other. The methods differ in whether they need a number of clusters and in the shape of the groups they find.
+        portfolio, such as one of Hierarchical Equal Risk Contribution (HERC) or Nested Clustered Optimization (NCO), can
+        spread its risk across groups rather than across individual assets that partly duplicate each other. The methods
+        differ in whether they need a number of clusters and in the shape of the groups they find.
 
-        The Hierarchical Clustering builds a tree of the assets by merging, step by step, the two closest groups under
-        the chosen linkage, and cuts it into a number of clusters, the clusters that HERC and NCO allocate across.
-        Without a number, the cut is at the sharpest bend of the within-cluster dispersion, the two-order difference
-        of the gap statistic (Yue, Wang and Wei, 2008), or at the highest standardized silhouette (López de Prado,
-        2020).
+        The Hierarchical Clustering method builds a tree of the assets by merging, step by step, the two closest groups
+        under the chosen linkage, and cuts it into a number of clusters. Without a number, the cut is at the sharpest bend
+        of the within-cluster dispersion, the two-order difference of the gap statistic (Yue, Wang and Wei, 2008), or at
+        the highest standardized silhouette (López de Prado, 2020).
 
         The formula for the Hierarchical Clustering choice of the number of clusters starts from the pooled
         within-cluster dispersion W_k of the cut into k clusters (Tibshirani, Walther and Hastie, 2001), with D_r the
@@ -4426,12 +4425,12 @@ class AnalysisConstruction:
         """
         Calculate how much each asset added to the portfolio's return in every period.
 
-        Return contribution splits the portfolio's return into the part each asset added, so it shows which holdings
-        drove the result of a week, month, quarter or year. Every day an asset contributes its weight at the start of
-        the day times its return, c_i,t = w_i,t-1 r_i,t, which add up to the portfolio's daily return R_t = Σ c_i,t.
-        Over a longer period the daily contributions are carried by the growth of the portfolio since the period
-        began: C_i = Σ_t c_i,t Π_(s<t) (1 + R_s), the contribution in money divided by the value at the start of the
-        period, so the contributions add up to the compounded return Π (1 + R_t) - 1 (Bacon, 2008).
+        Return contribution splits the portfolio's return into the part each asset added, so it shows which holdings drove
+        the result of a week, month, quarter or year. Every day an asset contributes its weight at the start of the day
+        times its return, c_{i,t} = w_{i,t-1} * r_{i,t}, which add up to the portfolio's daily return R_t = Σ_i c_{i,t}.
+        Over a longer period the daily contributions are carried by the growth of the portfolio since the period began:
+        C_i = Σ_t c_{i,t} * Π_(s<t) (1 + R_s), the contribution in money divided by the value at the start of the period,
+        so the contributions add up to the compounded return Π (1 + R_t) - 1 (Bacon, 2008).
 
         For more information, see the following sources:
 

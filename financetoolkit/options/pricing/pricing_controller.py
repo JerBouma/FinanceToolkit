@@ -1661,11 +1661,11 @@ class PricingOptions:
         Its price is the European price plus an early exercise premium, which is either approximated in closed form,
         found from the boundary solved numerically, or found by solving the Black-Scholes equation on a grid.
 
-        The QD+ Approximation (Li, 2010) values the American put as its European value plus the early exercise
-        premium, which Kim (1990) wrote as an integral over the early exercise boundary, and approximates that
-        boundary at every time to expiration with the smooth-pasting condition of the Ju-Zhong form of the premium.
-        Andersen, Lake and Offengenden (2016) combined the two into a fast pricing method: the boundary is solved at
-        the points of the integral, so it is never interpolated.
+        The QD+ Approximation (Li, 2010) values the American put as its European value plus the early exercise premium,
+        which Kim (1990) wrote as an integral over the early exercise boundary, and approximates that boundary at every
+        time to expiration with the smooth-pasting condition of the Ju-Zhong form of the premium. Andersen, Lake and
+        Offengenden (2016) combined Kim's integral with Li's approximation of the boundary into a fast pricing method: the
+        boundary is solved at the points of the integral, so it is never interpolated.
 
         The formula for the QD+ Approximation starts from the exponent lambda of the quadratic approximation at a time
         to expiration tau, with r the continuously compounded risk free rate, q the continuously compounded dividend
@@ -3619,10 +3619,10 @@ class PricingOptions:
         simulation with 200,000 paths on a stock price of 100 at volatilities up to 60% and maturities up to two
         years, and within 0.002 at 15% volatility.
 
-        The Monte Carlo Simulation simulates paths of the stock price, averages each path arithmetically and
-        discounts the mean payoff. It corrects the simulation error with the Geometric Average Option as control
-        variate (Kemna and Vorst, 1990): its simulated and exact prices differ by an error that is closely correlated
-        with that of the arithmetic option.
+        The Monte Carlo Simulation prices the arithmetic Asian option by simulating paths of the stock price, averaging
+        each path arithmetically and discounting the mean payoff. It corrects the simulation error with the Geometric
+        Average Option as control variate (Kemna and Vorst, 1990): its simulated and exact prices differ by an error that
+        is closely correlated with that of the arithmetic option.
 
         The formula for the Monte Carlo Simulation moves the stock price S from one fixing to the next over steps of
         length Delta t, with b = r - q the cost of carry with r the continuously compounded risk free rate and q the

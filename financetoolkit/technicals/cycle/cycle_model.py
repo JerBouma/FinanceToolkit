@@ -1141,7 +1141,7 @@ def get_reflex_oscillator(
 
     Both smooth the prices with a SuperSmoother over half the window and sum the differences
     between the latest smoothed price and each of the smoothed prices over the window.
-    Trendflex keeps those differences as they are, so it measures how far the price has moved
+    Trendflex keeps those differences unadjusted, so it measures how far the price has moved
     away from its recent path: the trend. Reflex first takes out the straight line from the
     smoothed price a window ago to the latest one, which leaves only the curvature of the
     path: the cycle, without the lag of a moving average. Each sum is divided by the root of

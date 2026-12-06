@@ -939,8 +939,8 @@ class VolatilityTechnicals:
 
         Wilder used n = 14. The ATR is in price units, which makes it a basis for stop distances, such as two
         ATRs below the entry, and for sizing positions to equal risk. A rising ATR means the price swings more, a
-        falling one that it calms down. For the same reason it is in price units, it cannot be compared across assets
-        or over long periods in which the price changed a lot.
+        falling one that it calms down. Because it is in price units, the ATR cannot be compared across assets or over
+        long periods in which the price changed a lot.
 
         The Normalized Average True Range (NATR) is the Average True Range as a share of the closing price. John
         Forman proposed it to compare volatility across markets: an ATR of 2 means much more for a stock at 20 than
@@ -1791,10 +1791,10 @@ class VolatilityTechnicals:
 
         The Keltner Channels are an envelope around a moving average of the price whose width follows the volatility,
         measured by the Average True Range. Chester Keltner introduced the first version in 1960 as a trading rule for
-        commodities; the version with an exponential moving average of the close and
-        Average True Range bands, came later and is the one StockCharts describes. Unlike the Bollinger Bands, whose
-        width follows the standard deviation of the close, the Keltner Channels follow the range of each period,
-        including its gaps, so a single large close moves them less.
+        commodities; the version with an exponential moving average of the close and Average True Range bands came later
+        and is the one StockCharts describes. Unlike the Bollinger Bands, whose width follows the standard deviation of
+        the close, the Keltner Channels follow the range of each period, including its gaps, so a single large close
+        moves them less.
 
         The formula for the Keltner Channels starts from the middle line, the exponential moving average of the
         closing price over the last n periods:

@@ -124,9 +124,9 @@ class LabelingTechnicals:
           beyond a threshold of daily volatilities, after which that sum starts again from zero. A
           price hovering around a level triggers no events, unlike a band crossing, as it takes
           a full run of the threshold to set one off.
-        - Z-score filter: the z-score filter: an event when the price lies at least a threshold of
-          standard deviations from its average over the last n periods, a filter after the
-          z-score peak detection of van Brakel (2014).
+        - Z-score filter: an event when the price lies at least a threshold of standard deviations
+          from its average over the last n periods, a filter after the z-score peak detection of
+          van Brakel (2014).
 
         The formula for the event filter is as follows:
 
@@ -277,9 +277,9 @@ class LabelingTechnicals:
         The triple-barrier method labels a date by what the price does next, the way a trade with a profit target,
         a stop-loss and a time limit would end. A profit-taking barrier lies a multiple of the daily volatility above
         the price, a stop-loss barrier a multiple below it and a vertical barrier a fixed number of periods later.
-        The label is 1 when the upper barrier is reached first, -1 for the lower barrier and the sign of the return
-        at the vertical barrier. Unlike a label on the return over a fixed horizon, it follows the path of the price,
-        and its barriers widen and narrow with the volatility.
+        The label is 1 when the upper barrier is reached first and -1 when the lower barrier is; when the vertical
+        barrier comes first, the label is the sign of the return at that point. Unlike a label on the return over a
+        fixed horizon, it follows the path of the price, and its barriers widen and narrow with the volatility.
 
         With a side for each bet, such as the crossovers of a moving average, the labels are meta-labels: the
         returns are those of the bet (multiplied by the side) and the label is 1 when the bet made money and 0 when
@@ -461,8 +461,8 @@ class LabelingTechnicals:
         - Scaled Threshold = `threshold` * sigma_t * sqrt(`horizon`)
 
         Where x_t is r_t, or r_t minus the mean or median r_t of the tickers, or minus the Benchmark's r_t. The
-        threshold tau_t is the fixed threshold, or the Scaled Threshold when volatility scaled, with sigma_t the
-        volatility of the returns up to the date. The Label is 1 when x_t > tau_t, -1 when x_t < -tau_t and 0
+        threshold tau_t is the fixed threshold, or the Scaled Threshold when the threshold is scaled by volatility, with
+        sigma_t the volatility of the returns up to the date. The Label is 1 when x_t > tau_t, -1 when x_t < -tau_t and 0
         otherwise.
 
         Labels look forward by construction: the label of a date is the return of the periods after it. López de
@@ -861,7 +861,7 @@ class LabelingTechnicals:
         followed by a consolidation, which chartists read as the pause before the move continues. The prices of a window
         are laid out as a 10 x 10 grid of their price deciles (rows) over ten consecutive parts of the window (columns),
         and a template of weights rewards the cells the flag passes through and penalises the others. The score is the
-        sum of the weighted grid; with a threshold the label is 1 from that score.
+        sum of the weighted grid. With a threshold, the label is 1 when the score reaches the threshold and 0 otherwise.
 
         The templates are those of Leigh, Modani, Purvis and Roberts (2002) and of Cervelló-Royo, Guijarro and
         Michniuk (2015), who proposed a flag whose weights are concentrated in the consolidation. The bear templates
@@ -987,12 +987,12 @@ class LabelingTechnicals:
         - c_t = sum(Open_{i,t})
         - u_i = mean(1 / c_t)
 
-        Where Open_{i,t} is 1 when label i is open on t (Start_i <= t <= End_i, with End_i the date the holding
+        Where Open_{i,t} is 1 when label i is open on t (Start_i <= t <= End_i, where End_i is the date one holding
         period after Start_i) and 0 otherwise, the sum runs over the labels i, and the mean of u_i runs over the
         dates from Start_i to End_i.
 
-        Both look forward by construction, as the spans of the labels do: the uniqueness of a
-        label depends on the labels after it.
+        The concurrency and the uniqueness look forward by construction, as the spans of the labels do: the uniqueness
+        of a label depends on the labels after it.
 
         For more information, see the following book:
 

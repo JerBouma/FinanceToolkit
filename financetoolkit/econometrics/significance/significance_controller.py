@@ -622,11 +622,11 @@ class SignificanceEconometrics:
         run before it, and the longest earlier run of the same sign, or with runs every run of
         the history.
 
-        A streak is how long a series has been on one side of zero, or of a level, without a break. It is the question
-        for inflation, growth and spreads: producer prices that fell year over year for 41 months in a row, a spread
-        between two series that turned positive after three years, or a yield curve that has been inverted since a
-        given month. On the changes of a series it counts rises and falls instead: a price that rose for eight days in
-        a row, or an unemployment rate that rose for six months in a row.
+        A streak is how long a series has been on one side of zero, or of a level, without a break. Streaks answer
+        questions about inflation, growth and spreads: producer prices that fell year over year for 41 months in a row, a
+        spread between two series that turned positive after three years, or a yield curve that has been inverted since a
+        given month. On the changes of a series a streak counts rises and falls: a price that rose for eight days in a
+        row, or an unemployment rate that rose for six months in a row.
 
         A run is a stretch of consecutive observations with the same sign (positive, negative or zero, or above, below
         or at a level), counted in observations: months for a monthly series. The current run is the one the latest

@@ -4191,10 +4191,10 @@ class Portfolio:
         Calculate how much each position added to the portfolio's return in every period.
 
         Return contribution splits the portfolio's return into the part each position added. Every day a position
-        contributes its weight in the portfolio at the previous close times its return, c_i,t = w_i,t-1 r_i,t, and
-        over a longer period the daily contributions are carried by the growth of the portfolio since the period
-        began, C_i = Σ_t c_i,t Π_(s<t) (1 + R_s), so they add up to the compounded return of the portfolio (Bacon,
-        2008). It shows which holdings drove the result of a week, month, quarter or year.
+        contributes its weight in the portfolio at the previous close times its return, c_{i,t} = w_{i,t-1} * r_{i,t}, and
+        over a longer period the daily contributions are carried by the growth of the portfolio since the period began,
+        C_i = Σ_t c_{i,t} * Π_(s<t) (1 + R_s), so they add up to the compounded return of the portfolio (Bacon, 2008). It
+        shows which holdings drove the result of a week, month, quarter or year.
 
         For more information, see the following sources:
 

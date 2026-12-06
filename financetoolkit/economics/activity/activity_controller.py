@@ -281,7 +281,7 @@ class ActivityEconomics:
         in qualitative rather than quantitative terms.
 
         The OECD publishes it as a harmonised, amplitude-adjusted index at monthly frequency, oscillating around a
-        long-run average of 100, for around 22 countries and aggregates, fewer than the confidence indices. A reading
+        long-run average of 100, for around 22 countries and aggregates. A reading
         above 100 points to above-trend activity ahead and a reading below 100 to below-trend activity.
 
         The CLI is read for its direction and turning points rather than its level: a reading below 100 that is still

@@ -406,8 +406,8 @@ class LiquidityRisk:
 
         - Amivest Liquidity = sum(t=1..n, DV_t) / sum(t=1..n, abs(R_t))
 
-        A high Amivest Liquidity Ratio is a liquid asset, the opposite direction of the other measures. It is
-        undefined for a period without a price move.
+        A high Amivest Liquidity Ratio marks a liquid asset, unlike an illiquidity measure such as the Amihud ratio, where
+        a high value marks an illiquid one. It is undefined for a period without a price move.
 
         The Return-to-Turnover Ratio of Florackis, Gregoriou and Kostakis (2011) is the Amihud illiquidity ratio with
         the turnover of the day in place of its dollar volume. The dollar volume is larger for a larger company by
@@ -1680,11 +1680,11 @@ class LiquidityRisk:
         - Excess Return_t = alpha + beta * Benchmark Excess Return_t + epsilon_t
         - Excess Return_t = alpha + beta_1 * MKT_t + beta_2 * ME_t + beta_3 * IA_t + beta_4 * ROE_t + epsilon_t
 
-        Where Mkt RF is the market factor Mkt-RF, SMB and HML the size and value factors, MKT, ME, IA and ROE the
-        market, size, investment and return on equity factors of the q-factor model and epsilon_t the residual of day
-        t. The regression runs on the daily returns within the period, n is the number of days and std the sample
-        standard deviation (with n - 1 in the denominator) of the residuals: the bias-adjusted sample skewness (G1) of
-        the Skewness.
+        Where Mkt RF is the market factor Mkt-RF, SMB and HML the size and value factors, MKT, ME, IA and ROE the market,
+        size, investment and return on equity factors of the q-factor model and epsilon_t the residual of day t. The
+        regression runs on the daily returns within the period, n is the number of days and std the sample standard
+        deviation (with n - 1 in the denominator) of the residuals. The formula is the bias-adjusted sample skewness (G1),
+        which the Skewness of the Risk module also uses.
 
         For more information about the method, see the following sources:
 

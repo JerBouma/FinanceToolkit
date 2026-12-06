@@ -335,8 +335,8 @@ class QualityModels:
         """
         The Beneish M-Score shows how likely it is that a company has manipulated its earnings.
 
-        The Beneish M-Score tells companies that manipulated their earnings from those that did not, from their
-        financial statements alone. Messod Beneish compared companies known to have manipulated their earnings,
+        The Beneish M-Score separates companies that manipulated their earnings from those that did not, using
+        their financial statements alone. Messod Beneish compared companies known to have manipulated their earnings,
         most of them through enforcement actions of the SEC, with other companies of the same industries, and
         found that the manipulators had receivables growing faster than their sales, worsening gross margins, more
         of their assets in costs carried forward, fast sales growth and large accruals.

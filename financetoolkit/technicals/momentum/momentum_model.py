@@ -2587,9 +2587,12 @@ def get_kdj_indicator(
     - D = Wilder MA(K, `d_window`)
     - J = 3 * K - 2 * D
 
-    Wilder's moving average is the recursion K(t) = K(t - 1) + (RSV(t) - K(t - 1)) /
-    k_window, often written SMA(RSV, 3, 1) in the formula language of Asian platforms. The
-    common parameters are 9, 3 and 3.
+    Wilder's moving average with window k is the following recursion, often written
+    SMA(RSV, 3, 1) in the formula language of Asian platforms:
+
+    - K(t) = K(t - 1) + (RSV(t) - K(t - 1)) / k
+
+    The common parameters are 9, 3 and 3.
 
     Also known as: KDJ, KDJ stochastic, random index.
 

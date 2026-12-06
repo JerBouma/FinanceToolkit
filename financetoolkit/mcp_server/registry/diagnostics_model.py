@@ -187,6 +187,8 @@ MISSING_DATA_PATTERN = re.compile(
     r"|\bwith point_in_time=True leaves out\b"
     # A point in time range in which no figure of the indicator was published.
     r"|\bhas no release published between .+ with point_in_time=True\b"
+    # A maturity shorter or longer than a government bond yield curve quotes, whose spreads are empty.
+    r"|\bbeyond the maturities the .+ yield curve quotes\b"
 )
 
 # The notes that make an empty table with its columns the answer itself (no bubble episode

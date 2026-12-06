@@ -14,6 +14,10 @@ from scipy import sparse
 from scipy.sparse.linalg import spsolve
 
 from financetoolkit.utilities import logger_model
+from financetoolkit.utilities.dataframe_model import (
+    apply_over_trading_days,
+    get_days_without_values,
+)
 from financetoolkit.utilities.error_model import InvalidArgumentError, join_options
 
 logger = logger_model.get_logger()
@@ -624,11 +628,17 @@ def log_interior_gaps(
         size (int): Its window.
         reported (list | None): The columns to name; None names every column.
     """
+    # A day the series' ticker did not trade is no gap in its own history.
+    days_without_values = get_days_without_values(dataset)
+
     for column in dataset.columns:
         if reported is not None and column not in reported:
             continue
 
         values = dataset[column]
+        if not days_without_values.empty:
+            ticker = column[-1] if isinstance(column, tuple) else column
+            values = values[~days_without_values[ticker].to_numpy()]
         valid = values.notna().to_numpy()
 
         if not valid.any():
@@ -1085,10 +1095,12 @@ def apply_transform(
     is_series = isinstance(frame, pd.Series)
     frame = frame.to_frame() if is_series else frame
 
+    # Each ticker of a daily table that mixes calendars runs the steps over its own trading
+    # days, so a holiday of its exchange is neither a move nor a gap in its windows.
     for name, window in steps:
         if name in ROLLING_STEPS and window is not None:
             log_interior_gaps(frame, name, int(window), reported)
-        frame = apply_step(frame, name, window)
+        frame = apply_over_trading_days(frame, apply_step, name, window)
 
     frame = frame.replace([np.inf, -np.inf], np.nan)
 

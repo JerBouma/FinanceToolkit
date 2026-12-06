@@ -855,15 +855,8 @@ def rebase_result(
     labels = list(values.columns)
     # A column show_columns leaves out is not in the answer, so the notes don't name it.
     if show_columns is not None:
-        wanted = {str(name).lower() for name in show_columns}
         kept = pd.Series(
-            [
-                any(
-                    str(level).lower() in wanted
-                    for level in (label if isinstance(label, tuple) else (label,))
-                )
-                for label in labels
-            ],
+            [shows_column(label, show_columns) for label in labels],
             index=missing.index,
         )
         missing = missing & kept
@@ -1031,28 +1024,87 @@ def _fit_to_size(
 MAXIMUM_FILLED_DATES = 5
 
 
-def filled_day_notes(result: Any) -> list[str]:
+def shows_column(label: Any, show_columns: list[str] | None) -> bool:
+    """
+    Whether a column stays in the answer with show_columns, which keeps a column when any
+    level of its label is one of the names, in any casing.
+
+    Args:
+        label (Any): The column label, a tuple for (column, ticker) columns.
+        show_columns (list[str] | None): The names to keep, or None for every column.
+
+    Returns:
+        bool: True when the column stays in the answer.
+    """
+    if show_columns is None:
+        return True
+
+    wanted = {str(name).lower() for name in show_columns}
+
+    return any(
+        str(level).lower() in wanted
+        for level in (label if isinstance(label, tuple) else (label,))
+    )
+
+
+def is_price_table(result: Any) -> bool:
+    """
+    Whether a result is a table of daily prices with (column, ticker) columns, which can
+    carry a ticker's last close over the days only another ticker traded.
+
+    Args:
+        result (Any): The answer of a tool call.
+
+    Returns:
+        bool: True for prices with Close, Volume and Return columns per ticker.
+    """
+    return (
+        isinstance(result, pd.DataFrame)
+        and result.columns.nlevels == 2  # noqa: PLR2004
+        and {"Close", "Volume", "Return"} <= set(result.columns.get_level_values(0))
+    )
+
+
+def filled_day_notes(
+    result: Any,
+    show_columns: list[str] | None = None,
+    transform: str | list[str] | None = None,
+) -> list[str]:
     """
     Names the days a ticker did not trade, such as an exchange holiday, in daily prices that
     carry its last price over them (fill_nan). Such a day repeats the last close with a
     Volume of 0 and no Return, which reads as a flat day on a chart.
 
     Args:
-        result (Any): The answer of a tool call, prices with (column, ticker) columns.
+        result (Any): The answer of a tool call, prices with (column, ticker) columns, before
+            any transform.
+        show_columns (list[str] | None): The fields the answer keeps: a ticker none of whose
+            columns stays in the answer is not named. Defaults to None, which names every ticker.
+        transform (str | list[str] | None): The transform the answer's values went through,
+            named in the notes as it ran over the repeated closes as they are. Defaults to None.
 
     Returns:
         list[str]: A note per ticker with filled days, empty for any other answer.
     """
-    if not (
-        isinstance(result, pd.DataFrame)
-        and result.columns.nlevels == 2  # noqa: PLR2004
-        and {"Close", "Volume", "Return"} <= set(result.columns.get_level_values(0))
-    ):
+    if not is_price_table(result):
         return []
 
     notes = []
+    # The steps of a transform run over the table as it is, repeated closes included, which
+    # the transformed values no longer show.
+    effect = (
+        f"and transform={transform!r} ran over them as they are"
+        if transform
+        else "so they do not count in returns or volatility"
+    )
 
     for ticker in result["Close"].columns:
+        if not any(
+            shows_column(label, show_columns)
+            for label in result.columns
+            if label[1] == ticker
+        ):
+            continue
         close = result["Close"][ticker]
         filled = (
             close.notna()
@@ -1072,8 +1124,8 @@ def filled_day_notes(result: Any) -> list[str]:
             notes.append(
                 f"{ticker} did not trade on {shown}{more} (a holiday on its exchange, "
                 "while another ticker or the benchmark traded): those rows repeat the last "
-                "close with a Volume of 0 and no Return, so they do not count in returns or "
-                "volatility. fill_nan=false leaves them empty."
+                f"close with a Volume of 0 and no Return, {effect}. fill_nan=false leaves them "
+                "empty."
             )
 
     return notes

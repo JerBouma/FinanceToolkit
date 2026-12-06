@@ -930,6 +930,27 @@ def test_the_trailing_beta_uses_the_last_days_both_traded():
     )
 
 
+def test_the_trailing_beta_of_a_coin_compounds_its_weekends_into_monday():
+    returns = _stock_next_to_a_coin()
+    benchmark = returns["STOCK"]
+
+    betas = calculate_trailing_beta(returns[["COIN"]], benchmark)
+
+    # The coin's return of each Monday is its move since Friday, as the stock's is.
+    growth = (1 + returns["COIN"]).cumprod()
+    shared = benchmark.dropna().index
+    paired = pd.concat(
+        [growth.loc[shared].pct_change(), benchmark.loc[shared]], axis=1
+    ).iloc[-252:]
+    assert betas["COIN"] == pytest.approx(
+        paired.iloc[:, 0].cov(paired.iloc[:, 1]) / paired.iloc[:, 1].var()
+    )
+    own = pd.concat([returns["COIN"], benchmark], axis=1).dropna().iloc[-252:]
+    assert betas["COIN"] != pytest.approx(
+        own.iloc[:, 0].cov(own.iloc[:, 1]) / own.iloc[:, 1].var()
+    )
+
+
 def test_the_portfolio_volatility_uses_the_trading_days_of_the_portfolio():
     returns = _stock_next_to_a_coin()
     returns.loc[returns.index.dayofweek >= 5, "COIN"] = np.nan  # noqa: PLR2004

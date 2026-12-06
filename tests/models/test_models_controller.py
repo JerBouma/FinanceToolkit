@@ -831,10 +831,9 @@ def test_get_merton_distance_to_default(recorder, models_module):
     recorder.capture(models_module.get_merton_distance_to_default(time_horizon=2))
 
 
-def test_get_synthetic_credit_rating(recorder, models_module, monkeypatch):
+def synthetic_rating_table(small_scale=1.5):
+    """A rating table in Damodaran's layout, the small and financial ranges scaled from the large."""
     import pandas as pd  # noqa: PLC0415
-
-    from financetoolkit.models.valuation import damodaran_model  # noqa: PLC0415
 
     bounds = [
         -100000,
@@ -887,7 +886,7 @@ def test_get_synthetic_credit_rating(recorder, models_module, monkeypatch):
         0.0055,
         0.004,
     ]
-    table = pd.concat(
+    return pd.concat(
         [
             pd.DataFrame(
                 {
@@ -898,15 +897,53 @@ def test_get_synthetic_credit_rating(recorder, models_module, monkeypatch):
                     "Default Spread": spreads,
                 }
             )
-            for firm_type, scale in (("Large", 1), ("Small", 1.5), ("Financial", 0.3))
+            for firm_type, scale in (
+                ("Large", 1),
+                ("Small", small_scale),
+                ("Financial", 0.3),
+            )
         ]
     )
+
+
+def test_get_synthetic_credit_rating(recorder, models_module, monkeypatch):
+    from financetoolkit.models.valuation import damodaran_model  # noqa: PLC0415
+
+    table = synthetic_rating_table()
     monkeypatch.setattr(damodaran_model, "get_synthetic_rating_table", lambda: table)
 
     recorder.capture(models_module.get_synthetic_credit_rating())
     recorder.capture(models_module.get_synthetic_credit_rating(firm_type="small"))
     with pytest.raises(InvalidArgumentError, match="firm_type must be one of"):
         models_module.get_synthetic_credit_rating(firm_type="tiny")
+
+
+def test_synthetic_credit_rating_of_a_basket_total_uses_its_summed_market_cap(
+    basket_toolkit, monkeypatch
+):
+    from financetoolkit.models.valuation import damodaran_model  # noqa: PLC0415
+
+    # A small table that needs a far higher coverage, so that the table read shows in the rating.
+    monkeypatch.setattr(
+        damodaran_model,
+        "get_synthetic_rating_table",
+        lambda: synthetic_rating_table(small_scale=5),
+    )
+
+    automatic = basket_toolkit.models.get_synthetic_credit_rating()
+    large = basket_toolkit.models.get_synthetic_credit_rating(firm_type="large")
+    small = basket_toolkit.models.get_synthetic_credit_rating(firm_type="small")
+
+    # AAPL and MSFT are large in 2020-2022, so is their Total: it reads the large table as they do.
+    periods = ["2020", "2021", "2022"]
+    assert (
+        automatic.loc[("Total", "Rating"), periods].tolist()
+        == large.loc[("Total", "Rating"), periods].tolist()
+    )
+    assert (
+        automatic.loc[("Total", "Rating"), periods].tolist()
+        != small.loc[("Total", "Rating"), periods].tolist()
+    )
 
 
 def test_get_peer_comparison_without_peer_data(models_module):

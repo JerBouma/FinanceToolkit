@@ -45,6 +45,7 @@ from financetoolkit.utilities.statistics_model import (
     PERIODS_PER_YEAR,
     by_own_trading_days,
     drop_non_finite,
+    get_returns_between_shared_dates,
     to_period_index,
     validate_period,
 )
@@ -4541,7 +4542,9 @@ def get_excess_return(
     return excess_return
 
 
-def get_correlation_matrix(returns: pd.DataFrame) -> pd.DataFrame:
+def get_correlation_matrix(
+    returns: pd.DataFrame, period: str | None = None
+) -> pd.DataFrame:
     """
     Calculate the correlation matrix: how closely every pair of assets moves together.
 
@@ -4550,8 +4553,16 @@ def get_correlation_matrix(returns: pd.DataFrame) -> pd.DataFrame:
     provided returns DataFrame at once. This is a prerequisite for portfolio variance
     calculations and any mean-variance optimization work.
 
+    With a period, the returns are daily returns and every pair is correlated over the same
+    span of time: the returns of the dates only one of the two traded (a cryptocurrency's
+    weekend) are compounded into the next date both traded, and those returns are compounded
+    per period (see `get_returns`), so that every period ends on the same day for both.
+
     Args:
         returns (pd.DataFrame): A Dataframe of returns with one column per asset.
+        period (str | None, optional): The period of the returns the pairs are correlated on,
+            from daily returns. Options are: "daily", "weekly", "monthly", "quarterly",
+            "yearly". Defaults to None, which correlates the returns as given.
 
     Returns:
         pd.DataFrame: The N x N correlation matrix, with assets as both the index
@@ -4560,10 +4571,15 @@ def get_correlation_matrix(returns: pd.DataFrame) -> pd.DataFrame:
     if not isinstance(returns, pd.DataFrame):
         raise TypeError("Expects pd.DataFrame, no other value.")
 
-    return returns.corr()
+    if period is None:
+        return returns.corr()
+
+    return get_pairwise_matrix(returns, period, "corr")
 
 
-def get_covariance_matrix(returns: pd.DataFrame) -> pd.DataFrame:
+def get_covariance_matrix(
+    returns: pd.DataFrame, period: str | None = None
+) -> pd.DataFrame:
     """
     Calculate the covariance matrix: how far every pair of assets moves together, in the units
     of the returns squared.
@@ -4573,8 +4589,17 @@ def get_covariance_matrix(returns: pd.DataFrame) -> pd.DataFrame:
     provided returns DataFrame at once. This is a prerequisite for portfolio variance
     calculations and any mean-variance optimization work.
 
+    With a period, the returns are daily returns and the covariance of every pair is taken over
+    the same span of time: the returns of the dates only one of the two traded (a
+    cryptocurrency's weekend) are compounded into the next date both traded, and those returns
+    are compounded per period (see `get_returns`), so that every period ends on the same day
+    for both.
+
     Args:
         returns (pd.DataFrame): A Dataframe of returns with one column per asset.
+        period (str | None, optional): The period of the returns the covariances are taken on,
+            from daily returns. Options are: "daily", "weekly", "monthly", "quarterly",
+            "yearly". Defaults to None, which takes the returns as given.
 
     Returns:
         pd.DataFrame: The N x N covariance matrix, with assets as both the index
@@ -4583,7 +4608,63 @@ def get_covariance_matrix(returns: pd.DataFrame) -> pd.DataFrame:
     if not isinstance(returns, pd.DataFrame):
         raise TypeError("Expects pd.DataFrame, no other value.")
 
-    return returns.cov()
+    if period is None:
+        return returns.cov()
+
+    return get_pairwise_matrix(returns, period, "cov")
+
+
+def get_pairwise_matrix(
+    returns: pd.DataFrame, period: str, statistic: str
+) -> pd.DataFrame:
+    """
+    Calculate the correlation or covariance of every pair of assets from their daily returns,
+    each pair over the dates both traded and compounded per period.
+
+    Assets that trade on the same dates (a stock and its benchmark on one exchange) need no
+    pairing, so their period returns are compounded at once; next to an asset that trades on
+    other dates (a cryptocurrency, another exchange's holidays), each pair takes the returns
+    between the dates both traded (see `get_returns_between_shared_dates`) before compounding,
+    so that a coin's week, which ends on Sunday, is not paired with a stock's week ending on
+    Friday.
+
+    Args:
+        returns (pd.DataFrame): Daily returns with one column per asset, NaN on the dates an
+            asset did not trade.
+        period (str): The period of the returns. Options are: "daily", "weekly", "monthly",
+            "quarterly", "yearly".
+        statistic (str): The statistic of every pair. Options are: "corr" (the correlation),
+            "cov" (the covariance).
+
+    Returns:
+        pd.DataFrame: The N x N matrix, with assets as both the index and the columns.
+    """
+    traded = returns.notna()
+    traded = traded[traded.any(axis=1)]
+
+    if traded.empty:
+        return getattr(returns, statistic)()
+
+    if traded.eq(traded.iloc[:, 0], axis=0).all().all():
+        same_dates = returns.loc[traded.index]
+        same_dates = (
+            same_dates if period == "daily" else get_returns(same_dates, period)
+        )
+        return getattr(same_dates, statistic)()
+
+    columns = returns.columns
+    matrix = pd.DataFrame(float("nan"), index=columns, columns=columns)
+
+    for position, asset in enumerate(columns):
+        for other in columns[position:]:
+            pair = get_returns_between_shared_dates(
+                returns[[asset] if asset == other else [asset, other]]
+            )
+            pair = pair if period == "daily" else get_returns(pair, period)
+            value = getattr(pair.iloc[:, 0], statistic)(pair.iloc[:, -1])
+            matrix.loc[asset, other] = matrix.loc[other, asset] = value
+
+    return matrix
 
 
 @by_own_trading_days(compound=True)

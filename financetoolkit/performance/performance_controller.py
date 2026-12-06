@@ -591,23 +591,34 @@ class Performance:
 
     def _get_matrix_returns(self, period: str) -> pd.DataFrame:
         """
-        The returns of the Covariance and Correlation Matrix, with a warning when the date
-        range holds fewer than three of them: a yearly default over a few years leaves a
-        handful of points per pair, or none (a matrix of NaN).
+        The daily returns of the Covariance and Correlation Matrix, which the model compounds per
+        period for every pair, as get_returns does, so the first period of the range has a return
+        too: the close-to-close Return of the period data has no close before it to start from.
+        A warning is logged when the date range holds fewer than three periods: a yearly default
+        over a few years leaves a handful of points per pair, or none (a matrix of NaN).
         """
-        returns = self._historical_data[period]["Return"].loc[
+        check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
+
+        returns = self._historical_data["daily"]["Return"].loc[
             self._start_date : self._end_date
         ]
-        observations = len(returns.dropna(how="all"))
+        observations = len(
+            (
+                returns
+                if period == "daily"
+                else performance_model.get_returns(returns, period)
+            ).dropna(how="all")
+        )
 
         if observations < MINIMUM_MATRIX_OBSERVATIONS:
             logger.warning(
                 "There are %s %s returns between %s and %s, too few for a covariance or correlation. "  # noqa: E501
-                "Use a higher frequency period, such as period='monthly'.",
+                "Use a longer date range or a higher frequency period than %s.",
                 observations,
                 period,
                 self._start_date,
                 self._end_date,
+                period,
             )
 
         return returns
@@ -9954,7 +9965,11 @@ class Performance:
 
         Where sigma_A and sigma_B are the standard deviations: the Pearson correlation of the period returns
         (such as monthly) within the Toolkit's date range, using the overlapping (pairwise complete)
-        observations of each pair.
+        observations of each pair. The period returns compound the daily returns within each period, so the
+        first period of the range has one too. Next to an asset that trades on other days, such as a
+        cryptocurrency, each pair takes the returns between the days both traded: the returns of the days only
+        one of them traded are compounded into the next day both traded, so a coin's week ends on the same day
+        as a stock's.
 
         The frequency of the returns sets the number of observations: yearly returns over five years give only a
         handful of points per pair, which makes the correlations close to meaningless, so monthly or weekly returns
@@ -10015,7 +10030,7 @@ class Performance:
 
         returns = self._get_matrix_returns(period)
 
-        correlation_matrix = performance_model.get_correlation_matrix(returns)
+        correlation_matrix = performance_model.get_correlation_matrix(returns, period)
 
         return apply_rounding(
             correlation_matrix, rounding if rounding is not None else self._rounding
@@ -10048,6 +10063,10 @@ class Performance:
         covariance (with N - 1 in the denominator) of the N period returns (such as monthly) within the Toolkit's date
         range, per period and not annualized, using the overlapping (pairwise complete) observations of each pair, and w
         is the vector of portfolio weights. The diagonal holds the variance of each asset, the square of its volatility.
+        The period returns compound the daily returns within each period, so the first period of the range has one
+        too. Next to an asset that trades on other days, such as a cryptocurrency, each pair takes the returns between
+        the days both traded: the returns of the days only one of them traded are compounded into the next day both
+        traded, so a coin's week ends on the same day as a stock's.
 
         A positive covariance means two assets tend to rise and fall together, a negative one that one tends to rise
         when the other falls, which is what diversifies a portfolio. Its size depends on the volatility of both assets,
@@ -10118,7 +10137,7 @@ class Performance:
 
         returns = self._get_matrix_returns(period)
 
-        covariance_matrix = performance_model.get_covariance_matrix(returns)
+        covariance_matrix = performance_model.get_covariance_matrix(returns, period)
 
         return apply_rounding(
             covariance_matrix, rounding if rounding is not None else self._rounding

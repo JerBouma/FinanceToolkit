@@ -2936,6 +2936,8 @@ class DistressModels:
         - A coverage ratio below the lowest bound of the table gets the worst rating.
         - The market capitalization is compared with five billion in the reporting
           currency; for companies that do not report in US dollars, pass the firm type.
+        - The Total of a basket has no share price; its market capitalization is the sum
+          of those of its companies, and is missing when one of them has none.
 
         As an example:
 
@@ -2996,6 +2998,12 @@ class DistressModels:
         market_cap = self._period_prices() * self._rows(
             self._income_statement, "Weighted Average Shares Diluted"
         )
+        if "Total" in self._tickers:
+            # The Total of a basket has no share price, so its size is the summed market cap of
+            # its companies, as in the ratios; without that it would always read the small table.
+            market_cap = valuation_model.get_basket_market_cap(
+                market_cap.drop(index="Total").T
+            ).T
 
         risk_free = self._period_risk_free_rate(coverage.columns)
 

@@ -878,6 +878,21 @@ class Toolkit:
         | Tax Rate Divergence                         |  0.0994 |  0.0023 |  0.017  |  -0.0295 |   0.1706 |
 
         """
+        return self._get_ratios()
+
+    def _get_ratios(self, as_filed: bool = False) -> "Ratios":
+        """
+        Builds the Ratios module on the data of the Toolkit.
+
+        Args:
+            as_filed (bool, optional): Whether the daily ratios apply each period's figures from
+                the day they were public (the filing day, else the period end plus the filing
+                deadline), as the factor backtests need, instead of from the day the Toolkit uses
+                elsewhere. Defaults to False.
+
+        Returns:
+            Ratios: The Ratios module.
+        """
         # Imported when first used, so the Finance Toolkit loads only what is needed.
         from financetoolkit.ratios.ratios_controller import Ratios  # noqa: PLC0415
         from financetoolkit.ratios.sources import (  # noqa: PLC0415
@@ -915,12 +930,18 @@ class Toolkit:
             analyst_estimates_conversion=lambda estimates: self._point_in_time_analyst_estimates(
                 self._convert_analyst_estimates(estimates)
             ),
-            period_end_dates=lambda: self._get_daily_start_dates(
-                self._get_module_statement("balance_sheet_statement", "Ratios")
+            period_end_dates=lambda: (
+                self._get_availability_dates(
+                    self._get_module_statement("balance_sheet_statement", "Ratios"),
+                    filing_deadline=True,
+                )
+                if as_filed
+                else self._get_daily_start_dates(
+                    self._get_module_statement("balance_sheet_statement", "Ratios")
+                )
             ),
-            filing_dates=lambda: self._get_availability_dates(
-                self._get_module_statement("balance_sheet_statement", "Ratios"),
-                filing_deadline=True,
+            as_filed_function=(
+                None if as_filed else lambda: self._get_ratios(as_filed=True)
             ),
             currency_function=self._get_listing_currencies,
             gross_domestic_product_function=lambda: economics_model.get_gross_domestic_product(
@@ -7402,6 +7423,11 @@ class Toolkit:
         With currency conversion, the statement is converted to the currency of the historical data at the average
         exchange rate of each period, as IAS 21.39-40 does for income and expenses. EPS and EPS Diluted are converted
         as well; share counts and ratios are not.
+
+        From Yahoo Finance, the Operating Income is the operating income as the company reports it (Yahoo Finance's
+        Total Operating Income as Reported, which matches FinancialModelingPrep's) wherever Yahoo Finance has it, and
+        Yahoo Finance's own operating income, which leaves out items it considers unusual such as restructuring, for
+        the periods without it.
 
         Also known as: profit and loss, revenue, net income, earnings, P&L statement.
 

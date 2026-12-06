@@ -1033,3 +1033,59 @@ def test_holdings_are_matched_on_an_identifier_both_funds_give():
     assert labels[7] == labels[8] == "RACE.MI"
     assert labels[3] == "RACE"
     assert labels[9] == "Pool 5%"
+
+
+def _quarterly_statement(reported):
+    """A statement of 2024Q1 to 2025Q4 in which each ticker reports the given quarters."""
+    columns = pd.period_range("2024Q1", "2025Q4", freq="Q")
+    return pd.DataFrame(
+        {
+            (ticker, "Interest Expense"): [
+                1.0 if str(column) in quarters else np.nan for column in columns
+            ]
+            for ticker, quarters in reported.items()
+        },
+        index=columns,
+    ).T
+
+
+def test_reporting_spans_follow_how_often_each_ticker_reports():
+    every_quarter = [f"{year}Q{q}" for year in (2024, 2025) for q in range(1, 5)]
+    statement = _quarterly_statement(
+        {
+            "QUARTERLY": every_quarter,
+            "HALF_YEARLY": ["2024Q2", "2024Q4", "2025Q2", "2025Q4"],
+            "IRREGULAR": ["2024Q1", "2024Q4", "2025Q1", "2025Q3"],
+            "ONE_MISSING": [q for q in every_quarter if q != "2025Q2"],
+            "ONCE": ["2025Q4"],
+        }
+    )
+
+    spans = helpers.get_reporting_spans(statement)
+
+    assert spans.loc["QUARTERLY"].dropna().tolist() == [1.0] * 7
+    assert spans.loc["HALF_YEARLY"].dropna().tolist() == [2.0] * 3
+    assert spans.loc["IRREGULAR"].dropna().tolist() == [3.0, 1.0, 2.0]
+    assert spans.loc["ONE_MISSING"].dropna().tolist() == [1.0] * 4 + [2.0, 1.0]
+    assert spans.loc["ONCE"].isna().all()
+    # How often each reports: a missing filing leaves a quarterly reporter quarterly.
+    assert spans.median(axis=1).to_dict() == pytest.approx(
+        {
+            "HALF_YEARLY": 2.0,
+            "IRREGULAR": 2.0,
+            "ONCE": np.nan,
+            "ONE_MISSING": 1.0,
+            "QUARTERLY": 1.0,
+        },
+        nan_ok=True,
+    )
+
+
+def test_reporting_spans_need_periods_as_columns():
+    statement = pd.DataFrame(
+        [[1.0, 2.0]],
+        index=pd.MultiIndex.from_tuples([("A", "Revenue")]),
+        columns=["2024", "2025"],
+    )
+
+    assert helpers.get_reporting_spans(statement).isna().all().all()

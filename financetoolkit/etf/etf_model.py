@@ -33,15 +33,25 @@ TOP_HOLDINGS = 10
 # a rounding error rather than a valuation.
 CANCELLED_EARNINGS = 1e-9
 
+# A month, abbreviated or in full, as it appears in the expiry of a future.
+MONTH = (
+    r"(?:JAN(?:UARY)?|FEB(?:RUARY)?|MAR(?:CH)?|APR(?:IL)?|MAY|JUNE?|JULY?|AUG(?:UST)?"
+    r"|SEP(?:T(?:EMBER)?)?|OCT(?:OBER)?|NOV(?:EMBER)?|DEC(?:EMBER)?)"
+)
+# The expiry of a future: a date ("12/18/2026", "2026-12-18") or a month with or without its
+# day and year, apart or attached ("DEC 18 26", "Dec26", "DEC2026", "December 2026").
+EXPIRY = rf"(?:\d|{MONTH}(?:[\s-]*\d{{1,4}})*\b)"
 # The names of the lines of a fund's holdings that are not a security: cash, collateral,
 # pending dividends, margin, the contra lines that offset a future or stand in for a
-# contingent value right, futures with an expiry (so "Future plc" stays a stock) and cash
-# sweep funds (Vanguard's MKTLIQ).
+# contingent value right, futures with an expiry after or before the word (so "Future plc"
+# stays a stock) and cash sweep funds (Vanguard's MKTLIQ).
 NOT_A_SECURITY = re.compile(
     r"\b(?:COLLATERAL|PENDING|CONTRA|MARGIN|MKTLIQ)\b|\bLIQUIDITY\s+FUND\b"
-    r"|\bFUT(?:URES?)?\b\s+(?:\d|(?:JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)\b)",
+    rf"|\bFUT(?:URES?)?\b\s+{EXPIRY}|\b{MONTH}[\s-]*\d{{2,4}}\s+FUT(?:URES?)?\b",
     re.IGNORECASE,
 )
+# The format of an ISIN (ISO 6166): a country code, nine characters and a check digit.
+ISIN_FORMAT = re.compile(r"^[A-Z]{2}[A-Z0-9]{9}\d$")
 # A currency named in full ("US DOLLAR", "JAPANESE YEN", "POUND STERLING") or by its code.
 CURRENCY = (
     r"(?:(?:[A-Z.]+\s+){0,2}(?:DOLLARS?|EUROS?|YEN|POUNDS?(?:\s+STERLING)?|STERLING|FRANCS?"
@@ -134,7 +144,12 @@ def is_security(holdings: pd.DataFrame) -> pd.Series:
       International" and "Dollar General Corp" are stocks.
     - A CUSIP starting with 999 or CASH, which fund administrators use for cash lines.
 
-    A missing ISIN is not a sign of cash: Financial Modeling Prep lists Asian stocks and Treasuries without one.
+    The identifiers come before the names: a line with a ticker (its label, other than its ISIN or name) and an ISIN
+    is a security whatever its name says, as cash, collateral, margin and futures lines carry no issuer's ISIN. So
+    "INGERSOLL RAND", which ends in the name of a currency, is a stock. A missing ISIN is not a sign of cash:
+    Financial Modeling Prep lists Asian stocks and Treasuries without one. The holdings carry no asset class per
+    line, so a money market fund the fund holds as cash (such as a securities lending cash fund with its own ISIN)
+    counts as a security.
 
     Args:
         holdings (pd.DataFrame): The holdings of one or more funds, with the Name and CUSIP
@@ -150,6 +165,19 @@ def is_security(holdings: pd.DataFrame) -> pd.Series:
         flagged |= names.str.contains(NOT_A_SECURITY) | names.str.fullmatch(
             CASH_OR_CURRENCY
         )
+        if "ISIN" in holdings:
+            isins = holdings["ISIN"].fillna("").astype(str).str.strip().str.upper()
+            labels = pd.Series(
+                holdings.index.get_level_values(-1).astype(str).str.strip(),
+                index=holdings.index,
+            )
+            tickers = (
+                ~labels.isin(["", "nan", "None"])
+                & labels.ne(isins)
+                & labels.ne(names.str.strip())
+            )
+            # A name says less than the identifiers of the issuer the line carries.
+            flagged &= ~(tickers & isins.str.fullmatch(ISIN_FORMAT))
     if "CUSIP" in holdings:
         cusips = holdings["CUSIP"].fillna("").astype(str).str.strip().str.upper()
         flagged |= cusips.str.startswith(("999", "CASH"))

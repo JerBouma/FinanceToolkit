@@ -767,16 +767,18 @@ def get_historical_data(
             ", ".join(yf_tickers),
         )
 
+    # FinancialModelingPrep was asked first (a key, no source enforced) but Yahoo Finance
+    # answered for every ticker.
     if (
         yf_tickers
         and not fmp_tickers
-        and enforce_source == "FinancialModelingPrep"
+        and api_key
+        and enforce_source is None
         and show_errors
     ):
         logger.warning(
-            "No data found using FinancialModelingPrep, this is usually due to Bandwidth "
-            "API limits or usage of the Free plan.\n"
-            "Therefore data was retrieved from YahooFinance instead for: %s",
+            "No historical data found for %s using FinancialModelingPrep, usually due to "
+            "its API limits or the Free plan, so it was retrieved from Yahoo Finance instead.",
             ", ".join(yf_tickers),
         )
 
@@ -815,7 +817,12 @@ def get_historical_data(
         historical_data = historical_data.reindex(reorder_tickers, level=1, axis=1)
 
         if "Dividends" in historical_data.columns:
-            historical_data["Dividends"] = historical_data["Dividends"].fillna(0)
+            # The days without a payment are 0; a ticker whose dividends could not be
+            # retrieved (all NaN) stays NaN, as its dividends are unknown rather than none.
+            dividends = historical_data["Dividends"]
+            historical_data["Dividends"] = dividends.fillna(
+                dict.fromkeys(dividends.columns[dividends.notna().any()], 0)
+            )
 
         if fill_nan:
             historical_data = fill_non_trading_days(historical_data, return_column)
@@ -1001,6 +1008,13 @@ def convert_daily_to_other_period(
     period_historical_data.columns = pd.Index(
         list(period_historical_data.columns)
     ).set_names(daily_historical_data.columns.names)
+
+    if "Dividends" in period_historical_data:
+        # A period without any known dividend (they could not be retrieved) stays NaN
+        # rather than summing to 0.
+        period_historical_data["Dividends"] = period_historical_data["Dividends"].where(
+            daily_historical_data["Dividends"].notna().groupby(dates).any()
+        )
 
     if trading_data is not daily_historical_data:
         flat_bars = daily_historical_data[open_high_low].groupby(dates).last()

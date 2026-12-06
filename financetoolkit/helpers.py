@@ -1270,6 +1270,39 @@ def calendar_periods(frame: pd.DataFrame) -> pd.DataFrame:
     )
 
 
+def get_reporting_spans(statement: pd.DataFrame) -> pd.DataFrame:
+    """
+    The number of statement periods each reported column of every ticker covers: the periods
+    since the ticker's previous reported column. A company reports its flows over the time
+    since its previous report, so on quarterly columns a company that reports every quarter
+    has spans of 1, one that reports half-yearly (only a second and a fourth quarter) spans
+    of 2, and one that reports irregularly spans that differ. A single missing filing makes
+    one span longer; how often a ticker reports is the typical (median) span.
+
+    Args:
+        statement (pd.DataFrame): A statement with the tickers (and line items) as index and
+            the periods (a PeriodIndex) as columns.
+
+    Returns:
+        pd.DataFrame: The span per ticker (rows) and period (columns), NaN for a period the
+        ticker did not report and for its first reported period, which has none before it.
+        Without periods as columns, every span is NaN.
+    """
+    reported = statement.notna().groupby(level=0).any()
+
+    if not isinstance(statement.columns, pd.PeriodIndex) or reported.empty:
+        return reported.astype(float) * np.nan
+
+    ordinals = pd.DataFrame(
+        np.tile(statement.columns.asi8.astype(float), (len(reported), 1)),
+        index=reported.index,
+        columns=statement.columns,
+    ).where(reported)
+    previous = ordinals.shift(1, axis=1).ffill(axis=1)
+
+    return (ordinals - previous).where(reported)
+
+
 def trailing_sum(frame: pd.DataFrame, trailing: int | None) -> pd.DataFrame:
     """
     Sums a flow (an income or cash flow statement item) over the trailing calendar periods,

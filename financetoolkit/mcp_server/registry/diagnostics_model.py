@@ -191,6 +191,8 @@ MISSING_DATA_PATTERN = re.compile(
     # values of a first period the daily prices do not reach.
     r"|^No country equity risk premium is available for the countries\b"
     r"|^The daily prices do not reach back to the end of\b"
+    # Quarterly columns of a company that reports less often, whose flows span more time.
+    r"|\bcover more than a quarter per column\b"
 )
 
 # The notes that make an empty table with its columns the answer itself (no bubble episode

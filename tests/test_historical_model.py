@@ -566,3 +566,114 @@ def test_a_period_ends_at_the_last_traded_price_in_the_currency():
     )
     assert valued["USD"].tolist() == [100.0, 100.0, 100.0, 80.0, 100.0, 100.0]
     assert valued["EUR"].eq(100.0).all()
+
+
+def _fmp_answers(failing):
+    """
+    FinancialModelingPrep's answers at the network boundary for KO and PEP, which close at 100
+    and pay a dividend of 1 on 2024-01-04; the requests of `failing` (endpoint, symbol) get
+    the limit message.
+    """
+    import json
+    from urllib.parse import parse_qs, urlsplit
+
+    days = ["2024-01-02", "2024-01-03", "2024-01-04", "2024-01-05"]
+
+    class Answer:
+        def __init__(self, body):
+            self.status_code = 200
+            self.text = json.dumps(body)
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return json.loads(self.text)
+
+    def get_request(url, **kwargs):
+        parts = urlsplit(url)
+        endpoint = parts.path.removeprefix("/stable/")
+        symbol = parse_qs(parts.query)["symbol"][0]
+        if (endpoint, symbol) in failing:
+            return Answer({"Error Message": "Limit Reach . Please upgrade your plan."})
+        if endpoint == "dividends":
+            return Answer([{"date": "2024-01-04", "adjDividend": 1.0, "dividend": 1.0}])
+        price = "adjClose" if endpoint.endswith("dividend-adjusted") else "close"
+        return Answer(
+            [
+                {
+                    "date": day,
+                    "open": 100.0,
+                    "high": 100.0,
+                    "low": 100.0,
+                    price: 100.0,
+                    "volume": 1,
+                }
+                for day in days
+            ]
+        )
+
+    return get_request
+
+
+def test_dividends_that_could_not_be_retrieved_stay_unknown_per_ticker(monkeypatch):
+    monkeypatch.setattr(
+        historical_model.fmp_model,
+        "get_request",
+        _fmp_answers({("dividends", "KO")}),
+    )
+
+    daily, _ = historical_model.get_historical_data(
+        ["KO", "PEP"],
+        api_key="KEY",
+        start="2024-01-02",
+        end="2024-01-05",
+        sleep_timer=False,
+        user_subscription="Premium",
+    )
+    yearly = historical_model.convert_daily_to_other_period("yearly", daily)
+
+    # KO's dividends are unknown, PEP's are 0 on the days without a payment.
+    assert daily[("Dividends", "KO")].isna().all()
+    assert daily[("Dividends", "PEP")].sum() == pytest.approx(1.0)
+    assert daily[("Dividends", "PEP")].notna().all()
+    assert yearly[("Dividends", "KO")].isna().all()
+    assert yearly[("Dividends", "PEP")].iloc[-1] == pytest.approx(1.0)
+
+
+def test_yahoo_finance_standing_in_for_every_ticker_is_said(monkeypatch, caplog):
+    from financetoolkit.mcp_server.registry.diagnostics_model import (
+        MISSING_DATA_PATTERN,
+    )
+
+    monkeypatch.setattr(
+        historical_model.fmp_model,
+        "get_request",
+        _fmp_answers({("historical-price-eod/full", "KO")}),
+    )
+    yahoo = _frame("2024-01-02", "2024-01-05").assign(
+        Open=1.0, High=1.0, Low=1.0, Close=1.0, Volume=1.0, Dividends=0.0
+    )
+    monkeypatch.setattr(
+        historical_model.yfinance_model,
+        "get_historical_data",
+        lambda *args, **kwargs: yahoo,
+    )
+
+    with caplog.at_level("WARNING"):
+        historical_model.get_historical_data(
+            ["KO"],
+            api_key="KEY",
+            start="2024-01-02",
+            end="2024-01-05",
+            sleep_timer=False,
+            show_errors=True,
+        )
+
+    message = next(
+        record.getMessage()
+        for record in caplog.records
+        if "retrieved from Yahoo Finance instead" in record.getMessage()
+    )
+    assert message.startswith("No historical data found for KO")
+    assert MISSING_DATA_PATTERN.search(message)

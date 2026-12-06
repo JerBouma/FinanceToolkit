@@ -15,6 +15,7 @@ from financetoolkit.helpers import (
     calendar_periods,
     check_trailing,
     consensus_estimates,
+    get_reporting_spans,
     leading_sum,
     require_input,
     trailing_mean,
@@ -437,6 +438,24 @@ class ValuationModels:
         periods_per_year = 4 if self._quarterly else 1
         span = trailing or 1
 
+        if self._quarterly and span == 1:
+            # The flows of a column cover the time since the previous report, which for a company that
+            # reports less often than every quarter (half-yearly, or irregularly) is longer than the quarter
+            # of the rates. The statements hold no flows of a single quarter, so this is said, not adjusted.
+            reporting_spans = get_reporting_spans(self._cash_flow_statement).median(
+                axis=1
+            )
+            if not (longer := reporting_spans[reporting_spans > 1]).empty:
+                logger.warning(
+                    "The quarterly statements of %s cover more than a quarter per column, so their Interest "
+                    "Expense and Cost of Debt span that time while the Cost of Equity is a quarter's: the "
+                    "quarterly WACC sets the one against the other. Use yearly data for these companies.",
+                    ", ".join(
+                        f"{ticker} ({3 * typical:g} months)"
+                        for ticker, typical in longer.items()
+                    ),
+                )
+
         risk_free_rate = risk_free_rate / periods_per_year
         # Scaled after the premium is averaged, which compares per-period benchmark returns with the per-period rate.  # noqa: E501
         risk_free_span = risk_free_rate * span
@@ -731,6 +750,11 @@ class ValuationModels:
         and the period's daily returns come from the year before the start date where available, and its
         market value is left empty where they do not reach. With quarterly data the rates are per quarter, the
         risk-free yield divided by four.
+        - A company that reports less often than every quarter, such as half-yearly, has quarterly columns whose
+          Interest Expense covers the time since its previous report (six months), so its quarterly Cost of Debt
+          is that of six months while its Cost of Equity is a quarter's. The statements hold no interest of a
+          single quarter, so this is logged as a warning for every such company (detected from how many quarters
+          lie between its reported columns) rather than adjusted; use yearly data for these companies.
         - With `trailing` set, the Interest Expense is summed over the trailing periods, so the
           Cost of Debt covers that span, the risk-free rate and premium of the Cost of Equity
           are the per-period rates times `trailing` and the Beta is estimated from the daily

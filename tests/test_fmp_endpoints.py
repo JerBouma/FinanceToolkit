@@ -2389,3 +2389,156 @@ def test_the_toolkit_keeps_tickers_without_congressional_trades(
     # A company nobody in Congress traded is an answer, not an invalid ticker.
     assert toolkit._tickers == ["AAPL", "MSFT"]
     assert "No congressional trades data is available for MSFT" in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("url", "status", "message", "named"),
+    [
+        (
+            "https://financialmodelingprep.com/stable/dividends?symbol=KO&apikey=K",
+            200,
+            "Limit Reach . Please upgrade your plan.",
+            "dividends request of KO: the API limit of the plan was reached",
+        ),
+        (
+            "https://financialmodelingprep.com/stable/historical-price-eod/full?symbol=MSFT&apikey=K",
+            403,
+            "Bandwidth Limit Reach . Please upgrade your plan.",
+            "historical-price-eod/full request of MSFT: the bandwidth limit",
+        ),
+        (
+            "https://financialmodelingprep.com/stable/profile?symbol=ASML.AS&apikey=K",
+            401,
+            "Invalid API KEY. Feel free to create a Free API Key.",
+            "profile request of ASML.AS: the API key is invalid",
+        ),
+        (
+            "https://financialmodelingprep.com/stable/treasury-rates?from=2024-01-01&apikey=K",
+            429,
+            "Too Many Requests",
+            "treasury-rates request: the API limit of the plan was reached",
+        ),
+    ],
+)
+@pytest.mark.parametrize("raw", [False, True])
+def test_a_request_left_without_its_data_is_a_warning_and_an_mcp_note(
+    monkeypatch, caplog, url, status, message, named, raw
+):
+    from financetoolkit.mcp_server.registry.diagnostics_model import (  # noqa: PLC0415
+        MISSING_DATA_PATTERN,
+    )
+
+    body = json.dumps({"Error Message": message}) if status != 429 else message
+    monkeypatch.setattr(
+        fmp_model, "get_request", lambda *_, **__: _JSONResponse(status, body)
+    )
+    monkeypatch.setattr(fmp_model.time, "sleep", lambda _: None)
+
+    with caplog.at_level("WARNING"), fmp_model.log_server_errors_once():
+        first = fmp_model.get_financial_data(url, raw=raw, sleep_timer=False)
+        second = fmp_model.get_financial_data(url, raw=raw, sleep_timer=False)
+
+    # An error frame, never data, with one warning per request within a call.
+    assert first.empty and second.empty
+    warnings = [
+        record.getMessage()
+        for record in caplog.records
+        if record.levelname == "WARNING"
+    ]
+    assert len(warnings) == 1
+    assert named in warnings[0]
+    assert "apikey" not in warnings[0] and "=K" not in warnings[0]
+    assert MISSING_DATA_PATTERN.search(warnings[0])
+
+
+def _serve_prices(monkeypatch, failing, dividends=None):
+    """
+    Serve five closes of KO with FMP's adjusted close for a dividend of 2 on 2024-01-04, from
+    the network boundary; the requests whose endpoint is in `failing` get the limit message.
+    """
+    days = ["2024-01-02", "2024-01-03", "2024-01-04", "2024-01-05", "2024-01-08"]
+    closes = [100, 101, 99, 100, 102.0]
+    factor = 1 - 2 / 101
+    adjusted = [round(100 * factor, 2), round(101 * factor, 2), 99, 100, 102.0]
+    answers = {
+        "historical-price-eod/full": [
+            {"date": d, "open": c, "high": c, "low": c, "close": c, "volume": 1}
+            for d, c in zip(days, closes)
+        ],
+        "historical-price-eod/dividend-adjusted": [
+            {"date": d, "adjClose": a} for d, a in zip(days, adjusted)
+        ],
+        "dividends": (
+            [{"date": "2024-01-04", "adjDividend": 2.0, "dividend": 2.0}]
+            if dividends is None
+            else dividends
+        ),
+    }
+
+    def get_request(url, **kwargs):  # noqa: ARG001
+        endpoint = urlsplit(url).path.removeprefix("/stable/")
+        if endpoint in failing:
+            return _JSONResponse(
+                200,
+                json.dumps(
+                    {"Error Message": "Limit Reach . Please upgrade your plan."}
+                ),
+            )
+        return _JSONResponse(200, json.dumps(answers[endpoint]))
+
+    monkeypatch.setattr(fmp_model, "get_request", get_request)
+
+
+def _prices(**kwargs):
+    return fmp_model.get_historical_data(
+        "KO",
+        api_key="KEY",
+        start="2024-01-02",
+        end="2024-01-08",
+        sleep_timer=False,
+        user_subscription="Premium",
+        **kwargs,
+    )
+
+
+def test_dividends_at_the_limit_are_unknown_rather_than_zero(monkeypatch, caplog):
+    _serve_prices(monkeypatch, failing={"dividends"})
+
+    with caplog.at_level("WARNING"):
+        data = _prices()
+
+    # Unknown dividends, not a share that pays none; FMP's adjusted close keeps the
+    # return of the ex-dividend day at 0% (99 + 2 against 101).
+    assert data["Dividends"].isna().all()
+    assert data["Return"].iloc[2] == pytest.approx(0, abs=1e-4)
+    assert "dividends request of KO" in caplog.text
+    assert "do not include dividends" not in caplog.text
+
+
+def test_a_share_without_dividends_has_dividends_of_zero(monkeypatch):
+    _serve_prices(monkeypatch, failing=set(), dividends=[])
+
+    assert _prices()["Dividends"].eq(0).all()
+
+
+@pytest.mark.parametrize(
+    ("failing", "excludes_dividends"),
+    [
+        ({"historical-price-eod/dividend-adjusted"}, False),
+        ({"historical-price-eod/dividend-adjusted", "dividends"}, True),
+    ],
+)
+def test_the_returns_leave_out_the_dividends_only_without_both_sources_of_them(
+    monkeypatch, caplog, failing, excludes_dividends
+):
+    _serve_prices(monkeypatch, failing=failing)
+
+    with caplog.at_level("WARNING"):
+        data = _prices()
+
+    # Without FMP's adjusted close, the dividends adjust the close; only without them as
+    # well is the return of the ex-dividend day the price drop of 99 / 101 - 1.
+    assert data["Return"].iloc[2] == pytest.approx(
+        99 / 101 - 1 if excludes_dividends else 0, abs=1e-4
+    )
+    assert ("do not include dividends" in caplog.text) is excludes_dividends

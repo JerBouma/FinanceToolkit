@@ -495,6 +495,12 @@ def get_historical_data(
                     historical_data = yf.Ticker(
                         to_yahoo_finance_symbol(ticker)
                     ).history(**history_parameters, repair=False)
+
+                    if "Dividends" in historical_data:
+                        # Yahoo Finance's unrepaired adjusted close of a share quoted in pence holds a hundredth of each dividend (IMB.L on 2024-02-15: 0.52p for a dividend of 51.82p), which the repair corrects. It is rebuilt from the close and the dividends, both in pence, so the return holds the dividends with or without the extra.  # noqa: E501
+                        historical_data["Adj Close"] = helpers.dividend_adjusted_close(
+                            historical_data["Close"], historical_data["Dividends"]
+                        )
                 break
             except CACHE_DATABASE_ERRORS as error:
                 # A cache database locked by another thread's download is retried once; a second lock, or any other database error (which a retry would hit again), counts as a failed download.  # noqa: E501

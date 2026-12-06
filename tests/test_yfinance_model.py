@@ -430,6 +430,46 @@ def test_prices_come_unrepaired_without_the_repair_extra(monkeypatch):
     assert not data.empty
 
 
+def test_unrepaired_prices_hold_the_whole_dividend_in_the_return(monkeypatch):
+    import pandas as pd
+
+    class FakeTicker:
+        def __init__(self, ticker):
+            pass
+
+        def history(self, repair, **kwargs):  # noqa: ARG002
+            if repair:
+                raise ModuleNotFoundError("No module named 'sklearn'")
+            # Imperial Brands in pence around its ex-dividend date of 2024-02-15: Yahoo
+            # Finance's unrepaired adjusted close holds 0.5182p of the 51.82p dividend.
+            close = [1888.0, 1890.5, 1830.0, 1844.5]
+            dividends = [0.0, 0.0, 51.82, 0.0]
+            return pd.DataFrame(
+                {
+                    "Open": close,
+                    "High": close,
+                    "Low": close,
+                    "Close": close,
+                    "Adj Close": [c * (1 - 0.5182 / 1890.5) for c in close[:2]]
+                    + close[2:],
+                    "Volume": 1,
+                    "Dividends": dividends,
+                },
+                index=pd.to_datetime(
+                    ["2024-02-13", "2024-02-14", "2024-02-15", "2024-02-16"]
+                ),
+            )
+
+    monkeypatch.setattr(yfinance_model.yf, "Ticker", FakeTicker)
+
+    data = yfinance_model.get_historical_data(
+        "IMB.L", start="2024-02-13", end="2024-02-16"
+    )
+
+    assert data["Return"].iloc[2] == pytest.approx(1830.0 / (1890.5 - 51.82) - 1)
+    assert data["Return"].iloc[1] == pytest.approx(1890.5 / 1888.0 - 1)
+
+
 def test_a_52_53_week_company_is_labelled_and_dated_as_from_fmp(monkeypatch):
     import pandas as pd
 

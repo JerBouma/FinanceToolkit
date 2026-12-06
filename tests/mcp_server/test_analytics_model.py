@@ -141,7 +141,7 @@ def test_a_browser_gets_a_dashboard_of_the_same_totals(tmp_path):
     )
     assert page.status_code == 200
     assert page.headers["content-type"].startswith("text/html")
-    assert "Most used tools" in page.text and "ratios" in page.text
+    assert "Calls per tool" in page.text and "ratios" in page.text
 
     # Programs keep getting the JSON, now with the full daily history.
     stats = client.get("/stats", headers={"Accept": "application/json"}).json()

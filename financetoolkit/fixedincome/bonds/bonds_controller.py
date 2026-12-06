@@ -567,30 +567,42 @@ class BondsFixedIncome(MarketsFixedIncome):
         are worth when discounted with the Treasury zero-coupon curve of the price date,
         next to the price they trade at.
 
-        The present value of a bond is what its coupons and principal are worth when each is
-        discounted at the Treasury zero-coupon rate of its own payment date. For a Treasury the
-        present value and the market price differ by how far the issue trades off the curve. For a
-        corporate bond the present value is the price it would have without any credit or liquidity
-        risk, and the gap with its price is what the Z-spread measures.
+        The present value of a bond is what its coupons and principal are worth when each is discounted at the Treasury
+        zero-coupon rate of its own payment date. For a Treasury the present value and the market price differ by how
+        far the issue trades off the curve. For a corporate bond the present value is the price it would have without
+        any credit or liquidity risk, and the gap with its price is what the Z-spread measures. It answers what a bond
+        is worth on the risk-free curve, the starting point for asking why it trades where it does.
 
-        The present value is the clean price. The formula for the present value is as follows, over the
-        remaining coupons i = 1 to n:
+        The present value is the clean price. The formula for the present value is as follows, over the remaining
+        coupons i = 1 to n:
 
         - Dirty Price = sum(i=1..n, C / (1 + s(t_i) / 2)^(2 * t_i)) + F / (1 + s(t_n) / 2)^(2 * t_n)
         - Accrued Interest = C * a
         - Present Value = Dirty Price - Accrued Interest
 
-        Where:
+        Where C is the coupon payment per half year, 100 * Coupon / 2, F the face value of 100, t_i the time of the i-th
+        cash flow in years on the bond's actual coupon dates, a the elapsed fraction of the current coupon period (0 on
+        a coupon date) and s(t) the Treasury zero-coupon rate at t years of the zero-coupon curve of the price date,
+        restated from annual to semi-annual compounding and interpolated linearly between the bills and the half-yearly
+        coupon dates of the bootstrap. Each cash flow is discounted at its own rate rather than at one yield, so the
+        price reflects the shape of the curve. TIPS have no present value on the nominal curve.
 
-        - C = Coupon payment per half year, 100 * Coupon / 2
-        - s(t) = Treasury zero-coupon rate at t years (`get_zero_coupon_curve`), restated from
-          annual to semi-annual compounding and interpolated linearly between the bills and the
-          half-yearly coupon dates of the bootstrap
-        - a = Elapsed fraction of the current coupon period, 0 on a coupon date
-        - t_i = Time of the i-th cash flow in years, on the bond's actual coupon dates
-        - F = Face value of 100
+        A corporate bond trades below its present value, as investors want compensation for default and illiquidity; the
+        larger the gap, the more the market charges for the issuer's risk. A Treasury that trades above its present
+        value is in demand (often the most recently auctioned issue, or one that is cheap to deliver into a futures
+        contract), one that trades below it is cheap against the curve, which relative value traders look for. Compare
+        the present value with the price shown next to it, and the gap across bonds of the same issuer.
 
-        TIPS have no present value on the nominal curve.
+        The present value depends on the curve: the zero-coupon curve is bootstrapped from par yields of the most
+        recently auctioned Treasuries and interpolated between them, so a bond whose payments fall between nodes is
+        valued with interpolated rates, and small differences of a few cents per 100 can come from the curve rather than
+        from the bond. Calls, puts and sinking funds are ignored, so a callable bond's present value is that of a bond
+        that runs to maturity, too high when the call is likely. The yield to maturity, the Z-spread and the duration of
+        the same module build on the same cash flows.
+
+        For more information, see the following book:
+
+        - Tuckman, B. and Serrat, A. (2022). "Fixed Income Securities: Tools for Today's Markets." Wiley, 4th edition.
 
         Also known as: PV, bond pricing, discounted cash flows, theoretical price.
 

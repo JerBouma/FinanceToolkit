@@ -663,19 +663,46 @@ class DependenceRisk:
         comparing all five supported families on their AIC (Akaike Information Criterion).
 
         The best-fitting copula is the family, out of the Gaussian, Student-T, Clayton, Gumbel and Frank copulas, that
-        best describes how two assets move together. The families are compared on the Akaike Information Criterion
-        (AIC), which rewards a close fit and penalizes the number of parameters, so a family with an extra parameter
-        has to fit clearly better to win. Each family is calibrated as for the copula parameters.
+        best describes how two assets move together. A copula separates the dependence between two assets from their own
+        distributions, which Sklar's theorem allows, so the choice of family is a choice about the shape of the
+        dependence: symmetric or not, and with or without joint extremes. That shape matters for risk, as
+        diversification fails exactly when two assets crash together, which a correlation coefficient cannot show.
+
+        The families differ in their tails. The Gaussian copula has no tail dependence: extreme moves become independent
+        in the limit. The Student-T copula has equal dependence in both tails, more the fewer its degrees of freedom.
+        The Clayton copula has dependence in the lower tail only (joint crashes), the Gumbel copula in the upper tail
+        only (joint rallies), and the Frank copula in neither, with its dependence in the middle of the distributions.
+        Each family is calibrated as for the copula parameters, on the pseudo-observations, the ranks of the returns
+        divided by their number plus one, the semiparametric approach of Genest, Ghoudi and Rivest (1995).
+
+        The families are compared on the Akaike Information Criterion (AIC) of Akaike (1974), which rewards a close fit
+        and penalizes the number of parameters, so a family with an extra parameter has to fit clearly better to win.
 
         The formula for the Akaike Information Criterion is as follows:
 
         - AIC = 2 * k - 2 * Log Likelihood
 
         Where the Log-Likelihood is that of each family fitted on the ranks of the returns and k the number of fitted
-        parameters (2 for the Student-T copula, 1 for the others).
+        parameters (2 for the Student-T copula, 1 for the others). The lower the AIC, the better the fit relative to the
+        number of parameters, so the family with the lowest AIC describes the pair best. A Clayton winner points to
+        assets that fall together more than they rise together, which matters most for a portfolio's downside; a
+        Gaussian winner means the data show no sign of joint extremes beyond what the correlation implies.
 
-        The lower the AIC, the better the fit relative to the number of parameters, so the family with the lowest AIC
-        describes the pair best.
+        The AIC ranks the five candidates; it does not say that the winner fits well in absolute terms, and a pair whose
+        dependence is asymmetric in a way none of the families captures still gets a winner. Differences in AIC of a few
+        points are within the noise of a sample, and tail behaviour rests on few joint extremes, so the choice can
+        change with the date range or the frequency. Clayton and Gumbel only describe positive dependence, so for a
+        negatively related pair they fit poorly by construction. The copula parameters, the tail dependence coefficient
+        and the copula simulation of the risk module build on the same fits.
+
+        For more information, see the following papers:
+
+        - Akaike, H. (1974). "A New Look at the Statistical Model Identification." IEEE Transactions on Automatic
+          Control, 19(6), 716-723.
+          https://doi.org/10.1109/TAC.1974.1100705
+        - Genest, C., Ghoudi, K. and Rivest, L.-P. (1995). "A Semiparametric Estimation Procedure of Dependence
+          Parameters in Multivariate Families of Distributions." Biometrika, 82(3), 543-552.
+          https://doi.org/10.1093/biomet/82.3.543
 
         Also known as: copula selection, copula comparison.
 

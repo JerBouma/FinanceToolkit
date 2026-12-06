@@ -2311,14 +2311,36 @@ class VolatilityRisk:
 
         Excess Volatility is the volatility of the Excess Return, the daily return minus the risk free rate, scaled to
         the given period in the same way as the volatility. It measures how much the returns above the risk free rate
-        fluctuate, the risk that the Sharpe ratio sets the excess return against.
+        fluctuate, the risk that the Sharpe ratio sets the excess return against: Sharpe (1994) defines the ratio with
+        the standard deviation of the differential return, not of the return itself.
 
         The formula for the Excess Volatility is as follows:
 
         - Excess Volatility = std(Daily Return - Daily Risk Free Rate) * sqrt(Trading Days per Period)
 
-        Where std is the sample standard deviation (with n - 1 in the denominator) over the days within the period and
-        the Daily Risk Free Rate is the annualized risk free rate converted to the rate earned with each return.
+        Where std is the sample standard deviation (with n - 1 in the denominator) over the days within the period, the
+        Daily Risk Free Rate is the annualized risk free rate converted to the rate earned with each return, and Trading
+        Days per Period scales the daily figure to the period, so the yearly figure is the daily one times the square
+        root of the number of trading days in the year. With a rolling window it is the standard deviation of the last
+        excess returns of the chosen period instead, such as the last twelve monthly ones, with the risk free rate
+        compounded over each of those periods.
+
+        Read it like the volatility: a higher Excess Volatility means a more uncertain return above cash. For most
+        assets it is almost identical to the volatility, as the risk free rate moves little from day to day compared
+        with the returns; the two differ when rates change quickly, or for assets whose returns are close to the rate
+        themselves, such as short-term bonds and money market funds, where the variation of the rate is a sizeable part
+        of the variation of the return.
+
+        The figure inherits the assumptions of the volatility: scaling with the square root of time assumes independent
+        returns with a constant variance, which volatility clustering and serial correlation break. It counts gains and
+        losses alike, which the downside deviation does not. The risk free rate used is a single series for all tickers
+        (by default the 10-year Treasury yield, unless the Toolkit is initialised with another one), so for assets in
+        another currency the excess return is over a rate their investors do not earn. The Sharpe ratio divides the mean
+        excess return by this standard deviation, and the volatility of the same module leaves the risk free rate out.
+
+        For more information, see the following paper:
+
+        - Sharpe, W.F. (1994). "The Sharpe Ratio." Journal of Portfolio Management, 21(1), 49-58.
 
         Also known as: standard deviation of excess returns.
 
@@ -2624,23 +2646,42 @@ class VolatilityRisk:
         Calculate the Upside Deviation: how widely the returns of an investment portfolio or asset rise above a
         minimum acceptable return, the volatility an investor welcomes.
 
-        The Upside Deviation is the mirror image of the Downside Deviation: it measures the dispersion of
-        the returns above a minimum acceptable return (MAR), the volatility an investor welcomes. Next to the
-        Downside Deviation it shows whether an asset's volatility comes from its gains or from its losses,
-        and their ratio is the Variability Skewness.
+        The Upside Deviation is the mirror image of the Downside Deviation: it measures the dispersion of the returns
+        above a minimum acceptable return (MAR), the volatility an investor welcomes. Next to the Downside Deviation it
+        shows whether an asset's volatility comes from its gains or from its losses, and their ratio is the Variability
+        Skewness. The idea of splitting the risk at a target return goes back to the downside risk framework of Sortino
+        and van der Meer (1991).
 
         The formula for the Upside Deviation is as follows:
 
         - Upside Deviation = sqrt(sum(t=1..n, max(Return_t - MAR, 0)^2) / n)
 
-        Where MAR is the minimum acceptable return and n the number of all returns, so returns below the MAR count as
-        zero rather than being left out. Its square is the upside variance, and the upper partial moment of order 1 is
-        the upside potential.
+        Where MAR is the minimum acceptable return per return, 0 by default (so with daily returns a daily figure), and
+        n the number of all returns, so returns below the MAR count as zero rather than being left out. Its square is
+        the upside variance, and the upper partial moment of order 1 is the upside potential. By default it runs over
+        all daily returns in the date range, not scaled to a year; it can also be taken within each period or over a
+        rolling window of the chosen period's returns.
+
+        A higher Upside Deviation means larger and more frequent returns above the MAR. Read it against the Downside
+        Deviation at the same MAR: an Upside Deviation above the Downside Deviation means the asset's swings lean to the
+        upside, as for a positively skewed return stream, and the reverse means they lean to the downside. Bacon (2008)
+        uses the upside measures in ratios such as the upside potential ratio, which divides the upside potential by the
+        Downside Deviation.
+
+        Because the deviations are measured from the MAR rather than from the mean, an asset with a high average return
+        has a high Upside Deviation even when it is steady: a fund that gains 0.1% every day has an Upside Deviation of
+        0.001 at a MAR of 0 without any variability. Raising the MAR lowers it. Dividing by all returns rather than only
+        those above the MAR keeps it comparable with the Downside Deviation, but makes it depend on how often the asset
+        beats the MAR as much as on by how much. Compare figures at the same MAR, frequency and date range. The partial
+        moments of the risk module give the upper and lower moments of any order, and the volatility skewness gives the
+        ratio of the upside to the downside variance.
 
         For more information, see the following sources:
 
-        - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution." John Wiley &
-        Sons, chapter 4 (upside risk).
+        - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution." John Wiley & Sons, chapter
+          4 (upside risk).
+        - Sortino, F.A. and van der Meer, R. (1991). "Downside Risk." The Journal of Portfolio Management, 17(4), 27-31.
+          https://doi.org/10.3905/jpm.1991.409343
 
         Also known as: upside risk, upside volatility, upside semi-deviation.
 
@@ -2885,18 +2926,38 @@ class VolatilityRisk:
 
         The exponentially weighted moving average (EWMA) Volatility of RiskMetrics weighs recent returns more heavily
         than older ones. Unlike a fixed-window rolling Volatility, it reacts faster to changes in the underlying
-        volatility regime, and it is a simpler, more interpretable alternative to a full GARCH fit.
+        volatility regime, and it is a simpler, more interpretable alternative to a full GARCH fit. It answers how
+        volatile an asset is now, rather than on average over a window, which is what a Value at Risk for tomorrow or a
+        position size for today needs.
 
         The formula for the EWMA Volatility is as follows:
 
         - EWMA Variance = lambda * EWMA Variance(t-1) + (1 - lambda) * Return(t-1)^2
         - EWMA Volatility = sqrt(EWMA Variance)
 
-        Where lambda is the decay factor and Return(t-1) the previous daily return, so the value on a day only uses the
-        returns before it.
+        Where lambda is the decay factor, 0.94 by default, and Return(t-1) the previous daily return, so the value on a
+        day only uses the returns before it and is a forecast for that day. The recursion starts from the first squared
+        return. As in RiskMetrics the mean return is taken as zero, so the squared returns themselves stand for the
+        variance. The result is the volatility of one daily return, not annualized: multiply by the square root of the
+        number of trading days in a year for a yearly figure.
 
-        With the RiskMetrics decay factor of 0.94, about 70% of the weight sits on the last 20 trading days, so EWMA
-        Volatility reacts within days to a market shock and falls back almost as quickly.
+        RiskMetrics sets the decay factor at 0.94 for daily and 0.97 for monthly data in its Technical Document. With
+        0.94, about 70% of the weight sits on the last 20 trading days, so EWMA Volatility reacts within days to a
+        market shock and falls back almost as quickly. A higher lambda gives a smoother, slower series, a lower one a
+        faster, noisier one. Compare the EWMA Volatility with the volatility of the year: when the EWMA figure is far
+        above it, the market has just turned turbulent.
+
+        The EWMA is a GARCH(1,1) without a constant term, so it has no long-run variance to return to: a forecast for
+        many days ahead stays at today's level rather than drifting back to the average, which the GARCH model and its
+        forecasts do. The decay factor is fixed rather than estimated for each asset, so it can be too fast for a
+        slow-moving asset and too slow for a fast one. The first values depend on the starting point and need a few
+        weeks to settle. A single extreme return enters squared and dominates the series for weeks. The GARCH and the
+        GARCH forecast of the risk module estimate the weights from the data, and the realized variance measures the
+        volatility from intraday returns.
+
+        For more information, see the following source:
+
+        - J.P. Morgan/Reuters (1996). "RiskMetrics -- Technical Document." 4th edition.
 
         Also known as: RiskMetrics volatility, exponentially weighted volatility.
 

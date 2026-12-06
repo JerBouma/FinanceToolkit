@@ -50,10 +50,12 @@ class DrawdownRisk:
         Calculate the Conditional Drawdown at Risk (CDaR) of an investment portfolio or asset's returns: the
         average of the deepest drawdowns, those beyond the Drawdown at Risk.
 
-        The Conditional Drawdown at Risk (CDaR) extends the Value at Risk and Conditional Value at Risk from the returns
-        to the drawdowns, the declines below the running peak. It is the average of the worst drawdowns, those at or
-        beyond the Drawdown at Risk (DaR), the alpha-quantile of the drawdown distribution, and so shows the depth of the
-        most severe drawdowns an investment portfolio or asset could experience.
+        The Conditional Drawdown at Risk (CDaR) of Chekhlov, Uryasev and Zabarankin (2005) extends the Value at Risk and
+        the Conditional Value at Risk of Rockafellar and Uryasev (2002) from the returns to the drawdowns, the declines
+        below the running peak. It is the average of the worst drawdowns, those at or beyond the Drawdown at Risk (DaR),
+        the alpha-quantile of the drawdown distribution, and so shows the depth of the most severe drawdowns an
+        investment portfolio or asset could experience. It answers what an investor who looks at the value of the
+        account, not at single returns, should expect in a bad stretch.
 
         The formula for the Conditional Drawdown at Risk is as follows:
 
@@ -67,12 +69,33 @@ class DrawdownRisk:
         - I_t = 0 if Drawdown_t > DaR
 
         Where Wealth_t is the value of 1 invested at the start, Peak_t its running high, alpha the share of the periods
-        in the tail and n the number of periods, so the CDaR is the average of the drawdowns at or below the DaR.
+        in the tail (0.05 by default) and n the number of periods, so the CDaR is the average of the drawdowns at or
+        below the DaR. It is negative, a decline as a decimal. By default it runs over all daily returns in the date
+        range; it can also be taken within each period or over a rolling window of the chosen period's returns. Without
+        compounding, the wealth is 1 plus the sum of the returns and the drawdown the absolute decline from its peak,
+        the uncompounded CDaR of the original paper.
+
+        The CDaR sits between two familiar figures: with alpha at 0 it is the Maximum Drawdown, the single worst
+        decline, and with alpha at 1 it is the average drawdown over all periods. A CDaR of -0.25 at an alpha of 0.05
+        means that in the worst 5% of the periods the asset stood on average 25% below its high. Chekhlov and others use
+        it as a constraint in portfolio optimization, where it can be handled with linear programming like the
+        Conditional Value at Risk, and unlike the Maximum Drawdown it rests on more than one point of the path.
+
+        The drawdowns of consecutive days are strongly dependent, so the periods in the tail mostly come from one or two
+        long drawdowns: in a sample with a single crash the CDaR is largely the depth of that crash. Within one year the
+        peak restarts at the start of the year, which cuts a long drawdown into pieces and lowers the CDaR of the later
+        years. The figure depends on the history length and frequency, so compare assets over the same dates. The
+        Drawdown at Risk, the entropic drawdown at risk and the conditional expected drawdown of the risk module are
+        close relatives, and the Ulcer Index weighs all drawdowns by their square.
 
         For more information, see the following sources:
 
         - Chekhlov, A., Uryasev, S. and Zabarankin, M. (2005). "Drawdown Measure in Portfolio Optimization."
-        International Journal of Theoretical and Applied Finance, 8(1), 13-58.
+          International Journal of Theoretical and Applied Finance, 8(1), 13-58.
+          https://doi.org/10.1142/S0219024905002767
+        - Rockafellar, R.T. and Uryasev, S. (2002). "Conditional Value-at-Risk for General Loss Distributions." Journal
+          of Banking & Finance, 26(7), 1443-1471.
+          https://doi.org/10.1016/S0378-4266(02)00271-6
 
         Also known as: CDaR, uncompounded CDaR, absolute CDaR.
 
@@ -819,7 +842,8 @@ class DrawdownRisk:
 
         The Maximum Drawdown Duration is the number of periods between the peak and the lowest point of the largest
         drawdown. It shows how long the worst loss of value took to unfold, which the depth of the Maximum Drawdown
-        alone does not tell.
+        alone does not tell: a fall of 30% within a week and one spread over two years ask different things of an
+        investor and of a risk limit.
 
         The formula for the Maximum Drawdown Duration is as follows:
 
@@ -827,7 +851,30 @@ class DrawdownRisk:
 
         Where t_Trough is the period of the lowest Drawdown, the bottom of the Maximum Drawdown, and t_Peak the last
         period at or before it in which Wealth stood at the high that drawdown is measured from. When that high is the
-        starting value of 1, t_Peak is the period before the first return.
+        starting value of 1, t_Peak is the period before the first return. Wealth is the value of 1 invested at the
+        start, compounded with the returns, and the drawdown is its decline from its running high, as defined by
+        Chekhlov, Uryasev and Zabarankin (2005). By default the drawdowns run over all daily returns in the date range,
+        so the duration counts trading days; it can also be taken within each period or over a rolling window of the
+        chosen period's returns.
+
+        A short duration with a deep drawdown points to a crash, a long one to a slow bear market or a strategy that
+        bleeds. Read it with the Maximum Drawdown Recovery Time, the climb back from the bottom: together they give the
+        full length of the worst episode, from the old high to the next one. An asset without any drawdown has a
+        duration of zero.
+
+        The duration covers only the largest drawdown, chosen by depth, not by length: a second drawdown that is nearly
+        as deep can last much longer and is the one an investor remembers, which the drawdown table and the drawdown
+        statistics of the risk module show by listing every drawdown. Within one year the drawdown is measured only from
+        the high of that year, which cuts a long bear market into pieces. The duration is a count of periods, so daily
+        periods count trading days, and it moves in jumps: a new low a day later in a drawdown that has gone sideways
+        for months adds those months to the duration at once. The average drawdown and the Conditional Drawdown at Risk
+        summarize the depth of many drawdowns rather than the length of one.
+
+        For more information, see the following paper:
+
+        - Chekhlov, A., Uryasev, S. and Zabarankin, M. (2005). "Drawdown Measure in Portfolio Optimization."
+          International Journal of Theoretical and Applied Finance, 8(1), 13-58.
+          https://doi.org/10.1142/S0219024905002767
 
         Also known as: drawdown length.
 
@@ -932,14 +979,39 @@ class DrawdownRisk:
 
         The Maximum Drawdown Recovery Time is the number of periods it takes for the cumulative return to climb back to
         its previous peak after the lowest point of the largest drawdown. Together with the Maximum Drawdown Duration it
-        shows how long the worst drawdown lasted from start to finish.
+        shows how long the worst drawdown lasted from start to finish, and so how long an investor who bought at the top
+        had to wait to be even again, which the depth of the drawdown alone does not tell.
 
         The formula for the Maximum Drawdown Recovery Time is as follows:
 
         - Maximum Drawdown Recovery Time = t_Recovery - t_Trough
 
         Where t_Trough is the period of the lowest Drawdown, the bottom of the Maximum Drawdown, and t_Recovery the
-        first period at or after it in which Wealth is back at or above the high that drawdown is measured from.
+        first period at or after it in which Wealth is back at or above the high that drawdown is measured from. Wealth
+        is the value of 1 invested at the start, compounded with the returns, and the drawdown is its decline from its
+        running high, as defined by Chekhlov, Uryasev and Zabarankin (2005). By default the drawdowns run over all daily
+        returns in the date range, so the recovery time counts trading days; it can also be taken within each period or
+        over a rolling window of the chosen period's returns.
+
+        A long recovery time means the asset took long to make up its largest loss. The arithmetic of losses makes
+        recoveries slow: after a fall of 50% the asset has to double to be back at its high, so the deeper the drawdown,
+        the longer the climb at the same pace. Compare the recovery time with the duration of the fall: an asset that
+        falls fast and recovers slowly behaves differently from one that slides slowly and rebounds sharply, even with
+        the same depth and the same total length.
+
+        When the asset has not yet recovered by the end of the sample, there is no recovery time and the value is left
+        empty: a missing value means the worst drawdown is still open, not that it was short. Within one year it is
+        measured only from the high of that year, so a drawdown that started the year before counts from a lower peak.
+        The recovery time is a count of periods: daily periods count trading days, so a calendar figure needs a
+        conversion, and different exchanges have different numbers of trading days. It concerns only the largest
+        drawdown, which a second, nearly as deep but much longer drawdown can make misleading; the drawdown table and
+        the drawdown statistics of the risk module list every drawdown with its depth and lengths.
+
+        For more information, see the following paper:
+
+        - Chekhlov, A., Uryasev, S. and Zabarankin, M. (2005). "Drawdown Measure in Portfolio Optimization."
+          International Journal of Theoretical and Applied Finance, 8(1), 13-58.
+          https://doi.org/10.1142/S0219024905002767
 
         Also known as: time to recovery, drawdown recovery.
 

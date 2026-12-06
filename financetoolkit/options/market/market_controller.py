@@ -324,13 +324,39 @@ class MarketOptions:
         how many puts are traded or held per call, above one when more puts than calls
         are traded or held.
 
-        The put-call ratio compares the number of put options on an underlying with the number of call options.
-        Puts gain when the price falls and calls when it rises, so the ratio shows how investors position around a
-        stock: a ratio above one means more puts than calls, so more positions that gain from or protect against a
-        fall, and a ratio below one the other way round.
+        The put-call ratio compares the number of put options on an underlying with the number of call options. Puts
+        gain when the price falls and calls when it rises, so the ratio shows how investors position around a stock: a
+        ratio above one means more puts than calls, so more positions that gain from or protect against a fall, and a
+        ratio below one the other way round.
 
-        The ratio is the number of puts divided by the number of calls. By volume it reflects today's trading, by
-        open interest the positions that remain.
+        The formula for the put-call ratio is as follows:
+
+        - Volume Put-Call Ratio = Put Volume / Call Volume
+        - Open Interest Put-Call Ratio = Put Open Interest / Call Open Interest
+
+        Where the volume is the number of contracts traded today and the open interest the number of contracts
+        outstanding, each summed over all strikes of an expiry, from the option chains Yahoo Finance publishes. By
+        volume it reflects today's trading, by open interest the positions that remain. After the expiries of a ticker,
+        an All row gives the summed volume and open interest of every expiry shown and the ratios of those sums.
+
+        A high ratio is often read as bearish sentiment or as demand for protection, and a low one as optimism. Pan and
+        Poteshman (2006) find that put-call ratios built from the volume of new positions opened by buyers predict stock
+        returns over the following weeks, but that information sits in the opening trades of buyers, which the total
+        volume here mixes with closing trades and with the trades of sellers.
+
+        A put is not always a bet on a fall: investors who own the stock buy puts as insurance, and the trader on the
+        other side of every put is short it, so the same volume can come from bearish and bullish positions. Puts are
+        also used in hedged trades (a long stock with a protective put, a conversion), which raise the ratio without any
+        view on the price. Stocks differ in their normal level, as some have a habit of heavy put buying, so compare a
+        stock's ratio with its own history rather than across stocks. Volume on a single day is noisy, and open interest
+        is reported with a delay of a day. The max pain, the gamma exposure and the volatility skew read the same chains
+        from other angles.
+
+        For more information, see the following paper:
+
+        - Pan, J. and Poteshman, A.M. (2006). "The Information in Option Volume for Future Stock Prices." Review of
+          Financial Studies, 19(3), 871-908.
+          https://doi.org/10.1093/rfs/hhj024
 
         Also known as: PCR, put/call ratio, options sentiment.
 
@@ -418,13 +444,40 @@ class MarketOptions:
         open interest times max(price - strike, 0) and over every put of open interest
         times max(strike - price, 0) being smallest.
 
-        Max pain is the price at which the options on a stock would expire with the least value to their holders.
-        At expiration a call pays the amount by which the price exceeds its strike and a put the amount by which it
-        falls short of it. Weighted by the open interest, these payouts add up to what all option holders receive
-        at a given expiry price, and the max pain strike is the price where that sum is smallest.
+        Max pain is the price at which the options on a stock would expire with the least value to their holders. At
+        expiration a call pays the amount by which the price exceeds its strike and a put the amount by which it falls
+        short of it. Weighted by the open interest, these payouts add up to what all option holders receive at a given
+        expiry price, and the max pain strike is the price where that sum is smallest.
+
+        The formula for the max pain is as follows:
+
+        - Payout(P) = sum(i=1..N_c, OI_i * max(P - K_i, 0)) + sum(j=1..N_p, OI_j * max(K_j - P, 0))
+        - Distance to Max Pain = Max Pain / Stock Price - 1
+
+        Where P is an expiry price, K_i and OI_i the strike and open interest of each of the N_c calls and K_j and OI_j
+        those of each of the N_p puts of the expiry, from the option chains Yahoo Finance publishes. The candidate
+        prices are the listed strikes, and the max pain strike is the one with the smallest Payout. The Distance to Max
+        Pain is how far it lies from the current price, as a decimal: -0.03 means the max pain strike is 3% below the
+        price.
 
         Option writers pay out the least there, and some traders expect the price to drift towards it as the expiry
-        nears. It is best read as a description of where open interest is concentrated.
+        nears. There is some evidence for a pull towards strikes around expiry: Ni, Pearson and Poteshman (2005) find
+        that the prices of stocks with listed options cluster at strike prices on expiration dates, which they trace to
+        the hedging of option market makers and to traders who sell options and move the price. That is a pull towards
+        strikes in general with heavy open interest, not a forecast of the max pain strike.
+
+        It is best read as a description of where open interest is concentrated. The calculation treats the open
+        interest as if every holder were long and every writer short, while much of it is part of spreads and hedges
+        whose payouts offset each other. Open interest is reported with a delay of a day and changes up to expiry, so
+        the max pain of a far expiry moves a lot before it matters. For a stock that moves with the market, news and the
+        market itself outweigh any pull towards a strike. The gamma exposure measures the hedging flows behind the
+        pinning effect more directly, and the put-call ratio summarizes the same open interest.
+
+        For more information, see the following paper:
+
+        - Ni, S.X., Pearson, N.D. and Poteshman, A.M. (2005). "Stock Price Clustering on Option Expiration Dates."
+          Journal of Financial Economics, 78(1), 49-87.
+          https://doi.org/10.1016/j.jfineco.2004.08.005
 
         Also known as: max pain theory, option pain, maximum pain.
 
@@ -645,14 +698,42 @@ class MarketOptions:
         volatility of every expiry, interpolated at the current price and averaged over
         calls and puts.
 
-        The term structure of implied volatility shows how the volatility the options market prices in changes with
-        the time to expiration. Taking the at-the-money volatility of each expiry, averaged over calls and puts,
-        leaves out the effect of the strike, so the curve shows how much movement the market expects over each
-        horizon.
+        The term structure of implied volatility shows how the volatility the options market prices in changes with the
+        time to expiration. Taking the at-the-money volatility of each expiry, averaged over calls and puts, leaves out
+        the effect of the strike, so the curve shows how much movement the market expects over each horizon: whether it
+        sees a calm or a turbulent stretch ahead, and when.
 
-        A curve in which longer expiries carry a higher volatility is in contango. An inverted curve, with
-        short-dated options dearer than long-dated ones, shows that the market expects more movement soon than
-        later.
+        The formula for the at-the-money volatility of an expiry is as follows:
+
+        - ATM Volatility = (IV_call(S) + IV_put(S)) / 2
+
+        Where S is the current price of the underlying and IV_call(S) and IV_put(S) the implied volatilities of the
+        calls and of the puts of that expiry, interpolated linearly between the two listed strikes around S, from the
+        option chains Yahoo Finance publishes. Strikes without a positive implied volatility are left out, and an expiry
+        with fewer than two such strikes on a side uses the other side alone. The volatilities are annualized, as
+        decimals.
+
+        A curve in which longer expiries carry a higher volatility is in contango. An inverted curve, with short-dated
+        options dearer than long-dated ones, shows that the market expects more movement soon than later, as before an
+        earnings release or in a sell-off. Gatheral (2006) treats the term structure as one dimension of the volatility
+        surface, and Vasquez (2017) finds that the slope of a stock's term structure predicts the returns of its
+        options, so the shape carries information beyond the level.
+
+        A single event in the life of short expiries, such as an earnings date, lifts their implied volatility without
+        saying anything about the market's view of later periods; the implied move isolates that. The implied
+        volatilities come from quoted prices, which for far expiries and illiquid strikes can be stale or wide, so the
+        far end of the curve is less reliable than the near end. Interpolating linearly in the strike ignores the
+        curvature of the skew, and an at-the-money volatility near the edge of the listed strikes can be off. The
+        volatility skew shows the strike dimension of the same chains, and the model-free implied volatility, the
+        variance swap and the volatility risk premium of the same module measure the expected volatility of an expiry
+        from all strikes.
+
+        For more information, see the following sources:
+
+        - Gatheral, J. (2006). "The Volatility Surface: A Practitioner's Guide." Wiley.
+        - Vasquez, A. (2017). "Equity Volatility Term Structures and the Cross Section of Option Returns." Journal of
+          Financial and Quantitative Analysis, 52(6), 2727-2754.
+          https://doi.org/10.1017/S002210901700076X
 
         Also known as: volatility term structure, IV curve, volatility curve.
 

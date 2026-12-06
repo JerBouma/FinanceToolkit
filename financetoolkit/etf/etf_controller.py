@@ -717,11 +717,35 @@ class ETF:
 
         Fund information is the set of key facts Financial Modeling Prep publishes about an ETF or fund: its name,
         identifiers, issuer, asset class, domicile, inception date, expense ratio (as a decimal), assets under
-        management, net asset value, number of holdings, description and website. The expense ratio in particular
-        determines how much of the return is lost to costs every year. The fund profile (get_profile) adds the latest
-        price, the premium or discount to the net asset value and the dollar volume to the key figures.
+        management, net asset value, number of holdings, description and website. It answers what a fund is and what it
+        costs before looking at what it holds or how it performed, the first screen when choosing between funds that
+        track the same market.
 
-        Tickers that are not an ETF or fund return no data. They are not removed from the Toolkit instance.
+        The expense ratio in particular determines how much of the return is lost to costs every year: it is taken from
+        the fund's assets bit by bit, so it shows in a lower net asset value rather than as a bill, and a fund with an
+        expense ratio of 0.002 returns about 0.2% a year less than its holdings. The assets under management and the
+        inception date show how established a fund is, the domicile its tax treatment (withholding taxes on dividends
+        depend on where the fund is domiciled) and the number of holdings how diversified it is. The fund profile adds
+        the latest price, the premium or discount to the net asset value and the dollar volume to the key figures.
+
+        Compare funds that track the same index on their expense ratio first, then on how closely they track it (the
+        tracking of the same module): the expense ratio is only part of the cost of holding a fund, as trading costs
+        inside the fund, the bid-ask spread paid to buy and sell it, and income from securities lending are not in it,
+        so the tracking difference can be larger or smaller than the expense ratio. Small and young funds carry the risk
+        of being closed, which a low assets under management figure flags.
+
+        The figures are as of Financial Modeling Prep's last update, not of the price date, so the assets under
+        management and the net asset value can lag. The asset class and the description come from the fund's own
+        documents and are not checked against its holdings; the holdings, the sector and country weightings and the
+        concentration show what the fund actually owns. Tickers that are not an ETF or fund return no data. They are not
+        removed from the Toolkit instance. Ben-David, Franzoni and Moussawi (2017) describe how ETFs are structured and
+        priced, which explains why an ETF's price can differ from its net asset value.
+
+        For more information, see the following paper:
+
+        - Ben-David, I., Franzoni, F. and Moussawi, R. (2017). "Exchange-Traded Funds." Annual Review of Financial
+          Economics, 9, 169-189.
+          https://doi.org/10.1146/annurev-financial-110716-032538
 
         Also known as: fund profile, ETF profile, fund information.
 
@@ -785,10 +809,35 @@ class ETF:
         Get how every fund is allocated across countries, as decimals, the largest weights of the first fund first.
 
         A fund's country weightings show how its assets are spread across countries, as decimals, and with that the
-        currency and political risk the fund carries. Financial Modeling Prep publishes them.
+        currency, political and economic risk the fund carries. They answer whether a fund that is sold as global or
+        regional is in fact concentrated in one country, which its name often does not reveal.
 
-        Tickers that are not an ETF or fund return no data, which is logged. They are not removed from the Toolkit
-        instance.
+        The weightings are those Financial Modeling Prep publishes for ETFs and funds, a weight per country as a decimal
+        of the fund. Every country another fund holds is listed for each fund, with a weight of 0 where the fund holds
+        none, and the rows are sorted by the weights of the first fund, the largest first. Tickers that are not an ETF
+        or fund return no data, which is logged. They are not removed from the Toolkit instance.
+
+        Read the weightings next to the fund's benchmark and the other funds of the same category: a large weight in one
+        country is a bet on that country's market and currency, and two funds with the same holdings count can differ a
+        lot in where their money is. The look-through exposure of the portfolio module adds the weightings of every fund
+        in a portfolio to its direct holdings, and the sector weightings, the holdings and the concentration show the
+        other dimensions of the same portfolio.
+
+        A company is assigned to one country, usually where it is incorporated or listed, not where it earns its
+        revenue, so a multinational listed in the Netherlands counts as Dutch even if most of its sales are in the
+        United States and Asia, and the currency and economic exposure differ from the country weights. Holdings
+        disclosures run behind the actual portfolio, the more so for funds that disclose less often than ETFs, so the
+        weightings show the fund as of its last disclosure, and drift as prices move. Cash, derivatives and other
+        positions without a country may be left out, so the weights need not add up to one. Ben-David, Franzoni and
+        Moussawi (2017) describe how ETFs publish and trade their holdings through the creation and redemption of
+        shares, which is why their holdings, and so their weightings, are known in more detail than those of other
+        funds.
+
+        For more information, see the following paper:
+
+        - Ben-David, I., Franzoni, F. and Moussawi, R. (2017). "Exchange-Traded Funds." Annual Review of Financial
+          Economics, 9, 169-189.
+          https://doi.org/10.1146/annurev-financial-110716-032538
 
         Also known as: country allocation, geographic exposure, country exposure.
 
@@ -842,10 +891,36 @@ class ETF:
         Get how every fund is allocated across sectors, as decimals, the largest weights of the first fund first.
 
         A fund's sector weightings show how its assets are spread across sectors, as decimals, as Financial Modeling
-        Prep publishes them. They show whether a fund that looks broad is in fact concentrated in a few sectors.
+        Prep publishes them. They show whether a fund that looks broad is in fact concentrated in a few sectors, and so
+        how its returns will react to the business cycle, interest rates or a sector shock: a market-weighted fund
+        carries the sector weights of the market, which can be heavily tilted towards whichever sector has grown
+        largest.
 
-        Tickers that are not an ETF or fund return no data, which is logged. They are not removed from the Toolkit
-        instance.
+        Every sector another fund holds is listed for each fund, with a weight of 0 where the fund holds none, and the
+        rows are sorted by the weights of the first fund, the largest first. Tickers that are not an ETF or fund return
+        no data, which is logged. They are not removed from the Toolkit instance.
+
+        Compare the weightings with the fund's benchmark and with other funds of the same category: an overweight in a
+        sector is a bet on it, and two dividend or value funds can hold very different sector mixes. A fund with half
+        its assets in one sector behaves more like a sector fund than its name suggests, which shows in its volatility
+        and in its correlation with that sector. The look-through exposure of the portfolio module adds the sector
+        weightings of the funds in a portfolio to its direct holdings, and the country weightings, the holdings, the
+        concentration and the overlap between funds complete the picture.
+
+        The sector names follow Financial Modeling Prep's classification, which can differ from the Global Industry
+        Classification Standard (GICS) of MSCI and S&P Dow Jones Indices that many fund providers report, so the weights
+        need not match a factsheet sector for sector; a company such as an online retailer or a payments firm can sit in
+        different sectors under different schemes. Each company counts fully towards one sector, however diversified its
+        businesses. Holdings disclosures run behind the actual portfolio, so the weightings show the fund as of its last
+        disclosure. Cash, bonds and derivatives held by the fund have no sector and may be left out, so the weights need
+        not add up to one.
+
+        For more information, see the following sources:
+
+        - MSCI, Global Industry Classification Standard (GICS): https://www.msci.com/our-solutions/indexes/gics
+        - Ben-David, I., Franzoni, F. and Moussawi, R. (2017). "Exchange-Traded Funds." Annual Review of Financial
+          Economics, 9, 169-189.
+          https://doi.org/10.1146/annurev-financial-110716-032538
 
         Also known as: sector allocation, sector exposure, sector breakdown.
 
@@ -1493,14 +1568,43 @@ class ETF:
         either fund, of the absolute difference between their weights.
 
         The active share of a fund, introduced by Cremers and Petajisto (2009), is how much its holdings differ from
-        those of another portfolio: half the sum, over all holdings of either, of the absolute difference between
-        their weights. Against an index fund it shows how far a fund departs from the index: an active share of 0.2
-        means 20% of the portfolio differs and 80% is the index. Cremers and Petajisto call funds below about 0.6
-        closet indexers.
+        those of another portfolio: half the sum, over all holdings of either, of the absolute difference between their
+        weights. Against an index fund it shows how far a fund departs from the index, and with that whether an active
+        fund's fee buys a portfolio that is actually different from the index; between two funds it shows how much
+        owning both diversifies.
 
         The formula for the active share is as follows, over the N holdings of either fund:
 
         - Active Share = 1 / 2 * sum(i=1..N, abs(Weight Fund_i - Weight Other Fund_i))
+
+        Where Weight Fund_i and Weight Other Fund_i are the weights of holding i in the two funds, 0 where a fund does
+        not hold it, from today's holdings of each fund. Each fund's weights are scaled to add up to one, so an
+        incomplete list of holdings is compared by its proportions. The result is a table of every fund (rows) against
+        every other fund (columns), 0 on the diagonal.
+
+        An active share of 0 means identical holdings and 1 no holding in common; 0.2 means 20% of the portfolio differs
+        and 80% is the other fund. Cremers and Petajisto call funds below about 0.6 against their benchmark closet
+        indexers, as they charge active fees for a largely passive portfolio, and they find that the funds with the
+        highest active share outperformed their benchmarks; Petajisto (2013) extends that evidence. Read it with the
+        tracking error: a fund can have a high active share and a low tracking error (many small bets across the
+        holdings) or the reverse (a few large sector bets).
+
+        Frazzini, Friedman and Pomorski (2016) show that active share depends strongly on the benchmark, as small-cap
+        indices with many small holdings make a high active share easy to reach, and that it does not predict returns
+        once the benchmark is accounted for, so compare funds only against the same benchmark. Holdings of different
+        share classes or listings of the same company count as different holdings unless their identifiers match, which
+        raises the active share. The measure uses holdings only and says nothing about whether the differences paid off.
+        The overlap and the look-through exposure of the portfolio module show which holdings two funds share.
+
+        For more information, see the following papers:
+
+        - Cremers, K.J.M., & Petajisto, A. (2009). "How Active Is Your Fund Manager? A New Measure That Predicts
+          Performance." Review of Financial Studies, 22(9), 3329-3365.
+        - Petajisto, A. (2013). "Active Share and Mutual Fund Performance." Financial Analysts Journal, 69(4), 73-93.
+          https://doi.org/10.2469/faj.v69.n4.7
+        - Frazzini, A., Friedman, J. and Pomorski, L. (2016). "Deactivating Active Share." Financial Analysts Journal,
+          72(2), 14-21.
+          https://doi.org/10.2469/faj.v72.n2.2
 
         Also known as: active share, portfolio difference, deviation from the benchmark.
 
@@ -1668,19 +1772,43 @@ class ETF:
         """
         Measure how liquid every fund is to trade, from its daily volume and the price impact of trading it.
 
-        A fund's liquidity is how easily it can be traded without moving its price. It is measured over the last year
-        of the period by the average daily volume and dollar volume, that dollar volume relative to the fund's assets
-        under management, and the price impact of trading 100 million dollars in a day: the illiquidity of Amihud
-        (2002), the average absolute daily return per dollar traded, scaled to 100 million.
+        A fund's liquidity is how easily it can be traded without moving its price. It answers how large a position an
+        investor can build or sell in a day, and at what cost, which matters most for large orders and in stressed
+        markets, when liquidity is scarce.
+
+        The formula for the fund liquidity is as follows:
+
+        - Dollar Volume to Assets = mean(Dollar Volume_t) / Assets Under Management
+        - Price Impact = mean(abs(Return_t) / Dollar Volume_t) * 100000000
+
+        Where the averages run over the last year of trading days of the period, Dollar Volume_t is the close times the
+        volume on day t, in US dollars at that day's exchange rate (in the major unit of the currency, pounds rather
+        than pence), and Return_t the daily total return, so a distribution on its ex-date is not counted as a price
+        move. The price impact is the illiquidity measure of Amihud (2002), the average absolute daily return per dollar
+        traded, scaled to trading 100 million dollars in a day. The table also shows the average daily volume in units
+        and in dollars.
+
+        A higher dollar volume and a lower price impact mean a more liquid fund. A dollar volume to assets of 0.05 means
+        a twentieth of the fund changes hands on an average day. Amihud's measure reads as the price move that goes with
+        a given amount of trading: a price impact of 0.001 means that a day with 100 million dollars traded went with a
+        move of about 0.1%. Compare funds that track the same market: other things equal, the most traded fund in a
+        category is the cheaper one to trade in size.
 
         An ETF can also be traded through its holdings, so a thinly traded fund of liquid holdings is easier to trade
-        than its own volume suggests; a fund whose holdings are themselves illiquid (small companies, high yield
-        bonds) is not.
+        than its own volume suggests: authorized participants create and redeem shares against baskets of the holdings,
+        as Ben-David, Franzoni and Moussawi (2017) describe, and market makers quote large orders on that basis. A fund
+        whose holdings are themselves illiquid (small companies, high yield bonds) is not, and in a stressed market its
+        price can move away from its net asset value. The Amihud measure is an average over days, so a few days with low
+        volume and a large move dominate it, and it attributes the whole price move to trading when much of it comes
+        from news. Volume on the exchange misses block trades arranged with market makers away from it.
 
-        For more information, see the following paper:
+        For more information, see the following papers:
 
-        - Amihud, Y. (2002). "Illiquidity and Stock Returns: Cross-Section and Time-Series
-          Effects." Journal of Financial Markets, 5(1), 31-56.
+        - Amihud, Y. (2002). "Illiquidity and Stock Returns: Cross-Section and Time-Series Effects." Journal of
+          Financial Markets, 5(1), 31-56.
+        - Ben-David, I., Franzoni, F. and Moussawi, R. (2017). "Exchange-Traded Funds." Annual Review of Financial
+          Economics, 9, 169-189.
+          https://doi.org/10.1146/annurev-financial-110716-032538
 
         Also known as: ETF liquidity, dollar volume, Amihud illiquidity, price impact.
 

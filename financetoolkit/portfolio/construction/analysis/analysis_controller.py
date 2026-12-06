@@ -4425,17 +4425,41 @@ class AnalysisConstruction:
         """
         Calculate how much each asset added to the portfolio's return in every period.
 
-        Return contribution splits the portfolio's return into the part each asset added, so it shows which holdings drove
-        the result of a week, month, quarter or year. Every day an asset contributes its weight at the start of the day
-        times its return, c_{i,t} = w_{i,t-1} * r_{i,t}, which add up to the portfolio's daily return R_t = Σ_i c_{i,t}.
-        Over a longer period the daily contributions are carried by the growth of the portfolio since the period began:
-        C_i = Σ_t c_{i,t} * Π_(s<t) (1 + R_s), the contribution in money divided by the value at the start of the period,
-        so the contributions add up to the compounded return Π (1 + R_t) - 1 (Bacon, 2008).
+        Return contribution splits the portfolio's return into the part each asset added, so it shows which holdings
+        drove the result of a week, month, quarter or year, and whether a good period came from one asset or from many.
+        A strong return on a small weight adds little, which the returns of the assets alone hide.
+
+        The formula for the return contributions is as follows:
+
+        - c_{i,t} = w_{i,t-1} * r_{i,t}
+        - R_t = sum(i=1..N, c_{i,t})
+        - C_i = sum(t=1..T, c_{i,t} * prod(s=1..t-1, 1 + R_s))
+
+        Where w_{i,t-1} is the weight of asset i at the start of day t, r_{i,t} its daily return, R_t the portfolio's
+        daily return, N the number of assets and T the number of days in the period. Over a longer period the daily
+        contributions are carried by the growth of the portfolio since the period began, so C_i is the contribution in
+        money divided by the value at the start of the period, and the contributions add up to the compounded return of
+        the portfolio (Bacon, 2008), the Portfolio column. Weights that sum to less than one hold the rest as cash at
+        the risk free rate, and weights above one borrow the difference at it, which shows as a Cash column. With fixed
+        weights (those given, or equal weights) the sample starts on the first day every asset held has a return;
+        without weights, the weights of the Portfolio the Toolkit came from move from day to day as they did.
+
+        A large positive contribution marks an asset that drove the period's return, through its weight, its return or
+        both, and a negative one an asset that held it back. Summing an asset's contributions over the periods does not
+        give its contribution over the whole range, as each period starts from the portfolio's value at that time; take
+        a longer period instead. Compare the contributions with the risk contributions of the same weights: an asset
+        that carries much of the risk but little of the return is a candidate to cut.
+
+        Contribution is not attribution: it says what each asset added, not whether holding it was a good decision
+        against a benchmark, which the allocation and selection effects of a Brinson attribution do. With fixed weights
+        the portfolio is rebalanced to those weights every day, which a real portfolio is not, so the contributions
+        differ from those of a buy-and-hold portfolio whose weights drift with the prices. The returns are those of the
+        price data, in the currency of each listing.
 
         For more information, see the following sources:
 
-        - Bacon, C. R. (2008). "Practical Portfolio Performance Measurement and
-          Attribution." 2nd edition, Wiley, chapter 5.
+        - Bacon, C. R. (2008). "Practical Portfolio Performance Measurement and Attribution." 2nd edition, Wiley,
+          chapter 5.
 
         Also known as: contribution to return, return attribution by asset, performance
         contribution.

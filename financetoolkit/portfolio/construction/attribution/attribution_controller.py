@@ -73,14 +73,39 @@ class AttributionConstruction:
         Calculate how a portfolio would have fared in historical market crises.
 
         A stress test asks how a portfolio would have fared in a market crisis of the past. It replays each historical
-        scenario on today's holdings: the return of every asset and of the buy-and-hold portfolio from the start to
-        the end of the scenario, next to the benchmark. That shows how deep the portfolio could fall in a crash like
-        those before, and which holdings would drive or cushion the loss, which a volatility figure from calm years
-        does not.
+        scenario on today's holdings: the return of every asset and of the buy-and-hold portfolio from the start to the
+        end of the scenario, next to the benchmark. That shows how deep the portfolio could fall in a crash like those
+        before, and which holdings would drive or cushion the loss, which a volatility figure from calm years does not.
 
         The default scenarios run from the peak to the trough of the S&P 500: the Dot-com Crash, the Global Financial
         Crisis, the Euro Area Debt Crisis, the 2015-2016 and 2018 Q4 sell-offs, the COVID-19 Crash and the 2022 Rate
-        Shock.
+        Shock. Custom scenarios take any start and end date.
+
+        The formula for the stress test is as follows:
+
+        - W = sum(i=1..N, w_i)
+        - Portfolio Return = W * sum(i=1..M, w_i * r_i) / sum(i=1..M, w_i) + (1 - W) * r_cash
+        - Coverage = sum(i=1..M, abs(w_i)) / sum(i=1..N, abs(w_i))
+
+        Where w_i are the weights of the N assets, r_i the return of asset i from its last price on or before the start
+        of the scenario to its last price on or before the end, M the number of assets with prices in the scenario and
+        r_cash the return of cash, the 13-week Treasury bill yield over the scenario, earned on the part of the weights
+        below one (or paid on the part above one). Assets that were not listed yet are left out and the others scaled up
+        to the same net weight, and the Coverage shows the share of the portfolio's gross exposure that had data,
+        between 0 and 1. The weights are held fixed through the scenario, a buy-and-hold portfolio that is not
+        rebalanced along the way, and the asset returns are in the currency of each listing.
+
+        Read the Portfolio Return against the Benchmark Return of the same scenario: a portfolio that lost much less
+        than the benchmark in most crises is defensive, one that lost more takes more market risk than the benchmark.
+        The asset columns show which holdings carried the loss and which cushioned it.
+
+        A historical stress test only replays what happened: the next crisis need not look like any of the past ones, as
+        the 2022 Rate Shock showed, when stocks and bonds fell together. Today's holdings were often different companies
+        in a past crisis, or not listed at all, which a Coverage below 1 flags; a portfolio scaled up from the assets
+        that did exist can look very different from the actual one. The peak-to-trough window of the S&P 500 is not the
+        worst window for every portfolio, and the path within it, which the maximum drawdown measures, can be deeper
+        than the return from start to end. The Value at Risk and the Conditional Value at Risk of the risk module give
+        model-based alternatives.
 
         Also known as: historical scenario analysis, crisis replay, what-if analysis.
 
@@ -311,11 +336,35 @@ class AttributionConstruction:
         """
         Calculate a portfolio's exposure after looking through its funds.
 
-        A look-through exposure shows what a portfolio really holds once its funds are opened up. An ETF's weight is
-        spread over its own sectors, countries or holdings, a stock counts fully towards its own sector, country or
-        itself, and everything is summed. It shows, for example, that a portfolio of a technology ETF and Apple holds
-        far more Apple and technology than either position suggests. The benchmark's exposure and the difference (the
-        active exposure) are shown next to it when the benchmark is a fund.
+        A look-through exposure shows what a portfolio really holds once its funds are opened up. It answers how much of
+        the portfolio sits in a sector, a country or a single company when the funds in it hold the same names as the
+        direct positions, which the weights of the positions alone hide.
+
+        The formula for the look-through exposure is as follows:
+
+        - Exposure_k = sum(i=1..N, w_i * e_{i,k})
+        - Active Exposure_k = Exposure_k - Benchmark Exposure_k
+
+        Where w_i is the weight of asset i in the portfolio, e_{i,k} its exposure to sector, country or holding k and N
+        the number of assets. A fund's exposures are its own sector, country or holding weights as Financial Modeling
+        Prep publishes them; a stock counts fully towards its own sector, country or itself. Weights that sum to less
+        than one leave the rest as a Cash row (negative when the weights sum to more than one, borrowed). The
+        benchmark's exposure and the difference, the active exposure, are shown next to it when the benchmark is a fund.
+
+        It shows, for example, that a portfolio of a technology ETF and Apple holds far more Apple and technology than
+        either position suggests. A positive active exposure is an overweight against the benchmark, a negative one an
+        underweight; their sum over all sectors is zero when both add up to one, and the largest ones are the bets the
+        portfolio makes. Read it next to the sector and country weightings of the funds and the active share, which
+        measures the overall overlap of the holdings with the benchmark.
+
+        The exposures are only as current as the fund data: funds publish their holdings with a delay, so the
+        look-through shows what a fund held then, not now. A fund's sector and country weights follow its provider's
+        classification, which may differ from the classification of the stocks held directly, so the same company can
+        land in two sectors. Country exposure follows the country the data assigns to each company, not where it earns
+        its revenue, so a European company with most of its sales in the United States counts as European. A fund that
+        publishes only its largest holdings leaves the rest out of the holdings view. Derivatives, cash and other
+        non-equity positions inside funds may not be in the published weights, so the exposures of a fund need not sum
+        to its full weight.
 
         Also known as: look-through analysis, underlying exposure, X-ray.
 

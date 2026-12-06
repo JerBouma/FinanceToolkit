@@ -329,24 +329,48 @@ class LoansFixedIncome:
         mortgage rate of a date: per monthly payment the part that is interest, the part that
         repays the loan and the balance left.
 
-        An amortization schedule splits each payment of a loan into the part that is interest and the
-        part that repays the loan, with the balance left after it. Early payments are mostly interest,
-        the more so the higher the rate: the first payment of a 400,000 US dollar loan at 7.18% is
-        2,393.33 of interest and 316.41 of repayment.
+        An amortization schedule splits each payment of a loan into the part that is interest and the part that repays
+        the loan, with the balance left after it. It answers how a mortgage is paid off over time: how much of each
+        payment goes to the lender as interest, how fast the debt falls and what is still owed at any point, for example
+        when selling or refinancing.
 
-        The mortgage rate is the weekly average 30-year fixed rate of Freddie Mac's Primary Mortgage
-        Market Survey on the date (the last survey on or before it). US mortgage rates are quoted as a
-        nominal annual rate compounded monthly.
+        The mortgage rate is the weekly average 30-year fixed rate of Freddie Mac's Primary Mortgage Market Survey on
+        the date (the last survey on or before it). Freddie Mac calculates it from the rates of the thousands of loan
+        applications that lenders submit to it each week, for conventional, conforming, fully amortizing home purchase
+        loans on a single-family home, for a borrower with good credit and a 20% down payment. US mortgage rates are
+        quoted as a nominal annual rate compounded monthly.
 
         The formula for the amortization schedule is as follows:
 
+        - Payment = L * r / (1 - (1 + r)^(-n))
         - Interest(k) = Balance(k - 1) * r
         - Principal(k) = Payment - Interest(k)
         - Balance(k) = Balance(k - 1) - Principal(k)
         - Balance(0) = L
 
-        Where L is the principal, r = Rate / payments per year the rate per payment and Payment
-        the annuity payment of the loan.
+        Where L is the principal, r = Rate / payments per year the rate per payment, n the number of payments and
+        Payment the annuity payment of the loan, the same every period. Early payments are mostly interest, the more so
+        the higher the rate: the first payment of a 400,000 US dollar loan at 7.18% is 2,393.33 of interest and 316.41
+        of repayment. As the balance falls, the interest part shrinks and the repayment part grows, so half the loan is
+        repaid well after half the term.
+
+        The schedule shows how sensitive the cost of a home is to the rate: at a higher rate the same payment repays
+        less of the loan in the early years, and the total interest over the term can exceed the principal. Compare
+        schedules at the rates of different dates to see how the rate environment changes the cost of the same house,
+        and the loan payment and affordable loan of the same module for the payment and the loan size a payment can
+        carry.
+
+        The survey rate is an average for borrowers with good credit and a 20% down payment; a borrower with a lower
+        score, a smaller down payment or a larger (jumbo) loan pays more, and points paid up front to lower the rate are
+        not part of it. The payment here is principal and interest only: property taxes, home insurance and mortgage
+        insurance that most borrowers pay with it are left out. The schedule assumes the loan runs its full term with no
+        extra payments, while many mortgages are repaid early through a sale or a refinancing, which this schedule does
+        not model.
+
+        For more information, see the following sources:
+
+        - Fabozzi, F.J. (2016). "Bond Markets, Analysis, and Strategies." Pearson, 9th edition.
+        - Freddie Mac, About the Primary Mortgage Market Survey: https://www.freddiemac.com/pmms/about-pmms
 
         Also known as: amortization table, mortgage schedule, repayment schedule, interest and
         principal per payment, remaining balance.

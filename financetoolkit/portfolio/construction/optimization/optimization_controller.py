@@ -969,21 +969,56 @@ class OptimizationConstruction:
         """
         Calculate the efficient frontier.
 
-        The efficient frontier of Markowitz (1952) is the set of portfolios with the lowest volatility for each level
-        of expected return, from the minimum variance portfolio up to the highest return the weight bounds allow.
-        Every portfolio below the frontier takes more risk than needed for its return.
+        The efficient frontier of Markowitz (1952) is the set of portfolios with the lowest volatility for each level of
+        expected return, from the minimum variance portfolio up to the highest return the weight bounds allow. Every
+        portfolio below the frontier takes more risk than needed for its return. It answers what the best attainable
+        trade-off between risk and return is for a set of assets, and how far a given portfolio is from it.
 
-        An L2 regularization γ minimizes w'(Σ + γI)w for each target return, which moves
-        every portfolio towards equal weights; the volatility shown stays √(w'Σw).
+        The formula for each portfolio on the efficient frontier minimizes the variance for a target return:
+
+        - Portfolio Variance = w^T * Sigma * w
+        - w^T * mu = Target Return
+        - sum(i=1..N, w_i) = 1
+
+        Where w are the weights of the N assets, Sigma their covariance matrix and mu their expected returns, both from
+        the chosen estimators and annualized, and the Target Return runs in evenly spaced steps (20 by default) from the
+        return of the minimum variance portfolio to the highest attainable one. Weight bounds, sector and country
+        bounds, net and gross exposure and a maximum turnover from the current weights constrain every portfolio. The
+        table shows each portfolio's expected return, volatility, Sharpe ratio and weights. Merton (1972) derives the
+        unconstrained frontier in closed form; with bounds it is found numerically.
+
+        An L2 regularization gamma moves every portfolio towards equal weights, while the volatility shown stays the
+        square root of the variance above. The formula for the regularized objective is as follows:
+
+        - Objective = w^T * (Sigma + gamma * I) * w
+
+        Where I is the identity matrix. DeMiguel, Garlappi, Nogales and Uppal (2009) show that constraining the norm of
+        the weights this way, a ridge penalty in the sense of Hoerl and Kennard (1970), improves the out-of-sample
+        performance of optimized portfolios.
+
+        Read the frontier from left to right: each step up in return costs more volatility than the one before, and the
+        portfolio with the highest Sharpe ratio is the tangency portfolio, the one to combine with cash. A current
+        portfolio that lies well below the frontier can reach the same return with less risk. The frontier is only as
+        good as its inputs: Michaud (1989) calls mean-variance optimizers estimation-error maximizers, as they put the
+        largest weights on the assets whose expected returns are most overestimated, so a frontier from historical means
+        looks far better on paper than it turns out. Small changes in expected returns move the weights a lot, which
+        shrinkage covariance estimators, expected return estimators, weight bounds and the L2 regularization dampen. The
+        mean-risk weights, the Black-Litterman weights and the risk parity weights of the same module are alternatives
+        that lean less on expected returns.
 
         For more information, see the following papers:
 
         - Markowitz, H. (1952). "Portfolio Selection." The Journal of Finance, 7(1), 77-91.
-        - DeMiguel, V., Garlappi, L., Nogales, F. J. and Uppal, R. (2009). "A Generalized
-          Approach to Portfolio Optimization: Improving Performance by Constraining
-          Portfolio Norms." Management Science, 55(5), 798-812.
-        - Hoerl, A. E. and Kennard, R. W. (1970). "Ridge Regression: Biased Estimation for
-          Nonorthogonal Problems." Technometrics, 12(1), 55-67.
+        - Merton, R.C. (1972). "An Analytic Derivation of the Efficient Portfolio Frontier." The Journal of Financial
+          and Quantitative Analysis, 7(4), 1851-1872.
+          https://doi.org/10.2307/2329621
+        - Michaud, R.O. (1989). "The Markowitz Optimization Enigma: Is 'Optimized' Optimal?" Financial Analysts Journal,
+          45(1), 31-42.
+          https://doi.org/10.2469/faj.v45.n1.31
+        - DeMiguel, V., Garlappi, L., Nogales, F. J. and Uppal, R. (2009). "A Generalized Approach to Portfolio
+          Optimization: Improving Performance by Constraining Portfolio Norms." Management Science, 55(5), 798-812.
+        - Hoerl, A. E. and Kennard, R. W. (1970). "Ridge Regression: Biased Estimation for Nonorthogonal Problems."
+          Technometrics, 12(1), 55-67.
 
         Also known as: Markowitz frontier, mean-variance frontier, risk-return frontier.
 
@@ -2734,8 +2769,40 @@ class OptimizationConstruction:
         Calculate inverse volatility weights: each asset's weight is proportional to one over
         its volatility, w_i = (1/σ_i) / Σ(1/σ_j).
 
-        Inverse volatility weighting gives every asset a weight proportional to one over its volatility, w_i = (1/σ_i)
-        / Σ(1/σ_j). It equals risk parity when all correlations are the same.
+        Inverse volatility weighting gives every asset a weight proportional to one over its volatility, so the calmer
+        assets get more weight and the volatile ones less. It answers how to spread a portfolio so that no single
+        volatile asset dominates its risk, without estimating expected returns or correlations, the inputs that make
+        mean-variance optimization unstable.
+
+        The formula for the inverse volatility weights is as follows:
+
+        - w_i = (1 / sigma_i) / sum(j=1..N, 1 / sigma_j)
+
+        Where sigma_i is the volatility of asset i, the square root of the diagonal of the covariance matrix from the
+        chosen estimator and frequency, and N the number of assets, so the weights are positive and sum to one. Next to
+        each weight the table shows the asset's expected return, volatility, Sharpe ratio and its share of the
+        portfolio's risk, and a Portfolio row with the same for the whole portfolio.
+
+        Maillard, Roncalli and Teïletche (2010) show that the portfolio in which every asset contributes the same to the
+        risk, the risk parity (equal risk contribution) portfolio, equals the inverse volatility portfolio when all
+        correlations between the assets are the same, which is why it is also called naive risk parity. A portfolio of a
+        bond fund with a volatility of 0.05 and a stock fund with 0.20 puts 80% in the bond fund, so each holds a
+        similar share of the risk only as long as the two are about as correlated with each other as the pair would be
+        with any third asset.
+
+        The method ignores the correlations: two highly correlated assets each get their full weight, so together they
+        carry more of the risk than their weights suggest, and an asset that diversifies the others gets no credit for
+        it. The risk contribution column shows how far the actual risk shares are from equal, and the risk parity
+        weights correct for it with the full covariance matrix. Volatility is estimated from the past, so an asset that
+        was calm before a shock gets a large weight just before it turns volatile; a shrinkage or exponentially weighted
+        covariance estimator reacts differently. The minimum variance weights and the mean-risk weights of the same
+        module are optimized alternatives.
+
+        For more information, see the following paper:
+
+        - Maillard, S., Roncalli, T. and Teïletche, J. (2010). "The Properties of Equally Weighted Risk Contribution
+          Portfolios." The Journal of Portfolio Management, 36(4), 60-70.
+          https://doi.org/10.3905/jpm.2010.36.4.060
 
         Also known as: naive risk parity, volatility weighting.
 

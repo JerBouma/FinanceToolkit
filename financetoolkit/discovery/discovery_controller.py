@@ -487,29 +487,32 @@ class Discovery:
             dividend_higher=1,
             dividend_lower=2,
             is_etf=False
-        )
+        )[["Name", "Market Cap", "Beta", "Price", "Dividend", "Price Currency"]]
         ```
 
         Which returns:
 
-        | Symbol   | Name                                         |   Market Cap | Sector             | Industry                            |   Beta |   Price |   Dividend |   Volume |   Average Volume | Exchange                | Exchange Code   | Country   | Currency   |   Market Cap (USD) |
-        |:---------|:---------------------------------------------|-------------:|:-------------------|:------------------------------------|-------:|--------:|-----------:|---------:|-----------------:|:------------------------|:----------------|:----------|:-----------|-------------------:|
-        | WPM.TO   | Wheaton Precious Metals Corp.                |  8.23036e+10 | Basic Materials    | Gold                                | 1.253  |  181.21 |     1.0425 |   759819 |           786401 | Toronto Stock Exchange  | TSX             | CA        | CAD        |        5.75006e+10 |
-        | EXPD     | Expeditors International of Washington, Inc. |  2.52205e+10 | Industrials        | Integrated Freight & Logistics      | 1.068  |  195.34 |     1.58   |  1136837 |          1101850 | New York Stock Exchange | NYSE            | US        | USD        |        2.52205e+10 |
-        | TOL      | Toll Brothers, Inc.                          |  1.35668e+10 | Consumer Cyclical  | Residential Construction            | 1.3    |  147.23 |     1.03   |   863304 |          1067650 | New York Stock Exchange | NYSE            | US        | USD        |        1.35668e+10 |
-        | RRX      | Regal Rexnord Corporation                    |  1.12529e+10 | Industrials        | Industrial - Machinery              | 1.094  |  168.97 |     1.4    |  1683816 |          1214826 | New York Stock Exchange | NYSE            | US        | USD        |        1.12529e+10 |
-        | SSD      | Simpson Manufacturing Co., Inc.              |  8.05033e+09 | Basic Materials    | Construction Materials              | 1.36   |  198.57 |     1.18   |   265736 |           303957 | New York Stock Exchange | NYSE            | US        | USD        |        8.05033e+09 |
-        | AGCO     | AGCO Corporation                             |  7.49909e+09 | Industrials        | Agricultural - Machinery            | 1.099  |  108.76 |     1.18   |   523043 |          1027114 | New York Stock Exchange | NYSE            | US        | USD        |        7.49909e+09 |
-        | VCTR     | Victory Capital Holdings, Inc.               |  7.41585e+09 | Financial Services | Asset Management                    | 1.125  |  119.99 |     1.98   |   482632 |           665968 | NASDAQ Global Select    | NASDAQ          | US        | USD        |        7.41585e+09 |
-        | AWI      | Armstrong World Industries, Inc.             |  7.30504e+09 | Basic Materials    | Construction Materials              | 1.14   |  174.62 |     1.39   |   352215 |           421006 | New York Stock Exchange | NYSE            | US        | USD        |        7.30504e+09 |
-        | TKR      | The Timken Company                           |  7.29715e+09 | Industrials        | Manufacturing - Tools & Accessories | 1.178  |  106.31 |     1.42   |   615685 |           899823 | New York Stock Exchange | NYSE            | US        | USD        |        7.29715e+09 |
-        | JCOM     | Ziff Davis, Inc.                             |  6.75066e+09 | Technology         | Software - Infrastructure           | 1.0328 |  142.84 |     1.76   |   355657 |           357547 | NASDAQ Global Select    | NASDAQ          | US        | USD        |        6.75066e+09 |
-        | CAKE     | The Cheesecake Factory Incorporated          |  5.47063e+09 | Consumer Cyclical  | Restaurants                         | 1.126  |  109.73 |     1.2    |  1696691 |          1464132 | NASDAQ Global Select    | NASDAQ          | US        | USD        |        5.47063e+09 |
-        | EXP      | Eagle Materials Inc.                         |  5.44106e+09 | Basic Materials    | Construction Materials              | 1.306  |  178.99 |     1      |   289980 |           429121 | New York Stock Exchange | NYSE            | US        | USD        |        5.44106e+09 |
-        | ENS      | EnerSys                                      |  4.93517e+09 | Industrials        | Electrical Equipment & Parts        | 1.201  |  138.68 |     1.075  |   674504 |           575042 | New York Stock Exchange | NYSE            | US        | USD        |        4.93517e+09 |
-        | SIG      | Signet Jewelers Limited                      |  4.18348e+09 | Consumer Cyclical  | Luxury Goods                        | 1.066  |  109.18 |     1.37   |   848533 |           872301 | New York Stock Exchange | NYSE            | BM        | USD        |        4.18348e+09 |
-        | MCRI     | Monarch Casino & Resort, Inc.                |  1.95742e+09 | Consumer Cyclical  | Gambling, Resorts & Casinos         | 1.41   |  110.99 |     1.2    |   111435 |           166081 | NASDAQ Global Select    | NASDAQ          | US        | USD        |        1.95742e+09 |
-        | ALG      | Alamo Group Inc.                             |  1.65553e+09 | Industrials        | Industrial - Machinery              | 1.068  |  136.09 |     1.36   |   167394 |           175404 | New York Stock Exchange | NYSE            | US        | USD        |        1.65553e+09 |
+        | Symbol   | Name                                |   Market Cap |   Beta |   Price |   Dividend | Price Currency   |
+        |:---------|:------------------------------------|-------------:|-------:|--------:|-----------:|:-----------------|
+        | WPM.TO   | Wheaton Precious Metals Corp.       |  8.99385e+10 | 1.226  |  198.02 |     1.0896 | CAD              |
+        | A        | Agilent Technologies, Inc.          |  5.19646e+10 | 1.211  |  184.37 |     1.02   | USD              |
+        | ODFL     | Old Dominion Freight Line, Inc.     |  3.74828e+10 | 1.131  |  181.92 |     1.16   | USD              |
+        | TPR      | Tapestry, Inc.                      |  2.52112e+10 | 1.408  |  128.29 |     1.725  | USD              |
+        | PHM      | PulteGroup, Inc.                    |  2.35926e+10 | 1.155  |  128.16 |     1.04   | USD              |
+        | TOL      | Toll Brothers, Inc.                 |  1.34129e+10 | 1.28   |  145.56 |     1.03   | USD              |
+        | RRX      | Regal Rexnord Corporation           |  1.09592e+10 | 1.07   |  164.56 |     1.4    | USD              |
+        | ALSN     | Allison Transmission Holdings, Inc. |  1.08524e+10 | 1.006  |  132.13 |     1.16   | USD              |
+        | SSD      | Simpson Manufacturing Co., Inc.     |  8.04911e+09 | 1.339  |  198.54 |     1.18   | USD              |
+        | VCTR     | Victory Capital Holdings, Inc.      |  7.72549e+09 | 1.085  |  125    |     1.98   | USD              |
+        | AWI      | Armstrong World Industries, Inc.    |  7.71752e+09 | 1.095  |  184.48 |     1.39   | USD              |
+        | TKR      | The Timken Company                  |  7.53122e+09 | 1.182  |  109.72 |     1.43   | USD              |
+        | AGCO     | AGCO Corporation                    |  7.37636e+09 | 1.093  |  106.98 |     1.19   | USD              |
+        | JCOM     | Ziff Davis, Inc.                    |  6.75066e+09 | 1.0328 |  142.84 |     1.76   | USD              |
+        | EXP      | Eagle Materials Inc.                |  5.70644e+09 | 1.288  |  187.72 |     1      | USD              |
+        | CAKE     | The Cheesecake Factory Incorporated |  5.41081e+09 | 1.122  |  108.53 |     1.2    | USD              |
+        | ENS      | EnerSys                             |  4.88214e+09 | 1.248  |  137.19 |     1.075  | USD              |
+        | SIG      | Signet Jewelers Limited             |  3.79736e+09 | 1.068  |  102.3  |     1.37   | USD              |
+        | ALG      | Alamo Group Inc.                    |  1.84274e+09 | 1.066  |  151.48 |     1.36   | USD              |
 
         """
         _validate_arguments(limit=limit)

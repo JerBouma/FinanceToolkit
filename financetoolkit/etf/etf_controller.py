@@ -1470,13 +1470,13 @@ class ETF:
 
         |                              | VOO     | QQQ     | RSP      |
         |:-----------------------------|:--------|:--------|:---------|
-        | Number of Holdings           | 514.0   | 101.0   | 504.0    |
+        | Number of Holdings           | 515.0   | 101.0   | 503.0    |
         | Largest Holding              | AAPL    | AAPL    | MRNA     |
-        | Largest Weight               | 0.0769  | 0.0918  | 0.0032   |
-        | Top 10 Weight                | 0.3725  | 0.4593  | 0.0269   |
-        | Herfindahl-Hirschman Index   | 0.0217  | 0.0313  | 0.002    |
-        | Effective Number of Holdings | 46.0154 | 31.9602 | 488.5411 |
-        | Cash and Derivatives Weight  | 0.0006  | 0.0024  | 0.0014   |
+        | Largest Weight               | 0.0769  | 0.0846  | 0.0035   |
+        | Top 10 Weight                | 0.3725  | 0.4516  | 0.0281   |
+        | Herfindahl-Hirschman Index   | 0.0217  | 0.0298  | 0.002    |
+        | Effective Number of Holdings | 46.0154 | 33.5134 | 489.8022 |
+        | Cash and Derivatives Weight  | 0.0006  | 0.0018  | 0.0013   |
         """
         weights = self._weights(merge_share_classes, securities_only=True)
         # The signed sum of the cash, derivative and stub lines (a short future's contra line
@@ -1565,10 +1565,10 @@ class ETF:
 
         |      |    VOO |    QQQ |    VTI |   SCHD |
         |:-----|-------:|-------:|-------:|-------:|
-        | VOO  | 1      | 0.5186 | 0.8894 | 0.0845 |
-        | QQQ  | 0.5186 | 1      | 0.4717 | 0.0557 |
-        | VTI  | 0.8894 | 0.4717 | 1      | 0.0784 |
-        | SCHD | 0.0845 | 0.0557 | 0.0784 | 1      |
+        | VOO  | 1      | 0.513  | 0.8894 | 0.0845 |
+        | QQQ  | 0.513  | 1      | 0.4679 | 0.0558 |
+        | VTI  | 0.8894 | 0.4679 | 1      | 0.0784 |
+        | SCHD | 0.0845 | 0.0558 | 0.0784 | 1      |
         """
         return apply_rounding(
             etf_model.get_overlap(self._weights()),
@@ -1666,10 +1666,10 @@ class ETF:
 
         |      |    VOO |    QQQ |   SCHD |    MGK |
         |:-----|-------:|-------:|-------:|-------:|
-        | VOO  | 0      | 0.4508 | 0.9238 | 0.4784 |
-        | QQQ  | 0.4508 | 0      | 0.945  | 0.3822 |
-        | SCHD | 0.9238 | 0.945  | 0      | 1      |
-        | MGK  | 0.4784 | 0.3822 | 1      | 0      |
+        | VOO  | 0      | 0.487  | 0.9155 | 0.5057 |
+        | QQQ  | 0.487  | 0      | 0.9442 | 0.4042 |
+        | SCHD | 0.9155 | 0.9442 | 0      | 1      |
+        | MGK  | 0.5057 | 0.4042 | 1      | 0      |
         """
         return apply_rounding(
             etf_model.get_active_share(self._weights()),
@@ -1742,13 +1742,13 @@ class ETF:
 
         |                         |     VOO |     QQQ |    SCHD |
         |:------------------------|--------:|--------:|--------:|
-        | Price-to-Earnings       | 26.616  | 31.6436 | 20.7484 |
-        | Price-to-Book           |  8.3525 | 10.2411 |  4.7307 |
-        | Price-to-Sales          |  7.5579 |  7.0579 |  2.2584 |
-        | Price-to-Free-Cash-Flow | 59.957  | 53.445  | 17.0266 |
-        | Dividend Yield          |  0.0047 |  0.0038 |  0.0308 |
-        | Net Profit Margin       |  0.3673 |  0.3113 |  0.1583 |
-        | Coverage                |  0.5324 |  0.7154 |  0.8077 |
+        | Price-to-Earnings       | 22.4605 | 28.1189 | 19.7013 |
+        | Price-to-Book           |  7.2329 |  8.8787 |  4.753  |
+        | Price-to-Sales          |  6.0733 |  6.3907 |  2.2612 |
+        | Price-to-Free-Cash-Flow | 48.2144 | 51.84   | 16.8959 |
+        | Dividend Yield          |  0.0067 |  0.0051 |  0.0303 |
+        | Net Profit Margin       |  0.3521 |  0.2895 |  0.1672 |
+        | Coverage                |  0.5188 |  0.7108 |  0.814  |
         """
         validate_window("holdings", holdings)
 

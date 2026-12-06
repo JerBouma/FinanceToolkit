@@ -587,9 +587,25 @@ class CycleTechnicals:
         - In Phase = Detrender(t-3)
         - Quadrature = H(Detrender)
 
-        Where Price is the close, x(t-k) the value of x k periods ago and H the Hilbert transform, whose bandwidth
-        follows the Period of the period before: the period of the homodyne discriminator before its last smoothing,
-        which the Hilbert Transform Dominant Cycle Period smooths and reports.
+        Where Price is the close, x(t-k) the value of x k periods ago and H the Hilbert transform, whose bandwidth follows
+        the Period of the period before: the period of the homodyne discriminator before its last smoothing, which the
+        Hilbert Transform Dominant Cycle Period smooths and reports.
+
+        The phasor is the building block of Ehlers' (2001) Hilbert transform indicators. A cycle can be written as a point
+        that rotates around a circle: the in-phase component is its horizontal position and the quadrature component its
+        vertical position. The angle of the point, the arctangent of the quadrature over the in-phase component, is the
+        phase of the cycle, the measure of the Hilbert Transform Dominant Cycle Phase, and the speed at which it rotates
+        gives the period, the Hilbert Transform Dominant Cycle Period. The length of the phasor, the square root of the
+        sum of the squared components, is the amplitude of the cycle in price units. On their own, the components are
+        mostly inputs to these measures rather than signals.
+
+        The transform is an approximation with a few coefficients, tuned to cycles of about 6 to 50 periods; cycles
+        outside that band are measured poorly. The detrending removes the trend only partly, so in a strong trend the
+        components carry the trend rather than a cycle and the phase stops rotating, which the Hilbert Transform Trend
+        Mode uses to call a trend. The first 32 periods of every ticker are missing while the recursion settles. The
+        components are in price units, so they compare only within one ticker over a span without a large change in the
+        price level. The Hilbert Transform Sine Wave turns the phase into two lines whose crossings mark the turns of the
+        cycle.
 
         For more information, see the following sources:
 
@@ -1592,8 +1608,23 @@ class CycleTechnicals:
         - Power = (Filter^2 + Filter(t-1)^2 + Filter(t-2)^2) / 3
         - Even Better Sinewave = Wave / sqrt(Power)
 
-        Where Window is the cutoff period of the high-pass filter, the longest cycle kept, Smoothing Window the
-        critical period of the SuperSmoother and Price(t-1) the price of the period before. Angles are in degrees.
+        Where Window is the cutoff period of the high-pass filter, the longest cycle kept, 40 periods by default,
+        Smoothing Window the critical period of the SuperSmoother, the shortest cycle kept, 10 periods by default, and
+        Price(t-1) the price of the period before; Price is the close. Angles are in degrees.
+
+        The division by the square root of the power is an automatic gain control: whatever the amplitude of the cycle,
+        the wave is scaled to about -1 to 1, so it compares across tickers and over time. While the price moves in a cycle
+        between the two windows, the wave swings between the extremes; in a trend the filtered price keeps moving in one
+        direction, the three-period average and the square root of the power become nearly equal, and the wave stays near
+        1 or -1. Ehlers (2013) uses exactly that: a wave pinned near an extreme means trend mode, a trade with the trend,
+        and a wave that turns away from an extreme marks a cycle turn.
+
+        The gain control also amplifies noise: in a quiet period, small wiggles of the filtered price are scaled up to
+        full swings, so the wave can look like a cycle where there is none. The windows decide which cycles pass, and a
+        cycle outside them is either removed or smoothed away. The first periods of every ticker are missing while the
+        filters settle, and the start of the recursion fades only gradually. The Hilbert Transform Sine Wave and the
+        Hilbert Transform Trend Mode separate cycle from trend from the phase of the cycle, and the Cyber Cycle is an
+        earlier filter of the same kind without the gain control.
 
         For more information, see the following sources:
 
@@ -1728,7 +1759,24 @@ class CycleTechnicals:
 
         - Detrended Synthetic Price = EMA(Price, Window / 4) - EMA(Price, Window / 2)
 
-        Where Window is the period of the dominant cycle.
+        Where Price is the close, EMA(x, n) the exponential moving average of x over n periods, and Window the period of
+        the dominant cycle, 20 periods by default, a fixed number that the user sets rather than one measured from the
+        data. The averages span a quarter and a half of it, rounded down.
+
+        The two averages work as a band-pass filter: the slow one follows the trend and the cycles longer than the window,
+        the fast one also follows the cycle of the window, so their difference keeps that cycle and drops the trend. With
+        a quarter and a half of the cycle, as Ehlers (1992) sets them, the difference stays roughly in phase with the
+        cycle itself: it peaks near the cycle's top and crosses zero near its midpoints. Above zero the price is in the
+        rising half of the cycle and below zero in the falling half. The wave is in price units, so its height is the
+        amplitude of the cycle and grows with the price level.
+
+        The filter works only as well as the window matches the cycle in the data. Market cycles change their length, and
+        with a fixed window a cycle that lengthened or shortened is shifted out of phase and damped; the Hilbert Transform
+        Dominant Cycle Period estimates the current period, which can then set the window. When the market trends
+        strongly, the difference of the averages picks up the trend's acceleration as well, and a sustained move shows as
+        a wave that stays on one side of zero. Exponential averages pass short cycles too, so the wave is noisier than a
+        narrow band-pass filter would be. The Detrended Price Oscillator takes out the trend with a centred average at the
+        cost of a lag, and the Cyber Cycle and the Even Better Sinewave are Ehlers' later cycle filters.
 
         For more information, see the following sources:
 
@@ -1862,7 +1910,23 @@ class CycleTechnicals:
         - Center of Gravity = -sum(i=0..Window-1, (i + 1) * Price(t-i)) / sum(i=0..Window-1, Price(t-i))
         - Trigger = Center of Gravity(t-1)
 
-        Where Window is the number of periods and Price(t-i) the price i periods ago.
+        Where Window is the number of periods, 10 by default, Price(t-i) the price i periods ago, the median price (High +
+        Low) / 2 by default or the close, and the latest price weighted 1, the one before 2 and so on. With the
+        dividend-adjusted close, the high and the low are adjusted by the same factor.
+
+        The oscillator is minus the average position of the prices in the window, weighted by the prices themselves,
+        counting back from the latest one. For flat prices it is -(Window + 1) / 2, -5.5 with the default window; when the
+        latest prices are higher, they pull the balance point towards position 1 and the oscillator rises above that
+        level. Ehlers (2002) designed it as a smoothed oscillator with essentially no lag, and its turns, the oscillator
+        crossing its trigger, mark the turns of the cycle. Ehlers sets the window to half the dominant cycle.
+
+        The movements of the oscillator around its flat level are tiny in absolute terms, as they depend on the price
+        changes relative to the price level, so the level means nothing across tickers and the crossings of the trigger
+        carry the information. Its turns follow the cycle only when a cycle exists and the window matches half of it; in a
+        trend, the oscillator stays above or below its flat level and the crossings of the trigger come from noise. The
+        trigger is the oscillator one period earlier, so every change in direction counts as a crossing and many of them
+        are small. The Hilbert Transform Dominant Cycle Period sets the window, and the Cyber Cycle and the Even Better
+        Sinewave are Ehlers' other cycle oscillators.
 
         For more information, see the following sources:
 
@@ -2192,8 +2256,23 @@ class CycleTechnicals:
         - Cycle = (Price - 2 * Price(t-1) + Price(t-2)) / 4 if t <= 7
         - Trigger = Cycle(t-1)
 
-        Where Alpha is the smoothing factor of the high-pass filter and Price the median price or the close. The first
-        seven periods (t counted from 1) use the second difference of the price itself.
+        Where Alpha is the smoothing factor of the high-pass filter, 0.07 by default, Price the median price (High + Low)
+        / 2 by default or the close, and Smooth the four-period triangular average of the price. The first seven periods
+        (t counted from 1) use the second difference of the price itself. With the dividend-adjusted close, the high and
+        the low are adjusted by the same factor.
+
+        The high-pass filter removes the cycles longer than its cutoff, which Alpha sets: the smaller Alpha, the longer
+        the cycles that pass. The four-period smoothing removes the shortest cycles, so what remains is a band of cycles,
+        centred on zero, in price units. Ehlers (2004) trades the crossings of the cycle and its trigger, the cycle one
+        period earlier, as turns, and a cycle above zero is in the upper half of its swing and one below zero in the lower
+        half.
+
+        The cycle is in price units, so its amplitude grows with the price level and compares only within one ticker over
+        a span without a large change in the price. A strong trend is not fully removed by a two-pole filter with a small
+        Alpha, and the cycle then leans to one side of zero for long stretches. The trigger crosses the cycle at every
+        small change in its direction, so many crossings are noise. The first periods depend on how the recursion starts.
+        The Detrended Synthetic Price and the Even Better Sinewave are related filters, and the Center of Gravity
+        Oscillator turns with the cycle without a recursion.
 
         For more information, see the following sources:
 

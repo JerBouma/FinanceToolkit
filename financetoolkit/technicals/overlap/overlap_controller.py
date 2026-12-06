@@ -1420,11 +1420,22 @@ class OverlapTechnicals:
         - Signal Line = EMA(TRIX, `signal_window`)
         - Histogram = TRIX - Signal Line
 
-        Where EMA(x, n) is the exponential moving average of x over n periods, the three EMAs share one window and
-        the signal line has a window of its own. A TRIX above zero shows rising momentum and below zero falling
-        momentum.
+        Where EMA(x, n) is the exponential moving average of x over n periods, the three EMAs share one window, 15 by
+        default, and the signal line, added when its window is given, has a window of its own. The TRIX is a decimal:
+        0.001 means the triple-smoothed average rose by 0.1% in the period. A TRIX above zero shows rising momentum and
+        below zero falling momentum.
 
-        Also known as: triple smoothed EMA, rate of change oscillator, TRIX signal, TRIXH, TRIX histogram.
+        The triple smoothing makes the TRIX a slow, smooth line: one-period jumps barely move it, and its zero crossings
+        mark the turns of the smoothed trend, the points where the triple average stops rising or falling. Hutson (1983)
+        read the crossings of its signal line as signals. As a percentage change, it compares across tickers and price
+        levels.
+
+        The same smoothing makes it late: the triple average lags the price by roughly one and a half windows, so its
+        turns come well after the price turned, and a fast reversal can be over before the TRIX crosses zero. In a
+        sideways market it hovers near zero and crosses it often. On daily data its values are tiny, a few hundredths of a
+        percent, so the rounding of the output matters. The MACD measures momentum as the difference of two averages, the
+        Rate of Change as the plain percentage change, and the triple exponential moving average is a different,
+        lag-reducing combination of the same averages.
 
         For more information, see the following sources:
 
@@ -1929,8 +1940,24 @@ class OverlapTechnicals:
         - Upper Band = HWMA + `multiplier` * sqrt(Var(t-1))
         - Lower Band = HWMA - `multiplier` * sqrt(Var(t-1))
 
-        Where the Middle Band is the Holt-Winters Moving Average (HWMA), the variance Var starts at 0 and is smoothed
-        with its own smoothing factor, and the bands lie a multiple of its square root from the middle band.
+        Where the Middle Band is the Holt-Winters Moving Average (HWMA), a level, velocity and acceleration smoothed with
+        factors of 0.2, 0.1 and 0.1 by default, Close(t-1) the previous close, the variance Var starts at 0 and is
+        smoothed with its own factor, 0.1 by default, and the bands lie a multiple of its square root from the middle
+        band, 1 by default.
+
+        The middle band follows the method of Holt (1957) and Winters (1960), who smoothed the level and the trend of a
+        series separately so that an exponential average does not lag behind a trend; the velocity and acceleration terms
+        let it keep pace with a price that rises at a steady or increasing rate. The band width is an exponentially
+        weighted standard deviation of the price around that average, so it measures how far the price strays from the
+        trend the average expects, not how volatile the returns are. A close outside the bands is a move larger than the
+        recent deviations, the start of a new trend or an overreaction.
+
+        Low smoothing factors make the average and the width slow, so after a sudden change the price can stay outside the
+        band for a while; high factors make both follow the price closely and the band breaks rarely. With a multiplier of
+        1, closes outside the band are common, so it serves for a channel of the recent path rather than for rare signals.
+        The bands start from a variance of 0, so the first periods are too narrow until the variance builds up. The
+        Bollinger Bands use a simple average and the standard deviation of the window, and the Keltner Channels an
+        exponential average and the Average True Range.
 
         For more information, see the following sources:
 
@@ -3147,11 +3174,24 @@ class OverlapTechnicals:
         - Uptrend Level = High - Ratio * (High - Low)
         - Downtrend Level = Low + Ratio * (High - Low)
 
-        Where High and Low are the swing high and swing low, the highest high and the lowest low over the last n
-        periods, and Ratio a Fibonacci ratio. The Uptrend Level retraces down from the high and the Downtrend Level up
-        from the low.
+        Where High and Low are the swing high and swing low, the highest high and the lowest low over the last n periods,
+        14 by default, and Ratio a Fibonacci ratio: 0, 0.236, 0.382, 0.5, 0.618, 0.786 and 1 by default. The Uptrend Level
+        retraces down from the high and the Downtrend Level up from the low. With the dividend-adjusted close, the high
+        and the low are adjusted by the same factor.
 
-        Also known as: Fibonacci retracement, Fib levels, retracement levels.
+        The ratios come from the Fibonacci sequence, in which each number is the sum of the two before it: the ratio of a
+        number to the next tends to 0.618, to the one after to 0.382, and to the one after that to 0.236. A 38.2%
+        retracement in an uptrend means the price gave back 38.2% of the rise from the swing low to the swing high, a
+        shallow pullback; a retracement beyond 61.8% is read as a trend in doubt, and one through the low as the end of
+        it. Murphy (1999) treats them alongside the percentage retracements of Dow Theory, which include the 50% level.
+
+        The levels rest on the choice of the swing high and low, and a rolling window of the highest high and lowest low
+        is only one such choice: a different window gives different levels, and the levels move whenever a new extreme
+        enters or an old one leaves it. With seven levels spread across the range, the price is always close to one of
+        them, so a reversal near a level is easy to find after the fact. There is no evidence in the sources cited here
+        that the Fibonacci ratios hold better than any other fractions; the levels work to the extent that many traders
+        watch them. The Pivot Points and the support and resistance levels are other ways to draw horizontal levels, and
+        the Donchian Channels use the same extremes as a channel.
 
         For more information, see the following book:
 

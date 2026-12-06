@@ -599,9 +599,26 @@ class MomentumTechnicals:
 
         - MFI = 100 - (100 / (1 + Positive Money Flow / Negative Money Flow))
 
-        Where the Positive Money Flow and Negative Money Flow are the sums of the money flow (Typical Price * Volume)
-        over the last n periods on the periods the Typical Price rose and fell. The MFI runs from 0 to 100: high
-        readings show money flowing in, which can mark an overbought market, low readings money flowing out.
+        Where the Typical Price is (High + Low + Close) / 3, the money flow of a period its Typical Price times its
+        Volume, and the Positive Money Flow and Negative Money Flow the sums of the money flow over the last n periods, 14
+        by default, on the periods the Typical Price rose and fell. A period whose Typical Price did not change counts in
+        neither sum. With the dividend-adjusted close, the high and the low are adjusted by the same factor, while the
+        volume is the number of shares traded. The MFI runs from 0 to 100: high readings show money flowing in, which can
+        mark an overbought market, low readings money flowing out.
+
+        An MFI of 80 means four fifths of the money flow of the window came on rising days. Because the volume weighs each
+        day, a rise on heavy volume counts for more than a rise on light volume, which is the difference with the Relative
+        Strength Index: the MFI asks whether the trading itself backs the move. A divergence between the MFI and the
+        price, such as a new price high with a lower MFI peak, is read as a warning that the move is not carried by
+        volume.
+
+        The money flow is classified by the direction of the typical price only, so a day that rose by a cent on record
+        volume counts its whole volume as positive, and the size of the move does not matter. A window without a single
+        falling day gives 100 and one without a rising day 0, so the extremes come easily over a short window. Volume
+        spikes from index rebalancing, option expiries or block trades dominate the sums without saying anything about
+        demand, and volume data differ between sources and venues. The MFI is bounded and comparable across tickers in its
+        level, unlike the On-Balance Volume and the Accumulation/Distribution Line, which accumulate the volume into a
+        running total, and the Chaikin Money Flow, which weighs the volume by the close's position in the range.
 
         For more information, see the following sources:
 
@@ -732,8 +749,25 @@ class MomentumTechnicals:
 
         - Williams R = (Highest High - Close) / (Highest High - Lowest Low) * -100
 
-        Where the Highest High and Lowest Low cover the last n periods. A reading of 0 is a close at the high of the
-        range and -100 a close at the low; readings near 0 show an overbought market and near -100 an oversold one.
+        Where the Highest High and the Lowest Low are the highest high and the lowest low of the last n periods, the
+        current one included, and Close the close of the current period. With the dividend-adjusted close, the high and
+        the low are adjusted by the same factor, so the close cannot fall outside the range around an ex-dividend day. A
+        window without any range, where the highest high equals the lowest low, leaves the value undefined.
+
+        Williams %R answers where the latest close stands within the recent range: -50 is the middle, 0 a close at the
+        highest high of the window and -100 a close at the lowest low. It is the Fast Stochastic %K of George Lane shifted
+        down by 100 and on an inverted scale, so both carry the same information; Williams (1973) presented it upside
+        down, with the top of the range at 0. Readings near 0 show a market closing near its highs, which is read as
+        overbought, and readings near -100 one closing near its lows, read as oversold.
+
+        Because it is unsmoothed and depends only on the latest close and two extremes, it jumps from one end of the scale
+        to the other within a few periods and gives many signals in a sideways market. In a strong uptrend the close keeps
+        finishing near the top of the range, so the %R stays near 0 for long stretches and an overbought reading says the
+        trend is intact rather than that it is about to turn; the reverse holds in a downtrend. A new high or low that
+        enters or leaves the window shifts the whole scale, so the %R can move sharply without any change in the close.
+        The window sets its horizon: a short window reacts to the last few days, a long one to the swing of a month or
+        more. The Stochastic Oscillator smooths the same ratio with a signal line, and the Ultimate Oscillator, also by
+        Williams, combines three windows to reduce the false signals of a single one.
 
         For more information, see the following sources:
 
@@ -866,11 +900,26 @@ class MomentumTechnicals:
         - Aroon Down = (`window` - Periods Since Low) / `window` * 100
         - Aroon Oscillator = Aroon Up - Aroon Down
 
-        Where the Periods Since High and Periods Since Low count back from the current period to the highest high and
-        the lowest low over the current period and the previous n periods.
+        Where the Periods Since High and Periods Since Low count back from the current period to the highest high and the
+        lowest low over the current period and the previous n periods, 14 by default; when the extreme occurs twice, the
+        most recent one counts. With the dividend-adjusted close, the high and the low are adjusted by the same factor. An
+        Aroon Up of 100 means the high of the window was set today, 0 that it was set n periods ago and not exceeded
+        since.
 
-        The Aroon Oscillator runs from -100 to 100: above zero the latest high is more recent than
-        the latest low, which reads as an uptrend, and a reading near 100 or -100 as a strong trend.
+        The Aroon Oscillator runs from -100 to 100: above zero the latest high is more recent than the latest low, which
+        reads as an uptrend, and a reading near 100 or -100 as a strong trend.
+
+        Chande (1995) designed the Aroon, Sanskrit for the light of dawn, to show early whether a trend is starting: in a
+        range, highs and lows lose their freshness and both lines drift lower together, and a new trend shows up as one of
+        the lines jumping to 100 while the other stays low. Because it counts time and not price, the size of the new high
+        does not matter: a high one cent above the old one counts as much as a breakout.
+
+        That same property is its main weakness. A single spike that sets the high of the window holds Aroon Up at a high
+        level for n periods and then makes it drop to zero at once when it leaves the window, without any change in the
+        current price. In a range, both lines move up and down in steps, and the oscillator crosses zero often. The window
+        defines what a trend is: a 14-period window reacts to a few weeks of daily data and misses longer trends. The
+        Average Directional Index measures trend strength from the size of the moves, and the Donchian Channels use the
+        same highest high and lowest low as price levels.
 
         For more information, see the following sources:
 
@@ -1001,10 +1050,27 @@ class MomentumTechnicals:
 
         - CCI = (Typical Price - SMA(Typical Price)) / (`constant` * Mean Deviation)
 
-        Where the Typical Price is (High + Low + Close) / 3, the Mean Deviation is the mean absolute deviation of the
-        typical price from its average over the window, and the constant is Lambert's 0.015, chosen so that most
-        values fall between -100 and 100. Readings above 100 show an unusually high price, an overbought market or
-        the start of an uptrend, and readings below -100 the reverse.
+        Where the Typical Price is (High + Low + Close) / 3 of every period, SMA(Typical Price) its simple moving average
+        over the window, the Mean Deviation the mean absolute deviation of the typical prices of the window from that same
+        average, and the constant Lambert's 0.015. With the dividend-adjusted close, the high and the low are adjusted by
+        the same factor, so the typical price stays consistent around ex-dividend days.
+
+        The CCI is a deviation in units of the mean deviation, scaled up by 1 / 0.015: a reading of 100 means the typical
+        price sits 1.5 mean deviations above its average and -100 that far below it. Lambert (1980) chose the constant so
+        that most readings, by his account about 70% to 80%, fall between -100 and 100, which makes the readings outside
+        that band the unusual ones. He used them to time the start of a cyclical move rather than to fade it: a rise above
+        100 marked the start of an up-cycle, closed when the CCI fell back below 100, and a fall below -100 the start of a
+        down-cycle. Readings far above 100 show an unusually high price, read as an overbought market by some and as a
+        strong uptrend by others, and readings below -100 the reverse.
+
+        The CCI has no fixed bounds, and the readings it can reach grow with the window, as one extreme price weighs less
+        in the average of a long window than of a short one; 100 on a short window is therefore a different event from 100
+        on a long one, and the share of readings outside the band depends on the window and the asset. In a sustained
+        trend the CCI can stay beyond 100 for a long time, so an overbought reading is no reversal signal on its own. The
+        mean deviation reacts less to a single large move than a standard deviation does, which makes the CCI more extreme
+        after a shock than a z-score of the price would be. Close relatives are the Bollinger %B, which measures the same
+        distance in standard deviations, and the Stochastic Oscillator and Williams %R, which place the close within the
+        high-low range instead of around an average.
 
         For more information, see the following sources:
 
@@ -1464,9 +1530,28 @@ class MomentumTechnicals:
         - Average_i = Sum(Buying Pressure, `window_i`) / Sum(True Range, `window_i`)
         - Ultimate Oscillator = 100 * (4 * Average_1 + 2 * Average_2 + Average_3) / 7
 
-        Where the Buying Pressure is the distance of the close above the lower of the low and the previous close, the
-        True Range the largest of the period's range and its distances from the previous close, and i runs over the
-        short, medium and long window. The oscillator runs from 0 to 100, with the shortest window weighted most.
+        Where the Buying Pressure is the distance of the close above the true low, the lower of the period's low and the
+        previous close, the True Range the largest of the period's range and the distances of its high and low from the
+        previous close, and i runs over the short, medium and long window (7, 14 and 28 periods by default). Each
+        Average_i is the share of the true ranges of its window that closed above the true low, a number from 0 to 1. The
+        oscillator runs from 0 to 100, with the shortest window weighted four times and the medium window twice as much as
+        the longest. With the dividend-adjusted close, the high and the low are adjusted by the same factor.
+
+        A reading of 50 means that over the three windows the closes sat, on balance, halfway up the true ranges; readings
+        above 50 show closes in the upper part of the ranges, buying pressure, and readings below 50 closes in the lower
+        part. Williams (1985) designed it for divergences rather than for levels alone: a buy signal is a bullish
+        divergence, a lower low in the price against a higher low in the oscillator with that low below 30, followed by
+        the oscillator rising above the high it reached between the two lows; a sell signal mirrors this with a bearish
+        divergence above 70. The three windows answer the problem he set out to solve, that a single window gives
+        divergences that fail when the market's swing is longer or shorter than the window.
+
+        The weighting makes the oscillator react mostly to the last week of a daily series, so it still turns quickly. As
+        a ratio of sums, it ignores how large the ranges are: a quiet week and a violent one with the same closing pattern
+        give the same value. Divergences can persist through a strong trend, and the divergence rules need patience: the
+        confirmation comes only after the oscillator breaks its intermediate high, often well after the price turned. Gaps
+        count through the true low and the true range, so a gap up that closes near its low still counts as buying
+        pressure relative to the previous close. Williams %R uses one window and the range alone, and the Stochastic
+        Oscillator smooths that ratio; the Average True Range uses the same true ranges as a measure of volatility.
 
         For more information, see the following sources:
 
@@ -1776,9 +1861,25 @@ class MomentumTechnicals:
         - Displacement = floor(`window` / 2) + 1
         - DPO = Close(t-Displacement) - SMA(Close, `window`)
 
-        Where the moving average itself is not shifted: only the close used for the comparison is looked up further
-        back in time. Peaks and troughs of the DPO mark the cycle's highs and lows, and the distance between them
-        its length.
+        Where Close(t-Displacement) is the close floor(n / 2) + 1 periods back, with n the window (14 by default), and
+        SMA(Close, n) the simple moving average of the last n closes up to the current period. The moving average itself
+        is not shifted: only the close used for the comparison is looked up further back in time, so the close sits near
+        the middle of the window that the average covers and the average is centred on it.
+
+        A trend lifts the close and its centred average alike, so their difference holds what is left: the swings around
+        the trend. A positive DPO means the close of half a window ago stood above the average of the periods around it, a
+        cycle high in the making, and a negative DPO a close below it. Peaks and troughs of the DPO mark the cycle's highs
+        and lows, and the distance between successive peaks or troughs its length, which is what the indicator is for; it
+        is a tool to measure cycles rather than a timing signal. The window acts as a filter: cycles much longer than the
+        window pass into the moving average and drop out, while cycles shorter than it remain, so a window near the cycle
+        length sought shows that cycle most clearly.
+
+        The value at each date describes the close of floor(n / 2) + 1 periods earlier, so the DPO always lags the price
+        by that displacement; a peak in the DPO today is a cycle top that happened days ago, and reading it as a signal of
+        the current price is the most common mistake. The DPO is in price units, so it does not compare across tickers or
+        across a long history of a ticker whose price level changed a lot. It uses the close of the chosen column only.
+        The Ehlers cycle indicators, such as the Cyber Cycle and the Hilbert transform measures of the dominant cycle
+        period, estimate cycles without the lag of a centred average.
 
         For more information, see the following sources:
 
@@ -3745,8 +3846,21 @@ class MomentumTechnicals:
 
         - BOP = (Close - Open) / (High - Low)
 
-        The BOP runs from -1, a period that opened on its high and closed on its low, to 1, the reverse: positive
-        values show the buyers in control and negative values the sellers.
+        Where Open, High, Low and Close are those of the current period. With the dividend-adjusted close, the open, high
+        and low are adjusted by the same factor. A flat period, where the high equals the low, has a Balance of Power of
+        0.
+
+        The BOP runs from -1, a period that opened on its high and closed on its low, to 1, the reverse: positive values
+        show the buyers in control and negative values the sellers. A value of 0.6 means the period closed 60% of its
+        range above where it opened. As a ratio to the range, it compares across tickers and price levels, which the plain
+        difference of the close and the open does not.
+
+        A single period's BOP is noisy; a moving average of it over several periods shows the trend in the balance between
+        buyers and sellers, and a divergence between a rising price and a falling smoothed BOP is read as a weakening of
+        the buyers. The BOP measures the body of the period only, from the open to the close, and ignores gaps: a stock
+        that gaps up and drifts lower during the day shows sellers in control on a day it rose. A small range turns a
+        small move into a large BOP, so a quiet period carries as much weight as a volatile one. The Qstick averages the
+        same body in price units, and the Internal Bar Strength measures the close against the low instead of the open.
 
         For more information, see the following sources:
 
@@ -3876,6 +3990,23 @@ class MomentumTechnicals:
 
         - IBS = (Close - Low) / (High - Low)
 
+        Where Close, High and Low are the current period's close, high and low. With the dividend-adjusted close, the high
+        and the low are adjusted by the same factor, so the close stays within the range. A period without a range, where
+        the high equals the low, has no IBS.
+
+        The IBS looks only inside one period and ignores the previous close, so it describes how the period ended relative
+        to how it traded: 0.5 is a close in the middle of the range, near 0 a close on the low after selling into the
+        close, near 1 a close on the high. The mean-reversion pattern that Pagonidis (2014) documents is a short-term
+        effect in equity indices and ETFs, measured for the next day's return; it is a statistical tendency across many
+        days rather than a rule for any single one, and nothing guarantees it holds for an individual stock, another asset
+        class or after it became widely known.
+
+        As a single-period number, the IBS is noisy and says nothing about the size of the move: a close on the low of a
+        tiny range gives the same 0 as one on the low of a crash. A gap is also invisible, as a day that gaps down and
+        closes on its high reads 1. Weekly or monthly bars describe where the close sat within the range of the whole
+        period, a different and slower measure than the daily IBS. The Williams %R and the Stochastic Oscillator place the
+        close in the range of several periods, and the Balance of Power relates the move from the open to the same range.
+
         For more information, see the following sources:
 
         - Pagonidis, A.S. (2014). "The IBS Effect: Mean Reversion in Equity ETFs." NAAIM Founders Award paper.
@@ -4004,6 +4135,22 @@ class MomentumTechnicals:
         The formula for the Qstick is as follows:
 
         - Qstick = SMA(Close - Open, `window`)
+
+        Where Close and Open are the close and the open of every period and SMA the simple moving average over the window,
+        10 periods by default. With the dividend-adjusted close, the open is adjusted by the same factor.
+
+        Chande and Kroll (1994) turn the candlestick reading of white and black bodies into a number. The Qstick is in
+        price units: a Qstick of 0.5 means the periods of the window closed on average half a unit above their open. The
+        level therefore compares only within one ticker over a span in which the price did not change much; across tickers
+        or a long history it needs dividing by the price. The direction and the crossings of zero carry the information,
+        and a rising Qstick shows that the bodies grow in favour of the buyers.
+
+        The Qstick measures only the body of the candles, the move from the open to the close, and ignores what happens
+        between periods: a stock that gaps up every morning and drifts lower during the day shows a negative Qstick while
+        it rises from day to day. For stocks a good part of the return can come overnight, so the Qstick and the
+        close-to-close trend can point in opposite directions. Over a window that holds a few large candles it is
+        dominated by them. The Balance of Power divides the same body by the range of the period, which makes it
+        comparable across tickers.
 
         For more information, see the following sources:
 
@@ -4344,8 +4491,24 @@ class MomentumTechnicals:
         - VI Plus = Sum(VM Plus, `window`) / Sum(True Range, `window`)
         - VI Minus = Sum(VM Minus, `window`) / Sum(True Range, `window`)
 
-        Where VM Plus and VM Minus are the upward and downward vortex movements and Sum(x, n) the sum of x over the
-        last n periods.
+        Where High and Low are the current period's high and low, Low(t-1) and High(t-1) those of the previous period, the
+        True Range the largest of the period's range and the distances of its high and low from the previous close, and
+        Sum(x, n) the sum of x over the last n periods, 14 by default. With the dividend-adjusted close, the high and the
+        low are adjusted by the same factor.
+
+        VM Plus measures how far the high reached above the previous low, the upward vortex, and VM Minus how far the low
+        reached below the previous high, the downward vortex. Dividing their sums by the sum of the true ranges makes both
+        a share of the volatility of the window, so they compare across tickers. In an uptrend the highs keep rising away
+        from the previous lows and VI+ exceeds VI-; in a downtrend the reverse. Botes and Siepman (2010) take the
+        crossings of the two lines as the signals: VI+ crossing above VI- as the start of an uptrend and below it as the
+        start of a downtrend, with the extremes of the following period as the entry.
+
+        In a sideways market the two lines run close together and cross often, which gives many signals that reverse. The
+        values are not bounded at 1, as the upward and downward movements can each exceed the true range, so a level alone
+        means little; the gap between the lines carries the information. The window sets how quickly they react: a short
+        window crosses often, a long one late. The Directional Movement Index of Wilder measures upward and downward
+        movement too, but only the part of the range beyond the previous high or low, and the Aroon Indicator times the
+        highs and lows instead of measuring them.
 
         For more information, see the following source:
 
@@ -4481,8 +4644,27 @@ class MomentumTechnicals:
         - Bull Power = High - EMA(Close, `window`)
         - Bear Power = Low - EMA(Close, `window`)
 
-        Where EMA(x, n) is the exponential moving average of x over n periods. Positive Bull Power shows buyers able
-        to push the price above the average, negative Bear Power sellers able to push it below.
+        Where High and Low are the period's high and low and EMA(Close, n) the exponential moving average of the close
+        over n periods, 13 by default, the window Elder uses. With the dividend-adjusted close, the high and the low are
+        adjusted by the same factor. Positive Bull Power shows buyers able to push the price above the average, negative
+        Bear Power sellers able to push it below.
+
+        Elder (1993) reads the two powers together with the slope of the average, which gives the trend: in an uptrend, a
+        negative Bear Power that rises towards zero is his buying opportunity, the sellers losing strength during a
+        pullback; in a downtrend, a positive Bull Power that falls is his selling opportunity. Divergences, such as a new
+        high in the price with a lower peak in Bull Power, warn that the trend is losing its support. The powers are not
+        meant to be traded on their own, against the direction of the average.
+
+        Both powers are in price units, so they compare only within one ticker over a span in which the price level did
+        not change much. They measure the extremes of each period, a single spike up or down sets the value, and they
+        depend on the window of the average: a short window stays close to the price and gives small powers, a long one
+        lets them grow with the trend. In a strong uptrend both powers can be positive, and in a strong downtrend both
+        negative, so the sign of one of them alone says little about the balance. The Elder Impulse System combines the
+        same average with the MACD histogram, and the Force Index, also by Elder, brings in the volume.
+
+        For more information, see the following sources:
+
+        - Elder, A. (1993). "Trading for a Living: Psychology, Trading Tactics, Money Management." Wiley.
 
         Also known as: Elder Ray, Bull Power, Bear Power.
 
@@ -5135,6 +5317,22 @@ class MomentumTechnicals:
 
         - VHF = (Max(Close, `window`) - Min(Close, `window`)) / Sum(abs(Close(i) - Close(i - 1)), `window`)
 
+        Where Max and Min are the highest and the lowest close of the window, 28 periods by default, and the sum runs over
+        the absolute changes from one close to the next within it. A window without any change has no VHF.
+
+        The VHF is the share of the distance travelled that ended up as net range. It can reach 1 only when the price
+        moved in one direction all window long, and it falls towards 0 the more the price went back and forth. White
+        (1991) used it to choose between indicators: trend-following ones when the VHF is high or rising, oscillators when
+        it is low or falling. The level that separates trend from congestion is not universal: a volatile security travels
+        a long path even in a trend, so a ticker's own history of the VHF is the reference.
+
+        The VHF uses closes only, so the swings within a period do not count, and it measures the strength of a trend, not
+        its direction: a steady decline gives the same VHF as a steady rise. It reacts with a lag, as the range of the
+        window includes the old prices until they drop out, and a single jump can lift the range and the VHF for the whole
+        window. The Choppiness Index and Kaufman's Efficiency Ratio answer the same question, the first with true ranges,
+        the second with the net change instead of the range of the window, and the Average Directional Index measures
+        trend strength from the directional movement.
+
         For more information, see the following sources:
 
         - White, A. (1991). "Trending or Trading? The Vertical Horizontal Filter." Futures Magazine.
@@ -5446,8 +5644,22 @@ class MomentumTechnicals:
         - Coppock Curve = WMA(ROC(Close, `long_roc_window`) + ROC(Close, `short_roc_window`), `wma_window`)
         - ROC(Close, n) = Close(t) / Close(t-n) - 1
 
-        Where WMA is the linearly Weighted Moving Average, so Coppock's windows give WMA10(ROC14 + ROC11). Coppock's
-        signal is the curve turning up while below zero; Coppock did not use it for sell signals.
+        Where ROC(Close, n) is the rate of change of the close over n periods, a decimal, and WMA the linearly weighted
+        moving average, which weighs the latest period most, so Coppock's windows give WMA10(ROC14 + ROC11). With monthly
+        data, the curve averages the 11- and 14-month returns of the last 10 months. Coppock's signal is the curve turning
+        up while below zero; Coppock did not use it for sell signals.
+
+        The curve is below zero when the index is, on balance, lower than a year or more earlier, which is what a bear
+        market looks like on monthly data, and its upturn there means the declines are getting smaller. The signal is rare
+        by design: on a monthly index it comes once every few years, after a long decline, and Coppock (1962) meant it for
+        long-term investors in a broad stock index, not for trading single stocks.
+
+        Applied to daily data with the same windows, as the default here does, the curve measures returns over two to
+        three weeks and turns often, which is a different indicator in all but its formula; for Coppock's reading, the
+        monthly period applies. Even on monthly data the curve can turn up below zero during a bear market that continues,
+        and because it is built from year-long returns, it lags the low of the market by months. With fewer than about two
+        years of monthly prices it has no value. The Know Sure Thing of Pring combines several rates of change in a
+        similar way, and the Rate of Change is the building block.
 
         For more information, see the following source:
 
@@ -5759,8 +5971,23 @@ class MomentumTechnicals:
         - Value_2 = WMA(Value_1, `wma_window`)
         - IFT RSI = (exp(2 * Value_2) - 1) / (exp(2 * Value_2) + 1)
 
-        Where WMA is the weighted moving average, so the IFT RSI equals the hyperbolic tangent of Value_2. Ehlers uses
-        a 5-period RSI and a 9-period weighted moving average.
+        Where RSI(Close, n) is Wilder's Relative Strength Index over n periods and WMA the linearly weighted moving
+        average, so the IFT RSI equals the hyperbolic tangent of Value_2. Ehlers uses a 5-period RSI and a 9-period
+        weighted moving average, the defaults here. The rescaling turns the RSI's 0 to 100 into -5 to 5 around its
+        midpoint of 50, so an RSI of 70 becomes 2 before the smoothing and the transform.
+
+        The transform leaves the middle of the range nearly linear and compresses the ends: a smoothed RSI of 60 already
+        gives about 0.76, and one of 70 about 0.96. The output therefore sits close to 1 or -1 most of the time and passes
+        quickly through the middle, so crossings of the levels stand out. Ehlers (2004) takes a cross above -0.5 as a buy
+        and a cross below 0.5 as a sell, signals given by the move away from an extreme rather than by the extreme itself.
+
+        The compression also hides information: once the RSI is far above 50, a stronger rise barely changes the output,
+        so the IFT RSI cannot tell a strong move from an extreme one. In a trend it stays pinned near one edge, and every
+        brief dip through 0.5 gives a sell signal against the trend, while in a choppy market the short RSI makes it flip
+        between the edges often. The windows matter a great deal: Ehlers' short RSI is far more sensitive than the
+        14-period RSI, so the signals are short-term. The Fisher Transform applies the opposite transform to the price,
+        stretching the extremes, and the Premier Stochastic Oscillator applies the same transform to a smoothed
+        stochastic.
 
         For more information, see the following sources:
 
@@ -6066,8 +6293,23 @@ class MomentumTechnicals:
         - Smoothed Stochastic = EMA(EMA(Normalized Stochastic, `smooth_window`), `smooth_window`)
         - PSO = (exp(Smoothed Stochastic) - 1) / (exp(Smoothed Stochastic) + 1)
 
-        Where K is the %K line. Leibfarth uses an 8-period stochastic and a smoothing of 5 periods (the square root
-        of 25).
+        Where K is the Fast Stochastic %K of the window, the Lowest Low and Highest High the lowest low and highest high
+        of the last n periods, EMA the exponential moving average and exp the exponential function, so the last line is
+        the inverse Fisher transform. Leibfarth uses an 8-period stochastic and a smoothing of 5 periods (the square root
+        of 25), the defaults here. With the dividend-adjusted close, the high and the low are adjusted by the same factor.
+
+        The rescaling maps the stochastic's 0 to 100 onto -5 to 5 before the transform, so a stochastic near the top of
+        its range ends close to 1 and one near the bottom close to -1, while the middle of the range passes through zero
+        quickly. The oscillator therefore spends most of its time near the extremes and little in between, and a move away
+        from an extreme stands out. In Leibfarth's (2008) use the signals are exits from the extremes: a fall back through
+        0.9 (or 0.2) is a sell signal and a rise back through -0.9 (or -0.2) a buy signal.
+
+        The compression near the extremes hides differences: a close at the top of the range and one a little below it
+        give almost the same value, so the depth of a move is no longer visible. In a strong trend the stochastic stays
+        near one end of its range and the PSO near 1 or -1 for long stretches, and each dip back through 0.9 gives a sell
+        signal against the trend. The double smoothing adds a few periods of lag. The Stochastic Oscillator is the
+        unsmoothed base, and the Fisher Transform and the Inverse Fisher Transform of the RSI apply related transforms to
+        other inputs.
 
         For more information, see the following sources:
 
@@ -6217,7 +6459,24 @@ class MomentumTechnicals:
           `short_window`))
         - Signal Line = EMA(SMI, `signal_window`)
 
-        Blau uses a 13-period range, smoothed over 25 and then 2 periods.
+        Where the Highest High and Lowest Low are the highest high and lowest low of the window, EMA the exponential
+        moving average and the signal line an exponential average of the SMI over 9 periods by default. Blau uses a
+        13-period range, smoothed over 25 and then 2 periods, the defaults here. With the dividend-adjusted close, the
+        high and the low are adjusted by the same factor.
+
+        Measured from the midpoint, the distance is positive when the close sits in the upper half of the range and
+        negative in the lower half, so the SMI reads directly as a direction: 40 means the smoothed close sits 40% of the
+        smoothed half-range above the midpoint. Dividing by half the range, rather than the whole, puts a close on the
+        high at 100 and one on the low at -100. Blau (1993, 1995) smooths the numerator and the denominator separately
+        before dividing, which avoids the jumps of the stochastic when the range is narrow.
+
+        The double smoothing over 25 and 2 periods makes the SMI slower than the Stochastic Oscillator it replaces, so its
+        turns come later and it can miss short swings. Its range depends on the window: the 13-period high and low move
+        with every new extreme, and a new high entering the window or an old one dropping out shifts the midpoint without
+        any change in the close. In a trend the SMI stays on one side of zero for a long time and its levels then say how
+        strong the trend is rather than that it will turn. The Stochastic Oscillator measures the same position from the
+        low without smoothing, and the True Strength Index, also by Blau, applies the same double smoothing to the price
+        changes.
 
         For more information, see the following sources:
 
@@ -6571,8 +6830,22 @@ class MomentumTechnicals:
         - WaveTrend = EMA(CI, `average_window`)
         - Signal Line = SMA(WaveTrend, `signal_window`)
 
-        Where ESA is the exponential average of the typical price, D the average distance from it and CI the channel
-        index. LazyBear's parameters are 10, 21 and 4.
+        Where High, Low and Close are those of every period, ESA the exponential average of the typical price over the
+        channel window, D the exponential average of the absolute distance from it, CI the channel index and the signal
+        line a simple average of the WaveTrend. LazyBear's parameters are 10, 21 and 4, the defaults here. With the
+        dividend-adjusted close, the high and the low are adjusted by the same factor.
+
+        The channel index is a Commodity Channel Index with exponential instead of simple averages, so its scale is the
+        same: 100 means the typical price is 1.5 average distances above its average. The WaveTrend smooths it further,
+        which keeps its readings well inside that range; the overbought levels of 53 and 60 and the oversold levels of -53
+        and -60 are the ones LazyBear's script draws. A crossing of the WaveTrend and its signal line outside those levels
+        is the turn the script highlights.
+
+        The oscillator is a published chart script rather than an indicator from a book or article, so its levels come
+        from that script and not from tests on a range of markets. Its readings depend on the volatility pattern of the
+        ticker, and in a trend it can stay beyond the levels for long stretches. The two exponential smoothings and the
+        signal line delay its turns relative to the plain CCI. The Commodity Channel Index is the base, with simple
+        averages and mean deviations.
 
         For more information, see the following sources:
 
@@ -6729,7 +7002,22 @@ class MomentumTechnicals:
         - Double Smoothed RSI = EMA(EMA(RSI(Close, `window`), `first_window`), `second_window`)
         - Derivative Oscillator = Double Smoothed RSI - SMA(Double Smoothed RSI, `signal_window`)
 
-        Brown uses a 14-period RSI, smoothed over 5 and then 3 periods, and a 9-period signal.
+        Where RSI(Close, n) is Wilder's Relative Strength Index over n periods, EMA the exponential moving average and SMA
+        the simple moving average. Brown uses a 14-period RSI, smoothed over 5 and then 3 periods, and a 9-period signal,
+        the defaults here.
+
+        The oscillator is on the RSI's scale of points: a value of 3 means the double-smoothed RSI stands 3 points above
+        its own recent average. Its sign says whether the smoothed RSI is rising faster than its average, and its zero
+        crossings mark the turns of the smoothed RSI that the RSI's own levels show only later. Looking at the change of
+        the smoothed RSI rather than at its level sidesteps the RSI staying at an extreme in a strong trend; peaks and
+        troughs of the histogram that diverge from the price are read as a fading move.
+
+        Three layers of smoothing remove much of the noise of the RSI but add lag, so the turns it shows come several
+        periods after the price turned, and in a sideways market the histogram still crosses zero often. It inherits the
+        RSI's dependence on its window, and its values have no fixed range, as they depend on how much the RSI moves for a
+        given ticker, so levels compare poorly across tickers. The MACD histogram applies the same construction to moving
+        averages of the price, the Stochastic RSI and the Inverse Fisher Transform of the RSI rescale the RSI instead of
+        differencing it.
 
         For more information, see the following sources:
 
@@ -7188,7 +7476,22 @@ class MomentumTechnicals:
         - Signed Close = sign(Close(t) - Close(t-1)) * Close(t)
         - PZO = 100 * EMA(Signed Close, `window`) / EMA(Close, `window`)
 
-        Where both EMAs run over the periods with a change, so they start on the same period.
+        Where Close(t) is the close of the period, sign the sign of its change from the previous close (0 when unchanged)
+        and EMA the exponential moving average over the window, 14 periods by default. Both EMAs run over the periods with
+        a change, so they start on the same period.
+
+        With the signed closes weighted by the close itself, the PZO is close to the difference between the share of
+        rising and falling periods in the recent exponential average: 100 when every recent close rose, -100 when every
+        one fell and 0 when they balance. A reading of 40 means the rising closes outweighed the falling ones by 40% of
+        the average close. Khalil and Steckler (2011) first decide whether the market trends, with the Average Directional
+        Index, and then read the levels: in a trend they use the crossings of zero, 15 and -5, without one the overbought
+        and oversold levels of 40 and -40.
+
+        The PZO counts the direction of each close and ignores the size of its change: ten small rises and one large fall
+        read as strongly positive even if the price ended lower. The level depends on the window, as a short window
+        reaches the extremes more easily, and its signals rest on the separate trend filter, without which the trend and
+        range rules contradict each other. The Psychological Line counts rising periods in the same spirit without
+        weights, and the Relative Strength Index measures the size of the rises and falls instead of their number.
 
         For more information, see the following sources:
 
@@ -7505,7 +7808,23 @@ class MomentumTechnicals:
 
         - Bias = Close / MA(Close, `window`) - 1
 
-        Where MA is the Simple Moving Average by default.
+        Where Close is the close of the current period and MA(Close, n) its moving average over the last n periods, 26 by
+        default, the simple moving average unless another moving average is chosen. The Bias is a decimal: 0.05 is a close
+        5% above its average, -0.05 one 5% below.
+
+        The Bias answers how stretched the price is from its recent trend, in the unit that compares across price levels,
+        a percentage, where the distance in price would not. A Bias near zero says the price follows its average; a large
+        positive Bias says it has run ahead of it, and the reading as overbought rests on the expectation that the price
+        and its average come back together. They can do so in two ways, though: the price can fall back, or the average
+        can catch up while the price holds. In a strong trend the second is common, and the Bias then stays positive for a
+        long time without any reversal.
+
+        A volatile security reaches a large Bias far more often than a quiet one, and a long window gives larger readings
+        than a short one because the average lags further behind, so a fixed level means little across securities or
+        windows; comparing a ticker's Bias with its own history over the same window is the useful check. The choice of
+        moving average matters as well: a faster average, such as the exponential or the Hull, stays closer to the price
+        and gives smaller readings than the simple one. The Price Distance and the Commodity Channel Index measure related
+        distances, the latter in units of the mean deviation rather than as a percentage.
 
         Also known as: BIAS, deviation rate, BIAS ratio, distance to the moving average.
 
@@ -7640,6 +7959,23 @@ class MomentumTechnicals:
         - AR = 100 * Sum(High - Open, `window`) / Sum(Open - Low, `window`)
         - BR = 100 * Sum(Max(High - Close(t-1), 0), `window`) / Sum(Max(Close(t-1) - Low, 0), `window`)
 
+        Where High, Low and Open are the period's high, low and open, Close(t-1) the previous close and the sums run over
+        the window, 26 periods by default. With the dividend-adjusted close, the open, high and low are adjusted by the
+        same factor. A window without any downward move has no AR or BR.
+
+        The AR asks how far the price reached above and below where each period opened, so it describes the trading within
+        the periods: an AR of 150 means the rises above the open were one and a half times the falls below it. The BR
+        measures from the previous close instead, so an overnight gap counts too: a gap up raises the upward distance of
+        the period and removes most of its downward one. The two together separate the moves within the periods from those
+        between them; a BR well above the AR shows that much of the strength came from gaps.
+
+        As ratios of sums, both become unstable when the downward moves are small, and a quiet window with one or two
+        small dips can give a very large value. They are on a scale of 100 for a balance with no upper bound, and how far
+        is far depends on the volatility of the security and the window, so a ticker's own history is the reference rather
+        than a fixed level. The indicator has no single primary source, which leaves its reading to the user. The
+        Psychological Line counts rising periods rather than measuring the size of the moves, and the Ultimate Oscillator
+        relates the close to the true low and the true range in a similar spirit.
+
         Also known as: BRAR, AR and BR, popularity and willingness indicators, sentiment indicator.
 
         Referenced against:
@@ -7767,7 +8103,22 @@ class MomentumTechnicals:
 
         - PGO = (Close - SMA(Close, `window`)) / EMA(ATR(`window`), `window`)
 
-        Where ATR is Wilder's Average True Range and the EMA is seeded with a simple average.
+        Where Close is the current close, SMA(Close, n) its simple moving average over n periods, 14 by default, ATR
+        Wilder's Average True Range over the same window and the EMA a further exponential average of it, seeded with a
+        simple average. With the dividend-adjusted close, the high and the low in the true range are adjusted by the same
+        factor. A period without any range has no PGO.
+
+        A PGO of 3 means the close stands three average ranges above its average, a move large enough that, in Johnson's
+        use, a range has given way to a trend. The scaling by the range makes the number mean the same for a quiet utility
+        and a volatile miner, and for one ticker in calm and turbulent years, which a distance in price or in percent does
+        not. Between the breakout levels, readings around zero say the price trades near its average.
+
+        As a breakout signal, the PGO is late by design: the price has to travel three ranges before the signal comes, and
+        part of the move is gone. In a sideways market with a few sharp spikes it gives entries that reverse quickly, and
+        the exit at zero hands back much of the gain when the trend fades slowly. When volatility jumps, the doubly
+        smoothed ATR lags, so the first days of a shock look larger than they are. The Volatility-Based Momentum scales
+        the change in the close by the same range, the Commodity Channel Index measures the distance from the average in
+        mean deviations, and the Keltner Channels draw bands at a multiple of the ATR around an average.
 
         For more information, see the following sources:
 
@@ -8049,7 +8400,22 @@ class MomentumTechnicals:
 
         - VBM = (Close(t) - Close(t-`window`)) / ATR(`atr_window`)
 
-        Where ATR is Wilder's Average True Range over its own window.
+        Where Close(t) is the current close, Close(t-n) the close n periods earlier, 12 by default, and ATR Wilder's
+        Average True Range over its own window, 26 periods by default. With the dividend-adjusted close, the high and the
+        low used in the true range are adjusted by the same factor. A window without any range has no value.
+
+        A VBM of 2 means the price rose by twice its average period range over the momentum window; a VBM of -2 the
+        reverse. Dividing by the range rather than the price makes the reading answer how unusual the move was for that
+        security: a 5% rise is large for a utility and small for a biotech stock, and the VBM shows that difference where
+        the Rate of Change does not. It also makes the readings comparable over time for one ticker as its volatility
+        changes.
+
+        The numerator spans the momentum window while the ATR is the size of one period's range, so the VBM grows with the
+        window: over 12 periods a trending price easily moves several average ranges. A level is therefore only meaningful
+        for one choice of windows. When volatility changes sharply, the ATR adjusts with a lag, so a breakout from a quiet
+        period gives an exaggerated VBM until the ATR catches up, and a crash inflates the ATR and then shrinks later
+        readings. The Rate of Change measures the same move as a share of the earlier close, and the Momentum indicator in
+        price units.
 
         For more information, see the following sources:
 
@@ -8346,7 +8712,20 @@ class MomentumTechnicals:
         - TTM Trend = 1 if Close > Average Midpoint
         - TTM Trend = -1 if Close <= Average Midpoint
 
-        Where the Average Midpoint covers the periods before the current one.
+        Where High and Low are the highs and lows of the window, 6 periods by default, before the current period, and
+        Close the close of the current period. With the dividend-adjusted close, the high and the low are adjusted by the
+        same factor. The current bar is compared with the past only, so the value is known at its close.
+
+        The TTM Trend is a filter rather than a measure: it has no size, only a direction, and answers whether the latest
+        close holds above where the recent bars traded on average. Carter (2005) pairs it with his other setups to trade
+        with the short-term trend, and a series of 1s or -1s marks a trend in force while frequent switching marks a
+        market without one.
+
+        With a short window the TTM Trend turns on small moves, so in a sideways market it flips back and forth and gives
+        many false turns; the two-bars rule in Carter's use reduces them but delays the signal of a real turn. It ignores
+        how far the close is above the midpoint, so a close just above it counts as much as a breakout. It describes the
+        past few bars only and says nothing about where the price goes next. The Supertrend and the Gann HiLo Activator
+        give a similar up or down state with a price level for a stop.
 
         For more information, see the following sources:
 
@@ -8479,7 +8858,22 @@ class MomentumTechnicals:
 
         - CTI = corr(Close(t-i), `window` - 1 - i)
 
-        Where the correlation runs over the last n periods, i from n - 1 (the oldest price) to 0 (the latest).
+        Where the correlation is the Pearson correlation of the closes of the last n periods, 20 by default, with a
+        straight line rising over time, i from n - 1 (the oldest price) to 0 (the latest). A window of flat prices has no
+        correlation.
+
+        The correlation measures how straight the path was, not how steep: a price that rises by 1% over the window in a
+        perfectly straight line scores 1, a price that rises by 30% with large swings scores less. That makes the CTI a
+        measure of the quality of a trend, and its square is the share of the variation in the window that the straight
+        line explains. Ehlers (2020) chose the correlation because it needs no scaling: it is bounded between -1 and 1 and
+        does not depend on the price level or the volatility, so a value means the same for every security.
+
+        A high CTI says the recent path was a straight line, not that it will continue. The window decides what counts as
+        a trend: a short window reacts to a few days in a row and a long one only to sustained moves, so a value near zero
+        can mean a range, a cycle as long as the window or a turn halfway through it. A single jump in the window makes
+        the path look like a step rather than a line and lowers the correlation even in a strong rise. The Vertical
+        Horizontal Filter and the Efficiency Ratio measure the directness of the path in other ways, and the Forecast
+        Oscillator uses the least-squares line of the same kind for a forecast.
 
         For more information, see the following sources:
 
@@ -8615,8 +9009,22 @@ class MomentumTechnicals:
         - Time Series Forecast = b_0 + b_1 * `window`
         - Forecast Oscillator = (Close - Time Series Forecast) / Close
 
-        Where b_0 and b_1 are the intercept and slope of the least-squares line over the n periods up to t - 1 (x
-        from 0 to n - 1), so the Time Series Forecast extends that line to t.
+        Where b_0 and b_1 are the intercept and slope of the least-squares line over the n periods up to t - 1 (x from 0
+        to n - 1), 5 by default, so the Time Series Forecast extends that line to t, and Close is the current close. The
+        oscillator is a decimal: 0.01 means the close came in 1% above the forecast.
+
+        A positive oscillator means the price rose faster than the recent straight-line trend implied, a negative one
+        slower or lower. A run of positive values points to a trend that accelerates beyond its line, and a run of
+        negative values to one that loses pace or turns. Chande and Kroll (1994) read the oscillator crossing zero as a
+        change in the direction of the error, a possible turn in the trend.
+
+        With the default short window, the line fits only a few closes, so the forecast and the oscillator react to every
+        swing and turn noisy; a longer window gives a steadier trend line but reacts later. A linear forecast extends any
+        recent move, so after a sharp jump it overshoots and the oscillator turns negative even while the price holds its
+        gain. The error is relative to the close, which makes it comparable across tickers, but its typical size depends
+        on the volatility of the ticker. The Projection Oscillator of Widner projects the highs and lows along
+        least-squares lines of their own, and the Correlation Trend Indicator measures how well the prices fit a straight
+        line.
 
         For more information, see the following sources:
 
@@ -9350,8 +9758,22 @@ class MomentumTechnicals:
         - EMA Change = EMA - EMA(t-1)
         - Histogram Change = Histogram - Histogram(t-1)
 
-        Where the Impulse is 1 when both the EMA Change and the Histogram Change are positive, -1 when both are
+        Where EMA(Close, n) is the exponential moving average of the close over n periods, 13 by default, and the MACD
+        Histogram the MACD line of the 12- and 26-period exponential averages minus its 9-period signal line, the windows
+        Elder uses. The Impulse is 1 when both the EMA Change and the Histogram Change are positive, -1 when both are
         negative and 0 otherwise.
+
+        The two parts measure different things. The slope of the exponential average says where the trend points, and the
+        slope of the histogram whether the momentum behind it is growing or fading. When both agree the market has inertia
+        and push in the same direction, which in Elder's (2002) rules forbids trading against it; a 0 means the two
+        disagree and leaves both sides open. Elder applies it on two time frames, with the weekly impulse setting the
+        direction and the daily one the timing.
+
+        The Impulse System says which trades not to take; it gives no entry or exit on its own, and treating a 1 as a buy
+        signal is a misuse. Both parts compare one period with the one before, so in a sideways market the impulse
+        switches often between 1, 0 and -1, and a single noisy close can flip it. It is a state without a size: a barely
+        rising average and histogram count as much as a strong move. The Elder Ray Index, from the same author, uses the
+        same exponential average to measure the power of buyers and sellers.
 
         For more information, see the following sources:
 
@@ -9485,10 +9907,10 @@ class MomentumTechnicals:
         Calculate Pee's Trend Intensity Index (TII): the share of the recent deviations from a long moving average
         that were above it, from 0 to 100, which shows how strong a trend is.
 
-        The Trend Intensity Index of Pee (2002) looks at the distance of each close to a long simple moving average
-        over a number of periods and divides the sum of the distances above the average by the sum
-        of all distances. Above 80 the prices hold well above their average, a strong uptrend; below 20 a strong
-        downtrend; around 50 there is no trend. The signal line is an exponential moving average of the index.
+        The Trend Intensity Index of Pee (2002) looks at the distance of each close to a long simple moving average over a
+        number of periods and divides the sum of the distances above the average by the sum of all distances. Pee reads a
+        value above 80 as prices holding well above their average, a strong uptrend, below 20 as a strong downtrend and
+        around 50 as no trend. The signal line is an exponential moving average of the index.
 
         The formula for the Trend Intensity Index is as follows:
 
@@ -9497,6 +9919,24 @@ class MomentumTechnicals:
         - Negative Sum = Sum(max(-Deviation, 0), `deviation_window`)
         - TII = 100 * Positive Sum / (Positive Sum + Negative Sum)
         - Signal Line = EMA(TII, `signal_window`)
+
+        Where SMA(Close, n) is the simple moving average of the close over n periods, 60 by default, the deviation window
+        the number of recent deviations summed, 30 by default, half the average's window, and the signal line the
+        exponential moving average of the index over 9 periods by default. A window whose closes all equal the average has
+        no index.
+
+        The TII weighs the deviations by their size, so it answers more than how often the price closed above its average:
+        a few large moves above the average count for more than many small moves below it. Because the average is long and
+        the deviations are summed over half its length, the index changes slowly and describes the trend of a few months
+        on daily data rather than of the last days.
+
+        The long average lags, so after a turn the price can stay on the old side of the average for weeks and the TII
+        keeps signalling the old trend; it confirms a trend rather than calls a turn. A sharp move far from the average
+        dominates the sums for the whole deviation window and then drops out at once, which makes the index jump without
+        any change in the latest price. The deviations are in price units, which does not matter for the ratio but does
+        mean that a large price move early in the window outweighs later ones after a decline. The Relative Strength Index
+        applies the same ratio of gains to total moves to the changes of the close rather than to deviations from an
+        average, and the Average Directional Index measures the strength of a trend without its direction.
 
         For more information, see the following sources:
 

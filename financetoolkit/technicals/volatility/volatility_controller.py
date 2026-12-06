@@ -797,8 +797,25 @@ class VolatilityTechnicals:
 
         - TR = max(High - Low, abs(High - Close(t-1)), abs(Low - Close(t-1)))
 
-        Where Close(t-1) is the close of the period before. A large True Range marks a period in which the price
-        moved a lot, in either direction; averaged over several periods it gives the Average True Range.
+        Where High and Low are the period's high and low and Close(t-1) the close of the period before. When the previous
+        close lies within the period's range, the True Range equals the high minus the low; when the price gapped, it
+        stretches the range to the previous close. With the dividend-adjusted close, the high and the low are adjusted by
+        the same factor, so an ex-dividend day does not show up as a gap. The first period, without a previous close, is
+        its high minus its low.
+
+        The True Range is in price units: a True Range of 2 on a stock at 100 is a 2% move, on a stock at 20 a 10% move.
+        It compares well within one ticker over a short span; to compare tickers or a long history, it needs dividing by
+        the price. A single True Range is noisy; Wilder (1978) averaged it into the Average True Range and built the
+        Directional Movement System, with its Average Directional Index, and his Volatility System on it, and stops such
+        as the Chandelier Exit, the Supertrend and the Keltner Channels set their distance from the price in multiples of
+        its average.
+
+        The True Range measures how far the price moved, not in which direction, so a large reading can be a breakout up,
+        a crash or a day that swung both ways and closed unchanged. It captures the gap that the high-low range misses but
+        not the path within the period, and with weekly or monthly data it measures the range of the whole period, which
+        grows with the length of the period. Close-to-close volatility measures, such as the standard deviation of the
+        returns, ignore the range within the period, while range-based ones such as the Parkinson volatility use the high
+        and the low without the gap.
 
         For more information, see the following sources:
 
@@ -2039,15 +2056,30 @@ class VolatilityTechnicals:
         - Lower Channel = Min(Low(t-1), `window`)
         - Middle Channel = (Upper Channel + Lower Channel) / 2
 
-        Where both channels cover the n periods ending one period ago. The current period is excluded from the
-        lookback, per Donchian's original breakout rule and StockCharts' Price Channels definition: including it
-        would make a channel break impossible by construction.
+        Where High(t-1) and Low(t-1) are the highs and lows of the n periods ending one period ago, 20 by default. The
+        current period is excluded from the lookback, per Donchian's original breakout rule and StockCharts' Price
+        Channels definition: including it would make a channel break impossible by construction. With the
+        dividend-adjusted close, the high and the low are adjusted by the same factor.
+
+        The channels answer the simplest question of trend following: has the price moved beyond anything it did over the
+        window? Donchian traded such breakouts in commodity futures, and the turtle traders, as Faith (2007) describes,
+        used breakouts of 20- and 55-day channels as entries and shorter channels as exits. The width of the channel is
+        the range of the window, a measure of volatility in price units, and the middle channel a simple reference for the
+        centre of that range.
+
+        A breakout rule is right only in the few large trends that follow, and most breakouts in a range-bound market
+        fail, so the channels make sense as part of a system with exits and position sizing rather than as a signal on
+        their own. The channels move in steps: they stay flat until a new extreme enters or an old one drops out, which
+        can widen or narrow them abruptly without any change in the current price. A single spike sets a level the price
+        may not reach again for the whole window. The Aroon Indicator counts the time since the same extremes, and the
+        Keltner Channels and Bollinger Bands set the width with a volatility measure rather than the extremes.
 
         For more information, see the following sources:
 
         - Donchian, R.D. (1960). "Commodities: High Finance in Copper." Financial Analysts Journal, 16(6),
           133-142.
         - Kaufman, P.J. (2013). "Trading Systems and Methods." 5th ed. Wiley.
+        - Faith, C. (2007). "Way of the Turtle." McGraw-Hill.
 
         Referenced against:
         - TA-Lib, DONCHIAN: https://ta-lib.org/functions/donchian.html
@@ -2330,8 +2362,22 @@ class VolatilityTechnicals:
         - Range Average = EMA(High - Low, `window`)
         - Chaikin Volatility = Range Average / Range Average(t-`roc_window`) - 1
 
-        Where the range is averaged over one window and compared with its value a second window ago. The result is
-        a decimal: 0.25 is an average range 25% wider than that many periods ago.
+        Where High - Low is the range of every period, EMA its exponential moving average over the window, 10 periods by
+        default, and Range Average(t-n) the average n periods ago, also 10 by default. With the dividend-adjusted close,
+        the high and the low are adjusted by the same factor. The result is a decimal: 0.25 is an average range 25% wider
+        than that many periods ago.
+
+        The indicator measures the change of volatility rather than its level: a ticker with wide ranges that stay wide
+        has a Chaikin Volatility near zero, and a quiet ticker whose ranges double has a reading near 1. That is why
+        Chaikin read a sharp rise as panic, the ranges expanding suddenly when sellers rush out, and a slow decline as the
+        calm of a maturing top, as Achelis (2000) describes. It compares across tickers, as it is a ratio.
+
+        The range ignores gaps between periods, so a market that gaps a lot but trades in narrow ranges looks calm. As a
+        rate of change of an average, it depends heavily on the level of ten periods ago: a reading can be large only
+        because the range was unusually narrow then, and a single wide day enters the average and then the comparison ten
+        periods later in the opposite direction. The indicator itself has no direction. The Average True Range and the
+        Normalized Average True Range give the level of the range, and the Bollinger BandWidth the change of the standard
+        deviation of the close.
 
         For more information, see the following sources:
 
@@ -2662,8 +2708,23 @@ class VolatilityTechnicals:
         - Middle Band = SMA(Close, `window`)
         - Lower Band = SMA(Low * (1 - Range Ratio), `window`)
 
-        Where SMA(x, n) is the simple moving average of x over n periods and the multiplier scales the width of the
-        bands.
+        Where High, Low and Close are the period's high, low and close, SMA(x, n) the simple moving average of x over n
+        periods, 20 by default, and the multiplier, 4 by default, scales the width of the bands. The Range Ratio is the
+        period's range relative to its midpoint, twice the range as a share of the high plus the low, so the bands widen
+        in proportion to the price. With the dividend-adjusted close, the high and the low are adjusted by the same
+        factor.
+
+        Because the width comes from the range of each period, the bands widen when the candles grow and narrow in quiet
+        trading, much as Bollinger Bands do with the standard deviation of the close. A close above the upper band means
+        the price rose further than the recent ranges would carry the highs, which Headley (2002) reads as an acceleration
+        of the trend, the kind of move his approach seeks to ride; a close back inside the bands ends it.
+
+        Breakouts above the bands are rare by construction with the default multiplier, and many of them reverse within
+        days, so the bands work as a filter for strong moves rather than as a frequent signal. The averages lag, so after
+        a sharp move the bands take a full window to catch up, and a new trend can stay outside them for a while. The
+        width depends on the ranges within periods only and ignores gaps, so a stock that gaps daily with narrow ranges
+        gets narrow bands it breaks often. The Bollinger Bands, the Keltner Channels and the Donchian Channels are the
+        close relatives, built on the standard deviation, the Average True Range and the extremes of the window.
 
         For more information, see the following sources:
 
@@ -2806,8 +2867,22 @@ class VolatilityTechnicals:
         - High Stop = Highest(First High Stop, `stop_window`)
         - Low Stop = Lowest(First Low Stop, `stop_window`)
 
-        Where ATR is the Average True Range, Highest High and Lowest Low the extremes over the first window, and
-        Highest and Lowest the extremes of the first stops over the stop window.
+        Where ATR is Wilder's Average True Range over the first window, 10 periods by default, the multiplier 1 by
+        default, Highest High and Lowest Low the extremes over the first window, and Highest and Lowest the extremes of
+        the first stops over the stop window, 9 periods by default. With the dividend-adjusted close, the high and the low
+        are adjusted by the same factor.
+
+        The first stop sits a multiple of the average range below the recent high, the distance a normal pullback reaches
+        in a trend; the second step keeps the highest of these stops over the stop window, so the stop only steps down
+        slowly and holds its level after a spike in the ATR. The result is a stop that follows the trend and gives it room
+        in proportion to the volatility, which Chande and Kroll (1994) use as an exit rather than an entry.
+
+        The parameters set the trade-off between giving a trend room and keeping the loss small: a larger multiplier or
+        window keeps a position through more pullbacks but gives back more at the end of the trend. The stops lag a fast
+        reversal, as they rest on the extremes of past windows. In a market without a trend, the price crosses both stops
+        often and the exits come in quick succession. The Chandelier Exit sets a stop a multiple of the ATR from the
+        highest high in the same spirit, the Supertrend and the Parabolic SAR are trailing stops that flip with the trend,
+        and the Donchian Channels exit on the extreme of a window without the ATR.
 
         For more information, see the following sources:
 
@@ -2958,6 +3033,23 @@ class VolatilityTechnicals:
         - Upper Band = Middle Band + `multiplier` * Range
         - Lower Band = Middle Band - `multiplier` * Range
 
+        Where Close, High and Low are those of every period, EMA the exponential moving average with the square root of
+        the window as its period, so the default window of 20 gives a period of about 4.5, and the multiplier, 2 by
+        default, scales the width of the zone. With the dividend-adjusted close, the high and the low are adjusted by the
+        same factor.
+
+        The short smoothing keeps the middle band close to the price and makes the zone follow the swings of a range-bound
+        market, while the width adapts to the size of the recent ranges. A close above the upper band is a move of more
+        than two average ranges above the smoothed price, which in a market without a trend tends to be followed by a
+        return into the zone, the reversal Leibfarth (2006) trades. The trend filter is part of the method: he uses the
+        zone only when the Average Directional Index is below 30.
+
+        Used in a trending market, the zone gives sell signals all the way up a rally and buy signals all the way down a
+        decline, as closes beyond the band are what a trend produces. The width uses the ranges within periods only and
+        ignores gaps. Because the averages are short, the zone moves with every few closes, so it suits short-term trading
+        rather than longer horizons. The Keltner Channels and the Acceleration Bands are bands of the same kind with
+        longer averages, meant for breakouts in the direction of the band rather than reversals.
+
         For more information, see the following sources:
 
         - Leibfarth, L. (2006). "Trading With An Adaptive Price Zone." Technical Analysis of
@@ -3094,8 +3186,21 @@ class VolatilityTechnicals:
 
         - Price Distance = 2 * (High - Low) - abs(Close - Open) + abs(Open - Previous Close)
 
-        Where Previous Close is the close of the period before. It is in price units: a larger Price Distance means
-        the price covered more ground within the period, whatever its net change.
+        Where High, Low, Open and Close are those of the period and Previous Close the close of the period before. With
+        the dividend-adjusted close, the open, high and low are adjusted by the same factor. It is in price units: a
+        larger Price Distance means the price covered more ground within the period, whatever its net change.
+
+        The estimate assumes the price went from the open to one extreme, then to the other and then to the close: down to
+        the low, up to the high and back to the close, or the reverse. That path covers the range twice, minus the part of
+        the range between the open and the close that the body accounts for, plus the overnight gap. A day that opened on
+        its low and closed on its high scores one range, the shortest path, and a day that swung from high to low and back
+        to an unchanged close scores twice the range.
+
+        The path within a period is not observed, so the Price Distance is a lower bound of the ground covered when the
+        price moved up and down many times, and the assumed order of the extremes is a guess. In price units it grows with
+        the price level, so it compares only within one ticker over a span without a large price change; divided by the
+        close it compares across tickers. The True Range measures the range including the gap without the double count,
+        and the Average True Range smooths it.
 
         For more information, see the following sources:
 
@@ -3228,7 +3333,20 @@ class VolatilityTechnicals:
         - Thermometer Average = EMA(Thermometer, `window`)
 
         Where Previous High and Previous Low are the high and low of the period before and EMA(x, n) the exponential
-        moving average of x over n periods.
+        moving average of x over n periods, 22 by default. With the dividend-adjusted close, the high and the low are
+        adjusted by the same factor. The temperature is in price units and 0 for an inside period, whose range stays
+        within the previous one.
+
+        The thermometer measures how much new ground a period breaks, rather than how wide its range is: a wide day within
+        the previous day's range has a temperature of 0, a narrow day that breaks above yesterday's high a positive one.
+        Elder (2002) uses it to manage trades: a temperature far above its average, he uses three times, is a burst of
+        volatility in which to take profits, and several quiet periods below the average a calm that often precedes an
+        explosive move.
+
+        In price units the temperature grows with the price level, so it compares only within one ticker over a span
+        without a large price change. Gaps count only through the new high or low they create; the move from the previous
+        close itself does not enter. A single extreme day lifts the average for weeks. The True Range and the Average True
+        Range measure the full range including gaps, and the Chaikin Volatility the change of the average range.
 
         For more information, see the following sources:
 
@@ -3678,13 +3796,25 @@ class VolatilityTechnicals:
         - Noise = ATR(`window`)
         - SNR = Signal / Noise
 
-        Where the Noise is the ATR, the Wilder Smoothed Moving Average of the True Range. A ratio of 5 means the price
-        moved five times its average range over the window, a market that trends cleanly, while a ratio near 0 means
-        the price moved a lot but went nowhere.
+        Where Close(t-n) is the close n periods earlier, 14 by default, and the Noise the ATR, Wilder's smoothed moving
+        average of the True Range over the same window. With the dividend-adjusted close, the high and the low are
+        adjusted by the same factor. A ratio of 5 means the price moved five times its average range over the window, a
+        market that trends cleanly, while a ratio near 0 means the price moved a lot but went nowhere.
 
-        Because the ATR includes the gaps between periods, the noise covers the overnight moves a
-        close-to-close measure would miss. The ratio says how far the price trended, not in
-        which direction.
+        Because the ATR includes the gaps between periods, the noise covers the overnight moves a close-to-close measure
+        would miss. The ratio says how far the price trended, not in which direction.
+
+        Skeggs and Hill (2015) use the ratio to ask whether markets still offer trends to follow, comparing it across
+        markets and over time; as a ratio of two price distances, it compares across tickers and price levels. A trend
+        follower prefers a high ratio, while a mean-reversion trader prefers a low one, the price moving back and forth
+        around a level.
+
+        The signal compares two closes only, so a price that rose sharply and fell back within the window shows a low
+        ratio, and one that drifted up in a single jump a high one. The numerator spans the whole window while the noise
+        is the range of one period, so the ratio grows with the window and its level means something only for one window
+        length. In a volatile market the ATR rises and the ratio falls even when the trend is intact. The Efficiency Ratio
+        of Kaufman and the Vertical Horizontal Filter divide the net move by the path of the close changes rather than by
+        the range.
 
         For more information, see the following sources:
 

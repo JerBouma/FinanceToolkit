@@ -270,7 +270,14 @@ def test_capital_asset_pricing_inputs_cover_the_trailing_span():
     # benchmark return above the per-quarter rate, 1.25%, when no country premium is
     # known) scales the same way.
     no_country = SimpleNamespace(
-        _quarterly=True, _country_risk_premiums=pd.Series({"AAPL": float("nan")})
+        _quarterly=True,
+        _country_risk_premiums=pd.Series({"AAPL": float("nan")}),
+        _tickers=["AAPL"],
+        _cash_flow_statement=pd.DataFrame(
+            1.0,
+            index=pd.MultiIndex.from_tuples([("AAPL", "Net Income")]),
+            columns=quarters,
+        ),
     )
     risk_free, market_return = Models._capital_asset_pricing_inputs(
         no_country, risk_free_rate, benchmark_returns, None
@@ -281,6 +288,53 @@ def test_capital_asset_pricing_inputs_cover_the_trailing_span():
         no_country, risk_free_rate, benchmark_returns, None, 4
     )
     assert market_return.iloc[-1] == pytest.approx(0.09)
+
+
+def _historical_premium_of_costamare(tickers):
+    """
+    The premium of CMRE, without a country premium, next to the given tickers: CMRE reports
+    2022 to 2025, AAPL (with a country premium) up to its fiscal 2026 already.
+    """
+    from types import SimpleNamespace  # noqa: PLC0415
+
+    import pandas as pd  # noqa: PLC0415
+
+    from financetoolkit.models.models_controller import Models  # noqa: PLC0415
+
+    years = pd.period_range("2022", "2026", freq="Y")
+    statement = pd.DataFrame(
+        [[1.0, 1.0, 1.0, 1.0, float("nan")], [1.0] * 5],
+        index=pd.MultiIndex.from_tuples(
+            [("CMRE", "Net Income"), ("AAPL", "Net Income")]
+        ),
+        columns=years,
+    )
+    models = SimpleNamespace(
+        _quarterly=False,
+        _tickers=tickers,
+        _country_risk_premiums=pd.Series({"CMRE": float("nan"), "AAPL": 0.045}).reindex(
+            tickers
+        ),
+        _cash_flow_statement=statement.loc[tickers],
+    )
+    risk_free, market_return = Models._capital_asset_pricing_inputs(
+        models,
+        pd.Series(0.04, index=years),
+        pd.Series([0.10, 0.12, 0.08, 0.14, 0.30], index=years),
+        None,
+    )
+    if isinstance(market_return, pd.DataFrame):
+        market_return = market_return["CMRE"]
+    return (market_return - risk_free).iloc[0]
+
+
+def test_the_historical_premium_covers_the_periods_of_each_company():
+    import pytest  # noqa: PLC0415
+
+    # The average excess return of 2022-2025 alone, and next to a ticker that has reported
+    # 2026, rather than the 0.1080 of 2022-2026.
+    assert _historical_premium_of_costamare(["CMRE"]) == pytest.approx(0.07)
+    assert _historical_premium_of_costamare(["CMRE", "AAPL"]) == pytest.approx(0.07)
 
 
 def test_cost_of_equity_follows_trailing(models_module):
@@ -1456,6 +1510,15 @@ def test_magic_formula_on_a_short_quarterly_window(monkeypatch):
             {("Close", "A"): [100.0] * quarters},
             index=models._balance_sheet_statement.columns,
         )
+        # Daily prices from before the first quarter end, which the market values take.
+        models._historical_data["daily"] = pd.DataFrame(
+            {("Close", "A"): 100.0},
+            index=pd.period_range(
+                models._balance_sheet_statement.columns[0].start_time,
+                models._balance_sheet_statement.columns[-1].end_time,
+                freq="D",
+            ),
+        )
         return models
 
     # Three quarters hold no trailing twelve months: an empty frame and a warning.
@@ -1471,6 +1534,112 @@ def test_magic_formula_on_a_short_quarterly_window(monkeypatch):
     assert list(result.columns.astype(str)) == ["2019Q4", "2020Q1", "2020Q2"]
     assert result.loc[("A", "Magic Formula Rank")].notna().all()
     assert warnings == []
+
+
+def _fiscal_september_models(with_lookback):
+    """
+    Yearly statements of 2021 to 2023 of a company whose fiscal year ends in September, with
+    daily prices from 1 December 2021 (a close of 200) and, with_lookback, the daily data of a
+    year before (a close of 150 up to the start date).
+    """
+    import numpy as np  # noqa: PLC0415
+    import pandas as pd  # noqa: PLC0415
+
+    from financetoolkit.models.helpers import (  # noqa: PLC0415
+        determine_within_historical_data,
+    )
+
+    models = synthetic_models({"Total Assets": {"A": [1000.0] * 3}}, quarterly=False)
+    statement = models._balance_sheet_statement.set_axis(
+        pd.period_range("2021", periods=3, freq="Y"), axis=1
+    )
+    models._balance_sheet_statement = statement
+    models._income_statement = statement
+    models._cash_flow_statement = statement
+    models._start_date = "2021-12-01"
+    models._period_end_dates_source = pd.DataFrame(
+        {
+            column: [pd.Timestamp(f"{column.year}-09-24")]
+            for column in models._balance_sheet_statement.columns
+        },
+        index=["A"],
+    )
+    days = pd.period_range("2020-12-01", "2023-12-31", freq="D")
+    close = pd.Series(
+        np.where(days < pd.Period("2021-12-01", "D"), 150.0, 200.0), index=days
+    )
+    # Returns of the benchmark alternate, and the ticker's are twice the benchmark's before the
+    # start date and the same after it, which sets the beta apart.
+    benchmark = pd.Series(
+        np.where(np.arange(len(days)) % 2 == 0, 0.01, -0.01), index=days
+    )
+    ticker = benchmark * np.where(days < pd.Period("2021-12-01", "D"), 2.0, 1.0)
+    lookback = pd.DataFrame(
+        {
+            ("Close", "A"): close,
+            ("Return", "A"): ticker,
+            ("Return", "Benchmark"): benchmark,
+        }
+    )
+    daily = lookback.loc["2021-12-01":]
+    models._benchmark_name = "Benchmark"
+    models._historical_data = {
+        "daily": daily,
+        "yearly": pd.DataFrame(
+            {("Close", "A"): [200.0, 200.0, 200.0]},
+            index=models._balance_sheet_statement.columns,
+        ),
+    }
+    if with_lookback:
+        models._historical_data["lookback"] = lookback
+    models._within_historical_data = {
+        "yearly": determine_within_historical_data("yearly", daily)
+    }
+    return models
+
+
+def test_the_first_period_is_valued_at_its_own_fiscal_year_end(monkeypatch):
+    import pandas as pd  # noqa: PLC0415
+
+    from financetoolkit.models import models_controller  # noqa: PLC0415
+
+    warnings = []
+    monkeypatch.setattr(
+        models_controller.logger,
+        "warning",
+        lambda message, *args: warnings.append(message % args),
+    )
+
+    # Fiscal 2021 ends on 24 September 2021, before the daily prices start: its close comes
+    # from the year before the start date, not the 200 of 31 December 2021.
+    prices = _fiscal_september_models(with_lookback=True)._period_prices()
+    assert prices.loc["A"].tolist() == [150.0, 200.0, 200.0]
+    assert warnings == []
+
+    # Without that data the column is left empty, with a warning naming it.
+    prices = _fiscal_september_models(with_lookback=False)._period_prices()
+    assert pd.isna(prices.loc["A", pd.Period("2021", "Y")])
+    assert prices.loc["A"].iloc[1:].tolist() == [200.0, 200.0]
+    assert len(warnings) == 1
+    assert "A's 2021" in warnings[0]
+
+
+def test_the_first_period_has_a_beta_of_its_full_year():
+    import pytest  # noqa: PLC0415
+
+    # 2021 is covered from January on: before the start date the ticker moves twice as much
+    # as the benchmark, after it as much, so the beta of the year lies between 1 and 2.
+    beta = _fiscal_september_models(with_lookback=True)._beta_per_period(
+        "2021", "2023", None
+    )
+    assert 1.5 < beta.loc["2021", "A"] < 2.0
+    assert beta.loc["2022", "A"] == pytest.approx(1.0)
+
+    # Without the data of the year before, the beta of 2021 rests on December alone.
+    beta = _fiscal_september_models(with_lookback=False)._beta_per_period(
+        "2021", "2023", None
+    )
+    assert beta.loc["2021", "A"] == pytest.approx(1.0)
 
 
 def test_monte_carlo_valuation_without_a_share_price(models_module, monkeypatch):

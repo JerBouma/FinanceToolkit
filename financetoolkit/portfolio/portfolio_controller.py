@@ -2038,8 +2038,9 @@ class Portfolio:
         Restate the transactions from before a stock split that are given on the share basis of
         their own day, as a broker confirms them, to the split-adjusted basis of the historical
         data (see `portfolio_model.get_split_factors`): the volume times the split ratio and the
-        price divided by it, so the amount stays the same. Only the tickers with a transaction
-        priced far from the close of its day are checked, which needs their stock splits.
+        price divided by it, so the amount stays the same. The stock splits of every ticker with
+        a transaction are checked, as a consolidation such as eight for nine moves the price less
+        than a trade far from the close of its day does.
         """
         if "Close" not in self._daily_historical_data.columns.get_level_values(0):
             return
@@ -2049,13 +2050,10 @@ class Portfolio:
         suspects = (ratios > portfolio_model.SPLIT_PRICE_FACTOR) | (
             ratios < 1 / portfolio_model.SPLIT_PRICE_FACTOR
         )
-        if not suspects.any():
-            return
 
         tickers = self._portfolio_dataset.index.get_level_values(1)
-        suspect_tickers = list(dict.fromkeys(tickers[suspects.to_numpy()]))
         data_tickers = [
-            self._data_tickers.get(ticker, ticker) for ticker in suspect_tickers
+            self._data_tickers.get(ticker, ticker) for ticker in dict.fromkeys(tickers)
         ]
         stock_splits = (
             Toolkit(
@@ -2736,8 +2734,8 @@ class Portfolio:
         positions are not modelled. The purchases of a day come before its sales unless the dates include a time of day,
         which matters for a position bought and sold on the same day. The Return of a purchase is measured to the latest
         close however long ago it was bought, so it is not annualized and compares poorly across purchases of different
-        age; the money-weighted return gives the annual rate. By default the sales themselves are left out, so their PnL
-        shows only in the Cumulative PnL.
+        age; the money-weighted return gives the annual rate. By default the sales themselves are left out, and with them
+        the realized PnL, which the Return Value of the portfolio overview includes.
 
         For more information, see the following sources:
 
@@ -2760,9 +2758,11 @@ class Portfolio:
             rounding (int | None): The number of decimal places to round the output to.
                 If None, it defaults to the rounding specified in the configuration.
             exclude_sold_positions (bool): Whether to leave out the sell transactions. Profit & loss
-                is realized when shares are sold, so it is booked on the sell transactions: with
-                True, every remaining (buy) transaction shows a PnL of 0 and the realized total is
-                in the Cumulative PnL column. Pass False to see the PnL of each sale. Defaults to True.
+                is realized when shares are sold, so it is booked on the sell transactions, whose PnL
+                and Cumulative PnL hold the realized result; every buy transaction shows a PnL of 0.
+                With True only the buy transactions remain, so the realized result is not in the table
+                (the Return Value of get_portfolio_overview includes it). Pass False to see the PnL of
+                each sale. Defaults to True.
             pnl_method (str): The method for calculating profit & loss. Options are: "FIFO" (first in, first out:
                 the oldest lots close first), "LIFO" (last in, first out: the newest lots close first), "AVERAGE"
                 (every sale at the average cost of the units held). Defaults to "FIFO". The purchases of a day come

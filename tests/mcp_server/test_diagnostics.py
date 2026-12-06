@@ -294,3 +294,14 @@ def test_option_inputs_from_less_than_a_year_of_prices_are_a_note():
     )
 
     assert diagnostics_model.missing_data_notes([message]) == [message]
+
+
+def test_the_premium_and_market_values_a_cost_of_capital_rests_on_are_notes():
+    messages = [
+        "No country equity risk premium is available for the countries MC, so the "
+        "historical market risk premium is used for their companies.",
+        "The daily prices do not reach back to the end of AAPL's 2021, so the market values of "
+        "those periods are left empty: pass an earlier start_date to value them.",
+    ]
+
+    assert diagnostics_model.missing_data_notes(messages) == messages

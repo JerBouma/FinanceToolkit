@@ -187,6 +187,10 @@ MISSING_DATA_PATTERN = re.compile(
     r"|\bwith point_in_time=True leaves out\b"
     # A point in time range in which no figure of the indicator was published.
     r"|\bhas no release published between .+ with point_in_time=True\b"
+    # The Cost of Equity of a company whose country has no equity risk premium, and market
+    # values of a first period the daily prices do not reach.
+    r"|^No country equity risk premium is available for the countries\b"
+    r"|^The daily prices do not reach back to the end of\b"
 )
 
 # The notes that make an empty table with its columns the answer itself (no bubble episode

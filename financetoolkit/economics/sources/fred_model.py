@@ -220,6 +220,51 @@ def get_nonfarm_payrolls(start_date: str, end_date: str, api_key: str) -> pd.Dat
     return _get_fred_series("PAYEMS", start_date, end_date, api_key)
 
 
+# FRED's copies of the BLS household survey (Current Population Survey) levels, in
+# thousands of persons aged 16 and over, seasonally adjusted, monthly from 1948.
+HOUSEHOLD_SURVEY_SERIES = {
+    "CLF16OV": "Labour Force",
+    "CE16OV": "Employed",
+    "UNEMPLOY": "Unemployed",
+    "LNS15000000": "Not in Labour Force",
+}
+
+
+def get_household_survey(start_date: str, end_date: str, api_key: str) -> pd.DataFrame:
+    """
+    Retrieve the levels of the US household survey (Current Population Survey) from FRED: the labour force, the
+    employed, the unemployed and the people outside the labour force, monthly from 1948.
+
+    Requires a free FRED API key. Register at https://fred.stlouisfed.org/docs/api/api_key.html.
+
+    Args:
+        start_date (str): Start date in YYYY-MM-DD format.
+        end_date (str): End date in YYYY-MM-DD format.
+        api_key (str): FRED API key.
+
+    Returns:
+        pd.DataFrame: The levels in thousands of persons, seasonally adjusted, a column per
+        level ("Labour Force", "Employed", "Unemployed", "Not in Labour Force"), indexed by month.
+    """
+    data = get_fred_data(list(HOUSEHOLD_SURVEY_SERIES), start_date, end_date, api_key)
+
+    if data.empty:
+        return data
+
+    data = data.rename(columns=HOUSEHOLD_SURVEY_SERIES)[
+        [
+            name
+            for series_id, name in HOUSEHOLD_SURVEY_SERIES.items()
+            if series_id in data.columns
+        ]
+    ]
+    # FRED dates a month on its first day; the BLS indexes it by month.
+    data.index = pd.PeriodIndex(data.index.to_timestamp(), freq="M")
+    data.index.name = None
+
+    return data.dropna(how="all")
+
+
 def get_job_openings_rate(start_date: str, end_date: str, api_key: str) -> pd.DataFrame:
     """
     Retrieves the job openings rate of total nonfarm from FRED (series JTSJOR), which republishes the BLS Job Openings

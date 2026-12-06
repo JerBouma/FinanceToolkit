@@ -1,10 +1,10 @@
 [project]
 name = "financetoolkit"
-version = "2.4.2"
+version = "2.4.3"
 description = "Transparent and Efficient Financial Analysis"
 license = {text = "MIT"}
 authors = [
-    { name = "Jeroen Bouma" }
+    { name = "Jeroen Bouma", email = "info@jeroenbouma.com" }
 ]
 readme = "README.md"
 classifiers = [
@@ -189,7 +189,7 @@ missing-union-attribute = "ignore"
 no-matching-overload = "ignore"
 
 [tool.codespell]
-ignore-words-list = 'ore,te,hsi,amplitud,nam,tha,plaform,ine,daa,pring,pezier,trough,zar,ons,bund,aer,ois,ihs,hims,ist,sie,acn,sive,feld,hart,andler,claus,groth'
+ignore-words-list = 'ore,normale,te,hsi,amplitud,nam,tha,plaform,ine,daa,pring,pezier,trough,zar,ons,bund,aer,ois,ihs,hims,ist,sie,acn,sive,feld,hart,andler,claus,groth,mian'
 skip = '*.json,./.git,pyproject.toml,poetry.lock'
 
 [tool.pytest.ini_options]

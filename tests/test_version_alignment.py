@@ -66,6 +66,14 @@ def test_versions_are_aligned():
         plugin_version == pyproject_version
     ), f"plugin.json ({plugin_version}) does not match pyproject.toml ({pyproject_version})"
 
+    # The Gemini CLI extension shows its version in the extension gallery.
+    gemini_version = json.loads((PROJECT_ROOT / "gemini-extension.json").read_text())[
+        "version"
+    ]
+    assert (
+        gemini_version == pyproject_version
+    ), f"gemini-extension.json ({gemini_version}) does not match pyproject.toml ({pyproject_version})"
+
     # uv.lock records the project's own version too; the release builds from it.
     locked_version = next(
         package["version"]
@@ -75,6 +83,26 @@ def test_versions_are_aligned():
     assert (
         locked_version == pyproject_version
     ), f"uv.lock ({locked_version}) does not match pyproject.toml ({pyproject_version})"
+
+
+def test_gemini_context_is_the_plugin_skill():
+    # Gemini CLI and Claude get the same guidance: assets/skills/GEMINI.md is the plugin skill without
+    # its frontmatter. Regenerate it by copying the skill's text after the second "---".
+    skill = (
+        PROJECT_ROOT
+        / "plugins"
+        / "financetoolkit"
+        / "skills"
+        / "financial-analysis"
+        / "SKILL.md"
+    ).read_text()
+    body = skill.split("---\n", 2)[2].lstrip("\n")
+    manifest = json.loads((PROJECT_ROOT / "gemini-extension.json").read_text())
+
+    assert (PROJECT_ROOT / manifest["contextFileName"]).read_text() == body, (
+        "assets/skills/GEMINI.md differs from plugins/financetoolkit/skills/financial-analysis/SKILL.md; "
+        "copy the skill's text after its frontmatter into assets/skills/GEMINI.md"
+    )
 
 
 def test_bundle_manifest_lists_the_server_tools():

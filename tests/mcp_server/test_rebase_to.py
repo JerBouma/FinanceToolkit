@@ -165,6 +165,23 @@ def test_a_column_with_a_negative_base_is_empty_with_a_note():
     )
 
 
+def test_the_notes_name_only_the_columns_show_columns_keeps():
+    days = pd.date_range("2024-01-01", periods=3, freq="D")
+    columns = pd.MultiIndex.from_product([["Close", "Dividends"], ["AAPL"]])
+    table = pd.DataFrame(
+        [[1.0, 0.0], [2.0, 0.0], [3.0, 0.2]], index=days, columns=columns
+    )
+
+    _, notes = rebase_result(
+        table, parse_base_window("2024-01-01"), "2024-01-01", ["close"]
+    )
+    _, all_notes = rebase_result(table, parse_base_window("2024-01-01"), "2024-01-01")
+
+    # Dividends has no positive base, but show_columns leaves it out of the answer.
+    assert not any("Dividends" in note for note in notes)
+    assert any("Dividends" in note for note in all_notes)
+
+
 def test_the_base_is_taken_before_limit_and_show_columns(answer):
     result = call(
         rebase_to="1340-1341", limit=-1, show_columns="Real consumption wages"

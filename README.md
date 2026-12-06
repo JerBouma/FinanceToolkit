@@ -28,8 +28,8 @@ Query 1400+ methods from Claude, ChatGPT, Gemini, Copilot or any other MCP-compa
 
 - **Claude:** add it from the [Claude directory](https://claude.ai/directory/financetoolkit) in one click.
 - **ChatGPT:** follow the [ChatGPT guide](https://www.jeroenbouma.com/projects/financetoolkit/mcp#remote-chatgpt) to connect it.
-- **Gemini, Copilot and others:** connect to `https://financetoolkit.jeroenbouma.com/mcp` — OAuth handles the rest on first use. See the [setup per assistant](https://www.jeroenbouma.com/projects/financetoolkit/mcp#remote-server).
-- **Local:** `uvx --from "financetoolkit[mcp]" financetoolkit-mcp-setup` — sets up your client config and API key automatically. See [MCP Server Documentation](https://www.jeroenbouma.com/projects/financetoolkit/mcp#local-clients) for manual setup.
+- **Gemini CLI:** `gemini extensions install https://github.com/JerBouma/FinanceToolkit`, then `/mcp auth financetoolkit` to sign in.
+- **Other clients:** connect to `https://financetoolkit.jeroenbouma.com/mcp`, and OAuth handles the rest on first use ([setup per assistant](https://www.jeroenbouma.com/projects/financetoolkit/mcp#remote-server)), or run it locally with `uvx --from "financetoolkit[mcp]" financetoolkit-mcp-setup`, which sets up your client config and API key ([manual setup](https://www.jeroenbouma.com/projects/financetoolkit/mcp#local-clients)).
 
 Also on [Glama](https://glama.ai/mcp/servers/JerBouma/FinanceToolkit), [MCP Servers](https://mcpservers.org/servers/jerbouma/financetoolkit) and more.
 ___
@@ -768,7 +768,7 @@ If you have any questions about the Finance Toolkit or would like to share with 
 
 - **Website**: https://jeroenbouma.com/
 - **LinkedIn:** https://www.linkedin.com/in/boumajeroen/
-- **Email:** jer.bouma@gmail.com
+- **Email:** info@jeroenbouma.com
 
 If you'd like to support my efforts, either help me out by contributing to the package or [Sponsor Me](https://github.com/sponsors/JerBouma).
 

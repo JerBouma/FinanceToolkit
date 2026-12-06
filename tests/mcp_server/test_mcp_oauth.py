@@ -167,7 +167,7 @@ def test_oauth_routes_and_flow() -> None:
         f"&code_challenge={CHALLENGE}&code_challenge_method=S256&state=xyz"
     )
     assert auth_get_resp.status_code == 200  # noqa
-    assert "Authorize Access" in auth_get_resp.text
+    assert "Sign in with your API key" in auth_get_resp.text
     assert "fmp_api_key" in auth_get_resp.text
 
     # 5. Test POST Authorize
@@ -271,7 +271,7 @@ def test_oauth_flow_with_fred_key() -> None:
     )
     assert auth_get_resp.status_code == 200  # noqa
     assert "fred_api_key" in auth_get_resp.text
-    assert "FRED API Key" in auth_get_resp.text
+    assert "FRED API key" in auth_get_resp.text
 
     auth_post_resp = client.post(
         "/oauth/authorize",
@@ -430,8 +430,30 @@ def test_a_browser_opening_the_mcp_url_gets_the_setup_page() -> None:
         "/mcp", headers={"Accept": "text/html,application/xhtml+xml,*/*;q=0.8"}
     )
     assert page.status_code == 200  # noqa
-    assert "Add custom connector" in page.text
+    # The one place to set the server up: a card per assistant with its link and logo, the
+    # URL, and the setup guide for every other client, on a page without scripts.
+    for link in (
+        "https://chatgpt.com/plugins",
+        "https://claude.ai/directory/financetoolkit",
+        "https://gemini.google.com",
+        "https://grok.com/connectors",
+        "https://copilotstudio.microsoft.com",
+    ):
+        assert f'href="{link}"' in page.text
+    assert page.text.count('<span class="plate"><svg aria-hidden="true"') == 5  # noqa
+    assert "https://financetoolkit.jeroenbouma.com/mcp" in page.text
+    assert "$" not in page.text
     assert "https://www.jeroenbouma.com/projects/financetoolkit/mcp" in page.text
+    assert "https://www.jeroenbouma.com/projects/financetoolkit/docs" in page.text
+    assert "<script" not in page.text
+    assert "script-src" not in page.headers["Content-Security-Policy"]
+
+    # Its font comes from the server itself, with the font's licence next to it.
+    assert "font-src 'self'" in page.headers["Content-Security-Policy"]
+    font = client.get("/fonts/inter-latin.woff2")
+    assert font.status_code == 200  # noqa
+    assert font.content.startswith(b"wOF2")
+    assert "SIL Open Font License" in client.get("/fonts/inter-OFL.txt").text
 
     # An MCP client asking for an event stream, or posting JSON, is still challenged.
     stream = client.get("/mcp", headers={"Accept": "text/event-stream"})
@@ -572,7 +594,7 @@ def test_the_consent_page_names_the_redirect_host_and_cannot_be_framed() -> None
     )
 
     assert page.status_code == 200  # noqa
-    assert "claude.ai" in page.text.split("<h1>")[0]
+    assert "you return to <b>claude.ai</b>" in page.text
     assert page.headers["X-Frame-Options"] == "DENY"
     assert "frame-ancestors 'none'" in page.headers["Content-Security-Policy"]
     assert client.get("/").headers["X-Frame-Options"] == "DENY"
@@ -764,7 +786,7 @@ def test_a_registered_client_only_gets_its_own_redirect_uris() -> None:
 
     page = _authorize_page(client, client_id, "https://claude.ai/api/mcp/auth_callback")
     assert page.status_code == 200  # noqa
-    assert "Claude · claude.ai" in page.text
+    assert "<b>Claude</b> is asking to connect" in page.text
 
     # A native app picks its loopback port when it signs in.
     assert (
@@ -980,3 +1002,31 @@ def test_the_app_of_a_call_comes_from_its_registration(monkeypatch) -> None:
         auth_model.deps, "get_http_headers", lambda include=None: {"x-fmp-api-key": "k"}
     )
     assert auth_model.resolve_client_app() == ""
+
+
+def test_a_sign_in_without_a_key_offers_the_same_sign_in_page_again() -> None:
+    """A missing key links back to the same sign-in page; an unusable request does not."""
+    client = _oauth_client()
+    form = {
+        "client_id": "client_x",
+        "redirect_uri": "https://claude.ai/api/mcp/auth_callback",
+        "code_challenge": CHALLENGE,
+        "code_challenge_method": "S256",
+        "state": "abc",
+        "fmp_api_key": "",
+    }
+
+    page = client.post("/oauth/authorize", data=form)
+    assert page.status_code == 400  # noqa
+    assert "An FMP API key is required to sign in." in page.text
+    retry = page.text.split('<a href="/oauth/authorize?')[1].split('"')[0]
+    assert "redirect_uri=https%3A%2F%2Fclaude.ai%2Fapi%2Fmcp%2Fauth_callback" in retry
+    assert "state=abc" in retry
+    assert (
+        client.get("/oauth/authorize?" + retry.replace("&amp;", "&")).status_code == 200
+    )  # noqa
+
+    unusable = client.post("/oauth/authorize", data={**form, "code_challenge": "short"})
+    assert unusable.status_code == 400  # noqa
+    assert "PKCE is required" in unusable.text
+    assert "Try again" not in unusable.text

@@ -40,7 +40,11 @@ from financetoolkit.mcp_server.registry.diagnostics_model import (
 from financetoolkit.portfolio.portfolio_controller import Portfolio
 from financetoolkit.utilities import validation_model
 from financetoolkit.utilities.logger_model import get_logger
-from financetoolkit.utilities.sources_model import collect_sources, record_source
+from financetoolkit.utilities.sources_model import (
+    collect_sources,
+    record_source,
+    without_sources,
+)
 
 logger = get_logger()
 
@@ -741,7 +745,8 @@ class ToolkitProvider:
         )
         try:
             toolkit = self.get_toolkit_instance(**toolkit_arguments)
-            with hold_lock(self.instance_lock(toolkit)):
+            # The exchange and currency are details for the notes, not data of the answer.
+            with hold_lock(self.instance_lock(toolkit)), without_sources():
                 statistics = toolkit.get_historical_statistics()
         except Exception:  # noqa: BLE001
             return {}

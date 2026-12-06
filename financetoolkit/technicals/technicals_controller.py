@@ -173,6 +173,13 @@ class TechnicalsBase:
         Collect all the technical indicators of every ticker in one table: the breadth, momentum, overlap,
         volatility and cycle indicators.
 
+        Technical indicators are calculations on the prices and volumes of a ticker that summarise its trend, its
+        momentum, its volatility, the volume behind its moves and the cycles in its price. Each group answers a
+        different question: momentum indicators how fast the price moves, overlap indicators where its trend lies,
+        volatility indicators how widely it swings, breadth and volume indicators how much trading supports a move,
+        and cycle indicators where the price stands within a recurring rhythm. Together they give a broad technical
+        picture of every ticker, ready to compare and to screen on.
+
         Data source:
         - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
           https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
@@ -212,8 +219,6 @@ class TechnicalsBase:
 
         Notes:
         - The method calculates various types of technical indicators for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -491,32 +496,22 @@ class TechnicalsBase:
         **kwargs,
     ) -> pd.DataFrame:
         """
-        Factor analysis (predictive power) of the technical indicators: whether the tickers that score high on an
-        indicator go on to return more than those that score low.
+        Calculate the factor analysis (predictive power) of the technical indicators: whether the tickers that score
+        high on an indicator go on to return more than those that score low.
 
-        Per period, the information coefficient (IC) is the Spearman rank correlation between the indicator of the
-        tickers at the end of the period and their return over the following horizon: 1 means the indicator ranks
-        the later returns perfectly, -1 in reverse and 0 that it says nothing about them. The IC measures skill in
-        Grinold and Kahn's fundamental law of active management, IR ≈ IC × √breadth: a small but consistent IC
-        across many tickers and periods gives a high information ratio.
+        Factor analysis tests whether an indicator, used as a factor, predicts the returns that follow. Each period
+        the tickers are ranked on the indicator and compared with their return over the next horizon. The central
+        measure is the information coefficient (IC), the Spearman rank correlation between the indicator at the end
+        of the period and the return over the following horizon: 1 means the indicator ranks the later returns
+        perfectly, -1 in reverse and 0 that it says nothing about them.
 
-        The summary has a row per indicator and horizon with the mean IC, its standard deviation,
-        the IC information ratio (mean divided by standard deviation), the t-statistic of the mean
-        with its p-value, the skewness and excess kurtosis of the IC, the share of periods with a
-        positive IC, the number of periods, the top minus bottom spread (the mean forward return of
-        the highest quantile minus that of the lowest), the annualized alpha and the beta of the
-        factor-weighted long-short portfolio against the equally weighted tickers, the mean turnover
-        of the top and bottom quantiles and the mean rank autocorrelation of the indicator from one
-        period to the next. With detail, it returns one part of the analysis per period, quantile or
-        group for a single indicator.
+        The IC measures skill in Grinold and Kahn's fundamental law of active management, IR ≈ IC × √breadth: a
+        small but consistent IC across many tickers and periods gives a high information ratio. Beyond the IC, the
+        analysis sorts the tickers into quantiles and follows the returns of each, builds a long-short portfolio
+        weighted by the indicator and measures its alpha and beta, and checks how stable the ranking is from one
+        period to the next through the turnover of the quantiles and the rank autocorrelation.
 
-        f_{i,t} is the factor of ticker i at t and R_{i,t} its forward return over the horizon h. The IC is the Spearman
-        rank correlation over the tickers i, the demeaned return subtracts the mean over the tickers j (of the `group`
-        of i), and R_{U,t} is the mean forward return of all tickers. Each period's mean return and standard error
-        convert to a per-period figure over h, and the standard error of a quantile is its standard deviation sigma_Q
-        over the T periods divided by sqrt(T).
-
-        The formula is as follows:
+        The formula for the factor analysis is as follows:
 
         - IC_t = corr(Rank(f_{i,t}), Rank(R_{i,t}))
         - Demeaned Return_{i,t} = R_{i,t} - mean(R_{j,t})
@@ -528,21 +523,17 @@ class TechnicalsBase:
         - Period Standard Error = Standard Error / sqrt(h)
         - Quantile Standard Error = sigma_Q / sqrt(T)
 
-        The indicators are calculated daily and the value on the last trading day of each
-        period is compared with the returns from that day's close onwards, using the dividend
-        and split adjusted close. An indicator in price units does not compare across tickers
-        with different share prices, so a price line (a moving average, band, channel, stop or
-        cloud line, and the Butterworth and Gaussian filters of the Swiss Army Knife) is used as
-        the distance of the close from it, close / line - 1, and a price difference as a share
-        of the close: the true range, the ATR and average day range, the price distance, the
-        market thermometer, the squeeze momentum, the MACD, the momentum (absolute rate of
-        change), the Qstick, the awesome and accelerator oscillators, the elder ray, the
-        detrended price oscillator, the force index, the Hilbert phasor components, the
-        high-pass and band-pass filters of the Swiss Army Knife and the detrended synthetic
-        price. The collections evaluate every variant of an indicator with variants, such as
-        each method of `get_moving_average`, labelled with the method name and its parameters.
-        Each ticker keeps its own history: a ticker without
-        a value or a return in a period is left out of that period only.
+        Where f_{i,t} is the factor of ticker i at t and R_{i,t} its forward return over the horizon h. The IC is
+        the Spearman rank correlation over the tickers i, the demeaned return subtracts the mean over the tickers j
+        (of the group of i), w_{i,t} is the weight of ticker i in the factor-weighted portfolio with return R_{F,t},
+        and R_{U,t} is the mean forward return of all tickers. Each period's mean return and standard error convert
+        to a per-period figure over h, and the standard error of a quantile is its standard deviation sigma_Q over
+        the T periods divided by sqrt(T).
+
+        A positive mean IC that is consistent from period to period, with a high IC information ratio and a large
+        share of periods with a positive IC, points to an indicator that ranks the later returns; a wide top minus
+        bottom spread shows that the ranking is worth money. A negative IC is just as informative: the indicator
+        then predicts in reverse.
 
         Referenced against:
         - alphalens, factor_information_coefficient: https://github.com/stefan-jansen/alphalens-reloaded/blob/v0.4.4/src/alphalens/performance.py#L28
@@ -625,6 +616,31 @@ class TechnicalsBase:
             the analysis of the indicator.
 
         Notes:
+            - The summary has a row per indicator and horizon with the mean IC, its standard deviation,
+              the IC information ratio (mean divided by standard deviation), the t-statistic of the mean
+              with its p-value, the skewness and excess kurtosis of the IC, the share of periods with a
+              positive IC, the number of periods, the top minus bottom spread (the mean forward return of
+              the highest quantile minus that of the lowest), the annualized alpha and the beta of the
+              factor-weighted long-short portfolio against the equally weighted tickers, the mean turnover
+              of the top and bottom quantiles and the mean rank autocorrelation of the indicator from one
+              period to the next. With detail, it returns one part of the analysis per period, quantile or
+              group for a single indicator.
+            - The indicators are calculated daily and the value on the last trading day of each
+              period is compared with the returns from that day's close onwards, using the dividend
+              and split adjusted close.
+            - An indicator in price units does not compare across tickers with different share prices,
+              so a price line (a moving average, band, channel, stop or cloud line, and the Butterworth
+              and Gaussian filters of the Swiss Army Knife) is used as the distance of the close from
+              it, close / line - 1, and a price difference as a share of the close: the true range,
+              the ATR and average day range, the price distance, the market thermometer, the squeeze
+              momentum, the MACD, the momentum (absolute rate of change), the Qstick, the awesome and
+              accelerator oscillators, the elder ray, the detrended price oscillator, the force index,
+              the Hilbert phasor components, the high-pass and band-pass filters of the Swiss Army
+              Knife and the detrended synthetic price.
+            - The collections evaluate every variant of an indicator with variants, such as each
+              method of get_moving_average, labelled with the method name and its parameters.
+            - Each ticker keeps its own history: a ticker without a value or a return in a period is
+              left out of that period only.
             - The IC is reported as measured: an overbought RSI that goes on to underperform
               gives a negative IC. Read the sign as the direction of the relationship.
             - The cross-section is the tickers of the Toolkit, so use at least ten and

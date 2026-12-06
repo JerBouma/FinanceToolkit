@@ -79,24 +79,24 @@ class OutputEconomics:
         Get the Gross Domestic Product (GDP) of a variety of countries: the total value of the goods and services an
         economy produces in a year.
 
-        By default the data comes from the Global Macro Database (GMDB); the OECD can be chosen as the source instead.
+        The Gross Domestic Product (GDP) is the total value of the goods and services an economy produces in a year, the
+        broadest measure of its size and of national income.
 
-        Note that the OECD source reports GDP on a per capita basis, i.e. the total
-        Gross Domestic Product divided by the population of the country, whereas the
-        Global Macro Database (GMDB) source reports the total (not per capita) figure.
-        The two are also expressed in different units: the OECD source is in current-price
-        US dollars per person converted with Purchasing Power Parities (PPPs), which makes
-        the level comparable across countries, while the GMDB source is in millions of
-        national currency. Both are annual.
+        The Global Macro Database (GMDB) publishes the total GDP in millions of national currency, nominal or adjusted
+        for inflation (real), and in US dollars. The OECD publishes GDP per capita instead: the total divided by the
+        population of the country, in current-price US dollars per person converted with Purchasing Power Parities
+        (PPPs), which makes the level comparable across countries. Both are annual. The inflation-adjusted and US dollar
+        figures are only available from the GMDB, so they always come from it.
 
-        The data is returned as levels. To obtain period-on-period changes (e.g. year
-        on year or quarter on quarter growth), request the growth and use the lag to
-        control how many periods back the comparison is made.
+        GDP comes as levels; its growth on the year before, or over more periods with a longer lag, shows how fast the
+        economy grows.
 
-        See definition: https://data.oecd.org/gdp/gross-domestic-product-gdp.htm
+        For more information, see the following source:
 
-        The inflation adjusted and US dollar figures are only available from the Global Macro
-        Database (GMDB), so they always come from it. For more information see:
+        - United Nations, European Commission, International Monetary Fund, OECD and World Bank (2009). System of
+          National Accounts 2008: https://unstats.un.org/unsd/nationalaccount/docs/SNA2008.pdf
+
+        For more information on the Global Macro Database see:
         https://www.globalmacrodata.com/documentation.html
 
         Also known as: GDP, national income, economic growth, real GDP, real GDP in USD, cross-country comparable GDP.
@@ -139,6 +139,9 @@ class OutputEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Gross Domestic Product
+
+        Notes:
+        - By default the data comes from the GMDB; the OECD can be chosen as the source instead.
 
         As an example:
 
@@ -223,33 +226,32 @@ class OutputEconomics:
         Get the quarterly growth of real Gross Domestic Product (GDP) of a variety of countries: how fast each economy
         grows.
 
-        The quarterly growth of real Gross Domestic Product (GDP) is the headline measure of how fast an economy
-        grows: the change in the volume of everything produced, adjusted for inflation, seasonal patterns and the
-        number of working days. Two consecutive quarters of negative growth is the common rule of thumb for a
-        technical recession.
+        The growth of real Gross Domestic Product (GDP) is the measure of how fast an economy grows: the change in the
+        volume of everything produced, adjusted for inflation, seasonal patterns and the number of working days. Two
+        consecutive quarters of negative growth is a rule of thumb for a recession that the NBER does not use for its
+        recession dates (see get_recession_indicator).
 
-        By default the growth is measured on the previous quarter (quarter on quarter), as
-        Eurostat and the Office for National Statistics report it, or on request against
-        the same quarter a year earlier. The growth is not annualized,
-        so a US figure is about a quarter of the annualized rate the Bureau of Economic
-        Analysis headlines.
+        For more information, see the following source:
 
-        Every country comes from the most current source: Eurostat for the euro area and
-        the countries it covers (including the preliminary flash estimate
-        for the euro area, about thirty days after the quarter ends), the Office for
-        National Statistics for the United Kingdom and the OECD Quarterly National Accounts
-        for every other country, including the United States and Japan.
+        - National Bureau of Economic Research, Business Cycle Dating Procedure: Frequently Asked Questions:
+          https://www.nber.org/research/business-cycle-dating/business-cycle-dating-procedure-frequently-asked-questions
 
-        The growth is the source's own figure, published in percent and divided by 100 here.
+        Every country comes from its most current source: Eurostat for the euro area and the countries it covers
+        (including the preliminary flash estimate for the euro area, about thirty days after the quarter ends), the
+        Office for National Statistics for the United Kingdom and the OECD Quarterly National Accounts for every other
+        country, including the United States and Japan.
+
+        The growth is measured on the previous quarter (quarter on quarter), as Eurostat and the Office for National
+        Statistics report it, or against the same quarter a year earlier. It is not annualized, so a US figure is about a
+        quarter of the annualized rate the Bureau of Economic Analysis headlines.
 
         The formula is as follows, the first line quarter on quarter (the default) and the second year over year:
 
         - GDP Growth = Real GDP / Real GDP(t-1) - 1
         - GDP Growth = Real GDP / Real GDP(t-4) - 1
 
-        Where Real GDP is the seasonally and calendar adjusted GDP in chain-linked volumes.
-
-        The growth is expressed as a decimal fraction (0.006 for 0.6%).
+        Where Real GDP is the seasonally and calendar adjusted GDP in chain-linked volumes. The growth is a decimal
+        fraction (0.006 for 0.6%).
 
         Also known as: GDP growth, real GDP growth, economic growth, quarter-on-quarter
         growth.
@@ -291,6 +293,9 @@ class OutputEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the quarterly growth of real GDP per country.
+
+        Notes:
+        - The growth is the source's own figure, published in percent and divided by 100 here.
 
         As an example:
 
@@ -380,17 +385,46 @@ class OutputEconomics:
         Get the GDP deflator of a variety of countries from the Global Macro Database (GMDB): the price level of
         everything an economy produces, against a base year.
 
-        The deflator is an annual index with 2015 = 100 for every country.
+        The GDP deflator is the price level of everything an economy produces, against a base year. It answers how much of
+        the growth in nominal GDP is higher prices rather than more output, and it is the broadest measure of inflation in
+        the domestic economy.
 
-        The GDP deflator is the broadest measure of domestic inflation: it covers everything
-        produced in the economy, including investment goods and government services, and
-        leaves out imports, whereas the Consumer Price Index follows a fixed basket of what
-        households buy, imports included. Its yearly change is compared with CPI inflation;
-        a gap between the two often points to import prices or the terms of trade, as during
-        an energy shock.
+        The formula for the GDP deflator is as follows:
 
-        Data comes from the Global Macro Database (GMDB), further information about the
-        variable can be found within https://www.globalmacrodata.com/documentation.html
+        - GDP Deflator = Nominal GDP / Real GDP * 100
+
+        Where nominal GDP is the value of output at current prices and real GDP its value at the prices of the base year,
+        as the System of National Accounts 2008 defines them, so the deflator is implied by the two rather than collected
+        from a basket of prices. The Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national
+        statistics, reconstructed historical series and international compilations into one yearly panel per country,
+        preferring modern official sources, and splices the sources by matching their growth rates rather than pasting
+        their levels. It publishes the deflator as an annual index with 2015 = 100 for every country.
+
+        It covers everything produced in the economy, including investment goods and government services, and leaves out
+        imports, whereas the Consumer Price Index follows a fixed basket of what households buy, imports included. A gap
+        between its yearly change and CPI inflation can therefore come from import prices or the terms of trade, as during
+        an energy shock. Its yearly change is the inflation rate of domestic output; an oil exporter's deflator rises when
+        oil prices rise, while an oil importer's CPI rises and its deflator does not. The index compares with its own
+        history and with the consumer price index; its level against another country's says nothing, as both are set to
+        100 in 2015.
+
+        The deflator's weights follow what the economy produces each year rather than a fixed basket, so it adapts to new
+        products but mixes price changes with shifts in the composition of output. Government services have no market
+        price, so their output is often measured by their inputs, which ties that part of the deflator to public sector
+        wages. Quality change, especially in computers and software, is hard to separate from price change. The deflator
+        is revised with every revision of nominal or real GDP, and rebasing the national accounts to a new base year
+        changes its history.
+
+        Close relatives are the consumer price index, the inflation rate, the producer price index, the terms of trade and
+        the GDP in nominal and inflation-adjusted terms.
+
+        For more information, see the following sources:
+
+        - United Nations, European Commission, International Monetary Fund, OECD and World Bank (2009). System of National
+          Accounts 2008: https://unstats.un.org/unsd/nationalaccount/docs/SNA2008.pdf
+        - Müller, K., Xu, C., Lehbib, M. and Chen, Z. (2025). "The Global Macro Database: A New International
+          Macroeconomic Dataset." NBER Working Paper 33714.
+        - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
         Also known as: GDP deflator, implicit price deflator.
 
@@ -499,18 +533,49 @@ class OutputEconomics:
         Get the real GDP per capita of a variety of countries from the Global Macro Database (GMDB): the
         inflation-adjusted output per person, a measure of living standards.
 
-        This uses the Global Macro Database's own precomputed per-capita series (the source's figure)
-        rather than dividing GDP by population manually, which avoids subtle mismatches that can arise
-        from differences in population coverage or timing between the two underlying series.
+        Real GDP per capita is the inflation-adjusted output per person, a measure of living standards. It answers how
+        much an economy produces for each of its residents, and its growth how quickly the average standard of living
+        rises once population growth is taken out.
 
-        The GDP is in national currency at constant prices, or in US dollars as converted by the Global Macro Database.
-
-        The formula is as follows:
+        The formula for real GDP per capita is as follows:
 
         - Real GDP per Capita = Real Gross Domestic Product / Population
 
-        Data comes from the Global Macro Database (GMDB), further information about the
-        variable can be found within https://www.globalmacrodata.com/documentation.html
+        Where real GDP is the value of the economy's output at constant prices, as the System of National Accounts 2008
+        defines it, and population the number of residents. The figures are the Global Macro Database's own per-capita
+        series rather than GDP divided by population here, which avoids subtle mismatches that can arise from differences
+        in population coverage or timing between the two underlying series. The Global Macro Database (GMDB) of Müller,
+        Xu, Lehbib and Chen (2025) joins national statistics, reconstructed historical series and international
+        compilations into one yearly panel per country, preferring modern official sources, and splices the sources by
+        matching their growth rates rather than pasting their levels. It publishes the series yearly in national currency
+        at constant prices or, as the GMDB converts it, in US dollars.
+
+        Its growth is roughly real GDP growth minus population growth, so a country whose economy grows 2% a year with a
+        population growing 2% a year does not grow richer per person. Over long periods it tracks productivity, the main
+        source of rising living standards. Within a country it compares across years; across countries the levels compare
+        only when converted into one currency, and market exchange rates leave out that goods and services are cheaper in
+        poorer countries. Purchasing power parities correct for those price differences, as the Penn World Table of
+        Feenstra, Inklaar and Timmer (2015) does, and give a better comparison of living standards than market exchange
+        rates.
+
+        GDP per capita is an average: it says nothing about how output is shared, so it can rise while most households see
+        no gain. It counts output produced in the country, not income received by its residents: where multinationals book
+        large profits, or many workers commute from abroad, GDP per capita overstates what residents earn, and gross
+        national income per capita fits better. Population estimates are revised after each census, and the constant-price
+        base and chain-linking of the national accounts change with benchmark revisions.
+
+        Close relatives are the GDP, the GDP growth, the labour productivity, the income inequality, the population
+        statistics and the output gap.
+
+        For more information, see the following sources:
+
+        - United Nations, European Commission, International Monetary Fund, OECD and World Bank (2009). System of National
+          Accounts 2008: https://unstats.un.org/unsd/nationalaccount/docs/SNA2008.pdf
+        - Feenstra, R. C., Inklaar, R. and Timmer, M. P. (2015). "The Next Generation of the Penn World Table." American
+          Economic Review, 105(10), 3150-3182.
+        - Müller, K., Xu, C., Lehbib, M. and Chen, Z. (2025). "The Global Macro Database: A New International
+          Macroeconomic Dataset." NBER Working Paper 33714.
+        - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
         Also known as: real GDP per capita, real income per capita, standard of living.
 
@@ -615,38 +680,34 @@ class OutputEconomics:
         Get the output gap of a variety of countries from the OECD Economic Outlook: how far actual GDP lies above or
         below its potential, as a percentage of potential GDP.
 
-        Potential GDP is the level of output an economy can sustain over the long term without generating excess
-        inflationary or disinflationary pressure, based on the full, non-inflationary use of its productive resources
-        (labour, capital and technology).
+        The output gap is how far actual GDP lies above or below its potential, as a share of potential GDP. Potential
+        GDP is the level of output an economy can sustain over the long term without generating excess inflationary or
+        disinflationary pressure, based on the full, non-inflationary use of its productive resources (labour, capital
+        and technology).
 
-        A positive output gap indicates the economy is running above its long-run potential
-        (an economic "boom", typically associated with rising inflationary pressure), while a
-        negative output gap indicates the economy is running below potential (an economic
-        "slack", typically associated with rising unemployment and disinflationary pressure).
-        The output gap therefore complements indicators such as the Inflation Rate and
-        Unemployment Rate as a measure of where an economy sits within the business cycle.
-
-        The output gap is the OECD's own estimate (the source's figure, divided by 100 here).
-
-        Both GDP measures are in real terms. The formula is as follows:
+        The formula is as follows, with both GDP measures in real terms:
 
         - Output Gap = (Actual GDP - Potential GDP) / Potential GDP
 
-        This data is only available on a yearly basis, since the OECD Economic Outlook is
-        published as a set of annual projections and estimates.
+        A positive output gap means the economy is running above its long-run potential (a "boom", typically with rising
+        inflationary pressure), a negative one that it is running below potential ("slack", typically with rising
+        unemployment and disinflationary pressure). The output gap therefore complements indicators such as the inflation
+        rate and the unemployment rate as a measure of where an economy sits within the business cycle.
 
-        The result is a decimal fraction of potential GDP (-0.0422), where the OECD publishes
-        a percentage (-4.2231), like every other rate and ratio in this class. Multiply by 100
-        to recover the published figure. A small gap loses resolution at the default rounding
-        of 4 decimals, so round to more decimals when the sub-basis-point detail matters.
+        The OECD estimates it in its Economic Outlook, a set of annual projections and estimates, so it is yearly only.
+        The gap is a decimal fraction of potential GDP (-0.0422) where the OECD publishes a percentage (-4.2231), like
+        every other rate and ratio of the Economics class.
 
-        Potential output cannot be observed, so the gap is an estimate, and the estimate for a
-        given year is often revised substantially as later data comes in: the gap estimated
-        at the time can differ by a percentage point or more from the one published years
-        later. Treat recent values as provisional and compare the gap with other measures of
-        slack, such as unemployment or capacity utilisation.
+        Potential output cannot be observed, so the gap is an estimate, and the estimate for a given year is often
+        revised substantially as later data comes in: the gap estimated at the time can differ by a percentage point or
+        more from the one published years later. Treat recent values as provisional and compare the gap with other
+        measures of slack, such as unemployment or capacity utilisation.
 
-        See definition: https://www.oecd.org/en/data/indicators/output-gaps.html
+        For more information, see the following sources:
+
+        - OECD, Output gaps: https://www.oecd.org/en/data/indicators/output-gaps.html
+        - Orphanides, A. and van Norden, S. (2002). "The Unreliability of Output-Gap Estimates in Real Time." The Review
+          of Economics and Statistics, 84(4), 569-583.
 
         Also known as: business cycle gap, GDP gap.
 
@@ -680,6 +741,11 @@ class OutputEconomics:
         Returns:
             pd.DataFrame: A DataFrame containing the Output Gap as a decimal fraction of
             potential GDP.
+
+        Notes:
+        - The output gap is the OECD's own estimate (the source's figure, divided by 100 here). Multiply by 100 to
+          recover the published figure. A small gap loses resolution at the default rounding of 4 decimals, so round
+          to more decimals when the sub-basis-point detail matters.
 
         As an example:
 
@@ -744,15 +810,44 @@ class OutputEconomics:
         Get the total consumption of a variety of countries from the Global Macro Database (GMDB): what households,
         the non-profit institutions serving them and the government spend on goods and services.
 
-        Select either part with the component parameter.
+        Total consumption is what households, the non-profit institutions serving them and the government spend on goods
+        and services. It is the largest component of demand in most economies, so it answers how much of the economy's
+        output is used up now rather than invested or sold abroad.
 
-        The level is annual and expressed in millions of national currency, so levels are not
-        comparable across countries with different currencies, but growth rates are; in
-        US dollars the levels are in millions of US dollars. Adjusted for inflation the
-        level is in 2015 prices: the nominal level divided by the GDP deflator.
+        The System of National Accounts 2008 calls it final consumption expenditure. The household part covers the goods
+        and services households buy, including the rent that owner-occupiers are deemed to pay themselves (imputed rent).
+        The government part is the value of the services the government provides, such as education, health care, defence
+        and public administration, measured at what they cost to produce (mostly wages and purchases), not the transfers
+        it pays such as pensions and benefits. The household and the government part are also available on their own. The
+        Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed
+        historical series and international compilations into one yearly panel per country, preferring modern official
+        sources, and splices the sources by matching their growth rates rather than pasting their levels. It publishes
+        consumption yearly, in millions of national currency or, as the GMDB converts it, in millions of US dollars.
+        Adjusted for inflation, the level is in 2015 prices: the nominal level divided by the GDP deflator. There is no
+        inflation-adjusted series in US dollars.
 
-        Data comes from the Global Macro Database (GMDB), further information about the
-        variable can be found within https://www.globalmacrodata.com/documentation.html
+        Household consumption moves with income, wealth, confidence and interest rates and is steadier than investment,
+        while government consumption follows budget decisions and often grows while household spending weakens. Growth in
+        the inflation-adjusted series shows how much more is consumed; nominal growth adds inflation. Consumption compares
+        best with its own history and with the size of the economy (the total consumption to GDP ratio).
+
+        The inflation adjustment uses the GDP deflator, the price of everything produced in the country, rather than the
+        price of what is consumed, which includes imports: when energy or other import prices rise, real consumption here
+        is overstated against a consumption deflator such as the one national statistics offices use. How health and
+        education are financed decides whether their cost shows up as household or government consumption, so the split
+        differs across countries with public and private systems while the total compares better. Imputed rent adds a
+        large estimated item that no one pays in cash, and the household figures are revised as more complete data arrive.
+
+        Close relatives are the total consumption to GDP ratio, the household savings rate, the real personal income, the
+        consumer confidence index, the retail sales and the GDP deflator.
+
+        For more information, see the following sources:
+
+        - United Nations, European Commission, International Monetary Fund, OECD and World Bank (2009). System of National
+          Accounts 2008: https://unstats.un.org/unsd/nationalaccount/docs/SNA2008.pdf
+        - Müller, K., Xu, C., Lehbib, M. and Chen, Z. (2025). "The Global Macro Database: A New International
+          Macroeconomic Dataset." NBER Working Paper 33714.
+        - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
         Also known as: final consumption expenditure, household consumption, private
         consumption, government consumption.
@@ -884,21 +979,47 @@ class OutputEconomics:
         Get the total consumption to GDP ratio of a variety of countries from the Global Macro Database (GMDB): the
         share of the economy that is consumed.
 
-        Select the household or government part with the component parameter.
+        The total consumption to GDP ratio is the share of the economy that is consumed: what households, the non-profit
+        institutions serving them and the government spend on goods and services, against nominal GDP. The household and
+        the government part are also available on their own. It answers how much of what an economy produces is used up
+        now rather than invested or sold abroad.
 
-        Data comes from the Global Macro Database (GMDB), further information about the
-        variable can be found within https://www.globalmacrodata.com/documentation.html
-
-        The ratio is expressed as a decimal fraction (0.8100 for 81.00% of GDP).
-
-        The ratio is the Global Macro Database's own figure, published in percent and divided by 100 here.
-
-        The consumption is the total (households, the non-profit institutions serving them and the government), household
-        or government part selected (the total by default).
-
-        The formula is as follows:
+        The formula for the total consumption to GDP ratio is as follows:
 
         - Consumption to GDP Ratio = Final Consumption Expenditure / Nominal GDP
+
+        Where final consumption expenditure is household consumption (including the rent owner-occupiers are deemed to pay
+        themselves) plus the consumption of non-profit institutions serving households and of the government (the cost of
+        the services it provides, not the transfers it pays), and nominal GDP is the value of the economy's output at
+        current prices, both as the System of National Accounts 2008 defines them. The Global Macro Database (GMDB) of
+        Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed historical series and international
+        compilations into one yearly panel per country, preferring modern official sources, and splices the sources by
+        matching their growth rates rather than pasting their levels. The GMDB publishes the ratio yearly in percent; it
+        is returned as a decimal fraction (0.8100 for 81.00% of GDP).
+
+        Since GDP is consumption plus investment plus net exports, a high consumption share means a low share of
+        investment, a trade deficit or both, and a low share the opposite: economies that save and invest much of their
+        output, or run large trade surpluses, show low consumption shares. A rising ratio shows that spending grows faster
+        than output, often financed by lower saving or by borrowing. The ratio compares best with the country's own
+        history and with economies at a similar income level.
+
+        The split between household and government consumption depends on how health care and education are financed:
+        where the government pays, their cost counts as government consumption, where households pay, as household
+        consumption. For cross-country comparisons of the household share, the System of National Accounts 2008 offers
+        actual individual consumption, which adds the services the government provides to individuals; this series does
+        not. Both terms are nominal, so a rise in consumer prices relative to the prices of investment and exports raises
+        the ratio without any change in volumes, and imputed rent adds a large estimated item to the numerator.
+
+        Close relatives are the total consumption, the investment to GDP ratio, the exports to GDP ratio, the household
+        savings rate and the government expenditure to GDP ratio.
+
+        For more information, see the following sources:
+
+        - United Nations, European Commission, International Monetary Fund, OECD and World Bank (2009). System of National
+          Accounts 2008: https://unstats.un.org/unsd/nationalaccount/docs/SNA2008.pdf
+        - Müller, K., Xu, C., Lehbib, M. and Chen, Z. (2025). "The Global Macro Database: A New International
+          Macroeconomic Dataset." NBER Working Paper 33714.
+        - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
         Also known as: consumption share of GDP.
 
@@ -938,6 +1059,10 @@ class OutputEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Total Consumption to GDP Ratio
+
+        Notes:
+        - The ratio is the Global Macro Database's own figure, published in percent and divided by 100 here. The
+          consumption is the total, household or government part selected (the total by default).
 
         As an example:
 
@@ -1008,11 +1133,43 @@ class OutputEconomics:
         Get the investment of a variety of countries from the Global Macro Database (GMDB): gross capital formation,
         what is spent on fixed assets plus the change in inventories.
 
-        The level is annual and expressed in millions of national currency, so levels are not
-        comparable across countries with different currencies, but growth rates are.
+        Investment, or gross capital formation, is what an economy spends on fixed assets plus the change in its
+        inventories. It answers how much of today's output is set aside to produce more in the future, and it is the part
+        of demand that swings most with business expectations and interest rates.
 
-        Data comes from the Global Macro Database (GMDB), further information about the
-        variable can be found within https://www.globalmacrodata.com/documentation.html
+        The System of National Accounts 2008 defines gross capital formation as gross fixed capital formation (machinery,
+        equipment, buildings, dwellings and intellectual property products such as software and research and development),
+        plus changes in inventories, plus net acquisitions of valuables such as precious metals and works of art. It
+        covers businesses, governments and households, whose purchases of new dwellings count as investment. The Global
+        Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed historical
+        series and international compilations into one yearly panel per country, preferring modern official sources, and
+        splices the sources by matching their growth rates rather than pasting their levels. It publishes investment
+        yearly and nominal, in millions of national currency or, as the GMDB converts them, in millions of US dollars.
+
+        Rising investment adds to demand now and to productive capacity later, and falling investment is often the first
+        sign of a downturn in spending, as firms delay projects and households delay buying homes. Investment compares
+        best with its own history, in growth rates, and with the size of the economy (the investment to GDP ratio). Its
+        fixed part shows the decisions to build and equip; the inventory part moves with how quickly goods sell, so in a
+        sudden slowdown inventories pile up and briefly support investment before they are run down.
+
+        The series is gross: it includes the replacement of capital that wears out, so a country can show sizeable
+        investment while its capital stock barely grows. It is nominal, so its growth mixes volumes with the prices of
+        capital goods, which can fall when equipment becomes cheaper even as more of it is bought. The System of National
+        Accounts 2008 counts research and development as investment, where earlier standards treated it as an expense,
+        which raised measured investment and GDP from the year a country adopted it. Inventory changes are estimated from
+        incomplete data and revised. Purchases of land and of existing buildings are not investment, since nothing new is
+        produced.
+
+        Close relatives are the fixed investment, the investment to GDP ratio, the fixed investment to GDP ratio, the
+        total consumption, the GDP, the housing starts and the capacity utilization.
+
+        For more information, see the following sources:
+
+        - United Nations, European Commission, International Monetary Fund, OECD and World Bank (2009). System of National
+          Accounts 2008: https://unstats.un.org/unsd/nationalaccount/docs/SNA2008.pdf
+        - Müller, K., Xu, C., Lehbib, M. and Chen, Z. (2025). "The Global Macro Database: A New International
+          Macroeconomic Dataset." NBER Working Paper 33714.
+        - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
         Also known as: total investment, capital formation.
 
@@ -1121,17 +1278,50 @@ class OutputEconomics:
         Get the investment to GDP ratio of a variety of countries from the Global Macro Database (GMDB): the share of
         the economy that is invested in fixed assets and inventories.
 
-        Data comes from the Global Macro Database (GMDB), further information about the
-        variable can be found within https://www.globalmacrodata.com/documentation.html
+        The investment to GDP ratio is the share of the economy that is invested in fixed assets and inventories: gross
+        capital formation against nominal Gross Domestic Product. It answers how much of what an economy produces it sets
+        aside to raise future output, rather than consuming it now or selling it abroad.
 
-        The ratio is expressed as a decimal fraction (0.2248 for 22.48% of GDP).
-
-        The ratio is the Global Macro Database's own figure, published in percent and divided by 100 here.
-
-        The formula is as follows:
+        The formula for the investment to GDP ratio is as follows:
 
         - Investment to GDP Ratio = Gross Capital Formation / Nominal GDP
-        - where Gross Capital Formation = Gross Fixed Capital Formation + Change in Inventories
+        - Gross Capital Formation = Gross Fixed Capital Formation + Change in Inventories
+
+        Where gross fixed capital formation is the spending on new machinery, equipment, buildings, dwellings and
+        intellectual property products, the change in inventories the goods produced but not yet sold or used, and nominal
+        GDP the value of the economy's output at current prices, all as the System of National Accounts 2008 defines them
+        (which also counts the usually small net acquisitions of valuables). The Global Macro Database (GMDB) of Müller,
+        Xu, Lehbib and Chen (2025) joins national statistics, reconstructed historical series and international
+        compilations into one yearly panel per country, preferring modern official sources, and splices the sources by
+        matching their growth rates rather than pasting their levels. The GMDB publishes the ratio yearly in percent; it
+        is returned as a decimal fraction (0.2248 for 22.48% of GDP).
+
+        A higher ratio means an economy that devotes more of its output to building capital, which raises its future
+        productive capacity if the investment is well chosen. Investment must be financed by domestic saving or by
+        borrowing from abroad, so the ratio minus the national saving rate equals the current account deficit; Feldstein
+        and Horioka (1980) find that across countries, investment rates move closely with domestic saving rates. The ratio
+        compares best with the country's own history and with countries at a similar stage of development, since
+        fast-growing economies building their capital stock invest a larger share than mature ones.
+
+        A high ratio is not necessarily a good one: investment financed by credit can go into housing or projects that
+        later prove unprofitable, and the ratio says nothing about the returns on the capital. The inventory part swings
+        with the cycle and can lift the ratio in a downturn as unsold goods pile up. Both terms are nominal, so a fall in
+        the prices of capital goods relative to other prices lowers the ratio without fewer machines being bought.
+        Counting research and development as investment, as the System of National Accounts 2008 does, raised the ratio
+        from the year each country adopted it.
+
+        Close relatives are the investment, the fixed investment to GDP ratio, the total consumption to GDP ratio, the
+        current account balance to GDP ratio and the household savings rate.
+
+        For more information, see the following sources:
+
+        - United Nations, European Commission, International Monetary Fund, OECD and World Bank (2009). System of National
+          Accounts 2008: https://unstats.un.org/unsd/nationalaccount/docs/SNA2008.pdf
+        - Feldstein, M. and Horioka, C. (1980). "Domestic Saving and International Capital Flows." The Economic Journal,
+          90(358), 314-329.
+        - Müller, K., Xu, C., Lehbib, M. and Chen, Z. (2025). "The Global Macro Database: A New International
+          Macroeconomic Dataset." NBER Working Paper 33714.
+        - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
         Also known as: investment rate.
 
@@ -1168,6 +1358,9 @@ class OutputEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Investment to GDP Ratio
+
+        Notes:
+        - The ratio is the Global Macro Database's own figure, published in percent and divided by 100 here.
 
         As an example:
 
@@ -1235,11 +1428,44 @@ class OutputEconomics:
         Get the fixed investment of a variety of countries from the Global Macro Database (GMDB): gross fixed capital
         formation, what is spent on machinery, equipment, buildings and dwellings.
 
-        The level is annual and expressed in millions of national currency, so levels are not
-        comparable across countries with different currencies, but growth rates are.
+        Fixed investment, or gross fixed capital formation, is what an economy spends on new machinery, equipment,
+        buildings, dwellings and intellectual property products. It answers how much an economy builds and equips to raise
+        its future output, without the inventory swings that total investment carries.
 
-        Data comes from the Global Macro Database (GMDB), further information about the
-        variable can be found within https://www.globalmacrodata.com/documentation.html
+        The System of National Accounts 2008 defines gross fixed capital formation as the acquisitions less disposals of
+        produced fixed assets: assets used in production for more than a year, such as dwellings, other buildings and
+        structures, machinery and equipment, weapons systems, cultivated biological resources such as orchards and
+        intellectual property products such as software, databases and research and development. It covers businesses,
+        governments and households, whose purchases of new dwellings count. The Global Macro Database (GMDB) of Müller,
+        Xu, Lehbib and Chen (2025) joins national statistics, reconstructed historical series and international
+        compilations into one yearly panel per country, preferring modern official sources, and splices the sources by
+        matching their growth rates rather than pasting their levels. It publishes fixed investment yearly and nominal, in
+        millions of national currency or, as the GMDB converts them, in millions of US dollars.
+
+        Fixed investment follows the business cycle more strongly than consumption: firms invest when they expect demand
+        to grow and financing to be affordable, and households buy new homes when incomes rise and mortgage rates fall. A
+        rise therefore points to confidence in future demand and to capacity that will raise output later; a fall to
+        delayed projects and a weaker outlook. It compares best with its own history, in growth rates, and with the size
+        of the economy (the fixed investment to GDP ratio).
+
+        The series is gross, so it includes the replacement of capital that wears out and can stay high while the capital
+        stock barely grows. It is nominal, so its growth mixes volumes with the prices of capital goods, and cheaper
+        computers lower it even when more are bought. The System of National Accounts 2008 counts research and development
+        as fixed investment where earlier standards treated it as an expense, a break in long histories. Purchases of land
+        and of existing buildings, and households' cars and appliances (which count as consumption), are not fixed
+        investment. One large project, such as an aircraft purchase or a multinational moving its intellectual property,
+        can move the figure of a small economy.
+
+        Close relatives are the investment, the fixed investment to GDP ratio, the investment to GDP ratio, the housing
+        starts, the capacity utilization and the GDP.
+
+        For more information, see the following sources:
+
+        - United Nations, European Commission, International Monetary Fund, OECD and World Bank (2009). System of National
+          Accounts 2008: https://unstats.un.org/unsd/nationalaccount/docs/SNA2008.pdf
+        - Müller, K., Xu, C., Lehbib, M. and Chen, Z. (2025). "The Global Macro Database: A New International
+          Macroeconomic Dataset." NBER Working Paper 33714.
+        - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
         Also known as: gross fixed capital formation, capital investment.
 
@@ -1342,16 +1568,47 @@ class OutputEconomics:
         Get the fixed investment to GDP ratio of a variety of countries from the Global Macro Database (GMDB): the
         share of the economy that is invested in fixed assets.
 
-        Data comes from the Global Macro Database (GMDB), further information about the
-        variable can be found within https://www.globalmacrodata.com/documentation.html
+        The fixed investment to GDP ratio is the share of the economy that is invested in fixed assets: gross fixed
+        capital formation against nominal Gross Domestic Product. It answers how much of its output an economy spends on
+        new machinery, buildings, dwellings and intellectual property, without the inventory swings of the broader
+        investment to GDP ratio.
 
-        The ratio is expressed as a decimal fraction (0.2179 for 21.79% of GDP).
-
-        The ratio is the Global Macro Database's own figure, published in percent and divided by 100 here.
-
-        The formula is as follows:
+        The formula for the fixed investment to GDP ratio is as follows:
 
         - Fixed Investment to GDP Ratio = Gross Fixed Capital Formation / Nominal GDP
+
+        Where gross fixed capital formation is the acquisitions less disposals of produced assets used in production for
+        more than a year, by businesses, governments and households, and nominal GDP is the value of the economy's output
+        at current prices, both as the System of National Accounts 2008 defines them. The Global Macro Database (GMDB) of
+        Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed historical series and international
+        compilations into one yearly panel per country, preferring modern official sources, and splices the sources by
+        matching their growth rates rather than pasting their levels. The GMDB publishes the ratio yearly in percent; it
+        is returned as a decimal fraction (0.2179 for 21.79% of GDP).
+
+        A higher ratio means more of the economy goes into building future capacity. The ratio falls in downturns, as
+        firms delay projects and households postpone buying homes, and rises in booms; a fast-growing economy that is
+        building up its capital stock invests a larger share of its output than a mature one. It compares best with the
+        country's own history and with economies at a similar stage of development. Splitting it by who invests matters:
+        housing, business equipment and public infrastructure raise future output in different ways, and the ratio adds
+        them together.
+
+        The ratio counts gross investment, including the replacement of worn-out capital, so a high ratio can go with a
+        capital stock that barely grows when depreciation is high. Both terms are nominal, and the falling relative price
+        of equipment such as computers lowers the ratio even when the volume of investment holds up. Counting research and
+        development as fixed investment under the System of National Accounts 2008 raised the ratio from the year each
+        country adopted it. In small economies the relocation of intellectual property by multinationals, or one large
+        purchase of aircraft, can move the ratio by several points in a year.
+
+        Close relatives are the fixed investment, the investment to GDP ratio, the total consumption to GDP ratio, the
+        housing starts and the capacity utilization.
+
+        For more information, see the following sources:
+
+        - United Nations, European Commission, International Monetary Fund, OECD and World Bank (2009). System of National
+          Accounts 2008: https://unstats.un.org/unsd/nationalaccount/docs/SNA2008.pdf
+        - Müller, K., Xu, C., Lehbib, M. and Chen, Z. (2025). "The Global Macro Database: A New International
+          Macroeconomic Dataset." NBER Working Paper 33714.
+        - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
         Also known as: investment to GDP ratio.
 
@@ -1388,6 +1645,9 @@ class OutputEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Fixed Investment to GDP Ratio
+
+        Notes:
+        - The ratio is the Global Macro Database's own figure, published in percent and divided by 100 here.
 
         As an example:
 
@@ -1458,11 +1718,46 @@ class OutputEconomics:
         Get the exports of a variety of countries from the Global Macro Database (GMDB): the goods and services a
         country sells to other countries.
 
-        The level is annual and expressed in millions of national currency, so levels are not
-        comparable across countries with different currencies, but growth rates are.
+        Exports are the goods and services that residents of a country sell to non-residents. They show how much of what
+        an economy produces finds its buyers abroad, and with that how exposed it is to foreign demand, the exchange rate
+        and trade policy.
 
-        Data comes from the Global Macro Database (GMDB), further information about the
-        variable can be found within https://www.globalmacrodata.com/documentation.html
+        The System of National Accounts 2008 and the IMF's balance of payments manual (BPM6) define exports the same way:
+        goods count when their ownership passes from a resident to a non-resident, valued free on board at the border of
+        the exporting country, and services cover transport, travel (what foreign visitors spend in the country),
+        financial and business services and charges for the use of intellectual property. The Global Macro Database (GMDB)
+        of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed historical series and international
+        compilations into one yearly panel per country, preferring modern official sources, and splices the sources by
+        matching their growth rates rather than pasting their levels. It publishes exports yearly and nominal, in millions
+        of national currency or, as the GMDB converts them, in millions of US dollars; there is no inflation-adjusted
+        series.
+
+        Exports grow with foreign demand, with the price competitiveness of the country and with a weaker currency.
+        Because the series is nominal, its growth mixes volumes with prices: a depreciation raises exports in national
+        currency even when not one more unit is shipped, and the exports of a commodity producer rise and fall with
+        commodity prices. In US dollars the levels compare across countries, but a strong dollar then shrinks the exports
+        of every other country at once. A country's exports compare best with its own history, with the size of its
+        economy (the exports to GDP ratio) and with what it buys abroad (the imports and the trade balance).
+
+        Exports are gross values: they include the imported parts and materials the goods are made from. A country that
+        assembles imported components, or that ships goods onwards through its ports, records exports far above the value
+        it adds itself, and its exports can exceed its GDP. BPM6 records goods sent abroad for processing only when their
+        ownership changes, where the previous manual counted them as they crossed the border, so long histories can join
+        two definitions. Customs statistics count goods as they cross the border and differ from these national accounts
+        figures, and recent years are revised as the balance of payments is revised.
+
+        Close relatives are the imports, the trade balance, the exports to GDP ratio, the current account balance, the
+        real effective exchange rate, the export price index and the terms of trade.
+
+        For more information, see the following sources:
+
+        - United Nations, European Commission, International Monetary Fund, OECD and World Bank (2009). System of National
+          Accounts 2008: https://unstats.un.org/unsd/nationalaccount/docs/SNA2008.pdf
+        - International Monetary Fund (2009). Balance of Payments and International Investment Position Manual, Sixth
+          Edition (BPM6): https://www.imf.org/external/pubs/ft/bop/2007/pdf/bpm6.pdf
+        - Müller, K., Xu, C., Lehbib, M. and Chen, Z. (2025). "The Global Macro Database: A New International
+          Macroeconomic Dataset." NBER Working Paper 33714.
+        - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
         Also known as: exports, trade exports.
 
@@ -1568,16 +1863,46 @@ class OutputEconomics:
         Get the exports to GDP ratio of a variety of countries from the Global Macro Database (GMDB): how much of an
         economy's output is sold abroad.
 
-        Data comes from the Global Macro Database (GMDB), further information about the
-        variable can be found within https://www.globalmacrodata.com/documentation.html
+        The exports to GDP ratio shows how much of an economy's output is sold abroad: its exports of goods and services
+        against its nominal Gross Domestic Product. It answers how dependent a country is on foreign demand and how
+        strongly a slowdown among its trading partners, or a change in tariffs, reaches it.
 
-        The ratio is expressed as a decimal fraction (0.1016 for 10.16% of GDP).
-
-        The ratio is the Global Macro Database's own figure, published in percent and divided by 100 here.
-
-        The formula is as follows:
+        The formula for the exports to GDP ratio is as follows:
 
         - Exports to GDP Ratio = Exports of Goods and Services / Nominal GDP
+
+        Where the exports follow the System of National Accounts 2008 and the IMF's balance of payments manual (BPM6),
+        goods counted when their ownership passes to a non-resident and valued free on board, and nominal GDP is the value
+        of the economy's output at current prices. The Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025)
+        joins national statistics, reconstructed historical series and international compilations into one yearly panel
+        per country, preferring modern official sources, and splices the sources by matching their growth rates rather
+        than pasting their levels. The GMDB publishes the ratio yearly in percent; it is returned as a decimal fraction
+        (0.1016 for 10.16% of GDP).
+
+        A higher ratio means a more open, more export-dependent economy. Small economies trade more of their output than
+        large ones, since their domestic markets cover fewer of the goods they need and make, so the ratio compares best
+        with the country's own history and with economies of a similar size. A rising ratio shows that exports grow faster
+        than the economy as a whole, from foreign demand, a weaker currency or higher prices of what the country sells.
+        Added to the imports to GDP ratio it gives the trade openness of a country.
+
+        The numerator is a gross value and the denominator a value added, so the ratio is not the share of GDP that
+        exports generate: exports include the imported inputs they are made of, and a trading hub that re-exports goods or
+        assembles imported parts can show a ratio above one. Both terms are nominal, which removes the general price level
+        but not relative prices, so a commodity boom raises the ratio of a commodity exporter without any change in
+        volumes. BPM6 changed how goods for processing are recorded, which can break long histories.
+
+        Close relatives are the exports, the imports to GDP ratio, the trade balance, the current account balance to GDP
+        ratio and the real effective exchange rate.
+
+        For more information, see the following sources:
+
+        - United Nations, European Commission, International Monetary Fund, OECD and World Bank (2009). System of National
+          Accounts 2008: https://unstats.un.org/unsd/nationalaccount/docs/SNA2008.pdf
+        - International Monetary Fund (2009). Balance of Payments and International Investment Position Manual, Sixth
+          Edition (BPM6): https://www.imf.org/external/pubs/ft/bop/2007/pdf/bpm6.pdf
+        - Müller, K., Xu, C., Lehbib, M. and Chen, Z. (2025). "The Global Macro Database: A New International
+          Macroeconomic Dataset." NBER Working Paper 33714.
+        - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
         Also known as: exports to GDP ratio, trade openness.
 
@@ -1614,6 +1939,9 @@ class OutputEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Exports to GDP Ratio
+
+        Notes:
+        - The ratio is the Global Macro Database's own figure, published in percent and divided by 100 here.
 
         As an example:
 
@@ -1683,11 +2011,46 @@ class OutputEconomics:
         Get the imports of a variety of countries from the Global Macro Database (GMDB): the goods and services a
         country buys from other countries.
 
-        The level is annual and expressed in millions of national currency, so levels are not
-        comparable across countries with different currencies, but growth rates are.
+        Imports are the goods and services that residents of a country buy from non-residents. They show how much of what
+        an economy spends goes to producers abroad, and with that how strongly domestic demand and the exchange rate feed
+        through to other countries.
 
-        Data comes from the Global Macro Database (GMDB), further information about the
-        variable can be found within https://www.globalmacrodata.com/documentation.html
+        The System of National Accounts 2008 and the IMF's balance of payments manual (BPM6) define imports the same way
+        as exports, from the buyer's side: goods count when their ownership passes from a non-resident to a resident,
+        valued free on board at the border of the exporting country, and services cover transport, travel (what residents
+        spend abroad), financial and business services and charges for the use of intellectual property. The Global Macro
+        Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed historical series
+        and international compilations into one yearly panel per country, preferring modern official sources, and splices
+        the sources by matching their growth rates rather than pasting their levels. It publishes imports yearly and
+        nominal, in millions of national currency or, as the GMDB converts them, in millions of US dollars; there is no
+        inflation-adjusted series.
+
+        In the expenditure identity of GDP, imports are subtracted, since consumption, investment and exports all contain
+        goods made abroad. Imports therefore rise with domestic spending and fall when it contracts, so they follow the
+        country's own cycle more than the cycle abroad. A weaker currency makes imports dearer in national currency, which
+        can raise their value at first even as the quantities fall, and a rise in oil or other commodity prices does the
+        same for importers of those goods. A country's imports compare best with its own history, with the size of its
+        economy (the imports to GDP ratio) and with its exports (the trade balance).
+
+        Imports are gross values, so an economy that processes imported parts into exports records high imports and high
+        exports at the same time, and both can exceed its GDP. Customs statistics usually value imported goods including
+        the cost of insurance and freight to the border, where the national accounts value them free on board, so the two
+        sources differ for the same country and year. BPM6 records goods received for processing only when their ownership
+        changes, where the previous manual counted them as they crossed the border, which can break long histories, and
+        recent years are revised with the balance of payments.
+
+        Close relatives are the exports, the trade balance, the imports to GDP ratio, the current account balance, the
+        import price index, the terms of trade and the real effective exchange rate.
+
+        For more information, see the following sources:
+
+        - United Nations, European Commission, International Monetary Fund, OECD and World Bank (2009). System of National
+          Accounts 2008: https://unstats.un.org/unsd/nationalaccount/docs/SNA2008.pdf
+        - International Monetary Fund (2009). Balance of Payments and International Investment Position Manual, Sixth
+          Edition (BPM6): https://www.imf.org/external/pubs/ft/bop/2007/pdf/bpm6.pdf
+        - Müller, K., Xu, C., Lehbib, M. and Chen, Z. (2025). "The Global Macro Database: A New International
+          Macroeconomic Dataset." NBER Working Paper 33714.
+        - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
         Also known as: imports, trade imports.
 
@@ -1799,16 +2162,47 @@ class OutputEconomics:
         Get the imports to GDP ratio of a variety of countries from the Global Macro Database (GMDB): how much a
         country buys from abroad against the size of its economy.
 
-        Data comes from the Global Macro Database (GMDB), further information about the
-        variable can be found within https://www.globalmacrodata.com/documentation.html
+        The imports to GDP ratio shows how much a country buys from abroad against the size of its economy: its imports of
+        goods and services against its nominal Gross Domestic Product. It answers how much of domestic demand is met by
+        foreign producers, and so how strongly a change in import prices or tariffs reaches households and firms.
 
-        The ratio is expressed as a decimal fraction (0.1213 for 12.13% of GDP).
-
-        The ratio is the Global Macro Database's own figure, published in percent and divided by 100 here.
-
-        The formula is as follows:
+        The formula for the imports to GDP ratio is as follows:
 
         - Imports to GDP Ratio = Imports of Goods and Services / Nominal GDP
+
+        Where the imports follow the System of National Accounts 2008 and the IMF's balance of payments manual (BPM6),
+        goods counted when their ownership passes from a non-resident and valued free on board, and nominal GDP is the
+        value of the economy's output at current prices. The Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen
+        (2025) joins national statistics, reconstructed historical series and international compilations into one yearly
+        panel per country, preferring modern official sources, and splices the sources by matching their growth rates
+        rather than pasting their levels. The GMDB publishes the ratio yearly in percent; it is returned as a decimal
+        fraction (0.1213 for 12.13% of GDP).
+
+        A higher ratio means an economy that relies more on goods and services from abroad. Small economies import more of
+        what they use than large ones, since their domestic production covers a narrower range of goods, so the ratio
+        compares best with the country's own history and with economies of a similar size. Imports follow domestic
+        spending, so the ratio tends to rise in a boom and fall in a downturn, and a high ratio means a depreciation or a
+        rise in commodity prices passes more quickly into domestic prices. Added to the exports to GDP ratio it gives the
+        trade openness of a country.
+
+        The numerator is a gross value and the denominator a value added, so an economy that imports parts to assemble
+        them into exports shows a high ratio, possibly above one, without its own demand depending on foreign goods. Both
+        terms are nominal, so higher oil or food prices raise the ratio of an importer of those goods without any change
+        in volumes. Customs statistics value imports including insurance and freight and give a slightly different ratio,
+        and BPM6 changed how goods for processing are recorded, which can break long histories.
+
+        Close relatives are the imports, the exports to GDP ratio, the trade balance, the current account balance to GDP
+        ratio, the import price index and the terms of trade.
+
+        For more information, see the following sources:
+
+        - United Nations, European Commission, International Monetary Fund, OECD and World Bank (2009). System of National
+          Accounts 2008: https://unstats.un.org/unsd/nationalaccount/docs/SNA2008.pdf
+        - International Monetary Fund (2009). Balance of Payments and International Investment Position Manual, Sixth
+          Edition (BPM6): https://www.imf.org/external/pubs/ft/bop/2007/pdf/bpm6.pdf
+        - Müller, K., Xu, C., Lehbib, M. and Chen, Z. (2025). "The Global Macro Database: A New International
+          Macroeconomic Dataset." NBER Working Paper 33714.
+        - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
         Also known as: imports to GDP ratio.
 
@@ -1845,6 +2239,9 @@ class OutputEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Imports to GDP Ratio
+
+        Notes:
+        - The ratio is the Global Macro Database's own figure, published in percent and divided by 100 here.
 
         As an example:
 
@@ -1918,13 +2315,15 @@ class OutputEconomics:
         Get the US corporate profits of the national accounts: what all US corporations earn from current production,
         before and after tax, in billions of dollars or as a share of national income, the profit cycle.
 
-        Corporate profits with inventory valuation and capital consumption adjustments are the national accounts'
-        measure of profits from current production: the inventory valuation adjustment takes out the gains and losses
-        from holding inventories at changing prices, and the capital consumption adjustment replaces the depreciation
-        the tax code allows with depreciation at current cost over the assets' economic lives. Profits before tax
-        leave both adjustments out, so they follow company accounts and the S&P 500's earnings more closely. Profits
-        as a share of gross domestic income, the profit share, rise in recoveries and peak before recessions, when
-        labour costs and interest squeeze margins.
+        Corporate profits in the national accounts are what all US corporations earn from current production, before and
+        after tax. The measure with inventory valuation and capital consumption adjustments is the national accounts'
+        measure of profits from current production. The inventory valuation adjustment takes out the gains and losses
+        from holding inventories at changing prices, and the capital consumption adjustment replaces the depreciation the
+        tax code allows with depreciation at current cost over the assets' economic lives. Profits before tax leave both
+        adjustments out, so they follow company accounts more closely.
+
+        Profits as a share of gross domestic income, the profit share, show how much of the income earned in the economy
+        goes to corporate profits.
 
         - U.S. Bureau of Economic Analysis. NIPA Handbook: Concepts and Methods of the U.S. National Income and
           Product Accounts, chapter 13, "Corporate Profits".
@@ -1935,12 +2334,9 @@ class OutputEconomics:
         - Profits After Tax = Corporate Profits - Taxes on Corporate Income
         - Profit Share = Profits / Gross Domestic Income
 
-        The data is the Bureau of Economic Analysis's (NIPA table 1.12, lines 13, 15 and 43, and table 1.10, line 1),
-        quarterly from 1947, seasonally adjusted at annual rates (a quarter's profits times four); a year is the
-        average of its quarters, for complete years only. Profits include those the rest of the world pays US
+        The Bureau of Economic Analysis publishes the profits quarterly from 1947, seasonally adjusted at annual rates (a
+        quarter's profits times four), in billions of dollars. Profits include those the rest of the world pays US
         corporations and exclude those US subsidiaries of foreign companies send abroad.
-
-        See definition: https://www.bea.gov/data/income-saving/corporate-profits
 
         Also known as: corporate earnings, national accounts profits, profits with IVA and CCAdj, NIPA profits,
         profit share, profit margin of the economy.
@@ -1979,6 +2375,10 @@ class OutputEconomics:
         Returns:
             pd.DataFrame: The Corporate Profits, Profits Before Tax and Profits After Tax, in billions of dollars at
             an annual rate or as decimals of gross domestic income, indexed by quarter or year.
+
+        Notes:
+        - The data is NIPA table 1.12, lines 13, 15 and 43, and table 1.10, line 1. A year is the average of its
+          quarters, for complete years only.
 
         As an example:
 
@@ -2056,20 +2456,49 @@ class OutputEconomics:
         Get the trade balance of a variety of countries from the Global Macro Database (GMDB): the exports of goods
         and services minus the imports, a surplus when positive and a deficit when negative.
 
-        A positive trade balance (a "trade surplus") means a country exports more than it imports, while a negative
-        trade balance (a "trade deficit") means a country imports more than it exports.
+        The trade balance is a country's exports of goods and services minus its imports. It shows whether a country sells
+        more to the rest of the world than it buys from it, a trade surplus when positive, or buys more than it sells, a
+        trade deficit when negative.
 
-        Both are the Global Macro Database's figures in millions of national currency (or of US dollars).
-
-        The formula is as follows:
+        The formula for the trade balance is as follows:
 
         - Trade Balance = Exports of Goods and Services - Imports of Goods and Services
 
-        The balance is annual and expressed in millions of national currency, with a negative
-        value marking a trade deficit and a positive value a surplus.
+        Where both come from the Global Macro Database (GMDB) and follow the System of National Accounts 2008 and the
+        IMF's balance of payments manual (BPM6): goods count when their ownership changes between a resident and a
+        non-resident, valued free on board, and services include transport, travel and business services. The Global Macro
+        Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed historical series
+        and international compilations into one yearly panel per country, preferring modern official sources, and splices
+        the sources by matching their growth rates rather than pasting their levels. The balance is yearly and nominal, in
+        millions of national currency or, with both converted by the GMDB, in millions of US dollars.
 
-        Data comes from the Global Macro Database (GMDB), further information about the
-        variable can be found within https://www.globalmacrodata.com/documentation.html
+        The trade balance is the net exports term of GDP, so a widening surplus adds to growth and a widening deficit
+        subtracts from it. A deficit means domestic spending exceeds domestic output, financed by borrowing from abroad or
+        by selling assets to foreigners; a surplus means the country lends the difference abroad. Neither is good or bad
+        in itself: a deficit can finance an investment boom or a consumption boom, and a surplus can reflect strong
+        competitiveness or weak domestic demand. The balance moves with the cycle (imports fall in a downturn), with the
+        exchange rate and with commodity prices, and it compares best against the size of the economy, as the exports to
+        GDP and imports to GDP ratios do.
+
+        As a level in national currency the balance does not compare across countries, and a few large items can swing it,
+        from the price of oil to one aircraft order. It leaves out the income a country earns on its foreign assets and
+        the transfers it receives, which the current account balance adds, so a country with a trade deficit can still run
+        a current account surplus. Customs statistics, which value imports including insurance and freight, give a
+        different balance than these national accounts figures, and the GMDB splices sources that can change from one
+        period to the next.
+
+        Close relatives are the exports, the imports, the current account balance and its ratio to GDP, the real effective
+        exchange rate and the terms of trade.
+
+        For more information, see the following sources:
+
+        - United Nations, European Commission, International Monetary Fund, OECD and World Bank (2009). System of National
+          Accounts 2008: https://unstats.un.org/unsd/nationalaccount/docs/SNA2008.pdf
+        - International Monetary Fund (2009). Balance of Payments and International Investment Position Manual, Sixth
+          Edition (BPM6): https://www.imf.org/external/pubs/ft/bop/2007/pdf/bpm6.pdf
+        - Müller, K., Xu, C., Lehbib, M. and Chen, Z. (2025). "The Global Macro Database: A New International
+          Macroeconomic Dataset." NBER Working Paper 33714.
+        - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
         Also known as: net exports, balance of trade.
 
@@ -2174,11 +2603,43 @@ class OutputEconomics:
         Get the current account balance of a variety of countries from the Global Macro Database (GMDB): the trade
         balance plus net income and transfers from abroad.
 
-        The balance is annual and expressed in millions of national currency, with a negative
-        value marking a current account deficit and a positive value a surplus.
+        The current account balance is the trade balance plus the net income and transfers a country receives from abroad.
+        It answers whether a country as a whole spends less than it earns and lends the difference to the rest of the
+        world (a surplus), or spends more and borrows from abroad (a deficit).
 
-        Data comes from the Global Macro Database (GMDB), further information about the
-        variable can be found within https://www.globalmacrodata.com/documentation.html
+        The IMF's balance of payments manual (BPM6) defines it as the sum of three balances: goods and services (exports
+        minus imports), primary income (the wages residents earn abroad and the interest, dividends and reinvested
+        earnings on their foreign investments, minus what non-residents earn in the country) and secondary income (current
+        transfers such as workers' remittances, development aid and contributions to international organisations). It
+        equals national saving minus domestic investment, and, together with the small capital account, the country's net
+        lending to the rest of the world, which the financial account mirrors. The Global Macro Database (GMDB) of Müller,
+        Xu, Lehbib and Chen (2025) joins national statistics, reconstructed historical series and international
+        compilations into one yearly panel per country, preferring modern official sources, and splices the sources by
+        matching their growth rates rather than pasting their levels. It publishes the balance yearly and nominal, in
+        millions of national currency or, as the GMDB converts them, in millions of US dollars.
+
+        A surplus adds to a country's net foreign assets and a deficit to its net foreign liabilities, so a run of
+        deficits builds up external debt that has to be serviced and rolled over. Whether a deficit is a concern depends
+        on what it finances: borrowing for productive investment can pay for itself, borrowing for consumption or a
+        property boom leaves a country exposed when foreign lenders stop lending. The balance compares best with the size
+        of the economy (the current account balance to GDP ratio) and with the country's own history.
+
+        As a level in national currency it does not compare across countries. The primary income of countries that host
+        the headquarters or subsidiaries of multinationals depends on where those firms book their profits, and the
+        reinvested earnings of foreign-owned firms count as income paid abroad even though no money leaves the country.
+        Measurement errors show up in the errors and omissions of the balance of payments, and the current accounts of all
+        countries do not add up to zero as they should in principle. Recent years are revised.
+
+        Close relatives are the current account balance to GDP ratio, the trade balance, the exports and imports, the net
+        international investment position and the foreign exchange reserves.
+
+        For more information, see the following sources:
+
+        - International Monetary Fund (2009). Balance of Payments and International Investment Position Manual, Sixth
+          Edition (BPM6): https://www.imf.org/external/pubs/ft/bop/2007/pdf/bpm6.pdf
+        - Müller, K., Xu, C., Lehbib, M. and Chen, Z. (2025). "The Global Macro Database: A New International
+          Macroeconomic Dataset." NBER Working Paper 33714.
+        - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
         Also known as: current account, trade balance, balance of payments.
 
@@ -2284,23 +2745,50 @@ class OutputEconomics:
         Get the current account balance to GDP ratio of a variety of countries from the Global Macro Database (GMDB):
         the trade balance plus net income and transfers from abroad, as a share of the economy.
 
-        The ratio shows whether a country saves more than it invests (a surplus) or relies on foreign financing (a
-        deficit). Persistent deficits are not a problem in themselves, but they leave a country exposed when capital
-        inflows stop, which is why emerging markets with large deficits are watched closely for currency stress. The
-        European Union's macroeconomic imbalance procedure uses a three-year average between -4% and +6% of GDP as its
-        threshold.
+        The current account balance to GDP ratio is the trade balance plus the net income and transfers from abroad, as a
+        share of the economy. It shows whether a country saves more than it invests (a surplus) or relies on foreign
+        financing (a deficit), scaled so that countries of any size compare. A deficit leaves a country exposed when
+        capital inflows stop. The European Union's macroeconomic imbalance procedure uses a three-year average between -4%
+        and +6% of GDP as its threshold.
 
-        Data comes from the Global Macro Database (GMDB), further information about the
-        variable can be found within https://www.globalmacrodata.com/documentation.html
-
-        The ratio is expressed as a decimal fraction (-0.0211 for -2.11% of GDP).
-
-        The ratio is the Global Macro Database's own figure, published in percent and divided by 100 here.
-
-        The formula is as follows:
+        The formula for the current account balance to GDP ratio is as follows:
 
         - Current Account Balance to GDP Ratio = (Exports - Imports of Goods and Services + Net Primary Income + Net
           Secondary Income) / Nominal GDP
+
+        Where the exports and imports are those of goods and services, the net primary income the wages, interest,
+        dividends and reinvested earnings received from abroad minus those paid abroad, the net secondary income the
+        current transfers such as remittances and aid received minus those paid, all as the IMF's balance of payments
+        manual (BPM6) defines them, and nominal GDP the value of the economy's output at current prices. The Global Macro
+        Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed historical series
+        and international compilations into one yearly panel per country, preferring modern official sources, and splices
+        the sources by matching their growth rates rather than pasting their levels. The GMDB publishes the ratio yearly
+        in percent; it is returned as a decimal fraction (-0.0211 for -2.11% of GDP).
+
+        The ratio equals national saving minus domestic investment as a share of GDP, so a deficit can come from
+        investment outrunning saving or from saving falling short. A deficit that finances productive investment differs
+        from one that finances consumption or a housing boom, and deficits financed by short-term borrowing are the most
+        fragile, since that borrowing can stop at once. Persistent large surpluses carry their own risks, from exposure to
+        foreign assets to pressure from trading partners. The ratio compares best over several years and against the
+        country's own history and peers, as the three-year average of the European Union does.
+
+        Large multinationals can move the ratio of a small economy by where they book profits and intellectual property,
+        and reinvested earnings of foreign-owned firms count as income paid abroad without any cash leaving. Commodity
+        exporters' balances swing with commodity prices. The balance of payments is revised, its errors and omissions can
+        be large, and GDP in the denominator is revised as well.
+
+        Close relatives are the current account balance, the trade balance, the exports to GDP and imports to GDP ratios,
+        the net international investment position to GDP ratio and the real effective exchange rate.
+
+        For more information, see the following sources:
+
+        - European Commission (2016). The Macroeconomic Imbalance Procedure: Rationale, Process, Application: A
+          Compendium. Institutional Paper 039.
+        - International Monetary Fund (2009). Balance of Payments and International Investment Position Manual, Sixth
+          Edition (BPM6): https://www.imf.org/external/pubs/ft/bop/2007/pdf/bpm6.pdf
+        - Müller, K., Xu, C., Lehbib, M. and Chen, Z. (2025). "The Global Macro Database: A New International
+          Macroeconomic Dataset." NBER Working Paper 33714.
+        - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
         Also known as: current account to GDP.
 
@@ -2337,6 +2825,9 @@ class OutputEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Current Account Balance to GDP Ratio
+
+        Notes:
+        - The ratio is the Global Macro Database's own figure, published in percent and divided by 100 here.
 
         As an example:
 
@@ -2408,27 +2899,25 @@ class OutputEconomics:
         Get the Net International Investment Position (NIIP) of a variety of countries from the IMF: what a country
         owns abroad minus what it owes to the rest of the world.
 
-        The Net International Investment Position is the value of the external financial assets of a country's
-        residents (direct investment, portfolio investment, financial derivatives, other investment and reserve
-        assets) less the value of their external liabilities, at the end of each period.
+        The Net International Investment Position (NIIP) is what a country owns abroad minus what it owes to the rest of
+        the world: the value of the external financial assets of its residents (direct investment, portfolio investment,
+        financial derivatives, other investment and reserve assets) less the value of their external liabilities, at the
+        end of each quarter or year.
 
-        Where the current account is the flow, the international investment position is the stock it builds up: a country
+        Where the current account is the flow, the international investment position is the stock it builds up. A country
         that runs current account deficits for years finances them by borrowing from or selling assets to the rest of the
-        world, and ends up with a negative position, a net debtor. The position also moves without any transaction, with
-        exchange rates and the prices of the assets and liabilities held.
+        world, and ends up with a negative position, a net debtor; a positive value marks a net creditor. The position
+        also moves without any transaction, with exchange rates and the prices of the assets and liabilities held.
 
-        The position follows the IMF's Balance of Payments and International Investment Position Manual, sixth edition
-        (BPM6), and is published by the IMF in millions of US dollars, converted at the exchange rate at the end of the
-        period, for about 130 economies quarterly and 175 yearly, and the euro area. A negative value marks a net
-        debtor, a positive value a net creditor.
+        The IMF publishes the position following its Balance of Payments and International Investment Position Manual,
+        sixth edition (BPM6), in millions of US dollars converted at the exchange rate at the end of the period, for
+        about 130 economies quarterly and 175 yearly, and the euro area.
 
         For more information, see the following sources:
 
         - International Monetary Fund (2009). Balance of Payments and International Investment Position Manual, Sixth
           Edition (BPM6), chapter 7: https://www.imf.org/external/pubs/ft/bop/2007/pdf/bpm6.pdf
         - IMF International Investment Position dataset: https://data.imf.org
-
-        The position is taken at the end of the quarter (quarterly data) or the year (yearly data).
 
         The formula is as follows:
 
@@ -2541,23 +3030,15 @@ class OutputEconomics:
         Get the Net International Investment Position (NIIP) to GDP ratio of a variety of countries from the IMF: a
         country's net foreign assets against the size of its economy.
 
-        The ratio is the value of the external financial assets of a country's residents less the value of their
-        external liabilities, at the end of each period, relative to the country's nominal Gross Domestic Product
-        (GDP).
+        The Net International Investment Position (NIIP) to GDP ratio is a country's net foreign assets against the size
+        of its economy: the value of the external financial assets of its residents less the value of their external
+        liabilities, at the end of each period, relative to its nominal Gross Domestic Product (GDP).
 
-        The ratio shows how much a country owes to (negative) or is owed by (positive) the rest of the world compared to the
+        It shows how much a country owes to (negative) or is owed by (positive) the rest of the world compared to the
         size of its economy. A large negative position leaves a country dependent on foreign financing and exposed to a
         sudden stop of capital inflows, which is why the European Union's macroeconomic imbalance procedure (MIP) uses a
-        position below -35% of GDP as its indicative threshold. Large creditors, such as Japan, Germany and the Netherlands,
-        earn net investment income on their position.
-
-        The IMF publishes the position in US dollars only, converted at the exchange rate at the end of the period. It is
-        converted back to national currency at that same IMF end-of-period exchange rate (the euro area's for the euro
-        members) and divided by the IMF's nominal GDP in national currency, so the ratio does not move with the gap between
-        the end-of-period and the average exchange rate. This is the convention of Eurostat's MIP scoreboard (tipsii10),
-        whose figures differ from it only by the vintage of the GDP and the position each publisher holds. The
-        IMF's national accounts of some countries, such as the euro members, end a few quarters before their position,
-        which leaves the latest periods of those countries empty.
+        position below -35% of GDP as its indicative threshold. Large creditors, such as Japan, Germany and the
+        Netherlands, earn net investment income on their position.
 
         For more information, see the following sources:
 
@@ -2567,18 +3048,19 @@ class OutputEconomics:
           Compendium. Institutional Paper 039 (scoreboard threshold of -35% of GDP).
         - Eurostat MIP scoreboard: https://ec.europa.eu/eurostat/databrowser/view/tipsii10/default/table
 
-        The ratio is expressed as a decimal fraction (-0.35 for -35% of GDP).
+        The IMF publishes the position in US dollars only, converted at the exchange rate at the end of the period. It is
+        converted back to national currency at that same IMF end-of-period exchange rate (the euro area's for the euro
+        members) and divided by the IMF's nominal GDP in national currency, so the ratio does not move with the gap
+        between the end-of-period and the average exchange rate. This is the convention of Eurostat's MIP scoreboard
+        (tipsii10), whose figures differ from it only by the vintage of the GDP and the position each publisher holds.
 
-        The assets and liabilities are in US dollars, the Exchange Rate is the national currency per US dollar at the end
-        of the period and the Nominal GDP is in national currency.
-
-        The formula is as follows:
+        The formula is as follows, with the assets and liabilities in US dollars, the Exchange Rate the national currency
+        per US dollar at the end of the period and the Nominal GDP in national currency:
 
         - Net International Investment Position to GDP Ratio = (External Financial Assets - External Liabilities)
           * Exchange Rate / Nominal GDP
 
-        The position is the stock at the end of the quarter or year; the GDP is summed over the four quarters up to and
-        including that quarter (not seasonally adjusted) for quarterly data or over the calendar year for yearly data.
+        The ratio is a decimal fraction (-0.35 for -35% of GDP).
 
         Also known as: NIIP to GDP, net foreign assets to GDP, net external position.
 
@@ -2610,6 +3092,13 @@ class OutputEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Net International Investment Position to GDP Ratio
+
+        Notes:
+        - The position is the stock at the end of the quarter or year; the GDP is summed over the four quarters up to
+          and including that quarter (not seasonally adjusted) for quarterly data or over the calendar year for yearly
+          data.
+        - The IMF's national accounts of some countries, such as the euro members, end a few quarters before their
+          position, which leaves the latest periods of those countries empty.
 
         As an example:
 
@@ -2688,23 +3177,26 @@ class OutputEconomics:
 
         Reserve assets are the external assets that a central bank or other monetary authority controls and can use at
         once to finance a balance of payments need, to intervene in the currency market or to keep confidence in the
-        currency: foreign currency deposits and securities, monetary gold, special drawing rights (SDRs) and the
-        reserve position in the IMF (IMF Balance of Payments and International Investment Position Manual, sixth
-        edition; IMF (2013), International Reserves and Foreign Currency Liquidity: Guidelines for a Data Template).
+        currency: foreign currency deposits and securities, monetary gold, special drawing rights (SDRs) and the reserve
+        position in the IMF (IMF Balance of Payments and International Investment Position Manual, sixth edition; IMF
+        (2013), International Reserves and Foreign Currency Liquidity: Guidelines for a Data Template).
 
-        Reserves are a country's buffer against a sudden stop of capital inflows: they
-        let a central bank pay for imports and service foreign debt, and defend its
-        currency, when foreign financing dries up. Their adequacy is judged against what
-        they may have to cover, such as months of imports (see get_reserves_import_cover)
-        or short-term external debt (the Greenspan-Guidotti rule asks for reserves at least
-        equal to the external debt falling due within a year).
+        Reserves are a country's buffer against a sudden stop of capital inflows: they let a central bank pay for imports
+        and service foreign debt, and defend its currency, when foreign financing dries up. Their adequacy is judged
+        against what they may have to cover, such as months of imports (see get_reserves_import_cover) or short-term
+        external debt (the Greenspan-Guidotti rule asks for reserves at least equal to the external debt falling due
+        within a year).
 
-        The reserves are the end-of-year stock in millions of current US dollars, so a
-        change includes valuation effects (exchange rates, the gold price) as well as
-        purchases and sales. Data is annual. The euro area and the European Union are
-        included as aggregates.
+        For more information, see the following sources:
 
-        See definition: https://data.worldbank.org/indicator/FI.RES.TOTL.CD
+        - International Monetary Fund (2011). "Assessing Reserve Adequacy." IMF Policy Paper.
+        - International Monetary Fund (2013). International Reserves and Foreign Currency Liquidity: Guidelines for a
+          Data Template.
+
+        The World Bank publishes the total reserves including gold, from the IMF's International Financial Statistics, as
+        the end-of-year stock in millions of current US dollars, yearly, with the euro area and the European Union as
+        aggregates. A change therefore includes valuation effects (exchange rates, the gold price) as well as purchases
+        and sales.
 
         Also known as: international reserves, FX reserves, official reserve assets.
 
@@ -2804,29 +3296,31 @@ class OutputEconomics:
         Get the total reserves in months of imports of a variety of countries from the World Bank (FI.RES.TOTL.MO,
         from the IMF's International Financial Statistics): how many months of imports the reserves could pay for.
 
-        Reserve assets are the external assets that a central bank or other monetary authority controls and can use at
-        once to finance a balance of payments need, to intervene in the currency market or to keep confidence in the
-        currency: foreign currency deposits and securities, monetary gold, special drawing rights (SDRs) and the
-        reserve position in the IMF (IMF Balance of Payments and International Investment Position Manual, sixth
-        edition; IMF (2013), International Reserves and Foreign Currency Liquidity: Guidelines for a Data Template).
+        Reserve import cover is the number of months of imports a country's reserves could pay for. Reserve assets are
+        the external assets that a central bank or other monetary authority controls and can use at once to finance a
+        balance of payments need, to intervene in the currency market or to keep confidence in the currency: foreign
+        currency deposits and securities, monetary gold, special drawing rights (SDRs) and the reserve position in the
+        IMF (IMF Balance of Payments and International Investment Position Manual, sixth edition; IMF (2013),
+        International Reserves and Foreign Currency Liquidity: Guidelines for a Data Template).
 
-        Import cover is the classic measure of reserve adequacy for countries whose main
-        external risk runs through the current account rather than the capital account:
-        three months of imports is the traditional rule of thumb for the minimum, and the
-        IMF's reserve adequacy assessments use it next to measures of short-term external
-        debt and broad money for countries with open capital accounts.
+        Import cover measures reserve adequacy for countries whose main external risk runs through the current account
+        rather than the capital account. Three months of imports is the traditional rule of thumb for the minimum, and the
+        IMF's reserve adequacy assessments use it next to measures of short-term external debt and broad money for
+        countries with open capital accounts (IMF, 2011).
 
-        The cover is a number of months (3.5 means three and a half months of imports),
-        not a decimal ratio. Data is annual. The euro area, the European Union and the
-        world are included as aggregates.
+        For more information, see the following sources:
 
-        The ratio is the World Bank's own figure (the source's calculation).
+        - International Monetary Fund (2011). "Assessing Reserve Adequacy." IMF Policy Paper.
+        - International Monetary Fund (2013). International Reserves and Foreign Currency Liquidity: Guidelines for a
+          Data Template.
 
         The formula is as follows:
 
         - Reserves Import Cover = Total Reserves / (Imports of Goods and Services / 12)
 
-        See definition: https://data.worldbank.org/indicator/FI.RES.TOTL.MO
+        The World Bank publishes it yearly, from the IMF's International Financial Statistics, with the euro area, the
+        European Union and the world as aggregates. The cover is a number of months (3.5 means three and a half months of
+        imports), not a decimal ratio.
 
         Also known as: import cover, reserves in months of imports, reserve adequacy.
 
@@ -2859,6 +3353,9 @@ class OutputEconomics:
 
         Returns:
             pd.DataFrame: A DataFrame containing the Reserves Import Cover in months of imports.
+
+        Notes:
+        - The ratio is the World Bank's own figure (the source's calculation).
 
         As an example:
 

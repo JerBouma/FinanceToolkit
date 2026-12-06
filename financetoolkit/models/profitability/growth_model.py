@@ -371,7 +371,8 @@ def get_analyst_growth_forecast(
 
     With FY1 the first estimated period after the last reported one, FY0 the reported period a
     year before it, FYn the furthest estimated period and Y the years between FY1 and FYn. Short
-    Term Growth is the Short-Term Growth and Long Term Growth the Long-Term Growth.
+    Term Growth is the growth over the next year and Long Term Growth the compound growth per year
+    from FY1 to FYn.
 
     The formula is as follows:
 

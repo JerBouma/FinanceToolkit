@@ -570,29 +570,31 @@ class Models(
         """
         Factor analysis (predictive power) of the models.
 
-        Whether the tickers that score high on a model, such as the Piotroski F-Score or the
-        Altman Z-Score, go on to return more than those that score low. Per period, the
-        information coefficient (IC) is the Spearman rank correlation between the model score of
-        the tickers at the end of the period and their return over the following horizon: 1
-        means the score ranks the later returns perfectly, -1 in reverse and 0 that it says
-        nothing about them. The IC measures skill in Grinold and Kahn's fundamental law of
-        active management, IR ≈ IC × √breadth: a small but consistent IC across many tickers and
-        periods gives a high information ratio.
+        Factor analysis tests whether a model score says anything about future returns: whether the tickers
+        that score high on a model, such as the Piotroski F-Score or the Altman Z-Score, go on to return more
+        than those that score low. Its central measure is the information coefficient (IC), the Spearman rank
+        correlation in each period between the model scores of the tickers at the end of the period and their
+        returns over the following horizon. An IC of 1 means the score ranked the later returns perfectly, -1
+        that it ranked them in reverse and 0 that it said nothing about them.
 
-        The summary has a row per model and horizon with the mean IC, its standard deviation, the IC
-        information ratio (mean divided by standard deviation), the t-statistic of the mean with its
-        p-value, the skewness and excess kurtosis of the IC, the share of periods with a positive
-        IC, the number of periods, the top minus bottom spread (the mean forward return of the
-        highest quantile minus that of the lowest), the annualized alpha and the beta of the
-        factor-weighted long-short portfolio against the equally weighted tickers, the mean turnover
-        of the top and bottom quantiles and the mean rank autocorrelation of the score from one
-        period to the next. With detail, it returns one part of the analysis per period, quantile or
-        group for a single model.
+        The IC matters because it measures skill in Grinold and Kahn's fundamental law of active management,
+        IR ≈ IC × √breadth: a small but consistent IC across many tickers and periods gives a high information
+        ratio.
 
-        The formula is as follows, with f_{i,t} the factor of ticker i in period t, R_{i,t} its forward return
-        over the horizon h from period t, bar(f_t) and bar(R_t) the means over the N tickers (of the group of i
-        for the demeaned return), Spearman the rank correlation over the tickers, P the number of periods per year
-        and T the number of periods:
+        Each model and horizon is summarised by the mean IC, its standard deviation, the IC information ratio
+        (mean divided by standard deviation), the t-statistic of the mean with its p-value, the skewness and
+        excess kurtosis of the IC, the share of periods with a positive IC and the number of periods. Next to
+        these come the top minus bottom spread (the mean forward return of the highest quantile minus that of
+        the lowest), the annualized alpha and the beta of the factor-weighted long-short portfolio against the
+        equally weighted tickers, the mean turnover of the top and bottom quantiles and the mean rank
+        autocorrelation of the score from one period to the next.
+
+        In the formulas, f_{i,t} is the factor of ticker i in period t and R_{i,t} its forward return over the
+        horizon h from period t. bar(f_t) and bar(R_t) are the means over the N tickers (over the group of i for
+        the demeaned return), Spearman is the rank correlation over the tickers, P the number of periods per year
+        and T the number of periods.
+
+        The formula for the factor analysis is as follows:
 
         - IC_t = Spearman(f_{i,t}, R_{i,t})
         - Demeaned Return_{i,t} = R_{i,t} - bar(R_t)
@@ -609,13 +611,6 @@ class Models(
         of the equally weighted tickers for its alpha and beta, the per period lines turn a mean return and its
         standard error over h periods into one period, and the standard error of a quantile is the standard
         deviation of its return over the periods divided by the square root of their number.
-
-        The models are calculated per statement period and each period's score applies from
-        the end of the fiscal period, or with point_in_time from the day it was filed, never
-        earlier, so no day uses figures that were not known yet. The returns use the dividend
-        and split adjusted close and start at the close of the period the score belongs to.
-        Each ticker keeps its own history: a ticker without a score or a return in a period is
-        left out of that period only.
 
         Shares similar logic:
         - alphalens, factor_information_coefficient: https://github.com/stefan-jansen/alphalens-reloaded/blob/v0.4.4/src/alphalens/performance.py#L28
@@ -690,6 +685,14 @@ class Models(
             analysis of the model.
 
         Notes:
+            - The models are calculated per statement period and each period's score applies from
+              the end of the fiscal period, or with point_in_time from the day it was filed, never
+              earlier, so no day uses figures that were not known yet. The returns use the dividend
+              and split adjusted close and start at the close of the period the score belongs to.
+              Each ticker keeps its own history: a ticker without a score or a return in a period is
+              left out of that period only.
+            - The summary has a row per model and horizon. With detail, the result is one part of
+              the analysis per period, quantile or group for a single model.
             - The IC is reported as measured: for a distress score where a higher value means
               more risk (Ohlson O, Zmijewski, Beneish M), a negative IC means the riskier
               companies went on to return less. Read the sign as the direction of the

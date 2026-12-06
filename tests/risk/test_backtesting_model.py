@@ -421,3 +421,15 @@ def test_acerbi_szekely_test_with_a_cvar_of_zero_is_nan_rather_than_infinite():
     assert np.isnan(result["Acerbi-Szekely Statistic"])
     assert np.isnan(result["Standard Error"])
     assert np.isnan(result["P-Value"])
+
+
+def test_breach_counts_match_the_kupiec_inputs():
+    returns = pd.Series([-0.05, 0.01, -0.02, 0.03, -0.04, 0.0], dtype=float)
+    var_estimates = pd.Series([-0.03, -0.03, -0.03, -0.03, -0.03, None], dtype=float)
+
+    counts = backtesting_model.get_breach_counts(returns, var_estimates, 0.05)
+
+    # The last period has no VaR estimate, so five periods count, two of them breaches.
+    assert counts["Observations"] == 5  # noqa: PLR2004
+    assert counts["Breaches"] == 2  # noqa: PLR2004
+    assert counts["Expected Breaches"] == 0.25  # noqa: PLR2004

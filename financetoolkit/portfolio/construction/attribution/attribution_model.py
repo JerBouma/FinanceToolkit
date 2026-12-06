@@ -36,6 +36,20 @@ SECTOR_ETFS: dict[str, str] = {
     "Communication Services": "XLC",
 }
 
+# The other names funds give their sectors (those of GICS, which an index provider uses) for
+# the sectors of SECTOR_ETFS, which a stock's profile and other funds use, so a fund's sector
+# weightings read the same whichever set its provider has.
+SECTOR_NAMES: dict[str, str] = {
+    "Information Technology": "Technology",
+    "Financials": "Financial Services",
+    "Health Care": "Healthcare",
+    "Consumer Discretionary": "Consumer Cyclical",
+    "Consumer Staples": "Consumer Defensive",
+    "Materials": "Basic Materials",
+    "Communication": "Communication Services",
+    "Telecommunication Services": "Communication Services",
+}
+
 
 def get_brinson_fachler_attribution(
     portfolio_weights: pd.Series,
@@ -599,12 +613,12 @@ def get_period_contributions(
 ) -> pd.DataFrame:
     """
     The contributions of the assets to the portfolio's return over longer periods, from
-    their contributions per (shorter) period, c_i,t = w_i,t-1 r_i,t.
+    their contributions per (shorter) period, c_{i,t} = w_{i,t-1} * r_{i,t}.
 
     Within each longer period the contributions are carried by the growth of the portfolio
-    since the period began, C_i = Σ_t c_i,t Π_(s<t) (1 + R_s) with R_t = Σ_i c_i,t, so they
-    are the contributions in money divided by the portfolio's value at the start of the
-    period and add up to its compounded return, Π (1 + R_t) - 1.
+    since the period began, C_i = Σ_t c_{i,t} * Π_(s<t) (1 + R_s) with R_t = Σ_i c_{i,t},
+    so they are the contributions in money divided by the portfolio's value at the start of
+    the period and add up to its compounded return, Π (1 + R_t) - 1.
 
     See Bacon, C. R. (2008), "Practical Portfolio Performance Measurement and Attribution",
     2nd edition, Wiley, chapter 5.

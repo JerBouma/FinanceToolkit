@@ -8,6 +8,7 @@ correct underlying method.
 
 from __future__ import annotations
 
+import ast
 import contextlib
 import difflib
 import functools
@@ -24,6 +25,7 @@ import types
 import typing
 from collections import Counter
 from datetime import datetime, timedelta
+from pathlib import Path
 from typing import Annotated, Any, NamedTuple
 
 import pandas as pd
@@ -693,6 +695,11 @@ ROUTED_NOTE = "__routed_note__"
 # a response; passed under a name no tool parameter has.
 ANSWER_SIZE = "__answer_size__"
 
+# The names of the arguments the caller sent, as the schema fills in the defaults of the
+# others; a call answered by another tool passes these on, also where one equals this tool's
+# default. Passed under a name no tool parameter has.
+CALLER_ARGUMENTS = "__caller_arguments__"
+
 
 def _indicator_count(arguments: dict[str, Any]) -> int:
     """The indicators a call asks for, which the usage statistics count as a call each; a
@@ -707,6 +714,102 @@ def _indicator_count(arguments: dict[str, Any]) -> int:
     count = len(set(_split_values(arguments.get("indicator") or "")))
 
     return count if 1 <= count <= MAX_INDICATORS else 1
+
+
+# The modules whose every indicator the Finance Toolkit calculates itself, so the Finance Toolkit is
+# the source of its answer. In the other modules (economics, fixed income, ETFs, discovery and the
+# Toolkit's own data) an indicator counts as calculated when its docstring gives the formula; the
+# rest serve the data as its publisher released it, and name that publisher as the source.
+CALCULATED_MODULES = frozenset(
+    {
+        "ratios",
+        "models",
+        "technicals",
+        "performance",
+        "risk",
+        "econometrics",
+        "options",
+        "portfolio",
+        "portfolio_performance",
+    }
+)
+# Calculated without a formula in the docstring: the ETF analyses of the holdings and returns.
+CALCULATED_METHODS = frozenset(
+    {
+        "get_tracking",
+        "get_overlap",
+        "get_look_through_valuation",
+        "get_liquidity",
+        "get_contribution",
+        "get_return_excluding",
+    }
+)
+# Published as they are, although the docstring gives the formula the publisher uses.
+PUBLISHED_METHODS = frozenset(
+    {
+        "get_breakeven_inflation_expectations",
+        "get_capacity_utilization",
+        "get_economic_policy_uncertainty",
+        "get_eiopa_risk_free_rate",
+        "get_eiopa_symmetric_adjustment",
+        "get_federal_reserve_svensson_parameters",
+        "get_geopolitical_risk_index",
+        "get_national_activity_index",
+        "get_natural_rate_of_interest",
+        "get_ofr_financial_stress_index",
+        "get_treasury_floating_rate_notes",
+        "get_unemployment_rate",
+    }
+)
+TOOLKIT_SOURCE = "Finance Toolkit"
+FORMULA_PATTERN = re.compile(r"formula|^\s*- [^\n=]+ = ", re.IGNORECASE | re.MULTILINE)
+
+
+@functools.cache
+def _documented_formulas() -> frozenset[str]:
+    """
+    The names of the controller methods whose docstring gives a formula.
+
+    Returns:
+        frozenset[str]: The method names.
+    """
+    package = importlib.import_module("financetoolkit").__path__[0]
+    names = set()
+    for path in sorted(Path(package).rglob("*_controller.py")):
+        for node in ast.walk(ast.parse(path.read_text())):
+            if isinstance(node, ast.FunctionDef) and FORMULA_PATTERN.search(
+                ast.get_docstring(node) or ""
+            ):
+                names.add(node.name)
+    return frozenset(names)
+
+
+def _answer_sources(
+    module_name: str, method_name: str, call_sources: set[str]
+) -> list[str]:
+    """
+    The sources an answer names: the Finance Toolkit for figures it calculated, else the
+    publishers of the data. An answer without retrieved data names none.
+
+    Args:
+        module_name (str): The module the indicator belongs to.
+        method_name (str): The indicator.
+        call_sources (set[str]): The sources the call retrieved data from.
+
+    Returns:
+        list[str]: The names for "_sources".
+    """
+    calculated = (
+        module_name in CALCULATED_MODULES
+        or method_name in CALCULATED_METHODS
+        or (
+            method_name in _documented_formulas()
+            and method_name not in PUBLISHED_METHODS
+        )
+    )
+    if not call_sources:
+        return []
+    return [TOOLKIT_SOURCE] if calculated else readable_sources(call_sources)
 
 
 def _combine_answers(answers: dict[str, str]) -> str:
@@ -860,7 +963,9 @@ def _docstring_arguments(
     return cleaned
 
 
-def keep_unknown_arguments(mcp: Any, tool_name: str) -> None:
+def keep_unknown_arguments(
+    mcp: Any, tool_name: str, caller_arguments: bool = False
+) -> None:
     """Pass the arguments that are no parameter of a tool on to the tool.
 
     The MCP SDK validates the arguments with a model of the tool's parameters that drops
@@ -872,6 +977,9 @@ def keep_unknown_arguments(mcp: Any, tool_name: str) -> None:
     Args:
         mcp (Any): The FastMCP server.
         tool_name (str): The tool whose argument model to extend.
+        caller_arguments (bool, optional): Whether to also pass the names of the arguments
+            the caller sent, under CALLER_ARGUMENTS, as the model fills in the defaults of
+            the others. Defaults to False.
     """
     tool_manager = getattr(mcp, "_tool_manager", None)
     tool = tool_manager.get_tool(tool_name) if tool_manager is not None else None
@@ -888,7 +996,14 @@ def keep_unknown_arguments(mcp: Any, tool_name: str) -> None:
         )
 
         def model_dump_one_level(self) -> dict[str, Any]:
-            return {**super().model_dump_one_level(), **(self.model_extra or {})}
+            dumped = {**super().model_dump_one_level(), **(self.model_extra or {})}
+            if caller_arguments:
+                dumped[CALLER_ARGUMENTS] = frozenset(
+                    info.alias or name
+                    for name, info in type(self).model_fields.items()
+                    if name in self.model_fields_set
+                ) | frozenset(self.model_extra or {})
+            return dumped
 
     metadata.arg_model = ArgumentsWithUnknown
 
@@ -1325,7 +1440,8 @@ def _unmatched_columns(
     """The requested show_columns a result does not have, and the names it does have.
 
     The names are the column labels on every level and, unless the rows are dates, the row
-    labels of the last index level (the line items of a financial statement).
+    labels on every level (the line items of a financial statement, and the lags of a growth
+    with several), as show_columns matches them.
 
     Args:
         result (object): The value returned by the indicator, before filtering.
@@ -1356,10 +1472,7 @@ def _unmatched_columns(
         ):
             axes.append(table.index)
         for axis in axes:
-            levels = (
-                range(axis.nlevels) if axis is not table.index else [axis.nlevels - 1]
-            )
-            for level in levels:
+            for level in range(axis.nlevels):
                 for label in axis.get_level_values(level).unique():
                     if str(label) not in available:
                         available.append(str(label))
@@ -3042,6 +3155,9 @@ class ToolRegistry:
             # tool, such as benchmark_ticker on a country tool) are taken off before any is
             # read, so none of them is applied, and named in the answer.
             routed_note = kwargs.pop(ROUTED_NOTE, None)
+            # None for a call that did not come through the schema (one handed on by
+            # another tool, which passes only what its caller sent).
+            caller_arguments = kwargs.pop(CALLER_ARGUMENTS, None)
             # A client can send the name too (unknown arguments are kept), so it only ever
             # makes the answer smaller.
             answer_size = kwargs.pop(ANSWER_SIZE, None)
@@ -3075,6 +3191,7 @@ class ToolRegistry:
                             **{
                                 **kwargs,
                                 "indicator": name,
+                                CALLER_ARGUMENTS: caller_arguments,
                                 ANSWER_SIZE: (
                                     answer_size // len(indicators)
                                     if answer_size
@@ -3093,12 +3210,18 @@ class ToolRegistry:
                 kwargs["indicator"] = indicators[0]
             tool_parameters = list(wrapper.__signature__.parameters)
             # What the caller set, for a call answered by another tool: the schema defaults of
-            # this tool's parameters are no arguments to pass on.
+            # this tool's parameters are no arguments to pass on, but a value the caller sent
+            # is, also one equal to this tool's default (growth_years=3 under models for an
+            # indicator of quality_models, whose default is 5).
             arguments = {
                 pname: value
                 for pname, value in kwargs.items()
                 if pname not in tool_parameters
-                or value != wrapper.__signature__.parameters[pname].default
+                or (
+                    pname in caller_arguments
+                    if caller_arguments is not None
+                    else value != wrapper.__signature__.parameters[pname].default
+                )
             }
             unknown_arguments = [
                 pname for pname in kwargs if pname not in tool_parameters
@@ -4076,10 +4199,28 @@ class ToolRegistry:
                         if listed.get(ticker, {}).get("Instrument Type")
                     ]
                     if funds:
+                        # Not every indicator of these tools reads the statements (the
+                        # dividend events read the dividends), but each is answered only for
+                        # the tickers with them; a fund's dividends have an indicator of their
+                        # own.
+                        calendar_tool = next(
+                            (
+                                entry["tool"]
+                                for entry in self._indicator_index
+                                if entry["indicator"] == "get_dividend_calendar"
+                            ),
+                            None,
+                        )
                         notes.append(
                             f"{', '.join(funds)} {'is' if len(funds) == 1 else 'are'} left "
                             "out: listed, but without financial statements (as funds are), "
-                            f"which `{method_name}` is calculated from."
+                            f"and `{method_name}` is answered only for tickers with them."
+                            + (
+                                f" {'Its' if len(funds) == 1 else 'Their'} dividends are "
+                                f"in `get_dividend_calendar` of `{calendar_tool}`."
+                                if "dividend" in method_name and calendar_tool
+                                else ""
+                            )
                         )
                         others = [
                             ticker
@@ -4156,7 +4297,7 @@ class ToolRegistry:
                         )
                     else:
                         result, rebase_notes = rebase_result(
-                            result, base_window, raw_rebase_to
+                            result, base_window, raw_rebase_to, show_columns
                         )
                         notes.extend(rebase_notes)
                 # After the check for missing tickers, which would otherwise count a ticker
@@ -4598,7 +4739,7 @@ class ToolRegistry:
                 formatted = format_result(
                     result,
                     notes=notes or None,
-                    sources=readable_sources(call_sources),
+                    sources=_answer_sources(dispatch_module, method_name, call_sources),
                     reason=reason
                     or _short_window_reason(dispatch_category, start_date, end_date),
                     max_characters=None if full_text else answer_size,
@@ -5060,7 +5201,7 @@ class ToolRegistry:
                 indicator_parameters,
                 self._key_scopes.get(spec.tool_name, ""),
             )
-            keep_unknown_arguments(self._mcp, spec.tool_name)
+            keep_unknown_arguments(self._mcp, spec.tool_name, caller_arguments=True)
             if compact:
                 _strip_schema_descriptions(self._mcp, spec.tool_name)
             # search_metrics explains the tool's parameters its schema leaves undescribed and

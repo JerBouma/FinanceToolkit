@@ -250,7 +250,7 @@ def get_mass_index(
     Also known as: Mass Index, MI.
 
     Reference: Dorsey, D. (1992). "The Mass Index." Technical Analysis of Stocks &
-    Commodities, 10(6). The calculation follows StockCharts ChartSchool, "Mass Index".
+    Commodities, 10(6).
 
     Referenced against:
     - TA-Lib, MASSI: https://ta-lib.org/functions/massi.html
@@ -477,8 +477,7 @@ def get_chandelier_exit(
 
     Reference: Le Beau, C., & Lucas, D.W. (1992). "Technical Traders Guide to Computer
     Analysis of the Futures Market." Business One Irwin; popularized in Elder, A. (2002).
-    "Come Into My Trading Room." John Wiley & Sons. The calculation follows StockCharts
-    ChartSchool, "Chandelier Exit".
+    "Come Into My Trading Room." John Wiley & Sons.
 
     Shares similar logic:
     - TA-Lib, CE: https://ta-lib.org/functions/ce.html
@@ -2118,7 +2117,7 @@ def get_moving_average_envelope(
 
     Also known as: moving average envelope, envelopes, percentage bands, trading bands.
 
-    Reference: StockCharts ChartSchool, "Moving Average Envelopes"; Murphy, J.J. (1999).
+    Reference: Murphy, J.J. (1999).
     "Technical Analysis of the Financial Markets." New York Institute of Finance.
 
     Args:

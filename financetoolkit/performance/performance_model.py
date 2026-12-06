@@ -6694,10 +6694,9 @@ def get_beta_fragility_heuristic(
     - w_low = (Benchmark_high - Benchmark_middle) / (Benchmark_high - Benchmark_low)
     - w_high = (Benchmark_middle - Benchmark_low) / (Benchmark_high - Benchmark_low)
 
-    Where low, middle (position n // 2) and high are the observations with the lowest,
-    median and highest benchmark return (both weights 0.5 when the benchmark does not move).
-    A negative H means the asset's returns are concave in the market's (it loses more in
-    large falls than a linear Beta suggests), a sign of fragility.
+    Where low, middle (position n // 2) and high are the observations with the lowest, median and highest benchmark return
+    (both weights 0.5 when the benchmark does not move). A negative H means the asset's returns are concave in the
+    market's returns (it loses more in large falls than a linear Beta suggests), a sign of fragility.
 
     For more information, see the following sources:
 
@@ -7235,7 +7234,7 @@ def get_serenity_index(
     - Serenity Index = Excess Return / (Ulcer Index * Pitfall Indicator)
 
     The Ulcer Index measures the depth and duration of the drawdowns, the Conditional Drawdown
-    at Risk (CDaR) the average of the worst drawdowns and the Volatility the standard deviation of
+    at Risk (CDaR) the average of the worst drawdowns and the volatility the standard deviation of
     the returns over the same horizon as the Excess Return, so the Pitfall Indicator is the
     number of standard deviations the worst drawdowns reach. It equals the Ulcer Performance
     Index divided by the Pitfall Indicator.

@@ -201,10 +201,9 @@ def get_price_volume_trend(prices_close: pd.Series, volumes: pd.Series) -> pd.Se
 
     Also known as: PVT, Price and Volume Trend, Volume Price Trend.
 
-    Reference: StockCharts ChartSchool, "Price Volume Trend (PVT)". The PVT has no single
-    published origin; it refines Granville's On-Balance Volume (Granville, J.E. (1963).
-    "Granville's New Key to Stock Market Profits." Prentice-Hall) by weighting volume with
-    the percentage change in price.
+    Reference: the PVT has no single published origin; it refines Granville's On-Balance
+    Volume (Granville, J.E. (1963). "Granville's New Key to Stock Market Profits."
+    Prentice-Hall) by weighting volume with the percentage change in price.
 
     Referenced against:
     - TA-Lib, PVT: https://ta-lib.org/functions/pvt.html
@@ -1641,8 +1640,7 @@ def get_volume_profile(
     Also known as: VP, Volume by Price, Volume at Price, Market Profile (in its volume form).
 
     Reference: Steidlmayer, J.P. and Koy, K. (1986). "Markets and Market Logic." Porcupine
-    Press, for the Market Profile; StockCharts ChartSchool, "Volume by Price," for the
-    volume form.
+    Press, for the Market Profile.
 
     Referenced against:
     - pandas-ta-classic, vp: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/volume/vp.py#L13

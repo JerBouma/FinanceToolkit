@@ -83,14 +83,24 @@ class LoansFixedIncome:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Calculates the monthly payment of a new 30-year fixed-rate mortgage at every weekly US
+        Calculate the monthly payment of a new 30-year fixed-rate mortgage at every weekly US
         mortgage rate: what the same loan costs a buyer at each date, with the total interest
         over its life, the interest in its first payment and how the payment compares with the
-        one at the start date. By default the loan is 400,000 US dollars, so the payment of the
-        same house at the same price can be followed through the rate cycle (1,611.86 a month
-        at the 2.65% of January 2021, 2,709.74 at 7.18%, 68.1% more).
+        one at the start date.
 
-        The loan is an annuity, repaid in equal payments. The formula is as follows:
+        The loan payment is the monthly payment of a fixed-rate mortgage, an annuity: it is repaid in equal payments
+        that cover the interest on the balance and repay part of the loan. The payment depends on the mortgage rate, so
+        the same house at the same price costs a buyer more each month when rates rise. Following the payment of a new
+        30-year mortgage through the weekly US mortgage rates shows this through the rate cycle, with the total interest
+        over the life of the loan, the interest in the first payment and how the payment compares with the one at the
+        start date. A 400,000 US dollar loan costs 1,611.86 a month at the 2.65% of January 2021 and 2,709.74 at 7.18%,
+        68.1% more.
+
+        The mortgage rates are the weekly averages of the 30-year fixed rate in Freddie Mac's Primary
+        Mortgage Market Survey. US mortgage rates are quoted as a nominal annual rate compounded monthly,
+        so the rate per payment is the annual rate divided by twelve (7.18% is 0.5983% a month).
+
+        The formula for the loan payment is as follows:
 
         - Payment = L * r / (1 - (1 + r)^(-n)) if r != 0
         - Payment = L / n if r = 0
@@ -98,19 +108,9 @@ class LoansFixedIncome:
         - First Payment Interest = L * r
         - Change = Payment / Payment_0 - 1
 
-        Where:
-
-        - Payment_0 = Payment on the first date
-        - L = Principal, the amount borrowed
-        - r = Rate / payments per year, the rate per payment
-        - n = years * payments per year, the number of payments
-
-        US mortgage rates are quoted as a nominal annual rate compounded monthly, so the rate per
-        payment is the annual rate divided by twelve (7.18% is 0.5983% a month). The rate is the
-        weekly average 30-year fixed rate of Freddie Mac's Primary Mortgage Market Survey (the
-        rate of `Economics.get_mortgage_rate_30_year`), from FRED when a FRED API key is set and
-        from Freddie Mac otherwise. For a rate of your own, use
-        `loan_model.get_loan_payment`, which takes a number or a series of rates.
+        Where L is the principal, the amount borrowed, r the rate per payment (the rate divided by the payments per
+        year), n the number of payments (the years times the payments per year) and Payment_0 the Payment on the
+        first date, the base of the Change.
 
         Also known as: mortgage payment, monthly payment, annuity payment, mortgage calculator,
         loan calculator, cost of a mortgage.
@@ -144,6 +144,12 @@ class LoansFixedIncome:
             principal, and the Change of the Payment since the first date (a decimal), as the
             Change of `get_affordable_loan`. The change between two other dates follows from
             narrowing start_date to the first of them.
+
+        Notes:
+        - The rate is that of Economics.get_mortgage_rate_30_year, from FRED when a FRED API key is set and from
+          Freddie Mac otherwise.
+        - For a rate of your own, use loan_model.get_loan_payment, which takes a number or a series of rates.
+        - Related measures: get_affordable_loan, get_amortization_schedule.
 
         As an example:
 
@@ -197,31 +203,28 @@ class LoansFixedIncome:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Calculates the loan a fixed monthly payment carries at every weekly US mortgage rate:
+        Calculate the loan a fixed monthly payment carries at every weekly US mortgage rate:
         the 30-year fixed-rate mortgage the payment repays, and how that loan compares with the
-        one it carried at the start date. By default the payment is the one a 400,000 US dollar
-        loan had at the first rate of the range, so the answer is how much house the same
-        monthly budget buys as rates move (the 1,611.86 a month of a 400,000 loan at 2.65%
-        carries 237,935 at 7.18%).
+        one it carried at the start date.
 
-        The loan is an annuity, repaid in equal payments. The formula is as follows:
+        The affordable loan is the amount a fixed monthly payment can repay. A fixed-rate mortgage is an
+        annuity, repaid in equal payments, so the same monthly budget repays a smaller loan when rates
+        rise: it measures how much house a buyer can afford as rates move. The 1,611.86 a month of a
+        400,000 US dollar loan at 2.65% carries 237,935 at 7.18%.
+
+        The mortgage rates are the weekly averages of the 30-year fixed rate in Freddie Mac's Primary
+        Mortgage Market Survey. US mortgage rates are quoted as a nominal annual rate compounded monthly,
+        so the rate per payment is the annual rate divided by twelve.
+
+        The formula for the affordable loan is as follows:
 
         - Affordable Loan = P * (1 - (1 + r)^(-n)) / r if r != 0
         - Affordable Loan = P * n if r = 0
         - Change = Affordable Loan / Affordable Loan_0 - 1
 
-        Where:
-
-        - Affordable Loan_0 = Affordable Loan on the first date
-        - P = Payment per period
-        - r = Rate / payments per year, the rate per payment
-        - n = years * payments per year, the number of payments
-
-        US mortgage rates are quoted as a nominal annual rate compounded monthly, so the rate per
-        payment is the annual rate divided by twelve. The rate is the weekly average 30-year fixed
-        rate of Freddie Mac's Primary Mortgage Market Survey, from FRED when a FRED API key is set
-        and from Freddie Mac otherwise. For a rate of your own, use
-        `loan_model.get_affordable_loan`.
+        Where P is the payment per period, r the rate per payment (the rate divided by the payments per year), n the
+        number of payments (the years times the payments per year) and Affordable Loan_0 the Affordable Loan on the
+        first date, the base of the Change.
 
         Also known as: affordability, how much can I borrow, mortgage affordability, borrowing
         capacity, loan amount from payment.
@@ -255,6 +258,12 @@ class LoansFixedIncome:
         Returns:
             pd.DataFrame: Per survey date the Rate (a decimal), the Payment, the Affordable Loan
             and its Change since the first date (a decimal).
+
+        Notes:
+        - By default the payment is the one a 400,000 US dollar loan had at the first rate of the range.
+        - The rate comes from FRED when a FRED API key is set and from Freddie Mac otherwise.
+        - For a rate of your own, use loan_model.get_affordable_loan.
+        - Related measures: get_loan_payment.
 
         As an example:
 
@@ -316,25 +325,52 @@ class LoansFixedIncome:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Calculates the amortization schedule of a new 30-year fixed-rate mortgage at the US
+        Calculate the amortization schedule of a new 30-year fixed-rate mortgage at the US
         mortgage rate of a date: per monthly payment the part that is interest, the part that
-        repays the loan and the balance left. Early payments are mostly interest, the more so the
-        higher the rate: the first payment of a 400,000 US dollar loan at 7.18% is 2,393.33 of
-        interest and 316.41 of repayment.
+        repays the loan and the balance left.
 
-        The formula is as follows:
+        An amortization schedule splits each payment of a loan into the part that is interest and the part that repays
+        the loan, with the balance left after it. It answers how a mortgage is paid off over time: how much of each
+        payment goes to the lender as interest, how fast the debt falls and what is still owed at any point, for example
+        when selling or refinancing.
 
+        The mortgage rate is the weekly average 30-year fixed rate of Freddie Mac's Primary Mortgage Market Survey on
+        the date (the last survey on or before it). Freddie Mac calculates it from the rates of the thousands of loan
+        applications that lenders submit to it each week, for conventional, conforming, fully amortizing home purchase
+        loans on a single-family home, for a borrower with good credit and a 20% down payment. US mortgage rates are
+        quoted as a nominal annual rate compounded monthly.
+
+        The formula for the amortization schedule is as follows:
+
+        - Payment = L * r / (1 - (1 + r)^(-n))
         - Interest(k) = Balance(k - 1) * r
         - Principal(k) = Payment - Interest(k)
         - Balance(k) = Balance(k - 1) - Principal(k)
         - Balance(0) = L
 
-        Where L is the principal, r = Rate / payments per year the rate per payment and Payment
-        the annuity payment of `get_loan_payment`. US mortgage rates are quoted as a nominal
-        annual rate compounded monthly. The rate is the weekly average 30-year fixed rate of
-        Freddie Mac's Primary Mortgage Market Survey on the date (the last survey on or before
-        it), from FRED when a FRED API key is set and from Freddie Mac otherwise. For a rate
-        of your own, use `loan_model.get_amortization_schedule`.
+        Where L is the principal, r = Rate / payments per year the rate per payment, n the number of payments and
+        Payment the annuity payment of the loan, the same every period. Early payments are mostly interest, the more so
+        the higher the rate: the first payment of a 400,000 US dollar loan at 7.18% is 2,393.33 of interest and 316.41
+        of repayment. As the balance falls, the interest part shrinks and the repayment part grows, so half the loan is
+        repaid well after half the term.
+
+        The schedule shows how sensitive the cost of a home is to the rate: at a higher rate the same payment repays
+        less of the loan in the early years, and the total interest over the term can exceed the principal. Compare
+        schedules at the rates of different dates to see how the rate environment changes the cost of the same house,
+        and the loan payment and affordable loan of the same module for the payment and the loan size a payment can
+        carry.
+
+        The survey rate is an average for borrowers with good credit and a 20% down payment; a borrower with a lower
+        score, a smaller down payment or a larger (jumbo) loan pays more, and points paid up front to lower the rate are
+        not part of it. The payment here is principal and interest only: property taxes, home insurance and mortgage
+        insurance that most borrowers pay with it are left out. The schedule assumes the loan runs its full term with no
+        extra payments, while many mortgages are repaid early through a sale or a refinancing, which this schedule does
+        not model.
+
+        For more information, see the following sources:
+
+        - Fabozzi, F.J. (2016). "Bond Markets, Analysis, and Strategies." Pearson, 9th edition.
+        - Freddie Mac, About the Primary Mortgage Market Survey: https://www.freddiemac.com/pmms/about-pmms
 
         Also known as: amortization table, mortgage schedule, repayment schedule, interest and
         principal per payment, remaining balance.
@@ -367,6 +403,11 @@ class LoansFixedIncome:
         Returns:
             pd.DataFrame: Per payment number (1 to years * payments per year) the Rate (a
             decimal), the Payment, the Interest, the Principal repaid and the Balance after it.
+
+        Notes:
+        - The payment is that of get_loan_payment.
+        - The rate comes from FRED when a FRED API key is set and from Freddie Mac otherwise.
+        - For a rate of your own, use loan_model.get_amortization_schedule.
 
         As an example:
 

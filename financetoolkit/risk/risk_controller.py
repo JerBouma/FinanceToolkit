@@ -337,6 +337,14 @@ class Risk(
         Collect all risk metrics of every asset in one table: its volatility, tail risk, drawdowns and
         distribution side by side.
 
+        A risk overview puts the volatility, tail risk, drawdowns and distribution of every asset in one table, as risk
+        has more than one face. Volatility measures how much the returns of an asset swing around their mean, the value
+        at risk and the conditional value at risk how much it can lose on a bad day, the drawdowns how far it has fallen
+        from an earlier peak and how long it took to recover, and the skewness and kurtosis how far the shape of its
+        returns departs from the normal distribution. Putting these measures next to each other per period shows which
+        kind of risk dominates an asset and how its risk profile changes over time, a starting point for comparing
+        assets and for deciding which risk needs a closer look.
+
         Data source:
         - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
           https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
@@ -367,8 +375,6 @@ class Risk(
 
         Notes:
         - The method calculates various risk metrics for each asset in the Toolkit instance.
-        - With growth, the method calculates the growth of the ratio values
-          using the specified `lag`.
 
         As an example:
 
@@ -590,28 +596,23 @@ class Risk(
         Calculate the factor analysis (predictive power) of the risk metrics: whether the tickers that
         score high on a metric go on to return more than those that score low.
 
-        Per period, the
-        information coefficient (IC) is the Spearman rank correlation between the metric of the
-        tickers in the period and their return over the following horizon: 1 means the metric
-        ranks the later returns perfectly, -1 in reverse and 0 that it says nothing about them.
-        The IC measures skill in Grinold and Kahn's fundamental law of active management,
-        IR ≈ IC × √breadth: a small but consistent IC across many tickers and periods gives a
-        high information ratio.
+        Factor analysis tests whether a risk metric predicts returns. Its central measure is the information
+        coefficient (IC) of each period: the Spearman rank correlation between the metric of the tickers in the
+        period and their return over the following horizon. An IC of 1 means the metric ranks the later returns
+        perfectly, -1 in reverse and 0 that it says nothing about them. The IC measures skill in Grinold and
+        Kahn's fundamental law of active management, IR ≈ IC × √breadth: a small but consistent IC across many
+        tickers and periods gives a high information ratio.
 
-        The summary has a row per metric and horizon with the mean IC, its standard deviation, the
-        IC information ratio (mean divided by standard deviation), the t-statistic of the mean with
-        its p-value, the skewness and excess kurtosis of the IC, the share of periods with a
-        positive IC, the number of periods, the top minus bottom spread (the mean forward return of
-        the highest quantile minus that of the lowest), the annualized alpha and the beta of the
-        factor-weighted long-short portfolio against the equally weighted tickers, the mean turnover
-        of the top and bottom quantiles and the mean rank autocorrelation of the metric from one
-        period to the next. With detail, it returns one part of the analysis per period, quantile or
-        group for a single metric.
+        The summary of a metric and horizon holds the mean IC, its standard deviation, the IC information ratio
+        (mean divided by standard deviation), the t-statistic of the mean with its p-value, the skewness and
+        excess kurtosis of the IC, the share of periods with a positive IC and the number of periods. It adds the
+        top minus bottom spread (the mean forward return of the highest quantile minus that of the lowest), the
+        annualized alpha and the beta of the factor-weighted long-short portfolio against the equally weighted
+        tickers, the mean turnover of the top and bottom quantiles and the mean rank autocorrelation of the
+        metric from one period to the next. A detailed view shows one part of the analysis per period, quantile
+        or group for a single metric.
 
-        The formula is as follows, with f_{i,t} the factor of ticker i in period t, R_{i,t} its forward return
-        over the horizon h from period t, bar(f_t) and bar(R_t) the means over the N tickers (of the group of i
-        for the demeaned return), Spearman the rank correlation over the tickers, P the number of periods per year
-        and T the number of periods:
+        The formula for the factor analysis is as follows:
 
         - IC_t = Spearman(f_{i,t}, R_{i,t})
         - Demeaned Return_{i,t} = R_{i,t} - bar(R_t)
@@ -624,16 +625,14 @@ class Risk(
         - Per Period Standard Error = Standard Error / sqrt(h)
         - Quantile Standard Error = std(Quantile Return_t) / sqrt(T)
 
-        Where w_{i,t} is the weight of the factor portfolio, R_{F,t} its return, regressed on the return R_{U,t}
-        of the equally weighted tickers for its alpha and beta, the per period lines turn a mean return and its
-        standard error over h periods into one period, and the standard error of a quantile is the standard
-        deviation of its return over the periods divided by the square root of their number.
-
-        Each metric is measured within each period (e.g. the volatility of a month's daily
-        returns) and compared with the returns from the close of the period's last trading day
-        onwards, using the dividend and split adjusted close, so a metric never overlaps the
-        returns it is compared with. Each ticker keeps its own history: a ticker without a
-        value or a return in a period is left out of that period only.
+        Where f_{i,t} is the factor of ticker i in period t, R_{i,t} its forward return over the horizon h from
+        period t, bar(f_t) and bar(R_t) the means over the N tickers (of the group of i for the demeaned
+        return), Spearman the rank correlation over the tickers, P the number of periods per year and T the
+        number of periods. w_{i,t} is the weight of the factor portfolio and R_{F,t} its return, regressed on
+        the return R_{U,t} of the equally weighted tickers for its alpha and beta. The per period lines turn a
+        mean return and its standard error over h periods into one period, and the standard error of a
+        quantile is the standard deviation of its return over the periods divided by the square root of their
+        number.
 
         Shares similar logic:
         - alphalens, factor_information_coefficient: https://github.com/stefan-jansen/alphalens-reloaded/blob/v0.4.4/src/alphalens/performance.py#L28
@@ -703,6 +702,11 @@ class Risk(
             analysis of the metric.
 
         Notes:
+            - Each metric is measured within each period (e.g. the volatility of a month's daily
+              returns) and compared with the returns from the close of the period's last trading day
+              onwards, using the dividend and split adjusted close, so a metric never overlaps the
+              returns it is compared with. Each ticker keeps its own history: a ticker without a
+              value or a return in a period is left out of that period only.
             - The IC is reported as measured: the low-volatility anomaly, where the least
               volatile stocks go on to return more, shows as a negative IC for the volatility.
               Read the sign as the direction of the relationship.

@@ -1,4 +1,7 @@
 ,AAPL,MSFT,Benchmark
+Observations,657.0,657.0,657.0
+Breaches,38.0,43.0,40.0
+Expected Breaches,32.85,32.85,32.85
 Kupiec Statistic,0.8108,3.0213,1.5364
 Kupiec P-Value,0.3679,0.0822,0.2151
 Christoffersen Statistic,0.9066,0.0131,0.0948

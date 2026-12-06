@@ -865,10 +865,9 @@ def get_net_external_financing(
 
     The formula is as follows:
 
-    - Net External Financing = (Net Equity Financing + Net Debt Financing)
+    - Net External Financing = (Net Equity Financing + Net Debt Issued)
       / Average Total Assets
     - Net Equity Financing = Net Stock Issued + Dividends Paid
-    - Net Debt Financing = Net Debt Issued
 
     The flows carry the signs of the cash flow statement: stock repurchases and
     dividends are negative outflows, so the net equity financing is the stock issued

@@ -75,6 +75,11 @@ class OverlapTechnicals:
         Collect the overlap indicators of every ticker in one table: the moving averages, bands and levels drawn on
         the same scale as the prices.
 
+        Overlap indicators are drawn on the price chart itself, in the same units as the price: moving averages that
+        smooth it into a trend, bands and channels around it, trailing stops below or above it and levels where it
+        may stall, such as pivot points and Fibonacci retracements. They show where the price stands relative to its
+        trend and to the levels traders watch, and many other indicators are built on them.
+
         Data source:
         - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
           https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
@@ -113,8 +118,6 @@ class OverlapTechnicals:
 
         Notes:
         - The method calculates several overlap-based indicators for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -508,7 +511,7 @@ class OverlapTechnicals:
         their trend.
 
         A moving average smooths the price by averaging it over the last n periods, so that the trend shows through
-        the noise of single periods. It is the oldest and most widely used trend indicator: the direction of the
+        the noise of single periods. The direction of the
         average shows the direction of the trend, the price above (below) it an uptrend (downtrend), and other
         indicators, from the MACD to the Bollinger Bands, are built on it. Every moving average trades smoothness
         against lag: the more periods it averages, the smoother it is and the later it turns after the price. The
@@ -593,11 +596,11 @@ class OverlapTechnicals:
         periods, with alpha = 2 / (n + 1). The ZLEMA turns with the price, almost without lag, but the extrapolation
         makes it noisier than the EMA.
 
-        The Wilder's Moving Average (RMA), also called Wilder's smoothing or the smoothed moving average, is the
+        The Wilder Moving Average (RMA), also called Wilder's smoothing or the smoothed moving average, is the
         average J. Welles Wilder (1978) built his Relative Strength Index, Average True Range and Average Directional
-        Index on: an EMA with a smoothing factor of 1 / n instead of 2 / (n + 1).
+        Index on: an EMA with a smoothing factor of 1 / n rather than 2 / (n + 1).
 
-        The formula for the Wilder's Moving Average is as follows:
+        The formula for the Wilder Moving Average is as follows:
 
         - RMA = RMA(t-1) + (Close - RMA(t-1)) / n
 
@@ -975,7 +978,7 @@ class OverlapTechnicals:
         of Stocks & Commodities, 12(2).
         - Zero Lag Exponential Moving Average: Ehlers, J.F. & Way, R. (2010). "Zero Lag (Well, Almost)." Technical
         Analysis of Stocks & Commodities, November 2010.
-        - Wilder's Moving Average: Wilder, J.W. Jr. (1978). "New Concepts in Technical Trading Systems." Trend
+        - Wilder Moving Average: Wilder, J.W. Jr. (1978). "New Concepts in Technical Trading Systems." Trend
         Research.
         - Hull Moving Average: Hull, A. (2005). "Hull Moving Average."
         - Sine Weighted Moving Average: Everget (2018). "Sine Weighted Moving Average." TradingView script.
@@ -1044,7 +1047,7 @@ class OverlapTechnicals:
         - pandas-ta-classic, ht_trendline (Hilbert Transform Instantaneous Trendline): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/ht_trendline.py#L14
 
         Shares similar logic:
-        - TA-Lib, RMA (Wilder's Moving Average): https://ta-lib.org/functions/rma.html
+        - TA-Lib, RMA (Wilder Moving Average): https://ta-lib.org/functions/rma.html
         - Tulip Indicators, vwma (Volume Weighted Moving Average): https://tulipindicators.org/vwma
 
         Also known as:
@@ -1053,7 +1056,7 @@ class OverlapTechnicals:
         - Double Exponential Moving Average: DEMA
         - Triple Exponential Moving Average: TEMA
         - Zero Lag Exponential Moving Average: ZLEMA, ZLMA, zero lag moving average
-        - Wilder's Moving Average: RMA, SMMA, Wilder's smoothing, smoothed moving average, running moving average
+        - Wilder Moving Average: Wilder's moving average, RMA, SMMA, Wilder's smoothing, smoothed moving average, running moving average
         - Triangular Moving Average: TRIMA, TMA, SWMA, symmetric weighted moving average
         - Weighted Moving Average: WMA, linear weighted moving average, linearly weighted moving average
         - Hull Moving Average: HMA, Hull MA
@@ -1101,7 +1104,7 @@ class OverlapTechnicals:
             method (str, optional): The moving average. Options are: "simple" (Simple Moving Average),
                 "exponential" (Exponential Moving Average), "double_exponential" (Double Exponential Moving
                 Average), "triple_exponential" (Triple Exponential Moving Average), "zero_lag" (Zero Lag
-                Exponential Moving Average), "wilder" (Wilder's Moving Average), "triangular" (Triangular Moving
+                Exponential Moving Average), "wilder" (Wilder Moving Average), "triangular" (Triangular Moving
                 Average), "weighted" (Weighted Moving Average), "hull" (Hull Moving Average), "sine" (Sine
                 Weighted Moving Average), "fibonacci" (Fibonacci Weighted Moving Average), "pascal" (Pascal
                 Weighted Moving Average), "kaufman_adaptive" (Kaufman Adaptive Moving Average), "t3" (Tillson T3
@@ -1155,13 +1158,11 @@ class OverlapTechnicals:
             Moving Average (MA) values in price units.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the
-          MA for each asset in the Toolkit instance.
         - The simple, exponential, double exponential, triple exponential, zero lag exponential,
           Wilder, triangular, weighted and Hull moving averages agree with TA-Lib's SMA, EMA, DEMA, TEMA,
           ZLEMA, RMA, TRIMA, WMA and HMA, and the triangular, sine, Fibonacci and Pascal's weighted
           averages agree with pandas-ta-classic's swma, sinwma, fwma and pwma.
-        - The EMA, the Wilder's Moving Average and the McGinley Dynamic are seeded with SMA(Close, `window`) on the
+        - The EMA, the Wilder Moving Average and the McGinley Dynamic are seeded with SMA(Close, `window`) on the
           `window`-th period, as TA-Lib and StockCharts do, which leaves the first `window` - 1 periods of the price
           history empty. The DEMA, TRIX, MACD, Percentage Price Oscillator, Force Index, Elder Ray Index, Keltner
           Channels and Chaikin and McClellan Oscillators use the same EMA and start once their own EMAs are seeded;
@@ -1243,8 +1244,6 @@ class OverlapTechnicals:
           The recursion starts from zero on the 37th period of each ticker's own history, as in
           TA-Lib, and the first 63 periods (TA-Lib's lookback) are NaN. Ehlers compares the
           trendline with the smoothed price (or MAMA) to tell a trend from a cycle.
-        - When growth is requested, the method calculates the growth of the MA
-          over the given lag.
         - The Volume Adjusted Moving Average follows finta's definition, which has no published source, and the
           Fibonacci and Pascal's weighted averages follow pandas-ta-classic's.
 
@@ -1406,12 +1405,13 @@ class OverlapTechnicals:
         Calculate the TRIX (Triple Exponential Moving Average oscillator): the rate of change of a triple
         exponential moving average, which shows momentum without the noise of the shortest moves.
 
-        Trix is a momentum oscillator that calculates the percentage rate of change of a triple
-        exponentially smoothed moving average. It helps identify overbought and oversold conditions
-        in a market. With a `signal_window` it adds the signal line, an EMA of the TRIX whose
-        crossings Hutson read as signals, and the histogram, the TRIX minus its signal line.
+        The TRIX of Jack Hutson (1983) is a momentum oscillator: the percentage rate of change of a triple
+        exponentially smoothed moving average of the close. Smoothing three times filters out the cycles shorter
+        than the window, so the TRIX shows the underlying momentum without the noise of the shortest moves. It helps
+        identify overbought and oversold conditions in a market. Its signal line, an EMA of the TRIX, gives the
+        crossings Hutson read as signals, and the histogram is the TRIX minus its signal line.
 
-        The formula is as follows:
+        The formula for the TRIX is as follows:
 
         - EMA_1 = EMA(Close, `window`)
         - EMA_2 = EMA(EMA_1, `window`)
@@ -1420,7 +1420,22 @@ class OverlapTechnicals:
         - Signal Line = EMA(TRIX, `signal_window`)
         - Histogram = TRIX - Signal Line
 
-        Also known as: triple smoothed EMA, rate of change oscillator, TRIX signal, TRIXH, TRIX histogram.
+        Where EMA(x, n) is the exponential moving average of x over n periods, the three EMAs share one window, 15 by
+        default, and the signal line, added when its window is given, has a window of its own. The TRIX is a decimal:
+        0.001 means the triple-smoothed average rose by 0.1% in the period. A TRIX above zero shows rising momentum and
+        below zero falling momentum.
+
+        The triple smoothing makes the TRIX a slow, smooth line: one-period jumps barely move it, and its zero crossings
+        mark the turns of the smoothed trend, the points where the triple average stops rising or falling. Hutson (1983)
+        read the crossings of its signal line as signals. As a percentage change, it compares across tickers and price
+        levels.
+
+        The same smoothing makes it late: the triple average lags the price by roughly one and a half windows, so its
+        turns come well after the price turned, and a fast reversal can be over before the TRIX crosses zero. In a
+        sideways market it hovers near zero and crosses it often. On daily data its values are tiny, a few hundredths of a
+        percent, so the rounding of the output matters. The MACD measures momentum as the difference of two averages, the
+        Rate of Change as the plain percentage change, and the triple exponential moving average is a different,
+        lag-reducing combination of the same averages.
 
         For more information, see the following sources:
 
@@ -1469,15 +1484,12 @@ class OverlapTechnicals:
             and Histogram.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the
-          Trix for each asset in the Toolkit instance.
+        - The signal line and the histogram are added when signal_window is given.
         - TRIX is a decimal and agrees with TA-Lib's TRIX divided by 100, since TA-Lib's TRIX is in
           percent.
         - The signal line is an EMA seeded with the simple average of its first values, as every
           EMA of the Toolkit, and agrees with TA-Lib's EMA of the TRIX. pandas-ta-classic's trixh takes
           a simple moving average of the TRIX as its signal line instead.
-        - When growth is requested, the method calculates the growth of the Trix
-          over the given lag.
         - Daily TRIX values are small (a few hundredths of a percent), so four decimals keep
           about one significant digit. Pass a higher `rounding` (or None) for more precision.
 
@@ -1672,11 +1684,7 @@ class OverlapTechnicals:
             pd.DataFrame or pd.Series: The price of each period.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the price for each asset in the Toolkit instance.
         - The four prices agree with TA-Lib's AVGPRICE, MEDPRICE, TYPPRICE and WCLPRICE.
-        - When growth is requested, the method calculates the growth of the price over the
-          given lag.
 
         As an example:
 
@@ -1836,13 +1844,9 @@ class OverlapTechnicals:
             pd.DataFrame or pd.Series: Midpoint values.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the midpoint for each asset in the Toolkit instance.
         - The midpoint agrees with TA-Lib's MIDPOINT and the midpoint price its MIDPRICE. The middle
           line of `get_donchian_channels` ends one period earlier, so it differs whenever the
           current period sets a new high or low.
-        - When growth is requested, the method calculates the growth of the midpoint over
-          the given lag.
 
         As an example:
 
@@ -1926,19 +1930,34 @@ class OverlapTechnicals:
         Calculate the Holt-Winters Channel: bands a multiple of the smoothed standard deviation around the
         Holt-Winters Moving Average, which widen when the price strays from its trend.
 
-        The channel draws bands around the Holt-Winters Moving Average at a multiple of an
-        exponentially smoothed standard deviation of the close from the average. It widens
-        when the price strays from its trend and narrows when it follows it, so a close outside
-        the channel marks a move the trend does not explain.
+        The Holt-Winters Channel draws bands around the Holt-Winters Moving Average at a multiple of an exponentially
+        smoothed standard deviation of the close from the average. It widens when the price strays from its trend and
+        narrows when it follows it, so a close outside the channel marks a move the trend does not explain.
 
-        The Middle Band is the Holt-Winters Moving Average (HWMA) of `get_moving_average`, and the variance Var starts
-        at 0.
-
-        The formula is as follows:
+        The formula for the Holt-Winters Channel is as follows:
 
         - Var = (1 - `deviation_smoothing`) * Var(t-1) + `deviation_smoothing` * (Close(t-1) - HWMA(t-1))^2
         - Upper Band = HWMA + `multiplier` * sqrt(Var(t-1))
         - Lower Band = HWMA - `multiplier` * sqrt(Var(t-1))
+
+        Where the Middle Band is the Holt-Winters Moving Average (HWMA), a level, velocity and acceleration smoothed with
+        factors of 0.2, 0.1 and 0.1 by default, Close(t-1) the previous close, the variance Var starts at 0 and is
+        smoothed with its own factor, 0.1 by default, and the bands lie a multiple of its square root from the middle
+        band, 1 by default.
+
+        The middle band follows the method of Holt (1957) and Winters (1960), who smoothed the level and the trend of a
+        series separately so that an exponential average does not lag behind a trend; the velocity and acceleration terms
+        let it keep pace with a price that rises at a steady or increasing rate. The band width is an exponentially
+        weighted standard deviation of the price around that average, so it measures how far the price strays from the
+        trend the average expects, not how volatile the returns are. A close outside the bands is a move larger than the
+        recent deviations, the start of a new trend or an overreaction.
+
+        Low smoothing factors make the average and the width slow, so after a sudden change the price can stay outside the
+        band for a while; high factors make both follow the price closely and the band breaks rarely. With a multiplier of
+        1, closes outside the band are common, so it serves for a channel of the recent path rather than for rare signals.
+        The bands start from a variance of 0, so the first periods are too narrow until the variance builds up. The
+        Bollinger Bands use a simple average and the standard deviation of the window, and the Keltner Channels an
+        exponential average and the Average True Range.
 
         For more information, see the following sources:
 
@@ -1989,14 +2008,11 @@ class OverlapTechnicals:
             pd.DataFrame or pd.Series: The Upper Band, Middle Band and Lower Band.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the channel for each asset in the Toolkit instance.
+        - Related measures: get_moving_average, whose Holt-Winters Moving Average is the middle band.
         - The channel agrees with pandas-ta-classic's hwc. The band of a period uses the variance up
           to the period before, which holds the deviations up to two periods before, as in the
           MQL5 indicator. Since the average starts on the first close, the bands open from the
           fourth close on.
-        - When growth is requested, the method calculates the growth of the bands over the
-          given lag.
 
         As an example:
 
@@ -2080,22 +2096,22 @@ class OverlapTechnicals:
         Calculate the Gann HiLo Activator: a trailing stop drawn from a moving average of the lows in an uptrend and
         of the highs in a downtrend, which flips when the close crosses the other average.
 
-        The HiLo Activator is a trailing stop drawn from a moving average of the highs and one
-        of the lows. A close above the previous average of the highs turns the trend up, after
-        which the line follows the average of the lows beneath the price; a close below the
-        previous average of the lows turns it down, after which the line follows the average
-        of the highs above the price. A close between the two averages keeps the trend, so the
-        line only flips side on a clear break.
+        The Gann HiLo Activator of Robert Krausz (1998) is a trailing stop drawn from a moving average of the highs
+        and one of the lows. A close above the previous average of the highs turns the trend up, after which the line
+        follows the average of the lows beneath the price; a close below the previous average of the lows turns it
+        down, after which the line follows the average of the highs above the price. A close between the two averages
+        keeps the trend, so the line only flips side on a clear break.
 
-        The Trend keeps its value of the period before while the close stays between Low Average(t-1) and High
-        Average(t-1). The HiLo Activator is the Low Average while the Trend is 1 and the High Average while it is -1.
-
-        The formula is as follows:
+        The formula for the Gann HiLo Activator is as follows:
 
         - High Average = SMA(High, `high_window`)
         - Low Average = SMA(Low, `low_window`)
         - Trend = 1 if Close > High Average(t-1)
         - Trend = -1 if Close < Low Average(t-1)
+
+        Where SMA(x, n) is the simple moving average of x over n periods, each average with its own window. The
+        Trend keeps its value of the period before while the close stays between Low Average(t-1) and High
+        Average(t-1). The HiLo Activator is the Low Average while the Trend is 1 and the High Average while it is -1.
 
         For more information, see the following sources:
 
@@ -2142,16 +2158,12 @@ class OverlapTechnicals:
             pd.DataFrame or pd.Series: The Gann HiLo Activator and the Trend Direction (1 up, -1 down).
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the activator for each asset in the Toolkit instance.
         - The line follows the average of the side of the trend every period, as in Krausz's
           formula. pandas-ta-classic's hilo keeps the previous value of the line on a close
           between the two averages instead, so the two are equal on every period with a close
           beyond an average and differ on the others.
         - The defaults are those of pandas-ta-classic and TradingView (13 and 21 periods);
           Krausz used three-period averages of both.
-        - When growth is requested, the method calculates the growth of the activator over
-          the given lag.
 
         As an example:
 
@@ -2234,24 +2246,23 @@ class OverlapTechnicals:
         Calculate the Zig Zag: the swing highs and lows of the prices, ignoring moves smaller than a threshold,
         which shows the trend's turning points.
 
-        The Zig Zag filters out moves smaller than the sensitivity. It follows the highest high
-        of a rising leg until the low falls the sensitivity below it, which confirms that high
-        as a swing high and starts a falling leg from that low, and the lowest low of a falling
-        leg until the high rises the sensitivity above it. Drawn on a chart, the lines between
-        the confirmed swing highs and lows are the zig zag, which shows the waves of the
-        market without the noise in between.
+        The Zig Zag of Arthur Merrill (1977) filters out the moves of the price smaller than a set percentage, its
+        sensitivity. It follows the highest high of a rising leg until the low falls the sensitivity below it, which
+        confirms that high as a swing high and starts a falling leg from that low, and the lowest low of a falling
+        leg until the high rises the sensitivity above it. Drawn on a chart, the lines between the confirmed swing
+        highs and lows are the zig zag, which shows the waves of the market without the noise in between.
 
-        Extreme is the extreme price of the current leg. In a rising leg the trend turns down when the Low falls to
-        the Down Threshold or below, and otherwise the Extreme follows the highs; in a falling leg the trend turns up
-        when the High rises to the Up Threshold or above, and otherwise the Extreme follows the lows. A leg only turns
-        once at least `minimum_trend_length` periods have passed since its extreme.
-
-        The formula is as follows:
+        The formula for the Zig Zag is as follows:
 
         - Down Threshold = Extreme * (1 - `sensitivity`)
         - Up Threshold = Extreme * (1 + `sensitivity`)
         - Rising Extreme = max(Extreme(t-1), High)
         - Falling Extreme = min(Extreme(t-1), Low)
+
+        Where Extreme is the extreme price of the current leg. In a rising leg the trend turns down when the Low falls
+        to the Down Threshold or below, and otherwise the Extreme follows the highs; in a falling leg the trend turns
+        up when the High rises to the Up Threshold or above, and otherwise the Extreme follows the lows. A leg only
+        turns once a minimum number of periods has passed since its extreme.
 
         For more information, see the following sources:
 
@@ -2298,8 +2309,7 @@ class OverlapTechnicals:
             Direction (1 rising, -1 falling) and the Periods Since Pivot (since that extreme).
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Zig Zag for each asset in the Toolkit instance.
+        - The minimum number of periods before a leg turns is minimum_trend_length.
         - Every period shows what is known at its close: the extreme of the current leg, its
           direction and how many periods ago it was set. This agrees with TA-Lib's ZIGZAG (with the
           sensitivity in percent there and the pivot as a position instead of the periods since
@@ -2310,8 +2320,6 @@ class OverlapTechnicals:
         - The first leg starts falling from the first low, as in TA-Lib, and the first
           `minimum_trend_length` periods are empty. A price equal to the extreme moves the pivot
           to the later period.
-        - When growth is requested, the method calculates the growth of the values over the
-          given lag.
 
         As an example:
 
@@ -2392,25 +2400,22 @@ class OverlapTechnicals:
         Calculate the Volume Weighted Average Price (VWAP): the average price weighted by volume since an anchor
         date, the price at which most volume traded.
 
-        The Volume Weighted Average Price (VWAP) weighs the typical price of each period
-        by its traded volume over a rolling window, giving a more volume-informed view of
-        the average price than a plain moving average.
+        The Volume Weighted Average Price (VWAP) weighs the typical price of each period by its traded volume, giving
+        a more volume-informed view of the average price than a plain moving average: the prices at which most
+        shares changed hands count the most. The VWAP that trading desks use as an execution benchmark is calculated
+        from the trades of a single session and resets every day. Built from the high, low, close and volume of
+        each period over a rolling window, it works as a volume-weighted moving average. The Anchored VWAP starts its
+        sums at a fixed point instead, such as the start of a session, an earnings release or a market low, and shows
+        the average price paid since that event.
 
-        The Anchored VWAP sums both from the `anchor` on.
-
-        The formula is as follows:
+        The formula for the Volume Weighted Average Price is as follows:
 
         - Typical Price = (High + Low + Close) / 3
         - VWAP = Sum(Typical Price * Volume, `window`) / Sum(Volume, `window`)
         - Anchored VWAP = Cumulative Sum(Typical Price * Volume) / Cumulative Sum(Volume)
 
-        The VWAP that trading desks use as an execution benchmark is calculated from the trades
-        of a single session and resets every day. By default this method computes a rolling VWAP
-        over several periods from the high, low, close and volume of each period, which works as
-        a volume-weighted moving average. With an `anchor` the sums start at a fixed point
-        instead: the first period ("all"), the start of every day, week, month, quarter or year
-        (with intraday data and "daily" the session VWAP), or a date such as an earnings release
-        or a market low, the anchored VWAP that shows the average price paid since that event.
+        Where Sum(x, n) is the sum of x over the last n periods and the cumulative sums run from the anchor on. A
+        price above the VWAP trades above the average price paid over the window, a price below it beneath it.
 
         For more information, see the following sources:
 
@@ -2467,16 +2472,15 @@ class OverlapTechnicals:
             Volume Weighted Average Price (VWAP) values.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the
-          VWAP for each asset in the Toolkit instance.
+        - By default the VWAP is a rolling one over the window. With an anchor the sums start at a fixed point
+          instead: the first period ("all"), the start of every day, week, month, quarter or year (with intraday
+          data and "daily" the session VWAP), or a date.
         - The VWAP is taken over a rolling `window` by default. TA-Lib's VWAP accumulates the
           typical price times volume from the first period on, which is the anchor of all periods here
           (equal to TA-Lib's VWAP), and pandas-ta-classic's vwap starts the sums at every calendar period
           of its anchor, which is the daily, weekly, monthly, quarterly or yearly anchor here.
         - The anchor of all periods starts on the first period of the price history the Toolkit loaded,
           which can be before `start_date`.
-        - When growth is requested, the method calculates the growth of the VWAP
-          over the given lag.
 
         As an example:
 
@@ -2563,22 +2567,20 @@ class OverlapTechnicals:
         Calculate the Parabolic Stop and Reverse (SAR): a trailing stop that speeds up as the trend extends and
         flips side when the price crosses it.
 
-        The Parabolic SAR is a trend-following indicator that trails price action,
-        flipping from below to above price (and vice versa) whenever the trend reverses.
-        The acceleration factor increases as the trend extends, causing the SAR to
-        converge towards price over time.
+        The Parabolic SAR of J. Welles Wilder (1978) is a trend-following indicator that trails price action,
+        flipping from below to above price (and vice versa) whenever the trend reverses. The acceleration factor
+        increases as the trend extends, causing the SAR to converge towards price over time: the stop tightens the
+        longer the trend runs, which gives the line its parabolic shape.
 
-        AF, the acceleration factor, starts at `af_start` and rises by `af_increment` with every new extreme point, up
-        to `af_max`, with `af_start_short`, `af_increment_short` and `af_max_short` for short trades. On a reversal
-        the SAR is the extreme point of the trade that ends, moved away from the price by `offset_on_reverse`.
-
-        The formula is as follows:
+        The formula for the Parabolic Stop and Reverse is as follows:
 
         - Uptrend SAR = SAR(t-1) + AF * (Extreme Point - SAR(t-1))
         - Downtrend SAR = SAR(t-1) - AF * (SAR(t-1) - Extreme Point)
 
-        The extended parameters (separate acceleration factors for short trades, a start value and
-        an offset on reverse) are those of TA-Lib's SAREXT; the defaults give Wilder's SAR.
+        Where the Extreme Point is the highest high of an uptrend or the lowest low of a downtrend, and AF, the
+        acceleration factor, starts at a set value and rises by a fixed step with every new extreme point, up to a
+        maximum (Wilder's 0.02, 0.02 and 0.2). On a reversal the SAR is the extreme point of the trade that ends.
+        A close through the SAR flips the trend, and the SAR then serves as the stop of the new position.
 
         For more information, see the following sources:
 
@@ -2641,14 +2643,14 @@ class OverlapTechnicals:
             Parabolic SAR values.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the
-          Parabolic SAR for each asset in the Toolkit instance.
+        - AF starts at af_start and rises by af_increment up to af_max, with af_start_short,
+          af_increment_short and af_max_short for short trades; on a reversal the SAR is moved away from the
+          price by offset_on_reverse. These extended parameters (separate acceleration factors for short trades,
+          a start value and an offset on reverse) are those of TA-Lib's SAREXT; the defaults give Wilder's SAR.
         - The Parabolic SAR agrees with TA-Lib's SAR, which takes `af_increment` equal to `af_start`, and
           its SAREXT for any acceleration factors, start value and offset on reverse. TA-Lib's
           SAREXT returns the SAR negated during a short trade to mark the direction; here it is
           always the price level.
-        - When growth is requested, the method calculates the growth of the Parabolic SAR
-          over the given lag.
 
         As an example:
 
@@ -2743,7 +2745,7 @@ class OverlapTechnicals:
         Pivot points are price levels that floor traders worked out before the open from the high, low and close of
         the period before: a pivot point, the balance of the previous period, and levels of resistance above and
         support below it where the price is likely to stall or turn. Because everyone can calculate them the same way,
-        many traders watch the same levels. The methods differ in which prices make up the
+        every trader gets the same levels. The methods differ in which prices make up the
         pivot and how far apart they place the levels.
 
         The central pivot range adds a zone around the pivot point P of each method, from the middle of the previous
@@ -2783,15 +2785,15 @@ class OverlapTechnicals:
         support levels serve as targets and as places where a move may stall, and a break through one points to a
         move to the next (Person, 2004).
 
-        The Fibonacci Pivot Points take the same pivot point as the Classic Pivot Points and place the levels at the
-        Fibonacci ratios of the previous period's range from it.
+        The Fibonacci Pivot Points place three levels of resistance and support around the classic pivot point, at the
+        Fibonacci ratios of the previous period's range.
 
         The formula for the Fibonacci Pivot Points starts from the pivot point P, the average of the previous period's
         high H, low L and close C:
 
         - P = (H + L + C) / 3
 
-        The levels lie the fraction Ratio_n of the previous period's range H - L above and below it, with Ratio_n
+        The levels lie the fraction Ratio_n of the previous period's range H - L above and below it, where Ratio_n is
         0.382, 0.618 and 1.0 for n = 1, 2 and 3:
 
         - Fibonacci R_n = P + Ratio_n * (H - L)
@@ -2810,7 +2812,7 @@ class OverlapTechnicals:
         - P = (H + L + C) / 3
 
         The levels lie 1.1 times the previous period's range H - L, divided by Divisor_n, above and below the previous
-        close C, with Divisor_n 12, 6, 4 and 2 for n = 1, 2, 3 and 4:
+        close C, where Divisor_n is 12, 6, 4 and 2 for n = 1, 2, 3 and 4:
 
         - Camarilla R_n = C + (H - L) * 1.1 / Divisor_n
         - Camarilla S_n = C - (H - L) * 1.1 / Divisor_n
@@ -2916,15 +2918,11 @@ class OverlapTechnicals:
             (Camarilla), 1-2 (Woodie) or 1 (DeMark), and the central pivots when asked for.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the
-          Pivot Points for each asset in the Toolkit instance.
         - Every level comes from the previous period, so it is known at the open of the period.
         - The classic, Fibonacci, Camarilla and Woodie pivots and the central pivot range equal
           pandas-ta-classic's cpr; the classic and Fibonacci pivots also agree with finta's PIVOT and
           PIVOT_FIB, which add a fourth level. The Woodie pivot weights the previous close twice,
           as in pandas-ta-classic; some charting packages take the current open instead.
-        - When growth is requested, the method calculates the growth of the Pivot Points
-          over the given lag.
 
         As an example:
 
@@ -3007,28 +3005,16 @@ class OverlapTechnicals:
         Calculate the support and resistance levels: the prices at which the prices repeatedly stopped falling
         (support) or rising (resistance).
 
-        The Support and Resistance Levels are price levels where the price tends to stop and reverse.
+        The Support and Resistance Levels are price levels where the price tends to stop and reverse. Support levels
+        are the valleys where the price tends to stop going down and may start to go up: "floors" that the price has
+        trouble falling below. Resistance levels are the peaks where the price tends to stop going up and may start
+        to go down: "ceilings" that the price has trouble breaking through.
 
-        - Support Levels: These are the valleys where the price tends to stop going down and may start to go up.
-        Think of support levels as "floors" that the price has trouble falling below.
-        - Resistance Levels: These are the peaks where the price tends to stop going up and may start to go down.
-        Think of resistance levels as "ceilings" that the price has trouble breaking through.
+        The levels are found in two steps. The peaks (high points) and valleys (low points) of the closes are located
+        over time, and since prices often stop at similar points several times, peaks and valleys close to each other
+        are grouped into one level, which marks a key resistance or support level.
 
-        It does so by:
-
-        - Looking for Peaks and Valleys: The function looks at the stock prices and finds the high points
-        (peaks) and low points (valleys) over time.
-        - Grouping Similar Peaks and Valleys: Sometimes, prices will stop at similar points multiple times.
-        The function groups these similar peaks and valleys together to identify key resistance and
-        support levels.
-
-        A Peak is a close above every close within `window` periods before and after it, and a Valley a close below
-        every one of them; the max and min run over i from 1 to `window`. Extreme is the Peak or Valley. An Extreme
-        within `sensitivity` of an Existing Level merges into it, otherwise it starts a new Level. Resistance(t) is
-        the most recent level from the peaks published up to t, and Support(t) the same for the valleys, with each
-        level published `window` periods after its peak or valley, when it is confirmed.
-
-        The formula is as follows:
+        The formula for the Support and Resistance Levels is as follows:
 
         - Peak = Close if Close > max(Close(t-i), Close(t+i))
         - Valley = Close if Close < min(Close(t-i), Close(t+i))
@@ -3036,7 +3022,11 @@ class OverlapTechnicals:
         - Level = (Existing Level + Extreme) / 2 if Distance < `sensitivity`
         - Level = Extreme if Distance >= `sensitivity`
 
-        Where Close is the `close_column`, the Adj Close by default (the Close for intraday data).
+        Where a Peak is a close above every close within n periods before and after it, and a Valley a close below
+        every one of them; the max and min run over i from 1 to n. Extreme is the Peak or Valley. An Extreme within
+        the sensitivity of an Existing Level merges into it, otherwise it starts a new Level. Resistance(t) is the
+        most recent level from the peaks published up to t, and Support(t) the same for the valleys, with each level
+        published n periods after its peak or valley, when it is confirmed.
 
         For more information, see the following sources:
 
@@ -3084,8 +3074,7 @@ class OverlapTechnicals:
             ValueError: If the specified `period` is not one of the valid options.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the
-          support and resistance levels for each asset in the Toolkit instance.
+        - Close is the close_column, the Adj Close by default (the Close for intraday data).
         - A level is only identified on the handful of dates where a new local maximum or minimum
           is confirmed. The result is forward-filled so every date shows the most recently
           confirmed level (NaN before the first level is confirmed for that asset).
@@ -3175,21 +3164,34 @@ class OverlapTechnicals:
         Calculate the Fibonacci Retracement Levels: the prices at the Fibonacci ratios of the range between the high
         and the low, where a pullback may find support or resistance.
 
-        Fibonacci Retracement Levels are horizontal price levels, derived from ratios found in
-        the Fibonacci sequence, that traders watch as potential support (during a pullback
-        within an uptrend) or resistance (during a bounce within a downtrend) zones. For every
-        date, the swing high and swing low are taken as the rolling maximum high and rolling
-        minimum low over the specified `window`, and the retracement levels are derived from
-        that high/low pair.
+        Fibonacci Retracement Levels are horizontal price levels, derived from ratios found in the Fibonacci
+        sequence, that traders watch as potential support (during a pullback within an uptrend) or resistance (during
+        a bounce within a downtrend) zones. They measure how much of a move the price gives back: a pullback that
+        stops at one of the ratios is taken as a sign that the trend resumes.
 
-        The Uptrend Level retraces down from the high and the Downtrend Level up from the low.
-
-        The formula is as follows:
+        The formula for the Fibonacci Retracement Levels is as follows:
 
         - Uptrend Level = High - Ratio * (High - Low)
         - Downtrend Level = Low + Ratio * (High - Low)
 
-        Also known as: Fibonacci retracement, Fib levels, retracement levels.
+        Where High and Low are the swing high and swing low, the highest high and the lowest low over the last n periods,
+        14 by default, and Ratio a Fibonacci ratio: 0, 0.236, 0.382, 0.5, 0.618, 0.786 and 1 by default. The Uptrend Level
+        retraces down from the high and the Downtrend Level up from the low. With the dividend-adjusted close, the high
+        and the low are adjusted by the same factor.
+
+        The ratios come from the Fibonacci sequence, in which each number is the sum of the two before it: the ratio of a
+        number to the next tends to 0.618, to the one after to 0.382, and to the one after that to 0.236. A 38.2%
+        retracement in an uptrend means the price gave back 38.2% of the rise from the swing low to the swing high, a
+        shallow pullback; a retracement beyond 61.8% is read as a trend in doubt, and one through the low as the end of
+        it. Murphy (1999) treats them alongside the percentage retracements of Dow Theory, which include the 50% level.
+
+        The levels rest on the choice of the swing high and low, and a rolling window of the highest high and lowest low
+        is only one such choice: a different window gives different levels, and the levels move whenever a new extreme
+        enters or an old one leaves it. With seven levels spread across the range, the price is always close to one of
+        them, so a reversal near a level is easy to find after the fact. There is no evidence in the sources cited here
+        that the Fibonacci ratios hold better than any other fractions; the levels work to the extent that many traders
+        watch them. The Pivot Points and the support and resistance levels are other ways to draw horizontal levels, and
+        the Donchian Channels use the same extremes as a channel.
 
         For more information, see the following book:
 
@@ -3238,8 +3240,6 @@ class OverlapTechnicals:
                 is not "uptrend" or "downtrend".
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Fibonacci Retracement Levels for each asset in the Toolkit instance.
         - The 50% level is not actually a Fibonacci ratio. It is included purely by long-standing
           market convention, based on the Dow Theory observation that markets often retrace
           about half of a prior move.
@@ -3252,8 +3252,6 @@ class OverlapTechnicals:
           indicator is a practitioner tool derived from the Fibonacci sequence's ratios rather
           than a published financial model. The standard textbook treatment is Murphy, J.J.
           (1999). "Technical Analysis of the Financial Markets." New York Institute of Finance.
-        - When growth is requested, the method calculates the growth of the retracement levels
-          over the given lag.
 
         As an example:
 
@@ -3337,24 +3335,21 @@ class OverlapTechnicals:
         Calculate Daryl Guppy's Multiple Moving Averages (GMMA), whose spread and order show the strength of the
         traders' and the investors' trend.
 
-        They are a group of short and a group of long exponential moving averages, returned with the spreads of the
-        two groups.
-
         The Guppy Multiple Moving Averages are two groups of Exponential Moving Averages: a short
         group of 3 to 15 periods that follows the traders, and a long group of 30 to 60 periods
         that follows the investors. A trend is up when the short group lies above the long group
         and down when it lies below, and a change of trend shows where the groups cross.
 
-        Short EMA_n runs for n in 3, 5, 8, 10, 12 and 15 and Long EMA_n for n in 30, 35, 40, 45, 50 and 60; the max, min
-        and mean run over the six EMAs of a group.
-
-        The formula is as follows:
+        The formula for the Guppy Multiple Moving Averages is as follows:
 
         - Short EMA_n = EMA(Close, n)
         - Long EMA_n = EMA(Close, n)
         - Short Group Spread = max(Short EMA_n) - min(Short EMA_n)
         - Long Group Spread = max(Long EMA_n) - min(Long EMA_n)
         - Group Spread = mean(Short EMA_n) - mean(Long EMA_n)
+
+        Where Short EMA_n runs for n in 3, 5, 8, 10, 12 and 15 and Long EMA_n for n in 30, 35, 40, 45, 50 and 60;
+        the max, min and mean run over the six EMAs of a group.
 
         Guppy reads the spread within each group as the conviction of that group: a long group
         that widens confirms the trend, one that compresses warns that the investors are changing
@@ -3407,13 +3402,9 @@ class OverlapTechnicals:
             price units.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the
-          averages for each asset in the Toolkit instance.
         - The averages are the exponential moving averages of `get_moving_average`, seeded with the
           simple average of their first `n` prices, and equal TTR's GMMA. The spreads start once
           every average of their groups has started; TTR's GMMA returns the averages only.
-        - When growth is requested, the method calculates the growth of the averages over the
-          given lag.
 
         As an example:
 
@@ -3521,9 +3512,7 @@ class OverlapTechnicals:
         Oscillator shows the same as two histograms: the distance between the Jaw and the Teeth above zero and the
         distance between the Teeth and the Lips below.
 
-        The Jaw, Teeth and Lips are shifted forward `jaw_shift`, `teeth_shift` and `lips_shift` periods.
-
-        The formula is as follows:
+        The formula for the Alligator is as follows:
 
         - Median Price = (High + Low) / 2
         - Jaw = SMMA(Median Price, `jaw_window`)
@@ -3532,7 +3521,8 @@ class OverlapTechnicals:
         - Gator Upper = abs(Jaw - Teeth)
         - Gator Lower = -abs(Teeth - Lips)
 
-        with SMMA Wilder's smoothed moving average.
+        Where SMMA is Wilder's smoothed moving average, and the Jaw, Teeth and Lips are then each shifted forward by
+        their own number of periods.
 
         For more information, see the following sources:
 
@@ -3583,14 +3573,11 @@ class OverlapTechnicals:
             histograms.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the Alligator for
-          each asset in the Toolkit instance.
         - The shift moves each line forward in time, so the value on a date is the average up to that many periods
           before it: no later prices are used. Williams draws the lines that many periods into the future on a
           chart; the periods after the last price are left out.
         - Before the shift, the lines equal pandas-ta's alligator of the median price, which leaves the shift to the
           user and smooths the close by default.
-        - When growth is requested, the method calculates the growth of the lines over the given lag.
 
         As an example:
 

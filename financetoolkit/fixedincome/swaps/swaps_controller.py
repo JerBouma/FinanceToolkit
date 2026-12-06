@@ -127,34 +127,46 @@ class SwapsFixedIncome(MarketsFixedIncome):
         show_columns: str | list[str] | None = None,
     ):
         """
-        Calculates the par swap rates and annuities of interest rate swaps of any maturity on a
+        Calculate the par swap rates and annuities of interest rate swaps of any maturity on a
         single curve: the fixed rate at which a new fixed-for-floating swap is worth nothing,
         and the present value of receiving 1 a year on its fixed leg. With a forward start,
         these are the forward swap rates and annuities that price a swaption.
+
+        An interest rate swap exchanges fixed interest payments for floating ones on the same
+        notional. The par swap rate is the fixed rate at which a new swap is worth nothing, and the
+        annuity is the present value of receiving 1 a year on its fixed leg. A swap that starts at a
+        future date has a forward swap rate and annuity, the inputs that price a swaption.
 
         On a single curve, which both projects the floating rate and discounts, a floating leg
         that resets at the start of each period is worth par at its start, so the swap rate
         follows from the discount factors alone (Hull, 2022, Options, Futures and Other
         Derivatives, ch. 7; Andersen and Piterbarg, 2010, Interest Rate Modeling, ch. 5).
 
-        The formula is as follows:
+        The formula for the swap rate is as follows:
 
         - Annuity = sum(i=1..n, tau_i * P(t_i))
         - Swap Rate = (P(t_0) - P(t_n)) / Annuity
 
-        where P(t) = (1 + r(t))^(-t) is the discount factor of the annually compounded zero
+        Where P(t) = (1 + r(t))^(-t) is the discount factor of the annually compounded zero
         rate r(t) of the curve (interpolated linearly between its maturities), t_1 to t_n the
-        fixed payment dates, t_0 the start of the swap and tau_i = 1 / fixed_frequency the accrual of a fixed period
-        (a short first period when the maturity is not a whole number of periods). The swap rate is a nominal annual
-        rate paid fixed_frequency times a year on year fractions with no calendar (a regular 30/360 schedule). The
-        value of a basis point on the fixed rate (PV01) of a swap is Annuity * Notional * 0.0001.
+        fixed payment dates, t_0 the start of the swap and tau_i = 1 / m the accrual of a fixed
+        period, with m the number of fixed payments a year (a short first period when the maturity
+        is not a whole number of periods).
+
+        The swap rate is a nominal annual rate paid m times a year on year fractions with no
+        calendar (a regular 30/360 schedule). The value of a basis point on the fixed rate (PV01) of
+        a swap is Annuity * Notional * 0.0001.
 
         The default curve is EIOPA's risk-free rate term structure, which EIOPA derives from
         the swap rates of each currency (for the euro, swap rates minus a credit risk
-        adjustment) and publishes at each month end; the government curve is the zero-coupon
-        curve of the government bond yield curve of the day, whose par rates are those
-        of government bonds rather than swaps. To value a swap of your own, with a fixed rate,
-        a current fixing and its DV01, use `swap_model.get_swap_value`.
+        adjustment) and publishes at each month end. The government curve is the zero-coupon
+        curve of the government bond yield curve of the day, whose par rates are those of
+        government bonds rather than swaps.
+
+        For more information, see the following books:
+
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 7.
+        - Andersen, L.B.G. and Piterbarg, V.V. (2010). "Interest Rate Modeling." Atlantic Financial Press, volume 1.
 
         Referenced against:
         - QuantLib, VanillaSwap.fairRate: https://www.quantlib.org/reference/class_quant_lib_1_1_vanilla_swap.html
@@ -202,6 +214,9 @@ class SwapsFixedIncome(MarketsFixedIncome):
         - A single curve leaves out the basis between the overnight and the term rates
           (SOFR against term SOFR, €STR against Euribor), so these are the rates of swaps on
           the curve's own rate.
+        - The number of fixed payments a year m is fixed_frequency.
+        - To value a swap of your own, with a fixed rate, a current fixing and its DV01, use
+          swap_model.get_swap_value.
 
         As an example:
 
@@ -256,31 +271,34 @@ class SwapsFixedIncome(MarketsFixedIncome):
         show_columns: str | list[str] | None = None,
     ):
         """
-        Calculates the rates of forward rate agreements (FRAs) from a zero-coupon curve: the
+        Calculate the rates of forward rate agreements (FRAs) from a zero-coupon curve: the
         simple interest rate, fixed today, of a loan that starts and ends at future dates.
 
-        A "3x6" FRA covers the three months that start three months from now.
+        A forward rate agreement (FRA) fixes today the simple interest rate of a loan that starts
+        and ends at future dates. A "3x6" FRA covers the three months that start three months
+        from now. At no arbitrage the FRA rate is the simple forward rate implied by the discount
+        factors of the two dates (Hull, 2022, Options, Futures and Other Derivatives, ch. 4.7). A
+        FRA that pays a fixed rate K and receives the floating rate is worth Notional * tau * (FRA
+        Rate - K) * P(End).
 
-        At no arbitrage the FRA rate is the simple forward rate implied by the discount factors
-        of the two dates (Hull, 2022, Options, Futures and Other Derivatives, ch. 4.7). A FRA
-        that pays a fixed rate K and receives the floating rate is worth
-        Notional * tau * (FRA Rate - K) * P(End), see `forward_model.get_forward_rate_agreement`.
-
-        The formula is as follows:
+        The formula for the FRA rate is as follows:
 
         - tau = (End - Start) * 365 / Days in Year
         - FRA Rate = (P(Start) / P(End) - 1) / tau
 
-        where P(t) = (1 + r(t))^(-t) is the discount factor of the annually compounded zero
+        Where P(t) = (1 + r(t))^(-t) is the discount factor of the annually compounded zero
         rate r(t) of the curve, interpolated linearly between its maturities, the times are
         years (a month is a twelfth of a year) and Days in Year is 360 on ACT/360, the money
         market day count of US dollar and euro rates, or 365 on ACT/365. The FRA rate is
         simple interest on that day count.
 
         The default curve is the zero-coupon curve of the government bond yield curve of the
-        day (see `get_zero_coupon_curve`), whose bills price the first months; the EIOPA curve
-        is EIOPA's swap-based risk-free rate term structure of the last month end, which
-        starts at 1 year.
+        day, whose bills price the first months. The EIOPA curve is EIOPA's swap-based
+        risk-free rate term structure of the last month end, which starts at 1 year.
+
+        For more information, see the following book:
+
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 4.
 
         Referenced against:
         - QuantLib, ForwardRateAgreement: https://www.quantlib.org/reference/class_quant_lib_1_1_forward_rate_agreement.html
@@ -317,9 +335,11 @@ class SwapsFixedIncome(MarketsFixedIncome):
             interest on the day count).
 
         Notes:
-        - Government bill and bond yields sit below the interbank and overnight rates FRAs
+        - Government bill and bond yields differ from the interbank and overnight rates FRAs
           are settled on (the swap spread), so on the government curve these are risk-free
           forward rates rather than market FRA quotes.
+        - The government zero-coupon curve is that of get_zero_coupon_curve.
+        - The value of a FRA of your own follows from forward_model.get_forward_rate_agreement.
 
         As an example:
 
@@ -441,38 +461,47 @@ class SwapsFixedIncome(MarketsFixedIncome):
         show_columns: str | list[str] | None = None,
     ):
         """
-        Calculates the par and the market value asset swap spreads of US dollar corporate bonds
+        Calculate the par and the market value asset swap spreads of US dollar corporate bonds
         over the swap curve: the spread over the floating rate at which a swap that pays away
         the bond's coupons turns the bond into a floating rate asset worth what the investor
-        pays. It measures a bond's credit and liquidity against swaps rather than against
-        government bonds, as banks that fund at floating rates see it (O'Kane, 2000,
-        "Introduction to Asset Swaps", Lehman Brothers; Tuckman and Serrat, 2022, Fixed Income
-        Securities, ch. 18).
+        pays.
+
+        An asset swap combines a bond with a swap that pays away the bond's coupons, turning the
+        bond into a floating rate asset. The asset swap spread is the spread over the floating rate
+        at which that package is worth what the investor pays. It measures a bond's credit and
+        liquidity against swaps rather than against government bonds, as banks that fund at
+        floating rates see it (O'Kane, 2000, "Introduction to Asset Swaps", Lehman Brothers;
+        Tuckman and Serrat, 2022, Fixed Income Securities, ch. 18).
 
         In a par asset swap the investor pays par for the bond and the swap together, and the
         swap settles the difference between par and the bond's price; in a market value asset
         swap the investor pays the bond's price and the floating leg runs on that amount.
 
-        The formula is as follows:
+        The formula for the asset swap spreads is as follows:
 
         - Curve Price = 100 * (sum(c / 2 * P(t_i)) + P(t_n))
         - Annuity = sum(delta_j * P(s_j))
         - Par Asset Swap Spread = (Curve Price - Dirty Price) / (100 * Annuity)
         - Market Value Asset Swap Spread = (Curve Price - Dirty Price) / (Dirty Price * Annuity)
 
-        where the Curve Price is the dirty price of the bond on the swap curve, the annuity sums
-        over the floating payment dates s_j, P(t) = (1 + r(t))^(-t) is the discount factor of the annually compounded
-        US dollar zero rate r(t) of the curve on the bond's Price Date, c the coupon rate, t_i the semi-annual coupon
-        dates counted back from maturity in years on the 30/360 Bond Basis (as `get_bond_universe` prices the bonds),
-        Dirty Price = Price + Accrued Interest per 100 of par, and delta_j = 1 / float_frequency the accrual of the
-        floating periods from the Price Date to maturity (a short first period). The spreads are simple annual rates
-        on the floating leg.
+        Where the Curve Price is the dirty price of the bond on the swap curve, the annuity sums
+        over the floating payment dates s_j, P(t) = (1 + r(t))^(-t) is the discount factor of the
+        annually compounded US dollar zero rate r(t) of the curve on the bond's Price Date, c the
+        coupon rate, t_i the semi-annual coupon dates counted back from maturity in years on the
+        30/360 Bond Basis, Dirty Price = Price + Accrued Interest per 100 of par, and delta_j = 1 /
+        m the accrual of the floating periods from the Price Date to maturity (a short first
+        period), with m the number of floating payments a year. The spreads are simple annual
+        rates on the floating leg.
 
         The default curve is EIOPA's US dollar risk-free rate term structure, which EIOPA
         derives from US dollar swap rates, of the last month end on or before each bond's Price
-        Date; the government curve is the Treasury zero-coupon curve of the Price Date instead,
-        which gives the asset swap spread over Treasuries. For a bond and curve of your own, use
-        `swap_model.get_asset_swap_spread`.
+        Date. The government curve is the Treasury zero-coupon curve of the Price Date instead,
+        which gives the asset swap spread over Treasuries.
+
+        For more information, see the following sources:
+
+        - O'Kane, D. (2000). "Introduction to Asset Swaps." Lehman Brothers, Analytical Research Series.
+        - Tuckman, B. and Serrat, A. (2022). "Fixed Income Securities: Tools for Today's Markets." Wiley, 4th edition.
 
         Referenced against:
         - QuantLib, AssetSwap.fairSpread: https://www.quantlib.org/reference/class_quant_lib_1_1_asset_swap.html
@@ -514,6 +543,9 @@ class SwapsFixedIncome(MarketsFixedIncome):
         - The bonds and their prices are those of `get_bond_universe`; a callable bond is
           treated as a bullet bond to maturity.
         - Requires a FinancialModelingPrep API key for the holdings.
+        - The coupon dates and the 30/360 Bond Basis are those with which get_bond_universe prices the bonds, and the
+          number of floating payments a year m is float_frequency.
+        - For a bond and curve of your own, use swap_model.get_asset_swap_spread.
 
         As an example:
 
@@ -588,28 +620,28 @@ class SwapsFixedIncome(MarketsFixedIncome):
         show_columns: str | list[str] | None = None,
     ):
         """
-        Calculates the I-spread (interpolated spread) of US dollar corporate bonds: the yield to
-        maturity over the par swap rate of the bond's maturity. The I-spread compares a bond
-        with the swap curve the way the G-spread compares it with Treasuries (Tuckman and
-        Serrat, 2022, Fixed Income Securities, ch. 18); the difference between the two is the
-        swap spread at the bond's maturity.
+        Calculate the I-spread (interpolated spread) of US dollar corporate bonds: the yield to
+        maturity over the par swap rate of the bond's maturity.
 
-        The formula is as follows:
+        The I-spread (interpolated spread) is the yield to maturity of a bond over the par swap
+        rate of the same maturity. It compares a bond with the swap curve the way the G-spread
+        compares it with Treasuries (Tuckman and Serrat, 2022, Fixed Income Securities, ch. 18),
+        and the difference between the two is the swap spread at the bond's maturity.
+
+        The formula for the I-spread is as follows:
 
         - I-Spread = Yield to Maturity - Swap Rate(T)
 
-        where the Yield to Maturity is that of `get_bond_universe` (a nominal annual rate
-        compounded twice a year) and Swap Rate(T) the par swap rate of `get_swap_rate` for the
-        bond's years to maturity T on the 30/360 Bond Basis, with semi-annual fixed payments so
-        that both rates are compounded alike (a short first period when T is not a whole
-        number of half years). The swap rate is priced on the annually compounded US dollar
-        zero curve of the bond's Price Date.
+        Where the Yield to Maturity is a nominal annual rate compounded twice a year and Swap
+        Rate(T) the par swap rate for the bond's years to maturity T on the 30/360 Bond Basis,
+        with semi-annual fixed payments so that both rates are compounded alike (a short first
+        period when T is not a whole number of half years). The swap rate is priced on the
+        annually compounded US dollar zero curve of the bond's Price Date.
 
         The default curve is EIOPA's US dollar risk-free rate term structure, which EIOPA
         derives from US dollar swap rates, of the last month end on or before each bond's Price
-        Date; the government curve is the Treasury zero-coupon curve, which makes the I-spread
-        a spread over the Treasury par curve, close to the G-Spread. For a bond and curve of
-        your own, use `swap_model.get_i_spread`.
+        Date. The government curve is the Treasury zero-coupon curve, which makes the I-spread
+        a spread over the Treasury par curve, close to the G-Spread.
 
         Also known as: interpolated spread, I-spread, spread over swaps, swap spread of a bond.
 
@@ -665,6 +697,8 @@ class SwapsFixedIncome(MarketsFixedIncome):
         - The yield is to maturity: a callable bond priced above its call price yields less
           to its call date.
         - Requires a FinancialModelingPrep API key for the holdings.
+        - The Yield to Maturity is that of get_bond_universe and the Swap Rate(T) that of get_swap_rate.
+        - For a bond and curve of your own, use swap_model.get_i_spread.
 
         As an example:
 
@@ -726,33 +760,38 @@ class SwapsFixedIncome(MarketsFixedIncome):
         show_columns: str | list[str] | None = None,
     ):
         """
-        Calculates FX forward rates by covered interest parity: the exchange rate, agreed
+        Calculate FX forward rates by covered interest parity: the exchange rate, agreed
         today, at which currencies are exchanged at a future date.
 
-        Exchanging today and depositing abroad, or depositing at home and exchanging
-        forward, must give the same, so the forward rate is the spot rate carried at the
-        difference between the two currencies' interest rates: the currency with the higher
-        rate trades at a forward discount (Hull, 2022, Options, Futures and Other
-        Derivatives, ch. 5.10).
+        An FX forward rate is the exchange rate, agreed today, at which two currencies are
+        exchanged at a future date. Exchanging today and depositing abroad, or depositing at home
+        and exchanging forward, must give the same: this is covered interest parity. The forward
+        rate is therefore the spot rate carried at the difference between the two currencies'
+        interest rates, and the currency with the higher rate trades at a forward discount (Hull,
+        2022, Options, Futures and Other Derivatives, ch. 5.10).
 
-        The formula is as follows:
+        The formula for the FX forward rate is as follows:
 
         - Forward Rate = Spot Rate * ((1 + r_country(T)) / (1 + r_base(T)))^T
         - Forward Points = (Forward Rate - Spot Rate) * 10000
 
-        where the Spot Rate is in units of the country's currency per unit of the base
-        country's currency, from the daily exchange rates against the US dollar the Bank for
-        International Settlements compiles (the last day with a rate on or before the date),
-        and r_country(T) and r_base(T) are the annually compounded zero rates of the two
-        currencies at the tenor T in years (a month is a twelfth of a year). The value of a
-        forward you hold follows from `forward_model.get_fx_forward_rate`.
+        Where the Spot Rate is in units of the country's currency per unit of the base country's
+        currency, and r_country(T) and r_base(T) are the annually compounded zero rates of the two
+        currencies at the tenor T in years (a month is a twelfth of a year).
 
-        The default curves are EIOPA's risk-free rate term structures, which EIOPA derives from
-        the swap rates of each currency and publishes at each month end for the euro and about 20 other currencies;
-        they start at 1 year, so a shorter tenor uses the 1-year zero rate. The government
-        curves are the zero-coupon curves of the government bond yield curves of the date, whose
-        bills price the first months, for the countries that have one (see
-        `get_zero_coupon_curve`).
+        The spot rates are the daily exchange rates against the US dollar the Bank for
+        International Settlements compiles. The default curves are EIOPA's risk-free rate term
+        structures, which EIOPA derives from the swap rates of each currency and publishes at each
+        month end for the euro and about 20 other currencies; they start at 1 year, so a shorter
+        tenor uses the 1-year zero rate. The government curves are the zero-coupon curves of the
+        government bond yield curves of the date, whose bills price the first months, for the
+        countries that have one.
+
+        For more information, see the following sources:
+
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 5.
+        - Du, W., Tepper, A. and Verdelhan, A. (2018). "Deviations from Covered Interest Rate Parity." The Journal of
+          Finance, 73(3), 915-957.
 
         Referenced against:
         - rateslib, forward_fx: https://rateslib.com/py/en/3.0.x/api/rateslib.fx.forward_fx.html
@@ -795,8 +834,11 @@ class SwapsFixedIncome(MarketsFixedIncome):
           here are per 10,000 for every pair.
         - The spot rate is the BIS rate of the day, while EIOPA's curves are those of the last
           month end; the government curves are those of the same day.
-        - Covered interest parity leaves out the cross-currency basis, which makes US dollar
-          forwards trade some basis points of carry away from the parity rate.
+        - Covered interest parity leaves out the cross-currency basis, which Du, Tepper and
+          Verdelhan (2018) find moves US dollar forwards away from the parity rate.
+        - The spot rate is that of the last day with a rate on or before the date.
+        - The government zero-coupon curves are those of get_zero_coupon_curve.
+        - The value of a forward you hold follows from forward_model.get_fx_forward_rate.
 
         As an example:
 

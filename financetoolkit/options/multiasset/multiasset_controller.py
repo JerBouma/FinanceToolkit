@@ -151,19 +151,22 @@ class MultiAssetOptions:
         outperformance option: what the right to receive the ticker for the second asset at expiration is worth,
         with the formula of Margrabe (1978).
 
+        An exchange option is the right to swap one asset for another at expiration, and on two stocks it is the
+        right to the outperformance of one over the other. Margrabe (1978) priced it in closed form: measured in
+        units of the second asset the payoff is a call on the ratio of the two prices, so the risk-free rate drops
+        out and the volatility is that of the ratio.
+
         The option receives one share of the ticker and delivers the number of units of the second asset that are
-        worth the exchange ratio times the ticker's price today, so at an exchange ratio of 1 it pays at expiration
-        what the ticker gained over the second asset since today, if anything, per share of the ticker.
+        worth the exchange ratio times the ticker's price today. At an exchange ratio of 1 it therefore pays at
+        expiration what the ticker gained over the second asset since today, if anything, per share of the ticker.
 
-        Measured in units of the second asset the payoff is a call on the ratio of the two prices, so the
-        risk-free rate drops out and the volatility is that of the ratio. An American option
-        may be exercised at any time, which is an American call on the ticker with the second asset as strike, a
-        risk-free rate of q2 and a dividend yield of q1 (Bjerksund and Stensland, 1993), priced with the QD+
-        exercise boundary and its integral (Li, 2010; Andersen, Lake and Offengenden, 2016), within about 0.1% of a
-        999-step Leisen-Reimer tree. Without a dividend yield on the ticker early exercise is never optimal and the
-        American option is worth the European one.
+        An American exchange option may be exercised at any time. It is an American call on the ticker with the
+        second asset as strike, a risk-free rate of q2 and a dividend yield of q1 (Bjerksund and Stensland, 1993),
+        priced with the QD+ exercise boundary and its integral (Li, 2010; Andersen, Lake and Offengenden, 2016),
+        within about 0.1% of a 999-step Leisen-Reimer tree. Without a dividend yield on the ticker early exercise
+        is never optimal and the American option is worth the European one.
 
-        The formula is as follows:
+        The formula for the exchange option is as follows:
 
         - S_2 = Exchange Ratio * S_1
         - Exchange = S_1 * exp(-q_1 * T) * N(d_1) - S_2 * exp(-q_2 * T) * N(d_2)
@@ -171,24 +174,25 @@ class MultiAssetOptions:
         - d_1 = (ln(S_1 / S_2) + (q_2 - q_1 + sigma^2 / 2) * T) / (sigma * sqrt(T))
         - d_2 = d_1 - sigma * sqrt(T)
 
-        S_2 is the value today of the units of the second asset delivered.
+        Where S_1 is the ticker's price, S_2 the value today of the units of the second asset delivered, sigma_1
+        and sigma_2 the annualized volatilities of the two assets, rho the correlation of their returns, q_1 and
+        q_2 the continuously compounded dividend yields, T the time to expiration in years and N the cumulative
+        standard normal distribution.
 
-        Where S1 is the ticker's price (the traded close on the pricing date), S2 the second asset's price, σ1
-        and σ2 the annualized volatilities (the standard deviation of the daily returns over the trailing 252
-        trading days of each times √252), ρ the correlation of the daily returns of the two over the trailing 252
-        days on which both traded, q1 and q2 the dividend yields (ln(1 + dividend yield), continuously
-        compounded), T the time to expiration in years (days / 365) and N the cumulative standard normal
-        distribution.
+        The less the two assets move together, the more volatile their ratio and the more the option is worth.
 
-        Options on other two-asset payoffs, and the exchange option on prices and correlations of your own, are
-        priced by the model functions in financetoolkit.options.multiasset.multi_asset_model.
+        For more information, see the following sources:
 
-        See: Margrabe, W. (1978), "The Value of an Option to Exchange One Asset for Another", Journal of Finance,
-        33(1), 177-186; Bjerksund, P. & Stensland, G. (1993), "American Exchange Options and a Put-Call
-        Transformation: A Note", Journal of Business Finance & Accounting, 20(5), 761-764; Haug, E. G. (2007),
-        The Complete Guide to Option Pricing Formulas, 2nd ed., chapter 5. The American value is checked
-        against a Leisen-Reimer tree of 999 steps on the call it equals (QuantLib's AnalyticAmericanMargrabeEngine
-        takes the Bjerksund-Stensland (1993) approximation, a lower bound about 1% below it).
+        - Margrabe, W. (1978). "The Value of an Option to Exchange One Asset for Another." Journal of Finance,
+          33(1), 177-186.
+        - Bjerksund, P. and Stensland, G. (1993). "American Exchange Options and a Put-Call Transformation: A
+          Note." Journal of Business Finance & Accounting, 20(5), 761-764.
+        - Li, M. (2010). "Analytical Approximations for the Critical Stock Prices of American Options: A Performance
+          Comparison." Review of Derivatives Research, 13(1), 75-99.
+        - Andersen, L., Lake, M. and Offengenden, D. (2016). "High-Performance American Option Pricing." Journal of
+          Computational Finance, 20(1), 39-87.
+        - Haug, E. G. (2007). "The Complete Guide to Option Pricing Formulas." 2nd edition, McGraw-Hill,
+          chapter 5.
 
         Also known as: Margrabe option, exchange option, outperformance option, swap option.
 
@@ -228,6 +232,18 @@ class MultiAssetOptions:
         Raises:
             InvalidArgumentError: If exchange_ratio is not positive.
             ValueError: If the second asset is not in the historical data.
+
+        Notes:
+        - S_1 is the ticker's traded close on the pricing date, sigma_1 and sigma_2 the standard deviations of the
+        daily returns over the trailing 252 trading days times sqrt(252), rho the correlation of the daily returns
+        over the trailing 252 days on which both traded, q_1 and q_2 the dividend yields as ln(1 + dividend yield)
+        and T the days to expiration divided by 365.
+        - The American value is checked against a Leisen-Reimer tree of 999 steps on the call it equals
+        (QuantLib's AnalyticAmericanMargrabeEngine takes the Bjerksund-Stensland (1993) approximation, a lower
+        bound about 1% below it).
+        - Options on other two-asset payoffs, and the exchange option on prices and correlations of your own, are
+        priced by the model functions in financetoolkit.options.multiasset.multi_asset_model.
+        - Related measures: get_spread_option.
 
         As an example:
 
@@ -315,7 +331,7 @@ class MultiAssetOptions:
         """
         Calculate the price of a European spread option of each ticker over a second asset (the benchmark by
         default): what an option on how much the ticker gains over the second asset is worth, with the closed-form
-        approximation of Bjerksund and Stensland (2011) or of Kirk (1995).
+        approximation of Bjerksund and Stensland (2014) or of Kirk (1995).
 
         A spread option pays the difference between two prices less a strike: a call pays max(S1 - S2 - K, 0) at
         expiration and a put max(K - S1 + S2, 0). Spread options trade on the crack spread between crude oil and its
@@ -323,12 +339,11 @@ class MultiAssetOptions:
         and on two stocks they price the right to the outperformance of one over the other. The difference of two
         lognormal prices is not lognormal and can be negative, so a spread option has no exact closed-form price,
         except at a strike of zero, where it is the option to exchange one asset for the other that Margrabe priced
-        exactly (get_exchange_option). The approximations work on the forward prices of the two assets and are exact
-        at that strike of zero.
+        exactly.
 
         The Kirk Approximation (Kirk, 1995) treats the second asset's forward price plus the strike as the price of
         one lognormal asset, which turns the spread option into an option to exchange that asset for the first and
-        prices it with Margrabe's formula. It is the simplest closed form for a spread option.
+        prices it with Margrabe's formula.
 
         The formula for the Kirk Approximation starts from the forward prices F_1 and F_2 of the two assets, with S_1
         and S_2 their prices today, r the continuously compounded risk free rate, q_1 and q_2 their continuously
@@ -408,6 +423,7 @@ class MultiAssetOptions:
         Referenced against:
         - QuantLib, BjerksundStenslandSpreadEngine (Bjerksund-Stensland Approximation): https://www.quantlib.org/reference/class_quant_lib_1_1_bjerksund_stensland_spread_engine.html
         - QuantLib, KirkEngine (Kirk Approximation): https://www.quantlib.org/reference/class_quant_lib_1_1_kirk_engine.html
+
         Args:
             start_date (str | None, optional): The date whose prices, volatilities, correlation and rates the values
             start from; a date without prices (a weekend or a holiday) uses the last trading day before it, and a
@@ -461,6 +477,7 @@ class MultiAssetOptions:
         revised in 2011.
         - Spread options on prices, strikes and correlations of your own (such as a crack or a calendar spread of
         futures) are priced by the model function financetoolkit.options.multiasset.multi_asset_model.get_spread_option.
+        - Related measures: get_exchange_option.
 
         As an example:
 

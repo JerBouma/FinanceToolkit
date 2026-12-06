@@ -85,6 +85,9 @@ def _idx_key(index: pd.Index) -> str:
     return "index"
 
 
+# The label calculate_growth gives each lag of a growth over several lags.
+LAG_LABEL = re.compile(r"^Lag \d+$")
+
 # Column levels a table may have for one level to be stacked into its rows.
 STACKABLE_COLUMN_LEVELS = 2
 
@@ -233,17 +236,25 @@ def _df_to_records(dataframe: pd.DataFrame) -> list[dict]:
 
     # ── Case 2: MultiIndex index (ticker, metric) — multi-ticker financials ───
     if isinstance(dataframe.index, pd.MultiIndex):
+        # A growth over several lags adds the lag ("Lag 1", "Lag 4") as the last level, after
+        # the line item, which then is the metric.
+        metric_level = len(dataframe.index.names) - 1
+        if not dataframe.index.names[-1] and all(
+            LAG_LABEL.match(str(label)) for label in dataframe.index.unique(-1)
+        ):
+            metric_level -= 1
         level_names: list[str] = []
         for i, name in enumerate(dataframe.index.names):
             if name:
                 level_names.append(str(name))
                 continue
             vals = dataframe.index.get_level_values(i)
-            last = i == len(dataframe.index.names) - 1
-            if not last and _looks_like_tickers(vals.unique()):
+            if i < metric_level and _looks_like_tickers(vals.unique()):
                 level_names.append("ticker")
-            elif last:
+            elif i == metric_level:
                 level_names.append("metric")
+            elif i > metric_level:
+                level_names.append("lag")
             else:
                 level_names.append(f"level_{i}")
 
@@ -732,7 +743,10 @@ def _name_columns(columns: list) -> str:
 
 
 def rebase_result(
-    result: Any, window: tuple[pd.Period, pd.Period], text: str
+    result: Any,
+    window: tuple[pd.Period, pd.Period],
+    text: str,
+    show_columns: list[str] | None = None,
 ) -> tuple[Any, list[str]]:
     """
     Indexes every column of a time series to 100 at its average over a base window: each
@@ -752,6 +766,9 @@ def rebase_result(
         window (tuple[pd.Period, pd.Period]): The first and last day of the base window,
             from parse_base_window.
         text (str): The base window as given, for the notes.
+        show_columns (list[str] | None): The fields the answer keeps. The whole table is
+            indexed (show_columns applies afterwards), but the notes only name the columns
+            that stay in the answer. Defaults to None, which names every column.
 
     Returns:
         tuple[Any, list[str]]: The rebased result and the notes on it.
@@ -828,6 +845,21 @@ def rebase_result(
         "rebase_to=" + repr(text) + "."
     ]
     labels = list(values.columns)
+    # A column show_columns leaves out is not in the answer, so the notes don't name it.
+    if show_columns is not None:
+        wanted = {str(name).lower() for name in show_columns}
+        kept = pd.Series(
+            [
+                any(
+                    str(level).lower() in wanted
+                    for level in (label if isinstance(label, tuple) else (label,))
+                )
+                for label in labels
+            ],
+            index=missing.index,
+        )
+        missing = missing & kept
+        not_positive = not_positive & kept
     if missing.any():
         notes.append(
             f"{_name_columns([labels[i] for i in range(len(labels)) if missing.iloc[i]])} "
@@ -1069,8 +1101,9 @@ def format_result(
             dataset turns out to be empty.
         max_characters: Optional size a response may have. A larger table is cut to the
             most recent rows (or the first columns) with a note on how to narrow it.
-        sources: Optional publishers the data comes from, such as FinancialModelingPrep or
-            the Bank for International Settlements, included under a ``"_sources"`` key.
+        sources: Optional sources of the answer, included under a ``"_sources"`` key: the
+            Finance Toolkit for figures it calculated, else the publishers of the data, such as
+            FinancialModelingPrep or the Bank for International Settlements.
         outcome: Optional list the kind of answer is appended to, for the usage statistics:
             "empty" for an answer without data, "cut" for one cut to max_characters and
             "data" for any other.

@@ -826,7 +826,28 @@ class TestingEconometrics:
         Endogeneity is flagged when the p-value is below 0.05: the OLS estimate is then unreliable. The test is only
         as good as the instruments: they must be correlated with the suspect regressor but not with the error term.
 
+        Durbin (1954) first compared an instrumental-variables slope with the OLS slope, Wu (1973) turned the
+        comparison into tests of independence between regressor and error, and Hausman (1978) showed the same
+        comparison can be run as this added-residual regression. The t-statistic on hat(v_t) is the whole test: under
+        exogeneity the OLS and Two-Stage Least Squares slopes estimate the same thing and the residuals carry nothing,
+        while a significant rho says the two slopes differ and Two-Stage Least Squares is the one to trust. The sign
+        of rho shows the direction of the problem: a positive rho means the part of the suspect ticker that the
+        instruments miss moves with the dependent ticker beyond the slope, so OLS overstates beta_1.
+
+        A non-rejection is not proof of exogeneity. With weak instruments, ones that explain little of the suspect
+        ticker, hat(v_t) is almost the suspect ticker itself, the test has little power and Two-Stage Least Squares
+        itself is unreliable (Staiger and Stock, 1997), so it pays to check that the instruments clearly explain the
+        suspect ticker in the first stage. A rejection, in turn, can come from invalid instruments rather than an
+        endogenous regressor, as the test takes the instruments' exogeneity for granted: a peer that reacts to the
+        same news as the dependent ticker fails that requirement. With several instruments the test does not check
+        whether they agree with each other.
+
         For more information about the method, see the following papers:
+
+        - Durbin, J. (1954). "Errors in Variables." Review of the International Statistical Institute,
+          22(1/3), 23-32.
+        - Staiger, D. and Stock, J.H. (1997). "Instrumental Variables Regression with Weak Instruments."
+          Econometrica, 65(3), 557-586.
 
         - Wu, D-M. (1973). "Alternative Tests of Independence Between Stochastic Regressors
         and Disturbances." Econometrica, 41(4), 733-750.

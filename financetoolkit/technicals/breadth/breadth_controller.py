@@ -329,8 +329,23 @@ class BreadthTechnicals:
         - McClellan Oscillator = EMA(Advance/Decline Signal, `short_ema_window`) - EMA(Advance/Decline Signal,
           `long_ema_window`)
 
-        Where EMA(x, n) is the exponential moving average of x over n periods, 19 and 39 periods by default. Above
-        zero the ticker has been rising more persistently of late than over the longer average, below zero falling.
+        Where the Advance/Decline Signal is +1 on a period the ticker closed higher, -1 on one it closed lower and 0
+        otherwise, and EMA(x, n) the exponential moving average of x over n periods, 19 and 39 periods by default. These
+        windows give the smoothing constants of 0.10 and 0.05 of the McClellans' 10% and 5% trends, as 2 / (n + 1). The
+        first close has no previous one and is left out. Above zero the ticker has been rising more persistently of late
+        than over the longer average, below zero falling.
+
+        On a single ticker the oscillator measures the persistence of its direction rather than the size of its moves: it
+        is bounded by -2 and 2, and a value near 1 means the recent periods were mostly up while the longer average still
+        includes falling periods. Across a market, as the McClellans (1970) designed it, the oscillator is the momentum of
+        the net advances, and their reading of it rests on the number of stocks: readings far above zero show a broad
+        thrust of buying, and its running total, the Summation Index, the longer trend of breadth.
+
+        Counted for one ticker, a rise of 5% and a rise of 0.1% are the same +1, so the oscillator can be positive in a
+        period of many small gains and a few large losses that leave the price lower. Its levels across a market depend on
+        the number of issues, which is why McClellan's later ratio-adjusted form divides the net advances by the total; on
+        a single ticker that question does not arise. The Market Breadth gives the McClellan Oscillator and the Summation
+        Index across the tickers, and the Advancers and Decliners signal is its input.
 
         For more information, see the following sources:
 
@@ -464,9 +479,22 @@ class BreadthTechnicals:
 
         - Signal = sign(Close - Close(t-1))
 
-        Where the Signal is +1 when the close rose, -1 when it fell and 0 when it was unchanged.
+        Where Close is the close of the period and Close(t-1) the last close before it, the Signal +1 when the close rose,
+        -1 when it fell and 0 when it was unchanged. The first close counts as unchanged, and days without a close stay
+        empty, so a close after a gap compares with the last close before it.
 
-        Also known as: advance decline ratio, market breadth.
+        For a single ticker the signal reduces each period to its direction, which is what the breadth measures add up
+        across a market: the advance/decline line accumulates the advancers minus the decliners of every day, and the
+        McClellan Oscillator and Summation Index smooth that difference. Colby (2003) collects the breadth indicators
+        built on these counts. A broad rise, in which most stocks advance, is read as healthier than one carried by a few
+        large stocks, which a capitalization-weighted index can hide.
+
+        Across the tickers of one Toolkit, the counts describe that selection, not the market, so they only stand for
+        market breadth when the selection is broad. The signal ignores the size of each move: a stock that rose a cent
+        counts as much as one that rose 10%, and a day with many small advances and a few large declines can show positive
+        breadth while the index falls. Different trading calendars, such as a cryptocurrency next to stocks, put tickers
+        on different dates. The Market Breadth gives the advance/decline counts across the tickers with the McClellan
+        measures, and the TRIN and New Highs - New Lows are the related breadth readings.
 
         For more information, see the following book:
 
@@ -986,8 +1014,23 @@ class BreadthTechnicals:
 
         - Chaikin Oscillator = EMA(ADL, `short_window`) - EMA(ADL, `long_window`)
 
-        Where ADL is the Accumulation/Distribution Line and EMA(x, n) the exponential moving average of x over n
-        periods. A rise above zero shows accumulation gaining momentum, a fall below zero distribution.
+        Where ADL is the Accumulation/Distribution Line, the running total of the volume weighted by where the close sits
+        in the period's range, from +1 at the high to -1 at the low, and EMA(x, n) the exponential moving average of x
+        over n periods, 3 and 10 by default. With the dividend-adjusted close, the high and the low are adjusted by the
+        same factor. A rise above zero shows accumulation gaining momentum, a fall below zero distribution.
+
+        The oscillator is to the Accumulation/Distribution Line what the MACD is to the price: it shows whether the line
+        rises faster or slower than it did recently, so it turns before the line does. Its value is in shares, the unit of
+        the line, so it grows with the trading volume of the ticker and compares only with its own history. A divergence
+        between the oscillator and the price, such as a new high in the price while the oscillator makes a lower peak, is
+        read as a move without the volume behind it.
+
+        The Accumulation/Distribution Line uses only the close's position within the range and ignores gaps: a stock that
+        gaps down and closes at the high of a narrow day adds its whole volume as accumulation on a day it fell. The line
+        is a running total from the start date, so its level means nothing on its own, but the differences of its averages
+        do not depend on it. Volume spikes on rebalancing days or around news dominate the short average. The Chaikin
+        Money Flow sums the same money flow volume over a window instead of differencing its averages, and the Williams
+        Accumulation/Distribution measures accumulation from the true range without volume.
 
         For more information, see the following sources:
 
@@ -1332,9 +1375,24 @@ class BreadthTechnicals:
         - Raw EMV = Distance Moved / Box Ratio
         - EMV = SMA(Raw EMV, `window`)
 
-        Where the volume divisor scales the volume down to the size of the price range. High positive readings mean
-        price is moving up easily on relatively little volume; high negative readings mean price is moving down
-        easily on relatively little volume.
+        Where High and Low are the period's high and low, Volume the number of shares traded, the volume divisor
+        100,000,000 by default to scale the volume down to the size of the price range, and SMA the simple moving average
+        over the window, 14 periods by default. With the dividend-adjusted close, the high and the low are adjusted by the
+        same factor. High positive readings mean price is moving up easily on relatively little volume; high negative
+        readings mean price is moving down easily on relatively little volume.
+
+        Arms built the indicator on the idea behind his Equivolume charts: a move on light volume across a wide range
+        shows a market that moves without resistance, while heavy volume in a narrow range shows a market that struggles.
+        The raw EMV is the distance moved times the range per unit of volume, so readings near zero mean either little
+        movement or a lot of volume for the movement there was. A crossing of zero is read as a change in the direction of
+        the easy path.
+
+        The level depends on the volume divisor, the price level and the volume of the ticker, so it compares only within
+        one ticker's history, and the default divisor suits stocks trading millions of shares. A period without any range
+        has an infinite box ratio and counts as no movement. Volume spikes on rebalancing days shrink the EMV of that day
+        without telling anything about the ease of movement, and a period with very low volume, such as a holiday session,
+        gives an outsized reading. The Market Facilitation Index divides the range by the volume in the same spirit
+        without the direction, and the TRIN, also by Arms, compares volume across advancing and declining stocks.
 
         For more information, see the following source:
 
@@ -1640,10 +1698,25 @@ class BreadthTechnicals:
 
         - TRIN = (Advancing Issues / Declining Issues) / (Advancing Volume / Declining Volume)
 
-        A TRIN below 1 means the volume in rising stocks outweighs their number, which is read
-        as buying pressure, and above 1 as selling pressure. It is meant for a broad universe, such as all stocks of an
-        exchange. Across a handful of tickers it jumps between extremes and is
-        undefined on days when none of them fell.
+        Where the Advancing and Declining Issues are the numbers of tickers that closed higher and lower than their
+        previous close, and the Advancing and Declining Volume the volume of those tickers, each ticker counted on the
+        dates it traded. A TRIN below 1 means the volume in rising stocks outweighs their number, which is read as buying
+        pressure, and above 1 as selling pressure. It is meant for a broad universe, such as all stocks of an exchange.
+        Across a handful of tickers it jumps between extremes and is undefined on days when none of them fell.
+
+        The TRIN asks whether the average rising stock trades more volume than the average falling one: it equals the
+        volume per declining issue divided by the volume per advancing issue. A TRIN of 0.5 means the average advancing
+        stock traded twice the volume of the average declining one. Arms (1989) reads it as a contrary indicator over
+        short spans: very high readings come in selling climaxes, which often mark short-term lows, and very low readings
+        in buying surges.
+
+        The ratio is asymmetric: a TRIN of 2 and one of 0.5 are equally far from 1 as ratios, but on a linear scale the
+        first lies twice as far from it, so averages and comparisons of the raw ratio overweight the readings above 1; its
+        logarithm is symmetric. Because it divides ratios of counts and volumes, the TRIN can stay near 1 on a day of
+        broad gains when the rising stocks trade a normal share of the volume. A few heavily traded stocks dominate the
+        volume ratios, so the TRIN of a small selection of tickers reflects them rather than the market. The Advancers and
+        Decliners, New Highs - New Lows and the McClellan Oscillator are the related breadth measures, and the Ease of
+        Movement is Arms' volume measure for a single ticker.
 
         For more information, see the following sources:
 
@@ -1803,9 +1876,23 @@ class BreadthTechnicals:
 
         - Net New Highs = New Highs - New Lows
 
-        Where New Highs and New Lows are the numbers of tickers at a high and a low of the last n periods. The
-        reading needs a broad universe. Persistently more new lows than new highs while an index still rises is a
-        sign of narrowing breadth.
+        Where New Highs and New Lows are the numbers of tickers whose close rose above the highest, or fell below the
+        lowest, of their previous closes within the last n periods, 252 by default, a year of daily data. Each ticker is
+        compared with its own earlier closes, so a close that only equals the previous high does not count again. The
+        reading needs a broad universe. Persistently more new lows than new highs while an index still rises is a sign of
+        narrowing breadth.
+
+        A positive reading means more stocks are breaking out to new highs than breaking down to new lows, a market whose
+        strength is broad; a negative one the reverse. Colby (2003) collects it among the breadth indicators, where it is
+        read alongside the index: an index at a new high with few stocks at new highs is carried by a handful of large
+        names, and a market at a low with fewer new lows than at an earlier low shows the selling losing breadth.
+
+        The difference depends on the number of tickers, so it compares only across periods with the same universe; as a
+        share of the tickers it would compare across universes. With a small selection of tickers it moves in steps of one
+        and says little about the market. The window sets what counts as a new high: a year of data catches major
+        breakouts, a short window counts ordinary swings. Survivorship matters for a universe chosen today: stocks that
+        fell out of an index after a decline are missing from its history, which understates the new lows of the past. The
+        Market Breadth gives the new highs and new lows separately with the advance/decline measures.
 
         For more information, see the following sources:
 
@@ -2126,8 +2213,21 @@ class BreadthTechnicals:
 
         - Market Facilitation Index = (High - Low) / (Volume / `volume_divisor`)
 
-        Where the volume divisor scales the volume down to the size of the price range. The index depends on the price
-        and the number of shares traded, so it is read against its own history rather than compared across tickers.
+        Where High and Low are the period's high and low and Volume the number of shares traded, scaled down by the volume
+        divisor, 100,000,000 by default, to the size of the price range. With the dividend-adjusted close, the high and
+        the low are adjusted by the same factor. The index depends on the price and the number of shares traded, so it is
+        read against its own history rather than compared across tickers.
+
+        The index answers how much the price moved for the trading that took place: a high value is a wide range on light
+        volume, a market that moves easily, and a low value a narrow range on heavy volume, a market where buyers and
+        sellers absorb each other. Williams (1995) gives no levels for the index; his four combinations rest on the
+        direction of the index and of the volume from one period to the next, so the change matters more than the value.
+
+        The index carries no direction, so a wide range up and a wide range down give the same value, and the colours say
+        nothing about whether to buy or sell without the price itself. Single-period changes in volume are noisy, around
+        holidays, option expiries and rebalancing days in particular, so the colours flip often. The range ignores gaps
+        from the previous close. The Ease of Movement adds the direction of the midpoint to the same range-per-volume
+        idea, and the Relative Volume shows whether the volume itself is unusual.
 
         For more information, see the following sources:
 
@@ -2268,11 +2368,23 @@ class BreadthTechnicals:
         - AD = 0 if Close = Close(t-1)
         - WAD = WAD(t-1) + AD
 
-        Where AD is the accumulation or distribution of the period, and the WAD starts at 0 on the start date.
+        Where Close(t-1) is the previous close, the True High and True Low the period's high and low stretched to the
+        previous close when it lies beyond them, AD the accumulation or distribution of the period, and the WAD starts at
+        0 on the start date. With the dividend-adjusted close, the high and the low are adjusted by the same factor, so an
+        ex-dividend day does not count as distribution.
 
-        Williams traded the divergences: price making a new high while the line does not points to
-        distribution, price making a new low while the line holds up to accumulation. The level of the line
-        depends on the start date; only its direction and divergences carry meaning.
+        On an up close, the AD is how far the close rose from the lowest point the period reached, including the previous
+        close, the ground the buyers took; on a down close, how far it fell from the highest point, the ground the sellers
+        took. Summed, the line rises when closes keep finishing well away from the opposite extreme in the direction of
+        the move. Williams traded the divergences: price making a new high while the line does not points to distribution,
+        price making a new low while the line holds up to accumulation. The level of the line depends on the start date;
+        only its direction and divergences carry meaning.
+
+        The line is in price units, so its moves grow with the price level, and a long history of a ticker whose price
+        multiplied is dominated by the recent years. It uses no volume, so a large move on thin trading counts as much as
+        one on heavy trading. Divergences can last a long time before the price follows, and a line that diverges for
+        months is not a timing signal. The Accumulation/Distribution Line of Chaikin weighs the volume by the close's
+        position in the range, and the On-Balance Volume accumulates the volume by the direction of the close.
 
         For more information, see the following sources:
 
@@ -2885,9 +2997,22 @@ class BreadthTechnicals:
         - Signed Volume = sign(Close - Close(t-1)) * Volume
         - VZO = EMA(Signed Volume, `window`) / EMA(Volume, `window`)
 
-        Khalil and Steckler read it in zones: above 0.05 the trend is bullish and above 0.40 overbought
-        (0.60 extremely), below -0.05 bearish and below -0.40 oversold (-0.60 extremely), with crossings of
-        zero and of the 0.40 lines as signals. As a share of volume it is comparable across tickers.
+        Where Close(t-1) is the previous close, sign the direction of the change (0 when unchanged), Volume the volume of
+        the period and EMA the exponential moving average over the window, 14 periods by default. The VZO is a decimal:
+        0.40 means the volume of rising periods exceeded that of falling periods by 40% of the average volume.
+
+        Khalil and Steckler read it in zones: above 0.05 the trend is bullish and above 0.40 overbought (0.60 extremely),
+        below -0.05 bearish and below -0.40 oversold (-0.60 extremely), with crossings of zero and of the 0.40 lines as
+        signals. As a share of volume it is comparable across tickers. Like their Price Zone Oscillator, it is meant to be
+        read with a trend filter: in a trending market the crossings in the direction of the trend count, in a range the
+        overbought and oversold levels.
+
+        The VZO classifies the whole volume of a period by the direction of the close and ignores the size of the move, so
+        a day that rose a cent on heavy volume counts fully as buying. Unusual volume days, such as index rebalancing or
+        option expiry, weigh heavily in the average, and a ticker with sparse or no volume gives meaningless readings. The
+        zones come from Khalil and Steckler's study and are not universal; a ticker's own history of the VZO shows where
+        its extremes lie. The On-Balance Volume accumulates the same signed volume into a running total, and the Money
+        Flow Index weighs it by the typical price in a ratio like the RSI.
 
         For more information, see the following sources:
 
@@ -3019,6 +3144,24 @@ class BreadthTechnicals:
 
         - Price-Volume = Close * Volume
         - Signed Price-Volume = sign(Close - Close(t-1)) * Close * Volume
+
+        Where Close is the close of the period, the traded close by default, Volume the number of shares traded and sign
+        the direction of the change from the previous close: +1 for a rise, -1 for a fall and 0 for no change. The result
+        is in the currency of the ticker, so 5,000,000 means five million in value changed hands in the period.
+
+        The value traded answers how much money a ticker absorbs, which the number of shares does not: a million shares of
+        a stock at 5 and a million of a stock at 500 are very different amounts. It is the denominator of Amihud's (2002)
+        illiquidity measure, the price impact per unit of value traded, and a scale for how large a position is relative
+        to the market's daily turnover. Its own history shows whether interest in a ticker grows or fades; the signed form
+        adds the direction, and its running total is a value-weighted variant of the On-Balance Volume.
+
+        The figure uses the close as the price of every share traded in the period, which approximates the value when the
+        price moved a lot within the period; the volume-weighted average price is closer to the actual value traded.
+        Volume data differ between sources, and for a ticker listed on several venues the volume of one source can leave
+        out a large part of the trading. Over long histories the value grows with the price level and inflation, so
+        comparisons over decades say more about the price than about interest. Indices and currency pairs often have no
+        meaningful volume. The Relative Volume compares the volume with its own average, and the Price Volume Trend
+        accumulates the volume weighted by the percentage change.
 
         For more information, see the following sources:
 
@@ -3154,7 +3297,22 @@ class BreadthTechnicals:
         - Lower Volume = 0 if Volume >= Volume(t-1)
         - PVR = 1 + 2 * Lower Close + Lower Volume
 
-        A moving average of the rank below 2.5 is read as bullish and above it as bearish.
+        Where Close and Volume are the close and volume of the period and Close(t-1) and Volume(t-1) those of the period
+        before. The first period, without a previous one, has no rank.
+
+        The rank turns the classic volume rule, that volume should confirm the price, into a number from 1 to 4. A rising
+        price on rising volume (1) is the most bullish combination, as more participants join the move; a rising price on
+        falling volume (2) is a rise without conviction; a falling price on rising volume (3) is selling with conviction,
+        and a falling price on falling volume (4) a decline that lacks participation. A moving average of the rank below
+        2.5 is read as bullish and above it as bearish.
+
+        The rank ignores the size of both changes, so a tiny rise in price and in volume ranks as strongly as a breakout
+        on twice the usual volume, and an unchanged close counts as a rise. Volume from one day to the next is noisy and
+        moves with the calendar, such as before holidays, around option expiries and index rebalancing, so single ranks
+        say little; only their average over a window carries information. The order of the middle ranks is a choice:
+        whether a rise on falling volume is more bullish than a fall on rising volume is a judgement, not a measurement.
+        The On-Balance Volume and the Price Volume Trend accumulate volume by the direction or size of the price change
+        instead.
 
         For more information, see the following sources:
 
@@ -3872,8 +4030,22 @@ class BreadthTechnicals:
         - TSV = Sum((Close(t) - Close(t-1)) * Volume(t), `window`)
         - Signal Line = SMA(TSV, `signal_window`)
 
-        Where Sum(x, n) is the sum of x over the last n periods and the signal line a simple moving average of the
-        TSV over its own window.
+        Where Close(t) - Close(t-1) is the change of the close, Volume(t) the volume of the period, Sum(x, n) the sum of x
+        over the last n periods, 18 by default, and the signal line a simple moving average of the TSV over its own
+        window, 10 periods by default.
+
+        The TSV is in currency units times shares: a change of 1 on a million shares adds a million, so it is roughly the
+        money that moved with the price over the window. Positive values say the volume came mostly with rising prices,
+        negative values with falling ones, and the size grows with both the moves and the trading. Its own history is the
+        reference, as the scale depends on the price and the volume of the ticker.
+
+        The product of the price change and the volume makes the TSV dominated by the largest days: one day with a big
+        move on heavy volume, such as an earnings release, can set the sign of the whole window and then drop out of it at
+        once. A stock that splits or a ticker whose price multiplied has readings of very different size over its history.
+        Worden publishes the study without its formula, so the version here is the common reconstruction, and other
+        platforms may differ. The On-Balance Volume adds the whole volume by the direction of the close, the Price Volume
+        Trend weighs the volume by the percentage change instead, and the Force Index of Elder is the same product of
+        change and volume for a single period, smoothed.
 
         For more information, see the following sources:
 

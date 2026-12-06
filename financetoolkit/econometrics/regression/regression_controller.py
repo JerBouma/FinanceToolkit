@@ -1310,12 +1310,36 @@ class RegressionEconometrics:
         Where y_{i,t} and x_{i,t} are the dependent series and the regressor of entity i on date t, and bar(y_i) and
         bar(x_i) their means over the dates of entity i (entity effects); time effects also remove each date's mean.
         The estimate has no separate constant. alpha_i is the Entity Effect and lambda_t the Time Effect, the mean
-        over the entities of date t.
+        over the entities of date t. Without a regressor given, the common factor is the Benchmark's column, so the
+        slope is a beta shared by every ticker of the panel.
+
+        hat(beta_FE) is identified only by how each ticker moves around its own average, so it answers a within-ticker
+        question (when this ticker's volume is above its usual level, is its return higher too?) rather than a
+        cross-sectional one (do tickers with a high volume earn more?). The Entity Effects are each ticker's average
+        level once the regressor is accounted for; with returns as the dependent series they read as the average
+        return per period that the regressor does not explain, much like the alpha of a regression of one ticker.
+        Mundlak (1978) showed that the Fixed Effects estimate is what Random Effects gives once the entity means of
+        the regressors are added as controls. Fixed Effects therefore stays consistent when the entity effects are
+        related to the regressor, which Random Effects does not, at the price of a larger standard error; the Hausman
+        test weighs the two.
+
+        The demeaning has its costs. Anything constant within a ticker, such as its sector, country or listing, is
+        absorbed by the entity effects and cannot be estimated, and a regressor that hardly varies within the tickers
+        leaves the slope resting on little variation, with a wide standard error. The standard errors are the
+        unadjusted ones, which treat every observation as independent. Tickers observed on the same dates share the
+        same news, so their errors are correlated across the panel, and a ticker's errors can be correlated over time;
+        Petersen (2009) shows that standard errors that ignore either correlation are biased downwards in finance
+        panels, so the t-statistic tends to overstate the significance. Time effects absorb the part of that common
+        news that hits every ticker alike.
 
         Also known as: within estimator, FE, least squares dummy variable (LSDV) estimator.
 
-        For more information, see the following book:
+        For more information, see the following sources:
 
+        - Mundlak, Y. (1978). "On the Pooling of Time Series and Cross Section Data." Econometrica,
+          46(1), 69-85.
+        - Petersen, M.A. (2009). "Estimating Standard Errors in Finance Panel Data Sets: Comparing
+          Approaches." The Review of Financial Studies, 22(1), 435-480.
         - Wooldridge, J.M. (2010). "Econometric Analysis of Cross Section and Panel Data." MIT Press,
           2nd edition, chapter 10.
 
@@ -1471,12 +1495,31 @@ class RegressionEconometrics:
         fit on the quasi-demeaned data.
 
         With theta_i close to 0 the estimate approaches pooled OLS, with theta_i close to 1 the Fixed Effects
-        estimate. The Hausman test checks whether the entity effects are unrelated to the regressors, the assumption
-        Random Effects rests on.
+        estimate. Random Effects uses both the variation within each ticker over time and the variation between the
+        tickers' averages, which is where its smaller standard errors come from. The Intercept is the average level of
+        the dependent series across the panel once the regressor is accounted for; with returns, the average return
+        per period that the regressor does not explain.
+
+        Everything rests on the entity effects being unrelated to the regressors. When a ticker's own effect moves
+        with the regressor (tickers with a high volume also being those with a high average return, say), the between
+        variation mixes that link into the slope and Random Effects is inconsistent, while Fixed Effects, which uses
+        only the within variation, is not (Mundlak, 1978). The Hausman test checks exactly this assumption. The
+        variance of the entity effects is estimated from the spread of the tickers' averages, so a panel of a handful
+        of tickers gives an imprecise sigma_u^2. When the estimate comes out negative it is set to zero, theta_i
+        becomes 0 and the result is pooled OLS. A common factor on a common calendar has the same average for every
+        ticker and gives the between step nothing to work with, which is why a regressor per ticker suits this
+        estimator better. The standard errors are the unadjusted ones and treat every observation as independent;
+        returns of tickers on the same dates share news, which makes such standard errors too small in finance panels
+        (Petersen, 2009).
 
         Also known as: RE, GLS panel estimator, Swamy-Arora estimator.
 
         For more information, see the following sources:
+
+        - Mundlak, Y. (1978). "On the Pooling of Time Series and Cross Section Data." Econometrica,
+          46(1), 69-85.
+        - Petersen, M.A. (2009). "Estimating Standard Errors in Finance Panel Data Sets: Comparing
+          Approaches." The Review of Financial Studies, 22(1), 435-480.
 
         - Swamy, P.A.V.B. and Arora, S.S. (1972). "The Exact Finite Sample Properties of the Estimators
           of Coefficients in the Error Components Regression Models." Econometrica, 40(2), 261-275.
@@ -1613,11 +1656,34 @@ class RegressionEconometrics:
         variances is not positive definite in the sample: the P-Value and the preference are then NaN, and the
         efficient or consistent variance gives a statistic.
 
+        The idea of Hausman (1978) is general: when one estimator is consistent under both the null and the
+        alternative and another is consistent and efficient only under the null, their difference is close to zero
+        under the null, and its variance is simply the difference of the two variances. A large H therefore means the
+        two slopes disagree by more than their sampling error allows. Mundlak (1978) gives the reason they disagree:
+        Random Effects mixes the variation between the tickers' averages into the slope, and when the entity effects
+        are correlated with the regressor that between variation is contaminated, while the within variation that
+        Fixed Effects uses is not.
+
+        A rejection says that Random Effects is inconsistent and the Fixed Effects slope is the one to read. A
+        non-rejection does not prove the entity effects are unrelated to the regressor: it only says the data cannot
+        tell the two slopes apart, which is also what happens when both are estimated imprecisely, so a short or
+        narrow panel rarely rejects. The test inherits the assumptions of both fits, among them errors that are
+        independent across tickers and dates; returns of tickers on the same dates share news, and the unadjusted
+        variances then understate the uncertainty of both slopes (Petersen, 2009). A small difference of the
+        variances can also make H very large or negative from noise alone, which is why the efficient and the
+        consistent variance, both resting on one disturbance variance, exist. A common factor on a common calendar
+        gives Random Effects no variation between the tickers, so a regressor per ticker gives the more meaningful
+        test.
+
         Also known as: Hausman specification test, fixed versus random effects test.
 
-        For more information, see the following paper:
+        For more information, see the following papers:
 
         - Hausman, J.A. (1978). "Specification Tests in Econometrics." Econometrica, 46(6), 1251-1271.
+        - Mundlak, Y. (1978). "On the Pooling of Time Series and Cross Section Data." Econometrica,
+          46(1), 69-85.
+        - Petersen, M.A. (2009). "Estimating Standard Errors in Finance Panel Data Sets: Comparing
+          Approaches." The Review of Financial Studies, 22(1), 435-480.
 
         Referenced against:
         - linearmodels, PanelOLS: https://bashtage.github.io/linearmodels/panel/panel/linearmodels.panel.model.PanelOLS.html

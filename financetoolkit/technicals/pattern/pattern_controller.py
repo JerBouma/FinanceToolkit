@@ -417,8 +417,23 @@ class PatternTechnicals:
         The HA Open is an exponential average of the previous HA Closes with a smoothing factor
         of 1/2, and starts from (Open + Close) / 2 on the first candle.
 
-        A trend shows as a run of candles of one colour, often without a shadow on the side of the open, and a
-        small body with long shadows on both sides hints at a turn.
+        Open, High, Low and Close are the prices of the actual candle of the period and HA Open(t-1) and HA Close(t-1)
+        those of the previous Heikin-Ashi candle. With the dividend-adjusted close, the open, high and low are adjusted by
+        the same factor. A trend shows as a run of candles of one colour, often without a shadow on the side of the open,
+        and a small body with long shadows on both sides hints at a turn.
+
+        The colour of a Heikin-Ashi candle compares its close, the average of the period, with its open, a smoothed
+        midpoint of the earlier candles, so a candle is white when the average price of the period stands above where the
+        recent candles centred. One down day in an uptrend rarely turns the colour, which is the point: Valcu (2004)
+        presents the candles as a way to stay in a trend and to see it at a glance, and reads the shadowless candles as a
+        strong trend and the small bodies as indecision.
+
+        The smoothing is also the cost. A turn shows in the Heikin-Ashi candles a few periods after it shows in the actual
+        candles, and the open of each candle depends on the whole history before it. The prices are averages, not traded
+        prices: a Heikin-Ashi close is not a price at which anyone traded, so stops, returns and backtests that take these
+        prices as fills overstate how smooth and profitable a strategy is. Gaps disappear into the averages. The
+        candlestick patterns read the actual candles, and moving averages smooth the close in a similar way without the
+        candle shape.
 
         For more information, see the following sources:
 

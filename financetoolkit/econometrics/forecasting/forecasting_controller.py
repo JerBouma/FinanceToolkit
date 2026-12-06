@@ -676,11 +676,42 @@ class ForecastingEconometrics:
           lowers the AICc, with 1 ≤ p + q ≤ 5
         - The constant is kept only for d ≤ 1
 
+        Box and Jenkins (1970) built the approach as a cycle of identification, estimation and diagnostic checking:
+        difference the series until it looks stationary, pick p and q from the autocorrelations, fit, and check that
+        the residuals are white noise before forecasting. The stepwise search automates the first two steps, with the
+        KPSS test of Kwiatkowski, Phillips, Schmidt and Shin (1992) for d and the small-sample corrected AIC of
+        Hurvich and Tsai (1989) for p and q; the third, the check of the residuals, is still the user's (the
+        Ljung-Box test does it).
+
+        The forecast is a conditional mean, the single most likely path, not a range of outcomes. For a price level
+        with d = 1 the series is a random walk plus short-lived corrections, so the forecast quickly settles into a
+        straight line: the last price plus the drift for every step ahead, with the autoregressive and moving-average
+        terms adding a small adjustment over the first few steps only. That straight line is the honest answer for a
+        price that follows a random walk, not a sign of a fault, and it means ARIMA adds little to a forecast of a
+        liquid asset's price beyond the drift. The drift itself is the average change over the history fitted, so a
+        strong rally in the sample extends into the forecast, which is why removing the constant can give a more
+        cautious forecast of a price level.
+
+        The model assumes a constant variance and a linear, stable process. Volatility clustering, structural breaks
+        and regime changes break that, and the fitted coefficients then describe an average of periods that may not
+        resemble the next one. A high order fits the sample closely but forecasts worse, as noisy coefficients
+        compound over the horizon; the information criteria guard against that only within the orders they compare.
+        Forecast accuracy shows only out of sample, which the forecast error measures and the Diebold-Mariano test
+        compare across models; exponential smoothing is the main alternative family for forecasting a single series,
+        and a Vector Autoregression forecasts several series jointly.
+
         Also known as: Box-Jenkins model, autoregressive integrated moving average, auto ARIMA, automatic ARIMA order
         selection.
 
-        For more information about the order selection, see the following paper:
+        For more information, see the following sources:
 
+        - Box, G.E.P. and Jenkins, G.M. (1970). "Time Series Analysis: Forecasting and Control."
+          Holden-Day.
+        - Hurvich, C.M. and Tsai, C.-L. (1989). "Regression and Time Series Model Selection in Small
+          Samples." Biometrika, 76(2), 297-307.
+        - Kwiatkowski, D., Phillips, P.C.B., Schmidt, P. and Shin, Y. (1992). "Testing the Null
+          Hypothesis of Stationarity Against the Alternative of a Unit Root." Journal of Econometrics,
+          54(1-3), 159-178.
         - Hyndman, R.J. and Khandakar, Y. (2008). "Automatic Time Series Forecasting: The
         forecast Package for R." Journal of Statistical Software, 27(3), 1-22.
 
@@ -1680,7 +1711,32 @@ class ForecastingEconometrics:
         Because the orthogonalized shocks come from a Cholesky factor, the order of the tickers is an identifying
         assumption.
 
+        Sims (1980) put impulse responses at the centre of the analysis of Vector Autoregressions: the coefficient
+        matrices of a VAR are hard to read on their own, while the response of every series to a shock shows what the
+        system as a whole implies. Each response is in the unit of the column modelled, so with returns a response of
+        0.002 at horizon 1 says that one period after a typical shock to ticker j, ticker i's return is 0.2 percentage
+        points higher than it would otherwise have been. The impact response at horizon 0 shows how the tickers move
+        together within the period, and responses that die out quickly mark a system whose shocks are absorbed fast,
+        as returns of liquid assets tend to be; summing the responses gives the cumulative effect on the price.
+
+        The Cholesky ordering is the main way the function misleads. The first ticker's shock moves every other
+        ticker within the period, while the last ticker's shock moves none of the others on impact, so the same data
+        can show a strong spillover from one ticker to another in one ordering and almost none in the reverse;
+        Lütkepohl (2005) discusses this choice. With returns of tickers that trade at the same time there is usually
+        no economic ordering, so a conclusion that only holds in one ordering is fragile. The generalized impulse
+        responses of Pesaran and Shin (1998) do not depend on the ordering; the Diebold-Yilmaz connectedness builds on
+        them. The responses also inherit the VAR: too few lags leave dynamics in the residuals, a VAR on price levels
+        rather than returns makes the responses persist almost indefinitely, and without standard errors a small
+        response is not distinguishable from zero.
+
         Also known as: IRF.
+
+        For more information, see the following sources:
+
+        - Sims, C.A. (1980). "Macroeconomics and Reality." Econometrica, 48(1), 1-48.
+        - Lütkepohl, H. (2005). "New Introduction to Multiple Time Series Analysis." Springer.
+        - Pesaran, H.H. and Shin, Y. (1998). "Generalized Impulse Response Analysis in Linear Multivariate
+          Models." Economics Letters, 58(1), 17-29.
 
         Referenced against:
         - statsmodels, VARResults.irf: https://www.statsmodels.org/stable/generated/statsmodels.tsa.vector_ar.var_model.VARResults.irf.html
@@ -1813,7 +1869,28 @@ class ForecastingEconometrics:
         A large own-shock share at short horizons that decays as the horizon grows marks a ticker that is self-driven
         at first and increasingly explained by the rest of the system over time.
 
+        Sims (1980) introduced the decomposition alongside the impulse responses as a way to read a Vector
+        Autoregression. The shares are decimals that sum to 1 for every ticker and horizon, so 0.3 for ticker j in
+        ticker i's row at horizon 5 says that 30% of the uncertainty of ticker i's five-step forecast comes from
+        ticker j's shocks. They answer which tickers matter for which, rather than in which direction, as squared
+        responses lose their sign.
+
+        The shares depend on the Cholesky ordering in the same way the orthogonalized impulse responses do: the
+        common part of two tickers' shocks within a period is credited entirely to the ticker ordered first, so a
+        ticker that comes first looks more influential and one that comes last more dependent than the data alone
+        says (Lütkepohl, 2005). For returns that move together on the same day this can dominate the result. The
+        generalized decomposition of Pesaran and Shin (1998), on which the Diebold-Yilmaz connectedness rests, avoids
+        the ordering at the cost of shares that need rescaling to sum to 1. With returns the shares usually settle
+        after a few periods, as the responses die out, so long horizons add little beyond the first ones.
+
         Also known as: FEVD, variance decomposition.
+
+        For more information, see the following sources:
+
+        - Sims, C.A. (1980). "Macroeconomics and Reality." Econometrica, 48(1), 1-48.
+        - Lütkepohl, H. (2005). "New Introduction to Multiple Time Series Analysis." Springer.
+        - Pesaran, H.H. and Shin, Y. (1998). "Generalized Impulse Response Analysis in Linear Multivariate
+          Models." Economics Letters, 58(1), 17-29.
 
         Referenced against:
         - statsmodels, VARResults.fevd: https://www.statsmodels.org/stable/generated/statsmodels.tsa.vector_ar.var_model.VARResults.fevd.html
@@ -2180,9 +2257,29 @@ class ForecastingEconometrics:
         statistics (with a constant and the lagged differences) that exceed their critical value at the significance
         level; r = 0 raises an error. The forecast runs the fitted recursion forward, in levels.
 
+        Engle and Granger (1987) showed that cointegrated series always have such an error-correction form, and
+        Johansen (1988, 1991) gave the maximum likelihood estimates of alpha and beta and the trace test that sets the
+        rank. Reading the result starts from alpha: a ticker with a large adjustment coefficient does the correcting
+        when the system is away from equilibrium, while one with an adjustment close to zero leads and the others
+        follow it. A forecast from a VECM therefore bends back towards the equilibrium relation, unlike a forecast of
+        each price on its own, and the further the latest prices sit from that relation, the stronger the pull in the
+        first steps.
+
+        The model stands or falls with the cointegration. The trace test has low power in short samples and is
+        sensitive to the lag length and the deterministic terms, so the rank, and with it the forecast, can change
+        with a few more observations or one more lag; a relation found in one window can break in the next, as when a
+        merger, index change or change in business model separates two stocks that moved together before. With the
+        rank r, any r combinations of the cointegrating vectors describe the same equilibrium, so the individual
+        coefficients of beta are only meaningful after a normalization. The model is fitted on price levels, not
+        returns, so the input needs to be the levels of series that are themselves non-stationary; for tickers that
+        are not cointegrated, a Vector Autoregression on their returns is the model to use.
+
         Also known as: VECM, error correction model (for the multivariate/cointegrated case).
 
         For more information, see the following papers:
+
+        - Johansen, S. (1988). "Statistical Analysis of Cointegration Vectors." Journal of Economic
+          Dynamics and Control, 12(2-3), 231-254.
 
         - Engle, R.F. and Granger, C.W.J. (1987). "Co-integration and Error Correction: Representation,
           Estimation, and Testing." Econometrica, 55(2), 251-276.

@@ -70,10 +70,37 @@ class CausalEconometrics:
         as good as the instruments: they need to move the endogenous regressor clearly and be unrelated to the error
         term, and there must be at least as many instruments as endogenous regressors.
 
+        Two-Stage Least Squares goes back to Basmann (1957) and, independently, Theil, who derived it for one equation of
+        a system of simultaneous equations. Its slope reads like an OLS slope, the change in the dependent return per unit
+        of the endogenous return, but it is built only from the moves of the endogenous ticker that the instruments cause.
+        With one instrument and one endogenous regressor it is the ratio of two covariances, cov(instrument, y) /
+        cov(instrument, x), which shows where the trouble starts: when the instrument hardly moves the regressor, the
+        denominator is close to zero and a tiny correlation between the instrument and the error is blown up into a large
+        bias. Bound, Jaeger and Baker (1995) showed that weak instruments bias Two-Stage Least Squares towards OLS, the
+        estimate the instruments were meant to correct, and Staiger and Stock (1997) that the usual standard errors and
+        p-values are then misleading even in large samples. The output does not include first-stage diagnostics, so a
+        regression of the endogenous ticker on the instruments (and the exogenous tickers) is the check: a weak fit there
+        makes the second stage unreliable, however significant it looks.
+
+        The second requirement, that the instruments reach the dependent ticker only through the endogenous one (the
+        exclusion restriction), cannot be tested with the data at hand when there are as many instruments as
+        endogenous regressors; it is an argument about the economics. A supplier, peer or index that reacts to the
+        same news as the dependent ticker violates it, and the estimate then carries that common reaction. The
+        Hausman-Wu test compares this fit with OLS and says whether the endogeneity correction was needed at all. The
+        standard errors are the unadjusted ones, which assume errors with a constant variance and no correlation over
+        time, an assumption that volatility clustering in returns breaks.
+
         Also known as: IV, 2SLS, IV-2SLS.
 
-        For more information, see the following book:
+        For more information, see the following sources:
 
+        - Basmann, R.L. (1957). "A Generalized Classical Method of Linear Estimation of Coefficients in
+          a Structural Equation." Econometrica, 25(1), 77-83.
+        - Bound, J., Jaeger, D.A. and Baker, R.M. (1995). "Problems with Instrumental Variables
+          Estimation when the Correlation between the Instruments and the Endogenous Explanatory
+          Variable is Weak." Journal of the American Statistical Association, 90(430), 443-450.
+        - Staiger, D. and Stock, J.H. (1997). "Instrumental Variables Regression with Weak Instruments."
+          Econometrica, 65(3), 557-586.
         - Wooldridge, J.M. (2010). "Econometric Analysis of Cross Section and Panel Data." MIT Press,
           2nd edition, chapter 5.
 
@@ -222,9 +249,33 @@ class CausalEconometrics:
         dates, whose returns are correlated, while the standard errors treat every observation as independent, so the
         p-value tends to be too low for closely related tickers.
 
+        Card and Krueger (1994) made the design known by comparing fast-food employment in New Jersey, which raised
+        its minimum wage, with neighbouring Pennsylvania, which did not. The logic carries over unchanged. beta_0 is
+        the average of the control tickers before the event, beta_1 the normal gap of the treated tickers, beta_2 the
+        change the control tickers went through, and delta the extra change of the treated tickers beyond it. A
+        positive and significant delta says the treated tickers earned more per period after the event than the
+        control tickers' path implies, a negative one less.
+
+        The key assumption, parallel trends, is that without the event the treated tickers would have changed as much
+        as the control tickers did. It cannot be tested after the event, only made plausible before it, and it fails
+        whenever the two groups react differently to what else happened in the window: control tickers from another
+        industry respond differently to a rate move, so the treated and control groups need to be alike in what drives
+        their returns, not only in their average. Any other news that hits only the treated tickers in the post period
+        is attributed to the event, and a move that starts before the event date because it was anticipated (a leaked
+        announcement, an expected rule) lands partly in the pre period and shrinks delta. Bertrand, Duflo and
+        Mullainathan (2004) showed that serial correlation of the outcome makes the conventional standard errors of
+        difference-in-differences far too small, so that tests reject far too often even when there is no effect; with
+        returns the cross-correlation of tickers on the same dates adds to this, and a borderline p-value deserves
+        little weight. A long post period also dilutes a short-lived effect into a small change in the average. The
+        event study measures the price impact around the date itself, and the synthetic control replaces parallel
+        trends with a weighted comparison built to track the treated ticker before the event.
+
         Also known as: DiD, DD, difference-in-differences estimator.
 
         For more information, see the following sources:
+
+        - Bertrand, M., Duflo, E. and Mullainathan, S. (2004). "How Much Should We Trust
+          Differences-In-Differences Estimates?" The Quarterly Journal of Economics, 119(1), 249-275.
 
         - Card, D. and Krueger, A.B. (1994). "Minimum Wages and Employment: A Case Study of the
           Fast-Food Industry in New Jersey and Pennsylvania." The American Economic Review, 84(4), 772-793.
@@ -412,9 +463,37 @@ class CausalEconometrics:
         A significant discontinuity means the dependent return behaves differently once the running variable crosses
         the cutoff, while a gap within its standard error shows no such jump.
 
+        Thistlethwaite and Campbell (1960) introduced the design to measure the effect of a merit award given above a
+        test-score cutoff, and Hahn, Todd and Van der Klaauw (2001) set out when the jump identifies a causal effect:
+        everything else that affects the outcome must change smoothly at the cutoff, so that only the treatment jumps
+        there. The Discontinuity is then the effect for observations at the cutoff, in the unit of the dependent
+        column (a return of 0.01 is one percentage point), and says nothing about observations far from it.
+
+        The bandwidth decides the result more than any other choice. A wide bandwidth uses more observations and gives
+        a smaller standard error, but lets the curvature of the relation far from the cutoff pass for a jump, as a
+        straight line is fitted to what may be a curve; a narrow one is closer to the cutoff but noisier. Imbens and
+        Kalyanaraman (2012) derive a bandwidth that balances the two, while the default here, half the range of the
+        running variable, is a broad starting point, so a jump that appears only at one bandwidth or disappears when
+        the kernel changes from uniform to triangular is fragile. A jump in a placebo cutoff where nothing should
+        happen points to curvature rather than an effect. The design also assumes the running variable cannot be
+        steered to just one side of the cutoff; McCrary (2008) tests for that with a jump in its density. With a
+        return as the running variable and a cutoff of zero, the comparison is between days the running ticker barely
+        rose and days it barely fell, which is a statement about co-movement on the same day rather than about a rule
+        switching on. The standard errors of each side are the classical OLS or WLS ones, which assume independent
+        errors with a constant variance.
+
         Also known as: RDD, sharp RD.
 
         For more information, see the following papers:
+
+        - Thistlethwaite, D.L. and Campbell, D.T. (1960). "Regression-Discontinuity Analysis: An
+          Alternative to the Ex Post Facto Experiment." Journal of Educational Psychology, 51(6), 309-317.
+        - Hahn, J., Todd, P. and Van der Klaauw, W. (2001). "Identification and Estimation of Treatment
+          Effects with a Regression-Discontinuity Design." Econometrica, 69(1), 201-209.
+        - McCrary, J. (2008). "Manipulation of the Running Variable in the Regression Discontinuity
+          Design: A Density Test." Journal of Econometrics, 142(2), 698-714.
+        - Imbens, G.W. and Kalyanaraman, K. (2012). "Optimal Bandwidth Choice for the Regression
+          Discontinuity Estimator." The Review of Economic Studies, 79(3), 933-959.
 
         - Imbens, G.W. and Lemieux, T. (2008). "Regression Discontinuity Designs: A Guide to Practice."
           Journal of Econometrics, 142(2), 615-635.
@@ -559,9 +638,35 @@ class CausalEconometrics:
         Its t-statistic follows a Student-t distribution with m - 1 degrees of freedom. Matching only balances the
         covariates it is given, so an influence the covariate tickers do not capture still biases the estimate.
 
+        The ATT answers a counterfactual question: in the periods with the move, how much higher or lower was the
+        dependent ticker's return than it would have been without it? Rosenbaum and Rubin (1983) show that this is
+        identified under two conditions. The first, unconfoundedness, is that given the covariates, whether a period
+        is treated is as good as random, so the covariates must include whatever drives both the treatment ticker's
+        move and the dependent ticker's return; a market-wide shock missing from them makes treated periods differ
+        from their matches for reasons other than the treatment. The second, overlap, is that every treated period has
+        untreated periods with a similar score. The caliper enforces it: treated periods without a control within
+        the caliper are dropped, so the ATT then describes the matched treated periods only, and a large gap between N
+        Treated and Matched Pairs signals poor overlap.
+
+        The matching itself brings choices that move the result. Matching without replacement in the order of the
+        dates lets early treated periods take the best controls, so later ones get worse matches when controls are
+        scarce. The standard error treats the matched differences as independent and ignores that the propensity
+        score is estimated; Abadie and Imbens (2006) show that the usual variance formulas do not hold for matching
+        estimators, and Abadie and Imbens (2016) that estimating the score changes the variance again, so the
+        t-statistic is a rough guide. Same-day co-movement is the main trap with returns: when the covariates and the
+        treatment ticker move on the same date as the dependent ticker, the ATT mixes the treatment with the common
+        reaction to the day's news, and a dependent ticker that is itself part of what moves the treatment ticker
+        reverses the direction of the effect. Regressing the treatment indicator on the covariates with the binary
+        choice regression shows how well they explain the treatment before relying on the match.
+
         Also known as: PSM, nearest-neighbor propensity matching.
 
         For more information, see the following papers:
+
+        - Abadie, A. and Imbens, G.W. (2006). "Large Sample Properties of Matching Estimators for Average
+          Treatment Effects." Econometrica, 74(1), 235-267.
+        - Abadie, A. and Imbens, G.W. (2016). "Matching on the Estimated Propensity Score."
+          Econometrica, 84(2), 781-807.
 
         - Rosenbaum, P.R. and Rubin, D.B. (1983). "The Central Role of the Propensity Score in
           Observational Studies for Causal Effects." Biometrika, 70(1), 41-55.

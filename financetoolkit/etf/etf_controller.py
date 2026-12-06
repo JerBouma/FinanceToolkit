@@ -8,7 +8,6 @@ from collections.abc import Callable
 import numpy as np
 import pandas as pd
 
-from financetoolkit import currencies_model
 from financetoolkit.etf import etf_model
 from financetoolkit.helpers import label_holdings, match_holdings
 from financetoolkit.portfolio import portfolio_model
@@ -104,7 +103,7 @@ class ETF:
                 listing currency unknown.
             prices_function (Callable[[list[str], str, str], pd.DataFrame] | None, optional):
                 Retrieves the daily closing prices of other tickers (the holdings, and currency
-                pairs such as GBPUSD=X for the exchange rates) between two dates, for the
+                pairs such as USDGBP=X for the exchange rates) between two dates, for the
                 contribution of the holdings and the dollar volume of funds listed in another
                 currency. Defaults to None.
             sector_function (Callable[[list[str]], pd.Series] | None, optional): Retrieves
@@ -184,8 +183,12 @@ class ETF:
         """
         The factor that converts the prices of every ticker (the index of currencies) into
         the target currency on each date: the minor unit's factor (a price in pence is a
-        hundredth of a pound) times the exchange rate of that date, or the last one before it
-        on a day without a rate. It is 1 for a ticker whose currency (or a target) is unknown,
+        hundredth of a pound) divided by the exchange rate of that date, or the last one
+        before it on a day without a rate. The rate is the one the Toolkit converts its prices
+        with, the target currency per the listing currency (EURUSD=X, the dollars per euro,
+        for a price in dollars converted to euros): a provider's pair the other way round
+        (USDEUR=X) is a series of its own whose daily closes can differ, so a fund converted
+        here and its own prices converted by the Toolkit would return differently. It is 1 for a ticker whose currency (or a target) is unknown,
         and NaN, with a logged warning, without an exchange rate.
         """
         factors = pd.DataFrame(1.0, index=dates, columns=currencies.index)
@@ -200,7 +203,9 @@ class ETF:
                 continue
             factors[ticker] = factor / target_factor
             if major != target_major:
-                pairs[ticker] = currencies_model.get_fx_ticker(major, target_major)
+                pairs[ticker] = portfolio_model.get_exchange_rate_ticker(
+                    target_major, major
+                )
         if not pairs:
             return factors
 
@@ -231,7 +236,7 @@ class ETF:
                     .reindex(dates)
                 )
         for ticker, pair in pairs.items():
-            factors[ticker] = factors[ticker] * rates[pair]
+            factors[ticker] = factors[ticker] / rates[pair]
 
         if missing := sorted(pair for pair in tickers if rates[pair].isna().all()):
             logger.warning(

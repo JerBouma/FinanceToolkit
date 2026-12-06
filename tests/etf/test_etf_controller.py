@@ -503,7 +503,7 @@ def test_the_dollar_volume_of_a_fund_in_pence_is_in_dollars(etf):
     days = pd.date_range("2024-12-01", "2027-01-31")
     etf._currency_function = lambda: pd.Series({"AAA": "GBp", "BBB": "USD"})
     etf._prices_function = lambda tickers, start, end: pd.DataFrame(
-        {"GBPUSD=X": 1.25}, index=days
+        {"USDGBP=X": 0.8}, index=days
     ).loc[start:end, tickers]
     with_information(etf, NAV_Currency="GBP")
 
@@ -532,7 +532,7 @@ def test_a_dollar_volume_without_an_exchange_rate_is_nan(etf, caplog):
     assert pd.isna(liquidity.loc["Average Dollar Volume", "AAA"])
     assert pd.isna(liquidity.loc["Price Impact per $100 Million", "AAA"])
     assert liquidity.loc["Average Dollar Volume", "BBB"] > 0
-    assert "No EURUSD=X exchange rate is available" in caplog.text
+    assert "No USDEUR=X exchange rate is available" in caplog.text
 
 
 def test_a_holding_listed_abroad_contributes_in_the_fund_currency():
@@ -540,10 +540,10 @@ def test_a_holding_listed_abroad_contributes_in_the_fund_currency():
     after = dates > "2026-09-30"
     # X gains 10% in dollars; Y is flat in euros while the euro gains 10% against the dollar,
     # so the fund, which holds Y in dollars, gains 0.5 * 10% + 0.4 * 10% = 9%.
-    prices = pd.DataFrame(100.0, index=dates, columns=["FND", "X", "Y", "EURUSD=X"])
+    prices = pd.DataFrame(100.0, index=dates, columns=["FND", "X", "Y", "USDEUR=X"])
     prices.loc[after, "X"] = 110.0
-    prices["EURUSD=X"] = 1.0
-    prices.loc[after, "EURUSD=X"] = 1.1
+    prices["USDEUR=X"] = 1.0
+    prices.loc[after, "USDEUR=X"] = 1 / 1.1
     prices.loc[after, "FND"] = 109.0
     holdings = pd.DataFrame(
         {
@@ -587,7 +587,7 @@ def test_assets_without_a_nav_currency_are_in_the_listing_currency(etf):
     days = pd.date_range("2024-12-01", "2027-01-31")
     etf._currency_function = lambda: pd.Series({"AAA": "GBp", "BBB": "USD"})
     etf._prices_function = lambda tickers, start, end: pd.DataFrame(
-        {"GBPUSD=X": 1.25}, index=days
+        {"USDGBP=X": 0.8}, index=days
     ).loc[start:end, tickers]
 
     liquidity = etf.get_liquidity(rounding=12)
@@ -621,7 +621,7 @@ def _fund_in_pounds(rates_available: bool) -> ETF:
         },
         axis=1,
     )
-    rates = pd.DataFrame({"USDGBP=X": usd_to_gbp}, index=dates)
+    rates = pd.DataFrame({"GBPUSD=X": 1 / usd_to_gbp}, index=dates)
     return ETF(
         tickers=["VUSA.L"],
         historical_function=lambda: daily,
@@ -1041,13 +1041,17 @@ def test_the_cumulative_weight_runs_from_the_largest_holding_down():
 def test_with_a_currency_the_fund_and_its_holdings_contribute_in_that_currency():
     dates = pd.bdate_range("2026-09-21", "2026-11-03")
     after = dates > "2026-09-30"
-    # The fund and X are in dollars and Y in euros; the dollar loses 10% against the euro.
-    # In dollars X gains 10% and the fund 5%, in euros X is flat and the fund loses 1/1.1 * 1.05.
-    prices = pd.DataFrame(100.0, index=dates, columns=["FND", "X", "Y", "USDEUR=X"])
+    # The fund and X are in dollars and Y in euros; the euro gains 10% against the dollar.
+    # In dollars X gains 10% and the fund 5%, in euros X is flat and the fund returns
+    # 1.05 / 1.1 - 1, as the Toolkit's own prices in euros give.
+    prices = pd.DataFrame(100.0, index=dates, columns=["FND", "X", "Y", "EURUSD=X"])
     prices.loc[after, "X"] = 110.0
     prices.loc[after, "FND"] = 105.0
-    prices["USDEUR=X"] = 1.0
-    prices.loc[after, "USDEUR=X"] = 1 / 1.1
+    prices["EURUSD=X"] = 1.0
+    prices.loc[after, "EURUSD=X"] = 1.1
+    # The provider's pair the other way round is a series of its own that differs from
+    # EURUSD=X; the Toolkit converts its prices with EURUSD=X, so the fund is as well.
+    prices["USDEUR=X"] = 1 / 1.1
     holdings = pd.DataFrame(
         {"Weight": [0.5 * 1.1 / 1.05, 0.5 / 1.05], "Updated At": ["2026-11-03"] * 2},
         index=pd.MultiIndex.from_tuples(

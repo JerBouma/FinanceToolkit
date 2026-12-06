@@ -57,6 +57,7 @@ class PortfolioConstructionBase:
         portfolio_weights: dict | None = None,
         price_function: Callable[[list[str], str, str], pd.DataFrame] | None = None,
         profile_function: Callable[[], pd.DataFrame] | None = None,
+        market_cap_function: Callable[[], tuple[pd.Series, str] | None] | None = None,
         fund_function: Callable[[str, list[str]], pd.DataFrame] | None = None,
         currency_function: Callable[[], pd.Series] | None = None,
         rounding: int | None = 4,
@@ -81,6 +82,9 @@ class PortfolioConstructionBase:
                 to None.
             profile_function (Callable | None, optional): Retrieves the company profiles
                 (sector, country, market capitalization). Defaults to None.
+            market_cap_function (Callable | None, optional): Retrieves today's market
+                capitalization of the assets in one currency, with that currency. Defaults
+                to None, which takes them from the profiles as they are.
             fund_function (Callable | None, optional): Retrieves the sector, country or
                 holding weights of funds. Defaults to None.
             currency_function (Callable | None, optional): Retrieves the currency each
@@ -114,6 +118,7 @@ class PortfolioConstructionBase:
         self._portfolio_weights = portfolio_weights
         self._price_function = price_function
         self._profile_function = profile_function
+        self._market_cap_function = market_cap_function
         self._fund_function = fund_function
         self._currency_function = currency_function
         self._currencies: pd.Series | None = None
@@ -309,10 +314,29 @@ class PortfolioConstructionBase:
         )
         return 0.0 if np.isnan(risk_free_rate) else risk_free_rate
 
-    def _get_benchmark_returns(self, period: str) -> pd.Series | None:
-        """The returns of the benchmark per period, None when there is no benchmark."""
-        returns = self._historical_data[period]["Return"]
-        return returns.get(BENCHMARK_TICKER)
+    def _get_benchmark_returns(
+        self, period: str, index: pd.Index | None = None
+    ) -> pd.Series | None:
+        """
+        The returns of the benchmark per period, None when there is no benchmark. With an
+        index (the periods the assets' returns are kept on, see _get_returns), a return of
+        the benchmark in a period that is not kept is carried into the next kept period,
+        compounded, as the assets' returns are, so no return of the benchmark is lost:
+        Π (1 + r_t) - 1 over the periods since the last one kept. The first kept period has
+        its own return only, and a kept period without any benchmark return since the last
+        one has none.
+        """
+        benchmark = self._historical_data[period]["Return"].get(BENCHMARK_TICKER)
+        if benchmark is None or index is None or len(index) == 0:
+            return benchmark
+        benchmark = benchmark.loc[index[0] : index[-1]].dropna()
+        # Each return goes to the first kept period on or after its own.
+        into = index[index.searchsorted(benchmark.index)]
+        grouped = benchmark.groupby(into)
+        compounded = (1 + benchmark).groupby(into).prod().sub(1)
+        # A period that carries nothing keeps its own return, unchanged by the compounding.
+        compounded = compounded.where(grouped.count() > 1, grouped.first())
+        return compounded.reindex(index)
 
     def _get_factor_returns(
         self,
@@ -399,7 +423,7 @@ class PortfolioConstructionBase:
                 expected_returns,
                 expected_returns_span,
                 (
-                    self._get_benchmark_returns(period)
+                    self._get_benchmark_returns(period, returns.index)
                     if expected_returns == "capm"
                     or covariance == "ledoit_wolf_single_factor"
                     else None

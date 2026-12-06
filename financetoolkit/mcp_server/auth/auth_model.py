@@ -1261,7 +1261,10 @@ def authorize_page_headers(redirect_uri: str) -> dict[str, str]:
     """
     The headers of the authorization page: those of every page, with a policy that runs
     only the page's own script and submits the form only to this server, which then sends
-    the browser on to the redirect URI (browsers check that step against form-action too).
+    the browser on to the redirect URI. Browsers check that step and every redirect after it
+    against form-action, and some clients' redirect URIs send the browser on to another host
+    (Gemini's oauth-redirect.googleusercontent.com), so any https address is allowed, and
+    the redirect URI's own address for a custom scheme or a local http address.
 
     Args:
         redirect_uri (str): The validated redirect URI of the authorization request.
@@ -1286,7 +1289,7 @@ def authorize_page_headers(redirect_uri: str) -> dict[str, str]:
         "Content-Security-Policy": (
             "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; "
             f"script-src 'sha256-{AUTHORIZE_SCRIPT_HASH}'; "
-            f"form-action 'self' {destination}; base-uri 'none'; frame-ancestors 'none'"
+            f"form-action 'self' https: {destination}; base-uri 'none'; frame-ancestors 'none'"
         ),
     }
 

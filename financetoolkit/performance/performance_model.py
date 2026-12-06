@@ -6694,10 +6694,9 @@ def get_beta_fragility_heuristic(
     - w_low = (Benchmark_high - Benchmark_middle) / (Benchmark_high - Benchmark_low)
     - w_high = (Benchmark_middle - Benchmark_low) / (Benchmark_high - Benchmark_low)
 
-    Where low, middle (position n // 2) and high are the observations with the lowest,
-    median and highest benchmark return (both weights 0.5 when the benchmark does not move).
-    A negative H means the asset's returns are concave in the market's (it loses more in
-    large falls than a linear Beta suggests), a sign of fragility.
+    Where low, middle (position n // 2) and high are the observations with the lowest, median and highest benchmark return
+    (both weights 0.5 when the benchmark does not move). A negative H means the asset's returns are concave in the
+    market's returns (it loses more in large falls than a linear Beta suggests), a sign of fragility.
 
     For more information, see the following sources:
 

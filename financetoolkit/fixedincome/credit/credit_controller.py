@@ -311,9 +311,8 @@ class CreditFixedIncome:
         rating category, as an index value. ICE Data Indices calculates it and FRED (Federal Reserve Bank of St.
         Louis) republishes it.
 
-        The total return is the actual rate of return of an investment or a pool of investments over a given
-        evaluation period. It includes interest, capital gains, dividends and distributions realized over that
-        period, so for a bond index it combines the coupons with the changes in the bonds' prices.
+        The total return includes the interest, capital gains, dividends and distributions realized over a period, so
+        for a bond index it combines the coupons with the changes in the bonds' prices.
 
         Data source:
         - FRED (Federal Reserve Bank of St. Louis), ICE BofA US Corporate and High Yield Index Total Return Index Value
@@ -420,11 +419,10 @@ class CreditFixedIncome:
         investors.
 
         The yield to worst of an ICE BofA index is the lowest yield the US corporate bonds of a given maturity or
-        rating category pay if their issuers redeem them at the least favourable moment for investors. ICE Data
-        Indices calculates it and FRED (Federal Reserve Bank of St. Louis) republishes it.
+        rating category pay, short of a default, if their issuers redeem them at the least favourable moment for
+        investors. ICE Data Indices calculates it and FRED (Federal Reserve Bank of St. Louis) republishes it.
 
-        Yield to worst is the lowest potential yield that a bond can generate without the issuer defaulting. The
-        standard US convention for this series is to use semi-annual coupon payments, whereas the standard in the
+        The standard US convention for this series is to use semi-annual coupon payments, whereas the standard in the
         foreign markets is to use coupon payments with frequencies of annual, semi-annual, quarterly, and monthly.
         These series state every index in semi-annual terms, so the yields are compounded twice a year whatever the
         coupon frequency.

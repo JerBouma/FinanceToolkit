@@ -2589,10 +2589,12 @@ class StationarityEconometrics:
         variance: more frequencies lower the standard error, but let short-run autocorrelation bias d, so a strongly
         autocorrelated short-memory series can look like one with long memory.
 
-        The Local Whittle Estimator of Robinson (1995b), also called the Gaussian semiparametric estimator, estimates d
-        from the same low frequencies as the Geweke-Porter-Hudak Estimator, but by maximising a local Whittle likelihood
-        of the periodogram instead of a log regression. It needs no assumption of normality and has a smaller variance
-        than the log-periodogram regression for the same frequencies.
+        The Local Whittle Estimator of Robinson (1995b), also called the Gaussian semiparametric estimator, estimates the
+        memory parameter d, the fraction of differencing that leaves short memory (above 0 persistent, below 0
+        anti-persistent), from the periodogram at the lowest frequencies. Where the Geweke-Porter-Hudak (GPH) Estimator
+        regresses the log periodogram on those frequencies, it maximises a local Whittle likelihood of the periodogram.
+        It needs no assumption of normality and has a smaller variance than the log-periodogram regression for the same
+        frequencies.
 
         The formula for the Local Whittle Estimator starts from the periodogram I of the series at the m lowest Fourier
         frequencies lambda_j, j = 1, ..., m:

@@ -957,8 +957,8 @@ class MarketsFixedIncome(CurvesFixedIncome):
         they give it, from a parametric curve with a handful of parameters to a spline that follows the prices more
         closely.
 
-        The fit is the same for every discount function. Each bond's price on the curve is its coupons and principal
-        discounted with it:
+        Every method fits its discount function to the bond prices. Each bond's price on the curve is its coupons and
+        principal discounted with it:
 
         - Model Price_i = sum(CF_{i,k} * d(t_{i,k}))
 

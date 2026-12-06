@@ -53,13 +53,12 @@ class RegressionEconometrics:
         independent tickers, such as a beta against an index, on the returns by default, or a
         robust (M-estimation) regression that outliers do not dominate.
 
-        The Ordinary Least Squares (OLS) regression and its robust (M-estimation) counterparts are linear regressions:
-        they explain one series, the dependent ticker, with a straight line (or plane) through one or more other series,
-        the independent tickers. Each coefficient is the expected change in the dependent ticker for a one-unit change
-        in that independent ticker, holding the others fixed, and the intercept is what remains when all of them are
-        zero. With returns this estimates how strongly one asset moves with others, such as a beta against an index. The
-        estimators differ in how much a single observation may pull the line: least squares squares every residual, the
-        robust M-estimators weight an observation down once its residual is large.
+        A linear regression explains one series, the dependent ticker, with a straight line (or plane) through one or more
+        other series, the independent tickers. Each coefficient is the expected change in the dependent ticker for a
+        one-unit change in that independent ticker, holding the others fixed, and the intercept is what remains when all
+        of them are zero. With returns this estimates how strongly one asset moves with others, such as a beta against an
+        index. The estimators differ in how much a single observation may pull the line: least squares squares every
+        residual, the robust M-estimators weight an observation down once its residual is large.
 
         The Ordinary Least Squares (OLS) regression chooses the coefficients that minimize the sum of squared residuals.
         Under the classical assumptions (linearity, no perfect multicollinearity, homoskedastic and uncorrelated errors)
@@ -662,17 +661,17 @@ class RegressionEconometrics:
         positive depends on the independent tickers, with the Logistic or the Probit Regression.
 
         A binary choice regression explains an outcome that is either 1 or 0, here whether the dependent ticker's return
-        is positive, with one or more other series. A linear regression on such an outcome can predict probabilities
-        below 0 or above 1; a binary choice model passes the linear combination of the independent tickers through a
-        distribution function, which maps any value onto the range from 0 to 1. Both models are fitted by maximum
-        likelihood. They answer whether an asset tends to be up when the others move a certain way, rather than by how
+        is positive, with one or more other series. A linear regression on such an outcome can predict probabilities below
+        0 or above 1; a binary choice model passes the linear combination of the independent tickers through a
+        distribution function, which maps any value onto the range from 0 to 1. A binary choice model is fitted by maximum
+        likelihood. It answers whether an asset tends to be up when the others move a certain way, rather than by how
         much, which is what a linear regression estimates. The coefficients are per unit of the independent ticker's
         return, and a unit is a return of 100%. With returns of the same period as regressors the model describes
         co-movement and predicts nothing; a forecast needs regressors known in advance, such as the returns of the
         previous period.
 
         The Logit Model, introduced by Berkson (1944), uses the logistic function as its link: the log-odds of a
-        positive return are linear in the independent tickers.
+        positive return, ln(p / (1 - p)) for a probability p, are linear in the independent tickers.
 
         The formula for the Logit Model first turns the dependent ticker's return r_t into the binary outcome y_t:
 
@@ -723,11 +722,12 @@ class RegressionEconometrics:
         - Pseudo R^2 = 1 - ln(L(hat(beta))) / ln(L_0)
 
         A positive coefficient means a higher probability of a positive return, but its size is a shift of the latent
-        normal variable, not a change in the log-odds. A p-value below the chosen significance level (such as 0.05)
-        means the coefficient differs from zero. The logistic and the standard normal distribution functions have a
-        similar shape, so the Probit and Logit Model give similar fitted probabilities and their coefficients differ
-        mainly in scale (the logistic distribution has a standard deviation of pi / sqrt(3), about 1.8). The Probit
-        Model underlies two-step estimators such as the selection correction of Heckman (1979).
+        normal variable, not a change in the log-odds, ln(p / (1 - p)) for a probability p, that a Logit coefficient
+        measures. A p-value below the chosen significance level (such as 0.05) means the coefficient differs from zero.
+        The logistic and the standard normal distribution functions have a similar shape, so the Probit and Logit Model
+        give similar fitted probabilities and their coefficients differ mainly in scale (the logistic distribution has a
+        standard deviation of pi / sqrt(3), about 1.8). The Probit Model underlies two-step estimators such as the
+        selection correction of Heckman (1979).
 
         For more information about the methods, see the following papers:
 

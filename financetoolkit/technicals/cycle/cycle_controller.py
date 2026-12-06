@@ -588,8 +588,8 @@ class CycleTechnicals:
         - Quadrature = H(Detrender)
 
         Where Price is the close, x(t-k) the value of x k periods ago and H the Hilbert transform, whose bandwidth
-        follows the Period of the period before: the period of the homodyne discriminator before its last smoothing
-        (see the Dominant Cycle Period).
+        follows the Period of the period before: the period of the homodyne discriminator before its last smoothing,
+        which the Hilbert Transform Dominant Cycle Period smooths and reports.
 
         For more information, see the following sources:
 
@@ -721,9 +721,9 @@ class CycleTechnicals:
         While the price trends, the phase barely moves and the two lines run apart without crossing, which tells a
         cycle from a trend.
 
-        The Hilbert Transform SineWave (HT_SINE) of John Ehlers (2001) measures the phase over the dominant cycle
-        period, which it measures from the price itself with the Hilbert transform, so the window follows the cycle
-        as it lengthens or shortens. Angles are in degrees.
+        The Hilbert Transform SineWave (HT_SINE) of John Ehlers (2001) takes the phase over the dominant cycle period,
+        estimated from the price itself with the Hilbert transform, so the window follows the cycle as it lengthens or
+        shortens. Angles are in degrees.
 
         The formula for the Hilbert Transform SineWave first smooths the price with a four-period weighted moving
         average:
@@ -2021,8 +2021,8 @@ class CycleTechnicals:
         low-pass filter that removes the cycles shorter than k periods. The Reflex swings around zero with the cycle:
         its peaks and troughs mark the turns of the cycle, at about the time they happen rather than after them.
 
-        The Trendflex keeps the differences between the latest smoothed price and each smoothed price of the window as
-        they are, so it measures how far the price has moved away from its recent path: the trend.
+        The Trendflex sums the differences between the latest smoothed price and each smoothed price of the window
+        without adjusting them, so it measures how far the price has moved away from its recent path: the trend.
 
         The formula for the Trendflex first smooths the price with a two-pole SuperSmoother whose critical period is
         half the window of n periods:

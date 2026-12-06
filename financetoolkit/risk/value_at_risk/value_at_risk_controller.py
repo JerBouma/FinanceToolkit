@@ -371,13 +371,13 @@ class ValueAtRiskRisk:
 
         - GARCH VaR = Mu + Volatility_{t+1} * InverseF(alpha)
 
-        Where Mu is the constant mean and Volatility_{t+1} the one-step volatility forecast of a GARCH-family model
-        fitted by maximum likelihood, InverseF the quantile function of its standardized innovations (normal,
-        Student-t or skewed) and alpha the tail probability (0.05 for the 95% confidence level). Volatility clusters:
-        a turbulent day tends to follow a turbulent day. The GARCH VaR builds that in, so it responds to the latest
-        volatility where the other methods weigh every return of the period equally: it rises quickly in a turbulent
-        market and falls back as the market calms. That makes it the VaR of tomorrow given today, rather than the VaR
-        of an average day of the period.
+        Where Mu is the constant mean and Volatility_{t+1} the one-step volatility forecast of a GARCH-family model fitted
+        by maximum likelihood, InverseF the quantile function of its standardized innovations (normal, Student-t or
+        skewed) and alpha the tail probability (0.05 for the 95% confidence level). Volatility clusters: a turbulent day
+        tends to follow a turbulent day. The GARCH VaR builds that in, so it responds to the latest volatility where a VaR
+        estimated from the returns of the period weighs every return equally: it rises quickly in a turbulent market and
+        falls back as the market calms. That makes it the VaR of tomorrow given today, rather than the VaR of an average
+        day of the period.
 
         The Filtered Historical VaR, from filtered historical simulation (FHS), combines the GARCH VaR with the
         Historical VaR: it takes the empirical quantile of the standardized residuals of the GARCH fit instead of a
@@ -712,8 +712,8 @@ class ValueAtRiskRisk:
         methods differ in how they estimate the tail, from the plain history to fitted distributions and volatility
         models.
 
-        Several tail probabilities alpha_1 to alpha_K can be combined into the Weighted Conditional Value at Risk
-        (Weighted CVaR), the weighted sum of the CVaR at each of them.
+        The Weighted Conditional Value at Risk (Weighted CVaR) combines several tail probabilities alpha_1 to alpha_K: it
+        is the weighted sum of the CVaR at each of them.
 
         The formula for the Weighted Conditional Value at Risk is as follows:
 
@@ -890,9 +890,9 @@ class ValueAtRiskRisk:
         - GARCH CVaR = Mu + Volatility_{t+1} * ES_z
 
         Volatility clusters: a turbulent day tends to follow a turbulent day. The GARCH CVaR builds that in, so it
-        responds to the latest volatility where the other methods weigh every return of the period equally: it rises
-        quickly in a turbulent market and falls back as the market calms. That makes it the CVaR of tomorrow given
-        today, rather than the CVaR of an average day of the period.
+        responds to the latest volatility where a CVaR estimated from the returns of the period weighs every return
+        equally: it rises quickly in a turbulent market and falls back as the market calms. That makes it the CVaR of
+        tomorrow given today, rather than the CVaR of an average day of the period.
 
         The Filtered Historical CVaR, from filtered historical simulation (FHS), combines the GARCH CVaR with the
         Historical CVaR: it averages the empirical tail of the standardized residuals of the GARCH fit instead of the

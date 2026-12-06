@@ -2186,17 +2186,18 @@ class CurvesFixedIncome:
         every date: the level, slope and curvature factors that describe each curve with a
         few parameters.
 
-        The Nelson-Siegel-Svensson Model (NSS) is a parametric curve model: it describes the whole yield curve with a
-        handful of parameters. A government yield curve is observed at a dozen maturities, each with its own noise, and
-        a parametric curve model smooths out the noise of individual maturities, gives a yield for any maturity in
-        between and turns the history of curves into a history of a few factors, the level, the slope and the curvature,
-        which move with monetary policy and the economic cycle. The models here are fitted to continuously compounded
+        A parametric curve model describes the whole yield curve with a handful of parameters. A government yield curve
+        is observed at a dozen maturities, each with its own noise, and a parametric curve model smooths out the noise
+        of individual maturities, gives a yield for any maturity in between and turns the history of curves into a
+        history of a few factors, the level, the slope and the curvature, which move with monetary policy and the
+        economic cycle. The models here are fitted to continuously compounded
         zero-coupon rates, as central banks fit them, so their parameters are continuously compounded rates that compare
         with the published ones; the yields they give at chosen maturities are converted to annual compounding.
 
-        The Nelson-Siegel-Svensson Model is the Nelson-Siegel Model with a second hump. Svensson (1994) added a second
-        curvature term with its own decay, which gives the curve the flexibility to fit the long end and the more
-        complex shapes of the forward curve. It is the model central banks such as the European Central Bank, the
+        The Nelson-Siegel-Svensson Model (NSS) describes the yield curve with a level, a slope and two humps, six
+        parameters. Svensson (1994) added the second hump, a curvature term with its own decay, to the Nelson-Siegel
+        Model, which gives the curve the flexibility to fit the long end and the more complex shapes of the forward
+        curve. It is the model central banks such as the European Central Bank, the
         Bundesbank and the Federal Reserve (Gürkaynak, Sack and Wright, 2007) publish their curves with.
 
         The formula for the Nelson-Siegel-Svensson Model builds the zero rate at a maturity of m years from the
@@ -2427,7 +2428,7 @@ class CurvesFixedIncome:
         - Total = Carry + Roll Down
         - Total = P(T - h) / P(T) - (1 + r)^h
 
-        Where Roll Down is the Roll-Down and:
+        Where:
 
         - z(m) = The zero-coupon rate of maturity m, annually compounded
         - P(m) = (1 + z(m))^(-m), the price of a zero-coupon bond paying 1 at m

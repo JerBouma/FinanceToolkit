@@ -245,9 +245,9 @@ class VolatilityRisk:
         positive power. A power below 2 weighs large shocks less than the GARCH does, a power above 2 more. Like the
         GARCH it treats falls and rises alike.
 
-        The Absolute Value GARCH (AVGARCH) is the absolute value model of the family GARCH of Hentschel (1995): the
-        volatility reacts to the size of the last standardized shock, which can be shifted as well as rotated, so
-        the smallest reaction need not come from a shock of zero.
+        The Absolute Value GARCH (AVGARCH) is the absolute value model within the family of GARCH models of Hentschel
+        (1995): the volatility reacts to the size of the last standardized shock, which can be shifted as well as rotated,
+        so the smallest reaction need not come from a shock of zero.
 
         The formula for the Absolute Value GARCH first measures the shock e_t in units of the conditional volatility
         sigma_t, the standardized shock z_t:

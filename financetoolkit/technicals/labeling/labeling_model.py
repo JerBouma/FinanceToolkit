@@ -667,8 +667,8 @@ def get_label_concurrency(holding_periods: pd.Series) -> pd.Series:
     Calculate the concurrency of labels: per date, the number of labels whose span, from the label's date to its
     barrier, includes the date.
 
-    Open_{i,t} is 1 when label i is open on t (Start_i <= t <= End_i, with End_i the date `Holding Period` periods after
-    Start_i) and 0 otherwise, and the sum runs over the labels i.
+    Open_{i,t} is 1 when label i is open on t (Start_i <= t <= End_i, where End_i is the date `Holding Period` periods
+    after Start_i) and 0 otherwise, and the sum runs over the labels i.
 
     The formula is as follows:
 

@@ -562,14 +562,14 @@ class RatesEconomics:
         aggregates.
 
         Money is whatever households and companies can spend directly or turn into spending quickly: cash, bank
-        deposits and other liquid assets. Central banks measure it in aggregates from narrow to broad, each adding
-        assets that are a little less liquid than the one before, and watch how it relates to spending and
-        prices, as the quantity theory of money links the growth of money to inflation.
+        deposits and other liquid assets. Central banks watch how it relates to spending and prices, as the quantity
+        theory of money links the growth of money to inflation.
 
         The Money Supply is the stock of money in circulation in a country, measured in five aggregates from the
-        narrowest, M0, to the broadest, M4. Friedman and Schwartz (1963) traced the money stock of the United
-        States over almost a century and found that its swings went together with those of income and prices,
-        most dramatically when it fell by about a third in the contraction of 1929-1933.
+        narrowest, M0, to the broadest, M4, each adding assets that are a little less liquid than the one before.
+        Friedman and Schwartz (1963) traced the money stock of the United States over almost a century and found that
+        its swings went together with those of income and prices, most dramatically when it fell by about a third in
+        the contraction of 1929-1933.
 
         The formula for the Money Supply starts from the narrowest aggregate, M_0, the physical currency plus the
         accounts at the central bank that can be exchanged for it:
@@ -2030,9 +2030,9 @@ class RatesEconomics:
         - Balanced Approach Rate = Neutral Rate + Inflation Rate + 0.5 * (Inflation Rate - Inflation Target) +
           1.0 * Output Gap
 
-        It then weighs that rate against Policy Rate(t-1), the policy rate of the year before, with rho the weight
-        of the previous quarter's rate. Four quarterly adjustments in a year put rho^4 on the previous year's rate
-        (0.52 at 0.85):
+        It then weighs that rate against Policy Rate(t-1), the policy rate a year earlier. With rho the weight each
+        quarterly adjustment puts on the rate of the quarter before, four adjustments in a year put rho^4 on the rate
+        of a year earlier (0.52 at 0.85):
 
         - Inertial Taylor Rule Rate = rho^4 * Policy Rate(t-1) + (1 - rho^4) * Balanced Approach Rate
 
@@ -4007,8 +4007,8 @@ class RatesEconomics:
         Laubach and Williams found that the natural rate of the United States varied considerably over time and
         moved with the trend growth rate of output. It covers the United States only.
 
-        The Holston-Laubach-Williams Natural Rate of Holston, Laubach and Williams (2017) applies the same model to
-        the United States, Canada and the euro area, with the trend growth entering one for one. Since 2023 it
+        The Holston-Laubach-Williams Natural Rate of Holston, Laubach and Williams (2017) applies the Laubach-Williams
+        model to the United States, Canada and the euro area, with the trend growth entering one for one. Since 2023 it
         accounts for the COVID-19 pandemic with a time-varying volatility and a supply shock indicator.
 
         The formula for the Holston-Laubach-Williams Natural Rate defines the Output Gap as the gap between the log

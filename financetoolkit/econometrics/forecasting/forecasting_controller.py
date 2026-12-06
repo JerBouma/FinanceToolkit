@@ -2059,7 +2059,7 @@ class ForecastingEconometrics:
 
         Where S_{i,j,t}(H) is the normalized generalized variance share of ticker i's H-step forecast error variance
         due to shocks to ticker j, from the VAR fitted on the window of observations up to t, and N the number of
-        tickers. Both are decimals.
+        tickers. The Total Connectedness and the Net Connectedness are decimals.
 
         A total connectedness that jumps marks a period in which shocks travel between the tickers (2008 in Diebold and
         Yilmaz, 2012);
@@ -2291,11 +2291,11 @@ class ForecastingEconometrics:
         A forecast error measure sums up how far a forecast lies from the values it forecasts in one number, in the
         units of the series itself. Here it compares two tickers directly, one taken as the forecast of the other: a
         simple, tracking-error style measure of how closely two series move together, such as a fund and its index or
-        two listings of the same asset. A lower value means the two series track each other more closely. Both measures
-        are per period, so a daily value is multiplied by the square root of 252 to annualize it.
+        two listings of the same asset. A lower value means the two series track each other more closely. A forecast
+        error measure is per period, so a daily value is multiplied by the square root of 252 to annualize it.
 
-        The Root Mean Squared Error (RMSE) is the square root of the average squared difference between the two series.
-        It is the forecast error measure that least squares minimizes.
+        The Root Mean Squared Error (RMSE) is the square root of the average squared difference between a series and its
+        forecast, here a second ticker. It is the forecast error measure that least squares minimizes.
 
         The formula for the Root Mean Squared Error is as follows:
 
@@ -2306,8 +2306,8 @@ class ForecastingEconometrics:
         the tracking error but is not the same: the tracking error is the standard deviation of the return differences,
         which leaves out their average, while the Root Mean Squared Error includes it.
 
-        The Mean Absolute Error (MAE) is the average absolute difference between the two series: every difference counts
-        in proportion to its size.
+        The Mean Absolute Error (MAE) is the average absolute difference between a series and its forecast, here a second
+        ticker: every difference counts in proportion to its size.
 
         The formula for the Mean Absolute Error is as follows:
 
@@ -2315,7 +2315,8 @@ class ForecastingEconometrics:
 
         Where a_t and b_t are the values of the two series on the n dates where both have one. As it does not square the
         differences, the Mean Absolute Error is less sensitive to occasional outliers than the Root Mean Squared Error,
-        and it is never larger than it: the gap between the two shows how uneven the differences are.
+        and it is never larger than it: the gap between the Mean Absolute Error and the Root Mean Squared Error shows how
+        uneven the differences are.
 
         For more information, see the following paper:
 
@@ -3019,9 +3020,10 @@ class ForecastingEconometrics:
         chance: the null hypothesis is that the forecast and the return are independent, the one-sided alternative that
         the forecast gets the direction right more often (or, weighted by size, earns more) than chance. A forecast that
         is right about the sign more than half of the time is not necessarily useful: in a rising market a forecast that
-        is always positive is right on most days. These tests compare the forecast with what an uninformed forecast with
-        the same share of positive calls would achieve. The forecast is by default time-series momentum (Moskowitz, Ooi
-        and Pedersen, 2012), the average of the w returns before period t, a year of returns by default:
+        is always positive is right on most days. A directional accuracy test compares the forecast with what an
+        uninformed forecast with the same share of positive calls would achieve. The forecast is by default time-series
+        momentum (Moskowitz, Ooi and Pedersen, 2012), the average of the w returns before period t, a year of returns by
+        default:
 
         - Forecast_t = sum(i=1..w, Return(t-i)) / w
 

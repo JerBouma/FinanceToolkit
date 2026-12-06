@@ -209,17 +209,17 @@ class PolicyFixedIncome:
         they have to provide collateral to guarantee that the money will be paid back.
 
         The marginal lending facility rate is the interest rate banks pay when they
-        borrow from the ECB overnight, again against collateral such as securities.
+        borrow from the ECB overnight against collateral such as securities. It forms the top
+        of the corridor of the key rates.
 
-        The deposit facility rate is the interest banks receive for depositing money
-        with the central bank overnight. Like the other two, the Governing Council
-        reviews it every six weeks as part of its monetary policy.
-
-        The marginal lending rate forms the top of the corridor and the deposit facility rate
-        the bottom, with the main refinancing rate in between. With ample excess liquidity in
-        the banking system the deposit facility rate is the rate that steers money markets: the
-        euro short-term rate (€STR) trades just below it. The main refinancing rate matters more
-        when banks rely on the ECB's weekly operations for funding.
+        The deposit facility rate is the interest banks receive for depositing money with the
+        central bank overnight. It forms the bottom of the corridor of the key rates, with the
+        marginal lending rate at the top and the main refinancing rate in between, and the
+        Governing Council reviews it, with the other key rates, every six weeks as part of its
+        monetary policy. With ample excess liquidity in the banking system the deposit facility
+        rate is the rate that steers money markets: the euro short-term rate (€STR) trades just
+        below it. The main refinancing rate matters more when banks rely on the ECB's weekly
+        operations for funding.
 
         For more information, see the following sources:
 
@@ -362,9 +362,9 @@ class PolicyFixedIncome:
         The Tri-Party General Collateral Rate (TGCR) is the volume-weighted median of transaction-level tri-party repo
         data collected from the Bank of New York Mellon: overnight repurchase agreements secured by Treasuries.
 
-        The Broad General Collateral Rate (BGCR) is the volume-weighted median of the same tri-party repo transactions
-        plus the GCF Repo transaction data obtained from the U.S. Department of the Treasury's Office of Financial
-        Research (OFR).
+        The Broad General Collateral Rate (BGCR) is the volume-weighted median of the tri-party repo transactions behind
+        the TGCR, overnight repurchase agreements secured by Treasuries, plus the GCF Repo transaction data obtained from
+        the U.S. Department of the Treasury's Office of Financial Research (OFR).
 
         The Secured Overnight Financing Rate (SOFR) is the volume-weighted median of the transactions behind the BGCR
         plus the bilateral Treasury repo transactions cleared through FICC's DVP service, which the OFR also provides:

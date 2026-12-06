@@ -1075,10 +1075,10 @@ class Performance:
         For a liquid stock the slopes on the neighbouring periods are close to zero and the Dimson Beta is close to the
         Ordinary Least Squares Beta; a clearly higher Dimson Beta points to a delayed reaction to the market.
 
-        The Scholes-Williams Beta corrects for nonsynchronous trading as well, with three simple regressions instead of
-        one multiple regression. Scholes and Williams (1977) showed that the slopes on the previous, the same and the
-        next benchmark return, divided by one plus twice the autocorrelation of the benchmark, give a consistent Beta
-        when prices are recorded at different times than the market's.
+        The Scholes-Williams Beta corrects for nonsynchronous trading with three simple regressions. Scholes and Williams
+        (1977) showed that the slopes on the previous, the same and the next benchmark return, divided by one plus twice
+        the autocorrelation of the benchmark, give a consistent Beta when prices are recorded at different times than the
+        market's.
 
         The formula for the Scholes-Williams Beta starts from three simple slopes of the asset return R_{a,t} on the
         benchmark return R_m of the previous, the same and the next period:
@@ -1091,8 +1091,7 @@ class Performance:
 
         - Beta_SW = (Beta_lag + Beta_0 + Beta_lead) / (1 + 2 * rho_m)
 
-        As with the Dimson Beta, a value clearly above the Ordinary Least Squares Beta points to a delayed reaction to
-        the market.
+        A value clearly above the Ordinary Least Squares Beta points to a delayed reaction to the market.
 
         The Upside Beta is the Ordinary Least Squares Beta over the periods in which the benchmark rose only. Together
         with the Downside Beta it shows whether an asset follows the market more closely in one direction than in the
@@ -2120,9 +2119,8 @@ class Performance:
 
         - Excess Return = Intercept + Slope * Factor Value + Residuals
 
-        So for a given factor, the Excess Return equals the entire regression. The Excess Return is the asset return
-        minus the risk-free rate of the Fama and French dataset, so it differs from the excess return of the
-        historical data, which uses the risk-free rate the Toolkit is initialised with.
+        The Excess Return is the asset return minus the risk-free rate of the Fama and French dataset, so it differs from
+        the excess return of the historical data, which uses the risk-free rate the Toolkit is initialised with.
 
         The slopes show how much influence each factor has on a stock and how much of its return each explains. The
         market factor (Mkt-RF) is the one factor of the CAPM, while the other factors can differ greatly from one
@@ -3587,20 +3585,20 @@ class Performance:
         correction of Lo (2002), which uses the autocorrelation at every lag rather than powers of the first one, and it
         penalizes negative autocorrelation as well, which in fact lowers the risk over several periods.
 
-        The Lo Adjusted Sharpe Ratio is the annualized Sharpe Ratio of Lo (2002), with the annualization corrected for
-        serially correlated returns. Multiplying a Sharpe Ratio by the square root of the number of returns in a year
-        assumes independent returns; with autocorrelated returns (smoothed prices of illiquid assets and hedge funds,
-        momentum or mean reversion) the variance of a yearly return is no longer that many times the variance of one
-        return, and the usual annualization overstates or understates the ratio.
+        The Lo Annualized Sharpe Ratio is the Sharpe Ratio annualized as Lo (2002) proposes, with the annualization
+        corrected for serially correlated returns. Multiplying a Sharpe Ratio by the square root of the number of returns
+        in a year assumes independent returns; with autocorrelated returns (smoothed prices of illiquid assets and hedge
+        funds, momentum or mean reversion) the variance of a yearly return is no longer that many times the variance of
+        one return, and the usual annualization overstates or understates the ratio.
 
-        The formula for the Lo Adjusted Sharpe Ratio first sets the annualization factor eta(q), from the number q of
+        The formula for the Lo Annualized Sharpe Ratio first sets the annualization factor eta(q), from the number q of
         returns in a year and the sample autocorrelations rho_k of the excess returns at every lag k:
 
         - eta(q) = q / sqrt(q + 2 * sum(k=1..q-1, (q - k) * rho_k))
 
         It then scales the Sharpe Ratio SR of one return with that factor in place of the square root of q:
 
-        - Lo Adjusted Sharpe Ratio = eta(q) * SR
+        - Lo Annualized Sharpe Ratio = eta(q) * SR
 
         Without autocorrelation eta(q) equals the square root of q. Positive autocorrelation lowers the ratio below the
         usual annualized Sharpe Ratio and negative autocorrelation raises it. Lo found that for hedge funds with smoothed
@@ -3665,11 +3663,11 @@ class Performance:
 
         - Sharpe Ratio: Sharpe, W.F. (1966). "Mutual Fund Performance." Journal of Business, 39(1), 119-138.
         - Sharpe Ratio: Sharpe, W.F. (1994). "The Sharpe Ratio." Journal of Portfolio Management, 21(1), 49-58.
-        - Smart Sharpe Ratio, Lo Adjusted Sharpe Ratio: Lo, A.W. (2002). "The Statistics of Sharpe Ratios." Financial
+        - Smart Sharpe Ratio, Lo Annualized Sharpe Ratio: Lo, A.W. (2002). "The Statistics of Sharpe Ratios." Financial
         Analysts Journal, 58(4), 36-52.
-        - Lo Adjusted Sharpe Ratio: Moran, P.A.P. (1948). "Some Theorems on Time Series: II. The Significance of the
+        - Lo Annualized Sharpe Ratio: Moran, P.A.P. (1948). "Some Theorems on Time Series: II. The Significance of the
         Serial Correlation Coefficient." Biometrika, 35(3/4), 255-260.
-        - Lo Adjusted Sharpe Ratio: Newey, W.K. and West, K.D. (1994). "Automatic Lag Selection in Covariance Matrix
+        - Lo Annualized Sharpe Ratio: Newey, W.K. and West, K.D. (1994). "Automatic Lag Selection in Covariance Matrix
         Estimation." Review of Economic Studies, 61(4), 631-653.
         - Adjusted Sharpe Ratio: Pezier, J. and White, A. (2008). "The Relative Merits of Alternative Investments in
         Passive Portfolios." Journal of Alternative Investments, 10(4), 37-49.
@@ -3681,7 +3679,7 @@ class Performance:
         Also known as:
         - Sharpe Ratio: SR, reward-to-variability ratio, risk-adjusted return
         - Smart Sharpe Ratio: smart Sharpe, autocorrelation-penalized Sharpe ratio
-        - Lo Adjusted Sharpe Ratio: Lo Sharpe ratio, Lo annualized Sharpe ratio, autocorrelation-adjusted Sharpe ratio
+        - Lo Annualized Sharpe Ratio: Lo Sharpe ratio, Lo adjusted Sharpe ratio, autocorrelation-adjusted Sharpe ratio
         - Adjusted Sharpe Ratio: ASR, Pezier-White adjusted Sharpe ratio, skewness and kurtosis adjusted Sharpe ratio
         - Probabilistic Sharpe Ratio: PSR, Sharpe ratio significance probability
         - Deflated Sharpe Ratio: DSR, selection-bias-adjusted Sharpe ratio, backtest overfitting Sharpe ratio
@@ -3715,7 +3713,7 @@ class Performance:
             At least 2. Defaults to None, which calculates the Sharpe ratio within each period.
             method (str, optional): Which Sharpe ratio to calculate, as described above. Options are:
                 "standard" (Sharpe Ratio), "smart" (Smart Sharpe Ratio, with an autocorrelation penalty), "lo"
-                (Lo Adjusted Sharpe Ratio, always annualized), "adjusted" (Adjusted Sharpe Ratio, for skewness and
+                (Lo Annualized Sharpe Ratio, always annualized), "adjusted" (Adjusted Sharpe Ratio, for skewness and
                 kurtosis), "probabilistic" (Probabilistic Sharpe Ratio, a probability), "deflated" (Deflated
                 Sharpe Ratio, a probability). Defaults to "standard".
             benchmark_sharpe_ratio (float, optional): The hypothesized or benchmark Sharpe ratio
@@ -3782,7 +3780,7 @@ class Performance:
         - The result is not annualized by default: it is a per-observation Sharpe ratio, so a value computed from
         daily returns is roughly SQRT(252) smaller than the annualized figure usually quoted (SQRT(52), SQRT(12) and
         SQRT(4) for weekly, monthly and quarterly returns). `annualize` multiplies by that factor.
-        - The Lo Adjusted Sharpe Ratio sums the autocorrelations over `lags` lags and takes those beyond them as 0,
+        - The Lo Annualized Sharpe Ratio sums the autocorrelations over `lags` lags and takes those beyond them as 0,
         as sample autocorrelations at lags close to the sample size rest on a handful of pairs. Each ρ_k is
         corrected for its small-sample bias −(n − k) / (n · (n − 1)) (Moran, 1948), which the (q − k) weights
         would otherwise turn into an overstated ratio on short samples. Fewer than 30 observations give NaN: a week or a
@@ -4101,17 +4099,19 @@ class Performance:
         Sortino Ratio is very likely positive, near 0.5 the evidence is inconclusive. That standard error was derived for
         the Sharpe ratio; for the Sortino ratio it has no formal justification, so read the probability as indicative.
 
-        The Probabilistic Adjusted Sortino Ratio is the same probability for the Adjusted Sortino Ratio, the Sortino
-        Ratio divided by the square root of 2, as quantstats defines it.
+        The Probabilistic Adjusted Sortino Ratio is the probability that the true Adjusted Sortino Ratio of an asset is
+        above zero, with the standard error of the Probabilistic Sharpe Ratio of Bailey and López de Prado (2012) applied
+        to it. The Adjusted Sortino Ratio is the Sortino Ratio divided by the square root of 2, as quantstats defines it.
 
         The formula for the Probabilistic Adjusted Sortino Ratio is as follows:
 
         - PASoR = Phi(ASoR * sqrt(n - 1) / sqrt(1 - gamma_3 * ASoR + (gamma_4 - 1) / 4 * ASoR^2))
 
         Where ASoR is the Adjusted Sortino Ratio of one return, n the number of excess returns, gamma_3 their skewness,
-        gamma_4 their kurtosis (3 for a normal distribution) and Phi the standard normal distribution function. The
-        smaller ratio gives a probability closer to 0.5 than the Probabilistic Sortino Ratio of the same returns, and like
-        it, it is an approximation to read as indicative.
+        gamma_4 their kurtosis (3 for a normal distribution) and Phi the standard normal distribution function. As the
+        Adjusted Sortino Ratio is smaller than the Sortino Ratio, the probability lies closer to 0.5 than the
+        Probabilistic Sortino Ratio of the same returns. That standard error was derived for the Sharpe ratio, so read the
+        probability as indicative.
 
         For more information, see the following sources:
 
@@ -7000,11 +7000,11 @@ class Performance:
         - w_low = (Benchmark_high - Benchmark_middle) / (Benchmark_high - Benchmark_low)
         - w_high = (Benchmark_middle - Benchmark_low) / (Benchmark_high - Benchmark_low)
 
-        Where the daily returns within each period are sorted by the benchmark return, and low, middle and high
-        are the days with the lowest, the median (position n // 2) and the highest benchmark return. H compares
-        the asset's return on the median day with the straight line through its returns on the two extreme
-        days. A negative H means the returns are concave in the market's (fragile: the losses accelerate in a
-        large fall), a positive H that they are convex (antifragile).
+        Where the daily returns within each period are sorted by the benchmark return, and low, middle and high are the
+        days with the lowest, the median (position n // 2) and the highest benchmark return. H compares the asset's return
+        on the median day with the straight line through its returns on the two extreme days. A negative H means the
+        returns are concave in the market's returns (fragile: the losses accelerate in a large fall), a positive H that
+        they are convex (antifragile).
 
         For more information, see the following source:
 
@@ -11257,10 +11257,10 @@ class Performance:
         and Wolf (2008) showed that it rejects too often when returns have fat tails or are serially correlated, as daily
         returns usually are.
 
-        The Ledoit-Wolf Test of Ledoit and Wolf (2008) replaces that standard error with a heteroskedasticity and
-        autocorrelation consistent (HAC) one, so that it stays valid for fat-tailed and serially correlated returns. It
-        works from four moments of the two excess return series, their means and the means of their squares, and gets the
-        standard error of the difference by the delta method from the long-run covariance of those moments.
+        The Ledoit-Wolf Test of Ledoit and Wolf (2008) uses a heteroskedasticity and autocorrelation consistent (HAC)
+        standard error, so that it stays valid for fat-tailed and serially correlated returns. It works from four moments
+        of the two excess return series, their means and the means of their squares, and gets the standard error of the
+        difference by the delta method from the long-run covariance of those moments.
 
         The formula for the Ledoit-Wolf Test starts from the difference Delta of the two Sharpe ratios, written in the
         means mu_a and mu_b of the excess returns of the asset and the benchmark and the means gamma_a and gamma_b of
@@ -11287,8 +11287,9 @@ class Performance:
         - z = Delta / sqrt(G' * Psi * G / n)
         - P Value = 2 * (1 - Phi(abs(z)))
 
-        For independent, normal returns both tests estimate the same standard error as the sample grows; with fat tails
-        or serial correlation only the Ledoit-Wolf Test keeps the chance of a false rejection at the chosen level.
+        For independent, normal returns the Ledoit-Wolf Test and the Jobson-Korkie-Memmel Test estimate the same standard
+        error as the sample grows; with fat tails or serial correlation only the Ledoit-Wolf Test keeps the chance of a
+        false rejection at the chosen level.
 
         For more information, see the following sources:
 

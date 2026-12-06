@@ -768,7 +768,7 @@ If you have any questions about the Finance Toolkit or would like to share with 
 
 - **Website**: https://jeroenbouma.com/
 - **LinkedIn:** https://www.linkedin.com/in/boumajeroen/
-- **Email:** jer.bouma@gmail.com
+- **Email:** info@jeroenbouma.com
 
 If you'd like to support my efforts, either help me out by contributing to the package or [Sponsor Me](https://github.com/sponsors/JerBouma).
 

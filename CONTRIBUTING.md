@@ -92,7 +92,7 @@ After setting up Git, you can fork and pull the project in.
 9. Push to your Branch (`git push origin feature/contribution`)
 10. Open a Pull Request
 
-**Note:** feel free to reach out if you run into any issues: jer.bouma@gmail.com or [LinkedIn](https://www.linkedin.com/in/boumajeroen/) or open a GitHub Issue.
+**Note:** feel free to reach out if you run into any issues: info@jeroenbouma.com or [LinkedIn](https://www.linkedin.com/in/boumajeroen/) or open a GitHub Issue.
 
 ## Setting Up Your Python Environment with `uv`
 

@@ -117,9 +117,6 @@ class DrawdownRisk:
             pd.Series: CDaR values with time as the index.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates CDaR for each
-        asset in the Toolkit instance.
-        - With growth, the method calculates the growth of CDaR values using the specified `lag`.
         - Riskfolio-Lib's CDaR_Rel and CDaR_Abs and skfolio's cdar take the exact tail average of Rockafellar and
         Uryasev (2002), which counts the drawdown at the boundary with a fraction, and report the loss as a
         positive number; the Toolkit averages the drawdowns up to the interpolated quantile, as its historic
@@ -305,9 +302,6 @@ class DrawdownRisk:
                 date) and ticker.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates the CED
-        for each asset in the Toolkit instance, each on its own returns. A period with fewer than `window`
-        returns has no path and gives NaN.
         - RiskLabAI's conditional_expected_drawdown takes alpha as the confidence level (0.90 for the worst 10%)
         and reports the drawdown as a positive number; the Toolkit takes the tail probability, as for the
         CDaR, and keeps the sign of a return.
@@ -458,9 +452,6 @@ class DrawdownRisk:
             pd.Series | pd.DataFrame: DaR values, per ticker, or per period (or date) and ticker.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates the DaR
-        for each asset in the Toolkit instance, each on its own returns.
-        - With growth, the method calculates the growth of DaR values using the specified `lag`.
         - Riskfolio-Lib's DaR_Rel and DaR_Abs and skfolio's drawdown_at_risk take the order statistic at
         ceil(alpha * n) of the sorted drawdowns instead of the interpolated quantile and report the drawdown
         as a positive number; on three years of daily returns they differ by up to 1e-3.
@@ -602,9 +593,6 @@ class DrawdownRisk:
             pd.Series | pd.DataFrame: EDaR values, per ticker, or per period (or date) and ticker.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates the EDaR
-        for each asset in the Toolkit instance, each on its own returns.
-        - With growth, the method calculates the growth of EDaR values using the specified `lag`.
         - Equals Riskfolio-Lib's EDaR_Rel and EDaR_Abs and skfolio's edar, which report the drawdown as a
         positive number.
         - Every period counts towards the drawdown distribution, including those at a high (a drawdown of 0), and
@@ -754,13 +742,10 @@ class DrawdownRisk:
             pd.Series: Maximum Drawdown values with time as the index.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates MMD for each
-        asset in the Toolkit instance.
         - Without `within_period`, the drawdown is measured on the returns of the chosen period, so the
         yearly period only compares year-end values: it is 0 when every year in the range closed at a
         new high, even if prices fell within a year. Use the daily period for the deepest decline, or
         the within-period version for the deepest decline within each year.
-        - With growth, the method calculates the growth of MMD values using the specified `lag`.
         - Equals empyrical's max_drawdown and roll_max_drawdown, Riskfolio-Lib's MDD_Rel and MDD_Abs and skfolio's
         max_drawdown, which report the decline as a positive number.
         - Wealth starts at 1, so a decline from the start of the window counts as well, and the result is a negative
@@ -881,9 +866,6 @@ class DrawdownRisk:
             pd.Series: Maximum Drawdown Duration values, in number of periods, with time as the index.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates the Maximum
-        Drawdown Duration for each asset in the Toolkit instance.
-        - With growth, the method calculates the growth of the duration values using the specified `lag`.
         - With rolling, period sets the frequency of the returns themselves and the duration is computed over a
         rolling window of that many such returns, each window starting from a wealth of 1 at its first return.
         - Related measures: get_maximum_drawdown, get_maximum_drawdown_recovery_time.
@@ -997,10 +979,6 @@ class DrawdownRisk:
             pd.Series: Maximum Drawdown Recovery Time values, in number of periods, with time as the index.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates the Maximum
-        Drawdown Recovery Time for each asset in the Toolkit instance.
-        - With growth, the method calculates the growth of the recovery time values using the
-        specified `lag`.
         - A drawdown that has not been recovered from within the selected period gives NaN.
         - With rolling, period sets the frequency of the returns themselves and the recovery time is computed over a
         rolling window of that many such returns, each window starting from a wealth of 1 at its first return.
@@ -1581,9 +1559,6 @@ class DrawdownRisk:
             pd.Series: UI values with time as the index.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates UI for each
-        asset in the Toolkit instance.
-        - With growth, the method calculates the growth of UI values using the specified `lag`.
         - Martin measures every drawdown from the highest value so far (no window); the default trailing 14-period
         high is the variant StockCharts popularised. While fewer than window observations are available, the high is
         taken over the observations so far, so periods shorter than the window still have a value.
@@ -1739,8 +1714,6 @@ class DrawdownRisk:
         Notes:
         - The method retrieves the daily returns within each `period` and calculates the Pain Index for each
         asset in the Toolkit instance.
-        - With growth, the method calculates the growth of the Pain Index values using the
-        specified `lag`.
         - The result is a positive decimal (0.05 is an average drawdown of 5%).
         - Each ticker is measured over its own trading days, and the days before its first or after its last return
         (a later listing, a delisting) are no observations of it.
@@ -1913,10 +1886,6 @@ class DrawdownRisk:
             pd.Series | pd.DataFrame: Average Drawdown values, per ticker, or per period (or date) and ticker.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates the Average
-        Drawdown for each asset in the Toolkit instance, each on its own returns.
-        - With growth, the method calculates the growth of the Average Drawdown values using the
-        specified `lag`.
         - The episode average agrees with PerformanceAnalytics' AverageDrawdown and ffn's avg_drawdown, the
         observation average with Riskfolio-Lib's ADD_Rel and ADD_Abs and skfolio's average_drawdown;
         PerformanceAnalytics and the Python libraries other than ffn report the drawdown as a positive number.

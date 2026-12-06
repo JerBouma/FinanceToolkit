@@ -857,11 +857,11 @@ class LabelingTechnicals:
         Calculate the matrix flag labels: how closely the prices of the last window periods fit a bull (or bear)
         flag, a sharp move followed by a consolidation that chartists read as the pause before the move continues.
 
-        A flag is a chart pattern of a sharp move followed by a consolidation, which chartists read as the pause
-        before the move continues. Matrix flags measure it by template matching: the prices of a window are laid out
-        as a 10 x 10 grid of their price deciles (rows) over ten consecutive parts of the window (columns), and a
-        template of weights rewards the cells the flag passes through and penalises the others. The score is the sum
-        of the weighted grid; with a threshold the label is 1 from that score.
+        Matrix flag labels measure by template matching how closely prices fit a flag, a chart pattern of a sharp move
+        followed by a consolidation, which chartists read as the pause before the move continues. The prices of a window
+        are laid out as a 10 x 10 grid of their price deciles (rows) over ten consecutive parts of the window (columns),
+        and a template of weights rewards the cells the flag passes through and penalises the others. The score is the
+        sum of the weighted grid; with a threshold the label is 1 from that score.
 
         The templates are those of Leigh, Modani, Purvis and Roberts (2002) and of Cervelló-Royo, Guijarro and
         Michniuk (2015), who proposed a flag whose weights are concentrated in the consolidation. The bear templates

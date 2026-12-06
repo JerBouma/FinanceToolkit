@@ -219,8 +219,6 @@ class TechnicalsBase:
 
         Notes:
         - The method calculates various types of technical indicators for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 

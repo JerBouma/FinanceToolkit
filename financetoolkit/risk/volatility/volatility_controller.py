@@ -119,14 +119,14 @@ class VolatilityRisk:
         Calculate the conditional variance (sigma_t^2) of the returns with a GARCH model: how volatile each
         period is expected to be given the shocks before it, as volatility clusters.
 
-        The conditional variance is the variance of a return given everything known before it. Returns themselves
-        are hard to predict, but their size is not: large moves follow large moves and small moves follow small
-        moves, so turbulent and calm periods alternate (volatility clustering). Engle (1982) captured this with the
-        Autoregressive Conditional Heteroskedasticity (ARCH) model, in which the variance of a period depends on the
+        The conditional variance of a GARCH model is the variance of a return given everything known before it. Returns
+        themselves are hard to predict, but their size is not: large moves follow large moves and small moves follow
+        small moves, so turbulent and calm periods alternate (volatility clustering). Engle (1982) captured this with
+        the Autoregressive Conditional Heteroskedasticity (ARCH) model, in which the variance of a period depends on the
         squared shocks of the periods before it, and Bollerslev (1986) generalized it to GARCH by letting the variance
-        also depend on its own past, which describes long clusters with few parameters. The variants change how a
-        shock feeds into the variance: bad news can weigh more than good news, the volatility can be modelled in
-        logs or in another power, and a shock can fade slowly or never.
+        also depend on its own past, which describes long clusters with few parameters. The variants change how a shock
+        feeds into the variance: bad news can weigh more than good news, the volatility can be modelled in logs or in
+        another power, and a shock can fade slowly or never.
 
         Every model works with the shock e_t of a period, the return r_t less its expected value (the return itself
         when the mean is zero), and the standardized shock z_t = e_t / sigma_t, which the model assumes to be drawn
@@ -474,8 +474,6 @@ class VolatilityRisk:
             pd.DataFrame | pd.Series: GARCH values
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates GARCH for each
-        asset in the Toolkit instance.
         - Every asset is fitted on its own available returns, so an asset with a shorter history (or a gap)
         does not shorten the sample of the others; dates without a return for an asset are NaN.
         - The EGARCH fit is a deterministic multi-start search that takes far longer than the GARCH and
@@ -494,7 +492,6 @@ class VolatilityRisk:
         - Every model other than GARCH, GJR-GARCH and EGARCH with normal innovations and a zero mean is fitted on
         the returns divided by their standard deviation, which puts every parameter on a scale of about 1, and the
         parameters are converted back (see `get_garch_parameters`).
-        - With growth, the method calculates the growth of GARCH values using the specified `lag`.
         - Take the square root for the conditional volatility; see `get_garch_forecast` for the variance forecast
         beyond the last observation and `get_garch_parameters` for the fitted parameters, their constraints and the
         fit diagnostics. The parameters are fitted on the whole sample, so the variance of an early period uses
@@ -778,8 +775,6 @@ class VolatilityRisk:
             pd.DataFrame | pd.Series: sigma_2 forecast values
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates the sigma_2
-        forecast for each asset in the Toolkit instance.
         - Every asset is fitted on its own available returns, so an asset with a shorter history (or a gap)
         does not shorten the sample of the others.
         - The EGARCH fit is a deterministic multi-start search that takes far longer than the GARCH and
@@ -789,8 +784,6 @@ class VolatilityRisk:
         - Every model other than GARCH, GJR-GARCH and EGARCH with normal innovations and a zero mean is fitted on
         the returns divided by their standard deviation, which puts every parameter on a scale of about 1, and the
         parameters are converted back (see `get_garch_parameters`).
-        - With growth, the method calculates the growth of the forecasted sigma_2 values using
-        the specified `lag`.
         - The number of forecast steps H defaults to 10.
         - Related measures: get_garch, get_garch_parameters, get_garch_simulation.
 
@@ -1103,8 +1096,6 @@ class VolatilityRisk:
             IGARCH) and, with the diagnostics, the diagnostics below them.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and fits the model
-        for each asset in the Toolkit instance.
         - Every asset is fitted on its own available returns, so an asset with a shorter history (or a gap)
         does not shorten the sample of the others.
         - GJR-GARCH nests GARCH (gamma = 0), so its fit never ends at a lower log-likelihood than the
@@ -1706,7 +1697,6 @@ class VolatilityRisk:
         - A range-based estimator leaves out each day on which a price it uses is 0 or below (a bad bar, as some
         feeds report for illiquid days), since its logarithm is undefined; the period is measured over the
         remaining days. The Yang-Zhang overnight return also needs the previous Close.
-        - With growth, the method calculates the growth of Volatility values using the specified `lag`.
         - backtesting.py (Zach Lûster) applies the compounded Volatility to the daily returns of a whole backtest
         with 252 (or 365) days, and TTR scales the range-based estimators by a fixed number of days per year.
         - The close-to-close Volatility is the default. The trading days per period are 252 / 52 (weekly), 252 / 12
@@ -1897,8 +1887,6 @@ class VolatilityRisk:
         Notes:
         - The method retrieves daily historical price data and calculates the HAR-RV forecast for each
         asset in the Toolkit instance.
-        - With growth, the method calculates the growth of the HAR-RV forecast values
-        using the specified `lag`.
         - The formula shows the squared return, a weekly window of 5 days, a monthly window of 22 days and a horizon of
         1 day.
         - The coefficients are estimated once over each asset's full history, and the RV Forecast, the forecast of
@@ -2333,8 +2321,6 @@ class VolatilityRisk:
         - The method retrieves the daily historical return data and calculates the Excess Volatility for
         the specified `period` for each asset in the Toolkit instance.
         - The risk-free rate is often represented by the return of a risk-free investment, such as a Treasury bond.
-        - With growth, the method calculates the growth of Excess Volatility values using
-        the specified `lag`.
         - The risk free rate earned with each return is a trading day of it, 1 / 252 of a year, or for a ticker that
         trades on weekends the calendar days since its previous return, on 365 days a year. The trading days per
         period are 252 / 52 (weekly), 252 / 12 (monthly), 252 / 4 (quarterly) or 252 (yearly), or 365 days a year for
@@ -2500,10 +2486,6 @@ class VolatilityRisk:
             pd.Series: Downside Deviation values with time as the index.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates the
-        Downside Deviation for each asset in the Toolkit instance.
-        - With growth, the method calculates the growth of the Downside Deviation values using
-        the specified `lag`.
         - With the default MAR of 0 the result agrees with PerformanceAnalytics' DownsideDeviation over all
         returns. With the mean as the MAR it agrees with Riskfolio-Lib's SemiDeviation and skfolio's
         semi_deviation (skfolio's semi_variance is its square), while PerformanceAnalytics' SemiDeviation
@@ -2662,11 +2644,6 @@ class VolatilityRisk:
             pd.Series | pd.DataFrame: Upside Deviation values, per ticker, or per period (or date) and ticker.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates the
-        Upside Deviation for each asset in the Toolkit instance, each on its own returns (a ticker that listed later
-        or misses a date another ticker traded is measured on the returns it has).
-        - With growth, the method calculates the growth of the Upside Deviation values using the
-        specified `lag`.
         - The result agrees with the upside risk of PerformanceAnalytics' UpsideRisk over all returns.
         - Related measures: get_downside_deviation, get_volatility_skewness, get_partial_moment.
 
@@ -2801,11 +2778,6 @@ class VolatilityRisk:
             pd.Series | pd.DataFrame: Volatility Skewness values, per ticker, or per period (or date) and ticker.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates the
-        Volatility Skewness for each asset in the Toolkit instance, each on its own returns (a ticker that listed later
-        or misses a date another ticker traded is measured on the returns it has).
-        - With growth, the method calculates the growth of the Volatility Skewness values using the
-        specified `lag`.
         - The result agrees with the volatility and variability statistics of PerformanceAnalytics'
         VolatilitySkewness.
         - A sample without a return below the MAR gives NaN.
@@ -2924,8 +2896,6 @@ class VolatilityRisk:
         Notes:
         - The method retrieves the daily historical return data and calculates the EWMA Volatility for
         each asset in the Toolkit instance.
-        - With growth, the method calculates the growth of the EWMA Volatility values using
-        the specified `lag`.
         - arch's EWMAVariance runs the same recursion but starts it from a backcast of the first
         returns, while this one starts from the first squared return, so the two differ by
         lambda^t times the difference of their starting values and agree once that has decayed.

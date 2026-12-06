@@ -423,6 +423,7 @@ class MultiAssetOptions:
         Referenced against:
         - QuantLib, BjerksundStenslandSpreadEngine (Bjerksund-Stensland Approximation): https://www.quantlib.org/reference/class_quant_lib_1_1_bjerksund_stensland_spread_engine.html
         - QuantLib, KirkEngine (Kirk Approximation): https://www.quantlib.org/reference/class_quant_lib_1_1_kirk_engine.html
+
         Args:
             start_date (str | None, optional): The date whose prices, volatilities, correlation and rates the values
             start from; a date without prices (a weekend or a holiday) uses the last trading day before it, and a

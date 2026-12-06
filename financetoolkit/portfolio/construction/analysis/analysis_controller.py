@@ -916,12 +916,12 @@ class AnalysisConstruction:
         Calculate the return and risk of a portfolio with given weights over the Toolkit's date
         range, next to the benchmark.
 
-        The return and risk of a set of weights summarise what holding them would have meant over the date range: the
-        annualized return, the volatility, the risk-adjusted Sharpe and Sortino ratios, the deepest fall and the
-        losses in the worst periods, next to the benchmark. It is the quick check of a portfolio from an optimizer or
-        of a set of weights chosen by hand. The portfolio's return in each period is the weighted return of its
-        assets, r_p,t = Σ w_i r_i,t, which holds the weights constant by rebalancing to them every period, and the
-        measures use the formulas of the Performance and Risk modules.
+        The portfolio risk metrics are the annualized return, the volatility, the risk-adjusted Sharpe and Sortino
+        ratios, the deepest fall and the losses in the worst periods of a set of weights, next to the benchmark: they
+        summarise what holding those weights would have meant over the date range. They are the quick check of a
+        portfolio from an optimizer or of a set of weights chosen by hand. The portfolio's return in each period is the
+        weighted return of its assets, r_p,t = Σ w_i r_i,t, which holds the weights constant by rebalancing to them
+        every period, and the measures use the formulas of the Performance and Risk modules.
 
         The formula for the return and risk metrics is as follows:
 

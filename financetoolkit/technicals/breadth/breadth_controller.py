@@ -101,8 +101,6 @@ class BreadthTechnicals:
 
         Notes:
         - The method calculates various breadth indicators for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -376,10 +374,6 @@ class BreadthTechnicals:
 
         Notes:
         - Related measures: get_market_breadth, which gives the McClellan Oscillator across the tickers.
-        - The method retrieves historical data based on the specified `period` and calculates
-          the McClellan Oscillator for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -509,10 +503,6 @@ class BreadthTechnicals:
 
         Notes:
         - Related measures: get_trin and get_new_highs_new_lows, which measure breadth across all tickers.
-        - The method retrieves historical data based on the specified `period` and calculates
-          the advance/decline signal for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -640,11 +630,8 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: On-Balance Volume values.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates On-Balance Volume
-          for each asset in the Toolkit instance.
         - TA-Lib's OBV starts its running total at the first period's volume instead of 0, so it is
           the On-Balance Volume here plus that volume; every change is equal.
-        - When growth is requested, the method calculates the growth of the OBV over the given lag.
 
         As an example:
 
@@ -778,7 +765,6 @@ class BreadthTechnicals:
         Notes:
         - The running total starts at 0 on each ticker's first date with a close and a volume on or
           after the start date of the Toolkit, as in TA-Lib's PVT, which it equals.
-        - When growth is requested, the method calculates the growth of the PVT over the given lag.
 
         As an example:
 
@@ -911,11 +897,7 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: Accumulation/Distribution Line values.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the
-          Accumulation/Distribution Line for each asset in the Toolkit instance.
         - The Accumulation/Distribution Line agrees with TA-Lib's AD.
-        - When growth is requested, the method calculates the growth of the Accumulation/Distribution Line
-          over the given lag.
 
         As an example:
 
@@ -1052,14 +1034,10 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: Chaikin Oscillator values.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the
-          Chaikin Oscillator for each asset in the Toolkit instance.
         - Both EMAs are seeded with the simple average of their first values, as on StockCharts,
           while TA-Lib's ADOSC starts them from the first Accumulation/Distribution value, so the
           first values differ from TA-Lib's until the two converge (within 0.01% after about 65
           periods with the default windows).
-        - When growth is requested, the method calculates the growth of the Chaikin Oscillator
-          over the given lag.
 
         As an example:
 
@@ -1246,8 +1224,6 @@ class BreadthTechnicals:
             between -1 and 1.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Chaikin Money Flow for each asset in the Toolkit instance.
         - n is `window`; method="twiggs" gives the Twiggs Money Flow.
         - There is no formal journal citation for the Chaikin Money Flow; the standard
           textbook treatment is Murphy, J.J. (1999). "Technical Analysis of the Financial
@@ -1257,8 +1233,6 @@ class BreadthTechnicals:
           TMF is an unfinished stub, so it follows Twiggs' definition. Wilder's moving average starts
           from the simple average of its first `window` values, and the first period, without a
           previous close, uses its own high-low range.
-        - When growth is requested, the method calculates the growth of the Chaikin Money
-          Flow over the given lag.
 
         As an example:
 
@@ -1403,14 +1377,10 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: Ease of Movement values.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Ease of Movement for each asset in the Toolkit instance.
         - Reference: Arms, R.W. (1989). "The Arms Index (TRIN): An Introduction to the
           Volume Analysis of Stock and Bond Markets." Dow Jones-Irwin.
         - The Ease of Movement agrees with TA-Lib's EMV with its `volumedivisor` set to `volume_divisor`
           (TA-Lib's default is 10,000).
-        - When growth is requested, the method calculates the growth of the Ease of
-          Movement over the given lag.
 
         Referenced against:
         - TA-Lib, EMV: https://ta-lib.org/functions/emv.html
@@ -1575,13 +1545,9 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: Negative (or Positive) Volume Index values.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the volume index for each asset in the Toolkit instance.
         - The base value is `start_value`; method="positive" gives the Positive Volume Index.
         - With the default `start_value` of 1,000, the Negative Volume Index agrees with TA-Lib's NVI
           and the Positive Volume Index with TA-Lib's PVI.
-        - When growth is requested, the method calculates the growth of the volume index over
-          the given lag.
 
         As an example:
 
@@ -1723,10 +1689,6 @@ class BreadthTechnicals:
         - A ticker counts on the dates it traded, with its change since its own previous close: on a date only a
           cryptocurrency in the Toolkit traded, such as a weekend, only the cryptocurrency counts, and a stock is
           never counted as unchanged on it.
-        - The method retrieves historical data based on the specified `period` and calculates
-          the TRIN across all tickers in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -1891,10 +1853,6 @@ class BreadthTechnicals:
           weekly data needs a shorter window, such as 52 periods for a year.
         - Each ticker's window counts its own closes and the ticker counts on the dates it traded, so the weekends
           of a cryptocurrency in the Toolkit do not shorten a stock's window.
-        - The method retrieves historical data based on the specified `period` and calculates
-          the New Highs - New Lows across all tickers in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -2065,16 +2023,12 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: The Klinger Volume Oscillator and its Signal Line, in units of volume.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the KVO for
-          each asset in the Toolkit instance.
         - The volume force agrees with that of TA-Lib (and Tulip Indicators). Every EMA is seeded with the simple average
           of its first values, so the KVO starts on the 56th period, as TA-Lib's, and the signal line 12
           periods later. TA-Lib seeds the averages with the first volume force instead; on daily data of
           AAPL and MSFT the two agree to 1% of the typical KVO after about 210 periods and to 0.0001% after
           about 470. pandas-ta-classic's `kvo` uses a simplified force (the volume signed by the change in
           the typical price) and differs.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -2220,13 +2174,9 @@ class BreadthTechnicals:
             traded by default.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the Market
-          Facilitation Index for each asset in the Toolkit instance.
         - With a volume divisor of 1 it agrees with TA-Lib's MARKETFI, pandas-ta-classic's `marketfi` and Tulip
           Indicators' `marketfi`, whose index for a stock trading millions of shares is a fraction of a
           millionth. A period without volume has no index (NaN) rather than an infinite one.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -2366,13 +2316,8 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: Williams' Accumulation/Distribution values, in price units.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates Williams'
-          Accumulation/Distribution for each asset in the Toolkit instance, as a running total from the
-          start date.
         - It agrees with TA-Lib's WAD (which also starts at 0), Tulip Indicators' `wad` (which starts on the
           second period) and pandas-ta-classic's `wad` (NaN on the first period).
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -2531,8 +2476,6 @@ class BreadthTechnicals:
         - The volume z-score takes the sample standard deviation (ddof=1) of the same earlier periods as the
           average. pandas-ta's vhm includes the current period and takes the population standard deviation over
           610 periods by default, so it differs by design. A window without any change in volume is NaN.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -2697,16 +2640,11 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: Volume Flow Indicator values, in units of the average volume.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the VFI for
-          each asset in the Toolkit instance. With the default window it needs 261 periods before its first
-          value, so start a year earlier than the dates of interest.
         - The volatility is the population standard deviation (ddof=0), as in Katsanos' MetaStock formula:
           it only sets the cutoff of the indicator's definition, so it follows the primary source, as the
           Bollinger Bands do. The VFI agrees with pandas-ta-classic's `vfi` exactly. finta uses the sample
           deviation (ddof=1), a 1.7% larger cutoff, and differs wherever a move falls between the two
           cutoffs.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -2856,13 +2794,9 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: Finite Volume Elements values, as decimals between -1 and 1.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the FVE for
-          each asset in the Toolkit instance.
         - It agrees with finta's FVE divided by 100 (Katsanos and finta express it in percent, with the cutoff
           in percent as well), from the second value on: finta counts the first period, which has no
           change in the typical price, as neutral volume and starts one period earlier.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -2995,14 +2929,10 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: Volume Zone Oscillator values, as decimals between -1 and 1.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the VZO for
-          each asset in the Toolkit instance.
         - The VZO is a decimal; Khalil and Steckler and finta multiply it by 100, so their zones are at 5,
           40 and 60. Both EMAs start from the simple average of their first values on the second period
           (the first has no change), so the VZO starts on period `window` + 1. finta averages from the
           first value and agrees after about 90 periods.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -3131,13 +3061,9 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: Price-Volume values, in the currency of the prices.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the
-          Price-Volume for each asset in the Toolkit instance.
         - The traded close is the default, as the value traded is a market value; the dividend-adjusted
           close would understate the value of older periods.
         - It agrees with pandas-ta-classic's `pvol`, also in its signed form.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -3269,11 +3195,7 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: Price Volume Rank values (1, 2, 3 or 4).
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the Price
-          Volume Rank for each asset in the Toolkit instance.
         - It agrees with pandas-ta-classic's `pvr`.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -3411,13 +3333,9 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: The Buying Pressure and Selling Pressure.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the buying
-          and selling pressure for each asset in the Toolkit instance.
         - finta's BASPN is the default and its BASP a `smooth_window` of 1; finta cites no primary source.
           Every EMA starts from the simple average of its first values, while finta's average from the
           first value, so the two agree after about 300 periods.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
         - finta defines the Buying and Selling Pressure without citing a primary source.
 
         As an example:
@@ -3570,14 +3488,10 @@ class BreadthTechnicals:
             Average and the Long Run and Short Run flags (1 or 0).
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the Archer
-          On-Balance Volume for each asset in the Toolkit instance, as a running total from the start date.
         - The indicator comes from a TradingView script by Archer without a published paper. It equals
           pandas-ta-classic's `aobv`, except that its On-Balance Volume (as TA-Lib's) starts at the first
           period's volume instead of 0: the OBV, its minimum, maximum and averages are that volume higher
           there, and the flags are equal.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -4003,13 +3917,10 @@ class BreadthTechnicals:
             pd.DataFrame or pd.Series: The Time Segmented Volume and its Signal Line, in price times volume units.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the Time Segmented
-          Volume for each asset in the Toolkit instance.
         - Worden publishes the TSV as a study without its formula; this is the common reconstruction that pandas-ta
           and the TradingView and thinkorswim studies share. It equals pandas-ta's tsv and its signal line with the
           same windows.
         - A ticker without volume, such as an index or a currency pair, has a TSV of zero.
-        - When growth is requested, the method calculates the growth of the Time Segmented Volume over the given lag.
 
         As an example:
 

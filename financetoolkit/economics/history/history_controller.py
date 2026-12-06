@@ -535,11 +535,11 @@ class HistoryEconomics(PricesEconomics):
         Get the total returns of listed funds that track asset classes without a public return index, such as private
         equity, infrastructure, hedge funds and private credit.
 
-        Some asset classes, such as private equity, infrastructure, hedge funds and private credit, have no public return
-        index. Listed funds that track them give a proxy: their total returns approximate those of the asset classes for
-        calibrating a scenario generator. There are two caveats. Listed prices are marked to market daily, so they are
-        more volatile and more correlated with equities than the appraisal-based returns of private funds, and they
-        include the funds' fees.
+        Asset class proxies are listed funds that track asset classes without a public return index, such as private
+        equity, infrastructure, hedge funds and private credit: their total returns approximate those of the asset
+        classes for calibrating a scenario generator. There are two caveats. Listed prices are marked to market daily,
+        so they are more volatile and more correlated with equities than the appraisal-based returns of private funds,
+        and they include the funds' fees.
 
         The asset classes and the funds that track them, with the start of their history:
         - "Private Equity": the Invesco Global Listed Private Equity ETF (PSP), from 2006.

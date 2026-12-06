@@ -107,9 +107,6 @@ class DistributionRisk:
             pd.Series: Tail Ratio values with time as the index.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates the Tail
-        Ratio for each asset in the Toolkit instance.
-        - With growth, the method calculates the growth of Tail Ratio values using the specified `lag`.
         - The quantiles interpolate linearly, and a left-tail quantile of 0 gives NaN.
 
         As an example:
@@ -252,9 +249,6 @@ class DistributionRisk:
             pd.Series: Skewness values with time as the index.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates Skew for each
-        asset in the Toolkit instance.
-        - With growth, the method calculates the growth of Skewness values using the specified `lag`.
         - Returns that do not vary (a constant price, such as a suspended stock) have no Skewness and give NaN.
 
         As an example:
@@ -406,9 +400,6 @@ class DistributionRisk:
             pd.Series: Kurtosis values with time as the index.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates Kurtosis for each
-        asset in the Toolkit instance.
-        - With growth, the method calculates the growth of Kurtosis values using the specified `lag`.
         - Returns that do not vary (a constant price, such as a suspended stock) have no Kurtosis and give NaN.
         - By default the result is Pearson's kurtosis; Fisher's definition returns the Excess Kurtosis.
 
@@ -626,8 +617,6 @@ class DistributionRisk:
             order statistics used, per asset, with the rows named after the estimator.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates the
-        Hill Estimator for each asset in the Toolkit instance.
         - The losses X are the negated returns for tail="left" and the returns for tail="right", and only the
         strictly positive ones count, so for the left tail only days with a loss contribute. The number of order
         statistics k is `k` when it is an integer, or that fraction of the strictly positive values, rounded down
@@ -842,7 +831,6 @@ class DistributionRisk:
         Notes:
         - The method retrieves the daily historical return data and calculates the Variance for
         the specified `period` for each asset in the Toolkit instance.
-        - With growth, the method calculates the growth of Variance values using the specified `lag`.
         - The trading days per period are 252 / 52 (weekly), 252 / 12 (monthly), 252 / 4 (quarterly) or 252 (yearly). A
         ticker with returns on weekends, such as a cryptocurrency, has a return on every calendar day and uses 365 days
         a year instead (365 / 52 weekly).
@@ -972,7 +960,6 @@ class DistributionRisk:
         Notes:
         - The method retrieves the daily historical return data and calculates the MAD for
         the specified `period` for each asset in the Toolkit instance.
-        - With growth, the method calculates the growth of MAD values using the specified `lag`.
         - The returns are the daily returns within each period, without scaling to the period length.
         - With rolling, period sets the frequency of the returns themselves and the measure is computed over a
         rolling window of that many such returns, rather than from the daily returns within each period.
@@ -1111,7 +1098,6 @@ class DistributionRisk:
         Notes:
         - The method retrieves the daily historical return data and calculates the CV for
         the specified `period` for each asset in the Toolkit instance.
-        - With growth, the method calculates the growth of CV values using the specified `lag`.
         - The returns are the daily returns within each period, without scaling to the period length.
         - With rolling, period sets the frequency of the returns themselves and the measure is computed over a
         rolling window of that many such returns, rather than from the daily returns within each period.
@@ -2150,11 +2136,6 @@ class DistributionRisk:
             pd.Series | pd.DataFrame: Partial Moment values, per ticker, or per period (or date) and ticker.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates the
-        Partial Moment for each asset in the Toolkit instance, each on its own returns (a ticker that listed later
-        or misses a date another ticker traded is measured on the returns it has).
-        - With growth, the method calculates the growth of the Partial Moment values using the
-        specified `lag`.
         - The lower partial moment of order 1 agrees with PerformanceAnalytics' DownsidePotential and
         Riskfolio-Lib's LPM of order 1, order 0 equals DownsideFrequency (UpsideFrequency on the upper side)
         and the upper side of order 1 and 2 equals the potential and the variance of UpsideRisk.
@@ -2291,11 +2272,6 @@ class DistributionRisk:
             pd.Series | pd.DataFrame: Central Moment values, per ticker, or per period (or date) and ticker.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates the
-        Central Moment for each asset in the Toolkit instance, each on its own returns (a ticker that listed later
-        or misses a date another ticker traded is measured on the returns it has).
-        - With growth, the method calculates the growth of the Central Moment values using the
-        specified `lag`.
         - Order 3 and 4 agree with skfolio's third_central_moment and fourth_central_moment and
         PerformanceAnalytics' centeredmoment. Riskfolio-Lib's Kurtosis is the square root of order 4 and
         its EvenMoment of p the (order 2p) moment to the power 1 / p.
@@ -2420,11 +2396,6 @@ class DistributionRisk:
             pd.Series | pd.DataFrame: Worst Realization values, per ticker, or per period (or date) and ticker.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates the
-        Worst Realization for each asset in the Toolkit instance, each on its own returns (a ticker that listed later
-        or misses a date another ticker traded is measured on the returns it has).
-        - With growth, the method calculates the growth of the Worst Realization values using the
-        specified `lag`.
         - Riskfolio-Lib's WR and skfolio's worst_realization report the loss as a positive number
         (-min(Return)); the Toolkit keeps the sign of the return.
         - The result is a return, negative for a loss, as the Value at Risk and Conditional Value at Risk of the
@@ -2552,11 +2523,6 @@ class DistributionRisk:
             pd.Series | pd.DataFrame: Gini Mean Difference values, per ticker, or per period (or date) and ticker.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates the
-        Gini Mean Difference for each asset in the Toolkit instance, each on its own returns (a ticker that listed later
-        or misses a date another ticker traded is measured on the returns it has).
-        - With growth, the method calculates the growth of the Gini Mean Difference values using the
-        specified `lag`.
         - The result agrees with Riskfolio-Lib's GMD and skfolio's gini_mean_difference.
 
         As an example:
@@ -2689,11 +2655,6 @@ class DistributionRisk:
             pd.Series | pd.DataFrame: Tail Gini values, per ticker, or per period (or date) and ticker.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates the
-        Tail Gini for each asset in the Toolkit instance, each on its own returns (a ticker that listed later
-        or misses a date another ticker traded is measured on the returns it has).
-        - With growth, the method calculates the growth of the Tail Gini values using the
-        specified `lag`.
         - The result agrees with Riskfolio-Lib's TG with the opposite sign: Riskfolio-Lib reports the loss as
         a positive number. Its Conditional Value at Risk is the exact one of Rockafellar and Uryasev
         (2002), which can differ slightly from the average of the returns below the interpolated quantile
@@ -2849,11 +2810,6 @@ class DistributionRisk:
             pd.Series | pd.DataFrame: Range values, per ticker, or per period (or date) and ticker.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates the
-        Risk Range for each asset in the Toolkit instance, each on its own returns (a ticker that listed later
-        or misses a date another ticker traded is measured on the returns it has).
-        - With growth, the method calculates the growth of the Risk Range values using the
-        specified `lag`.
         - The Range, the Tail Gini Range and the EVaR Range agree with Riskfolio-Lib's RG, TGRG and EVRG.
         Riskfolio-Lib's VRG and CVRG take the order statistic at ceil(alpha * n) instead of the interpolated quantile and the exact
         Conditional Value at Risk of Rockafellar and Uryasev (2002), so the VaR Range and CVaR Range differ
@@ -3004,11 +2960,6 @@ class DistributionRisk:
             pd.Series | pd.DataFrame: L-moment values, per ticker, or per period (or date) and ticker.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates the
-        L-moment for each asset in the Toolkit instance, each on its own returns (a ticker that listed later
-        or misses a date another ticker traded is measured on the returns it has).
-        - With growth, the method calculates the growth of the L-moment values using the
-        specified `lag`.
         - The L-moments agree with Riskfolio-Lib's L_Moment and scipy's lmoment, and the ratios with the
         standardized L-moments of scipy's lmoment.
         - A sample needs at least `order` returns, fewer give NaN.
@@ -3159,11 +3110,6 @@ class DistributionRisk:
         Notes:
         - The result is a positive decimal.
         - Related measures: get_l_moment.
-        - The method retrieves historical return data based on the specified `period` and calculates the
-        L-moment Convex Risk Measure for each asset in the Toolkit instance, each on its own returns (a ticker that
-        listed later or misses a date another ticker traded is measured on the returns it has).
-        - With growth, the method calculates the growth of the L-moment Convex Risk Measure values using
-        the specified `lag`.
         - With constant relative risk aversion the result agrees with Riskfolio-Lib's L_Moment_CRM. For the
         minimum squared differences and minimum sum of squares methods the weights
         solve a small convex program over the order - 1 weights with scipy (SLSQP) where Riskfolio-Lib uses
@@ -3295,11 +3241,6 @@ class DistributionRisk:
             pd.Series | pd.DataFrame: Skewness-Kurtosis Ratio values, per ticker, or per period (or date) and ticker.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates the
-        Skewness-Kurtosis Ratio for each asset in the Toolkit instance, each on its own returns (a ticker that
-        listed later or misses a date another ticker traded is measured on the returns it has).
-        - With growth, the method calculates the growth of the Skewness-Kurtosis Ratio values using
-        the specified `lag`.
         - PerformanceAnalytics' SkewnessKurtosisRatio divides the population (moment) skewness by the
         population kurtosis; the Toolkit uses its bias-adjusted sample estimates of both, as in
         `get_skewness` and `get_kurtosis`, which differ by about 0.4% of the ratio for three years of daily

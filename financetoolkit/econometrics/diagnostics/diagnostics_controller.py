@@ -118,8 +118,6 @@ class DiagnosticsEconometrics:
             pd.DataFrame: The ARCH-LM (or weighted ARCH-LM) statistic and its p-value per asset.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and runs the ARCH-LM
-        test for each asset in the Toolkit instance.
         - q is the number of lags (5 by default).
 
         As an example:
@@ -233,8 +231,6 @@ class DiagnosticsEconometrics:
             pd.DataFrame: The Jarque-Bera statistic and its p-value per asset.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and runs the
-        Jarque-Bera test for each asset in the Toolkit instance.
         - Related measures: get_normality_test.
 
         As an example:
@@ -791,17 +787,18 @@ class DiagnosticsEconometrics:
         number of lags, the Box-Pierce test it refines, or their weighted versions of Fisher and
         Gallagher (2012).
 
-        A portmanteau test asks whether a series is autocorrelated at any of the first h lags at once: the null
-        hypothesis is that every autocorrelation up to lag h is zero, the alternative that at least one is not. Testing
-        the lags one by one would find a significant one by chance among many; a portmanteau test sums the squared
-        autocorrelations into one statistic instead. It serves both as a test of predictability (whether past returns
-        say anything about the next one, as they would not for a random walk) and as a check of a fitted model, whose
-        residuals should no longer be autocorrelated. A p-value below the chosen significance level (such as 0.05)
-        rejects the absence of autocorrelation; a higher p-value means no autocorrelation is found up to that lag.
+        The Ljung-Box Test (Ljung and Box, 1978) is a portmanteau test: it asks whether a series is autocorrelated at
+        any of the first h lags at once. The null hypothesis is that every autocorrelation up to lag h is zero, the
+        alternative that at least one is not. Testing the lags one by one would find a significant one by chance among
+        many; a portmanteau test sums the squared autocorrelations into one statistic instead. Such a test serves both
+        as a test of predictability (whether past returns say anything about the next one, as they would not for a
+        random walk) and as a check of a fitted model, whose residuals should no longer be autocorrelated. A p-value
+        below the chosen significance level (such as 0.05) rejects the absence of autocorrelation; a higher p-value
+        means no autocorrelation is found up to that lag.
 
-        The Ljung-Box Test (Ljung and Box, 1978) is a portmanteau test. It refines the Box-Pierce Test,
-        whose statistic is too small in short samples, so that it rejects too rarely: scaling each lag brings the
-        distribution of the statistic close to its chi-squared limit in moderate samples.
+        The Ljung-Box Test refines the Box-Pierce Test, whose statistic is too small in short samples, so that it
+        rejects too rarely: scaling each lag brings the distribution of the statistic close to its chi-squared limit in
+        moderate samples.
 
         The formula for the Ljung-Box Test starts from the sample autocorrelation rho_k of the n returns r_t at lag k,
         the covariance of each return with the one k periods earlier divided by the variance:
@@ -900,8 +897,6 @@ class DiagnosticsEconometrics:
             per asset.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and runs the
-        Ljung-Box test for each asset in the Toolkit instance.
         - The weighted Ljung-Box test is the one R's rugarch reports for a fitted GARCH model, and h is
         `lags` (10 by default). The degrees of freedom are not reduced for estimated parameters, as the
         test runs on the returns rather than on the residuals of a fitted model.
@@ -1172,8 +1167,6 @@ class DiagnosticsEconometrics:
             ratio, statistic and p-value.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and runs the
-        Variance Ratio test for each asset in the Toolkit instance.
         - q is `q` (2 by default); the Chow-Denning Test always uses the horizons 2, 4, 8 and 16.
         - The p-values of the Wright tests are simulated with 2,000 random orderings of the ranks (or random
         signs) with a fixed seed, so they repeat exactly.
@@ -1442,8 +1435,6 @@ class DiagnosticsEconometrics:
             asset with fewer than 10 observations has NaN values.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and runs the
-        CUSUM test for each asset in the Toolkit instance.
         - Unlike statsmodels' recursive_olsresiduals, which scales the recursive path with the
         standard deviation of the recursive residuals around their mean, the path here uses the
         residual variance of the full-sample fit, as Brown, Durbin and Evans (1975) do. The Chu-Stinchcombe-White

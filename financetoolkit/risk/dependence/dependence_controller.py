@@ -221,8 +221,6 @@ class DependenceRisk:
             pair, or a DataFrame with a row per ticker paired with `ticker_b` (or the benchmark) otherwise.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` for each pair of
-        assets and estimates the tail dependence coefficient between them.
         - Without a pair, every ticker is paired with the benchmark.
         - The formula shows the default empirical estimate with a q of 0.95.
 
@@ -375,8 +373,6 @@ class DependenceRisk:
             pair when neither ticker is given.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calibrates the
-        requested copula between the given pair, or every pair, of tickers.
         - Without a pair, every unique pair among the Toolkit's tickers is calibrated.
         - Related measures: get_best_fitting_copula, get_copula_simulation.
 
@@ -529,8 +525,6 @@ class DependenceRisk:
             (Ticker A, Ticker B) pair when neither ticker is given.
 
         Notes:
-        - The method retrieves historical data based on the specified `period`, calibrates the
-        requested copula, and simulates from it, for the given pair or every pair of tickers.
         - Without a pair, every unique pair among the Toolkit's tickers is calibrated and simulated, as columns
         grouped under a top-level (Ticker A, Ticker B) column per pair.
         - The formula shows the default gaussian copula with empirical margins.
@@ -726,8 +720,6 @@ class DependenceRisk:
             with a "Best Copula" column and that family's fitted stats).
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calibrates every
-        supported copula family for the given pair, or every pair, of tickers.
         - Without a pair, every unique pair among the Toolkit's tickers is compared.
         - The families are sorted by AIC, so the top row is the best-fitting family.
         - Related measures: get_copula_parameters, get_copula_simulation.
@@ -902,8 +894,6 @@ class DependenceRisk:
             DataFrame with a row per conditioning ticker otherwise.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` for each pair of
-        assets and estimates the CoVaR of `ticker` conditional on `conditioning_ticker`.
         - Without a pair, it measures how much each ticker's distress adds to the tail risk of the benchmark (the
         market as the "system"), as in Adrian & Brunnermeier (2016).
         - The formula shows the default alpha of 0.05.

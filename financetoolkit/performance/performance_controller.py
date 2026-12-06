@@ -706,8 +706,6 @@ class Performance:
 
         Notes:
         - The method calculates various performance metrics for each asset in the Toolkit instance.
-        - With growth, the method calculates the growth of the ratio values
-          using the specified `lag`.
         - Related measures: get_alpha, get_beta, get_capital_asset_pricing_model, get_sharpe_ratio,
           get_sortino_ratio, get_treynor_ratio.
 
@@ -1233,8 +1231,6 @@ class Performance:
         Notes:
         - Daily Beta is not an option as the standard deviation for 1 day is close to zero. Therefore, it does
         not give any useful insights.
-        - The method retrieves historical data and calculates the Beta for each asset in the Toolkit instance.
-        - With growth, the method calculates the growth of the ratio values using the specified `lag`.
         - The OLS Beta of a stock that trades thinly or reacts to the market a day late understates its market
         risk, because part of the reaction falls on the next day. Dimson and Scholes-Williams add the slopes on
         the neighbouring benchmark returns to correct for that; their leads and lags come from the full history,
@@ -1594,13 +1590,11 @@ class Performance:
         Notes:
         - Daily CAPM is not an option as the standard deviation for 1 day is close to zero. Therefore, it does
         not give any useful insights.
-        - The method retrieves historical data and calculates the CAPM for each asset in the Toolkit instance.
         - Related measures: get_returns, get_market_risk_premium (economics module, an expected market risk
         premium for a cost of equity), get_alpha.
         - The risk-free rate is the Toolkit's risk free rate, the 10-year US Treasury yield by default. Many
         textbook definitions (Sharpe, 1994; the Ken French factors) use a short-term Treasury bill instead, which
         the Toolkit uses when initialised with the 13-week Treasury bill as its risk free rate.
-        - With growth, the method calculates the growth of the ratio values using the specified `lag`.
 
         As an example:
 
@@ -2231,7 +2225,6 @@ class Performance:
         the one-month Treasury bill rate as well.
         - Daily Fama and French results is not an option as it would attempt to do a linear regression on a
         single data point which will not give any meaningful results.
-        - The method retrieves historical data and calculates regression parameters and residuals for each asset.
         - The regression is estimated on the daily observations falling inside each period, so its Intercept, Slope
         and Residuals are all on a daily scale. The `Factor Value` and `Residuals` columns reported by the Simple
         Linear Regression therefore describe the **last daily observation** within the period, which is the only
@@ -2241,7 +2234,6 @@ class Performance:
         rolling_window one shorter (pyfolio's windows hold rolling_window + 1 days).
         - The risk-free rate is typically represented by the return of a risk-free investment, such as a Treasury bond.
         In this case, the Risk Free Rate from the Fama and French dataset is used.
-        - With growth, the method calculates the growth of the ratio values using the specified `lag`.
 
         As an example:
 
@@ -2750,7 +2742,6 @@ class Performance:
         - With `rolling` the result has a row per date, the last date of each window. It agrees with pyfolio's
         timeseries.rolling_regression of the excess returns on the factors with a rolling_window one shorter
         (pyfolio's windows hold rolling_window + 1 days).
-        - With growth, the method calculates the growth of the ratio values using the specified `lag`.
 
         As an example:
 
@@ -3187,7 +3178,6 @@ class Performance:
             the periods without a value left out.
 
         Notes:
-        - The method retrieves historical data and calculates the Alpha for each asset in the Toolkit instance.
         - The annualized method agrees with PerformanceAnalytics' ActivePremium on the daily returns (252 observations
         a year). PerformanceAnalytics compares on the dates both have a return; the Toolkit annualizes each on
         its own calendar within the ticker's history, so a cryptocurrency keeps its weekend returns.
@@ -3196,7 +3186,6 @@ class Performance:
         US Treasury yield by default. Many textbook definitions (Sharpe, 1994; the Ken French factors) use a
         short-term Treasury bill instead, which the Toolkit uses when initialised with the 13-week Treasury bill as
         its risk free rate.
-        - With growth, the method calculates the growth of the ratio values using the specified `lag`.
 
         As an example:
 
@@ -3452,14 +3441,12 @@ class Performance:
         Notes:
         - Daily Treynor Ratio is not an option as the standard deviation for 1 day is close to zero. Therefore,
         it does not give any useful insights.
-        - The method retrieves historical data and calculates the TR for each asset in the Toolkit instance.
         - PerformanceAnalytics' TreynorRatio annualizes the excess return over the whole sample and estimates
         Beta on excess returns; the Toolkit takes the return and Beta of each period (Beta on the daily returns
         within it). The modified ratio follows the same formula.
         - The risk-free rate is the Toolkit's risk free rate, the 10-year US Treasury yield by default. Many
         textbook definitions (Sharpe, 1994; the Ken French factors) use a short-term Treasury bill instead, which
         the Toolkit uses when initialised with the 13-week Treasury bill as its risk free rate.
-        - With growth, the method calculates the growth of the ratio values using the specified `lag`.
 
         As an example:
 
@@ -3561,17 +3548,17 @@ class Performance:
         Calculate the Sharpe ratio: the excess return an asset earns per unit of volatility, the
         risk-adjusted return that makes assets with different risks comparable.
 
-        A risk-adjusted return puts the return of an investment next to the risk taken to earn it, so that a calm and a
-        volatile asset can be compared: a higher return is only worth more if it does not come with more than
-        proportionally more risk. Sharpe (1966) first ranked mutual funds this way, with the standard deviation as the
-        measure of risk. The standard deviation treats every return as drawn from the same normal distribution,
-        independent of the one before. Returns can be skewed, fat-tailed and serially correlated, and a ratio estimated
-        from a few years of data is uncertain, so the variants correct the ratio for the shape of the returns, for their
-        serial correlation or for the uncertainty of the estimate.
-
         The Sharpe Ratio is the average excess return of an asset over the risk free rate divided by the standard
         deviation of that excess return: the excess return per unit of total volatility. Sharpe called it the
-        reward-to-variability ratio.
+        reward-to-variability ratio. As a risk-adjusted return, it puts the return of an investment next to the risk
+        taken to earn it, so that a calm and a volatile asset can be compared; a higher return is only worth more if it
+        does not come with more than proportionally more risk. Sharpe (1966) first ranked mutual funds this way, with
+        the standard deviation as the measure of risk.
+
+        The standard deviation treats every return as drawn from the same normal distribution, independent of the one
+        before. Returns can be skewed, fat-tailed and serially correlated, and a ratio estimated from a few years of
+        data is uncertain, so the variants correct the ratio for the shape of the returns, for their serial correlation
+        or for the uncertainty of the estimate.
 
         The formula for the Sharpe Ratio is as follows:
 
@@ -3812,14 +3799,12 @@ class Performance:
         - The daily period needs intraday data (initialise the Toolkit with an intraday period): the ratio per day
         is then computed from the intraday bars within each day, with the daily risk free rate spread over the
         bars of a day. Without intraday data a single day holds one return, so the result is empty and logs why.
-        - The method retrieves historical data and calculates the Sharpe ratio for each asset in the Toolkit instance.
         - The risk-free rate is the Toolkit's risk free rate, the 10-year US Treasury yield by default, while Sharpe
         (1994) and the Ken French factor files use a short-term Treasury bill; initialise the Toolkit with the 13-week
         Treasury bill as its risk free rate (the 5, 10 and 30 year yields are the other choices) for a short rate.
         - The Adjusted, Probabilistic and Deflated Sharpe Ratios use the **non-excess (raw)** kurtosis
         convention, i.e. a Normal distribution has a kurtosis of 3, not 0, the non-excess kurtosis of
         `risk_model.get_kurtosis`.
-        - With growth, the method calculates the growth of the ratio values using the specified `lag`.
         - The Probabilistic Sharpe Ratio is the probability that each Sharpe ratio is genuine,
         i.e. above `benchmark_sharpe_ratio` once the sample length, skewness and kurtosis are accounted for.
         - The Smart Sharpe ratio agrees with quantstats' smart_sharpe on the same excess returns; quantstats returns a
@@ -4052,17 +4037,16 @@ class Performance:
         Calculate the Sortino Ratio: the excess return an asset earns per unit of downside risk, so that
         only the volatility of losses counts against it.
 
-        Investors do not mind returns that are higher than expected, yet the standard deviation in the Sharpe ratio
-        counts them as risk just as much as losses. Sortino and van der Meer (1991) argued that risk is the chance of
-        falling short of a target, the minimum acceptable return, and measured it with the downside deviation, which
-        only counts the returns below that target. A ratio built on it rewards an asset whose volatility lies mostly
-        on the upside, which suits investors who are primarily concerned with the downside of their investments.
-        Here the target is the risk free rate, so the returns below it are the negative excess returns. The variants
-        correct the ratio for serially correlated returns, scale it to compare with the Sharpe ratio, or turn it into
-        the probability that it is above zero.
-
         The Sortino Ratio is the average excess return of an asset over the risk free rate divided by the downside
-        deviation of that excess return: the excess return per unit of downside risk.
+        deviation of that excess return: the excess return per unit of downside risk. Investors do not mind returns that
+        are higher than expected, yet the standard deviation in the Sharpe ratio (see get_sharpe_ratio) counts them as
+        risk just as much as losses. Sortino and van der Meer (1991) argued that risk is the chance of falling short of
+        a target, the minimum acceptable return, and measured it with the downside deviation, which only counts the
+        returns below that target. A ratio built on it rewards an asset whose volatility lies mostly on the upside,
+        which suits investors who are primarily concerned with the downside of their investments. Here the target is the
+        risk free rate, so the returns below it are the negative excess returns. The variants correct the ratio for
+        serially correlated returns, scale it to compare with the Sharpe ratio, or turn it into the probability that it
+        is above zero.
 
         The formula for the Sortino Ratio first takes the downside deviation, the root mean square of the excess returns
         R - R_f below zero, where the returns above zero count as zero but still count towards the number of returns N:
@@ -4219,11 +4203,9 @@ class Performance:
         - As with the Sharpe ratio, the result is not annualized by default: it is a per-observation ratio, roughly
         SQRT(252), SQRT(52), SQRT(12) or SQRT(4) smaller than the annualized figure for daily, weekly, monthly or
         quarterly returns. `annualize` multiplies by that factor.
-        - The method retrieves historical data and calculates the Sortino ratio for each asset in the Toolkit instance.
         - The risk-free rate is the Toolkit's risk free rate, the 10-year US Treasury yield by default. Many
         textbook definitions (Sharpe, 1994; the Ken French factors) use a short-term Treasury bill instead, which
         the Toolkit uses when initialised with the 13-week Treasury bill as its risk free rate.
-        - With growth, the method calculates the growth of the ratio values using the specified `lag`.
         - The variants agree with quantstats' sortino, smart_sortino, adjusted_sortino and the probabilistic Sortino
         ratios (not annualized) on the same excess returns. quantstats returns a penalty of 1 where the
         autocorrelation is undefined (fewer than two returns, or returns without variation), the Toolkit NaN.
@@ -4411,8 +4393,6 @@ class Performance:
         - The daily period needs intraday data (initialise the Toolkit with an intraday period): the ratio per day
         is then computed from the intraday bars within each day, with the threshold compounded over the bars
         of a year. Without intraday data a single day holds one return, so the result is empty and logs why.
-        - The method retrieves historical data and calculates the ratio for each asset in the Toolkit instance.
-        - With growth, the method calculates the growth of the ratio values using the specified `lag`.
         - The threshold is compounded down to the returns the ratio is computed from: by default the **daily**
         returns falling inside each `period`, 252 a year for a ticker that trades on trading days and 365 for one
         that also trades on weekends (such as a cryptocurrency). With `rolling`, `period` instead sets the
@@ -4591,11 +4571,9 @@ class Performance:
         - The daily period needs intraday data (initialise the Toolkit with an intraday period): the ratio per day
         is then computed from the intraday bars within each day, with the daily risk free rate spread over the
         bars of a day. Without intraday data a single day holds one return, so the result is empty and logs why.
-        - The method retrieves historical data and calculates the ratio for each asset in the Toolkit instance.
         - The risk-free rate is the Toolkit's risk free rate, the 10-year US Treasury yield by default. Many
         textbook definitions (Sharpe, 1994; the Ken French factors) use a short-term Treasury bill instead, which
         the Toolkit uses when initialised with the 13-week Treasury bill as its risk free rate.
-        - With growth, the method calculates the growth of the ratio values using the specified `lag`.
         - By default one ratio is reported per `period`, computed from the **daily** excess returns falling
         inside that period. For a rolling period, `period` instead sets the frequency of the returns themselves
         and the ratio is computed over a rolling window of `rolling` such returns.
@@ -4743,11 +4721,9 @@ class Performance:
             pd.DataFrame: Ulcer Performance Index values.
 
         Notes:
-        - The method retrieves historical data and calculates the UPI for each asset in the Toolkit instance.
         - The risk-free rate is the Toolkit's risk free rate, the 10-year US Treasury yield by default. Many
         textbook definitions (Sharpe, 1994; the Ken French factors) use a short-term Treasury bill instead, which
         the Toolkit uses when initialised with the 13-week Treasury bill as its risk free rate.
-        - With growth, the method calculates the growth of the ratio values using the specified `lag`.
         - With `rolling`, each day's drawdown is measured from the highest value of the trailing `rolling` days
         within the period.
 
@@ -4906,13 +4882,9 @@ class Performance:
             per ticker.
 
         Notes:
-        - The method retrieves historical data and calculates the Calmar Ratio for each asset in
-        the Toolkit instance.
         - The annualized method agrees with PerformanceAnalytics' CalmarRatio, empyrical's calmar_ratio and quantstats'
         calmar on the daily returns (252 observations a year). ffn (calc_calmar_ratio) counts the years of the
         annualized return in calendar days, which differs slightly.
-        - With growth, the method calculates the growth of the ratio values using
-        the specified `lag`.
         - For a rolling period, `period` instead sets the frequency of the returns themselves and the ratio is
         computed over a rolling window of `rolling` such returns. The return is that of the window, compounded,
         and the drawdowns are measured from a wealth of 1 at the start of every window. The annualized ratio
@@ -5109,12 +5081,8 @@ class Performance:
             per ticker.
 
         Notes:
-        - The method retrieves historical data and calculates the Sterling Ratio for each asset in
-        the Toolkit instance.
         - The annualized method with one largest drawdown agrees with PerformanceAnalytics' SterlingRatio on the
         daily returns (252 observations a year, excess = `adjustment`).
-        - With growth, the method calculates the growth of the ratio values using
-        the specified `lag`.
         - The number of drawdowns d is set with `largest_drawdowns`.
         - For a rolling period, `period` instead sets the frequency of the returns themselves and the ratio is
         computed over a rolling window of `rolling` such returns. The return is that of the window,
@@ -5296,16 +5264,12 @@ class Performance:
             pd.DataFrame: Burke Ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the Burke Ratio for each asset in
-        the Toolkit instance.
         - PerformanceAnalytics' BurkeRatio sums one drawdown per episode (consecutive negative returns) and
         annualizes the return over the whole sample, so its values differ; the modified ratio relates to the
         plain one by the same factor SQRT(N) in both.
         - The risk-free rate is the Toolkit's risk free rate, the 10-year US Treasury yield by default. Many
         textbook definitions (Sharpe, 1994; the Ken French factors) use a short-term Treasury bill instead, which
         the Toolkit uses when initialised with the 13-week Treasury bill as its risk free rate.
-        - With growth, the method calculates the growth of the ratio values using
-        the specified `lag`.
         - For a rolling period, `period` instead sets the frequency of the returns themselves and the ratio is
         computed over a rolling window of `rolling` such returns. The excess return is the return of the
         window, compounded, less the risk free rate compounded over the same periods, and the drawdowns are
@@ -5469,14 +5433,10 @@ class Performance:
             pd.DataFrame: Pain Ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the Pain Ratio for each asset in
-        the Toolkit instance.
         - A period without a drawdown has a Pain Index of 0 and no ratio (NaN).
         - The risk-free rate is the Toolkit's risk free rate, the 10-year US Treasury yield by default. Many
         textbook definitions (Sharpe, 1994; the Ken French factors) use a short-term Treasury bill instead, which
         the Toolkit uses when initialised with the 13-week Treasury bill as its risk free rate.
-        - With growth, the method calculates the growth of the ratio values using
-        the specified `lag`.
         - Within periods (the default) the observations are the daily returns within each period: N is the
         number of days in the period, and the wealth and its peak restart from 1 before the first return of
         every period, so a loss on its first day is a drawdown as well. Over the whole history the observations
@@ -5653,7 +5613,6 @@ class Performance:
         Notes:
         - Daily M2 is not an option as the standard deviation for 1 day is close to zero. Therefore, it does
         not give any useful insights.
-        - The method retrieves historical data and calculates the M2 for each asset in the Toolkit instance.
         - PerformanceAnalytics annualizes over the whole sample and uses population standard deviations;
         the Toolkit uses the return of each period and sample standard deviations. Its M2Sortino multiplies
         the per-observation Sortino ratio by the difference of the annualized downside deviations; the
@@ -5662,7 +5621,6 @@ class Performance:
         - The risk-free rate is the Toolkit's risk free rate, the 10-year US Treasury yield by default. Many
         textbook definitions (Sharpe, 1994; the Ken French factors) use a short-term Treasury bill instead, which
         the Toolkit uses when initialised with the 13-week Treasury bill as its risk free rate.
-        - With growth, the method calculates the growth of the ratio values using the specified `lag`.
         - The benchmark is the `benchmark_ticker` set on the Toolkit instance. With `excess` the result is the
         M2 excess return.
 
@@ -5822,8 +5780,6 @@ class Performance:
         Notes:
         - Daily Tracking Error is not an option as the standard deviation for 1 day is close to zero. Therefore, it does
         not give any useful insights.
-        - The method retrieves historical data and calculates the TE for each asset in the Toolkit instance.
-        - With growth, the method calculates the growth of the ratio values using the specified `lag`.
         - By default one Tracking Error is reported per `period`, computed from the daily returns within that
         period, so it is a daily figure: multiply by SQRT(252) to compare it with the annualized tracking error
         funds report. With `rolling`, the returns of `period` itself are used instead.
@@ -5971,8 +5927,6 @@ class Performance:
         Notes:
         - Daily Information Ratio is not an option as the standard deviation for 1 day is close to zero.
         Therefore, it does not give any useful insights.
-        - The method retrieves historical data and calculates the IR for each asset in the Toolkit instance.
-        - With growth, the method calculates the growth of the ratio values using the specified `lag`.
         - By default it is computed from the daily returns within each period and is not annualized: multiply by
         SQRT(252) to compare it with the annualized figures in the literature. With `rolling`, the returns of
         `period` itself are used instead.
@@ -6125,16 +6079,12 @@ class Performance:
             pd.DataFrame: Upside Capture Ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the Upside Capture Ratio for each
-        asset in the Toolkit instance.
         - The annualized method agrees with empyrical's up_capture (and with rolling= its roll_up_capture) on the
         same returns. Annualizing compounds both averages over a year, which changes the value but not the
         ranking of tickers against the same benchmark. With the arithmetic method agrees with PerformanceAnalytics'
         UpDownRatios (the Capture method).
         - See `get_capture_ratios` for the overall capture ratio, the Up/Down Capture Ratio and the Up and Down
         Numbers and Percentages in one table.
-        - With growth, the method calculates the growth of the ratio values using
-        the specified `lag`.
         - Both capture ratios are computed from the daily returns within each period, while fund factsheets
         usually use monthly returns over three to five years, so the figures are not directly comparable with
         published ones.
@@ -6291,8 +6241,6 @@ class Performance:
             pd.DataFrame: Downside Capture Ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the Downside Capture Ratio for each
-        asset in the Toolkit instance.
         - The annualized method agrees with empyrical's down_capture (and with rolling= its roll_down_capture) on the
         same returns. Annualizing compounds both averages over a year, which changes the value but not the
         ranking of tickers against the same benchmark. With the arithmetic method agrees with PerformanceAnalytics'
@@ -6300,8 +6248,6 @@ class Performance:
         did not move as down days.
         - See `get_capture_ratios` for the overall capture ratio, the Up/Down Capture Ratio and the Up and Down
         Numbers and Percentages in one table.
-        - With growth, the method calculates the growth of the ratio values using
-        the specified `lag`.
         - As with the Upside Capture Ratio, both ratios are computed from the daily returns within each period,
         while fund factsheets usually use monthly returns over three to five years.
         - Related measures: get_upside_capture_ratio, get_capture_ratios.
@@ -6479,7 +6425,6 @@ class Performance:
         Down Number and Percent equal the Toolkit's.
         - The Portfolio of a Portfolio's Toolkit is measured on its own daily return series, as a weighted
         average of capture ratios or counts is not the statistic of the portfolio.
-        - With growth, the method calculates the growth of the ratio values using the specified `lag`.
         - The Up Down Capture Ratio is the Up/Down Capture Ratio column.
         - Related measures: get_upside_capture_ratio, get_downside_capture_ratio, get_win_rate.
 
@@ -6656,13 +6601,9 @@ class Performance:
             pd.DataFrame: Win Rate values.
 
         Notes:
-        - The method retrieves historical data and calculates the Win Rate for each asset in the
-        Toolkit instance.
         - The overall Win Rate agrees with empyrical's batting_average and the up and down market ones its "up market"
         and "down market" values, except that empyrical counts a day the benchmark did not move as an up market
         day, where the Toolkit counts it as neither (as PerformanceAnalytics' Up and Down Percent do).
-        - With growth, the method calculates the growth of the ratio values using
-        the specified `lag`.
         - For a rolling period, `period` instead sets the frequency of the returns themselves and the share is
         computed over a rolling window of `rolling` such returns both the ticker and the benchmark have, of
         which the counted ones (every one, up or down markets) give it.
@@ -6934,7 +6875,6 @@ class Performance:
           quarterly and yearly periods give values.
         - The Portfolio of a Portfolio's Toolkit is regressed on its own daily return series, as the market
         timing models do.
-        - With growth, the method calculates the growth of the ratio values using the specified `lag`.
         - The days are split on the benchmark excess return (PerformanceAnalytics) by default, or on the
         benchmark return (empyrical) with the return market.
         - Related measures: get_market_timing_model, get_beta.
@@ -7106,7 +7046,6 @@ class Performance:
         leaves their order to its sorting algorithm, so the two can pick a different middle day.
         - The heuristic rests on three days of each period, so it is noisy; compare it across tickers or with a
         longer period rather than reading a single value.
-        - With growth, the method calculates the growth of the ratio values using the specified `lag`.
 
         As an example:
 
@@ -7236,7 +7175,6 @@ class Performance:
         Notes:
         - Equals empyrical's (and pyfolio's) stability_of_timeseries on the same returns. Each ticker is
         measured over its own returns, missing returns left out.
-        - With growth, the method calculates the growth of the ratio values using the specified `lag`.
         - For a rolling period, `period` instead sets the frequency of the returns themselves and the stability
         is computed over a rolling window of `rolling` such returns.
 
@@ -7361,7 +7299,6 @@ class Performance:
         both have a return.
         - The R Squared of `get_market_timing_model` includes its timing term,
         so it is at least this one.
-        - With growth, the method calculates the growth of the ratio values using the specified `lag`.
         - Related measures: get_risk_decomposition, get_beta.
 
         As an example:
@@ -7492,7 +7429,6 @@ class Performance:
         Notes:
         - Equals quantstats' risk_return_ratio (not annualized) and, annualized, ffn's
         calc_risk_return_ratio on the same returns. Returns without variation give NaN.
-        - With growth, the method calculates the growth of the ratio values using the specified `lag`.
         - The ratio is computed from the daily returns within each period (or the period returns over a rolling
         window), per observation; annualizing multiplies it by the square root of the observations in a year
         (252 daily returns, 365 for a ticker that trades on weekends, or 52, 12, 4 or 1 for rolling weekly,
@@ -7640,7 +7576,6 @@ class Performance:
         of the risk module uses the residuals of the Fama-French factor model instead.
         - The Portfolio of a Portfolio's Toolkit is measured on its own daily return series, as the risks of
         a portfolio do not add up as a weighted average.
-        - With growth, the method calculates the growth of the ratio values using the specified `lag`.
         - The volatilities are sample standard deviations of the daily values scaled to the period (times the
         square root of 252 trading days for a year, 365 calendar days for a ticker that trades on weekends), so
         the yearly figures are annualized.
@@ -7804,7 +7739,6 @@ class Performance:
         asset's return instead of subtracting it; the Toolkit uses excess returns throughout.
         - The Portfolio of a Portfolio's Toolkit is regressed on its own daily return series, as the market
         timing models do.
-        - With growth, the method calculates the growth of the ratio values using the specified `lag`.
 
         As an example:
 
@@ -7967,13 +7901,9 @@ class Performance:
         Notes:
         - Daily Kappa Ratio is not an option as the standard deviation for 1 day is close to zero.
         Therefore, it does not give any useful insights.
-        - The method retrieves historical data and calculates the Kappa Ratio for each asset in
-        the Toolkit instance.
         - The risk-free rate is the Toolkit's risk free rate, the 10-year US Treasury yield by default. Many
         textbook definitions (Sharpe, 1994; the Ken French factors) use a short-term Treasury bill instead, which
         the Toolkit uses when initialised with the 13-week Treasury bill as its risk free rate.
-        - With growth, the method calculates the growth of the ratio values using
-        the specified `lag`.
         - The ratio is per period and not annualized. For a ticker that trades on weekends the risk free rate is
         compounded over the calendar days since the previous return, on 365 days a year.
         - For a rolling period, `period` instead sets the frequency of the returns themselves and the ratio is
@@ -8111,12 +8041,6 @@ class Performance:
 
         Returns:
             pd.DataFrame: Omega Ratio values.
-
-        Notes:
-        - The method retrieves historical data and calculates the Omega Ratio for each asset in
-        the Toolkit instance.
-        - With growth, the method calculates the growth of the ratio values using
-        the specified `lag`.
 
         As an example:
 
@@ -8556,12 +8480,8 @@ class Performance:
             pd.DataFrame: Gain-to-Pain Ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the Gain-to-Pain Ratio for each asset
-        in the Toolkit instance.
         - Equals quantstats' gain_to_pain_ratio and, with a minimum acceptable return, PerformanceAnalytics'
         OmegaSharpeRatio on the same returns.
-        - With growth, the method calculates the growth of the ratio values using
-        the specified `lag`.
         - For a rolling period, `period` instead sets the frequency of the returns themselves and the ratio is
         computed over a rolling window of `rolling` such returns.
         - Related measures: get_omega_ratio.
@@ -8687,10 +8607,8 @@ class Performance:
             pd.DataFrame: d ratio values, or with within_period=False a Series with one value per ticker.
 
         Notes:
-        - The method retrieves historical data and calculates the d ratio for each asset in the Toolkit instance.
         - Equals PerformanceAnalytics' DRatio on the same returns. Without a positive return the ratio is NaN,
         where PerformanceAnalytics reports infinity.
-        - With growth, the method calculates the growth of the ratio values using the specified `lag`.
         - For a rolling period, `period` instead sets the frequency of the returns themselves and the ratio is
         computed over a rolling window of `rolling` such returns.
 
@@ -8825,13 +8743,10 @@ class Performance:
             pd.DataFrame: Prospect Ratio values, or with within_period=False a Series with one value per ticker.
 
         Notes:
-        - The method retrieves historical data and calculates the Prospect Ratio for each asset in the Toolkit
-        instance.
         - Equals PerformanceAnalytics' ProspectRatio for a MAR of 0 (the default). For another MAR the
         PerformanceAnalytics function subtracts MAR / N instead of the MAR from the average return, unlike the
         formula in its documentation and in Bacon (2008), which the Toolkit follows.
         - Without a return below the MAR the downside deviation is 0 and the ratio is undefined (NaN).
-        - With growth, the method calculates the growth of the ratio values using the specified `lag`.
         - Like the Sortino ratio it is a per-observation ratio, not annualized.
         - For a rolling period, `period` instead sets the frequency of the returns themselves and the ratio is
         computed over a rolling window of `rolling` such returns.
@@ -8953,11 +8868,8 @@ class Performance:
             pd.DataFrame: Omega Excess Return values.
 
         Notes:
-        - The method retrieves historical data and calculates the Omega Excess Return for each asset in the
-        Toolkit instance. It requires a benchmark_ticker.
         - PerformanceAnalytics' OmegaExcessReturn uses the annualized return and downside deviations over the
         whole sample; the Toolkit uses those of each period, with the same formula.
-        - With growth, the method calculates the growth of the ratio values using the specified `lag`.
         - The downside deviations are scaled to the period with SQRT(252) for a year, SQRT(365) for a ticker
         that trades on weekends.
 
@@ -9614,7 +9526,6 @@ class Performance:
         the specified `period` for each asset in the Toolkit instance.
         - The daily log returns agree with pandas-ta-classic's log_return and ffn's to_log_returns of the adjusted
         close, the unsmoothed returns PerformanceAnalytics' Return.Geltner of the same returns.
-        - With growth, the method calculates the growth of Return values using the specified `lag`.
         - With cumulative=True the period returns within the selected date range are compounded further into a
         cumulative return (growth of 1); with unsmoothing, the period returns are unsmoothed with Geltner's
         filter first.
@@ -9771,8 +9682,6 @@ class Performance:
         - The risk-free rate is the Toolkit's risk free rate, the 10-year US Treasury yield by default. Many
         textbook definitions (Sharpe, 1994; the Ken French factors) use a short-term Treasury bill instead, which
         the Toolkit uses when initialised with the 13-week Treasury bill as its risk free rate.
-        - With growth, the method calculates the growth of Excess Return values using the
-        specified `lag`.
         - With cumulative=True the excess returns within the selected date range are compounded further into a
         cumulative excess return (growth of 1).
         - A period without any daily return for a ticker (before it listed, or a gap in its history) is NaN
@@ -10026,18 +9935,17 @@ class Performance:
         (residual, unsystematic) standard deviation left over from the CAPM regression
         that produced that Alpha.
 
-        The Jensen Alpha measures how much an asset returned above what the Capital Asset Pricing Model (CAPM) expects for
-        its Beta, but not how much risk was taken to earn it: a large Alpha from wildly noisy bets is worth less than the
-        same Alpha earned consistently, and an Alpha from a high Beta position is less impressive than one from a low Beta
-        position. Scaling the Jensen Alpha by a measure of risk makes managers with different risks comparable. The
-        measures differ in the risk they divide by: the specific risk the market does not explain, the Beta, or the
-        systematic risk.
-
         The Appraisal Ratio of Treynor and Black (1973) is the Jensen Alpha divided by the specific risk, the standard
-        deviation of the residuals of the CAPM regression. Treynor and Black showed that the weight an investor should
-        give an actively managed position next to the market portfolio is proportional to its Alpha over its residual
-        variance, and that the squared Sharpe ratio of the resulting portfolio is that of the market plus the squared
-        Appraisal Ratio of the active position.
+        deviation of the residuals of the CAPM regression. The Jensen Alpha (see get_alpha) measures how much an asset
+        returned above what the Capital Asset Pricing Model (CAPM) expects for its Beta, but not how much risk was taken
+        to earn it: a large Alpha from wildly noisy bets is worth less than the same Alpha earned consistently, and an
+        Alpha from a high Beta position is less impressive than one from a low Beta position. Scaling the Jensen Alpha
+        by a measure of risk makes managers with different risks comparable. The measures differ in the risk they divide
+        by: the specific risk the market does not explain, the Beta, or the systematic risk.
+
+        Treynor and Black showed that the weight an investor should give an actively managed position next to the market
+        portfolio is proportional to its Alpha over its residual variance, and that the squared Sharpe ratio of the
+        resulting portfolio is that of the market plus the squared Appraisal Ratio of the active position.
 
         The formula for the Appraisal Ratio first takes the residuals of the CAPM regression, the excess returns of the
         asset R_a - R_f that its Beta to the benchmark excess returns R_m - R_f does not explain:
@@ -10140,13 +10048,9 @@ class Performance:
         Notes:
         - Daily Appraisal Ratio is not an option as the standard deviation for 1 day is close to
         zero. Therefore, it does not give any useful insights.
-        - The method retrieves historical data and calculates Jensen's Alpha and the CAPM
-        regression residuals for each asset in the Toolkit instance, reusing the same Beta and
-        CAPM formula as `get_alpha` with the Jensen method.
         - PerformanceAnalytics' AppraisalRatio annualizes the returns over the whole sample and takes the
         population standard deviation of the residuals; the Toolkit uses the return, Beta and residuals of
         each period. The three methods follow the same formulas.
-        - With growth, the method calculates the growth of the ratio values using the specified `lag`.
 
         As an example:
 
@@ -10367,10 +10271,6 @@ class Performance:
         Notes:
         - Daily Fama Decomposition is not an option as the standard deviation for 1 day is close
         to zero. Therefore, it does not give any useful insights.
-        - The method retrieves historical data and calculates Beta, the asset's and benchmark's
-        standard deviation, and the Selectivity and Diversification components for each asset in
-        the Toolkit instance.
-        - With growth, the method calculates the growth of the ratio values using the specified `lag`.
         - Related measures: get_alpha (the Jensen Alpha).
 
         As an example:
@@ -10553,15 +10453,11 @@ class Performance:
             pd.DataFrame: STARR Ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the STARR Ratio for each asset in
-        the Toolkit instance.
         - Periods with very few return observations (e.g. a partial period at the very start of
         the selected date range) can produce a degenerate (e.g. zero or ±infinite) CVaR, since
         CVaR is not a meaningful statistic with only one or two data points. This mirrors the
         analogous caveat for the Sharpe Ratio needing enough observations for its standard
         deviation to be meaningful.
-        - With growth, the method calculates the growth of the ratio values using
-        the specified `lag`.
         - For a rolling period, `period` instead sets the frequency of the returns themselves and the ratio is
         computed over a rolling window of `rolling` such returns: the excess return of the window, compounded
         and less the risk free rate compounded over the same periods, over the CVaR of its returns scaled to
@@ -10709,10 +10605,6 @@ class Performance:
             pd.DataFrame: Rachev Ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the Rachev Ratio for each asset in
-        the Toolkit instance.
-        - With growth, the method calculates the growth of the ratio values using
-        the specified `lag`.
         - For a rolling period, `period` instead sets the frequency of the returns themselves and the ratio is
         computed over a rolling window of `rolling` such returns.
 
@@ -10787,13 +10679,13 @@ class Performance:
         market before it rose and lowered it before it fell, with the Treynor-Mazuy or the
         Henriksson-Merton model.
 
-        A manager can beat the market in two ways: by picking securities that do better than their market risk predicts
-        (selectivity), or by holding more market risk before the market rises and less before it falls (market timing).
-        A plain regression of the excess returns on those of the benchmark, which gives the Jensen Alpha and the Beta,
-        cannot tell the two apart: successful timing makes the Beta move with the market, which the single slope averages
-        away and partly shifts into the Alpha. A market timing model adds a term to that regression that picks up a Beta
-        that is higher in rising markets than in falling ones. Its Alpha then measures selectivity, and the timing term
-        measures timing ability.
+        A market timing model separates the two ways a manager can beat the market: picking securities that do better
+        than their market risk predicts (selectivity), and holding more market risk before the market rises and less
+        before it falls (market timing). A plain regression of the excess returns on those of the benchmark, which gives
+        the Jensen Alpha and the Beta, cannot tell the two apart: successful timing makes the Beta move with the market,
+        which the single slope averages away and partly shifts into the Alpha. A market timing model adds a term to that
+        regression that picks up a Beta that is higher in rising markets than in falling ones. Its Alpha then measures
+        selectivity, and the timing term measures timing ability.
 
         The Treynor-Mazuy Model of Treynor and Mazuy (1966) adds the square of the benchmark excess return to the
         regression. A manager who raises the market exposure ahead of rising markets and lowers it ahead of falling ones
@@ -10873,9 +10765,6 @@ class Performance:
         Notes:
         - Daily and weekly results are not an option as there would be too few
         observations within each period to run a meaningful regression.
-        - The method retrieves historical data and performs the regression for each asset
-        in the Toolkit instance, within each period.
-        - With growth, the method calculates the growth of the ratio values using the specified `lag`.
         - The example shows the Treynor-Mazuy model; the Henriksson-Merton model returns Up Market Beta in
         place of Gamma.
 
@@ -11275,7 +11164,6 @@ class Performance:
         - The non-normal error uses the bias-corrected sample skewness and kurtosis, as
         the Probabilistic Sharpe Ratio of `get_sharpe_ratio` does; the GMM error uses the moments of
         GMM (σ² with 1 / n).
-        - With growth, the method calculates the growth of the values using the specified `lag`.
         - The standard error is on the scale of the Sharpe ratio of one observation, the Sharpe ratio of
         get_sharpe_ratio without annualizing; multiply by SQRT(252) to compare it with a Sharpe ratio annualized
         by SQRT(252) (exact for the independent normal and non-normal errors, a rescaling of the same estimate
@@ -11344,12 +11232,13 @@ class Performance:
         Test whether the Sharpe ratio of each asset differs from that of the benchmark: is the difference in
         risk-adjusted return more than the estimation error of two Sharpe ratios measured on the same dates?
 
-        Two Sharpe ratios measured over a year of daily returns are both estimates, and because two assets in the same
+        A Sharpe ratio difference test asks whether two Sharpe ratios differ by more than their estimation error. Two
+        Sharpe ratios measured over a year of daily returns are both estimates, and because two assets in the same
         market move together, their estimation errors are correlated. Comparing the two separate standard errors ignores
-        that correlation, so a test of whether two Sharpe ratios differ needs the standard error of their difference,
-        measured on the same dates. The null hypothesis is that the two true Sharpe ratios are equal; a low p-value
-        rejects it, and the sign of the Sharpe Difference says which of the two is higher. With a year of daily returns
-        the standard error of a Sharpe ratio is large, so a difference has to be large to be significant.
+        that correlation, so the test needs the standard error of their difference, measured on the same dates. The null
+        hypothesis is that the two true Sharpe ratios are equal; a low p-value rejects it, and the sign of the Sharpe
+        Difference says which of the two is higher. With a year of daily returns the standard error of a Sharpe ratio is
+        large, so a difference has to be large to be significant.
 
         The Jobson-Korkie-Memmel Test (JKM test) is the test of Jobson and Korkie (1981) with the correction of Memmel
         (2003): the standard error of the difference of two Sharpe ratios for independent, jointly normal returns. Jobson
@@ -11584,7 +11473,6 @@ class Performance:
         the Probabilistic Sharpe Ratio of `get_sharpe_ratio`.
         - the daily period without a rolling window needs intraday data (initialise the Toolkit with an
           intraday period).
-        - With growth, the method calculates the growth of the values using the specified `lag`.
         - By default one MinTRL is reported per `period`, computed from the daily excess returns within that
         period, so it counts trading days (divide by 252 for years). For a rolling period, `period` sets the
         frequency of the returns and the measure is computed over a rolling window of `rolling` such returns,
@@ -11751,7 +11639,6 @@ class Performance:
         - The returns are the total returns (Adj Close), as for `get_beta`; the risk free rate,
         nearly constant within a period, drops out with the means.
         - The daily period needs intraday data (initialise the Toolkit with an intraday period).
-        - With growth, the method calculates the growth of the values using the specified `lag`.
         - By default one value is reported per `period`, computed from the daily returns within that period on
         the dates both the asset and the benchmark have a return. The expectations are population moments
         (1 / n), so σ_i and σ_m use 1 / n as well and the measure does not depend on the scale of the returns.
@@ -11881,7 +11768,6 @@ class Performance:
         - The returns are the total returns (Adj Close), as for `get_beta`; the risk free rate,
         nearly constant within a period, drops out with the means.
         - The daily period needs intraday data (initialise the Toolkit with an intraday period).
-        - With growth, the method calculates the growth of the values using the specified `lag`.
         - By default one value is reported per `period`, computed from the daily returns within that period on
         the dates both the asset and the benchmark have a return. The expectations are population moments
         (1 / n), so σ_i and σ_m use 1 / n as well.
@@ -12023,7 +11909,6 @@ class Performance:
         Ulcer Index, historical Conditional Drawdown at Risk and volatility per period, so the values differ
         from quantstats; with quantstats' components the formula gives its value (to 1e-12).
         - A period without a drawdown leaves the index undefined (NaN).
-        - With growth, the method calculates the growth of the ratio values using the specified `lag`.
         - For a rolling period, `period` instead sets the frequency of the returns themselves and the index is
         computed over a rolling window of `rolling` such returns: the excess return of the window, compounded
         and less the risk free rate compounded over the same periods, the Ulcer Index and Conditional Drawdown
@@ -12216,7 +12101,6 @@ class Performance:
         and `get_ulcer_performance_index` the period excess return by the drawdown measure; this ratio keeps the
         mean and the risk measure per day, so every risk measure is on the same scale.
         - A risk measure of 0 (e.g. no drawdown) leaves the ratio undefined (NaN).
-        - With growth, the method calculates the growth of the ratio values using the specified `lag`.
         - The ratio is computed from the daily returns within each period (e.g. each year), with the mean and
         the risk measure per day and not annualized, as skfolio's ratio measures are. Over the whole history
         the returns of `period` over the whole history give one ratio per ticker. The drawdowns compound the
@@ -12368,7 +12252,6 @@ class Performance:
         - It agrees with ffn's calc_prob_mom of the ticker against the benchmark over the same returns.
         - The returns are compared on the dates both the ticker and the benchmark have a return, as in
         `get_information_ratio`.
-        - With growth, the method calculates the growth of the values using the specified `lag`.
         - It is computed from the daily returns within each period, or with `rolling` from the returns of
         `period` over every rolling window of that many periods (e.g. daily returns and a rolling window of 60
         for Varadi's 60-day lookback).
@@ -13449,15 +13332,15 @@ class Performance:
         Calculate the price momentum and reversal signals of the asset pricing literature: each ticker's return over
         a window of past months, or its average return in the same calendar month of earlier years.
 
-        Past returns predict future returns across stocks in a pattern that depends on the horizon. Stocks that rose most
-        over the past year kept outperforming over the next months (momentum), while the winners of the last month and
-        of the years before the last one tended to underperform (reversal), and a stock's return in a calendar month
-        tends to repeat in that month of later years (seasonality). These patterns are anomalies of the asset pricing
-        literature, as the Capital Asset Pricing Model does not explain them. Each signal is a
-        stock's return over a window of past months, counted back from month t, the month the signal predicts. They are
-        cross-sectional signals: they rank stocks against each other in the same month, so compare the tickers with each
-        other rather than a ticker with its own past, and read a signal as a tilt in expected returns, not a forecast for
-        one stock.
+        The momentum, reversal and seasonality signals are past returns that predict future returns across stocks, in a
+        pattern that depends on the horizon. Stocks that rose most over the past year kept outperforming over the next
+        months (momentum), while the winners of the last month and of the years before the last one tended to
+        underperform (reversal), and a stock's return in a calendar month tends to repeat in that month of later years
+        (seasonality). These patterns are anomalies of the asset pricing literature, as the Capital Asset Pricing Model
+        does not explain them. Each signal is a stock's return over a window of past months, counted back from month t,
+        the month the signal predicts. They are cross-sectional signals: they rank stocks against each other in the same
+        month, so they compare the tickers with each other rather than a ticker with its own past, and a signal is a
+        tilt in expected returns, not a forecast for one stock.
 
         The Twelve-Minus-One Momentum is the return over the past twelve months leaving out the most recent one, the
         momentum signal of Jegadeesh and Titman (1993) and of the momentum factor of Carhart (1997). The last month is

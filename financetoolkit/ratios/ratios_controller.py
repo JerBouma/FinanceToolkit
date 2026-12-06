@@ -838,8 +838,6 @@ class Ratios:
 
         Notes:
         - The method calculates various ratios for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-          over the given lag.
 
         As an example:
 
@@ -1003,8 +1001,6 @@ class Ratios:
 
         Notes:
         - The method calculates various custom ratios for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-          over the given lag.
 
         As an example:
 
@@ -1288,8 +1284,6 @@ class Ratios:
 
         Notes:
         - The method calculates various efficiency ratios for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-          over the given lag.
 
         As an example:
 
@@ -1577,10 +1571,6 @@ class Ratios:
             pd.Series: Asset turnover ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the asset turnover ratio
-          for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-          over the given lag.
         - The averages are those of the opening and closing balance of the period; with trailing, the flows are
           summed over the trailing periods and the balances averaged over the trailing + 1 period ends that open
           and close them.
@@ -1725,10 +1715,6 @@ class Ratios:
             pd.Series: Inventory turnover ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the inventory turnover ratio
-          for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-          over the given lag.
         - The averages are those of the opening and closing balance of the period; with trailing, the flows are
           summed over the trailing periods and the balances averaged over the trailing + 1 period ends that open
           and close them.
@@ -1856,7 +1842,6 @@ class Ratios:
             pd.DataFrame: Cash turnover ratio values.
 
         Notes:
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - The average of the first period needs the balance of the period before it, so set an earlier
         start date to obtain it.
         - The cash and short-term investments are averaged over the opening and closing balance of the period, as
@@ -1980,10 +1965,6 @@ class Ratios:
             pd.DataFrame: Days sales in inventory ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the DSI ratio for each
-          asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-          over the given lag.
         - The averages are those of the opening and closing balance of the period; with trailing, the flows are
           summed over the trailing periods and the balances averaged over the trailing + 1 period ends that open
           and close them.
@@ -2130,10 +2111,6 @@ class Ratios:
             pd.DataFrame: Days of sales outstanding ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the DSO ratio for each
-          asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-          over the given lag.
         - The averages are those of the opening and closing balance of the period; with trailing, the flows are
           summed over the trailing periods and the balances averaged over the trailing + 1 period ends that open
           and close them.
@@ -2257,12 +2234,6 @@ class Ratios:
 
         Returns:
             pd.DataFrame: Operating cycle ratio values.
-
-        Notes:
-        - The method retrieves historical data and calculates the operating cycle ratio for each
-          asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-          over the given lag.
 
         As an example:
 
@@ -2411,10 +2382,6 @@ class Ratios:
             pd.DataFrame: Accounts payable turnover ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the accounts payable turnover ratio for each
-          asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-          over the given lag.
         - The averages are those of the opening and closing balance of the period; with trailing, the flows are
           summed over the trailing periods and the balances averaged over the trailing + 1 period ends that open
           and close them.
@@ -2550,10 +2517,6 @@ class Ratios:
             pd.DataFrame: Days payables outstanding (DPO) ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the DPO ratio for each
-          asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-          over the given lag.
         - The averages are those of the opening and closing balance of the period; with trailing, the flows are
           summed over the trailing periods and the balances averaged over the trailing + 1 period ends that open
           and close them.
@@ -2697,8 +2660,6 @@ class Ratios:
             pd.DataFrame: Cash Conversion Cycle (CCC) values.
 
         Notes:
-        - The method retrieves historical data and calculates the CCC for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the CCC values over the given lag.
         - Related measures: get_days_of_inventory_outstanding, get_days_of_sales_outstanding and
           get_days_of_accounts_payable_outstanding.
 
@@ -2866,13 +2827,6 @@ class Ratios:
         Returns:
             pd.DataFrame: Cash conversion efficiency ratio values.
 
-        Notes:
-        - The method retrieves historical data and calculates the cash conversion
-        efficiency for each asset in the Toolkit instance. It is the same calculation as
-        `get_operating_cash_flow_sales_ratio`.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
-
         As an example:
 
         ```python
@@ -2996,9 +2950,6 @@ class Ratios:
             pd.DataFrame: Receivables turnover ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the receivables turnover ratio for each
-          asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - The averages are those of the opening and closing balance of the period; with trailing, the flows are
           summed over the trailing periods and the balances averaged over the trailing + 1 period ends that open
           and close them.
@@ -3120,12 +3071,6 @@ class Ratios:
 
         Returns:
             pd.DataFrame: SG&A to revenue ratio values.
-
-        Notes:
-        - The method retrieves historical data and calculates the SG&A to revenue ratio for
-        each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
 
         As an example:
 
@@ -3251,10 +3196,6 @@ class Ratios:
             pd.DataFrame: Fixed Asset Turnover ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the Fixed Asset Turnover ratio
-        for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - The net PP&E is averaged over the opening and closing balance of the period; with trailing, the revenue
           is summed over the trailing periods and the balance averaged over the trailing + 1 period ends that open
           and close them.
@@ -3407,10 +3348,6 @@ class Ratios:
             pd.DataFrame: Working capital turnover ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the working capital
-        turnover ratio for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio
-        values over the given lag.
         - The averages are those of the opening and closing balance of the period; with trailing, the flows are
           summed over the trailing periods and the balances averaged over the trailing + 1 period ends that open
           and close them.
@@ -3554,12 +3491,6 @@ class Ratios:
 
         Returns:
             pd.DataFrame: Operating ratio values.
-
-        Notes:
-        - The method retrieves historical data and calculates the operating ratio for each
-        asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
 
         As an example:
 
@@ -3765,10 +3696,6 @@ class Ratios:
         of each fiscal period, the total assets those at the end of the period.
         - In the Research and Development Surprise, a ratio with a denominator of zero or less does not
         exceed the threshold.
-        - The method retrieves historical data and calculates the R&D intensity ratio for
-        each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
 
         As an example:
 
@@ -3920,10 +3847,6 @@ class Ratios:
             pd.DataFrame: S&M to revenue ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the S&M to revenue ratio for
-        each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - Not every company reports Selling and Marketing Expenses separately from
         General and Administrative Expenses. For those companies the ratio shows 0,
         which means the split is not reported, not that nothing was spent; use
@@ -4043,10 +3966,6 @@ class Ratios:
             pd.DataFrame: G&A to revenue ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the G&A to revenue ratio for
-        each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - Not every company reports General and Administrative Expenses separately
         from Selling and Marketing Expenses. For those companies the ratio shows 0,
         or, when the whole SG&A line is reported as general and administrative, the
@@ -4164,12 +4083,6 @@ class Ratios:
         Returns:
             pd.DataFrame: SBC to revenue ratio values.
 
-        Notes:
-        - The method retrieves historical data and calculates the SBC to revenue ratio for
-        each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
-
         As an example:
 
         ```python
@@ -4279,10 +4192,6 @@ class Ratios:
             pd.DataFrame: Deferred revenue ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the deferred revenue ratio for
-        each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - Not every company reports Deferred Revenue on its Balance Sheet, in which case this
         ratio will be unavailable.
         - Without trailing, the deferred revenue balance at the end of the period is used, so the ratio shows the
@@ -4401,8 +4310,6 @@ class Ratios:
         Notes:
         - Damodaran, A., "Investment Valuation," 3rd edition, Wiley, 2012 (reinvestment and
         net capital expenditure).
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - Capital expenditure is reported as a negative cash outflow, so its magnitude is used. A revenue of zero
           or less gives NaN.
 
@@ -4522,8 +4429,6 @@ class Ratios:
         - Depreciation and amortization include the amortization of acquired intangibles,
         which is no wear of the assets that capital expenditure replaces, so the ratio is low
         for companies with large acquired intangibles.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - Capital expenditure is reported as a negative cash outflow, so its magnitude is used. Depreciation and
           amortization of zero or less gives NaN.
         - Related measures: get_net_capital_expenditure.
@@ -4640,8 +4545,6 @@ class Ratios:
         (https://site.financialmodelingprep.com/developer/docs).
         - The capital expenditure enters as its magnitude, so the ratio is positive whichever
         sign a source reports the capital expenditure with.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - Capital expenditure is reported as a negative cash outflow, so its magnitude is used. A cash flow from
           operations of zero or less gives NaN.
         - Related measures: get_capex_coverage_ratio.
@@ -4759,8 +4662,6 @@ class Ratios:
         - FinancialModelingPrep key metrics, `intangiblesToTotalAssets`, the reference definition, also
         exposed through OpenBB's fmp provider
         (https://site.financialmodelingprep.com/developer/docs).
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - The goodwill and intangibles are the combined row where it is reported and otherwise the sum of the
           separate rows. With trailing, both balances are averaged over the trailing period ends.
 
@@ -4881,8 +4782,6 @@ class Ratios:
         part of. Periods without a count are NaN.
         - FinancialModelingPrep historical employee count and OpenBB's equity profile
         (employees), the inputs of the reference definition.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - The revenue is compared with a year's headcount, so quarterly data defaults to the trailing twelve
           months. The employee counts are retrieved with get_employee_count.
 
@@ -4999,8 +4898,6 @@ class Ratios:
         part of. Periods without a count are NaN.
         - FinancialModelingPrep historical employee count and OpenBB's equity profile
         (employees), the inputs of the reference definition.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - The net income is compared with a year's headcount, so quarterly data defaults to the trailing twelve
           months. The employee counts are retrieved with get_employee_count.
 
@@ -5123,8 +5020,6 @@ class Ratios:
         - Depreciation and amortization include the amortization of acquired intangibles,
         which is no wear of the assets that capital expenditure replaces, so the net capital
         expenditure is low for companies with large acquired intangibles.
-        - When growth is requested, the method calculates the growth of the values over the
-        given lag.
         - Capital expenditure is reported as a negative cash outflow, so its magnitude is used.
         - Related measures: get_capex_to_depreciation_ratio.
 
@@ -5252,8 +5147,6 @@ class Ratios:
         2015, pp. 1-22.
         - The first period has no total assets a year earlier and is NaN, so set an earlier
         start date to obtain it.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - The total assets are those at the end of the period and the beginning total assets those a year
           earlier: the end of the year before with annual data and four quarters back with quarterly data, so
           quarterly values are year over year. Beginning total assets of zero or less give NaN.
@@ -5372,8 +5265,6 @@ class Ratios:
         33(5), 2020, pp. 2019-2133.
         - The first period has no total assets of the period before and is NaN, so set an
         earlier start date to obtain it.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - The paper deducts the debt in current liabilities, the long term debt, the minority interest, the
           preferred stock and the common equity from the total assets for the operating liabilities; the total
           equity here holds the last three. The debt is the short and long term debt rows of the statements,
@@ -5819,7 +5710,6 @@ class Ratios:
         Notes:
         - Repaying debt is a choice of financing rather than of allocation, so it is not a use here; the net
         external financing of get_net_external_financing shows it.
-        - When growth is requested, the method calculates the growth of each use over the given lag.
         - With relative, each of the six uses is returned as its share of their sum; otherwise as an amount.
 
         As an example:
@@ -6142,7 +6032,6 @@ class Ratios:
         - The accumulated depreciation and the gross property, plant and equipment are reported by Yahoo
         Finance statements only, so the average age and useful life are NaN with FinancialModelingPrep
         data. A depreciation of zero or less gives NaN.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
 
         As an example:
 
@@ -6284,7 +6173,6 @@ class Ratios:
             pd.DataFrame: Net long-term asset turnover values.
 
         Notes:
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - The average of the first period needs the balance of the period before it, so set an earlier
         start date to obtain it.
         - The averages are those of the opening and closing balance of the period; with trailing, the flows are
@@ -6433,7 +6321,6 @@ class Ratios:
         and the comparisons with the same quarters of the years before.
         - The first years need two (three for the tax rate) earlier years of statements, so set an earlier
         start date to obtain them.
-        - When growth is requested, the method calculates the growth of each signal over the given lag.
         - With quarterly data, X(t-k) is the item 4k quarters earlier. The expectation is the average of the two
           years before, or the year before when only that is known; an expectation of zero or less gives NaN.
         - Related measures: get_revenue_per_employee.
@@ -6568,8 +6455,6 @@ class Ratios:
 
         Notes:
         - The method calculates various liquidity ratios for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-          over the given lag.
 
         As an example:
 
@@ -6776,10 +6661,6 @@ class Ratios:
             pd.DataFrame: Current ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the current ratio for each
-        asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - Related measures: get_quick_ratio.
 
         As an example:
@@ -6898,12 +6779,6 @@ class Ratios:
 
         Returns:
             pd.DataFrame: Quick ratio values.
-
-        Notes:
-        - The method retrieves historical data and calculates the quick ratio for each
-        asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
 
         As an example:
 
@@ -7033,12 +6908,6 @@ class Ratios:
         Returns:
             pd.DataFrame: Cash ratio values.
 
-        Notes:
-        - The method retrieves historical data and calculates the cash ratio for each
-        asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
-
         As an example:
 
         ```python
@@ -7162,12 +7031,6 @@ class Ratios:
         Returns:
             pd.DataFrame: Working capital values.
 
-        Notes:
-        - The method retrieves historical data and calculates the working capital for each
-        asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the working capital
-        values over the given lag.
-
         As an example:
 
         ```python
@@ -7284,10 +7147,6 @@ class Ratios:
             pd.DataFrame: Operating cash flow ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the operating cash flow ratio for each
-        asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - The current liabilities are those at the end of the period and fall due within a year, so they are set
           against a year of operating cash flow: with quarterly data the trailing twelve months by default.
 
@@ -7398,12 +7257,6 @@ class Ratios:
 
         Returns:
             pd.DataFrame: Operating cash flow to sales ratio values.
-
-        Notes:
-        - The method retrieves historical data and calculates the operating cash flow to sales ratio for each
-        asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
 
         As an example:
 
@@ -7647,10 +7500,6 @@ class Ratios:
             pd.DataFrame: Defensive interval ratio values, expressed in days.
 
         Notes:
-        - The method retrieves historical data and calculates the defensive interval
-        ratio for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio
-        values over the given lag.
         - Days is 365 for annual data and 365 / 4 for quarterly data, times the trailing periods when the expenses
           are summed over several periods, so the ratio is in calendar days for any frequency.
 
@@ -7804,7 +7653,6 @@ class Ratios:
             pd.DataFrame: Cash to assets ratio values.
 
         Notes:
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - Both balances are at the end of the period. Total assets of zero or less give NaN.
 
         As an example:
@@ -7968,7 +7816,6 @@ class Ratios:
         - A company without an inventory or intangibles row counts them as zero. A scale of zero or
         less gives NaN. With trailing, every balance, the scale included, is averaged over the
         trailing periods.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
 
         As an example:
 
@@ -8110,8 +7957,6 @@ class Ratios:
 
         Notes:
         - The method calculates various profitability ratios for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-          over the given lag.
 
         As an example:
 
@@ -8408,12 +8253,6 @@ class Ratios:
         Returns:
             pd.DataFrame: Gross margin ratio values.
 
-        Notes:
-        - The method retrieves historical data and calculates the gross margin ratio for each
-        asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
-
         As an example:
 
         ```python
@@ -8545,12 +8384,6 @@ class Ratios:
         Returns:
             pd.DataFrame: Operating margin ratio values.
 
-        Notes:
-        - The method retrieves historical data and calculates the operating margin ratio for each
-        asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
-
         As an example:
 
         ```python
@@ -8663,12 +8496,6 @@ class Ratios:
         Returns:
             pd.DataFrame: Net profit margin ratio values.
 
-        Notes:
-        - The method retrieves historical data and calculates the net profit margin ratio for each
-        asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
-
         As an example:
 
         ```python
@@ -8777,8 +8604,6 @@ class Ratios:
         - FinancialModelingPrep ratios, `continuousOperationsProfitMargin`, the reference definition, also
         exposed through OpenBB's fmp provider
         (https://site.financialmodelingprep.com/developer/docs).
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
 
         As an example:
 
@@ -8886,12 +8711,6 @@ class Ratios:
 
         Returns:
             pd.DataFrame: EBITDA margin values.
-
-        Notes:
-        - The method retrieves historical data and calculates the EBITDA margin for
-        each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio
-        values over the given lag.
 
         As an example:
 
@@ -9019,12 +8838,6 @@ class Ratios:
         Returns:
             pd.DataFrame: Interest Burden Ratio values.
 
-        Notes:
-        - The method retrieves historical data and calculates the Interest Burden Ratio for each
-        asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
-
         As an example:
 
         ```python
@@ -9135,12 +8948,6 @@ class Ratios:
 
         Returns:
             pd.DataFrame: Pretax Profit Margin values.
-
-        Notes:
-        - The method retrieves historical data and calculates the Pretax Profit Margin for each
-        asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
 
         As an example:
 
@@ -9264,10 +9071,6 @@ class Ratios:
             pd.DataFrame: Effective tax rate values.
 
         Notes:
-        - The method retrieves historical data and calculates the effective tax rate for each
-        asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - A period with zero or negative income before tax has no meaningful tax rate and is NaN.
         - Related measures: get_cash_tax_rate.
 
@@ -9390,10 +9193,6 @@ class Ratios:
             pd.DataFrame: Return on assets (ROA) values.
 
         Notes:
-        - The method retrieves historical data and calculates the ROA for each asset in the
-        Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - The averages are those of the opening and closing balance of the period; with trailing, the flows are
           summed over the trailing periods and the balances averaged over the trailing + 1 period ends that open
           and close them.
@@ -9523,8 +9322,6 @@ class Ratios:
         (https://site.financialmodelingprep.com/developer/docs).
         - FinancialModelingPrep divides by the total assets of the period, this method by the
         average of the opening and closing total assets, as the return on assets does.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - The total assets are averaged over the opening and closing balance of the period, as for the return on
           assets.
 
@@ -9642,10 +9439,6 @@ class Ratios:
             pd.DataFrame: Cash return on assets (Cash ROA) values.
 
         Notes:
-        - The method retrieves historical data and calculates the cash ROA for each
-        asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio
-        values over the given lag.
         - The averages are those of the opening and closing balance of the period; with trailing, the flows are
           summed over the trailing periods and the balances averaged over the trailing + 1 period ends that open
           and close them.
@@ -9784,8 +9577,6 @@ class Ratios:
             pd.DataFrame: Return on equity (ROE) values.
 
         Notes:
-        - The method retrieves historical data and calculates the ROE for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - The averages are those of the opening and closing balance of the period; with trailing, the flows are
           summed over the trailing periods and the balances averaged over the trailing + 1 period ends that open
           and close them.
@@ -9915,7 +9706,6 @@ class Ratios:
             pd.DataFrame: Cash return on equity values.
 
         Notes:
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - The averages are those of the opening and closing balance of the period; with trailing, the flows are
           summed over the trailing periods and the balances averaged over the trailing + 1 period ends that open
           and close them.
@@ -10047,8 +9837,6 @@ class Ratios:
             pd.DataFrame: Return on invested capital (ROIC) values.
 
         Notes:
-        - The method retrieves historical data and calculates the ROIC for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - The averages are those of the opening and closing balance of the period; with trailing, the flows are
           summed over the trailing periods and the balances averaged over the trailing + 1 period ends that open
           and close them.
@@ -10239,8 +10027,6 @@ class Ratios:
         sign). Such periods are returned as calculated.
         - The first period has no opening balance and is NaN, so set an earlier start date to
         obtain it.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - The averages are those of the opening and closing balance of the period; with trailing, the flows are
           summed over the trailing periods and the balances averaged over the trailing + 1 period ends that open
           and close them.
@@ -10406,8 +10192,6 @@ class Ratios:
         obtain it.
         - The pre-tax cost of borrowing is NaN for a period without an interest expense (unknown
         rather than free) or without debt.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - The averages are those of the opening and closing balance of the period; with trailing, the flows are
           summed over the trailing periods and the balances averaged over the trailing + 1 period ends that open
           and close them.
@@ -10566,8 +10350,6 @@ class Ratios:
         assets and net borrowing cost are NaN for lack of interest rows.
         - The first period has no opening balance and is NaN, so set an earlier start date to
         obtain it.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - The averages are those of the opening and closing balance of the period; with trailing, the flows are
           summed over the trailing periods and the balances averaged over the trailing + 1 period ends that open
           and close them.
@@ -10687,11 +10469,6 @@ class Ratios:
         Returns:
             pd.DataFrame: Income quality ratio values.
 
-        Notes:
-        - The method retrieves historical data and calculates the income quality ratio for each asset
-        in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
-
         As an example:
 
         ```python
@@ -10806,8 +10583,6 @@ class Ratios:
             pd.DataFrame: Return on tangible assets (ROTA) values.
 
         Notes:
-        - The method retrieves historical data and calculates the ROTA for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - The averages are those of the opening and closing balance of the period; with trailing, the flows are
           summed over the trailing periods and the balances averaged over the trailing + 1 period ends that open
           and close them.
@@ -10947,8 +10722,6 @@ class Ratios:
             pd.DataFrame: Return on capital employed (ROCE) values.
 
         Notes:
-        - The method retrieves historical data and calculates the ROCE for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - The capital employed is taken at the end of the period, or averaged over the window when trailing is
           set.
 
@@ -11077,10 +10850,6 @@ class Ratios:
         Returns:
             pd.DataFrame: Free cash flow to operating cash flow ratio values.
 
-        Notes:
-        - The method retrieves historical data and calculates the ratio for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
-
         As an example:
 
         ```python
@@ -11198,12 +10967,6 @@ class Ratios:
         Returns:
             pd.DataFrame: Free cash flow margin values.
 
-        Notes:
-        - The method retrieves historical data and calculates the free cash flow
-        margin for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio
-        values over the given lag.
-
         As an example:
 
         ```python
@@ -11316,10 +11079,6 @@ class Ratios:
         Returns:
             pd.DataFrame: Tax burden ratio values.
 
-        Notes:
-        - The method retrieves historical data and calculates the ratio for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
-
         As an example:
 
         ```python
@@ -11429,10 +11188,6 @@ class Ratios:
             pd.DataFrame: Cash tax rate values.
 
         Notes:
-        - The method retrieves historical data and calculates the cash tax rate for each
-        asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - When the data has no income taxes paid for a year, the rate shows as 0, which should be read as
           missing, not as a company that paid no tax. A period with zero or negative income before tax has no
           meaningful tax rate and is NaN.
@@ -11547,10 +11302,6 @@ class Ratios:
             pd.DataFrame: Tax rate divergence values.
 
         Notes:
-        - The method retrieves historical data and calculates the tax rate divergence for
-        each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - A year without reported income taxes paid shows a divergence equal to minus the effective tax rate
           (-0.27 against an effective rate of 0.27), so check get_cash_tax_rate for zeros before reading a large
           negative value as aggressive tax deferral. The divergence is NaN when income before tax is zero or
@@ -11675,8 +11426,6 @@ class Ratios:
         of Financial Economics 108(1), 2013, pp. 1-28.
         - The Quality Score (`Toolkit.models.get_quality_score`) uses the same measure as one
         of its profitability components.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - Gross profitability is an annual measure, so with quarterly data the gross profit is that of the
           trailing twelve months by default.
 
@@ -11843,8 +11592,6 @@ class Ratios:
         - Large buybacks shrink the book equity, which can make the ratio very large; the
         gross profitability and cash-based operating profitability scale by total assets
         instead.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
 
         As an example:
 
@@ -11994,8 +11741,6 @@ class Ratios:
         108(1), 2013, pp. 1-28.
         - The first period has no earlier balances to take the changes and the total assets
         from and is NaN, so set an earlier start date to obtain it.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - The selling, general and administrative expenses are without research and development (Compustat XSGA -
           XRD in the paper), the receivables are the total (trade and other) receivables and the deferred revenue
           the current and non-current deferred revenue.
@@ -12143,8 +11888,6 @@ class Ratios:
         - CROIC is a practitioner measure; definitions
         of the invested capital differ, and this one matches the return on invested capital
         of the Finance Toolkit.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - The averages are those of the opening and closing balance of the period; with trailing, the flows are
           summed over the trailing periods and the balances averaged over the trailing + 1 period ends that open
           and close them.
@@ -12270,8 +12013,6 @@ class Ratios:
         Notes:
         - The ratio is used in the cash flow analysis of the CFA curriculum (Financial
         Reporting and Analysis) and by the rating agencies (S&P, Moody's).
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - A net income of zero or less gives NaN.
         - Related measures: get_income_quality_ratio.
 
@@ -12381,8 +12122,6 @@ class Ratios:
         Notes:
         - The ratio is part of the cash flow analysis of the rating agencies (S&P Global
         Ratings' corporate methodology, Moody's) and of the CFA curriculum.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - An EBITDA of zero or less gives NaN, as the ratio flips sign.
 
         As an example:
@@ -12511,8 +12250,6 @@ class Ratios:
         Information in Accruals and Cash Flows about Future Earnings?," The Accounting Review
         71(3), 1996, pp. 289-315 (the accruals scaled by total assets, see
         `toolkit.models.get_accruals_ratio`).
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - The paper takes the income before extraordinary items, which is the net income here. A net income of
           zero gives NaN. It is an annual measure, so with quarterly data the flows are those of the trailing
           twelve months by default.
@@ -12633,7 +12370,6 @@ class Ratios:
         Notes:
         - A company that pays tax in several countries has a blend of statutory rates: set the one that
         fits it.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - The deferred income tax is that of the cash flow statement. A net income of zero or less gives NaN.
 
         As an example:
@@ -12745,7 +12481,6 @@ class Ratios:
             pd.DataFrame: Tax expense surprise values.
 
         Notes:
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - The first year has no tax expense a year earlier and is NaN, so set an earlier start date to obtain
         it.
         - Thomas and Zhang use quarterly data, comparing a quarter with the same quarter a year earlier; with
@@ -12818,12 +12553,12 @@ class Ratios:
         transactions with its shareholders do not explain, relative to the book equity at the start of the
         period.
 
-        Under clean surplus accounting the book equity grows by the net income less the net payout to
-        shareholders. The dirty surplus is the rest, which bypasses the income statement, mostly through other
-        comprehensive income: currency translation, pension remeasurements and hedging and securities gains and
-        losses. Residual income valuation assumes clean surplus, and Landsman, Miller, Peasnell and Shu (2011)
-        find that the dirty surplus from share transactions at prices other than the market price predicts
-        returns.
+        The dirty surplus is the part of the change in book equity that bypasses the income statement, mostly through
+        other comprehensive income: currency translation, pension remeasurements and hedging and securities gains and
+        losses. Under clean surplus accounting the book equity grows by the net income less the net payout to
+        shareholders, and the dirty surplus is the rest. Residual income valuation assumes clean surplus, and Landsman,
+        Miller, Peasnell and Shu (2011) find that the dirty surplus from share transactions at prices other than the
+        market price predicts returns.
 
         The formula for the dirty surplus is as follows:
 
@@ -12874,7 +12609,6 @@ class Ratios:
             pd.DataFrame: Dirty surplus values.
 
         Notes:
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - With quarterly data, the change is over four quarters. A book equity of zero or less gives NaN.
         - Related measures: get_residual_income.
 
@@ -13008,8 +12742,6 @@ class Ratios:
 
         Notes:
         - The method calculates various solvency ratios for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-          over the given lag.
 
         As an example:
 
@@ -13301,10 +13033,6 @@ class Ratios:
         Returns:
             pd.DataFrame: Debt to assets ratio values.
 
-        Notes:
-        - The method retrieves historical data and calculates the ratio for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
-
         As an example:
 
         ```python
@@ -13416,10 +13144,6 @@ class Ratios:
 
         Returns:
             pd.DataFrame: Asset coverage ratio values.
-
-        Notes:
-        - The method retrieves historical data and calculates the ratio for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
 
         As an example:
 
@@ -13558,8 +13282,6 @@ class Ratios:
             pd.DataFrame: Debt to equity ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the ratio for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - Related measures: get_debt_to_capital_ratio, get_net_debt_to_ebitda_ratio.
 
         As an example:
@@ -13683,8 +13405,6 @@ class Ratios:
             pd.DataFrame: Interest coverage ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the ratio for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - The ratio is NaN when no interest expense is reported, which is often a gap in the reported data rather
           than an absence of debt.
 
@@ -13809,8 +13529,6 @@ class Ratios:
             pd.DataFrame: Equity multiplier values.
 
         Notes:
-        - The method retrieves historical data and calculates the ratio for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - The averages are those of the opening and closing balance of the period, or with trailing of the
           trailing + 1 period ends that open and close the trailing periods.
 
@@ -13937,8 +13655,6 @@ class Ratios:
             pd.DataFrame: Debt service coverage ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the ratio for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - The Window Years are a quarter (0.25) with quarterly data, a year with yearly data and the trailing
           multiple of either with a trailing window (e.g. four quarters compare a year of earnings with a year of
           principal).
@@ -14086,10 +13802,6 @@ class Ratios:
         Returns:
             pd.DataFrame: Free cash flow yield ratio values.
 
-        Notes:
-        - The method retrieves historical data and calculates the ratio for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
-
         As an example:
 
         ```python
@@ -14231,8 +13943,6 @@ class Ratios:
             pd.DataFrame: Net debt to EBITDA ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the ratio for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - The net debt is that at the end of the period. Net debt to EBITDA is an annual measure, so with
           quarterly data the EBITDA is that of the trailing twelve months by default.
         - An EBITDA of zero or less gives NaN.
@@ -14348,8 +14058,6 @@ class Ratios:
             pd.DataFrame: Net debt to equity ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the ratio for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - The net debt is the same as in get_net_debt_to_ebitda_ratio and the total equity the same as in
           get_debt_to_equity_ratio. Both are balances at the end of the period.
         - Periods with an equity of zero or less are NaN.
@@ -14459,8 +14167,6 @@ class Ratios:
             pd.DataFrame: Gross debt to EBITDA ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the ratio for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - The total debt is that at the end of the period. Gross debt to EBITDA is an annual measure, so with
           quarterly data the EBITDA is that of the trailing twelve months by default.
         - An EBITDA of zero or less gives NaN.
@@ -14576,8 +14282,6 @@ class Ratios:
             pd.DataFrame: Cash flow coverage ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the ratio for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - The total debt is that at the end of the period, set against a year of operating cash flow: with
           quarterly data the trailing twelve months by default.
 
@@ -14703,8 +14407,6 @@ class Ratios:
             pd.DataFrame: Capital expenditure coverage ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the ratio for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - Acquisitions are net of disposals as reported; a net inflow from disposals counts as zero.
 
         As an example:
@@ -14850,8 +14552,6 @@ class Ratios:
             pd.DataFrame: Dividend paid and capex coverage ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the ratio for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - A company that pays no dividends gives NaN for the cash dividend coverage ratio.
 
         As an example:
@@ -15008,8 +14708,6 @@ class Ratios:
             pd.DataFrame: Debt to capital ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the ratio for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - The market capitalization is the one of get_market_cap at the end of each fiscal period (diluted
           shares).
 
@@ -15135,8 +14833,6 @@ class Ratios:
         - FinancialModelingPrep ratios, `longTermDebtToCapitalRatio`, the reference definition, also
         exposed through OpenBB's fmp provider
         (https://site.financialmodelingprep.com/developer/docs).
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - The equity is the total equity, including minority interest, as for the debt to capital ratio. With
           trailing, both balances are averaged over the trailing period ends.
 
@@ -15269,8 +14965,6 @@ class Ratios:
         (https://site.financialmodelingprep.com/developer/docs).
         - FinancialModelingPrep divides by the basic weighted average shares; the basic shares
         (not diluted) give its definition.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - The market capitalization is the one of get_market_cap: the close at the end of each fiscal period (or
           of each day with daily values) times the weighted average (diluted) shares.
 
@@ -15397,8 +15091,6 @@ class Ratios:
         - FinancialModelingPrep ratios, `solvencyRatio`, the reference definition, also
         exposed through OpenBB's fmp provider
         (https://site.financialmodelingprep.com/developer/docs).
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - The depreciation and amortization come from the cash flow statement. The ratio compares a year of
           earnings with the liabilities, so quarterly data defaults to the trailing twelve months; the
           liabilities are those at the end of the period.
@@ -15508,8 +15200,6 @@ class Ratios:
             pd.DataFrame: Preferred dividend coverage ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the ratio for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - This ratio is only meaningful for companies that have preferred stock
         outstanding. It is NaN when no preferred dividends are reported separately in
         the cash flow statement, which also happens for some companies that do pay them.
@@ -15636,8 +15326,6 @@ class Ratios:
             pd.DataFrame: Interest paid to interest expense ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the ratio for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - When the data has no interest paid for a year, the ratio shows as 0, which means the figure is missing,
           not that no interest was paid.
 
@@ -15757,8 +15445,6 @@ class Ratios:
         Notes:
         - S&P Global Ratings, "Corporate Methodology: Ratios And Adjustments," April 1, 2019
         (key ratios: EBITDA to interest).
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - A zero interest expense gives NaN, which is often a gap in the reported data rather than an absence of
           debt.
         - Related measures: get_interest_coverage_ratio, get_ebitda_minus_capex_interest_coverage_ratio.
@@ -15875,8 +15561,6 @@ class Ratios:
         Notes:
         - Moody's Investors Service, "Automobile Manufacturer Industry," rating methodology,
         June 2017 ((EBITDA - CapEx) / Interest Expense).
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - Capital expenditure is reported as a negative cash outflow, so its magnitude is deducted. A zero
           interest expense gives NaN.
 
@@ -16023,8 +15707,6 @@ class Ratios:
         Notes:
         - CFA Institute, "Financial Reporting and Analysis," CFA Program Curriculum
         (cash flow statement analysis: interest coverage).
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - A zero or unreported interest paid gives NaN.
         - The funds from operations are those of get_funds_from_operations_to_debt_ratio.
 
@@ -16168,8 +15850,6 @@ class Ratios:
         - S&P Global Ratings, "Corporate Methodology: Ratios And Adjustments," April 1, 2019
         (core ratios: FFO to debt; FFO is EBITDA minus cash interest paid minus cash tax paid).
         - S&P Global Ratings, "Corporate Methodology," 2013 (financial risk profile table).
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - The debt is the reported total debt at the end of the period. FFO to debt is an annual measure, so with
           quarterly data the flows are those of the trailing twelve months by default.
         - A total debt of zero or less gives NaN. So does an interest paid of zero: a company with debt pays
@@ -16312,8 +15992,6 @@ class Ratios:
         - S&P Global Ratings, "Corporate Methodology: Ratios And Adjustments," April 1, 2019
         (supplementary ratios: DCF to debt; DCF is free operating cash flow minus dividends
         minus share buybacks).
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - Capital expenditure, dividends and buybacks are reported as negative cash outflows, so their magnitudes
           are deducted.
         - The debt is the reported total debt at the end of the period. DCF to debt is an annual measure, so with
@@ -16444,7 +16122,6 @@ class Ratios:
             pd.DataFrame: FOCF to debt values.
 
         Notes:
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - Capital expenditure is reported as a negative cash outflow, so its magnitude is subtracted. The debt is
           the total debt at the end of the period; a total debt of zero or less gives NaN.
         - Related measures: get_discretionary_cash_flow_to_debt_ratio.
@@ -16565,7 +16242,6 @@ class Ratios:
             pd.DataFrame: Short-term debt ratio values.
 
         Notes:
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - A total debt of zero or less gives NaN.
 
         As an example:
@@ -16679,7 +16355,6 @@ class Ratios:
             pd.DataFrame: (Net) debt to enterprise value values.
 
         Notes:
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - The enterprise value is the one of get_enterprise_value at the end of each fiscal period. An enterprise
           value of zero or less gives NaN.
 
@@ -16804,8 +16479,6 @@ class Ratios:
         Notes:
         - CFA Institute, "Corporate Issuers," CFA Program Curriculum (measures of leverage:
         degree of operating, financial and total leverage).
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - The values at t-1 are those of the period before with annual data and of a year earlier with quarterly
           data (a quarter against the same quarter a year earlier), so seasonality does not enter.
         - A denominator that does not change gives NaN.
@@ -16920,8 +16593,6 @@ class Ratios:
         Notes:
         - CFA Institute, "Corporate Issuers," CFA Program Curriculum (measures of leverage:
         degree of operating, financial and total leverage).
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - The values at t-1 are those of the period before with annual data and of a year earlier with quarterly
           data (a quarter against the same quarter a year earlier), so seasonality does not enter.
         - A denominator that does not change gives NaN.
@@ -17033,8 +16704,6 @@ class Ratios:
         Notes:
         - CFA Institute, "Corporate Issuers," CFA Program Curriculum (measures of leverage:
         degree of operating, financial and total leverage).
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - The values at t-1 are those of the period before with annual data and of a year earlier with quarterly
           data (a quarter against the same quarter a year earlier), so seasonality does not enter.
         - A denominator that does not change gives NaN.
@@ -17141,8 +16810,6 @@ class Ratios:
 
         Notes:
         - The method calculates various valuation ratios for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-          over the given lag.
 
         As an example:
 
@@ -17556,8 +17223,6 @@ class Ratios:
             pd.DataFrame: Earnings per share (EPS) values.
 
         Notes:
-        - The method retrieves historical data and calculates the EPS for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the EPS values over the given lag.
         - Weighted Average Shares are the diluted weighted average shares with diluted (the default) and the
           basic ones otherwise.
         - The preferred dividends are only deducted with include_dividends; by default, EPS is net income divided
@@ -17661,10 +17326,6 @@ class Ratios:
             pd.DataFrame: Revenue per share values.
 
         Notes:
-        - The method retrieves historical data and calculates the revenue per share for each asset in
-        the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the revenue per share values
-        over the given lag.
         - Weighted Average Shares are the diluted weighted average shares with diluted (the default) and the
           basic ones otherwise.
 
@@ -17798,8 +17459,6 @@ class Ratios:
             pd.DataFrame: Price earnings ratio (P/E) values.
 
         Notes:
-        - The method retrieves historical data and calculates the P/E ratio for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the P/E ratio values over the given lag.
         - Related measures: get_forward_price_earnings_ratio.
 
         As an example:
@@ -17951,7 +17610,6 @@ class Ratios:
             pd.DataFrame: Cyclically adjusted price earnings ratio (CAPE) values.
 
         Notes:
-        - The method retrieves historical data and calculates the CAPE for each asset in the Toolkit instance.
         - It is not part of collect_valuation_ratios, as it retrieves the consumer price index.
         - n is the number of years. Without inflation_adjusted, Real EPS is the EPS itself. The Shiller CAPE of
           the S&P 500 is available as toolkit.economics.get_shiller_stock_market_data.
@@ -18159,8 +17817,6 @@ class Ratios:
             pd.DataFrame: Price earnings to growth (PEG) ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the PEG ratio for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the PEG ratio values over the given lag.
         - With the EBITDA growth rate chosen, the growth is that of EBITDA instead of the earnings per share.
         - With quarterly data both the P/E and the growth use trailing twelve month figures, and the growth
           compares them with those of four quarters earlier.
@@ -18310,8 +17966,6 @@ class Ratios:
 
         Notes:
         - A company without dividends has a dividend yield of 0, so its PEGY ratio equals its PEG ratio.
-        - When growth is requested, the method calculates the growth of the PEGY ratio values over the
-        given lag.
         - The EPS growth rate is that of get_price_to_earnings_growth_ratio, with quarterly data of the trailing
           twelve months on those of four quarters earlier. The dividend yield is that of get_dividend_yield, the
           dividends per share paid over the year (the trailing four quarters with quarterly data) divided by the
@@ -18908,10 +18562,6 @@ class Ratios:
             pd.DataFrame: Book value per share values.
 
         Notes:
-        - The method retrieves historical data and calculates the book value per share for each asset
-        in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the book value per share values
-        over the given lag.
         - Weighted Average Shares are the diluted weighted average shares with diluted (the default) and the
           basic ones otherwise.
 
@@ -19020,10 +18670,6 @@ class Ratios:
             pd.DataFrame: Price to book ratio values.
 
         Notes:
-        - The method retrieves historical data and calculates the price to book ratio for each asset
-        in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the price to book ratio values
-        over the given lag.
         - The book value per share is that at the end of the period, the date of the close.
         - A book value of zero or less gives NaN, as a multiple of it does not measure value.
 
@@ -19148,10 +18794,6 @@ class Ratios:
             pd.DataFrame: Interest debt per share values.
 
         Notes:
-        - The method retrieves historical data and calculates the interest debt per share ratio for each asset
-        in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the interest debt per share values
-        over the given lag.
         - Weighted Average Shares are the diluted weighted average shares with diluted (the default) and the
           basic ones otherwise.
 
@@ -19276,10 +18918,6 @@ class Ratios:
             outflow.
 
         Notes:
-        - The method retrieves historical data and calculates the capex per share ratio for each asset
-        in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the capex per share values
-        over the given lag.
         - Weighted Average Shares are the diluted weighted average shares with diluted (the default) and the
           basic ones otherwise.
         - The values are negative because capital expenditure is reported as a cash outflow in the cash flow
@@ -19413,8 +19051,6 @@ class Ratios:
         (https://site.financialmodelingprep.com/developer/docs).
         - FinancialModelingPrep divides by the basic weighted average shares; the basic shares
         (not diluted) give its definition.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - Weighted Average Shares are the diluted weighted average shares with diluted (the default) and the
           basic ones otherwise.
 
@@ -19534,8 +19170,6 @@ class Ratios:
         (https://site.financialmodelingprep.com/developer/docs).
         - FinancialModelingPrep divides by the basic weighted average shares; the basic shares
         (not diluted) give its definition.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - Weighted Average Shares are the diluted weighted average shares with diluted (the default) and the
           basic ones otherwise.
 
@@ -19652,8 +19286,6 @@ class Ratios:
         (https://site.financialmodelingprep.com/developer/docs).
         - FinancialModelingPrep divides by the basic weighted average shares; the basic shares
         (not diluted) give its definition.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - Weighted Average Shares are the diluted weighted average shares with diluted (the default) and the
           basic ones otherwise.
         - The cash and short-term investments are added from their two rows, as for the enterprise value, so a
@@ -19778,8 +19410,6 @@ class Ratios:
         (not diluted) give its definition.
         - CFA Institute, "Equity Valuation: Applications and Processes," CFA Program
         Curriculum (price to book value: adjusting book value for intangible assets).
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - Weighted Average Shares are the diluted weighted average shares with diluted (the default) and the
           basic ones otherwise.
         - The tangible book value is the one of get_price_to_tangible_book_ratio and a negative value is returned
@@ -20021,10 +19651,6 @@ class Ratios:
             pd.DataFrame: Dividend yield values.
 
         Notes:
-        - The method retrieves historical data and calculates the dividend yield ratio for each asset
-        in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the dividend yield values
-        over the given lag.
         - The dividends per share are those paid over a year: each fiscal year with annual data, the trailing four
           fiscal quarters with quarterly data and, with daily values, the 365 calendar days up to each day. The
           share price is the close on the last trading day of the fiscal period (or the day), the same close as
@@ -20172,10 +19798,6 @@ class Ratios:
             pd.DataFrame: Weighted dividend yield values.
 
         Notes:
-        - The method retrieves historical data and calculates the weighted dividend yield ratio for each asset
-        in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the weighted dividend yield values
-        over the given lag.
         - Weighted Average Shares are the diluted weighted average shares with diluted (the default) and the
           basic ones otherwise.
 
@@ -20351,7 +19973,6 @@ class Ratios:
         shows a fall. Dividends of zero or less n years earlier give a NaN growth.
         - The prices, and so the dividends, start a year before the start date: a growth over n years or a
         long streak needs a start date that many years earlier.
-        - When growth is requested, the method calculates the growth of the values over the given lag.
 
         As an example:
 
@@ -20485,12 +20106,6 @@ class Ratios:
 
         Returns:
             pd.DataFrame: Price to cash flow ratio values.
-
-        Notes:
-        - The method retrieves historical data and calculates the price to cash flow ratio for each asset
-        in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the price to cash flow ratio values
-        over the given lag.
 
         As an example:
 
@@ -20632,12 +20247,6 @@ class Ratios:
         Returns:
             pd.DataFrame: Price to free cash flow ratio values.
 
-        Notes:
-        - The method retrieves historical data and calculates the price to free cash flow ratio for each asset
-        in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the price to free cash flow ratio values
-        over the given lag.
-
         As an example:
 
         ```python
@@ -20777,12 +20386,6 @@ class Ratios:
 
         Returns:
             pd.DataFrame: Price to sales ratio values.
-
-        Notes:
-        - The method retrieves historical data and calculates the price to sales ratio for each asset
-        in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the price to sales ratio values
-        over the given lag.
 
         As an example:
 
@@ -21873,12 +21476,11 @@ class Ratios:
         Calculate the dividend payout ratio: the share of net income a company pays out to its shareholders as
         dividends.
 
-        A company either keeps its profit to invest or pays it out to its shareholders. A payout ratio shows which
-        share it pays out, and so how much room it has to keep or raise what it pays and how much it keeps to
-        grow. Payout ratios are compared with the company's own history and with peers, as mature companies with
-        few investment opportunities pay out more than young, fast-growing ones.
-
-        The Dividend Payout Ratio is the dividends paid as a share of the net income.
+        The Dividend Payout Ratio is the dividends paid as a share of the net income. A company either keeps its profit
+        to invest or pays it out to its shareholders, and the payout ratio shows which share it pays out, and so how
+        much room it has to keep or raise what it pays and how much it keeps to grow. Payout ratios are compared with
+        the company's own history and with peers, as mature companies with few investment opportunities pay out more
+        than young, fast-growing ones.
 
         The formula for the Dividend Payout Ratio is as follows:
 
@@ -22451,8 +22053,6 @@ class Ratios:
         (https://site.financialmodelingprep.com/developer/docs).
         - FinancialModelingPrep divides by the basic weighted average shares; the basic shares
         (not diluted) give its definition.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - Weighted Average Shares are the diluted weighted average shares with diluted (the default) and the
           basic ones otherwise.
         - The default weights take the lower ends of the ranges, as FinancialModelingPrep's key metrics do;
@@ -22866,10 +22466,6 @@ class Ratios:
             pd.DataFrame: Buyback yield values.
 
         Notes:
-        - The method retrieves historical data and calculates the buyback yield for each
-        asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - Related measures: get_shareholder_yield.
 
         As an example:
@@ -23008,10 +22604,6 @@ class Ratios:
         - Boudoukh, J., Michaely, R., Richardson, M. and Roberts, M. R., "On the Importance
         of Measuring Payout Yield: Implications for Empirical Asset Pricing," Journal of
         Finance 62(2), 2007, pp. 877-915.
-        - The method retrieves historical data and calculates the shareholder yield for each
-        asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
 
         As an example:
 
@@ -23143,12 +22735,6 @@ class Ratios:
         Returns:
             pd.DataFrame: SBC-adjusted free cash flow values.
 
-        Notes:
-        - The method retrieves historical data and calculates the SBC-adjusted free cash flow
-        for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the values
-        over the given lag.
-
         As an example:
 
         ```python
@@ -23265,8 +22851,6 @@ class Ratios:
         Notes:
         - Damodaran, A., "Investment Valuation," 3rd edition, Wiley, 2012 (dividends and
         free cash flow to equity).
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - Dividends are reported as a negative cash outflow, so their magnitude is used. A free cash flow of zero
           or less gives NaN.
         - Related measures: get_dividend_payout_ratio.
@@ -23388,8 +22972,6 @@ class Ratios:
         - Koller, T., Goedhart, M. and Wessels, D., "Valuation: Measuring and Managing the
         Value of Companies," 7th edition, Wiley, 2020 (invested capital and the
         EV-to-invested-capital multiple).
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - The equity includes minority interest and preferred stock, and the cash and short-term investments are
           deducted from both the invested capital and the enterprise value (get_enterprise_value). It is a point in
           time at the end of each period, as the enterprise value is. An invested capital of zero or less gives
@@ -23527,8 +23109,6 @@ class Ratios:
         Notes:
         - CFA Institute, "Equity Valuation: Applications and Processes," CFA Program
         Curriculum (price to book value: adjusting book value for intangible assets).
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - The market capitalization uses the same close and shares as the price to book ratio
           (get_price_to_book_ratio). A tangible book value of zero or less (as after large acquisitions or
           buybacks) gives NaN.
@@ -23677,8 +23257,6 @@ class Ratios:
         of Finance 63(2), 2008, pp. 921-945.
         - The first period has no shares a year earlier and is NaN, so set an earlier
         start date to obtain it.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - The shares are the weighted average shares of the period, which the statements report adjusted for
           later stock splits. The paper takes the shares outstanding at a date; the weighted average moves with
           them but spreads a change over the period it occurs in.
@@ -23813,8 +23391,6 @@ class Ratios:
         Information," Journal of Finance 61(4), 2006, pp. 1605-1643.
         - The prices and statements reach about a year before the start date, so with the
         five-year window the first years are NaN; set an earlier start date to obtain them.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
         - The market cap is the close (adjusted for splits only) at the end of each period times the weighted
           average shares, as in get_market_cap, and the periods follow the calendar.
         - The window is five years, as in the paper: 5 years with annual data and 20 quarters with quarterly data,
@@ -23958,7 +23534,6 @@ class Ratios:
             pd.DataFrame: Composite debt issuance values.
 
         Notes:
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - Every value compares with the debt a window earlier, so the statements need to start that much
         before the first value: set an earlier start date to obtain the first years.
         - The window is five years (20 quarters with quarterly data) unless trailing says otherwise. A debt of
@@ -24038,15 +23613,13 @@ class Ratios:
         Calculate the net external financing of Bradshaw, Richardson and Sloan (2006): the cash a company raises from
         shareholders and lenders, net of what it returns to them, scaled by its average total assets.
 
-        A company finances itself from its own cash flow or from outside investors: it issues shares or borrows,
-        and returns cash through dividends, buybacks and repayments. Bradshaw, Richardson and Sloan (2006) show
-        that what it raises net of what it returns predicts returns negatively: companies that raise the most cash
-        from equity and debt investors earn the lowest returns afterwards, and analysts are most optimistic about
-        them, which fits the view that companies raise capital when investors overvalue them. They measure it in
-        total and for equity and debt separately, as each predicts returns on its own.
-
-        The Net External Financing is the net cash raised from shareholders and lenders together over a year, as
-        a share of the average total assets.
+        The Net External Financing is the net cash raised from shareholders and lenders together over a year, as a share
+        of the average total assets. A company finances itself from its own cash flow or from outside investors: it
+        issues shares or borrows, and returns cash through dividends, buybacks and repayments. Bradshaw, Richardson and
+        Sloan (2006) show that what it raises net of what it returns predicts returns negatively: companies that raise
+        the most cash from equity and debt investors earn the lowest returns afterwards, and analysts are most
+        optimistic about them, which fits the view that companies raise capital when investors overvalue them. They
+        measure it in total and for equity and debt separately, as each predicts returns on its own.
 
         The formula for the Net External Financing first nets the cash raised from and returned to the
         shareholders, the Common and Preferred Stock Issued minus the Stock Repurchased and the Dividends Paid:
@@ -24151,8 +23724,6 @@ class Ratios:
         zero or less give NaN.
         - The first period has no total assets at the start of the window and is NaN, so set
         an earlier start date to obtain it.
-        - When growth is requested, the method calculates the growth of the ratio values
-        over the given lag.
 
         As an example:
 
@@ -24282,7 +23853,6 @@ class Ratios:
 
         Notes:
         - The Open Source Asset Pricing replication leaves the long-term debt out of the numerator.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - The market cap is the one of get_market_cap at the end of each fiscal period and the balance sheet items
           are those of the same date. Cash and short-term investments of zero or less give NaN.
 
@@ -24477,7 +24047,6 @@ class Ratios:
         stock row counts it as zero.
         - The market cap is the one of get_market_cap at the end of each fiscal period. A market cap (or
         market cap plus net debt) of zero or less gives NaN.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
 
         As an example:
 
@@ -24616,7 +24185,6 @@ class Ratios:
         - The ranks are relative to the Toolkit's tickers, so they need many companies (hundreds, such as an
         index's constituents) to mean what they mean in the paper.
         - The first years need n years of revenue growth before them, so set an earlier start date.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
         - n is set by years. A company without a growth in one of the years is NaN. With quarterly data the
           growth is that of the trailing twelve months over a year earlier, ranked every quarter.
 
@@ -24762,7 +24330,6 @@ class Ratios:
         period. A period that ends before the listing, or a company without an IPO date, is NaN.
         - The IPO date of a company that listed again (after a spin-off, a merger or a move of exchange) is
         that of its latest listing, so it can understate the age of an older business.
-        - When growth is requested, the method calculates the growth of the ratio values over the given lag.
 
         As an example:
 
@@ -24991,7 +24558,6 @@ class Ratios:
         - The prices start a year before the start date, so the initiations of the first year need an
         earlier start date to have 24 months of history.
         - An ex-dividend date that moves into the next month shows as an omission followed by a payment.
-        - When growth is requested, the method calculates the growth of the values over the given lag.
 
         As an example:
 

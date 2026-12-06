@@ -506,10 +506,10 @@ class ForecastingEconometrics:
         projections: how much a ticker moves 0, 1, 2, ... periods after a one-unit move in the
         shock ticker (the independent ticker, the Benchmark by default), with a confidence band.
 
-        An impulse response shows how much a series moves 0, 1, 2, ... periods after a one-unit move in another
-        series, the shock. Local projections (Jordà, 2005) estimate it with a separate regression for each horizon:
-        the series h periods ahead on the shock today, with lags of both as controls. No VAR has to describe the whole
-        system, so a misspecified one does not carry its errors into the later horizons.
+        Local projections (Jordà, 2005) estimate an impulse response, how much a series moves 0, 1, 2, ... periods after
+        a one-unit move in another series, the shock, with a separate regression for each horizon: the series h periods
+        ahead on the shock today, with lags of both as controls. No VAR has to describe the whole system, so a
+        misspecified one does not carry its errors into the later horizons.
 
         The formula for the local projections is as follows:
 
@@ -716,8 +716,6 @@ class ForecastingEconometrics:
             its own history; a ticker without enough data has an empty (NaN) column.
 
         Notes:
-        - The method retrieves historical price data based on the specified `period`
-        for every ticker in the Toolkit instance and fits an ARIMA model to each.
         - See `time_series_model.get_arima_forecast`'s `Notes` for this estimator's
         practical limitations (in particular, keep `p + q` small).
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).
@@ -1344,8 +1342,6 @@ class ForecastingEconometrics:
             indexed `1, ..., forecast_steps` (periods ahead).
 
         Notes:
-        - The method retrieves historical data based on the specified `period` for every
-        ticker in the Toolkit instance and fits the VAR model jointly across all of them.
         - Unlike `get_vecm_forecast`, this operates on `column` directly (typically
         "Return", a stationary series) rather than price levels -- a VAR in levels is
         misspecified for non-stationary series (see
@@ -2230,9 +2226,6 @@ class ForecastingEconometrics:
             returns instead.
 
         Notes:
-        - The method retrieves historical price data based on the specified `period`
-        for every ticker in the Toolkit instance and fits the VECM jointly across all
-        of them.
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).
         - Y_t is every ticker's column level (Adj Close by default), with k = 1 lag and a significance level of 5% by
           default.

@@ -88,13 +88,13 @@ class LoansFixedIncome:
         over its life, the interest in its first payment and how the payment compares with the
         one at the start date.
 
-        A fixed-rate mortgage is an annuity: it is repaid in equal payments that cover the interest
-        on the balance and repay part of the loan. The payment depends on the mortgage rate, so the
-        same house at the same price costs a buyer more each month when rates rise. Following the
-        payment of a new 30-year mortgage through the weekly US mortgage rates shows this through the
-        rate cycle, with the total interest over the life of the loan, the interest in the first
-        payment and how the payment compares with the one at the start date. A 400,000 US dollar loan
-        costs 1,611.86 a month at the 2.65% of January 2021 and 2,709.74 at 7.18%, 68.1% more.
+        The loan payment is the monthly payment of a fixed-rate mortgage, an annuity: it is repaid in equal payments
+        that cover the interest on the balance and repay part of the loan. The payment depends on the mortgage rate, so
+        the same house at the same price costs a buyer more each month when rates rise. Following the payment of a new
+        30-year mortgage through the weekly US mortgage rates shows this through the rate cycle, with the total interest
+        over the life of the loan, the interest in the first payment and how the payment compares with the one at the
+        start date. A 400,000 US dollar loan costs 1,611.86 a month at the 2.65% of January 2021 and 2,709.74 at 7.18%,
+        68.1% more.
 
         The mortgage rates are the weekly averages of the 30-year fixed rate in Freddie Mac's Primary
         Mortgage Market Survey. US mortgage rates are quoted as a nominal annual rate compounded monthly,

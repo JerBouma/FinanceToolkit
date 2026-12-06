@@ -158,10 +158,6 @@ class LiquidityRisk:
             pd.Series: Amihud Illiquidity values with time as the index.
 
         Notes:
-        - The method retrieves historical return, Close price and Volume data based on the specified
-        `period` and calculates the Amihud Illiquidity ratio for each asset in the Toolkit instance.
-        - With growth, the method calculates the growth of the Amihud Illiquidity values
-        using the specified `lag`.
         - With within_period, the mean runs over the days within each period, and periods without dollar volume are
         skipped. The formula shows the default scale of 1,000,000.
         - With rolling, period sets the frequency of the returns themselves and the ratio is computed over a rolling
@@ -778,8 +774,6 @@ class LiquidityRisk:
             autocovariance was negative (i.e. whether a valid estimate could be backed out), per asset.
 
         Notes:
-        - The method retrieves historical Close price data based on the specified `period` and calculates
-        the Roll Spread for each asset in the Toolkit instance.
         - If the estimated covariance is zero or positive, no valid estimate can be backed out and the result is NaN.
 
         As an example:
@@ -1965,12 +1959,13 @@ class LiquidityRisk:
         Calculate how often an asset does not trade or its price does not move, per period: the share of
         trading days with a return of zero or without volume, or Liu's (2006) turnover-adjusted measure.
 
-        Trading discontinuity is a sign of illiquidity: an asset that often does not trade, or whose
-        price does not move while the market does, is costly to trade. A price only moves once the change of its value
-        exceeds the cost of trading on it, so the more often the price stands still, the higher that cost. The
-        measures need nothing but daily prices and volume, which makes them of use for markets and periods without
-        quote data. An asset that trades and moves every day scores 0, so the measures separate only the assets with
-        days without a price change or without volume.
+        The zero trading days measures count how often an asset does not trade or its price does not move, a trading
+        discontinuity that is a sign of illiquidity: an asset that often does not trade, or whose price does not move
+        while the market does, is costly to trade. A price only moves once the change of its value exceeds the cost of
+        trading on it, so the more often the price stands still, the higher that cost. The measures need nothing but
+        daily prices and volume, which makes them of use for markets and periods without quote data. An asset that
+        trades and moves every day scores 0, so the measures separate only the assets with days without a price change
+        or without volume.
 
         The Zero Return Days measure is the share of the trading days of a period on which the price does not change.
         Lesmond, Ogden and Trzcinka (1999) estimate the transaction costs of a stock from it: informed traders only

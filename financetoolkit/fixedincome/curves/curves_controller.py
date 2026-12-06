@@ -1291,18 +1291,18 @@ class CurvesFixedIncome:
         countries, as a long-term rate, the yield of government bonds maturing in ten years, and a short-term rate,
         the 3-month money market rate.
 
-        Long-term interest rates refer to government bonds maturing in ten years whose capital repayment is
-        guaranteed by governments. They are implied by the prices at which the government bonds are traded on
-        financial markets, not the interest rates at which the loans were issued, and are mainly determined by the
-        price charged by the lender, the risk from the borrower and the fall in the capital value. They are bond
-        yields as each market quotes them, compounded with the coupon frequency of the country's bonds. Long-term
+        The long-term (10-year) government bond yield is the yield of government bonds maturing in ten years whose
+        capital repayment is guaranteed by governments. It is implied by the prices at which the government bonds are
+        traded on financial markets, not the interest rates at which the loans were issued, and is mainly determined
+        by the price charged by the lender, the risk from the borrower and the fall in the capital value. It is the
+        bond yield as each market quotes it, compounded with the coupon frequency of the country's bonds. Long-term
         interest rates are one of the determinants of business investment: low long-term interest rates encourage
         investment in new equipment and high interest rates discourage it. Investment is, in turn, a major source of
         economic growth.
 
-        Short-term interest rates are the rates at which short-term borrowings are effected between financial
-        institutions or the rate at which short-term government paper is issued or traded in the market. They are
-        based on three-month money market rates where available, which are simple interest rates. The OECD source
+        The short-term (3-month) interest rate is the rate at which short-term borrowings are effected between
+        financial institutions or at which short-term government paper is issued or traded in the market. It is based
+        on three-month money market rates where available, which are simple interest rates. The OECD source
         specifically gives the 3-month interbank offered rate rather than a government bill yield.
 
         For more information, see the following sources:
@@ -2186,18 +2186,18 @@ class CurvesFixedIncome:
         every date: the level, slope and curvature factors that describe each curve with a
         few parameters.
 
-        A government yield curve is observed at a dozen maturities, each with its own noise. A parametric curve model
-        describes the whole curve with a handful of parameters: it smooths out the noise of individual maturities,
-        gives a yield for any maturity in between and turns the history of curves into a history of a few factors,
-        the level, the slope and the curvature, which move with monetary policy and the economic cycle. The models
-        here are fitted to continuously compounded zero-coupon rates, as central banks fit them, so their parameters
-        are continuously compounded rates that compare with the published ones; the yields they give at chosen
-        maturities are converted to annual compounding.
+        The Nelson-Siegel-Svensson Model (NSS) is a parametric curve model: it describes the whole yield curve with a
+        handful of parameters. A government yield curve is observed at a dozen maturities, each with its own noise, and
+        a parametric curve model smooths out the noise of individual maturities, gives a yield for any maturity in
+        between and turns the history of curves into a history of a few factors, the level, the slope and the curvature,
+        which move with monetary policy and the economic cycle. The models here are fitted to continuously compounded
+        zero-coupon rates, as central banks fit them, so their parameters are continuously compounded rates that compare
+        with the published ones; the yields they give at chosen maturities are converted to annual compounding.
 
-        The Nelson-Siegel-Svensson Model (NSS) is the Nelson-Siegel Model with a second hump. Svensson (1994) added a
-        second curvature term with its own decay, which gives the curve the flexibility to fit the long end and the
-        more complex shapes of the forward curve. It is the model central banks such as the European Central Bank,
-        the Bundesbank and the Federal Reserve (Gürkaynak, Sack and Wright, 2007) publish their curves with.
+        The Nelson-Siegel-Svensson Model is the Nelson-Siegel Model with a second hump. Svensson (1994) added a second
+        curvature term with its own decay, which gives the curve the flexibility to fit the long end and the more
+        complex shapes of the forward curve. It is the model central banks such as the European Central Bank, the
+        Bundesbank and the Federal Reserve (Gürkaynak, Sack and Wright, 2007) publish their curves with.
 
         The formula for the Nelson-Siegel-Svensson Model builds the zero rate at a maturity of m years from the
         loadings of its factors, the weight each factor gets at that maturity. The slope loading L_1 is 1 at the
@@ -2742,14 +2742,14 @@ class CurvesFixedIncome:
         Bank of New York estimates from 1961, or from the three-factor model of Kim and
         Wright (2005), which the Federal Reserve Board estimates from 1990.
 
-        A Treasury yield is split into the average short rate investors expect over the bond's life and the term
-        premium, the compensation for bearing the risk that rates turn out differently over that time. The split tells
-        whether a move in long yields comes from expected monetary policy or from compensation for risk, such as
-        inflation and fiscal uncertainty. Neither part is observed: both are estimates of a term structure model,
-        fitted to the zero-coupon Treasury curve of Gürkaynak, Sack and Wright (2007). Every rate is a continuously
-        compounded zero-coupon rate, as the models are fitted to continuously compounded zero-coupon yields. The term
-        premium is a model estimate rather than an observed price, and the models give different levels with similar
-        movements, so a change over time is more informative than the level of either one.
+        The term premium is the part of a Treasury yield that compensates for bearing the risk that rates turn out
+        differently over the bond's life; the rest is the average short rate investors expect over that time. The split
+        tells whether a move in long yields comes from expected monetary policy or from compensation for risk, such as
+        inflation and fiscal uncertainty. Neither part is observed: both are estimates of a term structure model, fitted
+        to the zero-coupon Treasury curve of Gürkaynak, Sack and Wright (2007). Every rate is a continuously compounded
+        zero-coupon rate, as the models are fitted to continuously compounded zero-coupon yields. The term premium is a
+        model estimate rather than an observed price, and the models give different levels with similar movements, so a
+        change over time is more informative than the level of either one.
 
         The Adrian-Crump-Moench Term Premium (ACM) comes from the affine term structure model of Adrian, Crump and
         Moench (2013), which the Federal Reserve Bank of New York publishes. Where affine models are usually fitted by

@@ -910,7 +910,7 @@ def test_the_pages_send_security_headers_and_only_run_their_own_script() -> None
     assert page.headers["X-Content-Type-Options"] == "nosniff"
     assert page.headers["Referrer-Policy"] == "no-referrer"
     assert "default-src 'none'" in policy
-    assert "form-action 'self' https://claude.ai;" in policy
+    assert "form-action 'self' https: https://claude.ai;" in policy
     assert "fonts.googleapis.com" not in page.text
 
     # The policy allows exactly the script the page holds.
@@ -921,7 +921,16 @@ def test_the_pages_send_security_headers_and_only_run_their_own_script() -> None
     assert page.text.count("<script") == 1
 
     custom = _authorize_page(client, "client_x", "cursor://anysphere.cursor/cb")
-    assert "form-action 'self' cursor:;" in custom.headers["Content-Security-Policy"]
+    assert (
+        "form-action 'self' https: cursor:;"
+        in custom.headers["Content-Security-Policy"]
+    )
+
+    # A redirect URI that sends the browser on to another host (Gemini's) can do so.
+    gemini = _authorize_page(
+        client, "client_x", "https://oauth-redirect.googleusercontent.com/r/gemini"
+    )
+    assert "form-action 'self' https: " in gemini.headers["Content-Security-Policy"]
     assert "cursor://anysphere.cursor" in custom.text
 
     root = client.get("/")

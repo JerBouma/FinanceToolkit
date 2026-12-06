@@ -738,3 +738,45 @@ def test_overlapping_requests_keep_the_cache_on_one_adjustment_basis(
     pd.testing.assert_series_equal(
         again["Adj Close"]["AAPL"], fresh["Adj Close"]["AAPL"], check_exact=False
     )
+
+
+def test_a_remembered_yahoo_finance_history_does_not_hide_earlier_provider_data(
+    cache, monkeypatch
+):
+    """A row cap sends a long request to Yahoo Finance, whose EURUSD starts in December
+    2003; a shorter request of earlier years still gets them from FinancialModelingPrep.
+    """
+
+    def fake_fmp(ticker, api_key, start, end, **kwargs):  # noqa: ARG001
+        # At most about twelve years of rows, counted back from the end.
+        return bars(
+            max(start, str(pd.Timestamp(end) - pd.Timedelta(days=4400))[:10]), end
+        )
+
+    def fake_yfinance(ticker, start, end, **kwargs):  # noqa: ARG001
+        return bars(max(start, "2003-12-01"), end)
+
+    monkeypatch.setattr(historical_model.fmp_model, "get_historical_data", fake_fmp)
+    monkeypatch.setattr(
+        historical_model.yfinance_model, "get_historical_data", fake_yfinance
+    )
+
+    def collect_rates(start, end):
+        data, _ = historical_model.get_historical_data(
+            tickers=["EURUSD"],
+            api_key="key",
+            start=start,
+            end=end,
+            interval="1d",
+            show_errors=False,
+            cache=cache,
+        )
+        return data
+
+    long_request = collect_rates("1998-12-23", "2026-12-04")
+    assert str(long_request.index.min()) == "2003-12-01"
+
+    for _ in range(2):
+        earlier = collect_rates("1998-12-23", "2003-12-31")
+
+        assert str(earlier.index.min()) == "1998-12-23"

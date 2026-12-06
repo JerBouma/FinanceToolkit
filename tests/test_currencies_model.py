@@ -713,7 +713,49 @@ def test_statements_are_translated_from_the_currency_of_each_period():
         ("ASML.AS", None),
         ("ETHBTC", None),
         ("BTCUSDT", None),
+        # The provider's commodity symbols, in dollars or US cents, and the futures they
+        # stand for.
+        ("GCUSD", "USD"),
+        ("ALIUSD", "USD"),
+        ("CTUSX", "USX"),
+        ("GC=F", "USD"),
+        ("^STOXX50E", None),
     ],
 )
 def test_the_quote_currency_of_a_pair_is_read_from_its_symbol(symbol, currency):
     assert currencies_model.get_quote_currency(symbol) == currency
+
+
+def test_a_half_year_is_averaged_over_its_six_months_next_to_a_quarterly_reporter():
+    days = pd.date_range("2024-07-01", "2025-12-31")
+    rates = pd.DataFrame({"USDGBP=X": 1.0}, index=days)
+    rates.loc["2025-04-01":"2025-06-30", "USDGBP=X"] = 2.0
+    quarters = pd.PeriodIndex(["2025Q1", "2025Q2", "2025Q3", "2025Q4"], freq="Q")
+    ends = pd.DataFrame(
+        [list(quarters.to_timestamp(how="end").normalize())],
+        index=["RIO.L"],
+        columns=quarters,
+    )
+    currencies = pd.Series({"RIO.L": "USDGBP=X"})
+    # RIO.L reports half-years: the Q1 and Q3 columns are there for another ticker.
+    reported = pd.DataFrame(
+        [[False, True, False, True]], index=["RIO.L"], columns=quarters
+    )
+
+    average = currencies_model.get_statement_exchange_rates(
+        rates, ends, currencies, quarter=True, rate="average", reported_periods=reported
+    )
+    opening = currencies_model.get_statement_exchange_rates(
+        rates, ends, currencies, quarter=True, rate="opening", reported_periods=reported
+    )
+    alone = currencies_model.get_statement_exchange_rates(
+        rates, ends[quarters[[1, 3]]], currencies, quarter=True, rate="average"
+    )
+
+    # The first half-year starts six months before its end, on 30 December 2024.
+    january_to_june = rates.loc["2024-12-31":"2025-06-30", "USDGBP=X"].mean()
+    assert average.loc[quarters[1], "RIO.L"] == pytest.approx(january_to_june)
+    assert average.loc[quarters[3], "RIO.L"] == pytest.approx(1.0)
+    assert opening.loc[quarters[3], "RIO.L"] == pytest.approx(2.0)
+    # On its own, the first half-year also takes six months, not one quarter.
+    assert alone.loc[quarters[1], "RIO.L"] == pytest.approx(january_to_june)

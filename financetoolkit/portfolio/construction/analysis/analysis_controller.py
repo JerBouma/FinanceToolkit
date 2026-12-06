@@ -980,7 +980,9 @@ class AnalysisConstruction:
             Sortino Ratio, Maximum Drawdown, Value at Risk and Conditional Value at Risk of
             the Portfolio and, when there is one, the Benchmark over the same periods:
             those in which every asset held (a weight other than zero) has a return, so a
-            loaded asset without weight does not shorten the sample.
+            loaded asset without weight does not shorten the sample. A return of an asset or
+            of the benchmark in a period that is left out is carried into the next period
+            that is kept, compounded, so no return is lost.
 
         Notes:
         - The standard deviations take ddof=1 (Sharpe, 1966; Sortino and Price, 1994) and the Sortino ratio's
@@ -1028,9 +1030,9 @@ class AnalysisConstruction:
             PORTFOLIO_TICKER: returns @ resolved
             + (1 - resolved.sum()) * risk_free_rate / periods_per_year
         }
-        benchmark = self._get_benchmark_returns(period)
+        benchmark = self._get_benchmark_returns(period, returns.index)
         if benchmark is not None:
-            series[BENCHMARK_TICKER] = benchmark.reindex(returns.index)
+            series[BENCHMARK_TICKER] = benchmark
         metrics = optimization_model.get_portfolio_risk_metrics(
             pd.DataFrame(series), periods_per_year, risk_free_rate, alpha
         )
@@ -1328,7 +1330,9 @@ class AnalysisConstruction:
           last day of the data. An asset whose returns end earlier (delisted or
           acquired) ends the estimates and rebalancing on its last return; the portfolios
           then hold it at 0% up to the end, and a warning says so. Each portfolio and the
-          benchmark are measured over the days they have a return.
+          benchmark are measured over the days they have a return; the benchmark's return
+          on a day none of the assets traded is carried into the next day of the
+          portfolios, compounded, so none of its returns is lost.
         - Returns on every calendar day (such as those of cryptocurrencies, with returns
           on Saturdays and Sundays) are annualized with 365 days a year, returns on
           trading days with 252, for the estimates and for each portfolio and the
@@ -1451,7 +1455,7 @@ class AnalysisConstruction:
             expected_returns=expected_returns,
             expected_returns_span=expected_returns_span,
             benchmark=(
-                benchmark
+                self._get_benchmark_returns("daily", returns.index)
                 if expected_returns == "capm"
                 or covariance == "ledoit_wolf_single_factor"
                 else None
@@ -1485,7 +1489,9 @@ class AnalysisConstruction:
             return self._round(weights_table, rounding)
 
         if benchmark is not None:
-            net_returns[BENCHMARK_TICKER] = benchmark.reindex(net_returns.index)
+            net_returns[BENCHMARK_TICKER] = self._get_benchmark_returns(
+                "daily", net_returns.index
+            )
         if output == "returns":
             return self._round(net_returns, rounding)
 
@@ -1826,7 +1832,7 @@ class AnalysisConstruction:
         | XOM  | 0.2911 |      0.2898 |        0.1937 |        0.2911 |                  0.0503 |
         """
         returns = self._get_returns(period, include_benchmark)
-        benchmark = self._get_benchmark_returns(period)
+        benchmark = self._get_benchmark_returns(period, returns.index)
         if method is None:
             methods = [
                 name
@@ -2676,7 +2682,7 @@ class AnalysisConstruction:
                 returns,
                 method,
                 span,
-                self._get_benchmark_returns(period),
+                self._get_benchmark_returns(period, returns.index),
                 shrinkage,
                 gerber_threshold,
                 gerber_statistic,
@@ -3202,7 +3208,7 @@ class AnalysisConstruction:
         covariance_matrix = optimization_model.get_covariance_matrix(
             returns,
             covariance,
-            benchmark_returns=self._get_benchmark_returns(period),
+            benchmark_returns=self._get_benchmark_returns(period, returns.index),
             factors=(
                 self._get_factor_returns(period) if covariance == "factor" else None
             ),
@@ -3427,7 +3433,7 @@ class AnalysisConstruction:
         covariance_matrix = optimization_model.get_covariance_matrix(
             returns,
             covariance,
-            benchmark_returns=self._get_benchmark_returns(period),
+            benchmark_returns=self._get_benchmark_returns(period, returns.index),
             factors=(
                 self._get_factor_returns(period) if covariance == "factor" else None
             ),

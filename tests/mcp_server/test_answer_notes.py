@@ -367,7 +367,8 @@ def test_a_listed_ticker_without_statements_is_named_as_such(answer, monkeypatch
 
     assert (
         "BND (ETF) is left out: listed, but without financial statements (as funds are), "
-        "which `get_dividend_yield` is calculated from." in result["_notes"]
+        "and `get_dividend_yield` is answered only for tickers with them. Its dividends are "
+        "in `get_dividend_calendar` of `market_data`." in result["_notes"]
     )
     assert any(
         note.startswith("No data is available for NOPE,") for note in result["_notes"]
@@ -495,3 +496,55 @@ def test_amounts_as_published_are_not_called_converted(answer, monkeypatch):
         "Amounts of money are converted to EUR: prices and dividends."
     ]
     assert calendar["_notes"] == ["The amounts are as published, not converted to EUR."]
+
+
+def test_show_columns_finds_line_items_with_a_list_of_lags(answer):
+    answer["result"] = pd.DataFrame(
+        [[0.1, 0.2], [0.3, 0.4], [0.5, 0.6], [0.7, 0.8], [0.9, 1.0], [1.1, 1.2]],
+        index=pd.MultiIndex.from_product(
+            [["Revenue", "Cost of Goods Sold", "Net Income"], ["Lag 1", "Lag 4"]]
+        ),
+        columns=pd.period_range("2025Q3", periods=2, freq="Q"),
+    )
+
+    result = call(
+        "market_data",
+        {
+            "indicator": "get_income_statement",
+            "tickers": "AAPL",
+            "quarterly": True,
+            "growth": True,
+            "lag": [1, 4],
+            "show_columns": "Revenue,Net Income",
+        },
+    )
+
+    # A table alone, without a note on names it did not find.
+    assert isinstance(result, list)
+    assert [(row["metric"], row["lag"]) for row in result] == [
+        ("Revenue", "Lag 1"),
+        ("Revenue", "Lag 4"),
+        ("Net Income", "Lag 1"),
+        ("Net Income", "Lag 4"),
+    ]
+
+
+def test_a_call_answered_by_another_tool_keeps_every_argument_sent(answer, monkeypatch):
+    asked = []
+
+    def call_method(self, module_name, method_name, category, **kwargs):  # noqa: ARG001
+        asked.append(kwargs)
+        return pd.DataFrame(
+            {"AAPL": [1.0]}, index=pd.period_range("2025", periods=1, freq="Y")
+        )
+
+    monkeypatch.setattr(ToolkitProvider, "call_method", call_method)
+
+    # Three years is the default of models, not of quality_models, which answers it.
+    result = call(
+        "models",
+        {"indicator": "get_quality_score", "tickers": "AAPL", "growth_years": 3},
+    )
+
+    assert "quality_models" in " ".join(result["_notes"])
+    assert asked[-1]["growth_years"] == 3  # noqa: PLR2004

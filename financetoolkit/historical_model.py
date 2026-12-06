@@ -387,6 +387,23 @@ def get_historical_data(
 
             cached_data = plan.cached_frame(ticker)
 
+            if (
+                source == policy_model.YAHOO_FINANCE
+                and prefers_fmp
+                and cached_data is not None
+                and (
+                    frame_model.slice_frame(cached_data, start, end).empty
+                    or not _covers_requested_range(
+                        frame_model.slice_frame(cached_data, start, end), start, end
+                    )
+                )
+            ):
+                # Yahoo Finance's copy is remembered for a longer history than a capped
+                # FinancialModelingPrep response, but it starts after the requested start
+                # (EURUSD from December 2003), so FinancialModelingPrep is asked for the
+                # range, which it may cover in full when it is shorter than its row cap.
+                continue
+
             if cached_data is not None and not cached_data.empty:
                 return source, cached_data, plan.get_fetch_span(ticker)
 

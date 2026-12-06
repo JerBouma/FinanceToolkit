@@ -469,12 +469,15 @@ def format_portfolio_dataset(
 
 
 # Exchanges that quote in a fractional unit: London in pence (GBp, which brokers also write
-# as GBX), Johannesburg in cents (ZAc) and Tel Aviv in agorot (ILA). Exchange rates are only
-# published between major units, so these are converted through the pound, rand and shekel.
+# as GBX), Johannesburg in cents (ZAc) and Tel Aviv in agorot (ILA), and the US commodity
+# futures of grains, softs and livestock in US cents (USX). Exchange rates are only
+# published between major units, so these are converted through the pound, rand, shekel
+# and dollar.
 MINOR_CURRENCY_UNITS: dict[str, tuple[str, int]] = {
     **currencies_model.MINOR_CURRENCY_UNITS,
     "GBX": ("GBP", 100),
     "ZAC": ("ZAR", 100),  # codespell:ignore zar
+    "USX": ("USD", 100),
 }
 
 

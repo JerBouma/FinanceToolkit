@@ -1,3 +1,6 @@
 ,AAPL,MSFT,Benchmark
+Observations,657.0,657.0,657.0
+Breaches,43.0,40.0,38.0
+Expected Breaches,32.85,32.85,32.85
 Christoffersen Statistic,0.5102,0.1375,0.9066
 P-Value,0.475,0.7108,0.341

@@ -32,6 +32,60 @@ def _align(returns: pd.Series, var_estimates: pd.Series) -> pd.DataFrame:
     return aligned
 
 
+def get_breach_counts(
+    returns: pd.Series | pd.DataFrame,
+    var_estimates: pd.Series | pd.DataFrame,
+    alpha: float,
+) -> pd.Series | pd.DataFrame:
+    """
+    Count the periods a Value at Risk was compared against, the breaches of it and the
+    breaches its tail probability expects: the numbers every VaR backtest starts from.
+
+    - Breaches = sum(t=1..n, Breach_t)
+    - Expected Breaches = alpha * n
+
+    Where Breach_t is 1 when the return of period t is below its VaR estimate and n is
+    the number of periods with both a return and a VaR estimate.
+
+    Args:
+        returns (pd.Series | pd.DataFrame): A Series or Dataframe of realized returns.
+        var_estimates (pd.Series | pd.DataFrame): A Series or Dataframe of Value at
+        Risk estimates, aligned to the same index as `returns`.
+        alpha (float): The tail probability the VaR estimates were built with
+        (e.g., 0.05 for the 95% confidence level).
+
+    Returns:
+        pd.Series | pd.DataFrame: The Observations, the Breaches and the Expected
+        Breaches.
+    """
+    if isinstance(returns, pd.DataFrame):
+        return pd.DataFrame(
+            {
+                column: get_breach_counts(returns[column], var_estimates[column], alpha)
+                for column in returns.columns
+            }
+        )
+    if not isinstance(var_estimates, pd.Series):
+        raise TypeError("A Series of returns needs a Series of VaR estimates.")
+
+    aligned = _align(returns, var_estimates)
+    n = len(aligned)
+
+    # Without a single estimate there is nothing to count, as for the tests.
+    if n == 0:
+        return pd.Series(
+            {"Observations": np.nan, "Breaches": np.nan, "Expected Breaches": np.nan}
+        )
+
+    return pd.Series(
+        {
+            "Observations": float(n),
+            "Breaches": float((aligned["returns"] < aligned["var"]).sum()),
+            "Expected Breaches": alpha * n,
+        }
+    )
+
+
 def get_kupiec_test(
     returns: pd.Series | pd.DataFrame,
     var_estimates: pd.Series | pd.DataFrame,

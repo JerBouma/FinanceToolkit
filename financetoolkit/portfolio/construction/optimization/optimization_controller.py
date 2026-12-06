@@ -3809,10 +3809,10 @@ class OptimizationConstruction:
         The formula for the worst-case return R(w) is as follows:
 
         - Ellipsoid Return = mu' * w - kappa * sqrt(w' * Sigma_mu * w)
-        - Box Return = mu' * w - delta' * abs(w)
-        - where Sigma_mu = Sigma * P / T
-        - where kappa^2 = Chi Sq Inv(alpha, n)
-        - where delta_i = Phi_inv((1 + alpha) / 2) * sqrt(Sigma_{mu,ii})
+        - Box Return = mu' * w - sum(i=1..n, delta_i * abs(w_i))
+        - Sigma_mu = Sigma * P / T
+        - kappa = sqrt(Chi Sq Inv(alpha, n))
+        - delta_i = Phi_inv((1 + alpha) / 2) * sqrt(Sigma_{mu,ii})
 
         Where μ is the annualized expected returns, Σ the annualized covariance matrix, P the periods per year, Σ_μ
         the covariance of the annualized average over T periods, α the confidence level and n the number of assets.

@@ -129,10 +129,10 @@ def get_default_integrals(
 
     - Integral(a, b, P * lambda * Q) = lambda * P(a) * Q(a) * E_1
     - Integral(a, b, (t - s) * P * lambda * Q) = lambda * P(a) * Q(a) * ((a - s) * E_1 + E_2)
-    - where E_1 = (1 - exp(-k * Delta)) / k
-    - where E_2 = (E_1 - Delta * exp(-k * Delta)) / k
-    - where k = lambda + f
-    - where Delta = b - a
+    - E_1 = (1 - exp(-k * Delta)) / k
+    - E_2 = (E_1 - Delta * exp(-k * Delta)) / k
+    - k = lambda + f
+    - Delta = b - a
 
     Args:
         zero_curve (pd.Series): The annually compounded zero-coupon rates (decimals),

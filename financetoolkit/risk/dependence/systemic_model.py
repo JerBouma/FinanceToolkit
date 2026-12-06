@@ -141,7 +141,7 @@ def get_financial_turbulence(
     - Turbulence = d' * Sigma^(-1) * d / N
     - Magnitude Surprise = d' * D^(-1) * d / N
     - Correlation Surprise = Turbulence / Magnitude Surprise
-    - where d = y - mu
+    - d = y - mu
 
     Where y are the returns of the N assets on the date, mu and Sigma the mean and the sample covariance matrix
     (with n - 1 in the denominator) of the returns before it and D the diagonal of Σ, the covariance matrix

@@ -153,6 +153,7 @@ def get_two_sample_location_test(
     - z_U = (U - n_a * n_b / 2 - 0.5 * sign(U - n_a * n_b / 2)) / sigma_U
     - sigma_U^2 = n_a * n_b / 12 * ((n + 1) - sum(t^3 - t) / (n * (n - 1)))
     - d_t = a_t - b_t
+    - W_pos = sum(Rank(abs(d_t)) * max(sign(d_t), 0))
     - z_W = (W_pos - m * (m + 1) / 4) / sigma_W
     - sigma_W^2 = m * (m + 1) * (2 * m + 1) / 24 - sum(t^3 - t) / 48
     - D = max(abs(F_a(x) - F_b(x)))
@@ -273,7 +274,7 @@ def get_two_sample_dispersion_test(
     - z_{i,j} = abs(x_{i,j} - bar(x_i))
     - W = (n - 2) * sum(i=1..2, n_i * (bar(z_i) - bar(z))^2) / sum((z_{i,j} - bar(z_i))^2)
     - T = ((n - 2) * ln(s_p^2) - sum(i=1..2, (n_i - 1) * ln(s_i^2))) / C
-    - where C = 1 + (sum(i=1..2, 1 / (n_i - 1)) - 1 / (n - 2)) / 3
+    - C = 1 + (sum(i=1..2, 1 / (n_i - 1)) - 1 / (n - 2)) / 3
 
     W is the Levene statistic, F(1, n - 2) distributed, with bar(x_i) the mean of sample i,
     bar(z_i) the mean of z_{i,j} in sample i and bar(z) its overall mean. The Brown-Forsythe
@@ -381,7 +382,7 @@ def get_multiple_testing_adjustment(
     - Hochberg_i = min((m - j + 1) * p_j)
     - BH_i = min(m * p_j / j)
     - BY_i = min(c(m) * m * p_j / j)
-    - where c(m) = sum(k=1..m, 1 / k)
+    - c(m) = sum(k=1..m, 1 / k)
 
     with p_i the i-th smallest p-value. Holm (step-down) takes the maximum over j <= i;
     Hochberg (step-up, valid for independent or positively dependent tests),
@@ -906,7 +907,7 @@ def get_grs_test(excess_returns: pd.DataFrame, factors: pd.DataFrame) -> pd.Seri
     - r_{i,t} = alpha_i + beta_i' * f_t + epsilon_{i,t}
     - hat(Sigma) = hat(epsilon)' * hat(epsilon) / T
     - hat(Omega) = sum(t=1..T, g_t * g_t') / T
-    - where g_t = f_t - bar(f)
+    - g_t = f_t - bar(f)
     - GRS = ((T - N - L) / N) * hat(alpha)' * hat(Sigma)^(-1) * hat(alpha) / (1 + bar(f)' * hat(Omega)^(-1) * bar(f))
     - hat(theta_p)^2 = bar(f)' * hat(Omega)^(-1) * bar(f)
     - hat(theta)^2 = hat(theta_p)^2 + hat(alpha)' * hat(Sigma)^(-1) * hat(alpha)

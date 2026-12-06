@@ -231,9 +231,9 @@ def get_percentile(
 
     - Position = `percentile` * (n - 1)
     - Linear = y_j + (Position - j) * (y_{j+1} - y_j)
-    - where j = floor(Position)
+    - j = floor(Position)
     - Nearest Rank = y_{k-1}
-    - where k = ceil(`percentile` * n)
+    - k = ceil(`percentile` * n)
 
     with y_0 <= ... <= y_(n - 1) the sorted values, positions counted from 0. Linear
     interpolates between the two values around the position (Hyndman and Fan's definition 7);

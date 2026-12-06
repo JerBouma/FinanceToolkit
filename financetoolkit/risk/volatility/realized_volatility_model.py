@@ -755,8 +755,8 @@ def get_realized_measures(intraday_returns: pd.Series) -> pd.DataFrame:
     - Jump Variation = max(Realized Variance - Bipower Variation, 0)
     - Tripower Quarticity = M * mu_q^(-3) * (M / (M - 2))
       * sum(j=3..M, abs(r_j)^(4 / 3) * abs(r_{j-1})^(4 / 3) * abs(r_{j-2})^(4 / 3))
-    - where mu_1 = sqrt(2 / pi)
-    - where mu_q = 2^(2 / 3) * Gamma(7 / 6) / Gamma(1 / 2)
+    - mu_1 = sqrt(2 / pi)
+    - mu_q = 2^(2 / 3) * Gamma(7 / 6) / Gamma(1 / 2)
 
     Where the semivariances sum the squares of the positive and the negative returns, and mu_1 = E|Z| and
     mu_q = E|Z|^(4/3) of a standard normal Z.

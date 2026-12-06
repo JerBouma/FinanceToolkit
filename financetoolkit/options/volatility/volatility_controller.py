@@ -1289,7 +1289,7 @@ class VolatilityOptions:
         The formula for the risk-neutral density is as follows:
 
         - f(K) = exp(r * t) * C_KK(K)
-        - where C_KK(K) = (C(K - h) - 2 * C(K) + C(K + h)) / h^2
+        - C_KK(K) = (C(K - h) - 2 * C(K) + C(K + h)) / h^2
 
         Where C(K) is the Black-Scholes call price at strike K, using the SVI-smoothed implied volatility at that
         strike, r is the continuously compounded risk-free rate and t is the time to expiration in years. C_KK is

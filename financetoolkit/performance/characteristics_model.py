@@ -171,15 +171,14 @@ def get_time_series_momentum(
 
     - Excess Return = prod(i=1..W, 1 + Return_i) - prod(i=1..W, 1 + Risk Free Return_i)
     - sigma_t^2 = `periods_per_year` * sum(i=0..Infinity, (1 - delta) * delta^i * (Return(t-i) - EWMA Mean_t)^2)
-    - where delta / (1 - delta) = `center_of_mass`
     - Time Series Momentum = sign(Excess Return) * `target_volatility` / sigma_t
 
     Where the products run over the last W = `window` days and sigma_t is the annualized exponentially weighted
-    volatility of the daily returns with a center of mass of 60 days by default. A position of 0.5 is a long position of
-    half the capital, -2 a short position of twice the capital. Scaling by volatility gives every asset the same ex ante
-    risk, the 40% target the paper uses for a single futures contract. In the paper the past 12-month excess return of
-    each of 58 futures predicted its own return of the next month, and the strategy did best in extreme up and down
-    markets.
+    volatility of the daily returns, with the decay factor delta set by the center of mass delta / (1 - delta), 60 days
+    by default. A position of 0.5 is a long position of half the capital, -2 a short position of twice the capital.
+    Scaling by volatility gives every asset the same ex ante risk, the 40% target the paper uses for a single futures
+    contract. In the paper the past 12-month excess return of each of 58 futures predicted its own return of the next
+    month, and the strategy did best in extreme up and down markets.
 
     For more information, see the following paper:
 

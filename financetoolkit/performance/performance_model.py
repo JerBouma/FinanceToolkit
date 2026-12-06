@@ -6037,8 +6037,6 @@ def get_sharpe_ratio_difference(
     - z = (SR_a - SR_b) / sqrt((2 - 2 * rho + (SR_a^2 + SR_b^2 - 2 * SR_a * SR_b * rho^2) / 2) / n)
     - z = Delta / sqrt(G' * Psi * G / n)
     - Delta = mu_a / sqrt(gamma_a - mu_a^2) - mu_b / sqrt(gamma_b - mu_b^2)
-    - where c_a = (gamma_a - mu_a^2)^(3 / 2)
-    - where c_b = (gamma_b - mu_b^2)^(3 / 2)
     - Psi = n / (n - 4) * (Gamma_0 + sum(j=1..L, (1 - j / (L + 1)) * (Gamma_j + Gamma_j')))
     - Gamma_j = sum(t=j+1..n, y_t * y(t-j)') / n
 
@@ -6048,7 +6046,8 @@ def get_sharpe_ratio_difference(
     of Ledoit and Wolf (2008, section 3.1), robust to fat tails and serial correlation: with
     v = (mu_a, mu_b, gamma_a, gamma_b) the means and the mean squares (gamma = mean(r²)),
     Delta = f(v), G is its gradient (gamma_a / c_a, −gamma_b / c_b, −mu_a / (2 * c_a),
-    mu_b / (2 * c_b)) and Psi the Bartlett (Newey and West 1987) kernel estimate of the
+    mu_b / (2 * c_b)), with c_a = (gamma_a - mu_a^2)^(3/2) and c_b = (gamma_b - mu_b^2)^(3/2)
+    the cubed standard deviations, and Psi the Bartlett (Newey and West 1987) kernel estimate of the
     long-run covariance of y_t = (r_a − mu_a, r_b − mu_b, r_a² − gamma_a, r_b² − gamma_b).
 
     Args:
@@ -8471,7 +8470,7 @@ def get_return_concentration(returns: pd.Series) -> pd.Series:
     The formula is as follows:
 
     - h = (sum(j=1..N, w_j^2) - 1 / N) / (1 - 1 / N)
-    - where w_j = x_j / sum(k=1..N, x_k)
+    - w_j = x_j / sum(k=1..N, x_k)
 
     Where x_1 to x_N are N values. The Positive Concentration is h of the returns of 0 or more,
     the Negative Concentration h of the returns below 0 and the Time Concentration h of the

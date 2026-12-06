@@ -62,7 +62,7 @@ def get_wald_statistic(
     The formula is as follows:
 
     - W = D' * Pinv(R * cov(hat(beta)) * R') * D
-    - where D = R * hat(beta) - r
+    - D = R * hat(beta) - r
     - q = Rank(R * cov(hat(beta)) * R')
 
     with q the number of independent restrictions. W is chi-squared(q) distributed
@@ -227,7 +227,7 @@ def fit_least_squares(
     - R^2 = 1 - SSR / TSS
     - TSS = Norm(P * (y - m * iota))^2 if c = 1
     - TSS = Norm(P * y)^2 if c = 0
-    - where m = iota' * P' * P * y / (iota' * P' * P * iota)
+    - m = iota' * P' * P * y / (iota' * P' * P * iota)
     - Adjusted R^2 = 1 - (n - c) / (n - k) * (1 - R^2)
     - ln(L) = -n / 2 * (ln(2 * pi) + ln(SSR / n) + 1) + 0.5 * sum(ln(w_t)) - 0.5 * ln(Det(Omega))
 

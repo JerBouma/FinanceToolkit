@@ -1362,14 +1362,13 @@ def get_nyblom_p_value(statistic: float, parameters: int = 1) -> float:
 
     The formula is as follows (Imhof, 1961):
 
-    - P Value = 1 / 2 + Integral / pi
-    - where Integrand(u) = sin(theta(u)) / (u * rho(u))
+    - P Value = 1 / 2 + Integral(sin(theta(u)) / (u * rho(u))) / pi
     - theta(u) = (k / 2) * sum(arctan(lambda_n * u)) - x * u / 2
     - rho(u) = prod((1 + lambda_n^2 * u^2)^(k / 4))
     - lambda_n = 1 / (n^2 * pi^2)
 
-    with the P Value the probability P(L > x), Integral the integral of the Integrand over u
-    from 0 to infinity, the sum and product over n = 1, 2, ... and each lambda_n with
+    with the P Value the probability P(L > x), Integral the integral over u from 0 to
+    infinity, the sum and product over n = 1, 2, ... and each lambda_n with
     multiplicity k.
 
     For one parameter this is the limiting distribution of the Cramér-von Mises statistic
@@ -1778,7 +1777,7 @@ def get_level_significance(
     - Multiple Since Start = x(T) / x(0)
     - Annualised Change = (x(T) / x(0))^(1 / Years) - 1
     - Largest Drawdown = min((x(t) - Peak(t)) / abs(Peak(t)))
-    - where Peak(t) = max(x(s))
+    - Peak(t) = max(x(s))
 
     with N the number of earlier observations s < T, N_below, N_equal and N_above those
     below, equal to and above x(T) (Rank is 1 for the highest of the history), Years the

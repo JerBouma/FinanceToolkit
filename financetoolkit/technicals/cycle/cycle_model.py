@@ -169,7 +169,7 @@ def get_hilbert_dominant_cycle_period(prices: pd.Series) -> pd.Series:
     The formula is as follows:
 
     - Smooth = (4 * Price + 3 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 10
-    - where H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) *
+    - H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) *
       (0.075 * Period(t-1) + 0.54)
     - Detrender = H(Smooth)
     - Q_1 = H(Detrender)
@@ -275,7 +275,7 @@ def get_hilbert_phasor_components(prices: pd.Series) -> pd.DataFrame:
     The formula is as follows:
 
     - Smooth = (4 * Price + 3 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 10
-    - where H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) *
+    - H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) *
       (0.075 * Period(t-1) + 0.54)
     - Detrender = H(Smooth)
     - In Phase = Detrender(t-3)

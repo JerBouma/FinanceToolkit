@@ -1047,7 +1047,7 @@ def get_hong_li_test(
     - g_j(x_1, x_2) = sum(t=j+1..n, K_h(x_1, U_t) * K_h(x_2, U(t-j))) / (n - j)
     - M(j) = Integral((g_j(x_1, x_2) - 1)^2)
     - A_h = ((1 / h - 2) * Integral(k(u)^2) + 2 * Integral(k_b(u)^2))^2 - 1
-    - where k_b(u) = k(u) / Integral(k(v))
+    - k_b(u) = k(u) / Integral(k(v))
     - V_0 = 2 * Integral(Integral(k(u + v) * k(v))^2)^2
     - Q(j) = h * ((n - j) * M(j) - A_h) / sqrt(V_0)
     - W = sum(j=1..p, Q(j)) / sqrt(p)
@@ -1807,7 +1807,7 @@ def get_mincer_zarnowitz_test(
 
     - y_t = a + b * hat(y_t) + e_t
     - W = D' * (R * cov(hat(beta)) * R')^(-1) * D
-    - where D = R * hat(beta) - r
+    - D = R * hat(beta) - r
     - F = W / 2
 
     with the regression fitted by least squares, hat(beta) = (a, b)', R the 2 x 2 identity

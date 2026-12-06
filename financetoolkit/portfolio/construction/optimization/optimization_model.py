@@ -7963,10 +7963,10 @@ def get_worst_case_return(
     for the ellipsoid. The formula of the worst case is as follows, with Σ_μ the covariance
     of the estimate, α the confidence level and n the number of assets:
 
-    - Box Return = mu' * w - delta' * abs(w)
+    - Box Return = mu' * w - sum(i=1..n, delta_i * abs(w_i))
     - Ellipsoid Return = mu' * w - kappa * sqrt(w' * Sigma_mu * w)
-    - where delta_i = Phi_inv((1 + alpha) / 2) * sqrt(Sigma_{mu,ii})
-    - where kappa^2 = Chi Sq Inv(alpha, n)
+    - delta_i = Phi_inv((1 + alpha) / 2) * sqrt(Sigma_{mu,ii})
+    - kappa = sqrt(Chi Sq Inv(alpha, n))
 
     The box holds every expected return within μ_i ± δ_i, the two-sided confidence interval
     of each estimate on its own; the ellipsoid the expected returns m within

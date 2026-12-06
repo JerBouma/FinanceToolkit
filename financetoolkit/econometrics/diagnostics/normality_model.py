@@ -94,7 +94,7 @@ def get_shapiro_wilk_test(values: np.ndarray) -> pd.Series:
     - a_n = c_n + 0.221157 * u - 0.147981 * u^2 - 2.071190 * u^3 + 4.434685 * u^4 - 2.706056 * u^5
     - a_{n-1} = c_{n-1} + 0.042981 * u - 0.293762 * u^2 - 1.752461 * u^3 + 5.682633 * u^4 - 3.582633 * u^5
     - a_i = m_i / sqrt(phi)
-    - where phi = (sum(j=1..n, m_j^2) - 2 * m_n^2 - 2 * m_{n-1}^2) / (1 - 2 * a_n^2 - 2 * a_{n-1}^2)
+    - phi = (sum(j=1..n, m_j^2) - 2 * m_n^2 - 2 * m_{n-1}^2) / (1 - 2 * a_n^2 - 2 * a_{n-1}^2)
     - a_1 = -a_n
     - a_2 = -a_{n-1}
     - z = (ln(1 - W) - mu) / sigma if n >= 12
@@ -314,7 +314,7 @@ def get_lilliefors_test(values: np.ndarray) -> pd.Series:
     - n_a = min(n, 100)
     - D_a = D * (n / n_a)^0.49
     - P Value = exp(-7.01256 * D_a^2 * (n_a + 2.78019) + 2.99587 * D_a * sqrt(n_a + 2.78019) + C)
-    - where C = -0.122119 + 0.974598 / sqrt(n_a) + 1.67997 / n_a
+    - C = -0.122119 + 0.974598 / sqrt(n_a) + 1.67997 / n_a
 
     with y_i the i-th smallest value, s the standard deviation (ddof = 1) and Phi the standard
     normal distribution function. The P Value above is used when it is at most 0.10.
@@ -396,7 +396,6 @@ def get_dagostino_pearson_test(values: np.ndarray) -> pd.Series:
 
     - sqrt(b_1) = m_3 / m_2^(3 / 2)
     - b_2 = m_4 / m_2^2
-    - where m_k = sum(i=1..n, (x_i - mean(x))^k) / n
     - Y = sqrt(b_1) * sqrt((n + 1) * (n + 3) / (6 * (n - 2)))
     - beta_2 = 3 * (n^2 + 27 * n - 70) * (n + 1) * (n + 3) / ((n - 2) * (n + 5) * (n + 7) * (n + 9))
     - W^2 = -1 + sqrt(2 * (beta_2 - 1))
@@ -409,7 +408,8 @@ def get_dagostino_pearson_test(values: np.ndarray) -> pd.Series:
     - Z_2 = (1 - 2 / (9 * A) - ((1 - 2 / A) / (1 + X * sqrt(2 / (A - 4))))^(1 / 3)) / sqrt(2 / (9 * A))
     - K^2 = Z_1^2 + Z_2^2
 
-    with Z_1 the transformed skewness, Z_2 the transformed kurtosis and K^2 chi-squared with 2
+    with m_k = sum(i=1..n, (x_i - mean(x))^k) / n the k-th central moment of the n values x_i,
+    Z_1 the transformed skewness, Z_2 the transformed kurtosis and K^2 chi-squared with 2
     degrees of freedom.
 
     For more information, see the following papers:

@@ -402,14 +402,13 @@ class DynamicsEconometrics:
 
         - y_t = mu_j + epsilon_t
         - SSR(m) = min(sum(j=1..m+1, sum((y_t - bar(y_j))^2)))
-        - h = max(floor(`minimum_segment` * T), 2)
         - BIC(m) = T * ln(SSR(m) / T) + (2 * m + 1) * ln(T)
 
         Where y_t is the series on the dates of segment j = 1, ..., m + 1, m the number of breaks, mu_j the mean of
         segment j and bar(y_j) its sample mean, and T the number of observations. The inner sum runs over the dates of
-        segment j and the minimum over the break dates, with every segment at least h observations: the integer part
-        of the minimum share times the number of observations, as in Bai and Perron. The number of breaks with the
-        lowest BIC is chosen.
+        segment j and the minimum over the break dates, with every segment at least h observations: the integer part of
+        the minimum share times T, and at least 2, as in Bai and Perron. The number of breaks with the lowest BIC is
+        chosen.
 
         The mean and standard deviation of each segment show how the series behaved between two breaks. The BIC works
         well for series without serial correlation, such as returns, but tends to choose too many breaks when the
@@ -541,10 +540,10 @@ class DynamicsEconometrics:
         The formula for the change points is as follows:
 
         - C(s) = n_s * ln(hat(sigma_s)^2)
-        - where hat(sigma_s)^2 = sum((y_t - bar(y_s))^2) / n_s
+        - hat(sigma_s)^2 = sum((y_t - bar(y_s))^2) / n_s
         - C(s) = n_s * ln(sum((y_t - bar(y))^2) / n_s)
         - C(s) = sum((y_t - bar(y_s))^2) / hat(sigma)^2
-        - where hat(sigma) = MAD(Delta y) / (0.6745 * sqrt(2))
+        - hat(sigma) = MAD(Delta y) / (0.6745 * sqrt(2))
         - Objective = sum(C(s)) + beta * N_changes
         - beta = (p + 1) * ln(n)
 
@@ -1188,14 +1187,13 @@ class DynamicsEconometrics:
         - Forecast = (Long Run Mean - p_0) / sigma
         - y_t = (p_t - p_0) / sigma
         - y_t = (1 - phi) * Forecast + phi * y(t-1) + epsilon_t
-        - h = `maximum_threshold` / `grid_size`
         - Sharpe Ratio = mean(Gain) / std(Gain)
 
-        Where p_t is the log price and the first line is fitted by OLS, with sigma the standard deviation of the
-        residuals (n - 2 degrees of freedom) and p_0 the last log price. The paths of y_t start at y_0 = 0 with
-        standard normal epsilon_t, and the profit-taking and stop-loss thresholds run over h, 2h, ... up to the
-        maximum threshold. The Gain of a path is y_t at the first t where it is above the profit-taking threshold or
-        below minus the stop-loss, or at the maximum holding period.
+        Where p_t is the log price and the first line is fitted by OLS, with sigma the standard deviation of the residuals
+        (n - 2 degrees of freedom) and p_0 the last log price. The paths of y_t start at y_0 = 0 with standard normal
+        epsilon_t, and the profit-taking and stop-loss thresholds run over h, 2h, ... up to the maximum threshold, with
+        the step h the maximum threshold divided by the grid size. The Gain of a path is y_t at the first t where it is
+        above the profit-taking threshold or below minus the stop-loss, or at the maximum holding period.
 
         A price far below its long-run mean (a positive Forecast) favours a wide profit-taking level, one above it a
         tight stop-loss. For a price that hardly reverts (Phi close to 1, a long Half-Life) the Sharpe ratios are

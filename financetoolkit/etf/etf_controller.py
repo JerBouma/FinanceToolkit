@@ -10,7 +10,7 @@ import pandas as pd
 
 from financetoolkit import currencies_model
 from financetoolkit.etf import etf_model
-from financetoolkit.helpers import label_holdings
+from financetoolkit.helpers import label_holdings, match_holdings
 from financetoolkit.portfolio import portfolio_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
@@ -393,6 +393,15 @@ class ETF:
         holdings = self._labelled_holdings(holdings, merge_share_classes)
         if securities_only:
             holdings = holdings[holdings["Security"]]
+        # The funds' holdings are matched on an identifier both give (the ISIN, else the CUSIP),
+        # so a bond one fund lists by name and another by ISIN, or a share listed under two
+        # tickers, counts as one holding in the overlap and the active share.
+        if isinstance(holdings.index, pd.MultiIndex):
+            holdings = holdings.set_axis(
+                pd.MultiIndex.from_arrays(
+                    [holdings.index.get_level_values(0), match_holdings(holdings)]
+                )
+            )
         weights = {}
         for fund in holdings.index.get_level_values(0).unique():
             if fund not in self._funds():
@@ -1507,7 +1516,9 @@ class ETF:
 
         The weights are taken as listed, not scaled to add up to one, so the overlap of a fund whose list of holdings
         is incomplete is at most the weight that list covers, also with itself on the diagonal (1 for a complete
-        list).
+        list). Holdings are matched on an identifier both funds give: the ISIN when both have one, else the CUSIP,
+        else the symbol (or, without one, the name), so a bond one fund lists by name and another by ISIN, or a share
+        listed under two tickers, is one holding.
 
         The holdings are the latest Financial Modeling Prep publishes, whatever the Toolkit's dates. The date
         Financial Modeling Prep updated them (see get_holdings) can be weeks after the positions, which can be of
@@ -1629,9 +1640,10 @@ class ETF:
         - The holdings are today's holdings from Financial Modeling Prep. Each fund's weights
           are scaled to add up to one, so a fund whose list stops at its largest holdings is
           compared by the proportions of those holdings.
-        - Holdings are matched by symbol, or by ISIN or name when they have none. A company
-          that two funds hold through different share classes or listings counts as two
-          holdings.
+        - Holdings are matched on an identifier both funds give: the ISIN when both have one,
+          else the CUSIP, else the symbol (or, without one, the name). A share listed under
+          two tickers is one holding when its ISIN is given; a company that two funds hold
+          through different share classes counts as two holdings.
         - For two funds that each hold all of their weight, the active share equals one minus
           their overlap (see get_overlap).
 
@@ -1998,6 +2010,7 @@ class ETF:
         holding_currencies = self._holding_currencies(
             sorted(
                 {symbol for fund_symbols in symbols.values() for symbol in fund_symbols}
+                | set(weights)
             )
         )
         fund_currencies = self._listing_currencies()
@@ -2006,11 +2019,16 @@ class ETF:
         for fund, fund_weights in weights.items():
             # The holdings' prices in the fund's currency, so a holding listed abroad
             # contributes its return to the fund including the exchange rate's move, as the
-            # fund holds it; the fund's own price (and the index) stays as it is.
+            # fund holds it. With a currency of the Toolkit that is the currency of the
+            # Toolkit, so the fund's own price is converted to it as well, and its return (the
+            # Total) is in the currency of its holdings' contributions; the index stays as it
+            # is, as its level only turns a contribution into points.
             fund_prices = prices.copy()
             if not holding_currencies.empty:
                 listed = [
-                    symbol for symbol in symbols[fund] if symbol in holding_currencies
+                    symbol
+                    for symbol in [*symbols[fund], fund]
+                    if symbol in holding_currencies
                 ]
                 fund_prices[listed] = prices[listed] * self._conversion_factors(
                     holding_currencies[listed],

@@ -928,6 +928,104 @@ def label_holdings(holdings: pd.DataFrame) -> pd.Index:
     return pd.Index(labels.to_numpy(), name=holdings.index.name)
 
 
+def _identifiers(holdings: pd.DataFrame, column: str) -> np.ndarray:
+    """The ISIN or CUSIP of every holding, empty where the source has none."""
+    if column not in holdings:
+        return np.full(len(holdings), "", dtype=object)
+    values = holdings[column].fillna("").astype(str).str.strip()
+    return values.where(~values.isin(["nan", "None", "<NA>"]), "").to_numpy(
+        dtype=object
+    )
+
+
+def _link_groups(keys: np.ndarray, rows: np.ndarray, starts: list, ends: list) -> None:
+    """Links every row of a group of equal keys to the group's first row."""
+    if len(rows) == 0:
+        return
+    first = (
+        pd.Series(rows)
+        .groupby(keys[rows], sort=False, dropna=False)
+        .transform("first")
+        .to_numpy()
+    )
+    starts.extend(rows)
+    ends.extend(first)
+
+
+def match_holdings(holdings: pd.DataFrame) -> pd.Index:
+    """
+    Labels the holdings of one or more funds so that the same security has the same label in
+    every fund. Two holdings are matched on an identifier both give: the ISIN when both have
+    one, else the CUSIP, else their label (see label_holdings). A security keeps the label of
+    its first holding; securities that share a label (bonds of one issuer with the same name
+    but another CUSIP) get their ISIN or CUSIP added to it, so they stay apart.
+
+    Args:
+        holdings (pd.DataFrame): The holdings, indexed by fund and symbol (or by symbol for one
+            fund), with the ISIN, CUSIP and Name columns where the source has them.
+
+    Returns:
+        pd.Index: The label of every holding, in the order of the rows.
+    """
+    # Imported when first used, so the Finance Toolkit loads only what is needed.
+    from scipy.sparse import coo_matrix  # noqa: PLC0415
+    from scipy.sparse.csgraph import connected_components  # noqa: PLC0415
+
+    lines = (
+        holdings.droplevel(0) if isinstance(holdings.index, pd.MultiIndex) else holdings
+    )
+    labels = label_holdings(lines).to_numpy(dtype=object)
+    isins, cusips = _identifiers(lines, "ISIN"), _identifiers(lines, "CUSIP")
+    has_isin, has_cusip = isins != "", cusips != ""
+    rows = np.arange(len(lines))
+    starts: list = []
+    ends: list = []
+
+    _link_groups(isins, rows[has_isin], starts, ends)
+    # A CUSIP links the holdings that share it unless both have an ISIN, which then decides:
+    # where the CUSIP's holdings carry more than one ISIN only those without one are linked.
+    isins_per_cusip = (
+        pd.Series(isins[has_cusip & has_isin])
+        .groupby(cusips[has_cusip & has_isin])
+        .nunique()
+    )
+    ambiguous_cusip = pd.Series(cusips).map(isins_per_cusip).fillna(0).to_numpy() > 1
+    _link_groups(cusips, rows[has_cusip & ~ambiguous_cusip], starts, ends)
+    _link_groups(cusips, rows[has_cusip & ambiguous_cusip & ~has_isin], starts, ends)
+    # A label links the holdings that carry it unless they differ in an identifier both give,
+    # so bonds with one name and another CUSIP stay apart; those without either still match.
+    distinct = pd.DataFrame({"label": labels, "isin": isins, "cusip": cusips})
+    counts = (
+        distinct.replace("", np.nan).groupby("label")[["isin", "cusip"]].nunique()
+    )  # noqa: PD101
+    conflict = pd.Series(labels).map(counts.gt(1).any(axis=1)).to_numpy(dtype=bool)
+    _link_groups(labels, rows[~conflict], starts, ends)
+    _link_groups(labels, rows[conflict & ~has_isin & ~has_cusip], starts, ends)
+
+    graph = coo_matrix(
+        (np.ones(len(starts)), (starts, ends)), shape=(len(rows), len(rows))
+    )
+    _, security = connected_components(graph, directed=False)
+
+    # The label and the first ISIN (else CUSIP) of every security.
+    first = (
+        pd.DataFrame(
+            {
+                "label": labels,
+                "identifier": np.where(has_isin, isins, cusips),
+            }
+        )
+        .replace({"identifier": {"": np.nan}})
+        .groupby(security, sort=False)
+        .first()
+    )
+    shared = first["label"].duplicated(keep=False) & first["identifier"].notna()
+    keys = first["label"].where(
+        ~shared, first["label"] + " (" + first["identifier"] + ")"
+    )
+    return pd.Index(keys.reindex(security).to_numpy(), name=lines.index.name)
+
+
 def require_api_key(api_key: str | None, data: str) -> None:
     """
     Warns and raises when data from FinancialModelingPrep is requested without an API key.

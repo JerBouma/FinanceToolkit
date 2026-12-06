@@ -106,8 +106,8 @@ def test_an_empty_result_is_not_cached(tmp_path, monkeypatch):
 @pytest.mark.parametrize(
     "warning",
     [
-        "No currency found for AAA, so their prices are taken to be in EUR and are not "
-        "converted.",
+        "No currency found for AAA: the currency of their prices is unknown, so they are "
+        "not converted to EUR.",
         "No exchange rate to EUR is available up to 2022-01-07 for AAA, so their prices up "
         "to that date are left out and their returns start after it.",
     ],
@@ -271,8 +271,8 @@ def test_warnings_that_qualify_an_answer_with_data_become_notes():
         "unconverted and assumed to be in the currency of the transactions.",
         "The assets' prices are in different currencies (EUR, USD) and are not converted: "
         "each return is in its asset's own listing currency.",
-        "No currency found for ^GSPC, VOD.L, so their prices are taken to be in EUR and are "
-        "not converted.",
+        "No currency found for ^GSPC, VOD.L: the currency of their prices is unknown, so "
+        "they are not converted to EUR.",
         "The intraday data is in the currency each ticker is listed in, not converted to EUR.",
         "No exchange rate to EUR is available up to 2003-11-28 for SPY, so their prices up to "
         "that date are left out and their returns start after it.",

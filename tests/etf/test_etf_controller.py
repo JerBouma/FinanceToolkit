@@ -44,7 +44,7 @@ def fixture_etf():
         }
     )
     holdings = pd.DataFrame(
-        {"Weight": [0.5, 0.3, 0.2, 0.6, 0.4], "ISIN": ["I1", "I2", "I3", "I4", "I5"]},
+        {"Weight": [0.5, 0.3, 0.2, 0.6, 0.4], "ISIN": ["I1", "I2", "I3", "I1", "I5"]},
         index=pd.MultiIndex.from_tuples(
             [("AAA", "X"), ("AAA", "Y"), ("AAA", "Z"), ("BBB", "X"), ("BBB", "")],
             names=[None, "Asset"],
@@ -1036,3 +1036,48 @@ def test_the_cumulative_weight_runs_from_the_largest_holding_down():
     assert 1 - full.loc[("AAA", "C"), "Cumulative Weight"] == pytest.approx(
         smallest.loc["AAA", "Weight"].sum()
     )
+
+
+def test_with_a_currency_the_fund_and_its_holdings_contribute_in_that_currency():
+    dates = pd.bdate_range("2026-09-21", "2026-11-03")
+    after = dates > "2026-09-30"
+    # The fund and X are in dollars and Y in euros; the dollar loses 10% against the euro.
+    # In dollars X gains 10% and the fund 5%, in euros X is flat and the fund loses 1/1.1 * 1.05.
+    prices = pd.DataFrame(100.0, index=dates, columns=["FND", "X", "Y", "USDEUR=X"])
+    prices.loc[after, "X"] = 110.0
+    prices.loc[after, "FND"] = 105.0
+    prices["USDEUR=X"] = 1.0
+    prices.loc[after, "USDEUR=X"] = 1 / 1.1
+    holdings = pd.DataFrame(
+        {"Weight": [0.5 * 1.1 / 1.05, 0.5 / 1.05], "Updated At": ["2026-11-03"] * 2},
+        index=pd.MultiIndex.from_tuples(
+            [("FND", "X"), ("FND", "Y")], names=[None, "Asset"]
+        ),
+    )
+    etf = ETF(
+        tickers=["FND"],
+        historical_function=pd.DataFrame,
+        fund_data_function=lambda dataset, overwrite=False: {"holdings": holdings}.get(
+            dataset
+        ),
+        ratios_function=lambda tickers: pd.DataFrame(),
+        start_date="2026-10-01",
+        end_date="2026-10-30",
+        # The Toolkit's currency is the euro, so every ticker's prices are in euros.
+        currency_function=lambda: pd.Series({"FND": "EUR"}),
+        prices_function=lambda tickers, start, end: prices.loc[
+            start:end, [t for t in tickers if t in prices]
+        ],
+        holding_currency_function=lambda tickers: pd.Series(
+            {"FND": "USD", "X": "USD", "Y": "EUR"}
+        ).reindex(tickers),
+    )
+
+    contribution = etf.get_contribution(rounding=8)
+    excluding = etf.get_return_excluding("X", rounding=8)
+
+    fund_return = 1.05 / 1.1 - 1
+    assert contribution.loc["X", "Return"] == pytest.approx(0)
+    assert contribution.loc["Total", "Return"] == pytest.approx(fund_return)
+    assert contribution.loc["Total", "Contribution"] == pytest.approx(fund_return)
+    assert excluding.loc["Return", "FND"] == pytest.approx(fund_return)

@@ -826,7 +826,16 @@ class Portfolio:
         # The prices are in the currency each ticker trades in, so the transactions are too.
         if find(general["currency_columns"]) is None:
             currencies = self._ticker_currencies(toolkit)
-            frame["Currency"] = [currencies.get(symbol, "USD") for symbol in symbols]
+            majors = {
+                portfolio_model.get_price_unit(currencies[symbol])[0]
+                for symbol in tickers
+                if symbol in currencies
+            }
+            # A ticker without a known currency (an index such as ^STOXX50E) keeps its prices unconverted, so its transactions are booked in the currency those prices are taken to be in: the Portfolio's currency, else the one currency of the other tickers, else none, which makes them the reporting currency (the currency most is invested in) unconverted. Booked in another currency, the purchase would be converted while the later prices are not. Without any known currency, they are all in dollars.  # noqa: E501
+            unknown = self._currency or (
+                next(iter(majors)) if len(majors) == 1 else None if majors else "USD"
+            )
+            frame["Currency"] = [currencies.get(symbol, unknown) for symbol in symbols]
 
         return frame
 

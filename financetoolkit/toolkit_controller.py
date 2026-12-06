@@ -1586,6 +1586,7 @@ class Toolkit:
                 tickers, start, end, self._other_toolkit, self._currency
             ),
             profile_function=self.get_profile if self._api_key else lambda: None,
+            market_cap_function=self._get_market_caps if self._api_key else None,
             fund_function=lambda kind, tickers: funds_model.get_fund_weights(
                 kind,
                 tickers,
@@ -8452,18 +8453,22 @@ class Toolkit:
 
         return currencies
 
-    def _get_exchange_rates(self, currencies: dict[str, str]) -> pd.DataFrame:
+    def _get_exchange_rates(
+        self, currencies: dict[str, str], currency: str | None = None
+    ) -> pd.DataFrame:
         """
         Returns the daily exchange rates that convert these currencies to the currency of the
-        Toolkit. They start ten days before the prices the technical indicators look back on
-        (PRICE_LOOKBACK_DAYS before the start date), so the first days have the last rate
-        before them, and run up to today, so a quote or profile takes the latest rate. The
-        rates up to the end date and those of the last month are asked apart, as one request
-        from long ago up to today would have more rows than FinancialModelingPrep returns.
-        They are retrieved once and again only for a rate that is not among them.
+        Toolkit, or to another currency. They start ten days before the prices the technical
+        indicators look back on (PRICE_LOOKBACK_DAYS before the start date), so the first days
+        have the last rate before them, and run up to today, so a quote or profile takes the
+        latest rate. The rates up to the end date and those of the last month are asked apart,
+        as one request from long ago up to today would have more rows than FinancialModelingPrep
+        returns. They are retrieved once and again only for a rate that is not among them.
 
         Args:
             currencies (dict[str, str]): The currency per ticker, e.g. {"VOD.L": "GBp"}.
+            currency (str | None, optional): The currency to convert to. Defaults to None,
+                which uses the currency of the Toolkit.
 
         Returns:
             pd.DataFrame: A column per rate needed (e.g. EURUSD=X), empty for a rate that
@@ -8473,7 +8478,7 @@ class Toolkit:
         from financetoolkit.portfolio import portfolio_model  # noqa: PLC0415
 
         rate_tickers = portfolio_model.get_exchange_rate_tickers(
-            currencies, self._currency
+            currencies, currency or self._currency
         )
         if set(rate_tickers) <= set(self._price_exchange_rates.columns):
             return self._price_exchange_rates[rate_tickers]
@@ -8674,16 +8679,58 @@ class Toolkit:
 
         return converted
 
+    def _get_market_caps(self) -> tuple[pd.Series, str] | None:
+        """
+        Returns today's market capitalization of every ticker from the profiles, in one
+        currency, so they can be added up: the currency of the Toolkit, which the profiles
+        are already in, or otherwise USD, at the latest exchange rate when the tickers are
+        listed in more than one currency (a market cap is in the major unit, pounds for a
+        London listing).
+
+        Returns:
+            tuple[pd.Series, str] | None: The market cap per ticker and its currency, None
+                without profiles.
+        """
+        profile = self.get_profile()
+        if (
+            profile is None
+            or profile.empty
+            or "Market Capitalization" not in profile.index
+        ):
+            return None
+        market_caps = profile.loc[["Market Capitalization"]]
+        listed = (
+            {
+                currencies_model.get_major_currency(currency)
+                for currency in profile.loc["Currency"]
+                if isinstance(currency, str) and currency
+            }
+            if "Currency" in profile.index
+            else set()
+        )
+        if self._currency or len(listed) <= 1:
+            currency = self._currency or (listed.pop() if listed else "")
+        else:
+            currency = "USD"
+            market_caps = self._convert_at_latest_rate(
+                market_caps, [], ("Market Capitalization",), currency
+            )
+        return (
+            pd.to_numeric(market_caps.loc["Market Capitalization"], errors="coerce"),
+            currency,
+        )
+
     def _convert_at_latest_rate(
         self,
         data: pd.DataFrame,
         price_rows: list[str],
         major_rows: tuple[str, ...] = (),
+        currency: str | None = None,
     ) -> pd.DataFrame:
         """
         Converts the amounts of a company profile, quote or price target, which are those of
-        today, from the currency each ticker is listed in to the currency of the Toolkit at
-        the latest exchange rate.
+        today, from the currency each ticker is listed in to the currency of the Toolkit (or
+        another currency) at the latest exchange rate.
 
         Args:
             data (pd.DataFrame): The data, with the tickers as columns.
@@ -8691,31 +8738,34 @@ class Toolkit:
                 listing.
             major_rows (tuple[str, ...], optional): The rows in the major unit of the listing
                 currency, pounds for a London listing, such as the market cap. Defaults to ().
+            currency (str | None, optional): The currency to convert to. Defaults to None,
+                which uses the currency of the Toolkit.
 
         Returns:
-            pd.DataFrame: The data with these rows in the currency of the Toolkit and a
-                "Currency" row naming it; the data as it is without a currency.
+            pd.DataFrame: The data with these rows in the currency and a "Currency" row
+                naming it; the data as it is without a currency.
         """
-        if not self._currency or data is None or data.empty:
+        currency = currency or self._currency
+        if not currency or data is None or data.empty:
             return data
 
         tickers = data.columns.tolist()
         currencies = self._get_price_currencies(tickers)
-        exchange_rates = self._get_exchange_rates(currencies)
+        exchange_rates = self._get_exchange_rates(currencies, currency)
         today = pd.PeriodIndex([datetime.now().strftime("%Y-%m-%d")], freq="D")
         factors = _convert_prices_currency(
             pd.DataFrame(1.0, index=today, columns=tickers),
             currencies,
-            self._currency,
+            currency,
             exchange_rates,
         ).iloc[0]
         major_factors = _convert_prices_currency(
             pd.DataFrame(1.0, index=today, columns=tickers),
             {
-                ticker: currencies_model.get_major_currency(currency)
-                for ticker, currency in currencies.items()
+                ticker: currencies_model.get_major_currency(listing)
+                for ticker, listing in currencies.items()
             },
-            self._currency,
+            currency,
             exchange_rates,
         ).iloc[0]
 
@@ -8745,7 +8795,7 @@ class Toolkit:
                     for ticker in tickers
                     if not currencies_model.is_currency_pair(ticker)
                 ],
-            ] = self._currency
+            ] = currency
 
         return converted
 

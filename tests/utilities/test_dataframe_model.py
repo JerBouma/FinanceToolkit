@@ -309,3 +309,22 @@ def test_filter_columns_names_on_different_columns_give_an_empty_table(caplog):
 
     assert result.shape[1] == 0
     assert "No column combines" in caplog.text
+
+
+def test_filter_columns_finds_line_items_on_every_row_level():
+    # A growth over several lags is indexed by (line item, lag).
+    index = pd.MultiIndex.from_product(
+        [["Revenue", "Cost of Goods Sold", "Net Income"], ["Lag 1", "Lag 4"]]
+    )
+    df = pd.DataFrame({"2024Q1": range(6)}, index=index)
+
+    result = dataframe_model.filter_columns(df, ["Revenue", "Net Income"])
+    assert result.index.tolist() == [
+        ("Revenue", "Lag 1"),
+        ("Revenue", "Lag 4"),
+        ("Net Income", "Lag 1"),
+        ("Net Income", "Lag 4"),
+    ]
+    # Names on both levels narrow each other.
+    result = dataframe_model.filter_columns(df, ["Revenue", "Lag 4"])
+    assert result.loc["Revenue", "2024Q1"] == 1

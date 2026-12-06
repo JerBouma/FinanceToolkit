@@ -1737,9 +1737,14 @@ def test_toolkit_currency_converts_the_historical_data_where_it_is_retrieved(
     # The rates are retrieved once, from ten days before the prices the indicators look back on.
     toolkit.get_historical_data(period="weekly")
     toolkit._get_lookback_historical_data("daily")
-    # Up to today, so a quote takes the latest rate.
+    # Up to the end date, and the last month up to today apart, so a quote takes the latest
+    # rate while a request from long ago stays within FinancialModelingPrep's row cap.
     today = pd.Timestamp.now().strftime("%Y-%m-%d")
-    assert rates.requested == [(["EURUSD=X"], "2020-12-23", today, None)]
+    month_ago = (pd.Timestamp.now() - pd.Timedelta(days=30)).strftime("%Y-%m-%d")
+    assert rates.requested == [
+        (["EURUSD=X"], "2020-12-23", "2022-01-07", None),
+        (["EURUSD=X"], month_ago, today, None),
+    ]
 
     # Every period, the modules and the prices the indicators look back on are in euros.
     weekly = toolkit.get_historical_data(period="weekly", rounding=None)
@@ -1777,15 +1782,15 @@ def test_toolkit_currency_names_a_ticker_without_a_currency(monkeypatch, caplog)
     assert converted[("Close", "US")].iloc[-1] == pytest.approx(80.0)
     assert converted[("Close", "EU")].eq(50.0).all()
     assert (
-        "No currency found for EU, so their prices are taken to be in EUR"
-        in caplog.text
+        "No currency found for EU: the currency of their prices is unknown, so they are "
+        "not converted to EUR." in caplog.text
     )
 
     # Every request says so, as the MCP server keeps a Toolkit, without a new retrieval.
     caplog.clear()
     toolkit.get_historical_data()
     assert "No currency found for EU" in caplog.text
-    assert len(rates.requested) == 1
+    assert len(rates.requested) == 2  # noqa: PLR2004
 
 
 def test_toolkit_currency_is_checked():
@@ -2247,3 +2252,66 @@ def test_toolkit_currency_retrieves_the_rates_from_the_earliest_fiscal_period(
     # rate from its start, a year before its end.
     assert toolkit._lookback_start_date == "2021-01-02"
     assert toolkit._get_exchange_rate_start_date(statement) == "2020-09-10"
+
+
+def test_toolkit_statement_average_rate_takes_the_pair_its_own_rates_only():
+    toolkit, rates = _fiscal_exchange_rate_toolkit()
+    statement = toolkit._income_statement
+    alone = toolkit._get_statement_exchange_rates(statement, rate="average")["AAPL"]
+    # Next to another pair, the dates EURUSD has no rate of its own (every Sunday here) are
+    # filled with its last rate and no return, as fill_non_trading_days does.
+    days = rates.index.to_period("D")
+    sundays = days.dayofweek == 6  # noqa: PLR2004
+    own = pd.Series(rates.to_numpy(), index=days).where(~sundays)
+    toolkit._daily_exchange_rate_data = pd.DataFrame(
+        {
+            ("Adj Close", "EURUSD=X"): own.ffill(),
+            ("Adj Close", "CHFUSD=X"): 1.1,
+            ("Return", "EURUSD=X"): own.dropna().pct_change().reindex(days),
+            ("Return", "CHFUSD=X"): 0.0,
+        }
+    )
+    toolkit._statement_currencies = pd.Series({"AAPL": "EURUSD=X"})
+
+    mixed = toolkit._get_statement_exchange_rates(statement, rate="average")["AAPL"]
+
+    assert mixed[pd.Period("2021", "Y")] == pytest.approx(
+        own["2020-09-27":"2021-09-25"].mean()
+    )
+    assert mixed[pd.Period("2021", "Y")] != pytest.approx(alone[pd.Period("2021", "Y")])
+
+
+def test_other_toolkits_keep_the_currencies_found_before(monkeypatch):
+    lookups = []
+
+    def listing_currencies(self, as_listed=False):  # noqa: ARG001
+        lookups.append(list(self._tickers))
+        # Only the first lookup answers; a later one fails, as under a rate limit.
+        if len(lookups) > 1:
+            return pd.Series(dtype=object)
+        return pd.Series({"SPY": "USD", "ASML.AS": "EUR"})
+
+    monkeypatch.setattr(Toolkit, "_get_listing_currencies", listing_currencies)
+    toolkit = Toolkit(
+        tickers=["SPY", "ASML.AS"],
+        currency="EUR",
+        benchmark_ticker=None,
+        start_date="2022-01-03",
+        end_date="2022-01-07",
+        sleep_timer=False,
+    )
+
+    assert toolkit._get_price_currencies(["SPY", "ASML.AS"]) == {
+        "SPY": "USD",
+        "ASML.AS": "EUR",
+    }
+    # A scenario of a stress test has a Toolkit of its own, which keeps them.
+    scenario = toolkit._other_toolkit(
+        ["SPY", "ASML.AS"], "2020-02-19", "2020-03-23", "EUR"
+    )
+
+    assert scenario._get_price_currencies(["SPY", "ASML.AS"]) == {
+        "SPY": "USD",
+        "ASML.AS": "EUR",
+    }
+    assert len(lookups) == 1

@@ -10,7 +10,11 @@ from financetoolkit.portfolio.helpers import (
 )
 from financetoolkit.utilities import logger_model
 from financetoolkit.utilities.error_model import check_option
-from financetoolkit.utilities.statistics_model import drop_non_finite, to_period_index
+from financetoolkit.utilities.statistics_model import (
+    drop_non_finite,
+    get_returns_between_shared_dates,
+    to_period_index,
+)
 
 logger = logger_model.get_logger()
 
@@ -177,8 +181,11 @@ def calculate_trailing_beta(
     dates on which both the asset and the benchmark have a return. An asset with a shorter
     history would otherwise be divided by a variance measured over a longer window than its own
     covariance, and a date only another asset traded on (a weekend next to a cryptocurrency)
-    would shorten the window. The window equals the one of `calculate_trailing_volatility`, so
-    the Volatility and Beta columns describe the same year.
+    would shorten the window. The returns on those dates are the ones since the previous date
+    both traded: the returns of the dates only one of them traded (a cryptocurrency's weekend)
+    are compounded into the next date both traded, as `performance.get_beta` does, so no move
+    is left out. The window equals the one of `calculate_trailing_volatility`, so the Volatility
+    and Beta columns describe the same year.
 
     Args:
         asset_returns (pd.DataFrame): Daily returns, one column per asset, NaN on the dates an
@@ -196,11 +203,9 @@ def calculate_trailing_beta(
 
     betas = {}
     for ticker in recent_assets.columns:
-        paired_returns = (
+        paired_returns = get_returns_between_shared_dates(
             pd.concat([recent_assets[ticker], recent_benchmark], axis=1)
-            .dropna()
-            .iloc[-window:]
-        )
+        ).iloc[-window:]
 
         if len(paired_returns) < 2:  # noqa: PLR2004
             betas[ticker] = float("nan")

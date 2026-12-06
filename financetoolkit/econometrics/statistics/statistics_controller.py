@@ -22,7 +22,10 @@ from financetoolkit.utilities.error_model import (
 )
 from financetoolkit.utilities.logger_model import get_logger
 from financetoolkit.utilities.sources_model import track_sources
-from financetoolkit.utilities.statistics_model import apply_rounding
+from financetoolkit.utilities.statistics_model import (
+    apply_rounding,
+    get_returns_between_shared_dates,
+)
 from financetoolkit.utilities.transform_model import transform_result
 
 # ruff: noqa: E501
@@ -371,7 +374,10 @@ class StatisticsEconometrics:
         Notes:
         - The method takes the `column` series of the specified `period` and correlates each asset with
           `against` over the dates both have a value, so a cryptocurrency's weekends do not count against
-          a stock. With `rolling`, the first value needs a full window of data from the start date.
+          a stock. The returns of two series are those between the dates both traded: the returns of the
+          dates only one of them traded are compounded into the next date both traded, so a coin's move
+          over the weekend is paired with the stock's move from Friday to Monday. With `rolling`, the first
+          value needs a full window of data from the start date.
         - The rolling correlation agrees with TA-Lib's CORREL and pandas-ta-classic's correl, which take the
           series as given; TA-Lib's default compares the high with the low.
         - A window in which either series is flat has no correlation and is missing, where TA-Lib and pandas-ta-
@@ -435,6 +441,11 @@ class StatisticsEconometrics:
         if not include_benchmark:
             others.pop(BENCHMARK_TICKER, None)
 
+        # The returns of two series are paired over the same span: those of the dates only one
+        # traded (a coin's weekend) are compounded into the next date both traded, as for the
+        # Beta, rather than a coin's move since Sunday meeting a stock's move since Friday.
+        between_shared_dates = column == "Return" and against in series
+
         if lags is not None:
             if rolling is not None or lags < 1:
                 raise InvalidArgumentError(
@@ -444,7 +455,12 @@ class StatisticsEconometrics:
             cross_correlation = {}
             for name, other in others.items():
                 # Shifted along the dates both have, so a lag is a period of both.
-                pair = pd.concat([data[name], other], axis=1).dropna()
+                pair = pd.concat([data[name], other], axis=1)
+                pair = (
+                    get_returns_between_shared_dates(pair)
+                    if between_shared_dates
+                    else pair.dropna()
+                )
                 cross_correlation[name] = statistics_model.get_cross_correlation(
                     pair.iloc[:, 0], pair.iloc[:, 1], lags
                 )
@@ -457,7 +473,12 @@ class StatisticsEconometrics:
         correlation = {}
         for name, other in others.items():
             # Over the dates both have a value, so neither counts the other's holidays.
-            pair = pd.concat([data[name], other], axis=1).dropna()
+            pair = pd.concat([data[name], other], axis=1)
+            pair = (
+                get_returns_between_shared_dates(pair)
+                if between_shared_dates
+                else pair.dropna()
+            )
             correlation[name] = statistics_model.get_correlation(
                 pair.iloc[:, 0], pair.iloc[:, 1], rolling
             )

@@ -836,15 +836,37 @@ def test_get_covariance_matrix_is_symmetric_with_the_variances_on_the_diagonal(
     performance_module,
 ):
     result = performance_module.get_covariance_matrix(period="monthly", rounding=10)
-    monthly = performance_module._historical_data["monthly"]["Return"].loc[
-        performance_module._start_date : performance_module._end_date
-    ]
+    # The monthly returns of get_returns, which hold the first month of the range too.
+    monthly = performance_module.get_returns(period="monthly", rounding=10)
 
     pd.testing.assert_frame_equal(result, result.T)
     for ticker in result.columns:
         assert result.loc[ticker, ticker] == pytest.approx(
             monthly[ticker].var(), abs=1e-9
         )
+
+
+def test_the_matrices_hold_the_first_period_of_the_range(performance_module):
+    quarterly = performance_module.get_returns(period="quarterly", rounding=10)
+    returns = quarterly[["AAPL", "MSFT"]]
+
+    correlation = performance_module.get_correlation_matrix(
+        period="quarterly", rounding=10
+    )
+    covariance = performance_module.get_covariance_matrix(
+        period="quarterly", rounding=10
+    )
+
+    assert quarterly.iloc[0].notna().all()
+    assert correlation.loc["AAPL", "MSFT"] == pytest.approx(
+        returns["AAPL"].corr(returns["MSFT"]), abs=1e-8
+    )
+    assert covariance.loc["AAPL", "MSFT"] == pytest.approx(
+        returns["AAPL"].cov(returns["MSFT"]), abs=1e-8
+    )
+    assert correlation.loc["AAPL", "MSFT"] != pytest.approx(
+        returns.iloc[1:]["AAPL"].corr(returns.iloc[1:]["MSFT"]), abs=1e-6
+    )
 
 
 def test_get_beta_implied_return_values_the_residual_at_the_previous_close(

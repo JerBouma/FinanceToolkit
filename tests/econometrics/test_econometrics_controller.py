@@ -1302,6 +1302,28 @@ def test_correlation_leaves_out_the_series_it_is_correlated_with(
     assert list(whole_sample.index) == ["AAPL", "Benchmark"]
 
 
+def test_correlation_of_a_coin_pairs_its_weekend_with_the_stocks_monday():
+    from financetoolkit.econometrics.econometrics_controller import Econometrics
+
+    dates = pd.period_range("2025-01-01", periods=400, freq="D")
+    rng = np.random.default_rng(1)
+    coin = pd.Series(100 * np.cumprod(1 + rng.normal(0, 0.03, 400)), index=dates)
+    stock = pd.Series(100 * np.cumprod(1 + rng.normal(0, 0.01, 400)), index=dates)
+    stock = stock[dates.dayofweek < 5]  # noqa: PLR2004
+    econometrics = Econometrics(data={"Coin": coin, "Stock": stock}, rounding=None)
+
+    correlation = econometrics.get_correlation(against="Stock")
+    rolling = econometrics.get_correlation(against="Stock", rolling=60)
+
+    # The coin's return on a Monday is its move since Friday, as the stock's is.
+    between = coin.loc[stock.index].pct_change()
+    stock_returns = stock.pct_change()
+    assert correlation["Coin"] == pytest.approx(between.corr(stock_returns))
+    assert rolling["Coin"].iloc[-1] == pytest.approx(
+        between.iloc[-60:].corr(stock_returns.iloc[-60:])
+    )
+
+
 def test_rolling_statistics_skip_the_dates_a_series_has_no_value():
     from financetoolkit.econometrics.econometrics_controller import Econometrics
 

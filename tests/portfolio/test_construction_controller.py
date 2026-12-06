@@ -2394,3 +2394,123 @@ def test_look_through_exposure_adds_a_cash_row(test_toolkit):
 
     assert exposure.loc["Cash", "Exposure"] == pytest.approx(0.2)
     assert exposure["Exposure"].sum() == pytest.approx(1)
+
+
+def test_the_benchmark_return_of_a_day_an_asset_did_not_trade_is_carried():
+    index = pd.bdate_range("2022-01-03", periods=300).to_period("D")
+    construction, returns = _synthetic_construction(index, assets=2)
+    benchmark = returns.mean(axis=1).rename("Benchmark")
+    # A's market is closed on two days, one of them with a large fall of the benchmark.
+    closed = index[[100, 200]]
+    returns.loc[closed, "A"] = np.nan
+    benchmark.loc[closed[0]] = -0.05
+    construction._historical_data = {
+        "daily": pd.concat({"Return": returns.assign(Benchmark=benchmark)}, axis=1)
+    }
+
+    kept = construction._get_returns("daily", False).index
+    carried = construction._get_benchmark_returns("daily", kept)
+
+    assert carried.index.equals(kept)
+    # No return of the benchmark is lost, and a day after a kept day keeps its own return.
+    assert (1 + carried).prod() == pytest.approx((1 + benchmark).prod())
+    assert carried[index[101]] == pytest.approx(
+        (1 - 0.05) * (1 + benchmark[index[101]]) - 1
+    )
+    assert carried[index[50]] == benchmark[index[50]]
+
+    # A portfolio of the benchmark held as an asset returns what the Benchmark column does.
+    metrics = construction.get_portfolio_risk_metrics(
+        weights={"Benchmark": 0.999, "A": 0.001}, include_benchmark=True, rounding=8
+    )
+    assert metrics.loc["Annualized Return", "Portfolio"] == pytest.approx(
+        metrics.loc["Annualized Return", "Benchmark"], abs=5e-4
+    )
+
+
+def test_fund_sectors_under_other_names_are_read_as_those_of_the_profiles():
+    sectors = pd.DataFrame(
+        {
+            "CSPX.L": {
+                "Information Technology": 0.35,
+                "Financials": 0.13,
+                "Health Care": 0.1,
+                "Technology": 0.02,
+                "Industrials": 0.4,
+            }
+        }
+    )
+
+    weights = funds_model.get_fund_weights(
+        "sector",
+        ["CSPX.L"],
+        api_key="key",
+        own_tickers=["CSPX.L"],
+        own_fund_data=lambda dataset: sectors,
+        start="2026-01-01",
+        end="2026-11-27",
+        other_toolkit=None,
+    )
+
+    assert weights["CSPX.L"].to_dict() == pytest.approx(
+        {
+            "Technology": 0.37,
+            "Financial Services": 0.13,
+            "Healthcare": 0.1,
+            "Industrials": 0.4,
+        }
+    )
+
+
+def test_brinson_attribution_warns_when_benchmark_sectors_have_no_sector_fund(
+    test_toolkit, caplog
+):
+    construction = _offline_construction(test_toolkit)
+    construction._fund_function = lambda kind, tickers: pd.DataFrame(
+        {"SPY": {"Technology": 0.4, "Healthcare": 0.3, "Gold Miners": 0.3}}
+        if tickers == ["SPY"]
+        else {}
+    )
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        attribution = construction.get_brinson_attribution()
+
+    assert "Gold Miners" not in attribution.index
+    message = next(
+        record.message
+        for record in caplog.records
+        if record.message.startswith("No sector fund data is available")
+    )
+    assert "Gold Miners (30.0% of SPY)" in message
+    assert diagnostics_model.missing_data_notes([message]) == [message]
+
+
+def test_black_litterman_market_weights_are_market_caps_in_one_currency(caplog):
+    construction, _ = _synthetic_construction(
+        pd.bdate_range("2022-01-03", periods=300).to_period("D")
+    )
+    construction._profile_function = lambda: pd.DataFrame(
+        {
+            "A": {"Market Capitalization": 100.0, "Currency": "USD"},
+            "B": {"Market Capitalization": 1000.0, "Currency": "DKK"},
+            "C": {"Market Capitalization": 100.0, "Currency": "EUR"},
+        }
+    )
+    construction._market_cap_function = lambda: (
+        pd.Series({"A": 100.0, "B": 150.0, "C": 125.0}),
+        "USD",
+    )
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        table = construction.get_black_litterman_weights(rounding=8)
+
+    assert table["Market Weight"].to_dict() == pytest.approx(
+        {"A": 100 / 375, "B": 150 / 375, "C": 125 / 375}
+    )
+    message = next(
+        record.message
+        for record in caplog.records
+        if record.message.startswith("The market weights are")
+    )
+    assert "of today in USD" in message
+    assert diagnostics_model.missing_data_notes([message]) == [message]

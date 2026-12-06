@@ -16,6 +16,7 @@ PACKAGE = Path(__file__).resolve().parent.parent / "financetoolkit"
 # their docstrings move to this layout.
 CONVERTED_PACKAGES = ("financetoolkit/technicals/",)
 CONVERTED_FUNCTIONS = {
+    "get_volatility",
     "get_value_at_risk",
     "get_conditional_value_at_risk",
     "get_garch",

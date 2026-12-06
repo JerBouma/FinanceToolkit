@@ -560,7 +560,7 @@ def get_har_rv_forecast(
 
     Volatility clustering happens across multiple, overlapping time horizons at once
     -- traders reacting to today's move, this week's trend, and this month's regime
-    all contribute to tomorrow's Variance. The HAR-RV model captures this cheaply
+    all contribute to tomorrow's variance. The HAR-RV model captures this cheaply
     (without the numerical optimization a GARCH-family fit requires, see
     `garch_model.get_garch`) by regressing future daily Realized Variance on three
     trailing average components, each a proxy for a different horizon of memory:
@@ -583,7 +583,7 @@ def get_har_rv_forecast(
     is a well-established, highly competitive benchmark against fully parametric
     volatility models in the realized volatility forecasting literature, largely
     because the three components jointly approximate the long-memory (slowly-decaying
-    autocorrelation) behavior that realized Volatility empirically exhibits.
+    autocorrelation) behavior that realized volatility empirically exhibits.
 
     Also known as: HAR-RV model, Corsi's HAR model, Heterogeneous Autoregressive model.
 
@@ -594,7 +594,7 @@ def get_har_rv_forecast(
 
     Args:
         realized_variance (pd.Series | pd.DataFrame): A Series or Dataframe of daily
-        Realized Variance (not Volatility -- i.e. not yet square-rooted), e.g. squared
+        Realized Variance (not volatility -- i.e. not yet square-rooted), e.g. squared
         daily returns or the daily term of one of the OHLC estimators above.
         weekly_window (int, optional): The trailing window (in trading days) for the
         weekly RV component. Defaults to 5.

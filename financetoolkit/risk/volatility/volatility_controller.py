@@ -1586,74 +1586,112 @@ class VolatilityRisk:
         Calculate the Volatility: how much the returns of an investment portfolio or asset fluctuate in each
         period, from the daily prices.
 
-        Volatility measures the amount of dispersion or variability in returns: it is the square root of the Variance. A
-        higher Volatility indicates greater variability, while a lower Volatility suggests that returns are closer to the
-        mean.
+        Volatility measures the amount of dispersion or variability in returns: it is the square root of the variance. A
+        higher volatility indicates greater variability, while a lower volatility suggests that returns are closer to the
+        mean. The close-to-close volatility uses only the daily closes. The range-based estimators (Parkinson,
+        Garman-Klass, Rogers-Satchell, Yang-Zhang and Garman-Klass Yang-Zhang) use more of the day's price action and are
+        therefore more statistically efficient (they need fewer observations to reach the same precision), at the cost
+        of additional assumptions about how prices move. The compounded volatility scales the daily returns as they
+        compound rather than with the square root of time.
 
-        The close-to-close Volatility is the standard deviation of the daily returns. The range-based estimators use
-        more of the day's price action than just the close and are therefore more statistically efficient (they need
-        fewer observations to reach the same precision), at the cost of additional assumptions about how prices move:
+        The Close-to-Close Volatility is the standard deviation of the daily returns, scaled to the period.
 
-        - Parkinson: uses the daily trading range (High vs Low) rather than the close-to-close return, assuming prices
-        follow a continuous geometric Brownian motion with no drift and no overnight jumps.
-        - Garman-Klass: extends Parkinson by also incorporating the Open and Close, which allows it to account for the
-        opening jump and makes it more efficient still (assuming, as Parkinson does, no drift and no overnight jumps
-        beyond the modeled open).
-        - Rogers-Satchell: drift-independent, meaning it remains unbiased even when the underlying asset has a non-zero
-        expected return over the period, at the cost of still assuming no overnight jumps.
-        - Yang-Zhang: a weighted combination of the overnight (close-to-open) Variance, the open-to-close Variance and
-        the Rogers-Satchell Variance. It is both drift-independent and accounts for overnight jumps, which makes it the
-        most statistically efficient of these range-based estimators.
-        - Garman-Klass Yang-Zhang: Garman-Klass with the squared overnight (close-to-open) return of Yang and Zhang added,
-        so it accounts for overnight jumps while keeping the Garman-Klass term for the session (still assuming no drift).
-
-        The compounded Volatility keeps the close-to-close returns but scales them differently: rather than the square
-        root of time, it gives the standard deviation of the period's return when the daily returns compound, the exact
-        value for independent daily returns with the measured mean and variance. It exceeds the close-to-close
-        Volatility when the returns are large (a cryptocurrency's yearly Volatility) and barely differs for small ones.
-
-        The formula for the close-to-close Volatility is as follows:
+        The formula for the Close-to-Close Volatility is as follows:
 
         - Volatility = std(Daily Return) * sqrt(Trading Days per Period)
 
         Where std is the sample standard deviation (with n - 1 in the denominator) of the daily returns within the
         period, scaled to the period by the trading days per period.
 
-        The formula for the range-based and the compounded Volatility is as follows:
+        The Parkinson Volatility of Parkinson (1980) uses the daily trading range (High against Low) rather than the
+        close-to-close return, assuming prices follow a continuous geometric Brownian motion with no drift and no
+        overnight jumps.
+
+        The formula for the Parkinson Volatility is as follows:
 
         - Parkinson Variance = mean(ln(H / L)^2) / (4 * ln(2))
+        - Parkinson Volatility = sqrt(Parkinson Variance * Trading Days per Period)
+
+        Where H and L are the daily High and Low and mean the average over the days in the period.
+
+        The Garman-Klass Volatility of Garman and Klass (1980) extends the Parkinson volatility with the Open and Close,
+        which accounts for the move from the open to the close and makes it more efficient still, under the same
+        assumptions of no drift and no overnight jumps.
+
+        The formula for the Garman-Klass Volatility is as follows:
+
         - Garman Klass Variance = mean(0.5 * ln(H / L)^2 - (2 * ln(2) - 1) * ln(C / O)^2)
+        - Garman-Klass Volatility = sqrt(Garman Klass Variance * Trading Days per Period)
+
+        Where H, L, O and C are the daily High, Low, Open and Close and mean the average over the days in the period.
+
+        The Rogers-Satchell Volatility of Rogers and Satchell (1991) is drift-independent: it remains unbiased when the
+        asset has a non-zero expected return over the period, at the cost of still assuming no overnight jumps.
+
+        The formula for the Rogers-Satchell Volatility is as follows:
+
         - Rogers Satchell Variance = mean(ln(H / C) * ln(H / O) + ln(L / C) * ln(L / O))
+        - Rogers-Satchell Volatility = sqrt(Rogers Satchell Variance * Trading Days per Period)
+
+        Where H, L, O and C are the daily High, Low, Open and Close and mean the average over the days in the period.
+
+        The Yang-Zhang Volatility of Yang and Zhang (2000) is a weighted combination of the overnight (close-to-open)
+        variance, the open-to-close variance and the Rogers-Satchell variance. It is both drift-independent and accounts
+        for overnight jumps, which makes it the most statistically efficient of these range-based estimators.
+
+        The formula for the Yang-Zhang Volatility is as follows:
+
         - Yang Zhang Variance = var(ln(O / C(t-1))) + k * var(ln(C / O)) + (1 - k) * Rogers Satchell Variance
         - k = 0.34 / (1.34 + (n + 1) / (n - 1))
+        - Yang-Zhang Volatility = sqrt(Yang Zhang Variance * Trading Days per Period)
+
+        Where O and C are the daily Open and Close, C(t-1) the previous Close and var the sample variance (with n - 1 in
+        the denominator) over the n days in the period.
+
+        The Garman-Klass Yang-Zhang Volatility is the Garman-Klass volatility with the squared overnight (close-to-open)
+        return of Yang and Zhang (2000) added, so it accounts for overnight jumps while keeping the Garman-Klass term for
+        the session (still assuming no drift).
+
+        The formula for the Garman-Klass Yang-Zhang Volatility is as follows:
+
         - Garman Klass Yang Zhang Variance = mean(ln(O / C(t-1))^2 + 0.5 * ln(H / L)^2 - (2 * ln(2) - 1) * ln(C / O)^2)
+        - Garman-Klass Yang-Zhang Volatility = sqrt(Garman Klass Yang Zhang Variance * Trading Days per Period)
+
+        Where H, L, O and C are the daily High, Low, Open and Close, C(t-1) the previous Close and mean the average over
+        the days in the period.
+
+        The Compounded Volatility keeps the close-to-close returns but scales them differently: rather than with the
+        square root of time, it gives the standard deviation of the period's return when the daily returns compound,
+        the exact value for independent daily returns with the measured mean and variance. It exceeds the close-to-close
+        volatility when the returns are large (a cryptocurrency's yearly volatility) and barely differs for small ones.
+
+        The formula for the Compounded Volatility is as follows:
+
         - Compounded Volatility = sqrt((var(r) + (1 + g)^2)^P - (1 + g)^(2 * P))
         - g = prod(i=1..n, 1 + r_i)^(1 / n) - 1
 
-        Where H, L, O and C are the daily High, Low, Open and Close, C(t-1) the previous Close, mean the average and var
-        the sample variance (with n - 1 in the denominator) over the n days in the period. The range-based estimators
-        take the square root of a daily variance and scale it as the close-to-close Volatility does, and the compounded
-        Volatility uses the daily returns r directly, with g their geometric mean and P the trading days per period.
+        Where r are the daily returns, var their sample variance (with n - 1 in the denominator), g their geometric
+        mean and P the trading days per period.
 
         Also known as: standard deviation of returns. The range-based estimators are also known
-        as Parkinson's range-based or high-low Volatility, Garman-Klass range-based Volatility,
-        Rogers-Satchell drift-independent Volatility, Yang-Zhang drift-independent
-        overnight-aware Volatility and GK-YZ Volatility.
+        as Parkinson's range-based or high-low volatility, Garman-Klass range-based volatility,
+        Rogers-Satchell drift-independent volatility, Yang-Zhang drift-independent
+        overnight-aware volatility and GK-YZ volatility.
 
         For more information about the range-based estimators, see the following papers:
 
-        - Parkinson, M. (1980). "The Extreme Value Method for Estimating the Variance of the
+        - Parkinson, M. (1980). "The Extreme Value Method for Estimating the variance of the
         Rate of Return." Journal of Business, 53(1), 61-65.
         - Garman, M.B., & Klass, M.J. (1980). "On the Estimation of Security Price
         Volatilities from Historical Data." Journal of Business, 53(1), 67-78.
-        - Rogers, L.C.G., & Satchell, S.E. (1991). "Estimating Variance from High, Low and
+        - Rogers, L.C.G., & Satchell, S.E. (1991). "Estimating variance from High, Low and
         Closing Prices." Annals of Applied Probability, 1(4), 504-512.
-        - Yang, D., & Zhang, Q. (2000). "Drift-Independent Volatility Estimation Based on
+        - Yang, D., & Zhang, Q. (2000). "Drift-Independent volatility Estimation Based on
         High, Low, Open, and Close Prices." Journal of Business, 73(3), 477-492.
 
         Shares similar logic:
         - TTR (R), volatility (Parkinson, Garman-Klass, Rogers-Satchell, Yang-Zhang, Garman-Klass Yang-Zhang): https://github.com/joshuaulrich/TTR/blob/v0.24.4/R/volatility.R#L139
-        - backtesting.py, compute_stats (compounded, Volatility (Ann.) [%]): https://github.com/kernc/backtesting.py/blob/0.6.4/backtesting/_stats.py#L140
+        - backtesting.py, compute_stats (compounded, volatility (Ann.) [%]): https://github.com/kernc/backtesting.py/blob/0.6.4/backtesting/_stats.py#L140
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "weekly", "monthly", "quarterly",
@@ -1661,16 +1699,17 @@ class VolatilityRisk:
                 "yearly".
             rolling (int, optional): The rolling window size to use for the calculation. If set,
             Volatility is calculated over a rolling window of this many periods (e.g. period='monthly'
-            and rolling=6 gives the rolling 6-month Volatility) instead of one value per `period`: the
+            and rolling=6 gives the rolling 6-month volatility) instead of one value per `period`: the
             standard deviation of the period's returns, not annualized (multiply by √12 for monthly
             returns). Only available for method="close_to_close". At least 2. Defaults to None.
-            method (str, optional): The Volatility estimator, as described above. Options are: "close_to_close"
-                (close-to-close), "parkinson" (Parkinson), "garman_klass" (Garman-Klass), "rogers_satchell"
-                (Rogers-Satchell), "yang_zhang" (Yang-Zhang), "garman_klass_yang_zhang" (Garman-Klass Yang-Zhang),
-                "compounded" (compounded). Defaults to "close_to_close".
+            method (str, optional): The volatility estimator, as described above. Options are: "close_to_close"
+                (Close-to-Close Volatility), "parkinson" (Parkinson Volatility), "garman_klass" (Garman-Klass
+                Volatility), "rogers_satchell" (Rogers-Satchell Volatility), "yang_zhang" (Yang-Zhang Volatility),
+                "garman_klass_yang_zhang" (Garman-Klass Yang-Zhang Volatility), "compounded" (Compounded
+                Volatility). Defaults to "close_to_close".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
-            growth (bool, optional): Whether to calculate the growth of the Volatility values over time.
+            growth (bool, optional): Whether to calculate the growth of the volatility values over time.
             Defaults to False.
             lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
@@ -1690,18 +1729,18 @@ class VolatilityRisk:
             pd.Series: Volatility values with time as the index.
 
         Notes:
-        - The method retrieves the daily historical price data and calculates the Volatility for
+        - The method retrieves the daily historical price data and calculates the volatility for
         the specified `period` for each asset in the Toolkit instance. The close-to-close estimator
         only needs the daily returns, Parkinson needs the High and Low, and the remaining
         estimators need the Open, High, Low and Close.
         - A range-based estimator leaves out each day on which a price it uses is 0 or below (a bad bar, as some
         feeds report for illiquid days), since its logarithm is undefined; the period is measured over the
         remaining days. The Yang-Zhang overnight return also needs the previous Close.
-        - backtesting.py (Zach Lûster) applies the compounded Volatility to the daily returns of a whole backtest
+        - backtesting.py (Zach Lûster) applies the compounded volatility to the daily returns of a whole backtest
         with 252 (or 365) days, and TTR scales the range-based estimators by a fixed number of days per year.
-        - The close-to-close Volatility is the default. The trading days per period are 252 / 52 (weekly), 252 / 12
+        - The close-to-close volatility is the default. The trading days per period are 252 / 52 (weekly), 252 / 12
         (monthly), 252 / 4 (quarterly) or 252 (yearly). A ticker with returns on weekends, such as a cryptocurrency,
-        has a return on every calendar day and uses 365 days a year instead (365 / 52 weekly), so its Volatility is not
+        has a return on every calendar day and uses 365 days a year instead (365 / 52 weekly), so its volatility is not
         understated against the stocks.
         - With rolling, the result is the sample standard deviation of the last rolling returns of the chosen period
         itself, without scaling.
@@ -1832,7 +1871,7 @@ class VolatilityRisk:
         average Realized Variance components.
 
         The daily Realized Variance itself can be constructed in several ways. The simplest is the squared daily
-        return, while the OHLC range-based estimators of the Volatility use the daily term behind each of those
+        return, while the OHLC range-based estimators of the volatility use the daily term behind each of those
         estimators instead (before it is aggregated over a period), which is more statistically efficient since it uses
         the daily trading range rather than only the close-to-close move.
 
@@ -2027,7 +2066,7 @@ class VolatilityRisk:
 
         The realized variance sums the squared intraday returns of a day and converges to its integrated variance
         plus its squared jumps as the bars get shorter (Andersen, Bollerslev, Diebold and Labys, 2003). It measures
-        each day's volatility on its own, where the close-to-close Volatility needs many days.
+        each day's volatility on its own, where the close-to-close volatility needs many days.
 
         - Realized Variance and Realized Volatility: the sum of the squared intraday returns and its square root.
         - Positive and Negative Semivariance: the part of the realized variance from the rises and from the falls
@@ -2270,8 +2309,8 @@ class VolatilityRisk:
         Calculate the Excess Volatility: how much the returns of an investment portfolio or asset above the risk
         free rate fluctuate in each period.
 
-        Excess Volatility is the Volatility of the Excess Return, the daily return minus the risk free rate, scaled to
-        the given period in the same way as the Volatility. It measures how much the returns above the risk free rate
+        Excess Volatility is the volatility of the Excess Return, the daily return minus the risk free rate, scaled to
+        the given period in the same way as the volatility. It measures how much the returns above the risk free rate
         fluctuate, the risk that the Sharpe ratio sets the excess return against.
 
         The formula for the Excess Volatility is as follows:

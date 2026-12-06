@@ -317,7 +317,7 @@ def get_central_moment(
         `risk_model.apply_to_observations`.
 
     Notes:
-    - Riskfolio-Lib's Kurtosis is the square root of the fourth central moment.
+    - Riskfolio-Lib's kurtosis is the square root of the fourth central moment.
     """
     if order < 2 or int(order) != order:  # noqa: PLR2004
         raise ValueError("The order must be an integer of 2 or higher.")

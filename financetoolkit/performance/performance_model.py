@@ -7234,7 +7234,7 @@ def get_serenity_index(
     - Serenity Index = Excess Return / (Ulcer Index * Pitfall Indicator)
 
     The Ulcer Index measures the depth and duration of the drawdowns, the Conditional Drawdown
-    at Risk (CDaR) the average of the worst drawdowns and the Volatility the standard deviation of
+    at Risk (CDaR) the average of the worst drawdowns and the volatility the standard deviation of
     the returns over the same horizon as the Excess Return, so the Pitfall Indicator is the
     number of standard deviations the worst drawdowns reach. It equals the Ulcer Performance
     Index divided by the Pitfall Indicator.

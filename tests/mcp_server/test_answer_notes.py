@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 
 from financetoolkit.mcp_server import mcp_controller
+from financetoolkit.mcp_server.registry.diagnostics_model import set_call_state_notes
 from financetoolkit.mcp_server.registry.provider_model import ToolkitProvider
 from tests.mcp_server.answers import read_answer
 
@@ -27,14 +28,11 @@ def answer(monkeypatch):
     def call_method(self, module_name, method_name, category, **kwargs):  # noqa: ARG001
         for message in table["log"]:
             logging.getLogger("financetoolkit").warning(message)
+        # The notes the provider makes from the Toolkit that answered.
+        set_call_state_notes(list(table["notes"]))
         return table["result"]
 
     monkeypatch.setattr(ToolkitProvider, "call_method", call_method)
-    monkeypatch.setattr(
-        ToolkitProvider,
-        "get_transformation_notes",
-        lambda self, **kwargs: list(table["notes"]),
-    )
     return table
 
 
@@ -473,7 +471,6 @@ def test_amounts_as_published_are_not_called_converted(answer, monkeypatch):
             "ULVR.L": {"Currency": "GBp"},
         },
     )
-    answer["notes"] = ["Amounts of money are converted to EUR: prices and dividends."]
     answer["result"] = pd.DataFrame(
         {"Price": [324.35, 59.85]}, index=pd.Index(["AAPL", "ULVR.L"])
     )
@@ -491,10 +488,12 @@ def test_amounts_as_published_are_not_called_converted(answer, monkeypatch):
         },
     )
 
-    # The prices of the quote are in euros, so no note says they are in the listing currency.
-    assert quote["_notes"] == [
-        "Amounts of money are converted to EUR: prices and dividends."
-    ]
+    # The prices of the quote are in euros (the note of the request's currency says so), so
+    # no note says they are in the listing currency.
+    assert len(quote["_notes"]) == 1
+    assert quote["_notes"][0].startswith(
+        "Amounts of money are converted to EUR: prices"
+    )
     assert calendar["_notes"] == ["The amounts are as published, not converted to EUR."]
 
 

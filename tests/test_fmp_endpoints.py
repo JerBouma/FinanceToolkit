@@ -643,12 +643,13 @@ def test_economic_calendar_splits_long_ranges_into_windows(calendar_requests):
         "key", "2026-01-01", "2026-09-30"
     )
 
-    # Requested in parallel, so in any order.
+    # Requested in parallel, so in any order, with a day more on each side for the local
+    # dates of the releases (the endpoint's range is in UTC days).
     assert sorted(url.split("&from=")[1] for url in requested) == [
-        "2026-01-01&to=2026-03-31",
-        "2026-04-01&to=2026-06-29",
-        "2026-06-30&to=2026-09-27",
-        "2026-09-28&to=2026-09-30",
+        "2025-12-31&to=2026-03-30",
+        "2026-03-31&to=2026-06-28",
+        "2026-06-29&to=2026-09-26",
+        "2026-09-27&to=2026-10-01",
     ]
     # Every window returned the same releases; they are kept once.
     assert len(calendar) == 4
@@ -674,7 +675,7 @@ def test_economic_calendar_only_falls_back_to_requested_dates(
 
     # The first uses the dates it was created with, the second the endpoint's default
     # rather than a hundred years of 90-day windows.
-    assert requested[0].endswith("&from=2026-09-20&to=2026-10-03")
+    assert requested[0].endswith("&from=2026-09-19&to=2026-10-04")
     assert requested[1].endswith("economic-calendar?apikey=key")
     assert len(requested) == 2
 
@@ -2028,9 +2029,10 @@ def test_intraday_bars_of_a_single_day_are_returned(responses):
         "AAPL", api_key="K", start="2026-11-20", end="2026-11-20"
     )
 
+    # Each bar at the minute it starts, in the exchange's time without its time zone.
     assert len(intraday) == 7
-    assert str(intraday.index[0]) == "2026-11-20 09:00"
-    assert str(intraday.index[-1]) == "2026-11-20 15:00"
+    assert str(intraday.index[0]) == "2026-11-20 09:30"
+    assert str(intraday.index[-1]) == "2026-11-20 15:30"
     assert intraday["Close"].iloc[-1] == pytest.approx(115.5)
 
 
@@ -2542,3 +2544,181 @@ def test_the_returns_leave_out_the_dividends_only_without_both_sources_of_them(
         99 / 101 - 1 if excludes_dividends else 0, abs=1e-4
     )
     assert ("do not include dividends" in caplog.text) is excludes_dividends
+
+
+def hourly_bars(day: str, first: str, count: int) -> list[dict]:
+    """Hourly bars of a day as FinancialModelingPrep times them, in the exchange's time."""
+    start = pd.Timestamp(f"{day} {first}")
+    return [
+        {
+            "date": (start + pd.Timedelta(hours=hour)).strftime("%Y-%m-%d %H:%M:%S"),
+            "open": 100.0 + hour,
+            "high": 101.0 + hour,
+            "low": 99.0 + hour,
+            "close": 100.5 + hour,
+            "volume": 1000,
+        }
+        for hour in range(count)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("day", "zone", "first", "expected"),
+    [
+        # New York opens at 09:30, which is 14:30 UTC in winter and 13:30 in summer.
+        ("2026-12-03", "America/New_York", "09:30", "2026-12-03 14:30"),
+        ("2026-07-01", "America/New_York", "09:30", "2026-07-01 13:30"),
+        # Amsterdam opens at 09:00, 08:00 UTC in winter and 07:00 in summer.
+        ("2026-12-03", "Europe/Amsterdam", "09:00", "2026-12-03 08:00"),
+        ("2026-07-01", "Europe/Amsterdam", "09:00", "2026-07-01 07:00"),
+        # Tokyo has no daylight saving time; its 09:00 is midnight UTC.
+        ("2026-12-03", "Asia/Tokyo", "09:00", "2026-12-03 00:00"),
+    ],
+)
+def test_intraday_bars_are_in_utc_at_the_minute_they_start(
+    responses, day, zone, first, expected
+):
+    canned, _ = responses
+    canned["historical-chart/1hour"] = hourly_bars(day, first, 7)
+
+    intraday = fmp_model.get_intraday_data(
+        "TICKER", api_key="K", start=day, end=day, exchange_timezone=zone
+    )
+
+    assert str(intraday.index[0]) == expected
+    # Hourly bars stay an hour apart, each at its own minute.
+    assert (intraday.index[1] - intraday.index[0]).n == 60
+
+
+def test_intraday_bars_of_two_exchanges_line_up_by_the_moment_they_traded(
+    monkeypatch, cache_location
+):
+    from financetoolkit import historical_model, yfinance_model
+
+    bars = {
+        "AAPL": hourly_bars("2026-12-03", "09:30", 7),
+        "ASML.AS": hourly_bars("2026-12-03", "09:00", 9),
+    }
+    monkeypatch.setattr(
+        fmp_model,
+        "get_financial_data",
+        lambda url, raw=False, **kwargs: bars[
+            parse_qs(urlsplit(url).query)["symbol"][0]
+        ],
+    )
+    monkeypatch.setattr(
+        yfinance_model,
+        "get_historical_statistics",
+        lambda ticker: pd.Series(
+            {
+                "Exchange Timezone Name": {
+                    "AAPL": "America/New_York",
+                    "ASML.AS": "Europe/Amsterdam",
+                }[ticker]
+            }
+        ),
+    )
+
+    prices, _ = historical_model.get_historical_data(
+        tickers=["AAPL", "ASML.AS"],
+        api_key="K",
+        start="2026-12-03",
+        end="2026-12-03",
+        interval="1hour",
+        return_column="Close",
+    )
+    close = prices["Close"]
+
+    # Amsterdam trades from 08:00 UTC, New York from 14:30 UTC, past Amsterdam's close at 16:00.
+    assert str(close["ASML.AS"].first_valid_index()) == "2026-12-03 08:00"
+    assert str(close["AAPL"].first_valid_index()) == "2026-12-03 14:30"
+    assert close.loc["2026-12-03 14:30", "AAPL"] == pytest.approx(100.5)
+    assert close.loc["2026-12-03 16:00", "ASML.AS"] == pytest.approx(108.5)
+    # Before its first bar of the day AAPL has no price at all.
+    assert close.loc[:"2026-12-03 14:00", "AAPL"].isna().all()
+
+
+def test_intraday_bars_of_an_exchange_of_unknown_time_zone_say_so(
+    responses, monkeypatch, caplog
+):
+    from financetoolkit import historical_model, yfinance_model
+
+    canned, _ = responses
+    canned["historical-chart/1hour"] = hourly_bars("2026-12-03", "09:30", 3)
+    monkeypatch.setattr(
+        yfinance_model, "get_historical_statistics", lambda ticker: pd.Series()
+    )
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        timezone = historical_model.get_exchange_timezone("NOPE")
+
+    assert timezone is None
+    assert (
+        "intraday bars are in the exchange's own time rather than in UTC" in caplog.text
+    )
+
+
+ECONOMIC_RELEASES = [
+    # Times in UTC, as the endpoint gives them.
+    ("2026-11-15 23:50:00", "JP", "GDP Growth Rate QoQ (Q3)"),
+    ("2026-11-17 13:30:00", "US", "Retail Sales MoM (Oct)"),
+    ("2026-11-17 23:50:00", "JP", "Balance of Trade (Oct)"),
+    ("2026-11-19 23:30:00", "JP", "Inflation Rate YoY (Oct)"),
+    ("2026-11-20 21:45:00", "NZ", "Retail Sales QoQ (Q3)"),
+    ("2026-11-21 01:00:00", "US", "Fed Speech"),
+    ("2026-11-20 10:00:00", "EU", "Inflation Rate YoY Final (Oct)"),
+]
+
+
+@pytest.fixture(name="release_requests")
+def fixture_release_requests(monkeypatch):
+    from financetoolkit.economics.sources import fmp_model as economics_fmp_model
+
+    requested: list[str] = []
+
+    def fake_get_cached_financial_data(url, user_subscription="Free"):  # noqa: ARG001
+        requested.append(url)
+        return pd.DataFrame(
+            [
+                {"date": date, "country": country, "event": event, "impact": "High"}
+                for date, country, event in ECONOMIC_RELEASES
+            ]
+        )
+
+    monkeypatch.setattr(
+        economics_fmp_model, "get_cached_financial_data", fake_get_cached_financial_data
+    )
+    return economics_fmp_model, requested
+
+
+def test_economic_releases_are_dated_by_the_local_time_of_their_country(
+    release_requests,
+):
+    economics_fmp_model, requested = release_requests
+
+    week = economics_fmp_model.get_economic_calendar("key", "2026-11-16", "2026-11-20")
+    dated = {event: str(date) for date, event in week["Event"].items()}
+
+    # Tokyo is UTC+9, New York UTC-5, Auckland UTC+13 in its summer, Luxembourg UTC+1.
+    assert dated == {
+        "GDP Growth Rate QoQ (Q3)": "2026-11-16 08:50:00",
+        "Retail Sales MoM (Oct)": "2026-11-17 08:30:00",
+        "Balance of Trade (Oct)": "2026-11-18 08:50:00",
+        "Inflation Rate YoY (Oct)": "2026-11-20 08:30:00",
+        "Inflation Rate YoY Final (Oct)": "2026-11-20 11:00:00",
+        "Fed Speech": "2026-11-20 20:00:00",
+    }
+    # New Zealand's release of 21 November in Auckland is after the week.
+    assert "Retail Sales QoQ (Q3)" not in dated
+    # The endpoint is asked a day more on each side, as its days are UTC days.
+    assert requested[0].endswith("&from=2026-11-15&to=2026-11-21")
+
+
+def test_every_country_of_the_calendar_has_a_time_zone():
+    import zoneinfo
+
+    from financetoolkit.economics.helpers import COUNTRY_CODES, COUNTRY_TIME_ZONES
+
+    assert set(COUNTRY_TIME_ZONES) == set(COUNTRY_CODES)
+    for zone in COUNTRY_TIME_ZONES.values():
+        zoneinfo.ZoneInfo(zone)

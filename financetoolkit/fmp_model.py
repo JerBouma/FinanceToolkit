@@ -1101,12 +1101,18 @@ def get_intraday_data(
     return_column: str = "Close",
     sleep_timer: bool = True,
     user_subscription: str = "Free",
+    exchange_timezone: str | None = None,
 ):
     """
     Retrieves intraday stock data for the given ticker from Financial Modeling Prep for a specified period.
     If start and/or end date are not provided, it defaults to 5 days from the current date.
 
     Note that when using a Free API key from FinancialModelingPrep it will be limited to 5 days.
+
+    Financial Modeling Prep times each bar in the local time of its exchange (09:30 for the open in New York, 09:00
+    in Amsterdam). With the exchange's time zone the bars are put on one clock, UTC, so the bars of tickers on
+    different exchanges line up by the moment they traded. Each bar is labelled with the minute it starts, also for
+    hourly bars, which start at 09:30 in New York.
 
     Args:
         ticker (str): The ticker symbol to retrieve data for.
@@ -1124,14 +1130,18 @@ def get_intraday_data(
                 Defaults to True.
         user_subscription (str): The subscription type of the user. Defaults to "Free". Used to determine retry logic
             on rate limits.
+        exchange_timezone (str | None, optional): The IANA time zone of the ticker's exchange, such as
+            "America/New_York", in which the bars are timed. Defaults to None, which leaves the bars in the
+            exchange's local time.
 
     Raises:
         ValueError: If the start date is after the end date or if the interval is invalid.
 
     Returns:
         pd.DataFrame: A pandas DataFrame object containing the intraday stock data for the given ticker.
-                      The index of the DataFrame is the timestamp of the data (as a Period object) and the columns include
-                      OHLC, Volume, Log Return, and Cumulative Return.
+                      The index of the DataFrame is the minute each bar starts (as a Period object), in UTC when
+                      the exchange's time zone is given, and the columns include OHLC, Volume, Log Return, and
+                      Cumulative Return.
                       Returns an empty DataFrame if data retrieval fails or no data is found for the given parameters.
     """
     # Additional data is collected to ensure return calculations are correct
@@ -1200,19 +1210,24 @@ def get_intraday_data(
         )
         return pd.DataFrame()
 
-    if interval in ["1min", "5min", "15min", "30min"]:
-        frequency = "min"
-    elif interval in ["1hour", "4hour"]:
-        frequency = "h"
-    else:
+    if interval not in ["1min", "5min", "15min", "30min", "1hour", "4hour"]:
         raise ValueError(
             f"Interval {interval} is not valid. It should be either 1min, 5min, 15min, 30min, 1hour or 4hour."
         )
 
-    historical_data.index = pd.to_datetime(historical_data.index)
-    historical_data.index = pd.DatetimeIndex(historical_data.index).to_period(
-        freq=frequency
-    )
+    bar_times = pd.DatetimeIndex(pd.to_datetime(historical_data.index))
+
+    if exchange_timezone:
+        # A local time the clock skips or repeats when daylight saving time starts or ends
+        # has no single instant, so such a bar (outside trading hours but for a coin) is left out.
+        bar_times = bar_times.tz_localize(
+            exchange_timezone, ambiguous="NaT", nonexistent="NaT"
+        )
+        historical_data = historical_data[bar_times.notna()]
+        bar_times = bar_times[bar_times.notna()].tz_convert("UTC").tz_localize(None)
+
+    # Each bar at the minute it starts: an hour would move New York's 09:30 bar to 09:00.
+    historical_data.index = bar_times.to_period(freq="min")
 
     historical_data = historical_data.rename(
         columns={

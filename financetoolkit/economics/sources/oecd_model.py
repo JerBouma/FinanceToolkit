@@ -10,7 +10,7 @@ import requests
 
 from financetoolkit.cache import frame_model, policy_model
 from financetoolkit.cache.cache_controller import get_active_cache
-from financetoolkit.utilities.logger_model import get_logger
+from financetoolkit.utilities.logger_model import QUALIFIES_ANSWER, get_logger
 from financetoolkit.utilities.requests_model import get_request
 
 logger = get_logger()
@@ -516,6 +516,7 @@ def collect_oecd_data(
                 "period. The series may not cover these dates, or may have been "
                 "discontinued.",
                 oecd_data_string,
+                extra=QUALIFIES_ANSWER,
             )
             return pd.DataFrame()
 
@@ -528,12 +529,14 @@ def collect_oecd_data(
                 logger.warning(
                     "OECD API rate limit reached (429 Too Many Requests) -- serving the most "
                     "recently cached response for this query instead (opted in via "
-                    "configure_oecd_cache); this may not be the most up-to-date data."
+                    "configure_oecd_cache); this may not be the most up-to-date data.",
+                    extra=QUALIFIES_ANSWER,
                 )
                 return cached_data
             logger.warning(
                 "OECD API rate limit reached (429 Too Many Requests). "
-                "Please wait a moment before retrying."
+                "Please wait a moment before retrying.",
+                extra=QUALIFIES_ANSWER,
             )
             return pd.DataFrame()
 
@@ -545,6 +548,7 @@ def collect_oecd_data(
                 "response for this query instead; this may not be the most up-to-date data.",
                 status_code,
                 oecd_data_string,
+                extra=QUALIFIES_ANSWER,
             )
             return cached_data
 
@@ -562,6 +566,7 @@ def collect_oecd_data(
                 "response for this query instead; this may not be the most up-to-date "
                 "data.",
                 error,
+                extra=QUALIFIES_ANSWER,
             )
             return cached_data
 

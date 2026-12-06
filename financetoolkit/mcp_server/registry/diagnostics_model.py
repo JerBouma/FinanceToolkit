@@ -20,6 +20,17 @@ _CALL_MESSAGES: ContextVar[list[str] | None] = ContextVar(
 _CALL_INPUT_INFO: ContextVar[list[str] | None] = ContextVar(
     "financetoolkit_call_input_info", default=None
 )
+# The messages of the call that qualify an answer by what they are rather than by their words
+# (see qualifies_answer), so an answer with rows says what it leaves out and why.
+_CALL_QUALIFIERS: ContextVar[list[str] | None] = ContextVar(
+    "financetoolkit_call_qualifiers", default=None
+)
+# The notes of the running call made from the state of the Toolkit that answered it (relabelled
+# fiscal years, converted statements, tickers without prices), kept with a cached answer, as a
+# Toolkit that serves it from the cache in another process has none of that state.
+_CALL_STATE_NOTES: ContextVar[list[str] | None] = ContextVar(
+    "financetoolkit_call_state_notes", default=None
+)
 
 # How many distinct reasons, and how many characters of each, a response includes.
 MAXIMUM_REASONS = 3
@@ -65,10 +76,34 @@ class _CallMessageHandler(logging.Handler):
             return
 
         try:
-            messages.append(record.getMessage())
+            message = record.getMessage()
         except Exception:  # noqa: BLE001
             # A message that cannot be formatted is not worth failing a tool call for.
             return
+
+        messages.append(message)
+        qualifiers = _CALL_QUALIFIERS.get()
+        if qualifiers is not None and qualifies_answer(record):
+            qualifiers.append(message)
+
+
+def qualifies_answer(record: logging.LogRecord) -> bool:
+    """
+    Whether a logged message qualifies any answer of the call, also one with rows: an error,
+    as something that was asked for could not be retrieved or calculated (a source that
+    could not be reached, a metric that failed for a ticker), or a warning logged with
+    logger_model.QUALIFIES_ANSWER, such as a cached copy standing in for an unreachable
+    source. Other warnings qualify an answer when their words do (MISSING_DATA_PATTERN).
+
+    Args:
+        record (logging.LogRecord): The logged record.
+
+    Returns:
+        bool: True when the message belongs beside the rows of an answer.
+    """
+    return record.levelno >= logging.ERROR or bool(
+        getattr(record, "qualifies_answer", False)
+    )
 
 
 _HANDLER = _CallMessageHandler(level=logging.INFO)
@@ -118,12 +153,51 @@ def capture_call_messages() -> Generator[list[str]]:
     messages: list[str] = []
     token = _CALL_MESSAGES.set(messages)
     input_token = _CALL_INPUT_INFO.set([])
+    qualifiers_token = _CALL_QUALIFIERS.set([])
+    state_notes_token = _CALL_STATE_NOTES.set([])
 
     try:
         yield messages
     finally:
         _CALL_MESSAGES.reset(token)
         _CALL_INPUT_INFO.reset(input_token)
+        _CALL_QUALIFIERS.reset(qualifiers_token)
+        _CALL_STATE_NOTES.reset(state_notes_token)
+
+
+def current_call_qualifiers() -> list[str] | None:
+    """
+    The messages of the running tool call that qualify its answer (see qualifies_answer),
+    or None outside one. The provider adds those of a cached result to it.
+
+    Returns:
+        list[str] | None: The qualifying messages, which may be extended.
+    """
+    return _CALL_QUALIFIERS.get()
+
+
+def set_call_state_notes(notes: list[str]) -> None:
+    """
+    Sets the notes made from the state of the Toolkit that answered the running tool call,
+    replacing those of an earlier attempt of the same call (asked again without a benchmark).
+
+    Args:
+        notes (list[str]): The notes.
+    """
+    state_notes = _CALL_STATE_NOTES.get()
+    if state_notes is not None:
+        state_notes[:] = notes
+
+
+def call_state_notes() -> list[str]:
+    """
+    The notes made from the state of the Toolkit that answered the running tool call,
+    worked out with the answer or kept with it in the cache.
+
+    Returns:
+        list[str]: The notes, empty outside a call or when there are none.
+    """
+    return list(_CALL_STATE_NOTES.get() or [])
 
 
 def add_call_input_info(lines: list[str]) -> None:
@@ -200,23 +274,35 @@ MISSING_DATA_PATTERN = re.compile(
 EMPTY_ANSWER_PATTERN = re.compile(r"^No bubble episode is found for\b")
 
 
-def missing_data_notes(messages: list[str] | None) -> list[str]:
+def missing_data_notes(
+    messages: list[str] | None, qualifiers: list[str] | None = None
+) -> list[str]:
     """
     The warnings that qualify a result, so a client sees which tickers are missing rather
-    than finding them silently absent, and for which a metric does not apply.
+    than finding them silently absent, and for which a metric does not apply: the messages
+    that qualify an answer by what they are (an error or a flagged warning, see
+    qualifies_answer), such as a source that could not be reached, and the warnings whose
+    words do (MISSING_DATA_PATTERN).
 
     Args:
         messages (list[str] | None): The messages collected during the call.
+        qualifiers (list[str] | None): The messages among them that qualify the answer
+            by what they are. Defaults to None.
 
     Returns:
         list[str]: The first line of each distinct warning, credentials redacted.
     """
     notes: list[str] = []
+    qualifying = set(qualifiers or [])
 
     for message in messages or []:
         first_line = redact(message.strip().splitlines()[0]) if message.strip() else ""
 
-        if MISSING_DATA_PATTERN.search(first_line) and first_line not in notes:
+        if (
+            first_line
+            and (message in qualifying or MISSING_DATA_PATTERN.search(first_line))
+            and first_line not in notes
+        ):
             notes.append(first_line)
 
     return notes

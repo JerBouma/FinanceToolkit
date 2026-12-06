@@ -9,7 +9,7 @@ import pandas as pd
 
 from financetoolkit import helpers
 from financetoolkit.discovery.discovery_model import get_cached_financial_data
-from financetoolkit.economics.helpers import COUNTRY_CODES
+from financetoolkit.economics.helpers import COUNTRY_CODES, COUNTRY_TIME_ZONES
 from financetoolkit.utilities import error_model, validation_model
 from financetoolkit.utilities.logger_model import get_logger
 
@@ -73,6 +73,12 @@ def get_economic_calendar(
     90-day windows. Each window is cached the same way as the discovery calendars, since
     the calendar is updated as releases come in. The filters are applied afterwards.
 
+    The endpoint times the releases in UTC. Each release is dated by the local date and
+    time of its country, in the time zone of its capital (COUNTRY_TIME_ZONES), so Japan's
+    GDP at 8:50 on a Monday in Tokyo is on that Monday rather than on the Sunday of its
+    UTC time; the dates and the range follow that local date. A country without a known
+    time zone keeps the UTC time.
+
     Args:
         api_key (str): the API key from Financial Modeling Prep.
         start_date (str, optional): The start date to filter data with. Defaults to None, which
@@ -92,8 +98,9 @@ def get_economic_calendar(
         user_subscription (str, optional): The user subscription level. Defaults to "Free".
 
     Returns:
-        pd.DataFrame: DataFrame of the economic data releases, indexed by date. Values of
-        releases quoted in percent and the "Change %" column are decimals.
+        pd.DataFrame: DataFrame of the economic data releases, indexed by the local date and
+        time of each release. Values of releases quoted in percent and the "Change %" column
+        are decimals.
     """
     base_url = (
         f"https://financialmodelingprep.com/stable/economic-calendar?apikey={api_key}"
@@ -123,9 +130,18 @@ def get_economic_calendar(
             datetime.strptime(end_date, "%Y-%m-%d")
             - timedelta(days=ECONOMIC_CALENDAR_WINDOW_DAYS - 1)
         ).strftime("%Y-%m-%d")
+        # A day more on each side: the endpoint's range is in UTC days, while a local
+        # date runs up to a day behind (the Americas) or ahead (Asia and the Pacific).
         urls = [
             f"{base_url}&from={window_start}&to={window_end}"
-            for window_start, window_end in _windows(start_date, end_date)
+            for window_start, window_end in _windows(
+                (
+                    datetime.strptime(start_date, "%Y-%m-%d") - timedelta(days=1)
+                ).strftime("%Y-%m-%d"),
+                (datetime.strptime(end_date, "%Y-%m-%d") + timedelta(days=1)).strftime(
+                    "%Y-%m-%d"
+                ),
+            )
         ]
 
     # The first window is asked on its own: when it fails (the source unreachable or the
@@ -152,6 +168,24 @@ def get_economic_calendar(
     economic_calendar = pd.concat(frames, ignore_index=True).drop_duplicates()
 
     country_codes = economic_calendar["country"].fillna("").str.upper()
+
+    # The local date and time of each release, in the time zone of its country.
+    release_times = pd.to_datetime(economic_calendar["date"])
+    local_times = release_times.copy()
+    zones = country_codes.map(COUNTRY_TIME_ZONES)
+    for zone, rows in release_times.groupby(zones):
+        local_times[rows.index] = (
+            rows.dt.tz_localize("UTC").dt.tz_convert(zone).dt.tz_localize(None)
+        )
+    economic_calendar["date"] = local_times
+
+    if start_date is not None and end_date is not None:
+        local_dates = local_times.dt.normalize()
+        economic_calendar = economic_calendar[
+            (local_dates >= pd.Timestamp(start_date))
+            & (local_dates <= pd.Timestamp(end_date))
+        ]
+        country_codes = country_codes[economic_calendar.index]
 
     if requested_countries := helpers.split_values(countries):
         wanted = {country.upper() for country in requested_countries}

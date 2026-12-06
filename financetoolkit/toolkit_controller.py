@@ -3387,6 +3387,12 @@ class Toolkit:
         data: the start date is ignored when the difference between the start and end date is bigger than the maximum
         period.
 
+        The times are in UTC, each bar at the minute it starts, so the bars of tickers on different exchanges line up
+        by the moment they traded: New York's first hourly bar of the day, from 09:30 local time, is at 14:30 (13:30
+        in summer) and Amsterdam's, from 09:00, at 08:00 (07:00 in summer). The start and end date are UTC days as
+        well. A ticker without a bar at a time another ticker has one, outside the trading hours of its exchange,
+        repeats its last close there with a Volume of 0 and no Return (see fill_nan).
+
         The benchmark ticker comes along with the results, SPY (the S&P 500) by default but any ticker can be chosen,
         as models such as CAPM, Alpha and Beta measure a ticker against it.
 
@@ -3426,9 +3432,12 @@ class Toolkit:
                 exist the result is returned in full. Defaults to None, which keeps every column.
 
         Returns:
-            pandas.DataFrame: The intraday data for the specified tickers.
+            pandas.DataFrame: The intraday data for the specified tickers, indexed by the minute each bar starts, in
+            UTC.
 
         Notes:
+            - The time zone of each ticker's exchange comes from Yahoo Finance's description of the listing; a ticker
+              whose exchange time zone is not known keeps the exchange's own time, with a warning.
             - The columns are: Open (the opening price for the period), High (the highest price), Low (the lowest
               price), Close (the closing price), Volume, Return (the return for the period) and Cumulative Return (the
               product of (1 + Return)).

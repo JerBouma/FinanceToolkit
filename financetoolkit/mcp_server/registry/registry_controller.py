@@ -66,8 +66,10 @@ from financetoolkit.mcp_server.registry.diagnostics_model import (
     FMP_KEY_HINT,
     FRED_KEY_HINT,
     call_input_info,
+    call_state_notes,
     capture_call_messages,
     current_call_messages,
+    current_call_qualifiers,
     missing_data_notes,
     summarize_reasons,
 )
@@ -91,6 +93,7 @@ from financetoolkit.mcp_server.registry.formatting_model import (
 )
 from financetoolkit.mcp_server.registry.provider_model import (
     ToolkitProvider,
+    request_notes,
     resolve_benchmark_ticker,
     substitute_benchmark,
 )
@@ -3482,7 +3485,10 @@ class ToolRegistry:
                 for name in ("start_date", "end_date")
                 if kwargs.get(name)
             }
-            quarterly = to_boolean(kwargs.pop("quarterly", False))
+            # Unset unless given, so an indicator with a quarterly of its own (the house
+            # prices) keeps its own default; the modules themselves take false for unset.
+            given_quarterly = kwargs.pop("quarterly", None)
+            quarterly = to_boolean(given_quarterly or False)
             start_date = validate_date(
                 kwargs.pop("start_date", inspector.start_date) or inspector.start_date,
                 default_date=(
@@ -3964,7 +3970,9 @@ class ToolRegistry:
                             "countries": countries,
                             "start_date": start_date,
                             "end_date": end_date,
-                            "quarterly": quarterly,
+                            "quarterly": (
+                                None if given_quarterly in (None, "") else quarterly
+                            ),
                             "portfolio": portfolio_inputs,
                             "point_in_time": point_in_time,
                         }
@@ -3995,6 +4003,8 @@ class ToolRegistry:
                                 **method_kwargs,
                             )
                     input_info = call_input_info()
+                    qualifiers = list(current_call_qualifiers() or [])
+                    state_notes = call_state_notes()
                 # Per-call timing at debug level, so a "tool X is slow" report can be
                 # diagnosed from the logs alone (a first call pays for data collection,
                 # a repeat call should be near-instant off the provider cache).
@@ -4072,20 +4082,18 @@ class ToolRegistry:
                     "toolkit_basket": toolkit_basket,
                     "toolkit_currency": toolkit_currency,
                 }
-                notes: list[str] = []
-                if dispatch_category in ("ticker", "toolkit") and tickers:
-                    notes = provider.get_transformation_notes(
-                        tickers=tickers,
-                        start_date=start_date,
-                        end_date=end_date,
-                        quarterly=quarterly,
-                        benchmark_ticker=benchmark_ticker,
-                        api_key=provider._api_key,
-                        fred_api_key=provider._fred_api_key,
-                        toolkit_risk_free_rate=toolkit_risk_free_rate,
-                        toolkit_basket=toolkit_basket,
-                        toolkit_currency=toolkit_currency,
+                # From the request, and from the Toolkit that answered: worked out by the
+                # provider with the answer, or kept with it in the cache.
+                notes: list[str] = (
+                    list(
+                        dict.fromkeys(
+                            request_notes(tickers, benchmark_ticker, toolkit_currency)
+                            + state_notes
+                        )
                     )
+                    if dispatch_category in ("ticker", "toolkit") and tickers
+                    else []
+                )
                 # The Toolkit of a request is shared by its calls, so its fiscal years can
                 # be relabelled by an earlier call on financial statements; that only
                 # concerns an answer with years or quarters (not daily prices).
@@ -4121,7 +4129,16 @@ class ToolRegistry:
                         + filled_days
                         + [
                             note
-                            for note in missing_data_notes(call_messages)
+                            for note in missing_data_notes(
+                                call_messages,
+                                # An answer without values gives them as its reason.
+                                (
+                                    None
+                                    if isinstance(result, pd.DataFrame | pd.Series)
+                                    and not result.notna().to_numpy().any()
+                                    else qualifiers
+                                ),
+                            )
                             if shown_labels is None
                             or not (unchanged := NO_CHANGE_PATTERN.match(note))
                             or unchanged.group(1) in shown_labels

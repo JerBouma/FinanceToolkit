@@ -19,6 +19,11 @@ CREDENTIAL_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
+# Passed as `extra` with a warning that qualifies whatever answer the call gives, such as a
+# cached copy standing in for a source that could not be reached, so the MCP server names it
+# beside the rows (an error always does; see mcp_server/registry/diagnostics_model.py).
+QUALIFIES_ANSWER = {"qualifies_answer": True}
+
 # Renders the traceback of a record before it is redacted.
 _TRACEBACK_FORMATTER = logging.Formatter()
 

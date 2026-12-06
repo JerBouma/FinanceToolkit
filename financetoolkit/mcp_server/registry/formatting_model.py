@@ -29,6 +29,36 @@ ANSWER_DECIMALS = 4
 ANSWER_SIGNIFICANT_DIGITS = 4
 
 
+def _timestamp_text(timestamp: pd.Timestamp) -> str:
+    """
+    A timestamp as text: the date alone when it is a date (midnight), with the time of day
+    when it has one, such as the time a quote was taken, and with UTC added when it carries
+    a time zone (it is shown on that clock).
+
+    Args:
+        timestamp (pd.Timestamp): The timestamp.
+
+    Returns:
+        str: The date, or the date and time, e.g. "2026-12-04" or "2026-12-04 21:00:01".
+    """
+    zone = ""
+    if timestamp.tzinfo is not None:
+        timestamp = timestamp.tz_convert("UTC").tz_localize(None)
+        zone = " UTC"
+
+    if timestamp == timestamp.normalize():
+        return timestamp.strftime("%Y-%m-%d") + zone
+
+    return (
+        timestamp.strftime(
+            "%Y-%m-%d %H:%M"
+            if timestamp.second == 0 and timestamp.microsecond == 0
+            else "%Y-%m-%d %H:%M:%S"
+        )
+        + zone
+    )
+
+
 def _clean(val: Any) -> int | float | str | bool | None:
     """Convert a single value to a JSON-serializable Python primitive."""
     try:
@@ -39,7 +69,7 @@ def _clean(val: Any) -> int | float | str | bool | None:
     if isinstance(val, pd.Period):
         return str(val)
     if isinstance(val, pd.Timestamp):
-        return val.strftime("%Y-%m-%d")
+        return _timestamp_text(val)
     if isinstance(val, np.integer):
         return int(val)
     if isinstance(val, np.bool_):
@@ -65,7 +95,7 @@ def _clean_key(key: Any) -> str:
     if isinstance(key, pd.Period):
         return str(key)
     if isinstance(key, pd.Timestamp):
-        return key.strftime("%Y-%m-%d")
+        return _timestamp_text(key)
     return str(key)
 
 
@@ -1034,8 +1064,9 @@ MAXIMUM_FILLED_DATES = 5
 def filled_day_notes(result: Any) -> list[str]:
     """
     Names the days a ticker did not trade, such as an exchange holiday, in daily prices that
-    carry its last price over them (fill_nan). Such a day repeats the last close with a
-    Volume of 0 and no Return, which reads as a flat day on a chart.
+    carry its last price over them (fill_nan), or the intraday bars outside its exchange's
+    trading hours. Such a row repeats the last close with a Volume of 0 and no Return, which
+    reads as a flat day on a chart.
 
     Args:
         result (Any): The answer of a tool call, prices with (column, ticker) columns.
@@ -1051,6 +1082,19 @@ def filled_day_notes(result: Any) -> list[str]:
         return []
 
     notes = []
+    # Intraday bars (periods shorter than a day) a ticker misses fall outside the trading
+    # hours of its exchange, as the exchanges of the other tickers trade at other hours.
+    intraday = (
+        isinstance(result.index, pd.PeriodIndex)
+        and len(result.index) > 0
+        and (result.index[0] + 1).start_time - result.index[0].start_time
+        < pd.Timedelta(days=1)
+    )
+    reason = (
+        "outside the trading hours of its exchange"
+        if intraday
+        else "a holiday on its exchange"
+    )
 
     for ticker in result["Close"].columns:
         close = result["Close"][ticker]
@@ -1070,7 +1114,7 @@ def filled_day_notes(result: Any) -> list[str]:
                 else ""
             )
             notes.append(
-                f"{ticker} did not trade on {shown}{more} (a holiday on its exchange, "
+                f"{ticker} did not trade on {shown}{more} ({reason}, "
                 "while another ticker or the benchmark traded): those rows repeat the last "
                 "close with a Volume of 0 and no Return, so they do not count in returns or "
                 "volatility. fill_nan=false leaves them empty."

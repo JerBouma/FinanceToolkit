@@ -1628,8 +1628,9 @@ class RatesEconomics:
         Monthly, the year-over-year inflation rate of get_inflation_rate (national statistical offices, Eurostat for the
         euro area and the BIS) is subtracted from the OECD's monthly long or short-term rate, the monthly average of the
         daily rates, or from the policy rate at the end of the month (see get_central_bank_policy_rate). For the euro
-        area these are the OECD's euro area 10-year yield and 3-month EURIBOR, or the ECB's deposit facility rate, minus
-        euro area inflation (Eurostat's HICP). Yearly, the annual inflation rate of the Global Macro Database (GMDB) is
+        area these are the OECD's euro area 10-year yield and 3-month EURIBOR, or the ECB's policy rate (the main
+        refinancing rate up to 17 September 2024 and the deposit facility rate from 18 September 2024), minus euro area
+        inflation (Eurostat's HICP). Yearly, the annual inflation rate of the Global Macro Database (GMDB) is
         subtracted from its annual long or short-term rate (or the OECD's as the source) or its end-of-year policy rate.
 
         This is the ex post real rate: the nominal rate minus the inflation realised in the same year, not the inflation

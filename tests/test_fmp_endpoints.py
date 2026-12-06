@@ -2599,13 +2599,15 @@ def test_intraday_bars_of_two_exchanges_line_up_by_the_moment_they_traded(
         "AAPL": hourly_bars("2026-12-03", "09:30", 7),
         "ASML.AS": hourly_bars("2026-12-03", "09:00", 9),
     }
-    monkeypatch.setattr(
-        fmp_model,
-        "get_financial_data",
-        lambda url, raw=False, **kwargs: bars[
-            parse_qs(urlsplit(url).query)["symbol"][0]
-        ],
-    )
+    exchanges = {"AAPL": "NASDAQ", "ASML.AS": "AMS"}
+
+    def financial_data(url, raw=False, **kwargs):
+        symbol = parse_qs(urlsplit(url).query)["symbol"][0]
+        if "/stable/quote" in url:
+            return pd.DataFrame([{"symbol": symbol, "exchange": exchanges[symbol]}])
+        return bars[symbol]
+
+    monkeypatch.setattr(fmp_model, "get_financial_data", financial_data)
     monkeypatch.setattr(
         yfinance_model,
         "get_historical_statistics",
@@ -2650,11 +2652,89 @@ def test_intraday_bars_of_an_exchange_of_unknown_time_zone_say_so(
     )
 
     with caplog.at_level("WARNING", logger="financetoolkit"):
-        timezone = historical_model.get_exchange_timezone("NOPE")
+        timezone = historical_model.get_bar_timezone("NOPE", api_key="K")
 
     assert timezone is None
     assert (
         "intraday bars are in the exchange's own time rather than in UTC" in caplog.text
+    )
+
+
+def round_the_clock_bars(days: list[str]) -> list[dict]:
+    """Hourly bars of whole days in New York time, as FinancialModelingPrep times a coin or a
+    currency pair, each closing at 100 plus its hour in New York (109 at 09:00)."""
+    return [
+        {
+            "date": f"{day} {hour:02d}:00:00",
+            "open": 100.0 + hour,
+            "high": 100.0 + hour,
+            "low": 100.0 + hour,
+            "close": 100.0 + hour,
+            "volume": 1000,
+        }
+        for day in days
+        for hour in range(24)
+    ]
+
+
+@pytest.mark.parametrize(
+    ("ticker", "exchange", "yahoo_zone", "day", "expected"),
+    [
+        # FinancialModelingPrep times a coin and a currency pair in New York time, whatever
+        # time zone Yahoo Finance gives them: New York's 09:00 is 14:00 UTC in winter and
+        # 13:00 UTC in summer.
+        ("BTCUSD", "CRYPTO", "UTC", "2026-12-03", "2026-12-03 14:00"),
+        ("BTCUSD", "CRYPTO", "UTC", "2026-07-01", "2026-07-01 13:00"),
+        ("EURUSD", "FOREX", "Europe/London", "2026-12-03", "2026-12-03 14:00"),
+        ("EURUSD", "FOREX", "Europe/London", "2026-07-01", "2026-07-01 13:00"),
+    ],
+)
+def test_intraday_bars_of_a_coin_or_currency_pair_are_in_new_york_time(
+    responses, monkeypatch, ticker, exchange, yahoo_zone, day, expected
+):
+    from financetoolkit import historical_model, yfinance_model
+
+    canned, requested = responses
+    canned["quote"] = [{"symbol": ticker, "exchange": exchange}]
+    previous, following = (
+        (pd.Timestamp(day) + pd.Timedelta(days=offset)).strftime("%Y-%m-%d")
+        for offset in (-1, 1)
+    )
+    canned["historical-chart/1hour"] = round_the_clock_bars([previous, day, following])
+    monkeypatch.setattr(
+        yfinance_model,
+        "get_historical_statistics",
+        lambda ticker: pd.Series({"Exchange Timezone Name": yahoo_zone}),
+    )
+
+    timezone = historical_model.get_bar_timezone(ticker, api_key="K")
+    intraday = fmp_model.get_intraday_data(
+        ticker, api_key="K", start=day, end=day, exchange_timezone=timezone
+    )
+
+    assert timezone == "America/New_York"
+    assert intraday.loc[expected, "Close"] == pytest.approx(109.0)
+    # The UTC day is asked a day wider on each side, as it starts on the evening before in
+    # New York, and holds its 24 bars from midnight UTC.
+    assert f"from={previous}&to={following}&" in requested[-1]
+    assert len(intraday) == 24
+    assert str(intraday.index[0]) == f"{day} 00:00"
+    assert str(intraday.index[-1]) == f"{day} 23:00"
+
+
+def test_intraday_bars_of_a_listing_are_in_its_exchange_time(responses, monkeypatch):
+    from financetoolkit import historical_model, yfinance_model
+
+    canned, _ = responses
+    canned["quote"] = [{"symbol": "ASML.AS", "exchange": "AMS"}]
+    monkeypatch.setattr(
+        yfinance_model,
+        "get_historical_statistics",
+        lambda ticker: pd.Series({"Exchange Timezone Name": "Europe/Amsterdam"}),
+    )
+
+    assert (
+        historical_model.get_bar_timezone("ASML.AS", api_key="K") == "Europe/Amsterdam"
     )
 
 

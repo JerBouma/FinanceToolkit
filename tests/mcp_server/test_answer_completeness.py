@@ -359,3 +359,113 @@ def test_a_filled_row_names_why_the_ticker_did_not_trade(index, reason):
 
     assert len(notes) == 1
     assert notes[0].startswith(f"AAPL did not trade on {index[1]} ({reason}, ")
+
+
+def fmp_hourly_bars(first: str, hours: int, days: list[str]) -> list[dict]:
+    """Hourly bars as FinancialModelingPrep times them, each closing at 100 plus its hour."""
+    return [
+        {
+            "date": (
+                pd.Timestamp(f"{day} {first}") + pd.Timedelta(hours=hour)
+            ).strftime("%Y-%m-%d %H:%M:%S"),
+            "open": 100.0 + hour,
+            "high": 100.0 + hour,
+            "low": 100.0 + hour,
+            "close": 100.0 + hour,
+            "volume": 1000,
+        }
+        for day in days
+        for hour in range(hours)
+    ]
+
+
+def test_a_row_off_the_bar_grid_of_a_ticker_is_not_called_outside_its_hours(
+    monkeypatch,
+):
+    from urllib.parse import parse_qs, urlsplit
+
+    from financetoolkit import historical_model
+
+    days = ["2026-12-02", "2026-12-03", "2026-12-04"]
+    # New York's hourly bars start at 09:30 local time, Amsterdam's at 09:00, and a coin's
+    # around the clock at the full hour in New York time.
+    listings = {
+        "AAPL": ("NASDAQ", "America/New_York", fmp_hourly_bars("09:30", 7, days)),
+        "ASML.AS": ("AMS", "Europe/Amsterdam", fmp_hourly_bars("09:00", 9, days)),
+        "BTCUSD": ("CRYPTO", "UTC", fmp_hourly_bars("00:00", 24, days)),
+    }
+
+    def financial_data(url, raw=False, **kwargs):
+        symbol = parse_qs(urlsplit(url).query)["symbol"][0]
+        if "/stable/quote" in url:
+            return pd.DataFrame([{"symbol": symbol, "exchange": listings[symbol][0]}])
+        return listings[symbol][2]
+
+    monkeypatch.setattr(fmp_model, "get_financial_data", financial_data)
+    monkeypatch.setattr(
+        yfinance_model,
+        "get_historical_statistics",
+        lambda ticker: pd.Series({"Exchange Timezone Name": listings[ticker][1]}),
+    )
+
+    prices, _ = historical_model.get_historical_data(
+        tickers=list(listings),
+        api_key="K",
+        start="2026-12-03",
+        end="2026-12-03",
+        interval="1hour",
+        return_column="Close",
+    )
+    notes = formatting_model.filled_day_notes(prices)
+
+    # The coin trades all day: its rows at 30 minutes past the hour, where AAPL has bars,
+    # are a matter of its grid, never of trading hours. The same goes for ASML at 14:30
+    # and 15:30, within its trading hours, and AAPL at the full hours of the afternoon.
+    assert notes == [
+        f"{ticker} has no bar starting at {count} of the times in this table, as its bars "
+        f"start at {start} past the hour and those of another ticker or the benchmark at "
+        "other minutes: those rows repeat the last close with a Volume of 0 and no Return, "
+        "so they do not count in returns or volatility. fill_nan=false leaves them empty."
+        for ticker, count, start in [
+            ("AAPL", 6, ":30"),
+            ("ASML.AS", 2, ":00"),
+            ("BTCUSD", 7, ":00"),
+        ]
+    ]
+    assert not any("did not trade" in note for note in notes)
+    # The coin's 09:00 New York bar is at 14:00 UTC.
+    assert prices.loc["2026-12-03 14:00", ("Close", "BTCUSD")] == pytest.approx(109.0)
+
+
+def test_a_row_on_the_bar_grid_of_a_ticker_is_outside_its_hours():
+    # Hourly bars at the full hour with a gap between 12:00 and 16:00: the rows in between
+    # are on the ticker's own grid, so it did not trade then.
+    index = pd.period_range("2026-12-03 10:00", periods=8, freq="h").asfreq(
+        "min", how="start"
+    )
+    prices = pd.concat(
+        {
+            "Close": pd.DataFrame(
+                {
+                    "A": [1.0, 1.1, 1.2, 1.2, 1.2, 1.2, 1.3, 1.4],
+                    "B": [2.0, 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.7],
+                }
+            ),
+            "Volume": pd.DataFrame({"A": [10, 10, 10, 0, 0, 0, 10, 10], "B": [10] * 8}),
+            "Return": pd.DataFrame(
+                {
+                    "A": [None, 0.1, 0.09, None, None, None, 0.08, 0.07],
+                    "B": [None] + [0.05] * 7,
+                }
+            ),
+        },
+        axis=1,
+    ).set_axis(index)
+
+    notes = formatting_model.filled_day_notes(prices)
+
+    assert len(notes) == 1
+    assert notes[0].startswith(
+        "A did not trade on 2026-12-03 13:00, 2026-12-03 14:00, 2026-12-03 15:00 "
+        "(outside the trading hours of its exchange, "
+    )

@@ -1109,10 +1109,11 @@ def get_intraday_data(
 
     Note that when using a Free API key from FinancialModelingPrep it will be limited to 5 days.
 
-    Financial Modeling Prep times each bar in the local time of its exchange (09:30 for the open in New York, 09:00
-    in Amsterdam). With the exchange's time zone the bars are put on one clock, UTC, so the bars of tickers on
-    different exchanges line up by the moment they traded. Each bar is labelled with the minute it starts, also for
-    hourly bars, which start at 09:30 in New York.
+    Financial Modeling Prep times each bar of a listing in the local time of its exchange (09:30 for the open in New
+    York, 09:00 in Amsterdam), and the bars of an instrument without an exchange session, such as a cryptocurrency,
+    a currency pair or a commodity, in New York time. With that time zone the bars are put on one clock, UTC, so the
+    bars of different tickers line up by the moment they traded, and the start and end date are UTC days. Each bar is
+    labelled with the minute it starts, also for hourly bars, which start at 09:30 in New York.
 
     Args:
         ticker (str): The ticker symbol to retrieve data for.
@@ -1130,8 +1131,8 @@ def get_intraday_data(
                 Defaults to True.
         user_subscription (str): The subscription type of the user. Defaults to "Free". Used to determine retry logic
             on rate limits.
-        exchange_timezone (str | None, optional): The IANA time zone of the ticker's exchange, such as
-            "America/New_York", in which the bars are timed. Defaults to None, which leaves the bars in the
+        exchange_timezone (str | None, optional): The IANA time zone the bars are timed in, such as
+            "America/New_York" (see historical_model.get_bar_timezone). Defaults to None, which leaves the bars in the
             exchange's local time.
 
     Raises:
@@ -1168,8 +1169,9 @@ def get_intraday_data(
 
     historical_data_url = (
         f"https://financialmodelingprep.com/stable/historical-chart/{interval}"
-        f"?symbol={FUTURES_SYMBOLS.get(ticker.upper(), ticker)}&from={start_date_string}"
-        f"&to={end_date_string}&apikey={api_key}"
+        f"?symbol={FUTURES_SYMBOLS.get(ticker.upper(), ticker)}"
+        f"&from={(start_date_value - timedelta(days=1)).strftime('%Y-%m-%d')}"
+        f"&to={(end_date_value + timedelta(days=1)).strftime('%Y-%m-%d')}&apikey={api_key}"
     )
 
     try:
@@ -1193,23 +1195,6 @@ def get_intraday_data(
 
     historical_data = historical_data.sort_index()
 
-    # Compared on the calendar day of each bar: the bars are timestamps such as
-    # "2024-01-02 09:30:00", which a slice up to the date "2024-01-02" leaves out, so the
-    # bars of the end date would not count and a window of a single day would be empty.
-    bar_dates = pd.to_datetime(historical_data.index).normalize()
-
-    if (
-        not historical_data.empty
-        and not (
-            (bar_dates >= pd.Timestamp(start_date_string))
-            & (bar_dates <= pd.Timestamp(end_date_string))
-        ).any()
-    ):
-        logger.warning(
-            "The given start and end date result in no data found for %s", ticker
-        )
-        return pd.DataFrame()
-
     if interval not in ["1min", "5min", "15min", "30min", "1hour", "4hour"]:
         raise ValueError(
             f"Interval {interval} is not valid. It should be either 1min, 5min, 15min, 30min, 1hour or 4hour."
@@ -1225,6 +1210,23 @@ def get_intraday_data(
         )
         historical_data = historical_data[bar_times.notna()]
         bar_times = bar_times[bar_times.notna()].tz_convert("UTC").tz_localize(None)
+
+    # The days are asked a day wider on each side, as a UTC day starts and ends on another
+    # day in the exchange's own time, and the bars are kept on the calendar day of their UTC
+    # time: a slice up to the date "2024-01-02" would leave out the bars of that day itself.
+    in_range = (bar_times.normalize() >= pd.Timestamp(start_date_string)) & (
+        bar_times.normalize() <= pd.Timestamp(end_date_string)
+    )
+
+    if not in_range.any():
+        if not historical_data.empty:
+            logger.warning(
+                "The given start and end date result in no data found for %s", ticker
+            )
+        return pd.DataFrame()
+
+    historical_data = historical_data[in_range]
+    bar_times = bar_times[in_range]
 
     # Each bar at the minute it starts: an hour would move New York's 09:30 bar to 09:00.
     historical_data.index = bar_times.to_period(freq="min")

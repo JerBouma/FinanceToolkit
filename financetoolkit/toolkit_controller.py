@@ -3389,9 +3389,12 @@ class Toolkit:
 
         The times are in UTC, each bar at the minute it starts, so the bars of tickers on different exchanges line up
         by the moment they traded: New York's first hourly bar of the day, from 09:30 local time, is at 14:30 (13:30
-        in summer) and Amsterdam's, from 09:00, at 08:00 (07:00 in summer). The start and end date are UTC days as
-        well. A ticker without a bar at a time another ticker has one, outside the trading hours of its exchange,
-        repeats its last close there with a Volume of 0 and no Return (see fill_nan).
+        in summer) and Amsterdam's, from 09:00, at 08:00 (07:00 in summer). A cryptocurrency, currency pair or
+        commodity trades around the clock, with hourly bars from the full hour. The start and end date are UTC days as
+        well. A ticker without a bar at a time another ticker has one, as it is outside the trading hours of its
+        exchange or its bars start at other minutes (New York's hourly bars at 30 minutes past the hour, those of
+        Amsterdam or a cryptocurrency at the full hour), repeats its last close there with a Volume of 0 and no
+        Return (see fill_nan).
 
         The benchmark ticker comes along with the results, SPY (the S&P 500) by default but any ticker can be chosen,
         as models such as CAPM, Alpha and Beta measure a ticker against it.

@@ -36,6 +36,11 @@ INTERVAL_STR = {
     "1d": "D",
 }
 
+# The exchanges FinancialModelingPrep quotes instruments without an exchange session on,
+# whose intraday bars it times in its own clock, New York time, rather than an exchange's.
+SESSIONLESS_EXCHANGES = {"CRYPTO", "FOREX", "COMMODITY"}
+FINANCIAL_MODELING_PREP_TIMEZONE = "America/New_York"
+
 # Minimum fraction of the requested span a response must itself span to be treated as "available" rather than a truncated data-plan limitation -- see _covers_requested_range's own docstring.  # noqa: E501
 MIN_COVERAGE_RATIO = 0.5
 # Requested spans shorter than this are never flagged as truncated -- too short to tell a genuine short window apart from a truncated one.  # noqa: E501
@@ -484,7 +489,11 @@ def get_historical_data(
                     return_column=return_column,
                     sleep_timer=sleep_timer,
                     user_subscription=user_subscription,
-                    exchange_timezone=get_exchange_timezone(ticker),
+                    exchange_timezone=get_bar_timezone(
+                        ticker=ticker,
+                        api_key=api_key,
+                        user_subscription=user_subscription,
+                    ),
                 )
 
                 if not historical_data.empty:
@@ -855,21 +864,41 @@ def get_historical_data(
     return pd.DataFrame(), no_data
 
 
-def get_exchange_timezone(ticker: str) -> str | None:
+def get_bar_timezone(
+    ticker: str, api_key: str, user_subscription: str = "Free"
+) -> str | None:
     """
-    The time zone of the exchange a ticker is listed on, such as "America/New_York", in
-    which FinancialModelingPrep times its intraday bars. It is the exchange's time zone as
-    Yahoo Finance describes the listing (cached per ticker, as it rarely changes); it is a
-    detail of the bars rather than data of the answer, so Yahoo Finance is not named as a
-    source of it.
+    The time zone FinancialModelingPrep times the intraday bars of a ticker in. A listing
+    on an exchange is timed in the time zone of its exchange, such as "Europe/Amsterdam"
+    for ASML.AS, as Yahoo Finance describes the listing (cached per ticker, as it rarely
+    changes; a detail of the bars rather than data of the answer, so Yahoo Finance is not
+    named as a source of it). An instrument without an exchange session, which
+    FinancialModelingPrep quotes on its CRYPTO, FOREX or COMMODITY exchange, is timed in
+    FinancialModelingPrep's own clock, New York time, whatever time zone another source
+    gives it (Yahoo Finance gives BTC-USD UTC and EURUSD=X London time).
 
     Args:
         ticker (str): The ticker.
+        api_key (str): The FinancialModelingPrep API key.
+        user_subscription (str): The FinancialModelingPrep subscription. Defaults to "Free".
 
     Returns:
         str | None: The IANA time zone, or None when it is not known, with a warning that
         the ticker's bars stay in the exchange's own time.
     """
+    quote, _ = fmp_model.get_quote(
+        tickers=ticker, api_key=api_key, user_subscription=user_subscription
+    )
+
+    exchange = (
+        quote.loc["Exchange"].iloc[0]
+        if not quote.empty and "Exchange" in quote.index
+        else None
+    )
+
+    if isinstance(exchange, str) and exchange.upper() in SESSIONLESS_EXCHANGES:
+        return FINANCIAL_MODELING_PREP_TIMEZONE
+
     with without_sources():
         statistics = yfinance_model.get_historical_statistics(ticker)
 

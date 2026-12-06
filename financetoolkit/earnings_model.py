@@ -10,6 +10,7 @@ def get_earnings_surprise(
     benchmark_prices: pd.Series | None = None,
     window: int = 1,
     sue_window: int = 8,
+    close_prices: pd.Series | None = None,
 ) -> pd.DataFrame:
     """
     Calculate the surprise of each earnings announcement of one company and the share price
@@ -39,6 +40,11 @@ def get_earnings_surprise(
             reaction covers. Defaults to 1.
         sue_window (int, optional): The number of earlier announcements whose EPS surprises
             scale the SUE. Defaults to 8 (two years of quarterly reports).
+        close_prices (pd.Series | None, optional): The company's daily close as traded (not
+            adjusted for later dividends), in the currency and unit of the EPS, which the
+            Analyst Optimism and Forecast Error divide by. An adjusted close falls with every
+            later dividend, so it would make both grow with the end date of the prices.
+            Defaults to None, which takes prices.
 
     Returns:
         pd.DataFrame: Per reported announcement the EPS, Estimated EPS, EPS Surprise, Revenue,
@@ -98,7 +104,12 @@ def get_earnings_surprise(
     # analysts' optimism and its size their accuracy, comparable across share prices.
     known_price = (day_zero >= 1) & (day_zero - 1 < len(dates))
     price_before = np.full(len(reported), np.nan)
-    price_before[known_price] = values[day_zero[known_price] - 1]
+    closes = (
+        values
+        if close_prices is None
+        else close_prices.reindex(prices.index).to_numpy(dtype=float)
+    )
+    price_before[known_price] = closes[day_zero[known_price] - 1]
     price_before[price_before <= 0] = np.nan
     result["Analyst Optimism"] = -eps_difference.to_numpy() / price_before
     result["Forecast Error"] = np.abs(eps_difference.to_numpy()) / price_before

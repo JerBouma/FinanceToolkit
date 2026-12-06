@@ -2072,6 +2072,37 @@ def test_toolkit_currency_converts_the_statements_to_it(monkeypatch):
     assert converted["2021"].tolist() == pytest.approx([8.0, 12.0])
 
 
+def test_toolkit_currency_leaves_a_currency_pair_as_it_is_quoted(monkeypatch, caplog):
+    # A currency pair has no profile, so its currency would be read from the symbol (USD).
+    toolkit, _ = _currency_toolkit(
+        monkeypatch,
+        "EUR",
+        {"US": "USD"},
+        prices={"US": 100.0, "EURUSD": 1.25},
+    )
+
+    assert toolkit._get_price_currencies(["US", "EURUSD"]) == {"US": "USD"}
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        converted = toolkit.get_historical_data(rounding=None)
+
+    # The pair keeps its rate in dollars instead of 1.0 euro on every day.
+    assert converted[("Close", "EURUSD")].eq(1.25).all()
+    assert converted[("Close", "US")].iloc[-1] == pytest.approx(80.0)
+    assert "EURUSD" not in caplog.text
+
+    quote = pd.DataFrame(
+        {
+            "US": {"Price": 100.0, "Currency": "USD"},
+            "EURUSD": {"Price": 1.25, "Currency": "USD"},
+        }
+    )
+    converted_quote = toolkit._convert_at_latest_rate(quote, ["Price"])
+
+    assert converted_quote.loc["Price"].tolist() == pytest.approx([80.0, 1.25])
+    assert converted_quote.loc["Currency"].tolist() == ["EUR", "USD"]
+
+
 def test_toolkit_currency_converts_quotes_and_estimates_at_the_rate_of_the_end_date(
     monkeypatch,
 ):

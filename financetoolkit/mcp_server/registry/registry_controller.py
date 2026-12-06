@@ -169,9 +169,14 @@ _PARAM_DESCRIPTIONS: dict[str, str] = {
         "theirs and its ratios are calculated on those sums (per-share figures stay empty)."
     ),
     "point_in_time": (
-        "true for the US series of FRED as first published, indexed by the day each was "
-        "published (no later revisions), with start_date and end_date applied to that day; "
-        "indicators from other sources are left out."
+        "true for the data as it was public on each day, for a backtest or an answer as known "
+        "on a past end_date. Financial statements, and every ratio and model calculated from "
+        "them, hold only the periods filed by end_date, and daily ratios apply a period from "
+        "its filing day (FinancialModelingPrep filing dates: tickers without them are left "
+        "out); analyst estimates only count for an end_date within the last week; the US "
+        "series of FRED come as first published, indexed by the day each was published (no "
+        "later revisions), with start_date and end_date applied to that day, and indicators "
+        "from other sources are left out."
     ),
     "growth": "Return period-over-period growth rates instead of absolute values.",
     "lag": "Number of periods to lag when computing growth rates.",
@@ -409,9 +414,7 @@ _PARAM_DESCRIPTIONS: dict[str, str] = {
 # rank, rebase_to, sample, show_columns) and search_metrics with an indicator's name gives
 # the full description of each parameter it takes.
 _SCHEMA_PARAM_DESCRIPTIONS: dict[str, str] = {
-    "indicator": (
-        "The indicator, or a list of up to five; search_metrics with its name gives its parameters."
-    ),
+    "indicator": "The indicator or a list of up to five; search_metrics names its parameters.",
     "tickers": "Tickers or ISINs, e.g. 'AAPL,MSFT'.",
     "start_date": "YYYY-MM-DD; empty for the default range (often five years).",
     "end_date": "YYYY-MM-DD; empty for today.",
@@ -419,7 +422,7 @@ _SCHEMA_PARAM_DESCRIPTIONS: dict[str, str] = {
     "benchmark_ticker": "SPY by default; 'None' for no benchmark.",
     "risk_free_rate": "The Treasury yield used as the risk-free rate.",
     "basket": "true adds the tickers together as one company, 'Total'.",
-    "point_in_time": "true for the US FRED series as first published, by publication day.",
+    "point_in_time": "true for what was public on each day.",
     "compound": "With growth=true, the compound annual growth rate over lag periods.",
     "standardize": "Return Z-scores of the values (of the growth with growth=true).",
     "cumulative": "Compound the values over time, starting at 1.",
@@ -508,8 +511,8 @@ UNIVERSAL_PARAMETERS = (
 # and so has the Portfolio below. It repeats in every ticker tool, so it stays short: how
 # prices and statements are converted, and what is not, is in the notes of each answer.
 _TOOLKIT_CURRENCY_DESCRIPTION = (
-    "The investor's currency, e.g. 'EUR', that amounts of money are converted to; empty keeps each "
-    "ticker's own."
+    "The investor's currency (e.g. 'EUR') amounts are converted to; empty keeps each "
+    "ticker's."
 )
 
 # The indicators of the tools with a currency whose amounts stay as they are published: the
@@ -2140,8 +2143,10 @@ class RouterGroupSpec(NamedTuple):
         currency (bool): Whether the tool takes the Toolkit's currency, for the tools on
             tickers whose amounts of money it converts (all but options, and econometrics,
             whose tool would otherwise outgrow MAXIMUM_TOOL_CHARACTERS).
-        point_in_time (bool): Whether the tool takes Economics' point_in_time, for the tools
-            with US series from FRED, which then come as first published.
+        point_in_time (bool): Whether the tool takes point_in_time, for the tools whose answers
+            it changes: those reading the Toolkit's financial statements, filing days or
+            analyst estimates (Toolkit(point_in_time=True)), the econometrics tools whose series
+            can name them, and those with US series from FRED (Economics(point_in_time=True)).
     """
 
     tool_name: str
@@ -2538,6 +2543,8 @@ class ToolRegistry:
         # The module and category of every indicator per tool, for the indicators an
         # econometrics call names as its series.
         self._routes: dict[str, dict[str, tuple[str, str]]] = {}
+        # The tools that take point_in_time, which a series of their indicators is asked with.
+        self._point_in_time_tools: set[str] = set()
         self._module_class_map: dict[str, type] = self._resolve_class_map(
             module_class_map
         )
@@ -2783,6 +2790,7 @@ class ToolRegistry:
         period: str | None = None,
         basket: bool = False,
         deflate_with: str | None = None,
+        point_in_time: bool = False,
     ) -> pd.DataFrame:
         """
         Retrieves the indicators an econometrics call names as its series, each through
@@ -2805,6 +2813,9 @@ class ToolRegistry:
             deflate_with (str | None, optional): The country whose consumer price index is
                 passed on to every indicator that takes deflate_with, for its values in
                 real terms. Defaults to None, nominal values.
+            point_in_time (bool, optional): Whether the indicators of the tools that take
+                point_in_time are asked for the data as it was public on each day. Defaults
+                to False.
 
         Returns:
             pd.DataFrame: The series, a column each, by date.
@@ -2906,6 +2917,8 @@ class ToolRegistry:
                 "quarterly": quarterly,
                 "benchmark_ticker": benchmark_ticker,
                 "toolkit_basket": basket and by_ticker,
+                "point_in_time": point_in_time
+                and tools[0] in self._point_in_time_tools,
             }
             parameters = self._inspector.get_method_param_names(
                 self._module_class_map.get(module), reference.indicator
@@ -3568,7 +3581,7 @@ class ToolRegistry:
             toolkit_basket = bool(
                 spec.basket and to_boolean(kwargs.pop("basket", False))
             )
-            # Economics' own setting: its FRED series as first published.
+            # The Toolkit's and Economics' own setting: the data as it was public on each day.
             point_in_time = bool(
                 spec.point_in_time and to_boolean(kwargs.pop("point_in_time", False))
             )
@@ -3956,6 +3969,7 @@ class ToolRegistry:
                                 ),
                                 basket=toolkit_basket,
                                 deflate_with=deflate_with,
+                                point_in_time=point_in_time,
                             ),
                             changes=changes,
                             **method_kwargs,
@@ -4095,6 +4109,7 @@ class ToolRegistry:
                     "toolkit_risk_free_rate": toolkit_risk_free_rate,
                     "toolkit_basket": toolkit_basket,
                     "toolkit_currency": toolkit_currency,
+                    "point_in_time": point_in_time,
                 }
                 notes: list[str] = []
                 if dispatch_category in ("ticker", "toolkit") and tickers:
@@ -4109,6 +4124,7 @@ class ToolRegistry:
                         toolkit_risk_free_rate=toolkit_risk_free_rate,
                         toolkit_basket=toolkit_basket,
                         toolkit_currency=toolkit_currency,
+                        point_in_time=point_in_time,
                     )
                 # The Toolkit of a request is shared by its calls, so its fiscal years can
                 # be relabelled by an earlier call on financial statements; that only
@@ -4638,6 +4654,7 @@ class ToolRegistry:
                                     toolkit_risk_free_rate=toolkit_risk_free_rate,
                                     toolkit_basket=toolkit_basket,
                                     toolkit_currency=toolkit_currency,
+                                    point_in_time=point_in_time,
                                 ).items()
                                 if ticker in ranked_tickers
                             }
@@ -5128,6 +5145,8 @@ class ToolRegistry:
             )
             for method_name in group_methods
         }
+        if spec.point_in_time:
+            self._point_in_time_tools.add(spec.tool_name)
 
         # Each indicator by name, the first sentence of its docstring and its aliases, so
         # search_metrics can point at the indicator itself rather than only its tool, its

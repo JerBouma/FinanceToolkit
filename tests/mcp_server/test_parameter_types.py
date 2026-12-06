@@ -462,7 +462,7 @@ def test_the_tools_with_fred_series_take_point_in_time(schemas):
         assert schemas[tool]["point_in_time"]["default"] is False
         assert types_of(schemas[tool]["point_in_time"]) == {"boolean"}
     assert "point_in_time" not in schemas["government"]
-    assert "point_in_time" not in schemas["valuation"]
+    assert "point_in_time" not in schemas["momentum"]
 
 
 @pytest.mark.parametrize(("given", "expected"), [(None, False), ("true", True)])

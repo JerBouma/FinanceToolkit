@@ -69,13 +69,45 @@ class GovernmentEconomics:
         Get the government debt of a variety of countries from the Global Macro Database (GMDB): the total amount a
         government owes to its creditors.
 
-        Government debt is the total amount a government owes to its creditors, the stock of its past borrowing. The
-        Global Macro Database (GMDB) publishes it yearly for the consolidated, the general and the central government, in
-        millions of national currency. Levels are therefore not comparable across countries with different currencies,
-        but growth rates are.
+        Government debt is the total amount a government owes to its creditors, the stock of its past borrowing. It
+        answers how much the government has borrowed over time, which it has to service with interest and roll over as it
+        matures.
 
-        Further information about the Global Macro Database variable can be found within
-        https://www.globalmacrodata.com/documentation.html
+        The IMF's Government Finance Statistics Manual 2014 defines gross debt as all liabilities that require payments of
+        interest or principal in the future: debt securities such as government bonds and bills, loans, currency and
+        deposits, special drawing rights, insurance, pension and standardised guarantee schemes and other accounts
+        payable. The European Union's Maastricht definition, which its fiscal rules use, counts fewer instruments, values
+        them at face value and consolidates the debt held between government units. The series comes for three levels of
+        government: the central government; the general government, which adds state and local governments and social
+        security funds; and the consolidated series, the GMDB's combined series with the widest coverage. The Global Macro
+        Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed historical series
+        and international compilations into one yearly panel per country, preferring modern official sources, and splices
+        the sources by matching their growth rates rather than pasting their levels. It publishes the debt yearly and
+        nominal, in millions of national currency, so levels are not comparable across countries with different
+        currencies, but growth rates are.
+
+        The debt grows with every deficit and shrinks with surpluses, and also moves with the revaluation of debt in
+        foreign currency and with operations such as bank rescues that add debt without passing through the deficit.
+        Whether a level of debt is a concern depends on the size of the economy that services it (the government debt to
+        GDP ratio), on the interest rate it pays, on its maturity and currency, and on who holds it: debt held by domestic
+        savers in the country's own currency is a different risk than short-term debt in a foreign currency.
+
+        Gross debt leaves out the financial assets the government holds, such as deposits, loans to others and shares in
+        companies, so net debt can be far lower for countries with sovereign wealth funds or large reserves. The level of
+        government matters, as does whether debt held by the central bank or by public pension funds is counted. Different
+        instrument coverage and valuation, face value or market value, give different totals for the same country, and
+        liabilities such as future pension promises and guarantees are not in the debt at all.
+
+        Close relatives are the government debt to GDP ratio, the government deficit, the government interest expenditure,
+        the government debt dynamics and the sovereign debt crisis indicator.
+
+        For more information, see the following sources:
+
+        - International Monetary Fund (2014). Government Finance Statistics Manual 2014:
+          https://www.imf.org/external/Pubs/FT/GFS/Manual/2014/gfsfinal.pdf
+        - Müller, K., Xu, C., Lehbib, M. and Chen, Z. (2025). "The Global Macro Database: A New International
+          Macroeconomic Dataset." NBER Working Paper 33714.
+        - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
         Also known as: national debt, sovereign debt.
 
@@ -187,25 +219,54 @@ class GovernmentEconomics:
         government owes against the size of its economy.
 
         The government debt to GDP ratio sets what a government owes against the size of its economy, its nominal Gross
-        Domestic Product. The fiscal rules of the European Union set a reference value of 60% of GDP for it. The Global
-        Macro Database (GMDB) publishes it yearly for the consolidated, the general and the central government.
+        Domestic Product. It answers how heavy the public debt is relative to the income base that services it, and it is
+        the anchor of most fiscal rules. The fiscal rules of the European Union set a reference value of 60% of GDP for
+        it.
 
-        For more information, see the following source:
-
-        - European Union, Protocol (No 12) on the excessive deficit procedure:
-          https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:12008M/PRO/12
-
-        The formula is as follows:
+        The formula for the government debt to GDP ratio is as follows:
 
         - Government Debt to GDP Ratio = Gross Government Debt / Nominal GDP
 
-        The ratio is a decimal fraction (1.3173 for 131.73% of GDP). How the ratio moves depends on the gap between the
-        interest rate on the debt and the growth rate of nominal GDP, and on the primary balance (see
-        get_government_debt_dynamics). Compare countries on the same level of government, since central government debt
-        can differ substantially from general government debt.
+        Where gross government debt is the stock of debt securities, loans and other debt liabilities of the government,
+        as the IMF's Government Finance Statistics Manual 2014 defines it, and nominal GDP the value of the economy's
+        output at current prices. The series comes for three levels of government: the central government; the general
+        government, which adds state and local governments and social security funds; and the consolidated series, the
+        GMDB's combined series with the widest coverage. The Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen
+        (2025) joins national statistics, reconstructed historical series and international compilations into one yearly
+        panel per country, preferring modern official sources, and splices the sources by matching their growth rates
+        rather than pasting their levels. The GMDB publishes the ratio yearly in percent; it is returned as a decimal
+        fraction (1.3173 for 131.73% of GDP).
 
-        Further information about the Global Macro Database variable can be found within
-        https://www.globalmacrodata.com/documentation.html
+        How the ratio moves depends on the gap between the interest rate on the debt and the growth rate of nominal GDP,
+        and on the primary balance, the budget balance before interest; the government debt dynamics break a change in the
+        ratio into these parts. When the interest rate stays below the growth rate, the ratio can fall even with small
+        primary deficits, the case Blanchard (2019) examines; when it rises above, primary surpluses are needed to hold
+        the ratio. Bohn (1998) argues that a debt is sustainable when the primary surplus responds to a higher debt ratio
+        by rising, which he finds for the United States. Compare the ratio with the country's own history and with
+        countries whose debt has a similar currency, maturity and holder base.
+
+        Compare countries on the same level of government, since central government debt can differ substantially from
+        general government debt. Gross debt leaves out government assets, so countries with large financial assets carry
+        less net debt than the ratio suggests. The ratio compares a stock with a yearly flow, so a recession that lowers
+        GDP raises the ratio without new borrowing, and inflation lowers it by raising nominal GDP. There is no level at
+        which debt becomes unsustainable for every country: the same ratio can be safe for a country borrowing in its own
+        currency from domestic savers and risky for one that borrows short-term in a foreign currency.
+
+        Close relatives are the government debt, the government debt dynamics, the government deficit to GDP ratio, the
+        government interest expenditure to revenue ratio and the sovereign debt crisis indicator.
+
+        For more information, see the following sources:
+
+        - European Union, Protocol (No 12) on the excessive deficit procedure:
+          https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:12008M/PRO/12
+        - International Monetary Fund (2014). Government Finance Statistics Manual 2014:
+          https://www.imf.org/external/Pubs/FT/GFS/Manual/2014/gfsfinal.pdf
+        - Bohn, H. (1998). "The Behavior of U.S. Public Debt and Deficits." The Quarterly Journal of Economics, 113(3),
+          949-963.
+        - Blanchard, O. (2019). "Public Debt and Low Interest Rates." American Economic Review, 109(4), 1197-1229.
+        - Müller, K., Xu, C., Lehbib, M. and Chen, Z. (2025). "The Global Macro Database: A New International
+          Macroeconomic Dataset." NBER Working Paper 33714.
+        - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
         Also known as: debt-to-GDP ratio, fiscal sustainability.
 
@@ -322,13 +383,46 @@ class GovernmentEconomics:
         Get the government revenue of a variety of countries from the Global Macro Database (GMDB): what a government
         collects from taxes and other sources.
 
-        Government revenue is what a government collects from taxes and other sources. The Global
-        Macro Database (GMDB) publishes it yearly for the consolidated, the general and the central government, in
-        millions of national currency. Levels are therefore not comparable across countries with different currencies,
-        but growth rates are.
+        Government revenue is what a government collects from taxes and other sources. It answers how much of the
+        economy's income passes through the public sector to pay for its spending, and, set against expenditure, whether
+        the government needs to borrow.
 
-        Further information about the Global Macro Database variable can be found within
-        https://www.globalmacrodata.com/documentation.html
+        The IMF's Government Finance Statistics Manual 2014 defines revenue as the transactions that raise the
+        government's net worth: taxes, social contributions (such as social security contributions), grants from other
+        governments and international organisations, and other revenue such as interest and dividends received, sales of
+        goods and services, fees and fines. Borrowing and the proceeds from selling assets such as land or state-owned
+        companies are not revenue, as they only change the form of the government's wealth. The series comes for three
+        levels of government: the central government; the general government, which adds state and local governments and
+        social security funds; and the consolidated series, the GMDB's combined series with the widest coverage. The
+        Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed
+        historical series and international compilations into one yearly panel per country, preferring modern official
+        sources, and splices the sources by matching their growth rates rather than pasting their levels. It publishes
+        revenue yearly and nominal, in millions of national currency, so levels are not comparable across countries with
+        different currencies, but growth rates are.
+
+        Revenue grows with the economy and with inflation, as incomes, profits and spending rise, and faster than the
+        economy when tax rates go up or when progressive income taxes take a larger share of rising incomes. In a
+        recession it falls more than output, because profits and capital gains fall sharply, which is one of the automatic
+        stabilisers of the budget. Revenue compares best against the size of the economy (the government revenue to GDP
+        ratio), against expenditure (the government deficit) and against its own history.
+
+        The level of government matters: in federal countries much of the revenue is raised by states or provinces, so
+        central government revenue understates the public sector, and transfers between levels of government can count
+        twice when levels are added without consolidating them. Revenue from natural resources, such as oil royalties,
+        swings with commodity prices, and one-off items such as a tax amnesty or a large asset-related payment can lift a
+        single year. Countries differ in whether they deliver support through tax reliefs or through spending, which
+        lowers revenue in the first case and raises spending in the second for the same policy.
+
+        Close relatives are the government revenue to GDP ratio, the government tax revenue, the government expenditure,
+        the government deficit and the government debt.
+
+        For more information, see the following sources:
+
+        - International Monetary Fund (2014). Government Finance Statistics Manual 2014:
+          https://www.imf.org/external/Pubs/FT/GFS/Manual/2014/gfsfinal.pdf
+        - Müller, K., Xu, C., Lehbib, M. and Chen, Z. (2025). "The Global Macro Database: A New International
+          Macroeconomic Dataset." NBER Working Paper 33714.
+        - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
         Also known as: government income, public revenue.
 
@@ -436,17 +530,46 @@ class GovernmentEconomics:
         a government collects against the size of its economy.
 
         The government revenue to GDP ratio sets what a government collects against the size of its economy, its nominal
-        Gross Domestic Product. The Global Macro Database (GMDB) publishes it yearly for the consolidated, the general
-        and the central government.
+        Gross Domestic Product. It answers how large a share of the economy's income passes through the public sector, the
+        revenue side of the size of government.
 
-        The formula is as follows:
+        The formula for the government revenue to GDP ratio is as follows:
 
         - Government Revenue to GDP Ratio = Government Revenue / Nominal GDP
 
-        The ratio is a decimal fraction (0.3104 for 31.04% of GDP).
+        Where government revenue is what the government collects from taxes, social contributions, grants and other
+        revenue such as interest, dividends, fees and sales, as the IMF's Government Finance Statistics Manual 2014
+        defines it, and nominal GDP the value of the economy's output at current prices. The series comes for three levels
+        of government: the central government; the general government, which adds state and local governments and social
+        security funds; and the consolidated series, the GMDB's combined series with the widest coverage. The Global Macro
+        Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed historical series
+        and international compilations into one yearly panel per country, preferring modern official sources, and splices
+        the sources by matching their growth rates rather than pasting their levels. The GMDB publishes the ratio yearly
+        in percent; it is returned as a decimal fraction (0.3104 for 31.04% of GDP).
 
-        Further information about the Global Macro Database variable can be found within
-        https://www.globalmacrodata.com/documentation.html
+        A higher ratio means a larger public sector financed by the economy's income, which reflects choices about public
+        services and social insurance as much as the efficiency of tax collection. Within a country the ratio is fairly
+        stable from year to year, so a rise points to tax increases or to revenue that grows faster than the economy, such
+        as progressive income taxes in an inflationary period; a fall to tax cuts or to a recession that hits profits and
+        capital gains. Set against the government expenditure to GDP ratio it gives the deficit as a share of GDP.
+
+        The level of government matters most for comparisons: the central government ratio of a federal country leaves out
+        what states and provinces collect, so compare countries on the general government ratio. Countries that pay
+        pensions and health care through social security funds count those contributions as revenue, while countries that
+        leave them to private insurers do not, so a lower ratio can come with similar costs paid privately. Resource
+        revenues make the ratio of commodity exporters swing with prices, and nominal GDP in the denominator is revised,
+        which changes the ratio after the fact.
+
+        Close relatives are the government revenue, the government tax revenue to GDP ratio, the government expenditure to
+        GDP ratio, the government deficit to GDP ratio and the government debt to GDP ratio.
+
+        For more information, see the following sources:
+
+        - International Monetary Fund (2014). Government Finance Statistics Manual 2014:
+          https://www.imf.org/external/Pubs/FT/GFS/Manual/2014/gfsfinal.pdf
+        - Müller, K., Xu, C., Lehbib, M. and Chen, Z. (2025). "The Global Macro Database: A New International
+          Macroeconomic Dataset." NBER Working Paper 33714.
+        - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
         Also known as: revenue to GDP ratio.
 
@@ -563,12 +686,47 @@ class GovernmentEconomics:
         Get the government tax revenue of a variety of countries from the Global Macro Database (GMDB): what a
         government collects from taxes.
 
-        Government tax revenue is what a government collects from taxes. The Global Macro Database (GMDB) publishes it
-        yearly for the consolidated, the general and the central government, in millions of national currency. Levels are
-        therefore not comparable across countries with different currencies, but growth rates are.
+        Government tax revenue is what a government collects from taxes. It answers how much the government raises through
+        compulsory levies, the core of its revenue, and how the burden of financing the state develops over time.
 
-        Further information about the Global Macro Database variable can be found within
-        https://www.globalmacrodata.com/documentation.html
+        The IMF's Government Finance Statistics Manual 2014 defines taxes as compulsory, unrequited amounts payable to the
+        government: taxes on income, profits and capital gains, on payrolls, on property, on goods and services such as
+        value added tax and excise duties, on international trade, and other taxes. It records social security
+        contributions separately, as social contributions, while the OECD's Revenue Statistics count them as taxes, so the
+        tax total of a country depends on which of the two conventions a source follows. The series comes for three levels
+        of government: the central government; the general government, which adds state and local governments and social
+        security funds; and the consolidated series, the GMDB's combined series with the widest coverage. The Global Macro
+        Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed historical series
+        and international compilations into one yearly panel per country, preferring modern official sources, and splices
+        the sources by matching their growth rates rather than pasting their levels. It publishes tax revenue yearly and
+        nominal, in millions of national currency, so levels are not comparable across countries with different
+        currencies, but growth rates are.
+
+        Tax revenue rises with the economy and with inflation, as the bases it is levied on (incomes, profits, spending,
+        property values) grow. It grows faster than the economy when rates go up, when bases are broadened, or when
+        progressive income taxes take a larger share of rising nominal incomes, and it falls faster than the economy in a
+        recession, as corporate profits and capital gains drop. Tax revenue compares best against the size of the economy
+        (the government tax revenue to GDP ratio), against total revenue, which adds non-tax sources, and against its own
+        history.
+
+        The timing of collection can differ from the period the tax is due for, so a change in payment rules or a large
+        one-off payment can shift revenue between years. Tax reliefs, credits and deductions lower the revenue for the
+        same statutory rates, while countries that give support through spending instead show higher revenue for the same
+        policy. In federal countries much of the tax is collected by states or provinces, so the central government series
+        understates the burden. Taxes paid by the government to itself, such as taxes on public sector wages, raise both
+        revenue and expenditure.
+
+        Close relatives are the government tax revenue to GDP ratio, the government revenue, the government expenditure
+        and the government deficit.
+
+        For more information, see the following sources:
+
+        - International Monetary Fund (2014). Government Finance Statistics Manual 2014:
+          https://www.imf.org/external/Pubs/FT/GFS/Manual/2014/gfsfinal.pdf
+        - OECD, Tax revenue: https://www.oecd.org/en/data/indicators/tax-revenue.html
+        - Müller, K., Xu, C., Lehbib, M. and Chen, Z. (2025). "The Global Macro Database: A New International
+          Macroeconomic Dataset." NBER Working Paper 33714.
+        - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
         Also known as: tax revenue, fiscal revenue.
 
@@ -680,17 +838,49 @@ class GovernmentEconomics:
         the tax burden against the size of the economy.
 
         The government tax revenue to GDP ratio is the tax burden of a country: the taxes a government collects against
-        the size of its economy, its nominal Gross Domestic Product. The Global Macro Database (GMDB) publishes it yearly
-        for the consolidated, the general and the central government.
+        the size of its economy, its nominal Gross Domestic Product. It answers how much of the economy's income the state
+        takes in compulsory levies, and it is the usual starting point for comparing tax burdens across countries and over
+        time.
 
-        The formula is as follows:
+        The formula for the government tax revenue to GDP ratio is as follows:
 
         - Government Tax Revenue to GDP Ratio = Government Tax Revenue / Nominal GDP
 
-        The ratio is a decimal fraction (0.1022 for 10.22% of GDP).
+        Where government tax revenue is the compulsory, unrequited payments to the government on incomes, profits,
+        payrolls, property, goods and services and trade, as the IMF's Government Finance Statistics Manual 2014 defines
+        them, and nominal GDP the value of the economy's output at current prices. The series comes for three levels of
+        government: the central government; the general government, which adds state and local governments and social
+        security funds; and the consolidated series, the GMDB's combined series with the widest coverage. The Global Macro
+        Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed historical series
+        and international compilations into one yearly panel per country, preferring modern official sources, and splices
+        the sources by matching their growth rates rather than pasting their levels. The GMDB publishes the ratio yearly
+        in percent; it is returned as a decimal fraction (0.1022 for 10.22% of GDP).
 
-        Further information about the Global Macro Database variable can be found within
-        https://www.globalmacrodata.com/documentation.html
+        A higher ratio means a heavier tax burden on the economy as a whole, which pays for a larger public sector or for
+        social insurance run by the state. A rising ratio points to higher rates, a broader base or progressive taxes
+        taking more of rising incomes; a falling one to tax cuts or a recession that lowers profits and capital gains more
+        than output. The ratio compares best with the country's own history and with countries at a similar income level
+        and with a similar role for the state in pensions and health care.
+
+        Whether social security contributions are taxes differs by convention: the OECD's Revenue Statistics count them,
+        which gives the tax-to-GDP ratios the OECD publishes, while the Government Finance Statistics Manual 2014 records
+        them separately, which gives a lower ratio for countries that finance social insurance through contributions.
+        Comparing ratios from the two conventions mixes them up. The central government ratio of a federal country leaves
+        out state and local taxes. A low ratio does not mean a light burden on households when pensions and health
+        insurance are paid to private funds instead, and the ratio says nothing about who bears the taxes or how they
+        distort decisions.
+
+        Close relatives are the government tax revenue, the government revenue to GDP ratio, the government expenditure to
+        GDP ratio and the government deficit to GDP ratio.
+
+        For more information, see the following sources:
+
+        - International Monetary Fund (2014). Government Finance Statistics Manual 2014:
+          https://www.imf.org/external/Pubs/FT/GFS/Manual/2014/gfsfinal.pdf
+        - OECD, Tax revenue: https://www.oecd.org/en/data/indicators/tax-revenue.html
+        - Müller, K., Xu, C., Lehbib, M. and Chen, Z. (2025). "The Global Macro Database: A New International
+          Macroeconomic Dataset." NBER Working Paper 33714.
+        - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
         Also known as: tax burden, tax to GDP ratio.
 
@@ -808,13 +998,46 @@ class GovernmentEconomics:
         Get the government expenditure of a variety of countries from the Global Macro Database (GMDB): what a
         government spends on goods, services, wages, transfers and interest.
 
-        Government expenditure is what a government spends on goods, services, wages, transfers and interest. The Global
-        Macro Database (GMDB) publishes it yearly for the consolidated, the general and the central government, in
-        millions of national currency. Levels are therefore not comparable across countries with different currencies,
-        but growth rates are.
+        Government expenditure is what a government spends on goods, services, wages, transfers and interest. It answers
+        how much the public sector spends, on what kind of activities, and, set against revenue, whether it needs to
+        borrow.
 
-        Further information about the Global Macro Database variable can be found within
-        https://www.globalmacrodata.com/documentation.html
+        The IMF's Government Finance Statistics Manual 2014 defines expenditure as expense plus the net investment in
+        nonfinancial assets. Expense covers the compensation of public employees, the use of goods and services, the
+        depreciation of public capital, interest, subsidies, grants, social benefits such as pensions and unemployment
+        benefits, and other expense; the net investment adds the spending on roads, buildings and other fixed assets less
+        their sales. Lending to others and buying shares are financial transactions and do not count as expenditure. The
+        series comes for three levels of government: the central government; the general government, which adds state and
+        local governments and social security funds; and the consolidated series, the GMDB's combined series with the
+        widest coverage. The Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics,
+        reconstructed historical series and international compilations into one yearly panel per country, preferring
+        modern official sources, and splices the sources by matching their growth rates rather than pasting their levels.
+        It publishes expenditure yearly and nominal, in millions of national currency, so levels are not comparable across
+        countries with different currencies, but growth rates are.
+
+        Expenditure grows with prices, wages and population, and in a recession it rises as unemployment benefits and
+        other social payments go up while output falls, one of the automatic stabilisers of the budget. A rise beyond that
+        points to discretionary policy: new programmes, stimulus or higher interest costs on a larger debt. Expenditure
+        compares best against the size of the economy (the government expenditure to GDP ratio), against revenue (the
+        government deficit) and against its own history, in inflation-adjusted terms when comparing long periods.
+
+        The level of government matters: in federal countries much of the spending on education, health and police is done
+        by states and local governments, so the central government series understates the public sector, and transfers
+        between levels of government count twice when levels are added without consolidating them. Countries that support
+        households through tax reliefs rather than spending show lower expenditure for the same policy. Interest payments
+        rise with rates and debt without any change in services, and one-off items such as bank rescues or the assumption
+        of a company's debts can lift a single year.
+
+        Close relatives are the government expenditure to GDP ratio, the government expenditure by function, the
+        government interest expenditure, the government revenue and the government deficit.
+
+        For more information, see the following sources:
+
+        - International Monetary Fund (2014). Government Finance Statistics Manual 2014:
+          https://www.imf.org/external/Pubs/FT/GFS/Manual/2014/gfsfinal.pdf
+        - Müller, K., Xu, C., Lehbib, M. and Chen, Z. (2025). "The Global Macro Database: A New International
+          Macroeconomic Dataset." NBER Working Paper 33714.
+        - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
         Also known as: government spending, public expenditure.
 
@@ -926,17 +1149,46 @@ class GovernmentEconomics:
         how large the government's spending is against the economy.
 
         The government expenditure to GDP ratio shows how large a government's spending is against the size of its
-        economy, its nominal Gross Domestic Product. The Global Macro Database (GMDB) publishes it yearly for the
-        consolidated, the general and the central government.
+        economy, its nominal Gross Domestic Product. It answers how big the public sector is, the spending side of the
+        size of government, and how strongly fiscal policy leans against or with the cycle.
 
-        The formula is as follows:
+        The formula for the government expenditure to GDP ratio is as follows:
 
         - Government Expenditure to GDP Ratio = Government Expenditure / Nominal GDP
 
-        The ratio is a decimal fraction (0.3708 for 37.08% of GDP).
+        Where government expenditure is the compensation of employees, purchases of goods and services, interest,
+        subsidies, grants, social benefits and net investment in fixed assets, as the IMF's Government Finance Statistics
+        Manual 2014 defines it, and nominal GDP the value of the economy's output at current prices. The series comes for
+        three levels of government: the central government; the general government, which adds state and local governments
+        and social security funds; and the consolidated series, the GMDB's combined series with the widest coverage. The
+        Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) joins national statistics, reconstructed
+        historical series and international compilations into one yearly panel per country, preferring modern official
+        sources, and splices the sources by matching their growth rates rather than pasting their levels. The GMDB
+        publishes the ratio yearly in percent; it is returned as a decimal fraction (0.3708 for 37.08% of GDP).
 
-        Further information about the Global Macro Database variable can be found within
-        https://www.globalmacrodata.com/documentation.html
+        A higher ratio means a larger role for the state in the economy, from public services to social transfers. The
+        ratio jumps in recessions, as social payments rise while GDP falls, and drifts down in expansions, so a change
+        over a single year mixes policy with the cycle; comparing the ratio across cycles, or with the government revenue
+        to GDP ratio, gives a better picture of the fiscal stance. It compares best with the country's own history and
+        with countries that share a similar model of pensions and health care.
+
+        The ratio is not the share of output the government uses up: transfers such as pensions and benefits pass money on
+        to households who spend it themselves, so a country with large transfers has a high ratio and a smaller government
+        consumption share. The central government ratio of a federal country leaves out what states and local governments
+        spend, and countries that support households through tax reliefs show a lower ratio for the same policy. Interest
+        payments raise the ratio when rates rise, without any change in public services, and GDP revisions change the
+        ratio after the fact.
+
+        Close relatives are the government expenditure, the government expenditure by function to GDP ratio, the
+        government revenue to GDP ratio, the government deficit to GDP ratio and the total consumption to GDP ratio.
+
+        For more information, see the following sources:
+
+        - International Monetary Fund (2014). Government Finance Statistics Manual 2014:
+          https://www.imf.org/external/Pubs/FT/GFS/Manual/2014/gfsfinal.pdf
+        - Müller, K., Xu, C., Lehbib, M. and Chen, Z. (2025). "The Global Macro Database: A New International
+          Macroeconomic Dataset." NBER Working Paper 33714.
+        - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
         Also known as: government spending to GDP.
 
@@ -1055,14 +1307,52 @@ class GovernmentEconomics:
         government spends than it collects from taxes and other sources.
 
         The government deficit is how much more a government spends than it collects from taxes and other sources, a
-        shortfall it usually finances by borrowing. The Global Macro Database (GMDB) publishes it yearly for the
-        consolidated, the general and the central government, in millions of national currency.
+        shortfall it usually finances by borrowing. It answers how much new debt the government takes on in a year, or, as
+        a surplus, how much it can repay.
 
         The series is signed as a fiscal balance rather than as a deficit: a negative value is a deficit (spending
-        exceeding revenue) and a positive value is a surplus.
+        exceeding revenue) and a positive value is a surplus. The IMF's Government Finance Statistics Manual 2014 calls
+        this balance net lending (when positive) or net borrowing (when negative): revenue minus expense minus the net
+        investment in nonfinancial assets. The series comes for three levels of government: the central government; the
+        general government, which adds state and local governments and social security funds; and the consolidated series,
+        the GMDB's combined series with the widest coverage. The Global Macro Database (GMDB) of Müller, Xu, Lehbib and
+        Chen (2025) joins national statistics, reconstructed historical series and international compilations into one
+        yearly panel per country, preferring modern official sources, and splices the sources by matching their growth
+        rates rather than pasting their levels. It publishes the balance yearly and nominal, in millions of national
+        currency.
 
-        Further information about the Global Macro Database variable can be found within
-        https://www.globalmacrodata.com/documentation.html
+        The formula for the fiscal balance is as follows:
+
+        - Fiscal Balance = Government Revenue - Government Expenditure
+
+        Where government revenue and expenditure are those of the same level of government, as the Government Finance
+        Statistics Manual 2014 defines them.
+
+        The deficit widens in recessions, as revenue falls and social payments rise, and narrows in expansions, so part of
+        it is cyclical and part reflects policy. The primary balance, the balance before interest payments, shows what the
+        government does with its own policies, and whether it stabilises the debt depends on that primary balance and on
+        the gap between the interest rate on the debt and the growth of the economy. The deficit compares best against the
+        size of the economy (the government deficit to GDP ratio), against the debt it adds to, and against its own
+        history.
+
+        As a level in national currency the deficit does not compare across countries or over long periods of inflation.
+        Accounting choices move it: one-off revenues such as privatisations count as financing rather than revenue under
+        the Government Finance Statistics Manual 2014, but some national budgets report them as income; guarantees and
+        public companies outside the government sector can hide future costs; and bank rescues can enlarge one year's
+        deficit sharply. The balance of the central government differs from the general government balance when states,
+        local governments or social security funds run their own deficits or surpluses. First estimates are revised as
+        final accounts arrive.
+
+        Close relatives are the government deficit to GDP ratio, the government revenue, the government expenditure, the
+        government interest expenditure, the government debt and the government debt dynamics.
+
+        For more information, see the following sources:
+
+        - International Monetary Fund (2014). Government Finance Statistics Manual 2014:
+          https://www.imf.org/external/Pubs/FT/GFS/Manual/2014/gfsfinal.pdf
+        - Müller, K., Xu, C., Lehbib, M. and Chen, Z. (2025). "The Global Macro Database: A New International
+          Macroeconomic Dataset." NBER Working Paper 33714.
+        - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
         Also known as: budget deficit, fiscal deficit.
 
@@ -2203,17 +2493,38 @@ class GovernmentEconomics:
         Get the trust in government of a variety of countries: the share of people who have confidence in their
         national government.
 
-        Trust in government is the share of people who report having confidence in their national government. It is the
-        share of respondents answering "yes" (the other response categories being "no" and "don't know") to the survey
-        question: "In this country, do you have confidence in... national government?" The sample is designed ex ante to
-        be nationally representative of the population aged 15 and over.
+        Trust in government is the share of people who report having confidence in their national government. It answers
+        how much legitimacy and support a government has among its citizens, which matters for how well it can carry out
+        reforms, collect taxes and steer the public through a crisis.
 
-        The OECD publishes it in its How's Life? well-being database, yearly, as a decimal fraction of that population
-        (0.3933 for 39.33%), for both sexes and all education levels together.
+        It is the share of respondents answering "yes" (the other response categories being "no" and "don't know") to the
+        survey question: "In this country, do you have confidence in... national government?" The question is that of the
+        Gallup World Poll. The sample is designed ex ante to be nationally representative of the population aged 15 and
+        over. The OECD publishes it in its How's Life? well-being database, yearly, as a decimal fraction of that
+        population (0.3933 for 39.33%), for both sexes and all education levels together.
 
-        For more information, see the following source:
+        A higher share points to more confidence in the national government. The share moves with the economy, with
+        scandals and with elections, and it can rise for a while at the start of a crisis as people rally behind their
+        leaders, so year-to-year changes reflect events as much as lasting attitudes. It compares best with the country's
+        own history and with countries of a similar political system, and alongside other measures of institutional trust
+        such as trust in the courts or the police. The OECD's Guidelines on Measuring Trust (2017) set out how such survey
+        questions are framed and how far their answers can be compared.
+
+        The answer is a single yes or no, so it shows how many people trust the government but not how strongly, and as a
+        survey of a national sample the yearly share carries a sampling error. People may read "national government" as
+        the government of the day or as the institutions of the state, and the reading differs across languages and
+        political cultures, so differences between countries mix trust with how the question is understood. Surveys that
+        ask the same question on a scale, as the OECD's own Trust Survey does, give different levels for the same country.
+
+        Related measures are the economic policy uncertainty and the geopolitical risk index, which follow politics
+        through news coverage rather than surveys, and the poverty rate and the income inequality, which the OECD reports
+        among the same well-being indicators.
+
+        For more information, see the following sources:
 
         - OECD, Trust in government: https://www.oecd.org/en/data/indicators/trust-in-government.html
+        - OECD (2017). OECD Guidelines on Measuring Trust. OECD Publishing, Paris:
+          https://www.oecd.org/en/publications/oecd-guidelines-on-measuring-trust_9789264278219-en.html
 
         Also known as: political trust, institutional trust.
 

@@ -1868,13 +1868,40 @@ class PricesEconomics:
         Get the housing rent price index of a variety of countries: how the prices paid for renting residential
         property move over time.
 
-        The housing rent price index tracks how the prices paid for renting residential property move over time. The OECD
-        publishes it as an index with 2015 = 100. Together with the house price index it is a key input into measures of
-        affordability and of the profitability of owning a house, such as the price to rent ratio.
+        The housing rent price index tracks how the prices paid for renting residential property move over time. It
+        answers how the cost of housing develops for tenants, and, set against house prices, whether buying a home has
+        become more or less expensive than renting one.
 
-        For more information, see the following source:
+        The OECD publishes it in its analytical house price database from the rent component of each country's consumer
+        price index, seasonally adjusted, as an index with 2015 = 100, quarterly (the default) or yearly. Together with
+        the house price index it is a key input into measures of affordability and of the profitability of owning a house,
+        such as the price to rent ratio.
+
+        Rising rents show tight housing markets, where demand from new households and migration outpaces the supply of
+        homes, and they feed directly into consumer price inflation, where housing has a large weight. When house prices
+        rise much faster than rents, the price to rent ratio climbs, which means buyers pay more for the same housing
+        services, either because they expect further price gains or because low mortgage rates make owning cheaper; a
+        ratio far above its long-run average points to house prices that rents do not support. The index compares with its
+        own history, with house prices and with the consumer price index.
+
+        The index measures the rents that all tenants pay, most of whom are in existing leases, rather than the rents
+        agreed on new leases, so it lags the market: Ambrose, Coulson and Yoshida (2015) find that rent indices built from
+        repeated rents on the same units move differently from the official measures, and Adams, Loewenstein, Montag and
+        Verbrugge (2023) show that an index of rents on new leases leads the consumer price index measure of rents.
+        Regulated and social housing rents, which change by rule rather than with the market, carry large weights in some
+        countries, and quality changes of the housing stock are hard to separate from price changes. The level of 100 is
+        each country's 2015 average, so the index does not compare rent levels across countries.
+
+        Close relatives are the house prices, including their price to rent and price to income ratios, the consumer price
+        index, the inflation rate and the housing starts.
+
+        For more information, see the following sources:
 
         - OECD, Housing prices: https://www.oecd.org/en/data/indicators/housing-prices.html
+        - Ambrose, B. W., Coulson, N. E. and Yoshida, J. (2015). "The Repeat Rent Index." Review of Economics and
+          Statistics, 97(5), 939-950.
+        - Adams, B., Loewenstein, L., Montag, H. and Verbrugge, R. J. (2023). "Disentangling Rent Index Differences: Data,
+          Methods, and Scope." Federal Reserve Bank of Cleveland Working Paper 22-38R.
 
         Also known as: rental prices, housing costs, rent index.
 

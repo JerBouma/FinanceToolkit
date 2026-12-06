@@ -49,22 +49,39 @@ class EnvironmentEconomics:
         Get the renewable energy share of a variety of countries: how much of their primary energy supply comes from
         renewable sources.
 
-        Renewable energy is the contribution of renewables to total primary energy supply (TPES). Renewables include the
-        primary energy equivalent of hydro (excluding pumped storage), geothermal, solar, wind, tide and wave sources.
+        Renewable energy is the contribution of renewables to total primary energy supply (TPES). It answers how much of
+        the energy a country uses comes from renewable sources rather than fossil fuels or nuclear power, a core measure
+        of the energy transition.
 
-        Energy from solid biofuels, biogasoline, biodiesels, other liquid biofuels, biogases and the renewable fraction
-        of municipal waste is included as well. Biofuels are fuels derived directly or indirectly from biomass, material
-        obtained from living or recently living organisms: wood, vegetal waste (including wood waste and crops used for
-        energy production), ethanol, animal materials and wastes, and sulphite lyes. Municipal waste is the waste of the
-        residential, commercial and public service sectors that local authorities collect for disposal in a central
-        location to produce heat or power.
+        Renewables include the primary energy equivalent of hydro (excluding pumped storage), geothermal, solar, wind,
+        tide and wave sources. Energy from solid biofuels, biogasoline, biodiesels, other liquid biofuels, biogases and
+        the renewable fraction of municipal waste is included as well. Biofuels are fuels derived directly or indirectly
+        from biomass, material obtained from living or recently living organisms: wood, vegetal waste (including wood
+        waste and crops used for energy production), ethanol, animal materials and wastes, and sulphite lyes. Municipal
+        waste is the waste of the residential, commercial and public service sectors that local authorities collect for
+        disposal in a central location to produce heat or power. The OECD publishes the indicator yearly, from the energy
+        balances of the International Energy Agency, as the renewable share of total primary energy supply, a decimal
+        fraction (0.0872 for 8.72%).
 
-        The OECD publishes the indicator yearly as the renewable share of total primary energy supply, a decimal fraction
-        (0.0872 for 8.72%).
+        A rising share shows renewables replacing fossil fuels in the energy mix, and it compares with the country's own
+        history and with the targets countries set themselves, many of which are defined on other bases. The share depends
+        on natural endowments, such as rivers for hydropower, as much as on policy.
 
-        For more information, see the following source:
+        Primary energy counts wind, solar and hydro at the electricity they produce, while fuels count at their full heat
+        content, most of which is lost when they are burned to make electricity; the International Energy Agency's energy
+        balances follow this physical energy content method. A unit of renewable electricity therefore weighs less in the
+        share than the fossil fuel it replaces, so the share understates the role of renewables in electricity or in final
+        energy use. Solid biofuels such as wood count as renewable whether or not the forests regrow, and in low-income
+        countries traditional biomass can give a high share without any modern renewable capacity. Imported electricity
+        and fuels shift the share without any change in what is consumed.
+
+        Close relatives are the carbon footprint, the carbon price and the climate scenario.
+
+        For more information, see the following sources:
 
         - OECD, Renewable energy: https://www.oecd.org/en/data/indicators/renewable-energy.html
+        - International Energy Agency, World Energy Balances:
+          https://www.iea.org/data-and-statistics/data-product/world-energy-balances
 
         Also known as: clean energy, green energy, renewable energy share.
 
@@ -164,14 +181,38 @@ class EnvironmentEconomics:
         in tonnes of CO2 equivalent per person.
 
         The carbon footprint is the total amount of greenhouse gases produced to support human activities, directly and
-        indirectly, expressed in tonnes of carbon dioxide (CO2) equivalent.
+        indirectly, expressed in tonnes of carbon dioxide (CO2) equivalent. Per person, it answers how much greenhouse gas
+        the consumption of a country's residents causes, wherever in the world the emissions take place.
 
         It is a subset of the ecological footprint and of the more comprehensive Life Cycle Assessment (LCA). The carbon
         footprint of a person, nation or organization is measured with a greenhouse gas emissions assessment or another
-        form of carbon accounting.
+        form of carbon accounting. For a country, a footprint follows the emissions along supply chains to the final
+        demand that causes them: it adds the emissions embodied in imports and subtracts those embodied in exports, unlike
+        the territorial emissions that countries report under the climate conventions. Peters (2008) sets out this
+        consumption-based accounting and Davis and Caldeira (2010) apply it across countries. The figures are those of the
+        OECD's How's Life? well-being database: tonnes of CO2 equivalent per person, per year.
 
-        The figures are the greenhouse gas emissions per capita of the OECD's How's Life? well-being database: tonnes of
-        CO2 equivalent per person, per year.
+        A higher footprint means a lifestyle that causes more emissions. Comparing it with territorial emissions per
+        person shows whether a country imports or exports emissions: Davis and Caldeira (2010) find that a large share of
+        the emissions of developing exporters such as China serve consumption in Western Europe and the United States,
+        whose footprints exceed the emissions on their territory. The footprint compares with its own history, where a
+        fall can come from cleaner production at home or abroad, and across countries of a similar income level.
+
+        Footprints are model estimates: they rest on multi-regional input-output tables that assume one emission intensity
+        per industry and country, so they miss differences between products and firms, and they are revised as the tables
+        are. The tables come with a lag of several years, which is why the series ends years before the present.
+        Converting gases into CO2 equivalents uses global warming potentials whose values and time horizon are
+        conventions, and land use emissions are hard to attribute. Per person figures fall with population growth even
+        when total emissions rise.
+
+        Close relatives are the renewable energy, the carbon price and the climate scenario.
+
+        For more information, see the following sources:
+
+        - Peters, G. P. (2008). "From Production-Based to Consumption-Based National Emission Inventories." Ecological
+          Economics, 65(1), 13-23.
+        - Davis, S. J. and Caldeira, K. (2010). "Consumption-Based Accounting of CO2 Emissions." Proceedings of the
+          National Academy of Sciences, 107(12), 5687-5692.
 
         Also known as: CO2 emissions, carbon emissions, greenhouse gas.
 
@@ -274,13 +315,39 @@ class EnvironmentEconomics:
         Get the price of emitting one tonne of CO2 under the EU Emissions Trading System (EU ETS): the clearing price
         of the primary auctions of EU emission allowances (EUAs).
 
-        The carbon price is the price of emitting one tonne of CO2 under the EU Emissions Trading System (EU ETS). It is
-        set in the primary auctions of EU emission allowances (EUAs), which the European Energy Exchange holds almost
-        every trading day for the European Union, Germany and Poland. The price of a day is the average clearing price of
-        its auctions of general allowances, in euro per tonne of CO2, daily from 2020.
+        The carbon price is the price of emitting one tonne of CO2 under the EU Emissions Trading System (EU ETS). It
+        answers what emitters in the covered sectors pay for each tonne they emit, and so how strongly the market pushes
+        power producers and industry towards cleaner technologies.
 
-        The carbon price is the main transition risk variable of climate scenarios; see get_climate_scenario for its
-        projected paths.
+        The EU ETS is a cap-and-trade system set up by Directive 2003/87/EC: the European Union caps the emissions of
+        power plants, energy-intensive industry and aviation, and lowers the cap over time; emitters must surrender one
+        allowance per tonne of CO2 equivalent and can buy and sell allowances. Most allowances are sold in the primary
+        auctions of EU emission allowances (EUAs), which the European Energy Exchange holds almost every trading day for
+        the European Union, Germany and Poland. The price of a day is the average clearing price of its auctions of
+        general allowances, in euro per tonne of CO2, daily from 2020, or weekly and monthly.
+
+        A higher price raises the cost of emitting, favouring gas over coal in power generation and investment in
+        low-carbon technologies. The price moves with the expected scarcity of allowances, from the cap and the reserve
+        that withdraws surplus allowances, with energy prices, as the gap between gas and coal prices sets the cost of
+        switching, and with economic activity, which drives emissions. Ellerman and Buchner (2007) describe how the price
+        fell sharply in the first trading period once the first verified emissions showed that more allowances had been
+        issued than emitters needed. The price compares with its own history and with the projected paths of climate
+        scenarios.
+
+        The price covers only the sectors in the EU ETS, so it is not a price on all European emissions, and other
+        systems, from the UK ETS to those of China and California, trade at very different prices. Auction prices follow
+        the secondary market, where futures trade, closely but not exactly, and auction days and volumes vary. A market
+        price reflects policy and the supply of allowances, not the damage a tonne of CO2 causes, the social cost of
+        carbon. The series is nominal, in euros, and starts in 2020.
+
+        Close relatives are the climate scenario, the carbon footprint, the renewable energy and the commodity prices.
+
+        For more information, see the following sources:
+
+        - European Union, Directive 2003/87/EC establishing a scheme for greenhouse gas emission allowance trading:
+          https://eur-lex.europa.eu/eli/dir/2003/87/oj
+        - Ellerman, A. D. and Buchner, B. K. (2007). "The European Union Emissions Trading Scheme: Origins, Allocation,
+          and Early Results." Review of Environmental Economics and Policy, 1(1), 66-87.
 
         Also known as: EU ETS price, EUA price, CO2 price, emission allowance price.
 

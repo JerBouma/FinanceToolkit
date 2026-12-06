@@ -120,20 +120,50 @@ class JobsEconomics:
         Get the gross household savings rate of a variety of countries from the OECD's Household Dashboard: the share
         of household disposable income that is saved rather than spent.
 
-        The household savings rate is the share of household disposable income that is saved rather than spent. A
-        falling savings rate lets spending grow faster than income, and the savings are the households' buffer against
-        future income shocks. Together with total consumption (see get_total_consumption) it shows how much of household
-        income is spent and how much is set aside.
+        The household savings rate is the share of household disposable income that is saved rather than spent. It answers
+        how much households set aside for later, which funds investment and is their buffer against future income shocks,
+        and how much room they have to keep spending when income growth slows.
 
-        The OECD publishes the gross savings rate in its Household Dashboard, seasonally adjusted, as a share of adjusted
-        gross disposable income: a decimal fraction (0.1177 for 11.77%). Because the denominator is adjusted for the net
-        change in pension entitlements and the numerator is gross rather than net saving, the rate sits above the
-        personal saving rate the BEA publishes for the United States.
+        The OECD publishes the gross savings rate in its Household Dashboard from the national accounts of its member
+        countries, for households and the non-profit institutions serving them, seasonally adjusted, as a share of
+        adjusted gross disposable income: a decimal fraction (0.1177 for 11.77%). Saving is not measured directly but is
+        what is left of disposable income after consumption. It comes quarterly (the default) or yearly.
+
+        The formula for the household savings rate is as follows:
+
+        - Household Savings Rate = Gross Household Saving / Adjusted Gross Disposable Income
+
+        Where adjusted gross disposable income is what households earn from work, property and transfers after taxes and
+        social contributions, adjusted for the net change in their pension entitlements, and gross household saving that
+        income minus household consumption, before the depreciation of dwellings and other household capital.
+
+        A falling savings rate lets spending grow faster than income, which can support consumption for a while but leaves
+        households with a thinner buffer. A rising rate points to caution, as households save more when they fear for
+        their jobs or face higher interest rates, or to income they cannot spend, as during lockdowns. Together with total
+        consumption it shows how much of household income is spent and how much is set aside, and the rate compares best
+        with the country's own history.
+
+        Because the denominator is adjusted for the net change in pension entitlements and the numerator is gross rather
+        than net saving, the rate sits above the personal saving rate the BEA publishes for the United States. As a
+        residual of two large aggregates, saving absorbs the revisions to both, so early estimates can change
+        substantially. Countries differ in how much retirement saving runs through households or through pension funds and
+        the government, and in whether self-employed businesses count as households, so cross-country levels reflect
+        institutions as well as thrift. Capital gains on homes and shares are not income here, so households can feel
+        richer and save less without the savings rate showing why.
+
+        Close relatives are the total consumption, the household debt to income ratio, the real personal income, the
+        consumer confidence index and the total consumption to GDP ratio.
+
+        For more information, see the following sources:
+
+        - OECD, Household savings: https://www.oecd.org/en/data/indicators/household-savings.html
+        - U.S. Bureau of Economic Analysis, Personal Saving Rate:
+          https://www.bea.gov/data/income-saving/personal-saving-rate
 
         Also known as: household savings ratio, personal savings rate.
 
         Data source:
-        - OECD, Household dashboard, household net saving rate (DSD_HHDASH@DF_HHDASH_INDIC, B8GS1M_B6GA):
+        - OECD, Household dashboard, household gross saving rate (DSD_HHDASH@DF_HHDASH_INDIC, B8GS1M_B6GA):
           https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_HHDASH%40DF_HHDASH_INDIC&df[ag]=OECD.SDD.NAD
 
         Args:
@@ -236,18 +266,43 @@ class JobsEconomics:
         Dashboard: how indebted households are against what they earn.
 
         The household debt to income ratio shows how indebted households are against what they earn: their total gross
-        debt (loans and debt securities) as a share of their gross disposable income. The OECD publishes it in its
-        Household Dashboard as a decimal ratio (1.0014 means debt equals 100.14% of income).
+        debt (loans and debt securities) as a share of their gross disposable income. It answers how much of a strain the
+        debts of households put on their income, and how vulnerable consumption is to a fall in income or a rise in
+        interest rates.
+
+        The OECD publishes it in its Household Dashboard from the national accounts of its member countries, for
+        households and the non-profit institutions serving them. Debt is the stock of their loans, mostly mortgages and
+        consumer credit, and debt securities at the end of the period; gross disposable income is what they earn from
+        work, property and transfers after taxes and social contributions, before depreciation. It comes quarterly (the
+        default) or yearly, as a decimal ratio (1.0014 means debt equals 100.14% of income).
 
         A high or rapidly rising ratio means households are more exposed to income shocks or interest rate increases, as
-        debt-servicing costs rise directly with the rates on variable-rate or refinanced debt. It is the household
-        counterpart of government debt (see get_government_debt_to_gdp_ratio); the two together give a fuller picture of
-        an economy's overall leverage.
+        debt-servicing costs rise directly with the rates on variable-rate or refinanced debt. Across 30 countries, Mian,
+        Sufi and Verner (2017) find that a rise in household debt relative to GDP predicts lower GDP growth and higher
+        unemployment over the following years. It is the household counterpart of the government debt to GDP ratio; the
+        two together give a fuller picture of an economy's overall leverage. The ratio compares best with the country's
+        own history and with countries of a similar housing finance system.
+
+        The ratio sets a stock against a yearly flow and leaves out what households own, so countries where households
+        hold large pension savings and housing wealth can carry high gross debt with little risk, while a lower ratio can
+        be risky where debt is concentrated among low-income households. It also says nothing about the cost of the debt:
+        the same ratio weighs far more at high interest rates and short maturities, which the debt service ratio captures.
+        Mortgage systems, tax relief on mortgage interest and the share of renters differ widely, so cross-country levels
+        mostly reflect institutions. National accounts revisions change both terms.
+
+        Close relatives are the debt service ratio, the credit to GDP ratio and gap, the household savings rate, the house
+        prices and the government debt to GDP ratio.
+
+        For more information, see the following sources:
+
+        - OECD, Household debt: https://www.oecd.org/en/data/indicators/household-debt.html
+        - Mian, A., Sufi, A. and Verner, E. (2017). "Household Debt and Business Cycles Worldwide." The Quarterly Journal
+          of Economics, 132(4), 1755-1817.
 
         Also known as: household leverage ratio, debt-to-income ratio.
 
         Data source:
-        - OECD, Household dashboard, household debt to net disposable income (DSD_HHDASH@DF_HHDASH_INDIC, LES1M_FD4):
+        - OECD, Household dashboard, household debt to gross disposable income (DSD_HHDASH@DF_HHDASH_INDIC, LES1M_FD4):
           https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_HHDASH%40DF_HHDASH_INDIC&df[ag]=OECD.SDD.NAD
 
         Args:
@@ -1866,16 +1921,39 @@ class JobsEconomics:
         economic discomfort households feel.
 
         The Misery Index is the unemployment rate plus the inflation rate, a gauge of the economic discomfort households
-        feel. A higher Misery Index indicates a more uncomfortable
-        economic climate for the average household, a lower value a more comfortable one.
+        feel. Arthur Okun proposed it as a one-number summary of the two evils macroeconomic policy fights, and it answers
+        how uncomfortable the economic climate is for the average household. A higher Misery Index indicates a more
+        uncomfortable economic climate for the average household, a lower value a more comfortable one.
 
-        The formula is as follows:
+        The formula for the Misery Index is as follows:
 
         - Misery Index = Unemployment Rate + Inflation Rate
 
-        The unemployment rate is the annual one of the Global Macro Database (or of the OECD as the source) and the
-        inflation rate the Global Macro Database's annual CPI inflation. Both are decimal fractions (0.05 for 5%)
-        whichever source is used, so the index is a decimal fraction as well (0.0774 for a Misery Index of 7.74).
+        Where the unemployment rate is the annual one of the Global Macro Database (or of the OECD as the source), the
+        share of the labour force without work and looking for it, and the inflation rate the Global Macro Database's
+        annual change in the consumer price index. Both are decimal fractions (0.05 for 5%) whichever source is used, so
+        the index is a decimal fraction as well (0.0774 for a Misery Index of 7.74).
+
+        The index rises in stagflation, when unemployment and inflation climb together, and falls when both ease, so it
+        summarises how a period or a government's term felt to households. It compares best with the country's own
+        history, and across countries with the same definitions of unemployment and inflation.
+
+        Adding the two rates gives them equal weight, but people do not feel them equally: Di Tella, MacCulloch and Oswald
+        (2001) find from surveys of happiness that people would trade a one percentage point rise in unemployment for
+        about a 1.7 point rise in inflation. Unemployment also falls on few people while inflation falls on everyone,
+        which a sum does not show. Deflation lowers the index even when falling prices come with a weak economy, and a low
+        index can hide underemployment, discouraged workers who stopped looking, or a sharp rise in housing costs that the
+        consumer price index captures with a lag. Unemployment rates follow the ILO definition in most countries but
+        differ in national details, and with the OECD as the source the unemployment rate and the inflation rate come from
+        different databases.
+
+        Close relatives are the unemployment rate, the inflation rate, the Sahm rule, Okun's law and the real interest
+        rate.
+
+        For more information, see the following source:
+
+        - Di Tella, R., MacCulloch, R. J. and Oswald, A. J. (2001). "Preferences over Inflation and Unemployment: Evidence
+          from Surveys of Happiness." American Economic Review, 91(1), 335-341.
 
         Also known as: economic discomfort index, Okun's misery index.
 
@@ -2226,18 +2304,48 @@ class JobsEconomics:
         Get the income inequality of a variety of countries: how unevenly household disposable income is spread across
         the population.
 
-        Income inequality describes how unevenly household disposable income is spread across the population. Income is
-        household disposable income in a particular year: earnings, self-employment and capital income and public cash
-        transfers, less the income taxes and social security contributions households pay. The income of a household is
-        attributed to each of its members, with an adjustment for the different needs of households of different sizes.
+        Income inequality describes how unevenly household disposable income is spread across the population, measured
+        here with the Gini coefficient. It answers whether the income an economy generates is shared broadly or
+        concentrated in few hands, after the government's taxes and cash transfers.
 
-        The Gini coefficient compares the cumulative proportions of the population with the cumulative proportions of
-        income they receive. It ranges from 0 in the case of perfect equality to 1 in the case of perfect inequality. The
-        OECD publishes it per country for the total population, on its income definition in use since 2012.
+        Income is household disposable income in a particular year: earnings, self-employment and capital income and
+        public cash transfers, less the income taxes and social security contributions households pay. The income of a
+        household is attributed to each of its members, with an adjustment for the different needs of households of
+        different sizes (the OECD divides by the square root of the number of members). The Gini coefficient, introduced
+        by Gini (1912), compares the cumulative proportions of the population with the cumulative proportions of income
+        they receive: plotted against each other they give the Lorenz curve, which runs along the diagonal under perfect
+        equality.
 
-        For more information, see the following source:
+        The formula for the Gini coefficient is as follows:
+
+        - Gini Coefficient = A / (A + B)
+
+        Where A is the area between the diagonal of perfect equality and the Lorenz curve, and B the area below the Lorenz
+        curve. It ranges from 0 in the case of perfect equality to 1 in the case of perfect inequality. The OECD publishes
+        it in its Income Distribution Database per country, yearly, for the total population, on its income definition in
+        use since 2012.
+
+        A higher Gini means a more unequal distribution of disposable income. Comparing it with the Gini before taxes and
+        transfers shows how much the government redistributes, and it compares best with the country's own history and
+        with countries of a similar income level and welfare system.
+
+        One number cannot rank every distribution: when two Lorenz curves cross, one country can be more unequal at the
+        bottom and less at the top, and Atkinson (1970) shows that the ranking then depends on how much weight a measure
+        gives to each part of the distribution. The Gini reacts most to changes in the middle and less to the very top,
+        which household surveys also capture poorly, as the richest households are rarely sampled and often underreport.
+        Income leaves out wealth, imputed rent and public services such as health care and education, and the figures come
+        from surveys and registers with different methods and years across countries, often with a lag of two or more
+        years.
+
+        Close relatives are the poverty rate, the labour share, the real GDP per capita and the household savings rate.
+
+        For more information, see the following sources:
 
         - OECD, Income inequality: https://www.oecd.org/en/data/indicators/income-inequality.html
+        - OECD (2013). OECD Framework for Statistics on the Distribution of Household Income, Consumption and Wealth. OECD
+          Publishing, Paris.
+        - Gini, C. (1912). Variabilità e mutabilità. Tipografia di Paolo Cuppini, Bologna.
+        - Atkinson, A. B. (1970). "On the Measurement of Inequality." Journal of Economic Theory, 2(3), 244-263.
 
         Also known as: Gini coefficient, income distribution.
 
@@ -2495,13 +2603,40 @@ class JobsEconomics:
         """
         Get the poverty rate of a variety of countries: the share of people whose income falls below the poverty line.
 
-        The poverty rate is the share of people (in a given age group) whose income falls below the poverty line, taken
-        as half the median household income of the total population. The OECD publishes it after taxes and transfers. Two
-        countries with the same poverty rate may still differ in the relative income level of the poor.
+        The poverty rate is the share of people whose income falls below the poverty line, taken as half the median
+        household disposable income of the total population. It answers how many people live with an income far below what
+        is usual in their own country, a relative measure of poverty rather than one of absolute deprivation.
 
-        For more information, see the following source:
+        The OECD publishes it in its Income Distribution Database, yearly, after taxes and transfers. Disposable income is
+        the household's earnings, self-employment and capital income and public cash transfers, less the income taxes and
+        social security contributions it pays. Each household's income is divided by the square root of the number of its
+        members, the OECD's equivalence scale, so that households of different sizes compare, and every member counts as a
+        person with that income. The rate is a decimal fraction of the population (0.1808 for 18.08%), for the total
+        population and on the OECD's income definition in use since 2012.
+
+        A higher rate means more people fall far behind the middle of the income distribution, which taxes and transfers
+        can narrow; comparing it with the rate before taxes and transfers shows how much the welfare state reduces
+        poverty. The rate compares best with the country's own history and with countries of a similar income level,
+        alongside the income inequality, which describes the whole distribution rather than its lower part.
+
+        Because the line moves with the median, the rate is about distance rather than hardship: if all incomes rise or
+        fall in step it does not change, and in a recession that lowers the median it can fall while the poor are no
+        better off. Two countries with the same poverty rate may still differ in the relative income level of the poor,
+        since the rate counts heads below the line and not how far below they are; Foster, Greer and Thorbecke (1984)
+        define the poverty gap measures that capture that depth. Income leaves out wealth, imputed rent and public
+        services such as health care and education, which matter most for low-income households. The figures come from
+        household surveys and tax records with different years and methods across countries, often with a lag of two or
+        more years and not for every year, and Eurostat's line at 60% of the median gives materially higher rates.
+
+        Close relatives are the income inequality, the unemployment rate, the household savings rate and the misery index.
+
+        For more information, see the following sources:
 
         - OECD, Poverty rate: https://www.oecd.org/en/data/indicators/poverty-rate.html
+        - OECD (2013). OECD Framework for Statistics on the Distribution of Household Income, Consumption and Wealth. OECD
+          Publishing, Paris.
+        - Foster, J., Greer, J. and Thorbecke, E. (1984). "A Class of Decomposable Poverty Measures." Econometrica, 52(3),
+          761-766.
 
         Also known as: poverty rate, income poverty.
 
@@ -2597,20 +2732,40 @@ class JobsEconomics:
         Get the total nonfarm payroll employment of the United States from the Bureau of Labor Statistics: the number
         of jobs outside farming, the headline jobs figure.
 
-        Nonfarm payrolls are the number of paid US workers excluding farm employees, general government
-        employees, private household employees and nonprofit organization employees. The Bureau of Labor Statistics
-        publishes them in the headline monthly employment report, and FRED republishes them from 1939. They are one of
-        the monthly indicators the NBER's Business Cycle Dating Committee dates recessions from (see
-        get_recession_indicator).
+        Nonfarm payrolls are the number of paid jobs in the United States outside farming, in private businesses and in
+        government. They answer how many jobs the economy has and, from one month to the next, how many it adds or loses,
+        the most closely followed figure of the monthly employment report.
 
-        For more information, see the following source:
+        The Bureau of Labor Statistics estimates them in its Current Employment Statistics survey of businesses and
+        government agencies, counting everyone on a payroll for any part of the pay period that includes the 12th of the
+        month. The count excludes proprietors, the unincorporated self-employed, unpaid volunteers, farm employees and
+        private household employees. The series is the monthly level of employment in thousands of jobs, seasonally
+        adjusted, so 156857 means 156.857 million jobs. It is not the monthly change the headline "jobs added" number
+        refers to; the growth gives that change. FRED republishes the series from 1939; without a FRED key the BLS gives
+        about the last three years.
 
+        Payrolls rise in expansions and fall in recessions, and they are one of the monthly indicators the NBER's Business
+        Cycle Dating Committee dates recessions from. The monthly change compares best with its own recent average, with
+        the growth of the labour force (which sets how many jobs an economy needs to add to keep unemployment steady) and
+        with the household survey, which counts employed people rather than jobs.
+
+        The series counts jobs, not people, so someone with two jobs counts twice, and it misses the self-employed and gig
+        workers. The first estimate for a month is revised in each of the two following months as more businesses report,
+        and once a year the level is benchmarked to the near-complete count of jobs from unemployment insurance tax
+        records, which can move it noticeably. Jobs at businesses that open or close between samples are estimated with a
+        model, which errs most at turning points. Strikes, storms and the timing of the survey week can shift a month, and
+        the monthly change carries a sampling error that the BLS publishes with its estimates, so single months say less
+        than a trend.
+
+        Close relatives are the household survey, the unemployment rate, the initial and continuing jobless claims, the
+        recession indicator, the Sahm rule and the wage growth.
+
+        For more information, see the following sources:
+
+        - U.S. Bureau of Labor Statistics, Handbook of Methods, Current Employment Statistics:
+          https://www.bls.gov/opub/hom/ces/home.htm
         - National Bureau of Economic Research, Business Cycle Dating Procedure: Frequently Asked Questions:
           https://www.nber.org/research/business-cycle-dating/business-cycle-dating-procedure-frequently-asked-questions
-
-        The series is the monthly level of employment in thousands of persons, seasonally adjusted, so 156857 means
-        156.857 million jobs. It is not the monthly change the headline "jobs added" number refers to; the growth gives
-        that change.
 
         Also known as: NFP, nonfarm employment, the "jobs report".
 
@@ -2954,20 +3109,43 @@ class JobsEconomics:
         how many people newly file for unemployment benefits.
 
         Initial jobless claims count the people filing for unemployment insurance in the United States for the first time
-        in a given week. The Department of Labor publishes them weekly, and FRED republishes them. Because they are
-        reported weekly, where nonfarm payrolls (see get_nonfarm_payrolls) are monthly, they show a rise in layoffs
-        within weeks. The continued claims of the same report are in get_continuing_jobless_claims.
+        in a given week. They answer how many workers are losing their jobs right now, the most timely official reading of
+        layoffs.
 
-        Each week is dated by the Saturday it ends, the week the claims were filed. On monthly, quarterly or yearly data
-        the weeks are combined into that period: by default their average, as FRED converts its weekly series, or the
-        highest, lowest or last week of the period.
+        The Department of Labor compiles them from the state unemployment insurance programmes and publishes them weekly,
+        seasonally adjusted, and FRED republishes them. Because they are reported weekly, where nonfarm payrolls are
+        monthly, they show a rise in layoffs within weeks. The continued claims of the same report count the people who
+        keep receiving benefits. Each week is dated by the Saturday it ends, the week the claims were filed. On monthly,
+        quarterly or yearly data the weeks are combined into that period: by default their average, as FRED converts its
+        weekly series, or the highest, lowest or last week of the period.
 
-        The formula is as follows, with Claims_w the claims of week w of the N weeks ending in the month:
+        The formula for the monthly claims is as follows, with Claims_w the claims of week w of the N weeks ending in the
+        month:
 
         - Average Monthly Claims = sum(w=1..N, Claims_w) / N
         - Highest Monthly Claims = max(Claims_w)
 
         The first line is the average (the default), the second the highest week.
+
+        A sustained rise in claims signals that layoffs are spreading, while low and stable claims point to a labour
+        market where few people lose their jobs. Initial claims measure inflows into unemployment and continued claims how
+        long people stay there, so the two together show whether job losers find new work quickly. Claims compare best
+        with their own recent level and their four-week average, which the Department of Labor reports to smooth single
+        weeks.
+
+        Weekly figures are noisy: holidays, storms, the summer retooling of car plants and the seasonal factors themselves
+        move single weeks, and the seasonal adjustment struggles when claims change as abruptly as in 2020. Claims cover
+        only people eligible and willing to file: the self-employed, those who quit and new entrants to the labour force
+        are not in them, and eligibility rules and the ease of filing differ by state and change over time, so the level
+        compares poorly across decades. Fraudulent and duplicate claims can inflate the count, and the latest week is
+        revised the week after.
+
+        Close relatives are the continuing jobless claims, the insured unemployment rate, the nonfarm payrolls, the
+        unemployment rate, the Sahm rule and the recession indicator.
+
+        For more information, see the following source:
+
+        - U.S. Department of Labor, Unemployment Insurance Weekly Claims Data: https://oui.doleta.gov/unemploy/claims.asp
 
         Also known as: initial claims, new unemployment claims, jobless claims, monthly
         average of initial claims.

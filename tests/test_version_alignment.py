@@ -86,7 +86,7 @@ def test_versions_are_aligned():
 
 
 def test_gemini_context_is_the_plugin_skill():
-    # Gemini CLI and Claude get the same guidance: GEMINI.md is the plugin skill without
+    # Gemini CLI and Claude get the same guidance: assets/skills/GEMINI.md is the plugin skill without
     # its frontmatter. Regenerate it by copying the skill's text after the second "---".
     skill = (
         PROJECT_ROOT
@@ -100,8 +100,8 @@ def test_gemini_context_is_the_plugin_skill():
     manifest = json.loads((PROJECT_ROOT / "gemini-extension.json").read_text())
 
     assert (PROJECT_ROOT / manifest["contextFileName"]).read_text() == body, (
-        "GEMINI.md differs from plugins/financetoolkit/skills/financial-analysis/SKILL.md; "
-        "copy the skill's text after its frontmatter into GEMINI.md"
+        "assets/skills/GEMINI.md differs from plugins/financetoolkit/skills/financial-analysis/SKILL.md; "
+        "copy the skill's text after its frontmatter into assets/skills/GEMINI.md"
     )
 
 

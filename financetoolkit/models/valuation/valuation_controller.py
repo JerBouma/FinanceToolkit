@@ -2375,16 +2375,40 @@ class ValuationModels:
         capital invested in it.
 
         Market Value Added (MVA) is the difference between a company's market value, that of both its equity
-        and its debt, and all the capital that has historically been invested in it. It is the market-priced
-        counterpart to Economic Value Added (EVA): where EVA measures a single period's excess return over the
-        cost of capital, MVA reflects the market's cumulative, forward-looking verdict on all of a company's
-        expected future EVA.
+        and its debt, and all the capital that has been invested in it. It answers how much wealth the company
+        has created for its investors over and above what they put in, as the market judges it today. Stewart
+        (1991) introduced it next to the economic value added, as its market-priced counterpart: where the
+        economic value added measures a single period's excess return over the cost of capital, the MVA reflects
+        the market's verdict on all the economic value added it expects in the future, discounted to today.
 
         The formula for the Market Value Added is as follows:
 
-            - Market Value of Equity = Share Price * Total Shares Outstanding
-            - Invested Capital = Total Equity + Total Debt
-            - MVA = (Market Value of Equity + Market Value of Debt) - Invested Capital
+        - Market Value of Equity = Share Price * Total Shares Outstanding
+        - Invested Capital = Total Equity + Total Debt
+        - MVA = (Market Value of Equity + Market Value of Debt) - Invested Capital
+
+        Where Share Price is the closing price at the end of the fiscal period, Total Shares Outstanding the
+        weighted average (diluted) shares of the income statement, Total Equity and Total Debt the balances of
+        the balance sheet of that day and Market Value of Debt the book value of the Total Debt. With the debt at
+        its book value on both sides, the MVA comes down to the market value of the equity minus its book value,
+        in the reporting currency.
+
+        A positive MVA means the market values the company above the capital invested in it, because it expects
+        returns above the cost of capital; a negative one means the market expects the capital to earn less than
+        it costs, so the company is worth less than was put in. The MVA grows when the company invests in projects
+        that earn more than their cost of capital and when the market raises its expectations. As an amount it
+        favours large companies, so divide it by the invested capital, or look at the price-to-book ratio and
+        Tobin's Q, to compare companies of different sizes, and follow it over time next to the economic value
+        added that should justify it.
+
+        The MVA moves with the share price, so a market rally or sell-off can change it more than a year of
+        operations does, and it measures expectations rather than results. The invested capital is the book
+        value, which understates the capital put in wherever accounting has written it off: research and brand
+        building expensed under IAS 38, accumulated losses, and goodwill impaired under IAS 36 all lower the book
+        value and raise the MVA without any value being created. Stewart (1991) adds such items back as equity
+        equivalents; this calculation takes the balance sheet as reported. The Total Equity includes the
+        minority interests while the market value covers only the common shares, which lowers the MVA of
+        companies with large minority stakes.
 
         Also known as: MVA, market value added.
 
@@ -2413,9 +2437,6 @@ class ValuationModels:
             pd.DataFrame: DataFrame containing the MVA and its components.
 
         Notes:
-        - A positive MVA indicates that the market believes management has created value in
-        excess of the capital invested in the company. A negative MVA indicates the market
-        values the company below the capital that has historically been invested in it.
         - The Market Value of Debt is approximated as the closing book value of Total Debt,
         the same simplification used in the Weighted Average Cost of Capital calculation
         elsewhere in this module.
@@ -2430,6 +2451,12 @@ class ValuationModels:
         References:
         - Stern, Joel M., G. Bennett Stewart, and Donald H. Chew. "The EVA Financial
         Management System." Journal of Applied Corporate Finance, Vol. 8, No. 2, 1995, pp. 32-46.
+        https://doi.org/10.1111/j.1745-6622.1995.tb00285.x
+        - Stewart, G. Bennett. "The Quest for Value: A Guide for Senior Managers." HarperBusiness, 1991.
+        - IFRS Foundation, IAS 36 Impairment of Assets:
+        https://www.ifrs.org/issued-standards/list-of-standards/ias-36-impairment-of-assets/
+        - IFRS Foundation, IAS 38 Intangible Assets:
+        https://www.ifrs.org/issued-standards/list-of-standards/ias-38-intangible-assets/
 
         As an example:
 
@@ -2519,17 +2546,39 @@ class ValuationModels:
         The Return on Incremental Invested Capital (ROIIC) is the growth in after-tax operating profit over the
         capital invested to produce it. Where the Return on Invested Capital measures the return on all the
         capital in place, ROIIC measures the return on the newest investments, which shows whether growth
-        creates value: growth adds value only while the ROIIC exceeds the cost of capital.
+        creates value: growth adds value only while the ROIIC exceeds the cost of capital (Koller, Goedhart and
+        Wessels, 2020). It answers the question behind every plan to grow: does the next unit of capital earn as
+        much as the capital already in the business, or is the company investing in ever weaker projects?
 
         The formula for the Return on Incremental Invested Capital is as follows:
 
-            - NOPAT = EBIT * (1 - Tax Rate)
-            - Invested Capital = Total Equity + Total Debt
-            - ROIIC_t = (NOPAT_t - NOPAT_{t-n}) / (Invested Capital_{t-1} - Invested Capital_{t-1-n})
+        - NOPAT = EBIT * (1 - Tax Rate)
+        - Invested Capital = Total Equity + Total Debt
+        - ROIIC_t = (NOPAT_t - NOPAT_{t-n}) / (Invested Capital_{t-1} - Invested Capital_{t-1-n})
 
-        Where n is the number of years and t the year. Following Mauboussin and Callahan, the invested capital
-        is lagged by a year: the capital invested in a year earns its profit in the years after. A longer span
-        (such as 3 or 5 years) smooths the lumpy year-to-year changes.
+        Where n is the number of years and t the year, EBIT the reported Operating Income (summed over the
+        trailing four quarters on quarterly data), Tax Rate the effective tax rate kept within 0 and 1, NOPAT the
+        net operating profit after taxes, and Total Equity and Total Debt the balances at the end of the year.
+        Following Mauboussin and Callahan (2014), the invested capital is lagged by a year: the capital invested
+        in a year earns its profit in the years after. A longer span (such as 3 or 5 years) smooths the lumpy
+        year-to-year changes. The result is a decimal, and NaN where the invested capital did not grow.
+
+        An ROIIC above the cost of capital means the new investments create value and growth is worth pursuing; one
+        below it means the company grows by investing at returns its investors could beat elsewhere, and an
+        ROIIC well above the return on invested capital means the returns on the business are rising. Compare it
+        with the weighted average cost of capital, with the return on invested capital, which it pulls towards
+        itself over time, and with the economic value added, which turns the spread over the cost of capital into
+        an amount.
+
+        A single year's ROIIC swings wildly, as a small change in invested capital in the denominator can make
+        it huge, and the NOPAT moves with the cycle, prices and one-off items that have nothing to do with the
+        new capital: a recovery from a recession shows a high ROIIC on little investment. The invested capital
+        is the book value, so acquisitions add their full price including goodwill while organic investment in
+        research, brands or people, expensed under IAS 38, adds nothing, which makes companies that grow
+        organically through the income statement show a high ROIIC. Buybacks lower the equity and with it the
+        invested capital, and goodwill impairments under IAS 36 do the same without any capital being returned.
+        Read it over several years and next to the growth in NOPAT, as a high ROIIC on a tiny investment says
+        little about the room the company has to reinvest.
 
         For more information, see the following sources:
 
@@ -2537,6 +2586,10 @@ class ValuationModels:
           Credit Suisse Global Financial Strategies.
         - Koller, T., Goedhart, M. and Wessels, D. (2020). "Valuation: Measuring and Managing the
           Value of Companies." Wiley, 7th edition.
+        - IFRS Foundation, IAS 36 Impairment of Assets:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-36-impairment-of-assets/
+        - IFRS Foundation, IAS 38 Intangible Assets:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-38-intangible-assets/
 
         Also known as: ROIIC, incremental ROIC, return on new invested capital, RONIC.
 
@@ -5314,22 +5367,51 @@ class ValuationModels:
         capital, both debt and equity holders.
 
         Free Cash Flow to the Firm (FCFF) is the cash flow available to all providers of capital, both debt and
-        equity holders: what is left after the company has paid all of its operating expenses and invested in
-        the assets needed to sustain its operations. Because it is measured before any financing cash flows,
-        FCFF is capital-structure neutral, making it the cash flow base typically discounted at the Weighted
-        Average Cost of Capital (WACC) when valuing the Enterprise Value of a company directly.
+        equity holders: what is left after the company has paid all of its operating expenses and taxes and
+        invested in the assets needed to sustain and grow its operations. It answers how much cash the business
+        itself generates, whatever way it is financed. Because it is measured before any financing cash flows, it
+        is the cash flow that a discounted cash flow valuation discounts at the weighted average cost of capital
+        into the enterprise value (Damodaran, 2012).
 
         The formula for the Free Cash Flow to the Firm is as follows:
 
-            - NOPAT = EBIT * (1 - Corporate Tax Rate)
-            - FCFF = NOPAT + Depreciation and Amortization - Capital Expenditure -
-            Change in Net Working Capital
+        - NOPAT = EBIT * (1 - Corporate Tax Rate)
+        - FCFF = NOPAT + Depreciation and Amortization - Capital Expenditure - Change in Net Working Capital
+
+        Where EBIT is the reported Operating Income, Corporate Tax Rate the effective tax rate (Income Tax Expense
+        over Income Before Tax, kept within 0 and 1), NOPAT the net operating profit after taxes, Depreciation and
+        Amortization the non-cash charge of the income statement, and Capital Expenditure and Change in Net
+        Working Capital the amounts spent on fixed assets and the increase in working capital from the cash flow
+        statement, both as positive amounts. The flows cover one period, or the sum of the trailing periods
+        when a trailing window is given, in the reporting currency.
+
+        A positive FCFF means the operations fund their own investment and leave cash for lenders and
+        shareholders; a negative one means the company invests more than it earns and needs financing, which is
+        healthy for a young company investing in returns above its cost of capital and a warning for a mature one.
+        The FCFF is lumpy, as capital spending comes in waves, so read it over several years and against the
+        NOPAT: the gap between the two is the reinvestment, and the reinvestment over the invested capital is
+        the growth it can support. Compare it with the free cash flow to equity, which deducts the payments to
+        lenders, and with the reported free cash flow, which is after interest.
+
+        The capital expenditure covers only the purchases of fixed assets, so a company that grows by
+        acquisitions shows a high FCFF while it spends its cash on businesses it buys. The change in working
+        capital of the cash flow statement swings with the timing of payments around the period end, and a
+        company that stretches its suppliers at the year end lifts its FCFF for that year only. Since IFRS 16,
+        lease payments are split into depreciation of the right-of-use assets and interest, and the new leases
+        do not count as capital expenditure, so the FCFF of a lease-heavy company is higher than under the old
+        rules while the lease payments come out of the financing cash flows instead. The effective tax rate of a
+        single year includes one-off tax items, and a year without a pre-tax profit gets a tax rate of 0, so its
+        operating profit counts as untaxed. Share-based compensation is an expense under IFRS 2 that the EBIT includes, so
+        it lowers the FCFF here, unlike in measures that start from the operating cash flow.
 
         Also known as: FCFF, unlevered free cash flow.
 
-        For more information, see the following book:
+        For more information, see the following sources:
 
         - Damodaran, A. (2012). "Investment Valuation." Wiley, 3rd edition, chapter 15.
+        - IFRS Foundation, IFRS 16 Leases: https://www.ifrs.org/issued-standards/list-of-standards/ifrs-16-leases/
+        - IFRS Foundation, IFRS 2 Share-based Payment:
+          https://www.ifrs.org/issued-standards/list-of-standards/ifrs-2-share-based-payment/
 
         Args:
             rounding (int, optional): The number of decimals to round the results to. Defaults to None.
@@ -5456,20 +5538,52 @@ class ValuationModels:
         holders.
 
         Free Cash Flow to Equity (FCFE) is the cash flow available to a company's common equity holders: what
-        is left after all operating expenses, reinvestment needs, and net payments to (or from) debt holders
-        have been accounted for. Unlike FCFF, FCFE is a levered cash flow measure and should be discounted at
-        the Cost of Equity, not the Weighted Average Cost of Capital, when used to value equity directly.
+        is left after all operating expenses, taxes, reinvestment needs, and net payments to (or from) debt
+        holders have been accounted for. It answers how much cash the company could pay out to its shareholders
+        as dividends and buybacks without running down its cash or changing its plans. Damodaran (2012) uses it
+        as the potential dividend: unlike the free cash flow to the firm it is a levered cash flow, after the
+        interest and the debt flows, so it is discounted at the cost of equity, not the weighted average cost of
+        capital, when it values the equity directly.
 
         The formula for the Free Cash Flow to Equity is as follows:
 
-            - FCFE = Net Income + Depreciation and Amortization - Capital Expenditure -
-            Change in Net Working Capital + Net Borrowing
+        - FCFE = Net Income + Depreciation and Amortization - Capital Expenditure - Change in Net Working Capital
+          + Net Borrowing
+
+        Where Net Income is the bottom line of the income statement (after interest and taxes), Depreciation and
+        Amortization the non-cash charge of the income statement, Capital Expenditure and Change in Net Working
+        Capital the amounts spent on fixed assets and the increase in working capital from the cash flow
+        statement, both as positive amounts, and Net Borrowing the Net Debt Issued of the cash flow statement,
+        the new debt minus the repayments. The flows cover one period, or the sum of the trailing periods when a
+        trailing window is given, in the reporting currency.
+
+        A positive FCFE is cash the company can return to its shareholders; a negative one means it needs new
+        equity or has to draw on its cash. Comparing the FCFE with what the company actually pays out in dividends
+        and buybacks shows whether it hoards cash, pays out what it can afford, or pays more than it generates
+        and funds the difference with debt or its cash balance. Read it over several years, as both the
+        investment and the borrowing come in waves, and next to the free cash flow to the firm, the difference
+        being mainly the after-tax interest and the net borrowing, and the residual income, its accrual-based
+        counterpart for valuing the equity.
+
+        The net borrowing makes the FCFE as high as the company chooses to borrow: a year with a large bond issue
+        shows a high FCFE that is not sustainable, and a year of repayments a low one, so a valuation should use
+        the borrowing that keeps the leverage stable rather than that of one year. The net income here includes
+        the preferred dividends, which belong to the preferred shareholders, so the FCFE overstates what the
+        common shareholders can receive where there is preferred stock. The capital expenditure covers only the
+        purchases of fixed assets, so a company that grows by acquisitions shows a high FCFE while it spends its
+        cash on businesses it buys, and one-off gains and losses in the net income that are not cash, such as an
+        impairment under IAS 36, move it without any cash moving. Since IFRS 16 the principal of the lease
+        payments is a financing cash flow that the net borrowing may not include, which overstates the FCFE of
+        lease-heavy companies.
 
         Also known as: FCFE, levered free cash flow.
 
-        For more information, see the following book:
+        For more information, see the following sources:
 
         - Damodaran, A. (2012). "Investment Valuation." Wiley, 3rd edition, chapter 14.
+        - IFRS Foundation, IAS 36 Impairment of Assets:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-36-impairment-of-assets/
+        - IFRS Foundation, IFRS 16 Leases: https://www.ifrs.org/issued-standards/list-of-standards/ifrs-16-leases/
 
         Args:
             rounding (int, optional): The number of decimals to round the results to. Defaults to None.
@@ -6123,21 +6237,46 @@ class ValuationModels:
         declines linearly over a number of years, after which the dividends grow at the stable rate forever.
         It is a closed-form approximation of the three-stage dividend discount model: the Gordon Growth Model
         at the stable rate plus the value of the extra growth during the decline, which is about half the
-        high-growth period (H) times the extra growth.
+        high-growth period (H) times the extra growth. It answers what a dividend payer is worth when its
+        current fast dividend growth is expected to fade towards that of the economy, without the year-by-year
+        projection a multi-stage model needs.
 
         The formula for the H-Model is as follows:
 
-            - H = High Growth Periods / 2
-            - Intrinsic Value = Dividends Per Share * (1 + Stable Growth Rate) / (Rate of
-            Return - Stable Growth Rate) + Dividends Per Share * H * (High Growth Rate -
-            Stable Growth Rate) / (Rate of Return - Stable Growth Rate)
+        - H = High Growth Periods / 2
+        - Intrinsic Value = Dividends Per Share * (1 + Stable Growth Rate) / (Rate of Return - Stable Growth Rate)
+          + Dividends Per Share * H * (High Growth Rate - Stable Growth Rate) /
+          (Rate of Return - Stable Growth Rate)
+
+        Where Dividends Per Share is the dividend per share of the year valued (the dividends of the complete
+        year, or of the trailing four quarters on quarterly data), High Growth Rate the growth at the start of
+        the decline (by default the compound annual growth of the dividends per share so far), Stable Growth Rate
+        the growth the decline ends at and holds forever after it (by default the dividend growth kept between 0
+        and a long-run growth rate of 0.025), High Growth Periods the number of years of the decline, H its half
+        and Rate of Return the required return on equity (by default the CAPM cost of equity of each period). The
+        rates are yearly decimals, and the value is per share in the currency of the dividends.
+
+        The first term is the value of the dividends if they grew at the stable rate from today; the second adds
+        the value of the extra growth while it fades, which grows in proportion with the length of the decline
+        and the gap between the two growth rates. A value above the share price says that the market expects
+        less growth or demands a higher return than the inputs assume; the gap is best read by asking which
+        high growth rate or rate of return would bring the value to the price. Compare it with the Gordon Growth
+        Model, which leaves out the fading growth, and the two-stage dividend discount model, which projects
+        the high growth year by year.
+
+        The model values dividends only, so it says little about a company that pays out a small part of its
+        earnings or returns its cash through buybacks, and nothing about one that pays no dividend. The default
+        high growth rate is the growth of the dividends in the past, which for a company that raised its dividend
+        from a low base is far higher than any growth it can keep, and a cut or a special dividend in the history
+        moves it a lot. Both terms divide by the spread between the rate of return and the stable growth rate, so
+        a small change in either rate moves the value strongly.
 
         Also known as: H-Model, Fuller-Hsia model, H model dividend discount model.
 
         For more information, see the following sources:
 
         - Fuller, R.J. and Hsia, C.-C. (1984). "A Simplified Common Stock Valuation Model." Financial
-          Analysts Journal, 40(5), 49-56.
+          Analysts Journal, 40(5), 49-56. https://doi.org/10.2469/faj.v40.n5.49
         - Damodaran, A. (2012). "Investment Valuation." Wiley, 3rd edition, chapter 13.
 
         Args:
@@ -6292,29 +6431,92 @@ class ValuationModels:
         company's fundamentals justify: the multiples the dividend discount and residual income models imply
         for a constant payout ratio, Return on Equity and growth rate. Comparing them with the actual multiples
         shows whether the market prices a company above or below what its profitability, payout and growth
-        justify at a given required rate of return.
+        justify at a given required rate of return. They turn the constant growth dividend discount model of
+        Gordon (1959) into the multiples investors quote, so that a multiple can be judged by the fundamentals
+        that drive it rather than only by those of peers (Damodaran, 2012).
 
-        The formula for the justified multiples is as follows:
+        All of them share the same inputs. The Growth Rate is the sustainable growth rate, the return on equity
+        times the share of the earnings that is retained, unless a growth rate is given:
 
-            - Growth Rate = Return on Equity * (1 - Payout Ratio)
-            - Justified Trailing PE = Payout Ratio * (1 + Growth Rate) / (Rate of Return - Growth Rate)
-            - Justified Leading PE = Payout Ratio / (Rate of Return - Growth Rate)
-            - Justified PB = (Return on Equity - Growth Rate) / (Rate of Return - Growth Rate)
-            - Net Profit Margin = Net Income / Revenue
-            - Justified PS = Net Profit Margin * Payout Ratio * (1 + Growth Rate) / (Rate of Return - Growth Rate)
-            - Price to Earnings Ratio = Share Price / (Net Income / Weighted Average Shares)
-            - Price to Book Ratio = Share Price / (Total Shareholder Equity / Weighted Average Shares)
-            - Price to Sales Ratio = Share Price / (Revenue / Weighted Average Shares)
+        - Growth Rate = Return on Equity * (1 - Payout Ratio)
 
-        Where Justified PE, PB and PS are the justified P/E, P/B and P/S, and the Growth Rate is the sustainable
-        growth rate of the first line unless a growth rate is given.
+        Where Return on Equity is the Net Income over the Total Shareholder Equity at the beginning of the
+        period, Payout Ratio the dividends paid of the cash flow statement over the Net Income, and the flows
+        those of a year (the trailing four quarters on quarterly data). The growth rate holds forever, so by
+        default it is kept between 0 and a long-run growth rate of 0.025, as no company can outgrow the economy
+        forever, and the Rate of Return is the required return on equity, by default the CAPM cost of equity of
+        each period.
+
+        The Justified Trailing P/E is the price-to-earnings ratio on the earnings of the past year that the
+        dividend discount model supports: the dividend of next year, the current one grown once, over the spread
+        of the rate of return over the growth rate, per unit of the current earnings.
+
+        The formula for the Justified Trailing P/E is as follows:
+
+        - Justified Trailing PE = Payout Ratio * (1 + Growth Rate) / (Rate of Return - Growth Rate)
+
+        Where Justified Trailing PE is the Justified Trailing P/E. It compares with the actual price-to-earnings
+        ratio, the share price at the end of the period over the Net Income per weighted average share. A higher
+        payout or growth and a lower rate of return raise it, but growth and payout pull against each other, as
+        a company that pays out more retains less and grows slower at the same return on equity.
+
+        The Justified Leading P/E is the same multiple on next year's earnings, so the growth of the current
+        earnings into next year drops out.
+
+        The formula for the Justified Leading P/E is as follows:
+
+        - Justified Leading PE = Payout Ratio / (Rate of Return - Growth Rate)
+
+        Where Justified Leading PE is the Justified Leading P/E. It is the trailing one divided by one plus the
+        growth rate, and suits a comparison with a price-to-earnings ratio on forecast earnings.
+
+        The Justified P/B is the price-to-book ratio the residual income model supports: the book value is worth
+        more than its accounting value only to the extent that the return on equity exceeds the rate of return.
+
+        The formula for the Justified P/B is as follows:
+
+        - Justified PB = (Return on Equity - Growth Rate) / (Rate of Return - Growth Rate)
+
+        Where Justified PB is the Justified P/B. A return on equity equal to the rate of return justifies a
+        price-to-book ratio of exactly one, whatever the growth, as growth at a return equal to the cost of
+        equity adds no value; a return above it justifies a premium to the book value and one below it a
+        discount. It compares with the actual price-to-book ratio, the share price over the Total Shareholder
+        Equity per weighted average share.
+
+        The Justified P/S is the justified trailing price-to-earnings ratio scaled by the net profit margin, the
+        price-to-sales ratio a company's profitability supports.
+
+        The formula for the Justified P/S starts from the net profit margin over the same year:
+
+        - Net Profit Margin = Net Income / Revenue
+        - Justified PS = Net Profit Margin * Payout Ratio * (1 + Growth Rate) / (Rate of Return - Growth Rate)
+
+        Where Justified PS is the Justified P/S and Revenue the revenue of the income statement. A margin twice as
+        high justifies a price-to-sales ratio twice as high, which is why a price-to-sales ratio means little
+        without the margin behind it. It compares with the actual price-to-sales ratio, the share price over the
+        Revenue per weighted average share.
+
+        The justified multiples are only as good as the assumption that the payout, the return on equity and the
+        growth stay as they are forever, and they react strongly to the spread between the rate of return and
+        the growth rate: halving that spread doubles every multiple. A company that returns its cash through
+        buybacks rather than dividends has a low payout ratio and a low justified price-to-earnings ratio that
+        understates its value. A company that pays no dividend or makes a loss has no meaningful justified
+        price-to-earnings or price-to-sales ratio, and one-off items in the net income move the return on equity
+        and the margin. Book values lowered by buybacks, goodwill impairments under IAS 36 or research expensed
+        under IAS 38 lift the return on equity and with it the justified price-to-book ratio.
 
         Also known as: justified P/E, justified P/B, justified P/S, fundamental P/E, warranted
         multiples, justified price-to-sales.
 
-        For more information, see the following book:
+        For more information, see the following sources:
 
         - Damodaran, A. (2012). "Investment Valuation." Wiley, 3rd edition, chapters 18 to 20.
+        - Gordon, M. J. (1959). "Dividends, Earnings, and Stock Prices." The Review of Economics and
+          Statistics, 41(2), 99-105. https://doi.org/10.2307/1927792
+        - IFRS Foundation, IAS 36 Impairment of Assets:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-36-impairment-of-assets/
+        - IFRS Foundation, IAS 38 Intangible Assets:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-38-intangible-assets/
 
         Args:
             rate_of_return (float, list or dict, optional): The required rate of return on
@@ -6477,14 +6679,43 @@ class ValuationModels:
         required by its equity holders.
 
         Residual income is the profit a company generates in excess of the return required by its equity
-        holders. It is the equity-side counterpart to Economic Value Added (EVA), and underpins the Residual
-        Income Model, an alternative equity valuation lens to a traditional Discounted Cash Flow (DCF) that
-        also applies when a company's free cash flows are negative or unpredictable but its accounting earnings are
-        more stable.
+        holders: the net income minus a charge for the equity capital the shareholders have tied up in the
+        company. It answers whether the company earned enough on the shareholders' money to justify keeping it
+        invested, which net income alone does not, as net income charges the cost of debt but not the cost of
+        equity. It is the equity-side counterpart to the economic value added, which charges the cost of all
+        capital against the operating profit, and it underpins the residual income model of Ohlson (1995): with
+        clean surplus accounting the value of the equity equals its book value plus the present value of all
+        future residual income. That model also applies when the free cash flows are negative or unpredictable
+        while the accounting earnings are more stable.
 
         The formula for the residual income is as follows:
 
-            - Residual Income_t = Net Income_t - (Cost of Equity * Book Value of Equity(t-1))
+        - Residual Income_t = Net Income_t - (Cost of Equity * Book Value of Equity(t-1))
+
+        Where Net Income is the bottom line of the income statement over the period, Book Value of Equity(t-1) the
+        Total Shareholder Equity minus the Preferred Stock at the beginning of the period (the end of the
+        previous one) and Cost of Equity the required return of the CAPM over the same period: the risk free rate
+        plus the beta times the market risk premium. On quarterly data both the net income and the cost of
+        equity cover a quarter, or the trailing periods when a trailing window is given, so the residual income
+        is in the reporting currency per period of the flows.
+
+        A positive residual income means the company earned more than its shareholders required on the capital
+        they had invested, and a negative one that it fell short of it, even while it reported a profit. Dividing
+        it by the beginning book value gives the spread of the return on equity over the cost of equity, which
+        compares companies of different sizes; its level and its trend over the years show whether the company
+        keeps earning that spread or competition wears it down. Compare it with the economic value added, which
+        measures the same excess return on all the capital, and with the market value added, the market's
+        verdict on the excess returns it expects.
+
+        The residual income rests on the book value, so whatever distorts the equity distorts the charge. Share
+        buybacks shrink the book value and with it the charge, which lifts the residual income without any
+        change in the business. Research, brands and other intangibles that IAS 38 requires to be expensed keep
+        the equity of many technology and consumer companies low, so their residual income is high on a capital
+        base that understates what was invested, and a company with negative equity gets a capital charge with
+        the wrong sign. Items that bypass the income statement and go straight to equity as other comprehensive
+        income under IAS 1, such as currency translation differences and pension remeasurements, break the clean
+        surplus relation the model rests on. The cost of equity is an estimate of a beta and a risk premium, so
+        the residual income is only as reliable as those estimates.
 
         Also known as: RI, economic profit (equity variant), abnormal earnings.
 
@@ -6515,10 +6746,6 @@ class ValuationModels:
             pd.DataFrame: DataFrame containing the Residual Income and its components.
 
         Notes:
-        - A positive Residual Income indicates that the company generated more profit than
-        equity holders required given the capital they have invested. A negative Residual
-        Income indicates the company failed to earn its equity holders' required return, even
-        if it still reported a positive Net Income.
         - The Cost of Equity follows from the Capital Asset Pricing Model (CAPM), as in
           `get_weighted_average_cost_of_capital`: the risk-free rate of the period plus Beta
           times the market risk premium, by default the equity risk premium of the company's
@@ -6535,6 +6762,11 @@ class ValuationModels:
         References:
         - Ohlson, James A. "Earnings, Book Values, and Dividends in Equity Valuation."
         Contemporary Accounting Research, Vol. 11, No. 2, 1995, pp. 661-687.
+        https://doi.org/10.1111/j.1911-3846.1995.tb00461.x
+        - IFRS Foundation, IAS 1 Presentation of Financial Statements:
+        https://www.ifrs.org/issued-standards/list-of-standards/ias-1-presentation-of-financial-statements/
+        - IFRS Foundation, IAS 38 Intangible Assets:
+        https://www.ifrs.org/issued-standards/list-of-standards/ias-38-intangible-assets/
 
         As an example:
 
@@ -6633,18 +6865,49 @@ class ValuationModels:
 
         The Present Value of Growth Opportunities (PVGO) is the part of a share price that pays for a company's
         future growth. It is the difference between the share price and the value of the company's current
-        earnings as a perpetuity without growth, the Earnings per Share divided by the Cost of Equity.
+        earnings as a perpetuity without growth, the Earnings per Share divided by the Cost of Equity. It
+        answers how much of what an investor pays rests on growth that has yet to happen, and how much on the
+        earnings the company already makes. Miller and Modigliani (1961) split the value of a share this way, and
+        showed that growth adds value only when the new investments earn more than the cost of capital: a
+        company that reinvests at exactly its cost of capital grows its earnings without adding to its value.
 
         The formula for the Present Value of Growth Opportunities is as follows:
 
-            - PVGO = Close Price - Earnings per Share / Cost of Equity
+        - PVGO = Close Price - Earnings per Share / Cost of Equity
+
+        Where Close Price is the share price at the end of the fiscal period (or of every day, applying each
+        period's earnings from its end on), Earnings per Share the Net Income (optionally less the preferred
+        dividends) over the weighted average diluted shares of the same period, and Cost of Equity the CAPM
+        required return over the span of those earnings, a decimal. On quarterly data both cover a quarter, or a
+        year with four trailing quarters, and the PVGO is in the currency of the share price.
+
+        A high PVGO, especially as a share of the price, means the market pays mostly for growth to come, which
+        is the case for young and fast-growing companies; a PVGO near zero means the price is about what the
+        current earnings are worth if they never grow, as for a mature company. A negative PVGO means the market
+        values the company below its no-growth value, because it expects the earnings to fall or doubts they
+        will last, or because the cost of equity is set too high. Compare it with the company's own history and
+        with peers, and read it next to the earnings yield, as the share of the price that pays for growth is one
+        minus the earnings yield over the cost of equity, and next to the earnings power value, which asks the same
+        question with normalized operating earnings.
+
+        The result depends on the earnings of a single period. A cyclical peak, a one-off gain or a write-down
+        changes the no-growth value and so moves the PVGO the other way without any change in the growth outlook,
+        and a loss makes the no-growth value negative and the PVGO larger than the price, which then means
+        nothing. Diluted earnings per share under IAS 33 count the shares from options and convertibles, which
+        lowers the no-growth value compared with basic earnings. The no-growth value is the earnings divided by
+        the cost of equity, so a cost of equity of 0.08 instead of 0.10 raises it by a quarter and lowers the PVGO
+        by as much; the estimate of the beta and the risk premium matters as much as the earnings.
 
         Also known as: PVGO, growth value.
 
-        For more information, see the following book:
+        For more information, see the following sources:
 
         - Brealey, R.A., Myers, S.C. and Allen, F. (2020). "Principles of Corporate Finance." McGraw-Hill,
           13th edition, chapter 4 (The Value of Common Stocks).
+        - Miller, M.H. and Modigliani, F. (1961). "Dividend Policy, Growth, and the Valuation of Shares." The
+          Journal of Business, 34(4), 411-433. https://doi.org/10.1086/294442
+        - IFRS Foundation, IAS 33 Earnings per Share:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-33-earnings-per-share/
 
         Args:
             calculate_daily (bool, optional): Whether to calculate the PVGO using daily historical data.
@@ -8032,21 +8295,49 @@ class ValuationModels:
         Calculate the Earnings Power Value (EPV), the value of a company's current earnings if
         they never grew.
 
-        The Earnings Power Value (EPV) is the value of a company's current earnings if they never grew. Bruce
-        Greenwald uses it to separate what is known (today's earnings power) from what is speculative (growth):
-        the operating margin is averaged over several years and applied to the latest yearly revenue, taxed,
-        and capitalized at the cost of capital.
+        The Earnings Power Value (EPV) is the value of a company's current earnings if they never grew.
+        Greenwald, Kahn, Sonkin and van Biema (2001) use it to separate what is known (today's earnings power)
+        from what is speculative (growth), and so answer how much of a share price the business as it stands
+        supports: the operating margin is averaged over several years and applied to the latest yearly revenue,
+        taxed, and capitalized at the cost of capital. Averaging the margin over a cycle keeps a peak or a
+        trough year from setting the value, and leaving out growth avoids the least reliable input of a
+        discounted cash flow valuation.
 
         The formula for the Earnings Power Value is as follows:
 
-            - Normalized Operating Income = Average Operating Margin * Latest Revenue
-            - NOPAT = Normalized Operating Income * (1 - Average Tax Rate)
-            - Earnings Power Value = NOPAT / WACC
-            - EPV per Share = (EPV + Cash + Short Term Investments - Total Debt - Minority Interest -
-              Preferred Stock) / Shares Outstanding
+        - Normalized Operating Income = Average Operating Margin * Latest Revenue
+        - NOPAT = Normalized Operating Income * (1 - Average Tax Rate)
+        - Earnings Power Value = NOPAT / WACC
+        - EPV per Share = (EPV + Cash + Short Term Investments - Total Debt - Minority Interest -
+          Preferred Stock) / Shares Outstanding
 
-        A share price well above the EPV per share means the market pays for growth, which
-        only adds value when the company earns more than its cost of capital on it.
+        Where Average Operating Margin is the mean of the Operating Income over the Revenue of the last five
+        years (by default), Latest Revenue the revenue of the latest year (the trailing four quarters on
+        quarterly data), Average Tax Rate the mean of the Income Tax Expense over the Income Before Tax of the
+        same years, kept within 0 and 1, NOPAT the normalized net operating profit after taxes, WACC the weighted
+        average cost of capital (by default the company's latest one), EPV the Earnings Power Value, and Cash,
+        Short Term Investments, Total Debt, Minority Interest, Preferred Stock and Shares Outstanding (the
+        diluted weighted average shares) the latest figures of the statements. The Price to EPV is the share
+        price over the EPV per share.
+
+        A share price well above the EPV per share means the market pays for growth, which only adds value when
+        the company earns more than its cost of capital on it, and so only for a company with a lasting
+        competitive advantage; a price near or below it means the market expects little growth, or doubts that
+        the current earnings will last. Greenwald et al. (2001) compare the EPV with the reproduction value of the
+        assets: an EPV well above it points to a franchise that earns more than its capital costs, an EPV below
+        it to a business that destroys value. Compare it with the discounted cash flow value of the intrinsic
+        valuation, the gap between the two being what the growth assumptions add, and with the present value of
+        growth opportunities, which asks the same question with the reported earnings.
+
+        The value is a perpetuity, so it is very sensitive to the cost of capital: a WACC of 0.08 instead of
+        0.10 raises it by a quarter. The calculation assumes that maintenance capital expenditure equals the
+        depreciation, which overstates the earnings power of a company whose assets cost more to replace than
+        they did to buy, as in times of inflation, and understates it for one whose depreciation includes the
+        amortization of acquired intangibles that need no replacement. Greenwald et al. also add back the part of
+        the research, advertising and other spending that builds the business rather than maintains it, which
+        this calculation leaves in the operating income, so it understates the earnings power of companies that
+        invest heavily through the income statement. Five years can still fall within one phase of the cycle,
+        and a company whose margin changed for good over the period is valued at a margin it no longer earns.
 
         For more information, see the following book:
 
@@ -8213,10 +8504,50 @@ class ValuationModels:
         assumptions, so in every simulation the growth rate, the perpetual growth rate and the discount rate are
         drawn from normal distributions around their expected values, and the DCF of the intrinsic valuation is
         calculated for each draw. The spread of the outcomes, and the probability that the value exceeds the
-        share price, show how robust the conclusion is.
+        share price, show how robust the conclusion is: it answers not only what the company is worth on the
+        central assumptions, but how likely the share price is to be below its value given how uncertain those
+        assumptions are. Damodaran (2012) presents simulations as a way to use the whole distribution of an
+        input instead of its expected value alone.
 
-        Draws in which the discount rate does not exceed the perpetual growth rate by at
-        least half a percentage point are redrawn, as the terminal value is undefined there.
+        The formula for the Monte Carlo valuation draws the three rates in every simulation:
+
+        - g = Normal(Growth Rate, Growth Rate Volatility)
+        - g_p = Normal(Perpetual Growth Rate, Perpetual Growth Rate Volatility)
+        - WACC = Normal(Weighted Average Cost of Capital, Weighted Average Cost of Capital Volatility)
+
+        Where Normal is a draw from the normal distribution with that mean and standard deviation, each drawn
+        independently. Draws in which the discount rate does not exceed the perpetual growth rate by at least
+        half a percentage point are redrawn, as the terminal value is undefined there. The DCF then projects the
+        latest yearly cash flow over N years at the growth g, adds a terminal value that grows at g_p forever,
+        and discounts both at the WACC:
+
+        - Terminal Value = Cash Flow * (1 + g)^N * (1 + g_p) / (WACC - g_p)
+        - Enterprise Value = sum(t=1..N, Cash Flow * (1 + g)^t / (1 + WACC)^t) + Terminal Value / (1 + WACC)^N
+        - Value per Share = (Enterprise Value + Net Cash) / Shares Outstanding
+
+        Where Cash Flow is the latest yearly cash flow (by default the free cash flow to the firm, the trailing
+        four quarters on quarterly data), N the number of projection years, the rates yearly and compounded
+        once a year, Net Cash the latest Cash and Cash Equivalents plus Short Term Investments minus the Total
+        Debt, Minority Interest and Preferred Stock, and Shares Outstanding the latest diluted weighted average
+        shares. The result gives the mean, the standard deviation and the percentiles of the value per share over
+        all simulations, and the Probability Undervalued, the share of simulations in which the value per share
+        exceeds the latest share price.
+
+        A narrow distribution well above the share price is a robust case for undervaluation, one that straddles
+        the price says the conclusion hangs on the assumptions. The 5th and 95th percentiles show the range the
+        assumptions allow; the median is less affected than the mean by the long right tail the terminal value
+        produces when the discount rate comes close to the perpetual growth rate. Compare the result with the
+        single value of the intrinsic valuation, with the reverse discounted cash flow, which asks what growth the
+        share price implies, and with the earnings power value, which leaves growth out altogether.
+
+        The distribution reflects the volatilities that are put in, not the uncertainty of the business: they are
+        judgments, and doubling them widens the range without any new information. The rates are drawn independently,
+        while they are linked in practice (higher inflation raises both the discount rate and the nominal growth), so the
+        spread can be too narrow or too wide. Everything starts from a single year's cash flow, so a peak or a trough
+        year, a large working capital swing or a year of heavy investment shifts the whole distribution. With a few
+        projection years the terminal value makes up most of the value, so the perpetual growth rate and the discount rate
+        then matter more than the growth over the projection years. A probability undervalued of 0.9 is a statement about
+        the model, not the chance that the share price will rise.
 
         For more information, see the following book:
 

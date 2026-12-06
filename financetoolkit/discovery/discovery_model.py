@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, quote, urlparse
 import numpy as np
 import pandas as pd
 
-from financetoolkit import currencies_model
+from financetoolkit import currencies_model, helpers
 from financetoolkit.cache import policy_model
 from financetoolkit.cache.cache_controller import get_active_cache
 from financetoolkit.cache.request_model import redact_credentials
@@ -313,6 +313,15 @@ HOME_LISTING = "_home_listing"
 # A helper column: the exchange rate from a listing's currency to the US dollar.
 DOLLAR_RATE = "_dollar_rate"
 
+# The exchanges whose lines trade in several currencies: London has lines in pence, dollars,
+# euros and yen (Toyota's TYT.L), and FinancialModelingPrep gives the market cap and price of
+# each line in its own currency, so the currency of the exchange's country does not apply.
+LINE_CURRENCY_EXCHANGES = ("LSE",)
+# The most lines on those exchanges whose currency is looked up in their profile, a request
+# each. The largest market caps in their own currency go first, where a line in yen or won
+# stands out, and the lines beyond them are taken to be in the currency of the exchange.
+MAXIMUM_LINE_CURRENCY_LOOKUPS = 200
+
 COUNTRY_CURRENCIES = {
     # The Americas.
     "US": "USD",
@@ -476,16 +485,19 @@ def get_stock_screener(
             the screener when the currency of the listings is known (an exchange, or a country
             with primary_only) and otherwise applied to the largest companies the screener
             returns. Defaults to None.
-        price_higher (float, optional): The price higher than. Defaults to None.
-        price_lower (float, optional): The price lower than. Defaults to None.
+        price_higher (float, optional): The price higher than, in the unit each listing is quoted
+            in (pence for most listings in London). Defaults to None.
+        price_lower (float, optional): The price lower than, in the unit each listing is quoted
+            in. Defaults to None.
         beta_higher (float, optional): The beta higher than. Defaults to None.
         beta_lower (float, optional): The beta lower than. Defaults to None.
         volume_higher (int, optional): The volume higher than. Defaults to None.
         volume_lower (int, optional): The volume lower than. Defaults to None.
         dividend_higher (float, optional): The minimum last annual dividend per share, an amount
-            in the listing's currency rather than a yield. Defaults to None.
+            in the unit the listing is quoted in (pence for most listings in London) rather than a
+            yield. Defaults to None.
         dividend_lower (float, optional): The maximum last annual dividend per share, an amount
-            in the listing's currency rather than a yield. Defaults to None.
+            in the unit the listing is quoted in rather than a yield. Defaults to None.
         sector (str, optional): The sector to restrict the screen to, e.g. "Energy".
         industry (str, optional): The industry to restrict the screen to, e.g. "Biotechnology".
         country (str, optional): The country to restrict the screen to, as a two-letter code
@@ -507,8 +519,9 @@ def get_stock_screener(
             "Narrow the criteria or raise the limit to see the remainder."
 
     Returns:
-        pd.DataFrame: DataFrame of instruments matching the query, with each listing's currency
-            and its market cap in US dollars, largest first. An empty DataFrame is returned when
+        pd.DataFrame: DataFrame of instruments matching the query, with the currency of each
+            listing's market cap ("Currency"), the unit of its price and dividend ("Price
+            Currency") and its market cap in US dollars, largest first. An empty DataFrame is returned when
             nothing matches.
 
     Notes:
@@ -528,8 +541,13 @@ def get_stock_screener(
         if market_cap_lower is not None
         else None
     )
+    # On an exchange with lines in several currencies, the screener ranks a line in yen
+    # above every line in pounds, so more lines are asked for to rank them in dollars.
     widened = (
-        market_cap_higher is not None or market_cap_lower is not None or primary_only
+        market_cap_higher is not None
+        or market_cap_lower is not None
+        or primary_only
+        or str(exchange).upper() in LINE_CURRENCY_EXCHANGES
     )
     # One listing per company needs room for the companies listed many times over (ASML
     # has six listings), whose foreign listings can also rank above the home one.
@@ -714,6 +732,9 @@ def _local_upper_market_cap_bound(
     """
     currency = None
 
+    if exchange is not None and exchange.upper() in LINE_CURRENCY_EXCHANGES:
+        # A bound in pounds would leave out a line in yen of a smaller company.
+        return None
     if exchange is not None:
         exchanges = get_cached_financial_data(
             url=f"https://financialmodelingprep.com/stable/available-exchanges?apikey={api_key}",
@@ -760,9 +781,13 @@ def _add_market_cap_in_dollars(
 ) -> pd.DataFrame:
     """
     Adds each listing's currency and its market cap in US dollars. The currency follows
-    from the country of the listing's exchange, and the exchange rates are the latest
-    quotes. Without them, the listings are returned as they are, with a warning. The rate
-    of every listing is kept in the helper column DOLLAR_RATE.
+    from the country of the listing's exchange, apart from a line on an exchange with lines
+    in several currencies (LINE_CURRENCY_EXCHANGES), whose currency is that of its profile:
+    Toyota's line in London is in yen. "Currency" is the currency of the market cap and
+    "Price Currency" the unit of the price and the dividend, pence (GBp) for a London line
+    whose market cap is in pounds. The exchange rates are the latest quotes. Without them,
+    the listings are returned as they are, with a warning. The rate of every listing is kept
+    in the helper column DOLLAR_RATE.
 
     Args:
         listings (pd.DataFrame): The listings, with an "Exchange Code" and "Market Cap".
@@ -770,7 +795,8 @@ def _add_market_cap_in_dollars(
         user_subscription (str): The user subscription level.
 
     Returns:
-        pd.DataFrame: The listings with a "Currency" and a "Market Cap (USD)" column.
+        pd.DataFrame: The listings with a "Currency", "Price Currency" and "Market Cap (USD)"
+            column.
     """
     if not {"Exchange Code", "Market Cap"}.issubset(listings.columns):
         return listings
@@ -797,6 +823,14 @@ def _add_market_cap_in_dollars(
         listings["Exchange Code"]
         .map(EXCHANGE_CURRENCIES)
         .fillna(listings["Exchange Code"].map(exchange_currencies))
+    )
+    listings["Price Currency"] = (
+        listings["Exchange Code"].map(MINOR_UNIT_EXCHANGES).fillna(listings["Currency"])
+    )
+    line_currencies = _get_line_currencies(listings, api_key, user_subscription)
+    listings.loc[line_currencies.index, "Price Currency"] = line_currencies
+    listings.loc[line_currencies.index, "Currency"] = line_currencies.map(
+        currencies_model.get_major_currency
     )
     # Whether a listing trades in the company's own country, which marks its home listing.
     exchange_countries = dict(
@@ -860,6 +894,87 @@ def _add_market_cap_in_dollars(
         )
 
     return listings
+
+
+def _get_profile_currency(
+    symbol: str, api_key: str, user_subscription: str
+) -> tuple[str, str | None]:
+    """
+    The currency of a listing as its profile gives it, such as GBp, USD or JPY.
+
+    Args:
+        symbol (str): The symbol of the listing, e.g. "TYT.L".
+        api_key (str): The API key from Financial Modeling Prep.
+        user_subscription (str): The user subscription level.
+
+    Returns:
+        tuple[str, str | None]: The symbol and its currency, None when the profile has none.
+    """
+    profile = get_cached_financial_data(
+        url=f"https://financialmodelingprep.com/stable/profile?symbol={symbol}&apikey={api_key}",
+        user_subscription=user_subscription,
+    )
+
+    if profile.empty or "currency" not in profile.columns:
+        return symbol, None
+
+    currency = profile["currency"].iloc[0]
+
+    return symbol, currency if isinstance(currency, str) and currency else None
+
+
+def _get_line_currencies(
+    listings: pd.DataFrame, api_key: str, user_subscription: str
+) -> pd.Series:
+    """
+    The currency of each line on an exchange with lines in several currencies
+    (LINE_CURRENCY_EXCHANGES), from its profile, for the MAXIMUM_LINE_CURRENCY_LOOKUPS
+    largest market caps in their own currency; a warning names how many are left as the
+    currency of the exchange.
+
+    Args:
+        listings (pd.DataFrame): The listings, with an "Exchange Code" and "Market Cap".
+        api_key (str): The API key from Financial Modeling Prep.
+        user_subscription (str): The user subscription level.
+
+    Returns:
+        pd.Series: The currency per symbol as quoted, e.g. GBp for pence, for the lines
+            whose profile has one.
+    """
+    lines = (
+        listings[
+            listings["Exchange Code"]
+            .astype(str)
+            .str.upper()
+            .isin(LINE_CURRENCY_EXCHANGES)
+        ]
+        .sort_values("Market Cap", ascending=False, na_position="last")
+        .index
+    )
+    lines = list(dict.fromkeys(lines))
+
+    if len(lines) > MAXIMUM_LINE_CURRENCY_LOOKUPS:
+        logger.warning(
+            "The currencies of %s listings on %s beyond the largest %s are not looked up, so "
+            "their market caps are taken to be in the currency of the exchange. Narrow the "
+            "criteria to look them up.",
+            len(lines) - MAXIMUM_LINE_CURRENCY_LOOKUPS,
+            ", ".join(LINE_CURRENCY_EXCHANGES),
+            MAXIMUM_LINE_CURRENCY_LOOKUPS,
+        )
+
+    currencies = helpers.run_in_parallel(
+        _get_profile_currency,
+        [
+            (symbol, api_key, user_subscription)
+            for symbol in lines[:MAXIMUM_LINE_CURRENCY_LOOKUPS]
+        ],
+    )
+
+    return pd.Series(
+        {symbol: currency for symbol, currency in currencies if currency},
+        dtype=object,
+    )
 
 
 def get_stock_list(api_key: str, user_subscription: str = "Free") -> pd.DataFrame:
@@ -2885,13 +3000,10 @@ def get_earnings_calendar(
     # The price of a listing quoted in a minor unit is converted to the major unit its
     # market cap, and so its exchange rate, is in: a price in pence is 100 times too large.
     minor_units = (
-        listings["Exchange Code"]
-        .map(
-            {
-                exchange: currencies_model.MINOR_CURRENCY_UNITS[currency][1]
-                for exchange, currency in MINOR_UNIT_EXCHANGES.items()
-            }
+        listings.get(
+            "Price Currency", listings["Exchange Code"].map(MINOR_UNIT_EXCHANGES)
         )
+        .map(lambda unit: currencies_model.MINOR_CURRENCY_UNITS.get(unit, ("", 1))[1])
         .fillna(1)
     )
     traded_value = (

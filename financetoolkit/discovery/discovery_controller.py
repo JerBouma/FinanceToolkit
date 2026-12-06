@@ -408,24 +408,29 @@ class Discovery:
           https://site.financialmodelingprep.com/developer/docs/stable/available-exchanges
         - FinancialModelingPrep, Stock Batch Quote (batch-quote):
           https://site.financialmodelingprep.com/developer/docs/stable/batch-quote
+        - FinancialModelingPrep, Company Profile Data (profile), for the currency of the lines in London:
+          https://site.financialmodelingprep.com/developer/docs/stable/profile-symbol
 
         Args:
             market_cap_higher (int | None): The minimum market capitalization of the stock in US dollars
                 (not in millions), e.g. 1_000_000_000 for $1 billion. Defaults to None, which applies no filter.
             market_cap_lower (int | None): The maximum market capitalization of the stock in US dollars.
                 The screener returns the largest companies first, so this bound is only sent to it
-                when the currency of the listings is known: with an exchange, or with a country and
-                primary_only. Otherwise it is applied to the companies returned. Defaults to None,
+                when the currency of the listings is known: with an exchange (other than London, whose
+                lines trade in several currencies), or with a country and primary_only. Otherwise it is applied to the companies returned. Defaults to None,
                 which applies no filter.
-            price_higher (float | None): The minimum price of the stock. Defaults to None, which applies no filter.
-            price_lower (float | None): The maximum price of the stock. Defaults to None, which applies no filter.
+            price_higher (float | None): The minimum price of the stock, in the unit each listing is quoted in
+                (its "Price Currency"): pence for most listings in London. Defaults to None, which applies no filter.
+            price_lower (float | None): The maximum price of the stock, in the unit each listing is quoted in.
+                Defaults to None, which applies no filter.
             beta_higher (float | None): The minimum beta of the stock. Defaults to None, which applies no filter.
             beta_lower (float | None): The maximum beta of the stock. Defaults to None, which applies no filter.
             volume_higher (int | None): The minimum volume of the stock, in shares traded. Defaults to None, which
                 applies no filter.
             volume_lower (int | None): The maximum volume of the stock. Defaults to None, which applies no filter.
             dividend_higher (float | None): The minimum dividend of the stock, as an amount per share
-                over the last annual period rather than as a yield. Defaults to None, which applies no filter.
+                over the last annual period rather than as a yield, in the unit each listing is quoted in
+                (pence for most listings in London). Defaults to None, which applies no filter.
             dividend_lower (float | None): The maximum dividend of the stock. Defaults to None, which applies no filter.
             sector (str | None): The sector to restrict the screen to. Options are: "Basic Materials", "Communication
                 Services", "Consumer Cyclical", "Consumer Defensive", "Energy", "Financial Services", "Healthcare",
@@ -457,7 +462,11 @@ class Discovery:
               match, the log warns that the list was truncated; narrow the criteria or raise the limit to see the
               remainder.
             - Market caps are in each listing's own currency in "Market Cap" and in US dollars in "Market Cap (USD)",
-              which the market cap bounds and the ranking use.
+              which the market cap bounds and the ranking use. "Currency" is the currency of the market cap and
+              "Price Currency" the unit of the price and the dividend, which differ for a listing quoted in a
+              minor unit: a London share in pence (GBp) has its market cap in pounds (GBP). A line in London can
+              trade in another currency than the pound (Toyota's TYT.L in yen), so its currency is that of its
+              profile.
 
         As an example:
 

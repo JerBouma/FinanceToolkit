@@ -892,6 +892,57 @@ def test_the_international_order_book_trades_in_dollars(monkeypatch):
     assert listings["Market Cap (USD)"].tolist() == pytest.approx([300e9, 13e9])
 
 
+def test_a_london_line_takes_the_currency_of_its_profile(monkeypatch):
+    # London has lines in yen and dollars besides pence, each with the market cap and price
+    # in its own currency, as the profile of the line says.
+    urls = []
+    profiles = {"TYT.L": "JPY", "CPG.L": "USD", "AZN.L": "GBp"}
+
+    def fake(url, user_subscription="Free", sleep_timer=True):  # noqa: ARG001
+        urls.append(url)
+        if "/company-screener" in url:
+            return pd.DataFrame(
+                {
+                    "symbol": ["TYT.L", "AZN.L", "CPG.L"],
+                    "companyName": ["Toyota", "AstraZeneca", "Compass"],
+                    "marketCap": [40917.7e9, 225.9e9, 62.9e9],
+                    "price": [3471.0, 14568.0, 36.93],
+                    "lastAnnualDividend": [90.0, 239.0, 0.6],
+                    "exchangeShortName": ["LSE"] * 3,
+                    "country": ["JP", "GB", "GB"],
+                }
+            )
+        if "/available-exchanges" in url:
+            return pd.DataFrame({"exchange": ["LSE"], "countryCode": ["UK"]})
+        if "/batch-quote" in url:
+            return pd.DataFrame(
+                {"symbol": ["GBPUSD", "JPYUSD"], "price": [1.3, 0.00622]}
+            )
+        if "/profile" in url:
+            symbol = url.split("symbol=")[1].split("&")[0]
+            return pd.DataFrame({"currency": [profiles[symbol]]})
+        return pd.DataFrame()
+
+    monkeypatch.setattr(discovery_model, "get_cached_financial_data", fake)
+
+    listings = discovery_model.get_stock_screener(
+        api_key="KEY", exchange="LSE", market_cap_lower=1e12, limit=10
+    )
+
+    # Toyota's 40.9 trillion is in yen, not pounds, and Compass's 62.9 billion in dollars.
+    assert list(listings.index) == ["AZN.L", "TYT.L", "CPG.L"]
+    assert listings["Currency"].tolist() == ["GBP", "JPY", "USD"]
+    assert listings["Price Currency"].tolist() == ["GBp", "JPY", "USD"]
+    assert listings["Market Cap (USD)"].tolist() == pytest.approx(
+        [225.9e9 * 1.3, 40917.7e9 * 0.00622, 62.9e9]
+    )
+    # A bound in pounds would leave out a smaller company's line in yen, and the screen asks
+    # for more lines to rank them in dollars.
+    screener_url = next(url for url in urls if "/company-screener" in url)
+    assert "marketCapLowerThan" not in screener_url
+    assert "limit=40" in screener_url
+
+
 def test_the_earnings_calendar_ranks_a_listing_without_a_market_cap_by_its_rate(
     monkeypatch,
 ):

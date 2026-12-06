@@ -338,7 +338,8 @@ class Toolkit:
             yields stay rates), factor returns such as those of Fama and French, the Economics and Fixed
             Income modules, the Options module (it calculates on the prices as listed, so its strikes, option
             prices and Greeks are those of the contracts in its option chains),
-            intraday data (named in a warning), the exchange rates themselves and the other datasets of
+            intraday data (named in a warning), the exchange rates themselves (also a currency pair passed
+            as a ticker, such as EURUSD, which keeps its rate in USD) and the other datasets of
             the Toolkit that hold amounts as published (the price target history, the dividend and earnings
             calendars, earnings surprises, insider and institutional figures, executive compensation,
             segment revenues). A ticker whose listing currency is unknown is taken to be listed in the
@@ -2465,7 +2466,11 @@ class Toolkit:
           Reaction minus the Benchmark Reaction (a market-adjusted return). Both need the Toolkit's benchmark_ticker.
         - The Analyst Optimism is (estimate - reported) / P and the Forecast Error |estimate - reported| / P, with P
           the share price at the close before day 0 (Frankel and Lee, 1998). A positive optimism is a consensus that
-          was too high; scaled by the price, both compare across companies.
+          was too high; scaled by the price, both compare across companies. P is the close as traded, as the EPS of
+          that day is: the dividend-adjusted close falls with every later dividend. It is taken in the currency and
+          unit of the EPS, which FinancialModelingPrep publishes in dollars for a listing in dollars and in the
+          currency the company reports in for any other listing (pounds or dollars for a London share quoted in
+          pence), so both measures are the same with any currency of the Toolkit.
         - The Surprise Streak counts the announcements in a row that beat (+1, +2, ...) or missed (-1, -2, ...) the
           consensus, the earnings streak of Loh and Warachka (2012), who find that investors underreact to a streak of
           surprises of the same sign.
@@ -2592,6 +2597,7 @@ class Toolkit:
             return pd.DataFrame()
 
         prices = historical_data["Adj Close"]
+        closes = self._get_close_in_eps_currency(historical_data.get("Close", prices))
         # A date only another ticker traded on is filled with volume 0; leaving it out keeps
         # each ticker's own trading days.
         traded = historical_data["Volume"] != 0
@@ -2611,6 +2617,7 @@ class Toolkit:
                 benchmark_prices=benchmark_prices,
                 window=window,
                 sue_window=sue_window,
+                close_prices=closes[ticker].where(traded[ticker]),
             )
             surprises[ticker] = surprise.loc[self._start_date : self._end_date]
 
@@ -8226,6 +8233,69 @@ class Toolkit:
 
         return historical_data
 
+    def _get_close_in_eps_currency(self, closes: pd.DataFrame) -> pd.DataFrame:
+        """
+        Returns the traded close of each ticker in the currency and unit FinancialModelingPrep
+        publishes its EPS in, so an EPS can be divided by it. The EPS of a listing in US dollars
+        is in dollars (that of a depositary receipt, such as TM or TSM, per receipt), and that of
+        any other listing in the currency the company reports in: AZN.L and SHEL.L in dollars and
+        BARC.L in pounds, while the prices of the three are in pence. The close is converted with
+        the exchange rates and minor units (GBp, ZAc, ILA) that convert the financial statements
+        to the currency of the prices (see get_exchange_rates), at the rate of each day. Without
+        the currency a company reports in, its EPS is taken to be in the major unit of the
+        prices.
+
+        Args:
+            closes (pd.DataFrame): The daily close per ticker (columns), in the currency of the
+                Toolkit or, without one, as listed.
+
+        Returns:
+            pd.DataFrame: The close per ticker in the currency and unit of its EPS.
+        """
+        listed = self._get_listing_currencies(as_listed=True)
+        tickers = [ticker for ticker in closes.columns if ticker in self._tickers]
+        in_dollars = [
+            ticker
+            for ticker in tickers
+            if currencies_model.get_major_currency(str(listed.get(ticker))) == "USD"
+        ]
+        others = [ticker for ticker in tickers if ticker not in in_dollars]
+        closes = closes.copy()
+
+        if in_dollars and self._currency:
+            closes[in_dollars] = (
+                self._get_listed_historical_data("daily")["Close"]
+                .reindex(columns=in_dollars)
+                .reindex(closes.index)
+            )
+
+        if not others:
+            return closes
+
+        self.get_exchange_rates()
+        rates = (
+            self._daily_exchange_rate_data["Adj Close"]
+            if not self._daily_exchange_rate_data.empty
+            else pd.DataFrame()
+        )
+
+        for ticker in others:
+            pair = self._statement_currencies.get(ticker)
+            if isinstance(pair, str) and pair in rates.columns:
+                rate = (
+                    rates[pair]
+                    .reindex(rates.index.union(closes.index))
+                    .ffill()
+                    .reindex(closes.index)
+                ) * currencies_model.get_minor_unit_factor(pair[:3], pair[3:6])
+            else:
+                rate = currencies_model.MINOR_CURRENCY_UNITS.get(
+                    str(self._currency or listed.get(ticker)), ("", 1)
+                )[1]
+            closes[ticker] = closes[ticker] / rate
+
+        return closes
+
     def _get_listed_historical_data(self, period: str) -> pd.DataFrame:
         """
         Returns the daily or yearly historical data in each ticker's listing currency, also when
@@ -8264,9 +8334,9 @@ class Toolkit:
         Returns the currency the prices of each ticker of the historical data are listed in,
         the Benchmark included. It is the currency of the historical statistics, and for a
         currency or crypto pair without one (FinancialModelingPrep has no profile for BTCUSD)
-        the one its symbol ends in. A ticker without a currency is left out, and so is a
-        Treasury yield, which is a rate rather than a price. The currencies are retrieved
-        once per set of tickers.
+        the one its symbol ends in. A ticker without a currency is left out, and so are a
+        Treasury yield and a currency pair (EURUSD), which are rates rather than prices. The
+        currencies are retrieved once per set of tickers.
 
         Args:
             tickers (list[str]): The tickers of the historical data.
@@ -8307,10 +8377,14 @@ class Toolkit:
                 if listing and symbol not in known:
                     known[symbol] = listing
 
+        # A currency pair is an exchange rate, which stays as it is quoted: converted like a
+        # share quoted in its second currency, EURUSD in euros would be 1.0 on every day.
         currencies = {
             ticker: known[symbol]
             for ticker, symbol in symbols.items()
-            if symbol in known and symbol not in TREASURY_YIELD_TICKERS
+            if symbol in known
+            and symbol not in TREASURY_YIELD_TICKERS
+            and not currencies_model.is_currency_pair(symbol)
         }
 
         self._price_currencies = {"tickers": list(tickers), "currencies": currencies}
@@ -8441,6 +8515,9 @@ class Toolkit:
             if ticker not in currencies
             and (self._benchmark_ticker if ticker == "Benchmark" else ticker)
             not in TREASURY_YIELD_TICKERS
+            and not currencies_model.is_currency_pair(
+                self._benchmark_ticker if ticker == "Benchmark" else ticker
+            )
             and listed[ticker].any()
         ]
         if unknown:
@@ -8647,8 +8724,16 @@ class Toolkit:
                         for bound in bounds
                     )
 
+        # A currency pair keeps the currency it is quoted in, as its rate is not converted.
         if "Currency" in converted.index:
-            converted.loc["Currency"] = currency
+            converted.loc[
+                "Currency",
+                [
+                    ticker
+                    for ticker in tickers
+                    if not currencies_model.is_currency_pair(ticker)
+                ],
+            ] = currency
 
         return converted
 

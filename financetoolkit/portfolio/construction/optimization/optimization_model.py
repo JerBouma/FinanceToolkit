@@ -1425,9 +1425,10 @@ def get_expected_returns(
         )
     elif method == "centroid":
         if ranking is None:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "The centroid expected returns need a ranking of the assets, from the "
-                "highest expected return to the lowest."
+                "highest expected return to the lowest: pass ranking=['MSFT', 'AAPL', ...] "
+                "(assets ranked together as a list within it) or a score per asset."
             )
         return estimation_model.get_centroid_expected_returns(
             returns, ranking, periods_per_year

@@ -754,7 +754,7 @@ def get_gls_detrended(
     - y_{alpha,t} = y_t - bar(alpha) * y(t-1)
     - hat(delta) = (Z_alpha' * Z_alpha)^(-1) * Z_alpha' * Y_alpha
     - S(bar(alpha)) = U' * U
-    - where U = Y_alpha - Z_alpha * hat(delta)
+    - U = Y_alpha - Z_alpha * hat(delta)
     - y_{d,t} = y_t - z_t' * hat(delta)
 
     with z_t = 1 (constant) or z_t = (1, t) (constant and trend), t = 1, ..., T, and
@@ -864,10 +864,11 @@ def get_dickey_fuller_statistic(values: np.ndarray, lags: int) -> float:
     - Delta y_t = gamma * y(t-1) + sum(i=1..p, delta_i * Delta y(t-i)) + epsilon_t
     - ADF = hat(gamma) / SE(hat(gamma))
     - SE(hat(gamma))^2 = hat(sigma)^2 * V_{1,1}
-    - where V = (X' * X)^(-1)
-    - where hat(sigma)^2 = sum(hat(epsilon_t)^2) / (n - p - 1)
+    - hat(sigma)^2 = sum(hat(epsilon_t)^2) / (n - p - 1)
 
-    fitted by OLS for t = p + 2, ..., T.
+    fitted by OLS for t = p + 2, ..., T, with X the matrix of the regressors y(t-1) and
+    Delta y(t-i), V_{1,1} the first diagonal element of (X' * X)^(-1) and n the number of
+    observations of the regression.
 
     Args:
         values (np.ndarray): The series, without missing values.
@@ -1016,7 +1017,7 @@ def get_ers_point_optimal_test(
     - bar(alpha) = 1 + bar(c) / T
     - Delta y_t = mu + beta * t + b_0 * y(t-1) + sum(j=1..k, b_j * Delta y(t-j)) + e_t
     - hat(omega)^2 = hat(sigma)^2 / (1 - sum(j=1..k, hat(b_j)))^2
-    - where hat(sigma)^2 = sum(hat(e_t)^2) / (n - m)
+    - hat(sigma)^2 = sum(hat(e_t)^2) / (n - m)
     - P_T = (S(bar(alpha)) - bar(alpha) * S(1)) / hat(omega)^2
 
     with S(bar(alpha)) and S(1) the residual sums of squares of the quasi-differenced series

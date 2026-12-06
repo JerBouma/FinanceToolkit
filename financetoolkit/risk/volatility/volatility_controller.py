@@ -2201,7 +2201,7 @@ class VolatilityRisk:
         - P Value = 1 - Phi(Z Statistic)
         - Significant Jump Variation = max(Realized Variance - Bipower Variation, 0) if Z Statistic > Phi_inv(1 - alpha)
         - Significant Jump Variation = 0 if Z Statistic <= Phi_inv(1 - alpha)
-        - where mu_q = 2^(2 / 3) * Gamma(7 / 6) / Gamma(1 / 2)
+        - mu_q = 2^(2 / 3) * Gamma(7 / 6) / Gamma(1 / 2)
 
         Where r_j are the intraday log returns, the Realized Variance and Bipower Variation those of the day, alpha the
         significance level, Phi the standard normal distribution and Phi_inv its quantile, so the p-value is one-sided,

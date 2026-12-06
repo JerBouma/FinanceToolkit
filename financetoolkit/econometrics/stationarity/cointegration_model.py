@@ -319,7 +319,7 @@ def get_long_run_covariance(residuals: np.ndarray, lags: int) -> np.ndarray:
     The formula is as follows:
 
     - hat(Omega) = hat(Gamma_0) + sum(s=1..l, (1 - s / (l + 1)) * (hat(Gamma_s) + hat(Gamma_s)'))
-    - where hat(Gamma_s) = sum(t=s+1..n, xi_t * xi(t-s)') / n
+    - hat(Gamma_s) = sum(t=s+1..n, xi_t * xi(t-s)') / n
 
     Args:
         residuals (np.ndarray): The residuals, shape `(n, k)`.
@@ -352,7 +352,7 @@ def get_phillips_ouliaris_residual_statistics(
     - s_k^2 = sum(t=2..T, hat(k_t)^2) / n
     - Z_alpha = n * (hat(rho) - 1) - 0.5 * (s_l^2 - s_k^2) / (sum(t=2..T, hat(u(t-1))^2) / n^2)
     - Z_t = (hat(rho) - 1) * sqrt(U) / s_l - 0.5 * (s_l^2 - s_k^2) / (s_l * sqrt(U / n^2))
-    - where U = sum(t=2..T, hat(u(t-1))^2)
+    - U = sum(t=2..T, hat(u(t-1))^2)
 
     The autoregression is fitted by OLS without a constant on t = 2, ..., T, with n = T - 1
     observations, and s_l^2 is the Newey-West long-run variance of hat(k_t) with truncation
@@ -397,9 +397,9 @@ def get_phillips_ouliaris_cointegration(
     - A_t = alpha + beta * B_t + hat(u_t)
     - z_t = c + Pi * z(t-1) + xi_t
     - P_u = n * omega_c / (sum(t=1..T, hat(u_t)^2) / T)
-    - where omega_c = hat(omega_{1,1}) - hat(omega_{1,2}) * hat(omega_{2,2})^(-1) * hat(omega_{2,1})
+    - omega_c = hat(omega_{1,1}) - hat(omega_{1,2}) * hat(omega_{2,2})^(-1) * hat(omega_{2,1})
     - P_z = n * Tr(hat(Omega) * M^(-1))
-    - where M = sum(t=1..T, z_{d,t} * z_{d,t}') / T
+    - M = sum(t=1..T, z_{d,t} * z_{d,t}') / T
     - n = T - 1
 
     The first line is the OLS regression of the dependent on the independent series. Z_alpha
@@ -806,7 +806,7 @@ def get_fully_modified_ols(
     - hat(delta_plus) = hat(Delta_{2,1}) - hat(Delta_{2,2}) * hat(omega_{2,1}) / hat(omega_{2,2})
     - hat(theta) = (Z' * Z)^(-1) * (Z' * A_plus - n * e_2 * hat(delta_plus))
     - cov(hat(theta)) = omega_c * (Z' * Z)^(-1)
-    - where omega_c = hat(omega_{1,1}) - hat(omega_{1,2}) * hat(omega_{2,2})^(-1) * hat(omega_{2,1})
+    - omega_c = hat(omega_{1,1}) - hat(omega_{1,2}) * hat(omega_{2,2})^(-1) * hat(omega_{2,1})
 
     with hat(theta) = (hat(alpha), hat(beta))', Z_t = (1, B_t), e_2 = (0, 1)' and
     hat(omega_{i,j}) and hat(Delta_{i,j}) the elements of the long-run and one-sided long-run
@@ -815,9 +815,9 @@ def get_fully_modified_ols(
     The formula for the Canonical Cointegrating Regression is as follows:
 
     - B_{star,t} = B_t - G' * w_t
-    - where G = hat(Sigma)^(-1) * hat(Gamma_2)
+    - G = hat(Sigma)^(-1) * hat(Gamma_2)
     - A_{star,t} = A_t - H' * w_t
-    - where H = G * hat(beta_OLS) + e_2 * hat(omega_{1,2}) / hat(omega_{2,2})
+    - H = G * hat(beta_OLS) + e_2 * hat(omega_{1,2}) / hat(omega_{2,2})
     - hat(theta) = (Z_star' * Z_star)^(-1) * Z_star' * A_star
     - cov(hat(theta)) = omega_c * (Z_star' * Z_star)^(-1)
 
@@ -978,8 +978,8 @@ def get_ardl_bounds_test(
     The formula is as follows:
 
     - Delta y_t = c_0 + c_1 * t + pi_y * y(t-1) + pi_x * x(t-1) + S_{y,t} + S_{x,t} + u_t
-    - where S_{y,t} = sum(i=1..p-1, phi_i * Delta y(t-i))
-    - where S_{x,t} = sum(j=0..q-1, psi_j * Delta x(t-j))
+    - S_{y,t} = sum(i=1..p-1, phi_i * Delta y(t-i))
+    - S_{x,t} = sum(j=0..q-1, psi_j * Delta x(t-j))
     - F = ((SSR_restricted - SSR) / 2) / (SSR / (n - k))
     - t = hat(pi_y) / SE(hat(pi_y))
     - theta = -hat(pi_x) / hat(pi_y)

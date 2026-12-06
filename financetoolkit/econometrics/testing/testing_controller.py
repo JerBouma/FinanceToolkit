@@ -157,6 +157,7 @@ class TestingEconometrics:
         zeros, ranks their absolute values and sums the ranks of the positive differences into W_pos:
 
         - d_t = a_t - b_t
+        - W_pos = sum(Rank(abs(d_t)) * max(sign(d_t), 0))
 
         The statistic is standardised with its mean and a variance corrected for ties:
 
@@ -164,10 +165,11 @@ class TestingEconometrics:
         - z_W = (W_pos - m * (m + 1) / 4) / sigma_W
 
         Where a_t and b_t are the two samples on date t, m the number of non-zero differences and t the size of every
-        group of tied absolute differences. z_W is standard normal under the null: it is rejected when the two-sided
-        p-value is below the significance level (0.05 for the 5% level), with W_pos above its mean meaning the first
-        sample tends to be the larger. Dropping zero differences and ties lowers its power for data with many equal
-        values.
+        group of tied absolute differences. Rank(abs(d_t)) is the rank of abs(d_t) among the non-zero differences, with
+        ties at their average rank, and the sum runs over those differences. z_W is standard normal under the null: it is
+        rejected when the two-sided p-value is below the significance level (0.05 for the 5% level), with W_pos above its
+        mean meaning the first sample tends to be the larger. Dropping zero differences and ties lowers its power for data
+        with many equal values.
 
         The Kolmogorov-Smirnov Test, in its two-sample form of Smirnov (1948), compares the whole distributions of two
         samples. It tests the null hypothesis that the two samples come from the same continuous distribution against the
@@ -659,7 +661,7 @@ class TestingEconometrics:
         The formula for the Wald test is as follows:
 
         - W = D' * (R * cov(hat(beta)) * R')^(-1) * D
-        - where D = R * hat(beta) - r
+        - D = R * hat(beta) - r
         - F = W / q
         - cov(hat(beta)) = hat(sigma)^2 * (X' * X)^(-1)
 

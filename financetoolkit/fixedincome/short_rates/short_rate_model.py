@@ -658,25 +658,29 @@ def get_zero_coupon_bond_option(
     through Jamshidian's decomposition, of European swaptions (`get_swaption`).
 
     The formula is as follows, the first three lines for the Vasicek and Hull-White models,
-    the next six for CIR, the next two for CIR++ and the last line, the put, for all models:
+    the next ten for CIR, the next two for CIR++ and the last line, the put, for all models:
 
     - ZBC = P(0, S) * N(h) - K * P(0, T) * N(h - sigma_P)
-    - where sigma_P = sigma * (1 - exp(-a * (S - T))) / a * sqrt((1 - exp(-2 * a * T)) / (2 * a))
-    - where h = ln(P(0, S) / (K * P(0, T))) / sigma_P + sigma_P / 2
-    - ZBC_CIR = P(0, S) * ChiSq(2 * hat(r) * (rho + psi + B(S - T)), d, 2 * rho^2 * r * exp(gamma * T) /
-      (rho + psi + B(S - T))) - K * P(0, T) * ChiSq(2 * hat(r) * (rho + psi), d, 2 * rho^2 * r *
-      exp(gamma * T) / (rho + psi))
-    - where gamma = sqrt(a^2 + 2 * sigma^2)
-    - where rho = 2 * gamma / (sigma^2 * (exp(gamma * T) - 1))
-    - where psi = (a + gamma) / sigma^2
-    - where d = 4 * a * b / sigma^2
-    - where hat(r) = ln(A(S - T) / K) / B(S - T)
+    - sigma_P = sigma * (1 - exp(-a * (S - T))) / a * sqrt((1 - exp(-2 * a * T)) / (2 * a))
+    - h = ln(P(0, S) / (K * P(0, T))) / sigma_P + sigma_P / 2
+    - ZBC_CIR = P(0, S) * ChiSq(x_1, d, lambda_1) - K * P(0, T) * ChiSq(x_2, d, lambda_2)
+    - x_1 = 2 * hat(r) * (rho + psi + B(S - T))
+    - lambda_1 = 2 * rho^2 * r * exp(gamma * T) / (rho + psi + B(S - T))
+    - x_2 = 2 * hat(r) * (rho + psi)
+    - lambda_2 = 2 * rho^2 * r * exp(gamma * T) / (rho + psi)
+    - gamma = sqrt(a^2 + 2 * sigma^2)
+    - rho = 2 * gamma / (sigma^2 * (exp(gamma * T) - 1))
+    - psi = (a + gamma) / sigma^2
+    - d = 4 * a * b / sigma^2
+    - hat(r) = ln(A(S - T) / K) / B(S - T)
     - ZBC = P(0, S) / P_CIR(0, S) * ZBC_CIR(K / Phi(T, S))
-    - where Phi(T, S) = P(0, S) * P_CIR(0, T) / (P(0, T) * P_CIR(0, S))
+    - Phi(T, S) = P(0, S) * P_CIR(0, T) / (P(0, T) * P_CIR(0, S))
     - ZBP = ZBC - P(0, S) + K * P(0, T)
 
     where N is the standard normal and ChiSq(x, d, lambda) the non-central chi-squared
-    distribution function with d degrees of freedom and non-centrality lambda, hat(r) the
+    distribution function with d degrees of freedom and non-centrality lambda, x_1 and x_2 the
+    points and lambda_1 and lambda_2 the non-centralities of the bond paying at S and of the
+    strike paid at T, hat(r) the
     rate at which the CIR bond at T is worth K, A and B the coefficients of the CIR bond
     price, ZBC_CIR(K) the CIR call at the strike K, a the speed of mean reversion, b the
     long-run mean, sigma the volatility, r the
@@ -1081,25 +1085,26 @@ def get_cir_plus_plus_shift(
     reproduces today's zero curve exactly while x keeps CIR's closed forms.
 
     The shift is the market's instantaneous forward rate less the one the CIR process
-    implies:
+    implies.
 
     The formula is as follows:
 
     - phi(t) = f(0, t) - f_CIR(0, t)
-    - f_CIR(0, t) = 2 * a * b * (exp(t * h) - 1) / (2 * h + (a + h) * (exp(t * h) - 1)) +
-      x(0) * 4 * h^2 * exp(t * h) / (2 * h + (a + h) * (exp(t * h) - 1))^2
-    - where h = sqrt(a^2 + 2 * sigma^2)
+    - f_CIR(0, t) = 2 * a * b * (exp(t * h) - 1) / D(t) + x(0) * 4 * h^2 * exp(t * h) / D(t)^2
+    - D(t) = 2 * h + (a + h) * (exp(t * h) - 1)
+    - h = sqrt(a^2 + 2 * sigma^2)
     - f(0, t) = (ln(P(0, t_lo)) - ln(P(0, t_hi))) / (t_hi - t_lo)
-    - where t_lo = max(t - 0.0001, 0)
-    - where t_hi = t + 0.0001
+    - t_lo = max(t - 0.0001, 0)
+    - t_hi = t + 0.0001
 
-    where phi(t) is the shift and f(0, t) the market's instantaneous forward rate
-    -d ln P(0, t) / dt by a central difference, with P(0, t) = (1 + r(t))^(-t) the discount factors of the annually
-    compounded zero curve, interpolated linearly between its maturities (so the market forward jumps at every maturity
-    of the curve), and a, b, sigma and x(0) the CIR parameters. The rate stays positive when phi(t) is at least zero
-    for every t and the CIR parameters meet the Feller condition (`get_feller_ratio`). Bond and option prices follow
-    from the CIR closed forms times the ratio of the market's and the CIR discount factors, see
-    `get_zero_coupon_bond_option` and `get_swaption` for the CIR++ model. The shift is a continuously compounded rate.
+    where phi(t) is the shift and f(0, t) the market's instantaneous forward rate -d ln P(0, t) / dt by a central
+    difference, with P(0, t) = (1 + r(t))^(-t) the discount factors of the annually compounded zero curve,
+    interpolated linearly between its maturities (so the market forward jumps at every maturity of the curve),
+    f_CIR(0, t) the forward rate of the CIR process with D(t) its denominator, and a, b, sigma and x(0) the CIR
+    parameters. The rate stays positive when phi(t) is at least zero for every t and the CIR parameters meet the
+    Feller condition (`get_feller_ratio`). Bond and option prices follow from the CIR closed forms times the ratio of
+    the market's and the CIR discount factors, see `get_zero_coupon_bond_option` and `get_swaption` for the CIR++
+    model. The shift is a continuously compounded rate.
 
     For more information, see the following sources:
 

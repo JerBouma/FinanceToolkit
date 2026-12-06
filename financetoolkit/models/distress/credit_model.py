@@ -79,8 +79,8 @@ def get_merton_model(
 
         - E = V * N(d_1) - D * exp(-r * T) * N(d_2)
         - sigma_E * E = N(d_1) * sigma_V * V
-        - where d_1 = (ln(V / D) + (r + sigma_V^2 / 2) * T) / (sigma_V * sqrt(T))
-        - where d_2 = d_1 - sigma_V * sqrt(T)
+        - d_1 = (ln(V / D) + (r + sigma_V^2 / 2) * T) / (sigma_V * sqrt(T))
+        - d_2 = d_1 - sigma_V * sqrt(T)
         - Debt Value = V - E
         - Credit Spread = -ln(Debt Value / D) / T - r
 
@@ -247,8 +247,8 @@ def get_merton_recovery_rate(
     follows:
 
     - Recovery Rate = V * exp(r * T) * N(-d_1) / (D * N(-d_2))
-    - where d_1 = (ln(V / D) + (r + sigma_V^2 / 2) * T) / (sigma_V * sqrt(T))
-    - where d_2 = d_1 - sigma_V * sqrt(T)
+    - d_1 = (ln(V / D) + (r + sigma_V^2 / 2) * T) / (sigma_V * sqrt(T))
+    - d_2 = d_1 - sigma_V * sqrt(T)
 
     Args:
         asset_value (float): The market value of the assets.
@@ -389,8 +389,8 @@ def get_merton_equity_value(
     The formula is as follows:
 
     - E = V * N(d_1) - D * exp(-r * T) * N(d_2)
-    - where d_1 = (ln(V / D) + (r + sigma_V^2 / 2) * T) / (sigma_V * sqrt(T))
-    - where d_2 = d_1 - sigma_V * sqrt(T)
+    - d_1 = (ln(V / D) + (r + sigma_V^2 / 2) * T) / (sigma_V * sqrt(T))
+    - d_2 = d_1 - sigma_V * sqrt(T)
 
     Args:
         asset_value (float): The market value of the assets.

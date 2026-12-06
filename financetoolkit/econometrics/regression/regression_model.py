@@ -405,7 +405,7 @@ def get_rolling_ols(
 
     - hat(beta_t) = sum(x_s * x_s')^(-1) * sum(x_s * y_s)
     - SE(hat(beta_t)) = sqrt(Diag(hat(sigma_t)^2 * sum(x_s * x_s')^(-1)))
-    - where hat(sigma_t)^2 = sum((y_s - x_s' * hat(beta_t))^2) / (m - k)
+    - hat(sigma_t)^2 = sum((y_s - x_s' * hat(beta_t))^2) / (m - k)
 
     with x_s the regressors and a constant, the sums over the observations s in the window,
     Diag the diagonal of a matrix, m the observations in the window and k the coefficients.
@@ -574,7 +574,7 @@ def get_robust_regression(
     - w_t = psi(e_t / s) / (e_t / s)
     - hat(beta) = (X' * W * X)^(-1) * X' * W * y
     - cov(hat(beta)) = K^2 * s^2 * (sum(t=1..n, psi(u_t)^2) / (n - k)) / (sum(t=1..n, psi_d(u_t)) / n)^2 * (X' * X)^(-1)
-    - where u_t = e_t / s
+    - u_t = e_t / s
     - K = 1 + (k / n) * var(psi_d(u)) / mean(psi_d(u))^2
     - z = hat(beta_j) / SE(hat(beta_j))
 

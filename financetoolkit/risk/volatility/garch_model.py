@@ -4518,7 +4518,7 @@ def get_standardized_cdf(
 
     - F(z) = Phi(z)
     - F(z) = G(z)
-    - where G(x) = T_v(x * sqrt(v / (v - 2)))
+    - G(x) = T_v(x * sqrt(v / (v - 2)))
     - F(z) = (1 - lambda) * G((b * z + a) / (1 - lambda)) if z < -a / b
     - F(z) = (1 - lambda) / 2 + (1 + lambda) * (G((b * z + a) / (1 + lambda)) - 1 / 2) if z >= -a / b
     - F(z) = 2 / (xi + 1 / xi) * G(x * xi) / xi if x < 0
@@ -4614,7 +4614,7 @@ def get_standardized_quantile(
 
     - z = Phi_inv(p)
     - z = G_inv(p)
-    - where G_inv(p) = T_inv(p) * sqrt((v - 2) / v)
+    - G_inv(p) = T_inv(p) * sqrt((v - 2) / v)
     - z = ((1 - lambda) * G_inv(p / (1 - lambda)) - a) / b if p < (1 - lambda) / 2
     - z = ((1 + lambda) * G_inv(1 / 2 + (p - (1 - lambda) / 2) / (1 + lambda)) - a) / b if p >= (1 - lambda) / 2
     - x = G_inv(p * xi * (xi + 1 / xi) / 2) / xi if p < 1 / (1 + xi^2)

@@ -34,7 +34,7 @@ def get_risk_neutral_density(
     derivative of the (discounted) call price with respect to the strike price. The formula is as follows:
 
     - f(K) = exp(r * t) * C_KK(K)
-    - where C_KK(K) = (C(K - h) - 2 * C(K) + C(K + h)) / h^2
+    - C_KK(K) = (C(K - h) - 2 * C(K) + C(K + h)) / h^2
 
     Where C(K) is the Black-Scholes call price at strike K, using the SVI-smoothed
     implied volatility at that strike (rather than the raw, noisy market quotes),

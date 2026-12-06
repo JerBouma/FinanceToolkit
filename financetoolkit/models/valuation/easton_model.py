@@ -46,7 +46,7 @@ def get_implied_cost_of_capital(
 
         - r_PEG = sqrt((EPS_2 - EPS_1) / P_0)
         - r_MPEG = A + sqrt(A^2 + (EPS_2 - EPS_1) / P_0)
-        - where A = DPS_1 / (2 * P_0)
+        - A = DPS_1 / (2 * P_0)
 
     Where r_PEG is the PEG rate, r_MPEG the MPEG rate, EPS_1 and EPS_2 are the expected
     earnings per share of the next two years, P_0 the share price today and DPS_1 the expected
@@ -427,8 +427,8 @@ def get_ohlson_juettner_nauroth_cost_of_capital(
     The formula is as follows:
 
         - r = A + sqrt(A^2 + EPS_1 / P_0 * (g_2 - (gamma - 1)))
-        - where A = 0.5 * ((gamma - 1) + DPS_1 / P_0)
-        - where g_2 = (EPS_2 - EPS_1) / EPS_1
+        - A = 0.5 * ((gamma - 1) + DPS_1 / P_0)
+        - g_2 = (EPS_2 - EPS_1) / EPS_1
 
     Where EPS₁ and EPS₂ are the expected earnings per share of the next two years, DPS₁ the
     dividends per share of the next year, P₀ the share price today and γ − 1 the perpetual

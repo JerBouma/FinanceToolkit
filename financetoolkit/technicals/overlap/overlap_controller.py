@@ -930,7 +930,7 @@ class OverlapTechnicals:
         It splits the smoothed price into an in-phase component I_1 and a quadrature component Q_1, a quarter cycle
         apart, with the Hilbert transform H, whose bandwidth follows the Period of the period before:
 
-        - where H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) * (0.075 * Period(t-1) + 0.54)
+        - H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) * (0.075 * Period(t-1) + 0.54)
         - Detrender = H(Smooth)
         - Q_1 = H(Detrender)
         - I_1 = Detrender(t-3)

@@ -3952,7 +3952,7 @@ class PricingOptions:
         The formula for the term x and the Correction that every case shares is as follows:
 
         - x = (ln(S / E) + (b + sigma^2 / 2) * T) / (sigma * sqrt(T))
-        - where Correction(s) = s * sigma^2 / (2 * b) * (exp(b * T) * N(s * x) - (S / E)^(-2 * b / sigma^2) *
+        - Correction(s) = s * sigma^2 / (2 * b) * (exp(b * T) * N(s * x) - (S / E)^(-2 * b / sigma^2) *
           N(s * (x - 2 * b * sqrt(T) / sigma)))
 
         The formula for the fixed strike call is as follows:
@@ -4791,9 +4791,9 @@ class PricingOptions:
         - t_{m+1} = T
         - Forward Start = sum(i=1..m, S * exp(-q * t_i) * BS(1, alpha, t_{i+1} - t_i))
         - Performance = sum(i=1..m, exp(-r * t_i) * BS(1, alpha, t_{i+1} - t_i))
-        - where BS(1, alpha, tau) = exp(-q * tau) * N(d_1) - alpha * exp(-r * tau) * N(d_1 - sigma * sqrt(tau))
-        - where BS(1, alpha, tau) = alpha * exp(-r * tau) * N(-d_1 + sigma * sqrt(tau)) - exp(-q * tau) * N(-d_1)
-        - where d_1 = (ln(1 / alpha) + (r - q + sigma^2 / 2) * tau) / (sigma * sqrt(tau))
+        - BS(1, alpha, tau) = exp(-q * tau) * N(d_1) - alpha * exp(-r * tau) * N(d_1 - sigma * sqrt(tau))
+        - BS(1, alpha, tau) = alpha * exp(-r * tau) * N(-d_1 + sigma * sqrt(tau)) - exp(-q * tau) * N(-d_1)
+        - d_1 = (ln(1 / alpha) + (r - q + sigma^2 / 2) * tau) / (sigma * sqrt(tau))
 
         Where the first BS line is the call and the second the put, t_1 is the start, the start period times T, m is
         the number of periods, S is the stock price, α is the moneyness, r is the continuously compounded risk-free

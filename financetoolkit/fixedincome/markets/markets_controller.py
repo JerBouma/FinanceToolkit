@@ -2170,13 +2170,13 @@ class MarketsFixedIncome(CurvesFixedIncome):
         The formula for the conversion factor, basis and implied repo rate is as follows:
 
         - Conversion Factor = a * (c / 2 + C + d) - b
-        - where a = 1 / 1.03^(v / 6)
-        - where b = (c / 2) * (6 - v) / 6
-        - where C = 1 / 1.03^(2 * n) if z < 7
-        - where C = 1 / 1.03^(2 * n + 1) if z >= 7
-        - where d = (c / 0.06) * (1 - C)
-        - where v = z if z < 7
-        - where v = z - 6 if z >= 7
+        - a = 1 / 1.03^(v / 6)
+        - b = (c / 2) * (6 - v) / 6
+        - C = 1 / 1.03^(2 * n) if z < 7
+        - C = 1 / 1.03^(2 * n + 1) if z >= 7
+        - d = (c / 0.06) * (1 - C)
+        - v = z if z < 7
+        - v = z - 6 if z >= 7
         - Invoice Price = F * CF + AI_T
         - Gross Basis = P - F * CF
         - Carry = P - Forward Price

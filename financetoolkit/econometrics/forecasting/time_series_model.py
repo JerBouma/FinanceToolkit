@@ -633,7 +633,7 @@ def get_var_lag_order(data: pd.DataFrame, max_lags: int = 10) -> pd.DataFrame:
     criteria are comparable. The formula is as follows, with k the series, T the observations
     used, p the lag order, E the residuals of the VAR(p) with a constant and m its coefficients:
 
-    - where Sigma_p = E' * E / T
+    - Sigma_p = E' * E / T
     - m = p * k^2 + k
     - AIC = ln(Det(Sigma_p)) + 2 * m / T
     - BIC = ln(Det(Sigma_p)) + ln(T) * m / T
@@ -739,20 +739,22 @@ def get_var_diagnostics(
     - Q = T^2 * sum(j=1..h, Tr(C_j' * C_0^(-1) * C_j * C_0^(-1)) / (T - j))
     - w_t = P^(-1) * (u_t - bar(u))
     - P * P' = sum(t=1..T, v_t * v_t') / T
-    - where v_t = u_t - bar(u)
+    - v_t = u_t - bar(u)
+    - b_1 = sum(t=1..T, w_t^3) / T
+    - b_2 = sum(t=1..T, w_t^4) / T - 3
     - JB = T * b_1' * b_1 / 6 + T * b_2' * b_2 / 24
     - R_m^2 = 1 - 2 * Tr(hat(Omega) * hat(Omega_0)^(-1)) / (k * (k + 1))
     - LM = T_a * k * (k + 1) * R_m^2 / 2
 
-    The stability check takes the moduli of the eigenvalues of the companion matrix of
-    A_1, ..., A_p: the VAR is stable when the largest is below 1. Q is the portmanteau
-    (Hosking) statistic, chi-squared with k^2 * (h - p) degrees of freedom, h = `lags`, and Tr
-    the trace. The normality (Lütkepohl) test uses b_1 and b_2, the skewness and excess
-    kurtosis of every component of w; JB is chi-squared with 2k degrees of freedom. The ARCH
-    (multivariate LM) test regresses vech(u_t * u_t') on a constant and its own
-    q = `arch_lags` lags, with hat(Omega) and hat(Omega_0) the residual covariances of that
-    regression and of the constant only; LM is over its T_a observations and chi-squared with
-    q * k^2 * (k + 1)^2 / 4 degrees of freedom.
+    The stability check takes the moduli of the eigenvalues of the companion matrix of A_1,
+    ..., A_p: the VAR is stable when the largest is below 1. Q is the portmanteau (Hosking)
+    statistic, chi-squared with k^2 * (h - p) degrees of freedom, h = `lags`, and Tr the
+    trace. The normality (Lütkepohl) test uses b_1 and b_2, the skewness and excess kurtosis
+    of every component of w_t, the powers taken element by element; JB is chi-squared with
+    2k degrees of freedom. The ARCH (multivariate LM) test regresses vech(u_t * u_t') on a
+    constant and its own q = `arch_lags` lags, with hat(Omega) and hat(Omega_0) the residual
+    covariances of that regression and of the constant only; LM is over its T_a observations
+    and chi-squared with q * k^2 * (k + 1)^2 / 4 degrees of freedom.
 
     For more information, see the following books and papers:
 
@@ -1230,7 +1232,7 @@ def get_generalized_variance_decomposition(
     The formula is as follows:
 
     - theta_{i,j}(H) = sum(h=0..H-1, (e_i' * Psi_h * Sigma * e_j)^2) / (sigma_{j,j} * M_i)
-    - where M_i = sum(h=0..H-1, e_i' * Psi_h * Sigma * Psi_h' * e_i)
+    - M_i = sum(h=0..H-1, e_i' * Psi_h * Sigma * Psi_h' * e_i)
     - S_{i,j}(H) = theta_{i,j}(H) / sum(j=1..N, theta_{i,j}(H))
 
     Where Psi_h are the moving-average matrices of the VAR (Psi_0 = I), Sigma the residual

@@ -116,7 +116,7 @@ def get_fitted_curve(
 
     - Zero Rate = d(t)^(-1 / t) - 1
     - Instantaneous Forward Rate = (ln(d(t - h)) - ln(d(t + h))) / (2 * h)
-    - where h = min(0.0001, t / 2)
+    - h = min(0.0001, t / 2)
 
     where d(t) is the discount function, so the forward rate is -d ln d(t) / dt by a central
     difference.

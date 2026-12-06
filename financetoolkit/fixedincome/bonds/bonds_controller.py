@@ -1836,7 +1836,7 @@ class BondsFixedIncome(MarketsFixedIncome):
         - Discount Yield = (100 - Price) / 100 * 360 / Days to Maturity
         - BEY = 365 * Discount Yield / (360 - Days to Maturity * Discount Yield) if Days to Maturity <= 182.5
         - BEY = (-2 * t + 2 * sqrt(t^2 - (2 * t - 1) * (1 - 100 / Price))) / (2 * t - 1) if Days to Maturity > 182.5
-        - where t = Days to Maturity / 365
+        - t = Days to Maturity / 365
 
         A bill with half a year or less remaining takes the simple restatement onto the purchase price and a
         365-day year. Beyond that an equivalent coupon-bearing note would have paid a coupon at the six month

@@ -3490,10 +3490,10 @@ class AnalysisConstruction:
 
         - m_{i,j,k} = sum(t=1..T, w_t * (r_{t,i} - mu_i) * (r_{t,j} - mu_j) * (r_{t,k} - mu_k))
         - Standardized m_{i,j,k} = m_{i,j,k} / (sigma_i * sigma_j * sigma_k)
-        - where sigma_i^2 = sum(t=1..T, w_t * (r_{t,i} - mu_i)^2)
+        - sigma_i = sqrt(sum(t=1..T, w_t * (r_{t,i} - mu_i)^2))
         - w_t = 1 / T
         - w_t = lambda^(T - t) / sum(s=1..T, lambda^(T - s))
-        - where lambda = 1 - 2 / (`span` + 1)
+        - lambda = 1 - 2 / (`span` + 1)
 
         Where r_{t,i} is the return of asset i in each of the T periods, mu_i its average return, w_t the weight of
         period t and span the span of the exponential weights. The first weights are those of the sample, semi and
@@ -3604,13 +3604,12 @@ class AnalysisConstruction:
 
         The formula for the cokurtosis matrix is as follows:
 
-        - m_{i,j,k,l} = sum(t=1..T, w_t * (r_{t,i} - mu_i) * (r_{t,j} - mu_j) * (r_{t,k} - mu_k) *
-          (r_{t,l} - mu_l))
+        - m_{i,j,k,l} = sum(t=1..T, w_t * (r_{t,i} - mu_i) * (r_{t,j} - mu_j) * (r_{t,k} - mu_k) * (r_{t,l} - mu_l))
         - Standardized m_{i,j,k,l} = m_{i,j,k,l} / (sigma_i * sigma_j * sigma_k * sigma_l)
-        - where sigma_i^2 = sum(t=1..T, w_t * (r_{t,i} - mu_i)^2)
+        - sigma_i = sqrt(sum(t=1..T, w_t * (r_{t,i} - mu_i)^2))
         - w_t = 1 / T
         - w_t = lambda^(T - t) / sum(s=1..T, lambda^(T - s))
-        - where lambda = 1 - 2 / (`span` + 1)
+        - lambda = 1 - 2 / (`span` + 1)
 
         Where r_{t,i} is the return of asset i in each of the T periods, mu_i its average return, w_t the weight of
         period t and span the span of the exponential weights. The first weights are those of the sample, semi and

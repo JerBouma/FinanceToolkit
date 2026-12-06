@@ -1845,8 +1845,8 @@ class DistressModels:
 
         - E = V * N(d_1) - D * exp(-r * T) * N(d_2)
         - sigma_E * E = N(d_1) * sigma_V * V
-        - where d_1 = (ln(V / D) + (r + sigma_V^2 / 2) * T) / (sigma_V * sqrt(T))
-        - where d_2 = d_1 - sigma_V * sqrt(T)
+        - d_1 = (ln(V / D) + (r + sigma_V^2 / 2) * T) / (sigma_V * sqrt(T))
+        - d_2 = d_1 - sigma_V * sqrt(T)
 
         With V and sigma_V, the distance to default counts the standard deviations between the expected asset value
         at the horizon and the default point, and the probability of default is the chance of ending below it:
@@ -1884,8 +1884,8 @@ class DistressModels:
         N the standard normal cumulative distribution function:
 
         - E_t = V_t * N(d_1) - D * exp(-r * T) * N(d_2)
-        - where d_1 = (ln(V_t / D) + (r + sigma_V^2 / 2) * T) / (sigma_V * sqrt(T))
-        - where d_2 = d_1 - sigma_V * sqrt(T)
+        - d_1 = (ln(V_t / D) + (r + sigma_V^2 / 2) * T) / (sigma_V * sqrt(T))
+        - d_2 = d_1 - sigma_V * sqrt(T)
 
         The asset volatility is then re-estimated from the daily log returns of those asset values, annualized
         over 252 trading days, and both steps repeat until it changes by less than 0.0001; the drift mu of the
@@ -1977,11 +1977,11 @@ class DistressModels:
         the risk free rate, with H(t) the term of the technical document that values the default payments:
 
         - Credit Spread = r * (1 - R) * (1 - Survival(0) + H(t)) / (Survival(0) - Survival(t) * exp(-r * t) - H(t))
-        - where H(t) = exp(r * xi) * (G(t + xi) - G(xi))
-        - where G(u) = d^(z + 1 / 2) * N(-ln(d) / (sigma * sqrt(u)) - z * sigma * sqrt(u)) +
+        - H(t) = exp(r * xi) * (G(t + xi) - G(xi))
+        - G(u) = d^(z + 1 / 2) * N(-ln(d) / (sigma * sqrt(u)) - z * sigma * sqrt(u)) +
           d^(-z + 1 / 2) * N(-ln(d) / (sigma * sqrt(u)) + z * sigma * sqrt(u))
-        - where xi = lambda^2 / sigma^2
-        - where z = sqrt(1 / 4 + 2 * r / sigma^2)
+        - xi = lambda^2 / sigma^2
+        - z = sqrt(1 / 4 + 2 * r / sigma^2)
 
         A lower survival probability and a wider spread mean more credit risk. The spread is in the units of the
         market's credit default swap spreads, which the model was built to track, so the two can be compared
@@ -2368,7 +2368,7 @@ class DistressModels:
               phi^9 * NIMTA(t-3))
             - EXRET = ln(1 + Return) - ln(1 + Index Return)
             - EXRETAVG = (1 - phi) / (1 - phi^12) * sum(k=0..11, phi^k * EXRET(t-k))
-            - where phi = 2^(-1 / 3)
+            - phi = 2^(-1 / 3)
             - TLMTA = Total Liabilities / MTA
             - CASHMTA = Cash and Short Term Investments / MTA
             - Adjusted Book Equity = Book Equity + 0.1 * (Market Value of Equity - Book Equity)

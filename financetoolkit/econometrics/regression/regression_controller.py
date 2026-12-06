@@ -368,7 +368,7 @@ class RegressionEconometrics:
 
         - hat(beta) = (X' * W * X)^(-1) * X' * W * y
         - cov(hat(beta)) = hat(sigma)^2 * (X' * W * X)^(-1)
-        - where hat(sigma)^2 = sum(t=1..n, w_t * e_t^2) / (n - k)
+        - hat(sigma)^2 = sum(t=1..n, w_t * e_t^2) / (n - k)
         - t = hat(beta_j) / SE(hat(beta_j))
 
         Where y is the dependent series, X the independent series plus a constant, W the diagonal matrix of the
@@ -535,7 +535,7 @@ class RegressionEconometrics:
 
         - hat(beta) = (X' * Omega^(-1) * X)^(-1) * X' * Omega^(-1) * y
         - cov(hat(beta)) = hat(sigma)^2 * (X' * Omega^(-1) * X)^(-1)
-        - where hat(sigma)^2 = e' * Omega^(-1) * e / (n - k)
+        - hat(sigma)^2 = e' * Omega^(-1) * e / (n - k)
 
         Where y is the dependent series, X the independent series plus a constant (when a constant is added), e the
         residuals, n the number of observations and k the number of coefficients.
@@ -861,7 +861,7 @@ class RegressionEconometrics:
         The formula for the Quantile Regression is as follows:
 
         - hat(beta_tau) = argmin(sum(t=1..n, tau * max(u_t, 0) + (1 - tau) * max(-u_t, 0)))
-        - where u_t = y_t - x_t' * beta
+        - u_t = y_t - x_t' * beta
 
         Where tau is the quantile, y_t the dependent series, x_t the independent series plus a constant (when a
         constant is added), beta the coefficients and u_t the residuals over n observations.
@@ -1641,7 +1641,7 @@ class RegressionEconometrics:
         The formula for the Hausman test is as follows:
 
         - H = D' * (var(hat(beta_FE)) - var(hat(beta_RE)))^(-1) * D
-        - where D = hat(beta_FE) - hat(beta_RE)
+        - D = hat(beta_FE) - hat(beta_RE)
         - V_{FE,efficient} = var(hat(beta_FE)) * s_RE^2 / s_FE^2
         - V_{RE,consistent} = var(hat(beta_RE)) * s_FE^2 / s_RE^2
 

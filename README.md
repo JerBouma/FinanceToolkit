@@ -554,34 +554,38 @@ More in the [Portfolio](https://www.jeroenbouma.com/projects/financetoolkit/docs
 
 # MCP Server
 
-The Finance Toolkit MCP Server exposes 1400+ financial methods directly to any AI assistant that supports the [Model Context Protocol](https://modelcontextprotocol.io) (MCP). Ask questions in plain English — the AI fetches live financial data on your behalf, backed by the transparent, open-source calculation methods of the Finance Toolkit.
+Ask an AI assistant for a company's return on invested capital and the answer depends on what the model remembers, which definition it picked and whether its arithmetic held up. The Finance Toolkit MCP server takes the calculation out of the model's hands. It is an open-source [Model Context Protocol](https://modelcontextprotocol.io) (MCP) server that connects Claude, ChatGPT, GitHub Copilot, Cursor, Gemini and other assistants to the Finance Toolkit: current financial statements and market data, and 1400+ documented methods in 33 tools (plus 3 for search) that turn them into ratios, valuations, risk metrics, technical indicators and macroeconomic series. The assistant decides what to calculate and explains the result; the numbers come from code you can read, so the same question gives the same number in any chat.
 
 See an example of the Finance Toolkit MCP server in action in Claude Desktop below:
 
 https://github.com/user-attachments/assets/96ad5288-d83d-4497-a345-1841c48c29d5
 
-### Remote server
+The [MCP page](https://www.jeroenbouma.com/projects/financetoolkit/mcp) has step-by-step instructions for every client below, example conversations and a FAQ.
 
-Connect directly to the hosted server at `https://financetoolkit.jeroenbouma.com/mcp`. Nothing needs to be installed locally. On first connection your client opens an OAuth consent page asking for your FMP API key (and, optionally, a FRED API key for the corporate bond series); enter it once and the server handles authentication from there.
+### Remote Server
+
+Point your client at `https://financetoolkit.jeroenbouma.com/mcp`; nothing needs to be installed. On first use it opens an OAuth page asking for your [FMP API key](https://www.jeroenbouma.com/fmp); enter it once and the server takes it from there.
 
 | Client | Steps |
 |:---|:---|
-| **Claude Desktop** | Customize → Connectors → Add custom connector → paste the URL |
-| **Claude.ai** | Customize → Connectors → Add custom connector → paste the URL |
-| **Claude Code** | `claude mcp add --transport http finance-toolkit https://financetoolkit.jeroenbouma.com/mcp` |
-| **VS Code** | Command Palette → MCP: Add Server → HTTP → paste the URL |
-| **Cursor** | Cursor Settings → Tools & MCP → New MCP Server → add `"finance-toolkit": { "url": "<URL>" }` |
-| **Devin Desktop (Windsurf)** | Cascade panel → MCPs → Configure → add `"finance-toolkit": { "serverUrl": "<URL>" }` and refresh |
+| [**Claude Desktop and Claude.ai**](https://www.jeroenbouma.com/projects/financetoolkit/mcp#remote-claude-desktop) | Customize → Connectors → + Add → Add custom connector → paste the URL |
+| [**Claude Code**](https://www.jeroenbouma.com/projects/financetoolkit/mcp#remote-claude-code) | `claude mcp add --transport http --scope user finance-toolkit https://financetoolkit.jeroenbouma.com/mcp`, then `/mcp` → Authenticate |
+| [**ChatGPT**](https://www.jeroenbouma.com/projects/financetoolkit/mcp#remote-chatgpt) | Plugins → + → Add custom MCP server → paste the URL, choose OAuth and create it as a plugin |
+| [**Codex CLI**](https://www.jeroenbouma.com/projects/financetoolkit/mcp#remote-codex) | `codex mcp add finance-toolkit --url https://financetoolkit.jeroenbouma.com/mcp`, then `codex mcp login finance-toolkit` |
+| [**VS Code and GitHub Copilot**](https://www.jeroenbouma.com/projects/financetoolkit/mcp#remote-vs-code) | Command Palette → MCP: Add Server → HTTP → paste the URL |
+| [**Cursor**](https://www.jeroenbouma.com/projects/financetoolkit/mcp#remote-cursor) | Add `"finance-toolkit": { "url": "<URL>" }` under `mcpServers` in `~/.cursor/mcp.json` |
+| [**Devin Desktop (Windsurf)**](https://www.jeroenbouma.com/projects/financetoolkit/mcp#remote-windsurf) | Add `"finance-toolkit": { "url": "<URL>", "transport": "http" }` under `mcpServers` in `~/.config/devin/mcp_config.json`, then switch it on under Customize → MCPs |
+| [**Gemini CLI**](https://www.jeroenbouma.com/projects/financetoolkit/mcp#remote-gemini) | `gemini mcp add --transport http finance-toolkit https://financetoolkit.jeroenbouma.com/mcp`, then `/mcp auth finance-toolkit` |
 
-### Local installation
+### Local Clients
 
-Run the setup wizard — it locates your client's config file and writes the MCP entry automatically, including the API key:
+The local server runs on your own machine through `uvx` and works with every client that supports the `stdio` transport. The setup wizard finds your client's config file and writes the entry, including your API key:
 
 ```bash
 uvx --from "financetoolkit[mcp]" financetoolkit-mcp-setup
 ```
 
-For manual config, add the following to your client's MCP config file (e.g. `claude_desktop_config.json`, `.cursor/mcp.json`, `.vscode/mcp.json`):
+To do it by hand, add the following to your client's MCP config file (e.g. `claude_desktop_config.json`, `.cursor/mcp.json`, `.vscode/mcp.json`); the [Local Clients](https://www.jeroenbouma.com/projects/financetoolkit/mcp#local-clients) cards give the file and format of each client, and the [API keys](https://www.jeroenbouma.com/projects/financetoolkit/mcp#local-api-keys) card covers the `.env` file and the optional FRED key:
 
 ```json
 {
@@ -595,9 +599,9 @@ For manual config, add the following to your client's MCP config file (e.g. `cla
 }
 ```
 
-Alternatively, download the [Finance Toolkit MCPB bundle](https://github.com/JerBouma/FinanceToolkit/releases/latest/download/financetoolkit.mcpb) and open it with Claude Desktop. An installation dialog will prompt for your FMP API key.
+In Claude Desktop the easiest installation is the [Finance Toolkit MCPB bundle](https://github.com/JerBouma/FinanceToolkit/releases/latest/download/financetoolkit.mcpb): open it and the installation dialog asks for your FMP API key.
 
-To see what the server can do before installing anything, browse example conversations on [MCP Chat](https://www.jeroenbouma.com/projects/mcp-chat). The article [How to Connect Claude to Live Financial Data for Stock Analysis](https://www.jeroenbouma.com/articles/connect-claude-to-financial-data) walks through using it, and the [MCP architecture](https://www.jeroenbouma.com/projects/financetoolkit/mcp/architecture) page explains how it is built, for those who run their own. AI assistants can read every method with its description and link in [llms-financetoolkit-docs.txt](https://www.jeroenbouma.com/llms-financetoolkit-docs.txt).
+To see answers before setting anything up, the [Playground](https://www.jeroenbouma.com/projects/mcp-chat?server=ft) has hundreds of example prompts with the answers the server gave. The article [How to Connect Claude to Live Financial Data for Stock Analysis](https://www.jeroenbouma.com/articles/connect-claude-to-financial-data) walks through using it, and the [MCP architecture](https://www.jeroenbouma.com/projects/financetoolkit/mcp/architecture) page explains how it is built, for those who run their own. AI assistants can read every method with its description and link in [llms-financetoolkit-docs.txt](https://www.jeroenbouma.com/llms-financetoolkit-docs.txt).
 
 # Questions & Answers
 

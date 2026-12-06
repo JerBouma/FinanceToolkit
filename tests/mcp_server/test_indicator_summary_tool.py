@@ -37,15 +37,19 @@ def call_momentum(**arguments):
 
 def test_the_momentum_tool_offers_the_indicator_summary():
     tools = {tool.name: tool for tool in asyncio.run(mcp_controller.mcp.list_tools())}
-    properties = tools["momentum"].inputSchema["properties"]
+    described = asyncio.run(
+        mcp_controller.mcp.call_tool(
+            "search_metrics", {"query": "get_indicator_summary"}
+        )
+    )[0].text
 
     assert (
         "get_indicator_summary"
         in tools["momentum"].inputSchema["$defs"]["indicator"]["enum"]
     )
-    assert {"metric", "below", "above", "forward_periods", "show_crossings"} <= set(
-        properties
-    )
+    # Its own parameters, which search_metrics describes rather than the tool schema.
+    for parameter in ("metric", "below", "above", "forward_periods", "show_crossings"):
+        assert f"- `{parameter}`:" in described
 
 
 def test_the_indicator_summary_is_a_small_answer(answered_by):

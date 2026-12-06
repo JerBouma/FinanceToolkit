@@ -700,15 +700,21 @@ def test_an_unknown_parameter_is_named_with_a_near_match(captured):
         "`alpa` is not a parameter of `risk` and was ignored; did you mean `alpha`?"
         in text
     )
-    assert "`colour` is not a parameter of `risk` and was ignored." in text
+    # Without a near match, the answer names what the indicator takes, which the tool
+    # schema lists only where another indicator of the tool takes it as well.
+    assert (
+        "`colour` is not a parameter of `risk` and was ignored; `get_value_at_risk` takes "
+        "`period`, `alpha`," in text
+    )
     assert "alpa" not in captured[-1] and "colour" not in captured[-1]
 
 
-def test_the_tool_schema_does_not_take_unknown_parameters():
+def test_the_tool_schema_allows_the_parameters_it_does_not_list():
     tools = asyncio.run(mcp_controller.mcp.list_tools())
     schema = next(tool for tool in tools if tool.name == "risk").inputSchema
 
-    assert schema.get("additionalProperties") in (None, False)
+    # The parameters only one indicator takes are left out of the schema but accepted.
+    assert schema["additionalProperties"] is True
 
 
 def test_a_series_that_lags_behind_the_last_rows_is_named(monkeypatch):
@@ -788,7 +794,8 @@ def test_a_parameter_of_another_tool_is_named_and_not_applied(captured):
 
     for pname in ("benchmark_ticker", "basket", "risk_free_rate"):
         assert (
-            f"`{pname}` is not a parameter of `macroeconomics` and was ignored." in text
+            f"`{pname}` is not a parameter of `macroeconomics` and was ignored; "
+            "`get_economic_calendar` takes `currencies`," in text
         )
     assert "QQQ" not in str(captured[-1])
     assert captured[-1].get("basket") in (None, False)

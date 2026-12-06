@@ -101,11 +101,12 @@ def _query(
     description = f"ESMA CEREP {export.replace('-', ' ').lower()} of {agency}"
 
     def fetch() -> pd.DataFrame:
+        # CEREP builds each export when it is asked, which can take more than a minute.
         response = SESSION.post(
             f"{BASE_URL}exportCsv/{export}",
             data=json.dumps({"filters": filters}),
             headers={**HEADERS, "Content-Type": "application/json", "Accept": "*/*"},
-            timeout=60,
+            timeout=180,
         )
         response.raise_for_status()
         record_url(BASE_URL)

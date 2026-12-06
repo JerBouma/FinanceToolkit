@@ -716,26 +716,50 @@ class ProfitabilityModels:
         The Sustainable Growth Rate (SGR) is the maximum rate at which a company can grow its
         revenue without new equity or more leverage.
 
-        The sustainable growth rate (SGR) is the fastest a company can grow its revenue with internally
-        generated funds only, without issuing new equity or raising its leverage.
+        The sustainable growth rate (SGR) is the fastest a company can grow its revenue without issuing new
+        equity or raising its leverage. Higgins (1977) introduced it to answer the question management faces when
+        growth outruns the cash: how much growth can the company afford with its current profitability, payout
+        and financial policy? The retained earnings add to the equity, the debt grows in step to keep the ratio
+        of debt to equity the same, and the assets those two fund carry the extra revenue, so the equity grows
+        by the return on equity times the share of the profit that is retained.
 
         The formula for the sustainable growth rate is as follows:
 
-            - Return on Equity = Net Income / Beginning Total Shareholder Equity
-            - Retention Ratio = 1 - Dividend Payout Ratio
-            - SGR = Return on Equity * Retention Ratio
+        - Return on Equity = Net Income / Beginning Total Shareholder Equity
+        - Retention Ratio = 1 - Dividend Payout Ratio
+        - SGR = Return on Equity * Retention Ratio
 
-        Where Beginning Total Shareholder Equity is the Total Shareholder Equity at the beginning of the period.
+        Where Net Income is the bottom line of the income statement, Beginning Total Shareholder Equity the Total
+        Shareholder Equity of the balance sheet at the beginning of the period (the end of the previous one),
+        Dividend Payout Ratio the dividends paid of the cash flow statement (as a positive amount) over the Net
+        Income and Retention Ratio the share of the Net Income that is kept. The flows cover one period, or the
+        sum of the trailing periods when a trailing window is given, and the result is a decimal (0.05 is 5%) per
+        period of those flows.
+
+        Higgins (1977) reads the rate against the actual growth: a company that grows faster than its sustainable
+        growth rate has to raise its profitability, retain more, borrow more or issue shares, and one that grows
+        slower builds up cash it can pay out or invest. Splitting the return on equity into margin, asset
+        turnover and leverage (the DuPont analysis) shows which of these levers drives the rate. Compare it with
+        the company's actual revenue growth, its own history and its internal growth rate, which leaves out the
+        extra debt and is lower for a company that borrows.
 
         The SGR assumes the company keeps its leverage and pays out only through dividends. Companies that
         return cash mainly through share buybacks have a low payout ratio on paper and a return on equity
-        inflated by a shrinking equity base, so their SGR overstates what they can fund internally.
+        inflated by a shrinking equity base, so their SGR overstates what they can fund internally. A company with
+        negative equity has no meaningful return on equity, and in a loss year the payout ratio turns negative and
+        the rate says nothing. One-off gains and losses in the net income move the rate for a single year, and
+        goodwill impairments (IAS 36) shrink the equity and lift the return on equity of the following years without any
+        change in the business. A rate that holds only while the leverage holds is no guide for a company that is
+        deleveraging or near its borrowing limits.
 
         Also known as: SGR, self-sustainable growth rate.
 
-        For more information, see the following paper:
+        For more information, see the following sources:
 
         - Higgins, R.C. (1977). "How Much Growth Can a Firm Afford?" Financial Management, 6(3), 7-16.
+          https://doi.org/10.2307/3665251
+        - IFRS Foundation, IAS 36 Impairment of Assets:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-36-impairment-of-assets/
 
         Args:
             rounding (int, optional): The number of decimals to round the results to. Defaults to None.
@@ -834,15 +858,39 @@ class ProfitabilityModels:
         revenue using only its retained earnings.
 
         The internal growth rate (IGR) is the fastest a company can grow its revenue using only its retained
-        earnings, without raising any external financing, neither debt nor equity.
+        earnings, without raising any external financing, neither debt nor equity. It answers a planning
+        question: how much growth can the business fund from its own profits, and from which growth rate on does
+        it need lenders or shareholders? The model behind it assumes that the assets grow in step with the revenue
+        and that the profit margin and the payout ratio stay as they are, so the retained earnings are the only
+        source of the new assets (Ross, Westerfield and Jordan, 2022).
 
         The formula for the internal growth rate is as follows:
 
-            - Return on Assets = Net Income / Ending Total Assets
-            - Retention Ratio = 1 - Dividend Payout Ratio
-            - IGR = (Return on Assets * Retention Ratio) / (1 - (Return on Assets * Retention Ratio))
+        - Return on Assets = Net Income / Ending Total Assets
+        - Retention Ratio = 1 - Dividend Payout Ratio
+        - IGR = (Return on Assets * Retention Ratio) / (1 - (Return on Assets * Retention Ratio))
 
-        Where Ending Total Assets are the Total Assets at the end of the period.
+        Where Net Income is the bottom line of the income statement, Ending Total Assets the Total Assets of the
+        balance sheet at the end of the period, Dividend Payout Ratio the dividends paid of the cash flow
+        statement (as a positive amount) over the Net Income and Retention Ratio the share of the Net Income
+        that is kept. The flows cover one period, or the sum of the trailing periods when a trailing window is
+        given, and the result is a decimal (0.05 is 5%) per period of those flows.
+
+        A company that grows its revenue faster than its internal growth rate has to borrow, issue shares or
+        stretch its suppliers to fund the extra assets, while one growing slower builds up cash or pays down
+        debt. The rate rises with the return on assets and with the share of the profit that is retained, so a
+        profitable company that pays no dividend has the highest one. Compare it with the company's actual
+        revenue growth and with its sustainable growth rate, which also lets the debt grow in step with the
+        equity and is therefore higher for a company with debt.
+
+        The payout ratio counts only dividends, so a company that returns its cash through share buybacks looks
+        as if it retains everything and gets an internal growth rate it cannot fund while it keeps buying back
+        shares. A loss makes the return on assets negative and the payout ratio meaningless, so the rate says
+        nothing in a loss year. The return on assets is measured on all the assets, including those funded by
+        suppliers and other non-interest-bearing liabilities, which grow with the revenue on their own; for
+        companies whose payables fund much of their assets the model therefore understates the growth they can
+        fund without new capital. A one-off gain in the net income lifts the rate for one year without any change
+        in the funding capacity of the business.
 
         Also known as: IGR.
 
@@ -1138,25 +1186,52 @@ class ProfitabilityModels:
         The Rule of 40 is a rule of thumb for software and other subscription companies, which trade growth
         against profitability: their revenue growth plus their profit margin should reach 40% (0.40) or more.
         A company growing 30% a year should keep a margin of at least 10%, one that grows 10% a margin of 30%.
+        It answers the question an investor or a board asks of a company that spends heavily to grow: is the
+        growth worth the losses, or is a slow grower profitable enough to make up for it?
 
-        The rule comes from venture capital practice for software companies (attributed to Brad Feld, 2015) and
-        has no academic source. The margin is the free cash flow margin or the EBITDA margin.
+        The rule comes from venture capital practice rather than research. Feld (2015) wrote it down after
+        hearing it from a late-stage investor, as a test for software companies at scale (he assumes revenue of at
+        least 50 million dollars), with the year-over-year growth of the recurring revenue as the growth and the
+        EBITDA margin as his preferred profit measure, checked against the operating, net and free cash flow
+        margins. It has no academic source, and the 40% is a convention, not an estimated threshold.
 
         The formula for the Rule of 40 is as follows:
 
-            - Revenue Growth = Revenue / Revenue(t-1) - 1
-            - Free Cash Flow Margin = Free Cash Flow / Revenue
-            - EBITDA Margin = EBITDA / Revenue
-            - Score = Revenue Growth + Free Cash Flow Margin
-            - Score = Revenue Growth + EBITDA Margin
+        - Revenue Growth = Revenue / Revenue(t-1) - 1
+        - Free Cash Flow Margin = Free Cash Flow / Revenue
+        - EBITDA Margin = EBITDA / Revenue
+        - Score = Revenue Growth + Free Cash Flow Margin
+        - Score = Revenue Growth + EBITDA Margin
 
-        Where Revenue(t-1) is the revenue a year earlier and Score is the Rule of 40 Score, which adds either
-        the Free Cash Flow Margin or the EBITDA Margin.
+        Where Revenue is that of the income statement over a year (the trailing four quarters on quarterly
+        data), Revenue(t-1) the revenue a year earlier, Free Cash Flow the Operating Cash Flow minus the Capital
+        Expenditure of the cash flow statement, EBITDA the earnings before interest, taxes, depreciation and
+        amortization of the income statement and Score the Rule of 40 Score, which adds either the Free Cash Flow
+        Margin or the EBITDA Margin. Every part is a decimal, so the rule is met from a score of 0.40.
+
+        A score above 0.40 says the company balances growth and profitability as the rule asks; how far above
+        or below matters more than the crossing, and so does the mix: a score of 0.40 from 40% growth and no
+        margin depends on the growth lasting, one from 10% growth and a 30% margin does not. Compare the score
+        with the company's own history, to see whether it keeps its balance as it grows, and with peers that
+        report the same way, and look at the revenue growth and the margin of the components separately.
+
+        The two margins tell different stories. The EBITDA margin leaves out the capital expenditure, the interest and the
+        development costs a company capitalizes under IAS 38, so it flatters companies that invest heavily or capitalize
+        their software development. The free cash flow margin includes the cash collected in advance on annual
+        subscriptions, which lifts it while the billings grow, and leaves out the share-based compensation, an expense
+        under IFRS 2 but not a cash outflow; the free cash flow margin of a company that pays its staff largely in shares
+        overstates its profitability. Revenue growth from acquisitions counts as growth here, and so does a change in
+        revenue recognition. Outside software and subscription businesses, with their high gross margins and recurring
+        revenue, the rule has no basis.
 
         For more information, see the following sources:
 
         - Feld, B. (2015). "The Rule of 40% For a Healthy SaaS Company." Feld Thoughts
           (https://feld.com/archives/2015/02/rule-40-healthy-saas-company/).
+        - IFRS Foundation, IAS 38 Intangible Assets:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-38-intangible-assets/
+        - IFRS Foundation, IFRS 2 Share-based Payment:
+          https://www.ifrs.org/issued-standards/list-of-standards/ifrs-2-share-based-payment/
 
         Also known as: Rule of 40, 40% rule, growth plus margin, SaaS rule of 40.
 

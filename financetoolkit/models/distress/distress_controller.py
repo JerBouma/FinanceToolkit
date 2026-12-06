@@ -775,26 +775,42 @@ class DistressModels:
         Calculates the Zmijewski Score, a financial metric used to predict the likelihood of a
         company going bankrupt.
 
-        The Zmijewski Score predicts how likely a company is to go bankrupt from three ratios: its return on
-        assets, its leverage and its liquidity. It is simpler than both the Altman Z-Score and the Ohlson
-        O-Score, and was estimated on a different sample and with a different statistical technique (a probit
-        model rather than discriminant analysis or logistic regression).
+        The Zmijewski Score estimates how likely a company is to go bankrupt from three ratios, its return on
+        assets, its leverage and its liquidity, and turns them into a probability rather than a zone, which suits
+        a lender or investor who wants to rank companies by their risk of failure. Zmijewski (1984) estimated it
+        with a probit model on listed US industrial companies, a different technique from the discriminant
+        analysis of the Altman Z-Score and the logistic regression of the Ohlson O-Score (Ohlson, 1980), and with
+        fewer ratios than either. The paper itself is about method: it shows how oversampling bankrupt companies,
+        and leaving out companies whose data is incomplete, bias the estimates of such models.
 
         The formula for the Zmijewski Score is as follows:
 
-            - Net Income to Total Assets = Net Income / Total Assets
-            - Total Liabilities to Total Assets = Total Liabilities / Total Assets
-            - Current Assets to Current Liabilities = Current Assets / Current Liabilities
-            - X = -4.336 - 4.513 * Net Income to Total Assets + 5.679 * Total Liabilities to Total Assets -
-              0.004 * Current Assets to Current Liabilities
-            - Bankruptcy Probability = Phi(X)
+        - Net Income to Total Assets = Net Income / Total Assets
+        - Total Liabilities to Total Assets = Total Liabilities / Total Assets
+        - Current Assets to Current Liabilities = Current Assets / Current Liabilities
+        - X = -4.336 - 4.513 * Net Income to Total Assets + 5.679 * Total Liabilities to Total Assets -
+          0.004 * Current Assets to Current Liabilities
+        - Bankruptcy Probability = Phi(X)
 
-        Where Phi is the standard normal cumulative distribution function.
+        Where Net Income is the bottom line of the income statement, Total Assets, Total Liabilities, Current
+        Assets and Current Liabilities the balances at the end of the period, X the Zmijewski Score and Phi the
+        standard normal cumulative distribution function. On quarterly data the Net Income is summed over the
+        trailing four quarters, as the score was estimated on yearly statements.
 
-        The Zmijewski Score can be interpreted as follows:
+        A score of 0 is a bankruptcy probability of 0.5, the point from which the model classifies a company as
+        bankrupt; every step up in the score raises the probability, and a negative score means a probability
+        below one half. Almost all of the score comes from the return on assets and the leverage: the weight on
+        the current ratio is so small that liquidity hardly moves it. That makes it a measure of how indebted
+        and how profitable a company is, and it is best read next to the company's own history, its peers and
+        the Ohlson O-Score, which adds size, liquidity and the change in earnings.
 
-            - A higher X (and therefore a higher bankruptcy probability) indicates a higher likelihood
-            of financial distress.
+        The probability is only as good as the sample it was fitted on, which had its own bankruptcy rate,
+        industries and decade, so it is a ranking more than a calibrated chance of failure today. The leverage
+        term takes the book liabilities, so a company with negative equity after large buybacks, as some
+        profitable companies have, shows a liabilities to assets ratio above one and a high probability without
+        being close to failure. Since IFRS 16 and ASC 842 put lease liabilities on the balance sheet, airlines,
+        retailers and other lease-heavy companies carry more liabilities than the companies of the sample did,
+        which raises their score. Banks and insurers, whose liabilities are their business, fall outside it.
 
         Also known as: Zmijewski Score, ZFC score, bankruptcy prediction, financial distress score.
 
@@ -838,6 +854,10 @@ class DistressModels:
         References:
         - Zmijewski, Mark E. "Methodological Issues Related to the Estimation of Financial Distress
         Prediction Models." Journal of Accounting Research, Vol. 22, 1984, pp. 59-82.
+        https://doi.org/10.2307/2490859
+        - Ohlson, James A. "Financial Ratios and the Probabilistic Prediction of Bankruptcy." Journal of
+        Accounting Research, Vol. 18, No. 1, 1980, pp. 109-131. https://doi.org/10.2307/2490395
+        - IFRS Foundation, IFRS 16 Leases: https://www.ifrs.org/issued-standards/list-of-standards/ifrs-16-leases/
 
         As an example:
 
@@ -949,24 +969,42 @@ class DistressModels:
         Calculates the Springate Score, a financial metric used to predict the likelihood of a
         company going bankrupt.
 
-        The Springate Score is a bankruptcy prediction model that follows the same multiple discriminant
-        analysis methodology as the Altman Z-Score. It was calibrated on a smaller sample of Canadian firms and
-        uses four financial ratios instead of five.
+        The Springate Score asks whether a company's accounts resemble those of companies that failed, so that a
+        lender, supplier or investor can tell which companies to examine more closely. Springate (1978) followed
+        the multiple discriminant analysis of the Altman Z-Score (Altman, 1968): from a list of candidate ratios
+        he kept the four that together best separated failed from surviving companies, and weighed them into one
+        score. He estimated it on a small sample of Canadian companies, so the coefficients and the cut-off carry
+        the accounting and the economy of Canada in the 1970s.
 
         The formula for the Springate Score is as follows:
 
-            - Working Capital to Total Assets = Working Capital / Total Assets
-            - EBIT to Total Assets = EBIT / Total Assets
-            - EBT to Current Liabilities = Earnings Before Taxes / Total Current Liabilities
-            - Sales to Total Assets = Sales / Total Assets
-            - Springate Score = 1.03 * Working Capital to Total Assets +
-            3.07 * EBIT to Total Assets + 0.66 * EBT to Current Liabilities +
-            0.4 * Sales to Total Assets
+        - Working Capital to Total Assets = Working Capital / Total Assets
+        - EBIT to Total Assets = EBIT / Total Assets
+        - EBT to Current Liabilities = Earnings Before Taxes / Total Current Liabilities
+        - Sales to Total Assets = Sales / Total Assets
+        - Springate Score = 1.03 * Working Capital to Total Assets + 3.07 * EBIT to Total Assets +
+          0.66 * EBT to Current Liabilities + 0.4 * Sales to Total Assets
 
-        The Springate Score can be interpreted as follows:
+        Where Working Capital is the Total Current Assets minus the Total Current Liabilities, Total Assets the
+        total of the balance sheet, both at the end of the period, EBIT the reported Operating Income, Earnings
+        Before Taxes the Income Before Tax and Sales the Revenue of the income statement. On quarterly data the
+        income statement items are summed over the trailing four quarters, as the score was estimated on yearly
+        statements, while the balances stay those of the statement date.
 
-            - A Springate Score of less than 0.862 indicates a high likelihood of bankruptcy.
-            - A Springate Score of greater than 0.862 indicates a low likelihood of bankruptcy.
+        Springate (1978) classifies a company with a score below 0.862 as failing and one from 0.862 up as
+        sound. There is no grey zone as in the Altman Z-Score, so a company just above the cut-off counts as
+        safe, and a score close to it in either direction says little: the trend over several years and the
+        terms that drive it tell more than one crossing. Operating profitability carries the largest weight, and
+        the pre-tax profit over the current liabilities adds whether the earnings after interest cover the
+        obligations due within a year. Compare it with the company's own history, with peers in the same
+        industry and with the Altman Z-Score and the Grover Score, which weigh similar ratios.
+
+        The sales to total assets term rewards asset turnover, so a retailer or distributor that turns its assets
+        quickly scores higher than a utility or a property company with the same profitability and liquidity,
+        without being safer. Banks and insurers have no working capital in the sense of the model and fall
+        outside it. Since IFRS 16 and ASC 842 brought leases onto the balance sheet, the right-of-use assets raise
+        the total assets and the current lease liabilities lower the working capital, so lease-heavy companies
+        score lower than the companies it was estimated on without being closer to failure.
 
         Also known as: Springate Score, S-Score, bankruptcy prediction, financial distress score.
 
@@ -1007,6 +1045,9 @@ class DistressModels:
         References:
         - Springate, Gordon L.V. "Predicting the Possibility of Failure in a Canadian Firm."
         Unpublished M.B.A. Research Project, Simon Fraser University, 1978.
+        - Altman, E. I. (1968). Financial Ratios, Discriminant Analysis and the Prediction of Corporate
+        Bankruptcy. The Journal of Finance, 23(4), 589-609. https://doi.org/10.1111/j.1540-6261.1968.tb00843.x
+        - IFRS Foundation, IFRS 16 Leases: https://www.ifrs.org/issued-standards/list-of-standards/ifrs-16-leases/
 
         As an example:
 
@@ -1122,22 +1163,43 @@ class DistressModels:
         Calculates the Grover Score, a financial metric used to predict the likelihood of a
         company going bankrupt.
 
-        The Grover Score is a bankruptcy prediction model built by re-estimating the coefficients of a
-        reduced-form Altman Z-Score and adding a return on assets term. Its sample paired each of Altman's
-        original bankrupt firms with a matched non-bankrupt firm from the same industry and year.
+        The Grover Score asks whether a company's accounts resemble those of companies that went bankrupt, so
+        that a lender, supplier or investor knows which companies deserve a closer look at their solvency. Grover
+        (2003) built it by estimating the coefficients of a reduced form of the Altman Z-Score again and adding a
+        return on assets term. Its sample paired each of Altman's original bankrupt firms with a matched
+        non-bankrupt firm from the same industry and year, so it rests on the same population of listed US
+        manufacturers that Altman (1968) used.
 
         The formula for the Grover Score is as follows:
 
-            - Working Capital to Total Assets = Working Capital / Total Assets
-            - EBIT to Total Assets = EBIT / Total Assets
-            - Return on Assets = Net Income / Total Assets
-            - Grover Score = 1.65 * Working Capital to Total Assets +
-            3.404 * EBIT to Total Assets - 0.016 * Return on Assets + 0.057
+        - Working Capital to Total Assets = Working Capital / Total Assets
+        - EBIT to Total Assets = EBIT / Total Assets
+        - Return on Assets = Net Income / Total Assets
+        - Grover Score = 1.65 * Working Capital to Total Assets + 3.404 * EBIT to Total Assets -
+          0.016 * Return on Assets + 0.057
 
-        The Grover Score can be interpreted as follows:
+        Where Working Capital is the Total Current Assets minus the Total Current Liabilities and Total Assets the
+        total of the balance sheet, both at the end of the period, EBIT the reported Operating Income and Net
+        Income the bottom line of the income statement. On quarterly data the EBIT and the Net Income are summed
+        over the trailing four quarters, as the coefficients were estimated on yearly statements, while the
+        balances stay those of the statement date.
 
-            - A Grover Score of -0.02 or lower indicates a high likelihood of bankruptcy.
-            - A higher Grover Score indicates a lower likelihood of bankruptcy.
+        Grover (2003) treats a score of -0.02 or lower as the profile of a company headed for bankruptcy, and the higher
+        the score, the further the company is from that profile. Of the three terms the operating return on assets carries
+        by far the largest weight, so the score mostly measures how much operating profit the assets earn, with liquidity
+        second. The weight on the return on assets is small and negative, so at the same operating profit a higher net
+        income lowers the score slightly, and the net income hardly moves it at all: interest, taxes and one-off items
+        below the operating line leave the score almost unchanged. The score is best compared with the company's own
+        history and with peers in the same industry, and next to the Altman Z-Score and the Springate Score, which weigh
+        similar ratios.
+
+        The score misleads where the balance sheet differs from that of a manufacturer. Banks and insurers have no
+        meaningful working capital, and companies that collect cash before they deliver, such as retailers and
+        subscription businesses, run a negative working capital without any distress. Since IFRS 16 and ASC 842
+        brought leases onto the balance sheet, the right-of-use assets raise the total assets and the current lease
+        liabilities lower the working capital of lease-heavy companies, both of which lower the score compared with
+        the companies it was estimated on. The score uses no market data, so it reacts only when the accounts are
+        published, and it says nothing about how close a company is to its debt maturities or covenants.
 
         Also known as: Grover Score, G-Score, bankruptcy prediction, financial distress score.
 
@@ -1178,6 +1240,9 @@ class DistressModels:
         References:
         - Grover, Jeffrey S. "Validating the Grover Bankruptcy Model." Doctoral dissertation,
         University of North Texas, 2003.
+        - Altman, E. I. (1968). Financial Ratios, Discriminant Analysis and the Prediction of Corporate
+        Bankruptcy. The Journal of Finance, 23(4), 589-609. https://doi.org/10.1111/j.1540-6261.1968.tb00843.x
+        - IFRS Foundation, IFRS 16 Leases: https://www.ifrs.org/issued-standards/list-of-standards/ifrs-16-leases/
 
         As an example:
 
@@ -1273,10 +1338,12 @@ class DistressModels:
         Calculates the Fulmer H-Score, a financial metric used to predict the likelihood of a
         company going bankrupt.
 
-        The Fulmer H-Score is a bankruptcy prediction model for small companies. Unlike the Altman Z-Score,
-        which was built on relatively large, listed manufacturing companies, it was calibrated on a matched-pair
-        sample of small, failed and non-failed U.S. companies, using nine financial ratios selected via
-        step-wise multiple discriminant analysis.
+        The Fulmer H-Score asks whether a small company's accounts resemble those of small companies that failed,
+        the question a bank asks before it lends to a business without listed shares or rated debt. Fulmer, Moon,
+        Gavin and Erwin (1984) estimated it on a matched-pair sample of small failed and non-failed US companies,
+        where the Altman Z-Score (Altman, 1968) rests on larger listed manufacturers: with stepwise multiple
+        discriminant analysis they kept the nine ratios that together separated the two groups best, covering
+        accumulated and current profitability, asset turnover, cash flow, leverage, size and interest cover.
 
         The formula for the Fulmer H-Score is as follows:
 
@@ -1292,12 +1359,31 @@ class DistressModels:
         - H Score = 5.528 * V_1 + 0.212 * V_2 + 0.073 * V_3 + 1.270 * V_4 - 0.120 * V_5 + 2.335 * V_6 +
           0.575 * V_7 + 1.083 * V_8 + 0.894 * V_9 - 6.075
 
-        Where Income Before Tax is the EBT, EBIT the reported Operating Income and H Score the H-Score.
+        Where H Score is the H-Score, Retained Earnings, Total Assets, Total Equity, Total Debt, Total Liabilities,
+        Total Current Assets, Total Current Liabilities and Goodwill and Intangible Assets the balances at the end
+        of the period, Revenue, Income Before Tax (the earnings before taxes), EBIT (the reported Operating
+        Income) and Interest Expense items of the income statement and Operating Cash Flow the cash flow from
+        operations of the cash flow statement. On quarterly data the flows are summed over the trailing four
+        quarters, as the score was estimated on yearly statements.
 
-        The Fulmer H-Score can be interpreted as follows:
+        Fulmer et al. (1984) classify a company with an H-Score below 0 as failing and one above 0 as sound. Of
+        the ratios, the retained earnings over the total assets have the largest coefficient, so the score rewards
+        a company that has built up profits over the years more than one that had a single good year. The weights
+        are those that separated the sample best together, not each a sign of health on its own: the coefficient
+        on the current liabilities over the total assets is positive, so more short-term obligations raise the
+        score, and the one on the debt is negative but small. Compare it with the company's own
+        history and with peers of a similar size, and read it next to the Altman Z-Score and the Springate Score.
 
-            - An H-Score of less than 0 predicts failure.
-            - An H-Score of greater than 0 predicts non-failure.
+        The size term is where it misleads most. It takes the logarithm of the tangible total assets in the
+        currency units of the statements, so the score rises with the size of the company and with the unit it
+        reports in: a large listed company scores far above zero whatever its health. The score is meant for the
+        small companies it was estimated on and compares only across companies of a similar size reporting in the
+        same currency. The interest cover
+        enters as a logarithm, which has no value when the operating income is negative or the company reports no
+        interest, so the score is missing in exactly the years a company makes an operating loss. Goodwill and
+        intangible assets are left out of the size term, so a company that grew by acquisitions looks smaller
+        than its total assets suggest, and since IFRS 16 and ASC 842 the right-of-use assets and lease
+        liabilities of lease-heavy companies move several of the ratios away from those of the sample.
 
         Also known as: Fulmer H-Score, H factor, bankruptcy prediction, financial distress score.
 
@@ -1349,6 +1435,9 @@ class DistressModels:
         - Fulmer, John G., James E. Moon, Thomas A. Gavin, and Michael J. Erwin. "A
         Bankruptcy Classification Model for Small Firms." Journal of Commercial Bank
         Lending, Vol. 66, No. 11, 1984, pp. 25-37.
+        - Altman, E. I. (1968). Financial Ratios, Discriminant Analysis and the Prediction of Corporate
+        Bankruptcy. The Journal of Finance, 23(4), 589-609. https://doi.org/10.1111/j.1540-6261.1968.tb00843.x
+        - IFRS Foundation, IFRS 16 Leases: https://www.ifrs.org/issued-standards/list-of-standards/ifrs-16-leases/
 
         As an example:
 
@@ -1519,28 +1608,45 @@ class DistressModels:
         Calculates the Taffler z-score, a discriminant model of financial distress estimated on
         UK listed industrial companies (Taffler, 1983).
 
-        The Taffler z-score is a discriminant model of financial distress that Taffler (1983) estimated on UK
-        listed industrial companies. It combines profitability, working capital, financial risk and liquidity,
-        and Agarwal and Taffler (2007) showed that it kept its predictive ability over 25 years of UK data.
+        The Taffler z-score asks whether a company's financial profile resembles that of companies that failed,
+        for lenders, auditors and investors who want to know which companies are at risk of failure within the
+        next year. Taffler (1983) estimated it with discriminant analysis on UK industrial companies listed on the
+        London Stock Exchange: he computed a long list of ratios for samples of failed and solvent manufacturing
+        and construction companies and kept the four that together separated the two groups best. They measure
+        profitability, the working capital position, financial risk and liquidity (Agarwal and Taffler, 2007).
 
         The formula for the Taffler z-score is as follows:
 
-            - X_1 = Income Before Tax / Total Current Liabilities
-            - X_2 = Total Current Assets / Total Liabilities
-            - X_3 = Total Current Liabilities / Total Assets
-            - Daily Operating Expenses = (Revenue - Income Before Tax - Depreciation and Amortization) / Days
-            - X_4 = (Total Current Assets - Inventory - Total Current Liabilities) /
-              Daily Operating Expenses
-            - Taffler Z = 3.20 + 12.18 * X_1 + 2.50 * X_2 - 10.68 * X_3 + 0.029 * X_4
+        - X_1 = Income Before Tax / Total Current Liabilities
+        - X_2 = Total Current Assets / Total Liabilities
+        - X_3 = Total Current Liabilities / Total Assets
+        - Daily Operating Expenses = (Revenue - Income Before Tax - Depreciation and Amortization) / Days
+        - X_4 = (Total Current Assets - Inventory - Total Current Liabilities) / Daily Operating Expenses
+        - Taffler Z = 3.20 + 12.18 * X_1 + 2.50 * X_2 - 10.68 * X_3 + 0.029 * X_4
 
         Where X_1 is the Profit Before Tax to Current Liabilities, X_2 the Current Assets to Total Liabilities,
-        X_3 the Current Liabilities to Total Assets, X_4 the No-Credit Interval in days and Taffler Z the
-        Taffler z-score.
+        X_3 the Current Liabilities to Total Assets, X_4 the No-Credit Interval in days (how long the quick assets
+        less the current liabilities would pay the operating expenses without new credit), Days the days the
+        flows cover and Taffler Z the Taffler z-score. Income Before Tax, Revenue and Depreciation and
+        Amortization come from the income statement, summed over the trailing four quarters on quarterly data,
+        and the balances are those of the balance sheet at the end of the period.
 
-        The Taffler z-score can be interpreted as follows:
+        A score below zero puts a company in the at risk region, with a financial profile like that of companies
+        that failed, and the more negative the score, the more it resembles them; a score above zero is a solvent
+        profile (Agarwal and Taffler, 2007). Profitability carries about half of the discriminating power, so a
+        loss year pulls the score down sharply. Read it as a trend and against peers, and next to the Altman
+        Z-Score, which answers the same question for US companies.
 
-            - A score below zero indicates a financial profile like that of companies that failed (at risk).
-            - A score above zero indicates a solvent profile; the higher, the safer.
+        A negative score is a warning, not a forecast of failure. Agarwal and Taffler (2007) find that most
+        companies that failed had a negative score in their last accounts, yet many more companies have a
+        negative score than fail, so the chance that a given company at risk fails within the year stays small.
+        The model was estimated on industrial companies only, with separate models for retailers and service
+        companies, so it is not meant for banks and insurers and is less reliable for retailers, software or
+        service companies. A company with little inventory and current liabilities that are customer
+        prepayments, such as a subscription business, shows a low or negative no-credit interval without being
+        short of cash. Since IFRS 16 put lease liabilities on the balance sheet, lease-heavy companies carry more
+        current liabilities than the companies of the sample did, which lowers X_1 and raises X_3, and both lower
+        the score.
 
         Also known as: Taffler Z-Score, UK z-score, bankruptcy prediction, financial distress score.
 
@@ -1587,6 +1693,7 @@ class DistressModels:
         Model. Accounting and Business Research, 13(52), 295-308.
         - Agarwal, V. and Taffler, R. J. (2007). Twenty-Five Years of the Taffler z-Score Model: Does It
         Really Have Predictive Ability? Accounting and Business Research, 37(4), 285-300.
+        - IFRS Foundation, IFRS 16 Leases: https://www.ifrs.org/issued-standards/list-of-standards/ifrs-16-leases/
 
         As an example:
 
@@ -2751,27 +2858,48 @@ class DistressModels:
         interest coverage ratio (EBIT divided by interest expense), following Aswath Damodaran.
 
         A synthetic credit rating is the rating a company would get on the strength of its interest coverage
-        ratio (EBIT divided by interest expense), following Aswath Damodaran. Most companies have no traded
-        bonds or rating of their own, and the coverage ratio is the measure that explains ratings best. It is
-        therefore mapped to the rating that companies with a similar ratio have, and to that rating's default
-        spread over the risk free rate.
+        ratio, and the cost of debt that goes with it. It answers the question a valuation needs answered for
+        the discount rate: at what rate could this company borrow today? Most companies have no traded bonds and
+        no rating of their own, so Damodaran (2012) maps the coverage ratio to the rating that rated companies
+        with a similar ratio have, and that rating to the default spread its bonds trade at over the risk free
+        rate. His table links the two from all rated companies in the United States, and takes the spreads from
+        traded bonds.
 
         The formula for the synthetic credit rating is as follows:
 
-            - Interest Coverage Ratio = EBIT / Interest Expense
-            - Pre Tax Cost of Debt = Risk Free Rate + Default Spread
+        - Interest Coverage Ratio = EBIT / Interest Expense
+        - Pre Tax Cost of Debt = Risk Free Rate + Default Spread
 
-        Where the Rating and Default Spread come from Damodaran's synthetic rating table, and Pre Tax Cost of
-        Debt is the Pre-tax Cost of Debt.
+        Where EBIT is the reported Operating Income and Interest Expense the interest expense of the income
+        statement of the same period, Rating and Default Spread the row of Damodaran's table whose coverage range
+        holds the ratio, Risk Free Rate the Toolkit's risk free rate of that period and Pre Tax Cost of Debt the
+        Pre-tax Cost of Debt, a yearly rate as a decimal. The table has separate ranges for large companies,
+        smaller and riskier companies, which need a higher coverage for the same rating, and financial companies.
+        By default a company counts as large when its market capitalization at the end of the period is above
+        five billion.
 
-        Large and small companies use different coverage ranges, as smaller companies need a
-        higher coverage for the same rating.
+        The higher the coverage, the better the rating and the lower the spread: a company whose operating income
+        covers its interest many times over gets the top rating, one whose operating income does not cover its
+        interest falls to the bottom of the scale. The pre-tax cost of debt is the cost of debt to use in the
+        weighted average cost of capital, after tax, and a synthetic rating that differs much from an actual
+        rating is worth a look at what the agencies see that the coverage ratio does not.
+
+        One ratio is a narrow basis for a rating: an actual rating also reflects the leverage, the size, the
+        business and the terms of the debt, so the synthetic rating is a starting point rather than a substitute. The
+        coverage ratio of a single year swings with the business cycle and with one-off items in the operating
+        income, so a company can jump several notches from one year to the next, as in a year with an operating
+        loss. Operating leases capitalized under IFRS 16 move part of the
+        rent below the operating line into interest, which changes the ratio without any change in the business.
+        The spreads are those of Damodaran's latest table, applied to every period with that period's risk free
+        rate, so the history shows today's spreads rather than the spreads of the time. A company without
+        reported interest gets the top rating even when it has debt whose interest is not shown separately.
 
         For more information, see the following book and data:
 
         - Damodaran, A. (2012). "Investment Valuation." Wiley, 3rd edition, chapter 8.
         - Damodaran, A. "Ratings, Interest Coverage Ratios and Default Spread."
           https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ratings.html
+        - IFRS Foundation, IFRS 16 Leases: https://www.ifrs.org/issued-standards/list-of-standards/ifrs-16-leases/
 
         Also known as: implied credit rating, interest coverage rating, cost of debt.
 

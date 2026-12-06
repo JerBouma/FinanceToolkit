@@ -519,6 +519,35 @@ def determine_availability_dates(
     return accepted_day.fillna(filed_day).fillna(deadline)
 
 
+def dividend_adjusted_close(close: pd.Series, dividends: pd.Series) -> pd.Series:
+    """
+    Adjusts the close for the dividends the way FinancialModelingPrep and Yahoo Finance do:
+    every ex-dividend date multiplies the closes before it by one minus the dividend divided
+    by the close of the day before, so the return of an ex-dividend day is Close /
+    (Previous Close - Dividend) - 1.
+
+    The formula is as follows, with the product over the E ex-dividend dates after the day, Dividend_e the dividend
+    and Previous Close_e the close of the day before ex-dividend date e:
+
+    - Adj Close = Close * prod(e=1..E, 1 - Dividend_e / Previous Close_e)
+
+    Args:
+        close (pd.Series): The split-adjusted close.
+        dividends (pd.Series): The split-adjusted dividends on their ex-dividend dates, in the
+            unit of the close.
+
+    Returns:
+        pd.Series: The dividend-adjusted close on the dates of the close.
+    """
+    paid = dividends.reindex(close.index).fillna(0)
+    step = (1 - paid / close.shift(1)).where(paid > 0).fillna(1)
+
+    # The factor of a day is the product of the steps of the ex-dividend dates after it.
+    factor = step[::-1].cumprod()[::-1].shift(-1, fill_value=1.0)
+
+    return close * factor
+
+
 def enrich_historical_data(
     historical_data: pd.DataFrame,
     start: str | None = None,

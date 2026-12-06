@@ -705,12 +705,9 @@ def _unrounded_adjusted_close(
         pd.Series: The adjusted close, empty where FMP's is.
     """
     if dividends is not None:
-        paid = dividends.reindex(close.index).fillna(0)
-        step = (1 - paid / close.shift(1)).where(paid > 0).fillna(1)
-        # The factor of a day is the product of the steps of the ex-dividend dates after it.
-        factor = step[::-1].cumprod()[::-1].shift(-1, fill_value=1.0)
-
-        return (close * factor).where(adjusted_close.notna())
+        return helpers.dividend_adjusted_close(close, dividends).where(
+            adjusted_close.notna()
+        )
 
     known = adjusted_close.notna() & close.notna()
 

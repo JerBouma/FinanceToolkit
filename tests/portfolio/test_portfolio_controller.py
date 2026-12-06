@@ -214,6 +214,51 @@ def test_transactions_without_prices_are_completed(monkeypatch):
     assert set(completed["Currency"]) == {"USD"}
 
 
+def test_a_ticker_without_a_currency_is_bought_in_the_currency_of_its_prices(
+    monkeypatch,
+):
+    prices = pd.read_pickle("tests/datasets/historical_dataset.pickle")
+    euros_per_dollar = pd.DataFrame({"EURUSD=X": 1.25}, index=prices.index)
+    monkeypatch.setattr(Portfolio, "_price_toolkit", _offline_price_toolkit)
+    monkeypatch.setattr(
+        Portfolio,
+        "_get_exchange_rates",
+        lambda self, rate_tickers, start_date: euros_per_dollar[
+            [ticker for ticker in rate_tickers if ticker in euros_per_dollar]
+        ],
+    )
+    monkeypatch.setattr(
+        Toolkit,
+        "get_historical_statistics",
+        lambda self, *args, **kwargs: pd.DataFrame(),
+    )
+    trades = pd.DataFrame(
+        {
+            "Date": ["2021-01-05", "2021-06-01"],
+            "Ticker": ["AAPL", "MSFT"],
+            "Volume": [2, 3],
+        }
+    )
+
+    # AAPL stands in for an index such as ^STOXX50E: its prices have no known currency and
+    # stay unconverted in a euro account, so its purchase is booked at the close in euros too.
+    monkeypatch.setattr(Portfolio, "_ticker_currencies", lambda self, toolkit: {})
+    in_euros = Portfolio(transactions=trades, currency="EUR")
+    dataset = in_euros._portfolio_dataset
+    assert set(dataset["Currency"]) == {"EUR"}
+    historical = in_euros.collect_historical_data()
+    for (day, ticker), price in dataset["Price"].items():
+        assert price == pytest.approx(float(prices.loc[day, ("Close", ticker)]))
+        assert float(historical.loc[day, ("Close", ticker)]) == pytest.approx(price)
+
+    # Next to a ticker in dollars, without a currency of the Portfolio, it is booked in dollars.
+    monkeypatch.setattr(
+        Portfolio, "_ticker_currencies", lambda self, toolkit: {"MSFT": "USD"}
+    )
+    mixed = Portfolio(transactions=trades)._portfolio_dataset
+    assert set(mixed["Currency"]) == {"USD"}
+
+
 def test_holdings_are_bought_at_the_traded_close(monkeypatch):
     monkeypatch.setattr(Portfolio, "_price_toolkit", _offline_price_toolkit)
     monkeypatch.setattr(

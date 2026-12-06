@@ -134,6 +134,9 @@ MINIMUM_DAILY_OBSERVATIONS = 3
 # FinancialModelingPrep keeps only today's analyst estimates, so with point_in_time they count for an end
 # date at most this many days ago: a weekend and a few holidays, never an earlier quarter.
 ANALYST_ESTIMATES_POINT_IN_TIME_DAYS = 7
+# The days of a quarter: with yearly statements, an earnings announcement belongs to the year in
+# which the quarter before it ended.
+QUARTER_DAYS = 92
 
 # The Treasury yields: rates in percent, which a currency conversion leaves as they are.
 TREASURY_YIELD_TICKERS = ("^IRX", "^FVX", "^TNX", "^TYX")
@@ -2485,7 +2488,8 @@ class Toolkit:
           that day is: the dividend-adjusted close falls with every later dividend. It is taken in the currency and
           unit of the EPS, which FinancialModelingPrep publishes in dollars for a listing in dollars and in the
           currency the company reports in for any other listing (pounds or dollars for a London share quoted in
-          pence), so both measures are the same with any currency of the Toolkit.
+          pence), so both measures are the same with any currency of the Toolkit. A company that changed the
+          currency it reports in has each announcement taken in the currency of the period it reports on.
         - The Surprise Streak counts the announcements in a row that beat (+1, +2, ...) or missed (-1, -2, ...) the
           consensus, the earnings streak of Loh and Warachka (2012), who find that investors underreact to a streak of
           surprises of the same sign.
@@ -8256,9 +8260,12 @@ class Toolkit:
         any other listing in the currency the company reports in: AZN.L and SHEL.L in dollars and
         BARC.L in pounds, while the prices of the three are in pence. The close is converted with
         the exchange rates and minor units (GBp, ZAc, ILA) that convert the financial statements
-        to the currency of the prices (see get_exchange_rates), at the rate of each day. Without
-        the currency a company reports in, its EPS is taken to be in the major unit of the
-        prices.
+        to the currency of the prices (see get_exchange_rates), at the rate of each day. A
+        company that changed the currency it reports in has each day converted from the
+        currency of the period an announcement on that day reports on: the latest quarter ended
+        by then or, with yearly statements, the year in which the quarter before the day ended.
+        Without the currency a company reports in, its EPS is taken to be in the major unit of
+        the prices.
 
         Args:
             closes (pd.DataFrame): The daily close per ticker (columns), in the currency of the
@@ -8294,16 +8301,71 @@ class Toolkit:
             else pd.DataFrame()
         )
 
+        period_pairs = self._statement_currencies.attrs.get("pairs")
+        period_end_dates = (
+            self._get_period_end_dates(self._statistics_statement)
+            if isinstance(period_pairs, pd.DataFrame)
+            else pd.DataFrame()
+        )
+
         for ticker in others:
             pair = self._statement_currencies.get(ticker)
-            if isinstance(pair, str) and pair in rates.columns:
-                rate = (
-                    rates[pair]
-                    .reindex(rates.index.union(closes.index))
-                    .ffill()
-                    .reindex(closes.index)
-                ) * currencies_model.get_minor_unit_factor(pair[:3], pair[3:6])
-            else:
+            day_pairs = pd.Series(pair, index=closes.index, dtype=object)
+
+            if ticker in period_end_dates.index:
+                # A company that changes its reporting currency publishes the EPS of each period in the currency of that period, so with quarters each day takes the pair of the latest quarter ended by then, the one an announcement reports on. The days before the first period end take the pair of the first period.  # noqa: E501
+                ends = period_end_dates.loc[ticker]
+                pairs = currencies_model.get_period_currencies(
+                    self._statement_currencies, ticker, period_end_dates.columns
+                )
+                known = ends.notna().to_numpy() & pairs.notna().to_numpy()
+                by_end = (
+                    pd.Series(
+                        pairs[known].to_numpy(),
+                        index=pd.PeriodIndex(ends[known], freq="D"),
+                        dtype=object,
+                    )
+                    .sort_index()
+                    .groupby(level=0)
+                    .last()
+                )
+                changed = not by_end.empty and (by_end != by_end.iloc[0]).any()
+                if changed and self._quarterly:
+                    day_pairs = (
+                        by_end.reindex(by_end.index.union(closes.index))
+                        .ffill()
+                        .bfill()
+                        .reindex(closes.index)
+                    )
+                elif changed:
+                    # A year also holds the interim announcements made during it, so a day takes the year in which the quarter before it ended (the first year end on or after the day a quarter earlier): the results of the fourth quarter, announced in February, stay with the year before.  # noqa: E501
+                    quarter_before = closes.index - QUARTER_DAYS
+                    day_pairs = pd.Series(
+                        by_end.reindex(by_end.index.union(quarter_before))
+                        .bfill()
+                        .ffill()
+                        .reindex(quarter_before)
+                        .to_numpy(),
+                        index=closes.index,
+                        dtype=object,
+                    )
+
+            rate = pd.Series(float("nan"), index=closes.index)
+            converted = False
+            for day_pair in day_pairs.dropna().unique():
+                if isinstance(day_pair, str) and day_pair in rates.columns:
+                    converted = True
+                    rate = rate.where(
+                        day_pairs != day_pair,
+                        rates[day_pair]
+                        .reindex(rates.index.union(closes.index))
+                        .ffill()
+                        .reindex(closes.index)
+                        * currencies_model.get_minor_unit_factor(
+                            day_pair[:3], day_pair[3:6]
+                        ),
+                    )
+            if not converted:
                 rate = currencies_model.MINOR_CURRENCY_UNITS.get(
                     str(self._currency or listed.get(ticker)), ("", 1)
                 )[1]

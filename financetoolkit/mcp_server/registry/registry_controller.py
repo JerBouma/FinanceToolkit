@@ -4254,7 +4254,7 @@ class ToolRegistry:
                         )
                     else:
                         result, rebase_notes = rebase_result(
-                            result, base_window, raw_rebase_to
+                            result, base_window, raw_rebase_to, show_columns
                         )
                         notes.extend(rebase_notes)
                 # After the check for missing tickers, which would otherwise count a ticker

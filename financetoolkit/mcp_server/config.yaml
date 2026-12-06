@@ -477,7 +477,9 @@ instructions: >-
   mention them when citing the figures. To find which tickers exist (by sector, country
   or exchange), use the Finance Database server. The server's prompts (company_analysis,
   financial_strength, portfolio_check, economy_check, week_ahead) list the calls of a full
-  analysis in order. In any analysis: quarterly ratios take trailing=4 for a trailing
+  analysis in order. Asked what the toolkit can do, describe its areas in plain language
+  with a question for each, not tool names or exact counts, and show one small live
+  example. In any analysis: quarterly ratios take trailing=4 for a trailing
   year, growth on quarterly data takes lag=4 for the change on a year earlier, a company
   outside the US is compared with its own index through benchmark_ticker, and banks and
   insurers are not judged on interest coverage, EBITDA ratios or the Altman Z-score.

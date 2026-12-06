@@ -732,7 +732,10 @@ def _name_columns(columns: list) -> str:
 
 
 def rebase_result(
-    result: Any, window: tuple[pd.Period, pd.Period], text: str
+    result: Any,
+    window: tuple[pd.Period, pd.Period],
+    text: str,
+    show_columns: list[str] | None = None,
 ) -> tuple[Any, list[str]]:
     """
     Indexes every column of a time series to 100 at its average over a base window: each
@@ -752,6 +755,9 @@ def rebase_result(
         window (tuple[pd.Period, pd.Period]): The first and last day of the base window,
             from parse_base_window.
         text (str): The base window as given, for the notes.
+        show_columns (list[str] | None): The fields the answer keeps. The whole table is
+            indexed (show_columns applies afterwards), but the notes only name the columns
+            that stay in the answer. Defaults to None, which names every column.
 
     Returns:
         tuple[Any, list[str]]: The rebased result and the notes on it.
@@ -828,6 +834,21 @@ def rebase_result(
         "rebase_to=" + repr(text) + "."
     ]
     labels = list(values.columns)
+    # A column show_columns leaves out is not in the answer, so the notes don't name it.
+    if show_columns is not None:
+        wanted = {str(name).lower() for name in show_columns}
+        kept = pd.Series(
+            [
+                any(
+                    str(level).lower() in wanted
+                    for level in (label if isinstance(label, tuple) else (label,))
+                )
+                for label in labels
+            ],
+            index=missing.index,
+        )
+        missing = missing & kept
+        not_positive = not_positive & kept
     if missing.any():
         notes.append(
             f"{_name_columns([labels[i] for i in range(len(labels)) if missing.iloc[i]])} "

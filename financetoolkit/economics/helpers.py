@@ -1283,6 +1283,7 @@ MAXIMUM_NAMED_COUNTRIES = 5
 def index_by_publication_date(
     data: pd.DataFrame,
     publication_dates: dict[str, pd.Series],
+    start_date: str | None = None,
     end_date: str | None = None,
 ) -> pd.DataFrame:
     """
@@ -1300,6 +1301,8 @@ def index_by_publication_date(
         data (pd.DataFrame): The result, indexed by period (a PeriodIndex or a DatetimeIndex).
         publication_dates (dict[str, pd.Series]): The day each observation was first published
             (see collect_first_releases), indexed by its observation date, per series.
+        start_date (str | None, optional): The first publication day to keep. Defaults to None,
+            which keeps every row.
         end_date (str | None, optional): The last publication day to keep. Defaults to None,
             which keeps every row.
 
@@ -1339,6 +1342,8 @@ def index_by_publication_date(
     data = data.set_index(PUBLICATION_DATE_NAME).sort_index(kind="stable")
     data = data[~data.index.duplicated(keep="last")]
 
+    if start_date is not None:
+        data = data.loc[pd.Timestamp(start_date) :]
     if end_date is not None:
         data = data.loc[: pd.Timestamp(end_date)]
 
@@ -1388,8 +1393,19 @@ def run_point_in_time(method: Callable, self, /, *args, **kwargs):
         )
         return pd.DataFrame()
 
+    # Both dates apply to the day a row was published, so a release inside the range is kept
+    # whatever period it measures: the method runs from three years before the start date,
+    # which covers the publication lag of a quarter or a year and the earlier periods that
+    # growth and lags of the first rows need.
+    start_date = getattr(self, "_start_date", None)
+
     with collect_first_releases() as publication_dates:
-        result = method(self, *args, **kwargs)
+        if start_date:
+            self._start_date = buffered_start_date(start_date, "quarterly")
+        try:
+            result = method(self, *args, **kwargs)
+        finally:
+            self._start_date = start_date
 
     if not isinstance(result, pd.DataFrame) or result.empty:
         return result
@@ -1429,9 +1445,21 @@ def run_point_in_time(method: Callable, self, /, *args, **kwargs):
             )
         result = result[["United States"]]
 
-    return index_by_publication_date(
-        result, publication_dates, getattr(self, "_end_date", None)
+    end_date = getattr(self, "_end_date", None)
+    published = index_by_publication_date(
+        result, publication_dates, start_date, end_date
     )
+
+    if published.empty:
+        logger.warning(
+            "%s has no release published between %s and %s with point_in_time=True, as "
+            "the dates apply to the day each figure was published.",
+            name,
+            start_date,
+            end_date,
+        )
+
+    return published
 
 
 def _serve_point_in_time(method: Callable) -> Callable:

@@ -598,6 +598,8 @@ def get_historical_data(
         # Nothing new is stored when the cached part is all there is, as storing it
         # under the missing range would mark that range as retrieved.
         retrieved = True
+        # Whether the stored prices are replaced rather than merged, see below.
+        rebased = False
 
         if cached_data is not None and not cached_data.empty:
             if historical_data.empty:
@@ -631,6 +633,7 @@ def get_historical_data(
                     )
                     fetch_start, fetch_end = start, end
                     cached_data = None
+                    rebased = True
                 else:
                     historical_data, cache_source = cached_data, cached_source
                     cached_data = None
@@ -643,6 +646,19 @@ def get_historical_data(
             and not incomplete
             and not historical_data.empty
         ):
+            if rebased:
+                # The stored prices outside the range retrieved again stay on the old basis (each
+                # FinancialModelingPrep window is adjusted up to its own last day), so merged with the
+                # new ones the day where they meet would show the difference as a return. The entry is
+                # replaced instead and the dropped ranges are retrieved again when asked for: rescaling
+                # them by the ratio on the overlap only holds when the bases differ by a constant.
+                cache.invalidate(
+                    source=cache_source,
+                    dataset=cache_dataset,
+                    entity=ticker,
+                    parameters=cache_parameters_by_source[cache_source],
+                )
+
             # Only for a non-empty response: an empty frame may just be a rate limit.
             cache.store(
                 source=cache_source,

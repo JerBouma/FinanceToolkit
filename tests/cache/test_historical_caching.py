@@ -682,6 +682,64 @@ def test_yahoo_finance_prices_stored_by_an_older_yfinance_are_fetched_again(
     assert (historical_data["Close"].stack().dropna() == 5040.0).all()
 
 
+def fmp_prices_with_dividends(ticker, api_key, start, end, **kwargs):  # noqa: ARG001
+    """
+    FinancialModelingPrep prices a year either side of the range with a quarterly dividend, whose adjusted close is
+    built from every dividend in the window, so each window is on the basis of its own last day.
+    """
+    days = pd.period_range(
+        pd.Timestamp(start) - pd.Timedelta(days=365),
+        pd.Timestamp(end) + pd.Timedelta(days=365),
+        freq="D",
+    )
+    elapsed = (days.to_timestamp() - pd.Timestamp("2000-01-01")).days.to_numpy()
+    close = pd.Series(50 * 1.0002**elapsed, index=days)
+    dividends = pd.Series(
+        [0.5 if day.day == 1 and day.month % 3 == 0 else 0.0 for day in days],
+        index=days,
+    )
+    data = pd.DataFrame(
+        {
+            "Open": close,
+            "High": close,
+            "Low": close,
+            "Close": close,
+            "Adj Close": historical_model.fmp_model._unrounded_adjusted_close(
+                close, close, dividends
+            ),
+            "Volume": 100.0,
+            "Dividends": dividends,
+        }
+    )
+    return data
+
+
+def test_overlapping_requests_keep_the_cache_on_one_adjustment_basis(
+    cache, tmp_path, monkeypatch
+):
+    """A range retrieved again after a new adjustment replaces what is stored, so no false return sits at the join."""
+    monkeypatch.setattr(
+        historical_model.fmp_model, "get_historical_data", fmp_prices_with_dividends
+    )
+
+    collect_from_any_provider("2019-01-01", "2024-12-31", cache)
+    # Starts and ends earlier, so its window is on the basis of another last day.
+    collect_from_any_provider("2017-01-01", "2021-06-30", cache)
+    again = collect_from_any_provider("2019-01-01", "2024-12-31", cache)
+    fresh = collect_from_any_provider(
+        "2019-01-01",
+        "2024-12-31",
+        cache_controller.Cache(location=tmp_path / "fresh.db"),
+    )
+
+    pd.testing.assert_series_equal(
+        again["Return"]["AAPL"], fresh["Return"]["AAPL"], check_exact=False
+    )
+    pd.testing.assert_series_equal(
+        again["Adj Close"]["AAPL"], fresh["Adj Close"]["AAPL"], check_exact=False
+    )
+
+
 def test_a_remembered_yahoo_finance_history_does_not_hide_earlier_provider_data(
     cache, monkeypatch
 ):

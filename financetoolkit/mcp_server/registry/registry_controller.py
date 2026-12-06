@@ -168,7 +168,8 @@ _PARAM_DESCRIPTIONS: dict[str, str] = {
     ),
     "point_in_time": (
         "true for the US series of FRED as first published, indexed by the day each was "
-        "published (no later revisions); indicators from other sources are left out."
+        "published (no later revisions), with start_date and end_date applied to that day; "
+        "indicators from other sources are left out."
     ),
     "growth": "Return period-over-period growth rates instead of absolute values.",
     "lag": "Number of periods to lag when computing growth rates.",

@@ -185,6 +185,8 @@ MISSING_DATA_PATTERN = re.compile(
     r"|\bThe prices between .+ are left out\.$"
     # The countries an Economics indicator has no first releases of with point_in_time.
     r"|\bwith point_in_time=True leaves out\b"
+    # A point in time range in which no figure of the indicator was published.
+    r"|\bhas no release published between .+ with point_in_time=True\b"
 )
 
 # The notes that make an empty table with its columns the answer itself (no bubble episode

@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 import pandas as pd
 
-from financetoolkit.helpers import label_holdings
+from financetoolkit.helpers import match_holdings
 from financetoolkit.portfolio.construction.attribution.attribution_model import (
     SECTOR_NAMES,
 )
@@ -130,16 +130,18 @@ def get_fund_weights(
             holdings = pd.concat({tickers[0]: holdings})
         # A holding without a symbol (a bond, cash, physical gold) is named by its ISIN or
         # name, so it stays a line of its own rather than joining every other one in an
-        # empty name.
+        # empty name, and the funds' holdings are matched on an identifier both give (the
+        # ISIN, else the CUSIP), so one security counts once whichever way a fund lists it.
+        weights = pd.Series(
+            pd.to_numeric(holdings["Weight"], errors="coerce").to_numpy(),
+            index=pd.MultiIndex.from_arrays(
+                [holdings.index.get_level_values(0), match_holdings(holdings)]
+            ),
+        )
         result = pd.DataFrame(
             {
-                fund: pd.Series(
-                    pd.to_numeric(lines["Weight"], errors="coerce").to_numpy(),
-                    index=label_holdings(lines.droplevel(0)),
-                )
-                .groupby(level=0)
-                .sum()
-                for fund, lines in holdings.groupby(level=0, sort=False)
+                fund: lines.droplevel(0).groupby(level=0).sum()
+                for fund, lines in weights.groupby(level=0, sort=False)
             }
         )
     if result is None:

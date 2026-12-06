@@ -961,3 +961,44 @@ def test_leading_sum_sums_each_period_with_the_next_ones():
     # 2027Q1 is missing, so the windows that include it are NaN.
     assert pd.isna(result.loc["A", pd.Period("2026Q2", freq="Q")])
     assert pd.Period("2027Q1", freq="Q") in result.columns
+
+
+def test_holdings_are_matched_on_an_identifier_both_funds_give():
+    holdings = pd.DataFrame(
+        {
+            "Weight": [0.3, 0.2, 0.1, 0.4, 0.5, 0.25, 0.2, 0.05, 0.6, 0.4],
+            "Name": [
+                "Pool 5%",
+                "Pool 5%",
+                "Apple",
+                "Ferrari",
+                "Pool 5%",
+                "Pool 5%",
+                "Apple",
+            ]
+            + ["Ferrari", "Ferrari", "Pool 5%"],
+            "ISIN": ["", "", "", "", "US31371AAA11", "US31371BBB22", "US0378331005"]
+            + ["NL0011585146", "NL0011585146", ""],
+            "CUSIP": ["31371AAA1", "31371BBB2", "", "", "31371AAA1", "31371BBB2", ""]
+            + ["N3167Y103", "", ""],
+        },
+        index=pd.MultiIndex.from_tuples(
+            [("BND", ""), ("BND", ""), ("BND", "AAPL"), ("BND", "RACE")]
+            + [("AGG", ""), ("AGG", ""), ("AGG", "AAPL"), ("AGG", "RACE.MI")]
+            + [("IWDA", "2FE.DE"), ("IWDA", "")],
+            names=[None, "Asset"],
+        ),
+    )
+
+    labels = list(helpers.match_holdings(holdings))
+
+    # The pools share a name but not a CUSIP, so each is its own holding, the same one in
+    # BND (by CUSIP) and AGG (by ISIN); Apple matches on its symbol, as only AGG has an ISIN;
+    # Ferrari matches on its ISIN under three tickers; a pool without any identifier keeps
+    # its name.
+    assert labels[0] == labels[4] == "Pool 5% (31371AAA1)"
+    assert labels[1] == labels[5] == "Pool 5% (31371BBB2)"
+    assert labels[2] == labels[6] == "AAPL"
+    assert labels[7] == labels[8] == "RACE.MI"
+    assert labels[3] == "RACE"
+    assert labels[9] == "Pool 5%"

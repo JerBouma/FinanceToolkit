@@ -8,9 +8,8 @@ from collections.abc import Callable
 import numpy as np
 import pandas as pd
 
-from financetoolkit import currencies_model
 from financetoolkit.etf import etf_model
-from financetoolkit.helpers import label_holdings
+from financetoolkit.helpers import label_holdings, match_holdings
 from financetoolkit.portfolio import portfolio_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
@@ -104,7 +103,7 @@ class ETF:
                 listing currency unknown.
             prices_function (Callable[[list[str], str, str], pd.DataFrame] | None, optional):
                 Retrieves the daily closing prices of other tickers (the holdings, and currency
-                pairs such as GBPUSD=X for the exchange rates) between two dates, for the
+                pairs such as USDGBP=X for the exchange rates) between two dates, for the
                 contribution of the holdings and the dollar volume of funds listed in another
                 currency. Defaults to None.
             sector_function (Callable[[list[str]], pd.Series] | None, optional): Retrieves
@@ -184,8 +183,12 @@ class ETF:
         """
         The factor that converts the prices of every ticker (the index of currencies) into
         the target currency on each date: the minor unit's factor (a price in pence is a
-        hundredth of a pound) times the exchange rate of that date, or the last one before it
-        on a day without a rate. It is 1 for a ticker whose currency (or a target) is unknown,
+        hundredth of a pound) divided by the exchange rate of that date, or the last one
+        before it on a day without a rate. The rate is the one the Toolkit converts its prices
+        with, the target currency per the listing currency (EURUSD=X, the dollars per euro,
+        for a price in dollars converted to euros): a provider's pair the other way round
+        (USDEUR=X) is a series of its own whose daily closes can differ, so a fund converted
+        here and its own prices converted by the Toolkit would return differently. It is 1 for a ticker whose currency (or a target) is unknown,
         and NaN, with a logged warning, without an exchange rate.
         """
         factors = pd.DataFrame(1.0, index=dates, columns=currencies.index)
@@ -200,7 +203,9 @@ class ETF:
                 continue
             factors[ticker] = factor / target_factor
             if major != target_major:
-                pairs[ticker] = currencies_model.get_fx_ticker(major, target_major)
+                pairs[ticker] = portfolio_model.get_exchange_rate_ticker(
+                    target_major, major
+                )
         if not pairs:
             return factors
 
@@ -231,7 +236,7 @@ class ETF:
                     .reindex(dates)
                 )
         for ticker, pair in pairs.items():
-            factors[ticker] = factors[ticker] * rates[pair]
+            factors[ticker] = factors[ticker] / rates[pair]
 
         if missing := sorted(pair for pair in tickers if rates[pair].isna().all()):
             logger.warning(
@@ -393,6 +398,15 @@ class ETF:
         holdings = self._labelled_holdings(holdings, merge_share_classes)
         if securities_only:
             holdings = holdings[holdings["Security"]]
+        # The funds' holdings are matched on an identifier both give (the ISIN, else the CUSIP),
+        # so a bond one fund lists by name and another by ISIN, or a share listed under two
+        # tickers, counts as one holding in the overlap and the active share.
+        if isinstance(holdings.index, pd.MultiIndex):
+            holdings = holdings.set_axis(
+                pd.MultiIndex.from_arrays(
+                    [holdings.index.get_level_values(0), match_holdings(holdings)]
+                )
+            )
         weights = {}
         for fund in holdings.index.get_level_values(0).unique():
             if fund not in self._funds():
@@ -1507,7 +1521,9 @@ class ETF:
 
         The weights are taken as listed, not scaled to add up to one, so the overlap of a fund whose list of holdings
         is incomplete is at most the weight that list covers, also with itself on the diagonal (1 for a complete
-        list).
+        list). Holdings are matched on an identifier both funds give: the ISIN when both have one, else the CUSIP,
+        else the symbol (or, without one, the name), so a bond one fund lists by name and another by ISIN, or a share
+        listed under two tickers, is one holding.
 
         The holdings are the latest Financial Modeling Prep publishes, whatever the Toolkit's dates. The date
         Financial Modeling Prep updated them (see get_holdings) can be weeks after the positions, which can be of
@@ -1629,9 +1645,10 @@ class ETF:
         - The holdings are today's holdings from Financial Modeling Prep. Each fund's weights
           are scaled to add up to one, so a fund whose list stops at its largest holdings is
           compared by the proportions of those holdings.
-        - Holdings are matched by symbol, or by ISIN or name when they have none. A company
-          that two funds hold through different share classes or listings counts as two
-          holdings.
+        - Holdings are matched on an identifier both funds give: the ISIN when both have one,
+          else the CUSIP, else the symbol (or, without one, the name). A share listed under
+          two tickers is one holding when its ISIN is given; a company that two funds hold
+          through different share classes counts as two holdings.
         - For two funds that each hold all of their weight, the active share equals one minus
           their overlap (see get_overlap).
 
@@ -1998,6 +2015,7 @@ class ETF:
         holding_currencies = self._holding_currencies(
             sorted(
                 {symbol for fund_symbols in symbols.values() for symbol in fund_symbols}
+                | set(weights)
             )
         )
         fund_currencies = self._listing_currencies()
@@ -2006,11 +2024,16 @@ class ETF:
         for fund, fund_weights in weights.items():
             # The holdings' prices in the fund's currency, so a holding listed abroad
             # contributes its return to the fund including the exchange rate's move, as the
-            # fund holds it; the fund's own price (and the index) stays as it is.
+            # fund holds it. With a currency of the Toolkit that is the currency of the
+            # Toolkit, so the fund's own price is converted to it as well, and its return (the
+            # Total) is in the currency of its holdings' contributions; the index stays as it
+            # is, as its level only turns a contribution into points.
             fund_prices = prices.copy()
             if not holding_currencies.empty:
                 listed = [
-                    symbol for symbol in symbols[fund] if symbol in holding_currencies
+                    symbol
+                    for symbol in [*symbols[fund], fund]
+                    if symbol in holding_currencies
                 ]
                 fund_prices[listed] = prices[listed] * self._conversion_factors(
                     holding_currencies[listed],

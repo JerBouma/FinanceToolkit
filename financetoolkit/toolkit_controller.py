@@ -738,6 +738,8 @@ class Toolkit:
         self._balance_sheet_statement_growth: pd.DataFrame = pd.DataFrame()
         self._income_statement_growth: pd.DataFrame = pd.DataFrame()
         self._cash_flow_statement_growth: pd.DataFrame = pd.DataFrame()
+        # Collected only when a ratio needs a balance sheet item the statements lack.
+        self._yahoo_balance_sheet_statement: pd.DataFrame | None = None
         self._currencies: list = []
         self._statement_currencies: pd.Series = pd.Series()
         self._fiscal_year_adjustments: dict[str, list[dict]] = {}
@@ -917,6 +919,7 @@ class Toolkit:
                 quarterly=self._quarterly,
             ),
             profile=self._get_statement_profile,
+            yahoo_balance_function=self._get_yahoo_balance_sheet_statement,
         )
 
         if self._portfolio_weights:
@@ -8918,6 +8921,65 @@ class Toolkit:
             return self._get_availability_dates(statement)
 
         return self._get_period_end_dates(statement)
+
+    def _get_yahoo_balance_sheet_statement(self) -> pd.DataFrame:
+        """
+        Collects the balance sheet of Yahoo Finance for the items that Financial Modeling Prep
+        statements do not report, such as the accumulated depreciation and the gross property,
+        plant and equipment. It goes through the same normalization, cache, currency conversion
+        and point-in-time filter as the balance sheet itself, so its rows and periods line up
+        with it. Supplied statements and enforce_source="FinancialModelingPrep" keep it empty.
+
+        Returns:
+            pd.DataFrame: The Yahoo Finance balance sheet, with the tickers and items as index
+                and the periods as columns, or an empty DataFrame.
+        """
+        if self._yahoo_balance_sheet_statement is not None:
+            return self._yahoo_balance_sheet_statement
+
+        self._yahoo_balance_sheet_statement = pd.DataFrame()
+        if (
+            self._custom_statements["balance_sheet_statement"]
+            or self._enforce_source == "FinancialModelingPrep"
+        ):
+            return self._yahoo_balance_sheet_statement
+
+        statement, _, _, _ = collect_financial_statements(
+            tickers=[ticker for ticker in self._tickers if ticker != "Portfolio"],
+            statement="balance",
+            api_key="",
+            quarter=self._quarterly,
+            start_date=self._lookback_start_date,
+            end_date=self._end_date,
+            rounding=None,
+            yf_statistics_format=self._yf_statistics_statement_generic,
+            yf_statement_format=self._yf_balance_sheet_statement_generic,
+            sleep_timer=self._sleep_timer,
+            enforce_source="YahooFinance",
+            cache=self._cache,
+        )
+        if statement.empty:
+            return self._yahoo_balance_sheet_statement
+
+        if self._convert_currency and not self._statement_currencies.empty:
+            # At the closing rate, as the balance sheet itself (IAS 21.39).
+            statement = currencies_model.convert_currencies(
+                financial_statement_data=statement,
+                financial_statement_currencies=self._statement_currencies,
+                exchange_rate_data=self._get_statement_exchange_rates(
+                    statement, rate="closing"
+                ),
+                items_not_to_adjust=[
+                    "Share Issued",
+                    "Ordinary Shares Number",
+                    "Treasury Shares Number",
+                ],
+                financial_statement_name="balance sheet statement",
+            )
+
+        self._yahoo_balance_sheet_statement = self._remove_unfiled_periods(statement)
+
+        return self._yahoo_balance_sheet_statement
 
     def _remove_unfiled_periods(self, statement: pd.DataFrame) -> pd.DataFrame:
         """

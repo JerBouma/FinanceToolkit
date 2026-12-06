@@ -3,7 +3,6 @@
 __docformat__ = "google"
 
 
-import copy
 from collections.abc import Callable
 from functools import cached_property
 from typing import Literal
@@ -234,7 +233,7 @@ class Ratios:
             Callable[[pd.DataFrame], pd.DataFrame] | None
         ) = None,
         period_end_dates: pd.DataFrame | Callable[[], pd.DataFrame] | None = None,
-        filing_dates: pd.DataFrame | Callable[[], pd.DataFrame] | None = None,
+        as_filed_function: Callable[[], "Ratios"] | None = None,
         currency_function: Callable[[], pd.Series] | None = None,
         gross_domestic_product_function: Callable[[], pd.DataFrame] | None = None,
         consumer_price_index_function: Callable[[str], pd.Series] | None = None,
@@ -290,13 +289,13 @@ class Ratios:
                 day on, and the period ratios take the close of that day (or the last trading day
                 before it). Defaults to None, which uses the end of the calendar period the column
                 is labelled with.
-            filing_dates (pd.DataFrame | Callable[[], pd.DataFrame], optional): The first day the
-                figures of each statement column were public, with the tickers as index and the
-                periods as columns, as the Toolkit determines it (the filing day, else the period
-                end plus the filing deadline). The factor backtests (get_factor_analysis and
-                get_factor_portfolios) apply each period's figures from that day on, so that no
-                return uses figures that were not public yet. Defaults to None, which uses
-                period_end_dates.
+            as_filed_function (Callable[[], Ratios], optional): A function without arguments
+                that returns a Ratios module on the same data whose period_end_dates are the first
+                day the figures of each statement column were public, as the Toolkit determines
+                it (the filing day, else the period end plus the filing deadline). The factor
+                backtests (get_factor_analysis and get_factor_portfolios) calculate their ratios
+                with that module, so that no return uses figures that were not public yet.
+                Defaults to None, which uses this module and its period_end_dates.
             currency_function (Callable[[], pd.Series], optional): A function without arguments
                 that returns the currency each ticker is listed in, which the market cap of a
                 basket checks before summing. Defaults to None, which leaves the currencies
@@ -372,7 +371,7 @@ class Ratios:
         self._income_source = income
         self._cash_source = cash
         self._period_end_dates_source = period_end_dates
-        self._filing_dates_source = filing_dates
+        self._as_filed_function = as_filed_function
         self._currency_function = currency_function
         self._gross_domestic_product_function = gross_domestic_product_function
         self._consumer_price_index_function = consumer_price_index_function
@@ -457,25 +456,16 @@ class Ratios:
     def _as_filed(self) -> "Ratios":
         """
         Returns the module whose daily ratios apply each period's figures from the day they were
-        filed (filing_dates) instead of from the period end, for the factor backtests: a ratio
-        that sorts the returns of a period must only use figures that were public before it.
+        filed instead of from the period end, for the factor backtests: a ratio that sorts the
+        returns of a period must only use figures that were public before it.
 
         Returns:
-            Ratios: A copy of the module with the filing dates as its period end dates, or the
-            module itself without filing dates.
+            Ratios: The module of as_filed_function, or the module itself without one.
         """
-        source = self._filing_dates_source
-        filing_dates = source() if callable(source) else source
-
-        if filing_dates is None or filing_dates.empty:
+        if self._as_filed_function is None:
             return self
 
-        # A shallow copy shares the statements and prices; only the dates the daily ratios
-        # apply the figures from differ (the cached property is set on the copy alone).
-        module = copy.copy(self)
-        module.__dict__["_period_end_dates"] = filing_dates
-
-        return module
+        return self._as_filed_function()
 
     @property
     def _historical_data(self) -> pd.DataFrame:

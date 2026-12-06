@@ -238,6 +238,7 @@ class Ratios:
         consumer_price_index_function: Callable[[str], pd.Series] | None = None,
         employee_count_function: Callable[[], pd.DataFrame] | None = None,
         profile: pd.DataFrame | Callable[[], pd.DataFrame] | None = None,
+        yahoo_balance_function: Callable[[], pd.DataFrame] | None = None,
     ):
         """
         Initializes the Ratios Controller Class.
@@ -310,6 +311,11 @@ class Ratios:
                 "Industry") as rows, or a function that retrieves them when first needed,
                 for the groups of get_factor_analysis. Defaults to None, which leaves
                 group="sector" and group="industry" unavailable.
+            yahoo_balance_function (Callable[[], pd.DataFrame], optional): A function without
+                arguments that returns the Yahoo Finance balance sheet, laid out as `balance`,
+                for the items Financial Modeling Prep statements do not report (the accumulated
+                depreciation and the gross property, plant and equipment of get_fixed_asset_age).
+                Defaults to None, which leaves those items to `balance` alone.
 
         As an example:
 
@@ -361,6 +367,7 @@ class Ratios:
         self._gross_domestic_product_function = gross_domestic_product_function
         self._consumer_price_index_function = consumer_price_index_function
         self._employee_count_function = employee_count_function
+        self._yahoo_balance_function = yahoo_balance_function
         self._historical = historical
         self._api_key: str = api_key
         self._sleep_timer: bool = sleep_timer
@@ -6025,10 +6032,10 @@ class Ratios:
         property, plant and equipment the net amount at the end of the period.
         - The depreciation and amortization of the cash flow statement includes the amortization of
         intangible assets, which shortens the ages and lives of companies with many acquired intangibles.
-        - The accumulated depreciation and the gross property, plant and equipment are reported by Yahoo
-        Finance statements only, so the average age and useful life need the Toolkit initialised with
-        enforce_source="YahooFinance"; with FinancialModelingPrep statements they return an empty table and log
-        the reason. A depreciation of zero or less gives NaN.
+        - Financial Modeling Prep statements do not report the accumulated depreciation and the gross
+        property, plant and equipment, so the average age and useful life take them from the Yahoo Finance
+        balance sheet, which covers the last four or five years. Without them in either source the table
+        is empty and the reason is logged. A depreciation of zero or less gives NaN.
 
         As an example:
 
@@ -6066,22 +6073,6 @@ class Ratios:
             :, "Property, Plant and Equipment", :
         ]
 
-        # The average age and the useful life need a row that Financial Modeling Prep
-        # statements don't report; without it they would be NaN everywhere, so the reason
-        # is raised (and logged, which the MCP server shows) rather than an empty table.
-        needed = {
-            "average_age": "Accumulated Depreciation",
-            "useful_life": "Gross Property, Plant and Equipment",
-        }.get(method)
-        if needed is not None and (
-            needed not in rows or balance.loc[:, needed, :].isna().all().all()
-        ):
-            raise ValueError(
-                f"The {method.replace('_', ' ')} needs the {needed} of the balance sheet, which "
-                "only Yahoo Finance statements report; initialise the Toolkit with "
-                "enforce_source='YahooFinance' or use method='depreciation_rate' or "
-                "'remaining_life'."
-            )
         optional_rows = {
             row: (
                 balance.loc[:, row, :].reindex_like(property_plant_and_equipment)
@@ -6093,6 +6084,35 @@ class Ratios:
                 "Gross Property, Plant and Equipment",
             )
         }
+        # The average age and the useful life need a row that Financial Modeling Prep
+        # statements don't report and Yahoo Finance's do, so the values the statements lack
+        # come from Yahoo Finance's balance sheet. Without them anywhere the table would be
+        # NaN throughout, so the reason is raised (and logged, which the MCP server shows).
+        needed = {
+            "average_age": "Accumulated Depreciation",
+            "useful_life": "Gross Property, Plant and Equipment",
+        }.get(method)
+        if needed is not None and optional_rows[needed].isna().to_numpy().any():
+            yahoo_balance = (
+                self._yahoo_balance_function()
+                if self._yahoo_balance_function is not None
+                else pd.DataFrame()
+            )
+            if (
+                not yahoo_balance.empty
+                and needed in yahoo_balance.index.get_level_values(1)
+            ):
+                optional_rows[needed] = (
+                    optional_rows[needed]
+                    .combine_first(yahoo_balance.loc[:, needed, :])
+                    .reindex_like(property_plant_and_equipment)
+                )
+        if needed is not None and optional_rows[needed].isna().to_numpy().all():
+            raise ValueError(
+                f"The {method.replace('_', ' ')} needs the {needed} of the balance sheet, which "
+                "neither these statements nor Yahoo Finance report for these tickers; use "
+                "method='depreciation_rate' or 'remaining_life'."
+            )
 
         fixed_asset_age = efficiency_model.get_fixed_asset_age(
             depreciation_and_amortization=trailing_sum(

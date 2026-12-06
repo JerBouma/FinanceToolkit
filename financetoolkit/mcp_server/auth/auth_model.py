@@ -1756,7 +1756,7 @@ def register_auth_routes(mcp: Any) -> None:
                 "authorization_servers": [base_url],
                 "bearer_methods_supported": ["header"],
                 "scopes_supported": ["financetoolkit"],
-                "resource_name": "Finance Toolkit Analyst",
+                "resource_name": "Finance Toolkit",
             }
         )
 

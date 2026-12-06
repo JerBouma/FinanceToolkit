@@ -63,20 +63,39 @@ class ActivityEconomics:
         Get the Consumer Confidence Index of a variety of countries: how optimistic households are about the economy
         and their own finances, and so how willing they are to spend.
 
-        The Consumer Confidence Index measures how optimistic households are about the economy and their own finances.
-        The OECD builds it from surveys that ask households about their expected financial situation, their sentiment
-        about the general economic situation, unemployment and their capability of saving. It gives an indication of
-        where household consumption and saving are heading.
+        The Consumer Confidence Index measures how optimistic households are about the economy and their own finances. It
+        answers how willing households are to spend, especially on large purchases, a survey reading that arrives before
+        the data on consumption.
+
+        The OECD builds it from national household surveys that ask about the expected financial situation of the
+        household, the general economic situation, unemployment and the capability of saving. It harmonises the answers
+        across countries and adjusts their amplitude so that each series oscillates around a long-run average of 100,
+        monthly.
 
         A value above 100 signals a boost in consumers' confidence in the future economic situation: they are less prone
         to save and more inclined to spend money on major purchases in the next 12 months. A value below 100 points to a
         pessimistic attitude towards future developments in the economy, which may lead households to save more and
-        consume less.
+        consume less. Turning points and the direction say more than the level, and the index compares best with its own
+        history and with consumption, retail sales and the household savings rate of the same country.
 
-        For more information, see the following source:
+        Confidence and spending do not move one for one. Ludvigson (2004) finds that consumer confidence surveys hold some
+        information about future consumer spending, but that much of it is also contained in other economic indicators
+        such as income, interest rates and stock prices. Answers react to news headlines, petrol prices and politics, so
+        confidence can fall sharply without households cutting their spending, and the gap between what people say and
+        what they do is widest in such moments. The answers are qualitative balances that show how many households feel
+        better or worse, not by how much. The amplitude adjustment is re-estimated as new data arrive, so recent values
+        are revised, and the level of 100 is relative to each country's own history, so levels of confidence do not
+        compare across countries.
+
+        Close relatives are the business confidence index, the composite leading indicator, the consumer inflation
+        expectations, the household savings rate, the retail sales and the total consumption.
+
+        For more information, see the following sources:
 
         - OECD, Consumer confidence index (CCI):
           https://www.oecd.org/en/data/indicators/consumer-confidence-index-cci.html
+        - Ludvigson, S. C. (2004). "Consumer Confidence and Consumer Spending." Journal of Economic Perspectives, 18(2),
+          29-50.
 
         Also known as: consumer sentiment, spending outlook.
 
@@ -171,17 +190,38 @@ class ActivityEconomics:
         Get the Business Confidence Index of a variety of countries: how optimistic manufacturers are about
         production, orders and stocks, an early sign of turning points in output.
 
-        The Business Confidence Index measures how optimistic manufacturers are about the months ahead. The OECD builds
-        it from opinion surveys on developments in production, orders and stocks of finished goods in the industry
-        sector. It is used to monitor output growth and to anticipate turning points in economic activity.
+        The Business Confidence Index measures how optimistic manufacturers are about the months ahead. It answers how
+        businesses themselves see production, orders and stocks developing, a survey reading that arrives before the hard
+        data on output.
+
+        The OECD builds it from national business tendency surveys of the industry sector, which ask managers about recent
+        and expected developments in production, orders and stocks of finished goods; the answers are balances of the
+        shares of firms reporting a rise and a fall. The OECD harmonises these balances across countries and adjusts their
+        amplitude so that each series oscillates around a long-run average of 100, monthly.
 
         A value above 100 suggests increased confidence in near future business performance, and a value below 100
-        pessimism towards future performance.
+        pessimism towards future performance. The direction and the turning points matter more than the level: a fall from
+        well above 100 is a warning even while the index still reads above 100. It is used to monitor output growth and to
+        anticipate turning points in economic activity, so it compares best with industrial production and the composite
+        leading indicator of the same country, and with its own history. Santero and Westerlund (1996) study how such
+        confidence indicators relate to changes in economic activity across OECD countries.
 
-        For more information, see the following source:
+        The index covers manufacturing, while services make up most of the output of advanced economies, so it can miss a
+        slowdown or recovery that starts elsewhere. Surveys record opinions, which can react to news and politics without
+        a change in orders, and the answers are qualitative balances: a reading says how many firms see things improving,
+        not by how much. The amplitude adjustment and the long-run average are re-estimated as new data arrive, so recent
+        values are revised, and the level of 100 is relative to a country's own history, so it does not compare levels of
+        confidence across countries.
+
+        Close relatives are the consumer confidence index, the composite leading indicator, the industrial production
+        index, the capacity utilization and the supply chain pressure index.
+
+        For more information, see the following sources:
 
         - OECD, Business confidence index (BCI):
           https://www.oecd.org/en/data/indicators/business-confidence-index-bci.html
+        - Santero, T. and Westerlund, N. (1996). "Confidence Indicators and Their Relationship to Changes in Economic
+          Activity." OECD Economics Department Working Papers, No. 170.
 
         Also known as: BCI, business sentiment.
 
@@ -389,19 +429,41 @@ class ActivityEconomics:
         Get the share price index of a variety of countries: how the prices of the shares traded on each country's
         stock exchanges move over time.
 
-        A share price index measures how the prices of the shares traded on a country's stock exchanges move over time.
+        A share price index measures how the prices of the shares traded on a country's stock exchanges move over time. It
+        answers how the stock market of a country has performed in its own currency, in a form that lines up with other
+        monthly economic statistics.
+
         It is calculated from the prices of the common shares of companies traded on national or foreign stock exchanges.
         The stock exchange usually determines it, from the closing daily values, and the monthly value is normally a
-        simple arithmetic average of the daily data. Occasionally agencies such as central banks compile share indices.
+        simple arithmetic average of the daily data. Occasionally agencies such as central banks compile share indices. A
+        price index measures the change in the market capitalisation of the basket of shares in the index. A return index
+        adds the value of dividend payments, assuming they are reinvested in the same stocks, and so tells investors how
+        much money they would make by investing in that basket. This is a price index, based on 2015 = 100, from the OECD,
+        monthly by default or quarterly and yearly.
 
-        A price index measures the change in the market capitalisation of the basket of shares in the index. A return
-        index adds the value of dividend payments, assuming they are reinvested in the same stocks, and so tells
-        investors how much money they would make by investing in that basket. This is a price index, based on 2015 = 100,
-        from the OECD.
+        Share prices look ahead: they move with expected profits and with the discount rate investors apply, so they often
+        turn before the economy does. Fama (1990) finds that the growth of production in the following year explains a
+        large part of the variation in annual US stock returns. A level of 120 means prices are 20% above their 2015
+        average, so the index compares with its own history and, in growth rates, across countries.
 
-        For more information, see the following source:
+        As a predictor of the economy the stock market is unreliable: Stock and Watson (2003) find that the forecasting
+        power of asset prices for output and inflation is unstable, working in some countries and periods and not in
+        others. The index leaves out dividends, which understates the return to investors, most of all in markets with
+        high dividend yields. It is nominal and in national currency, so inflation and the exchange rate have to be taken
+        out before comparing real returns across countries. Monthly averaging smooths and delays the moves of daily
+        prices. National indices are dominated by their largest companies, which may earn most of their profits abroad, so
+        the index can say more about a few sectors or the world economy than about the country.
+
+        Close relatives are the Shiller stock market data, the long-run asset returns, the equity-bond yield gap, the
+        excess CAPE yield, the implied volatility and the consumer confidence index.
+
+        For more information, see the following sources:
 
         - OECD, Share prices: https://www.oecd.org/en/data/indicators/share-prices.html
+        - Fama, E. F. (1990). "Stock Returns, Expected Returns, and Real Activity." The Journal of Finance, 45(4),
+          1089-1108.
+        - Stock, J. H. and Watson, M. W. (2003). "Forecasting Output and Inflation: The Role of Asset Prices." Journal of
+          Economic Literature, 41(3), 788-829.
 
         Also known as: stock market index, equity index, market performance.
 
@@ -679,10 +741,37 @@ class ActivityEconomics:
         output of manufacturing, mining and utilities.
 
         The Industrial Production Index measures the real output of manufacturing, mining, and electric and gas utilities
-        in the United States. The Federal Reserve publishes it in its G.17 release, and FRED republishes it. Unlike
-        survey-based sentiment indices, it is a hard, quantity-based measure of physical production. It is one of the
-        four coincident indicators the NBER's Business Cycle Dating Committee uses to date US recessions, alongside real
-        personal income, real manufacturing and trade sales and nonfarm payroll employment (see get_nonfarm_payrolls).
+        in the United States. It answers how much the goods-producing part of the economy produces each month, a hard,
+        quantity-based measure of physical production rather than a survey of sentiment.
+
+        The Federal Reserve publishes it monthly in its G.17 release, seasonally adjusted, as an index with 2017 = 100,
+        and FRED republishes it; without a FRED key it comes from the Federal Reserve's own file, from 1919. The index
+        combines several hundred individual series, from tonnes of steel to megawatt hours of electricity, weighted by
+        each industry's value added. Where an industry's output cannot be counted directly, the Federal Reserve estimates
+        it from inputs such as hours worked or electricity used.
+
+        The index rises in expansions and falls in recessions, and its monthly changes come out within weeks of the
+        month's end. The NBER's Business Cycle Dating Committee counts it among the indicators it weighs most when it
+        dates US recessions, alongside real personal income less transfers, nonfarm payroll employment, real personal
+        consumption expenditures, real manufacturing and trade sales and employment as measured by the household survey.
+        Its growth on the same month a year earlier compares with its own history; set against the capacity of the same
+        industries it gives the capacity utilization.
+
+        Industry, mining and utilities make up a small and shrinking share of the US economy, so the index can fall while
+        services carry the economy forward, and the reverse. Utilities' output follows the weather: a cold winter or a hot
+        summer moves it without any change in economic activity. Mining follows oil and gas drilling, and through that the
+        oil price. Estimates based on hours worked mix output with productivity. The figures are revised in the following
+        months and in an annual revision, which can change the path of recent years.
+
+        Close relatives are the capacity utilization, the business confidence index, the nonfarm payrolls, the real
+        personal income, the national activity index and the recession indicator.
+
+        For more information, see the following sources:
+
+        - Board of Governors of the Federal Reserve System, Industrial Production and Capacity Utilization (G.17), About:
+          https://www.federalreserve.gov/releases/g17/about.htm
+        - National Bureau of Economic Research, Business Cycle Dating Procedure: Frequently Asked Questions:
+          https://www.nber.org/research/business-cycle-dating/business-cycle-dating-procedure-frequently-asked-questions
 
         Also known as: IP index, industrial output.
 
@@ -980,15 +1069,38 @@ class ActivityEconomics:
         Get the housing starts (new privately-owned housing units started) of the United States from the Census
         Bureau, a leading indicator of construction and the housing market.
 
-        Housing starts count the new privately-owned housing units whose construction began in a month. Residential
-        investment leads the broader business cycle: Leamer (2007) finds that it weakened before most post-war US
-        recessions, which makes housing starts a leading indicator.
+        Housing starts count the new privately-owned housing units whose construction began in a month. They answer how
+        much new housing builders are putting in the ground, the earliest hard reading of residential investment and of
+        the housing market's response to mortgage rates and demand.
 
-        For more information, see the following source:
+        The Census Bureau estimates them in its Survey of Construction from a sample of building permits and of areas that
+        issue no permits. A unit counts as started when excavation for the footings or foundation begins, and every unit
+        in a multifamily building counts as started when the building does. The series is monthly, in thousands of units
+        at a seasonally adjusted annual rate, so 1,350 means that a month's starts, at that pace for a whole year, would
+        add 1.35 million homes. FRED republishes it; without a FRED key it comes from the Census Bureau's own file, from
+        1959.
 
+        Residential investment leads the broader business cycle: Leamer (2007) finds that it weakened before most post-war
+        US recessions, which makes housing starts a leading indicator. Starts react quickly to mortgage rates, since
+        higher borrowing costs price out marginal buyers and builders respond by starting fewer homes. They compare best
+        with their own history, with building permits, house prices and mortgage rates, and with household formation,
+        which sets how many homes the population needs over time.
+
+        The monthly estimate rests on a sample, and the Census Bureau's confidence intervals are often wider than the
+        change from one month to the next, so a single month's move is frequently not statistically significant; several
+        months together say more. Multifamily starts are lumpy, as one large apartment complex moves the total, and
+        weather can delay or advance the start of work. Starts count units, not their size or value, and say nothing about
+        whether they are finished: completions can lag starts by many months, and in a downturn some projects stall. The
+        estimates are revised in the following months and with the seasonal factors.
+
+        Close relatives are the 30-year mortgage rate, the house prices, the rent prices, the fixed investment and the
+        recession indicator.
+
+        For more information, see the following sources:
+
+        - U.S. Census Bureau, New Residential Construction, Methodology:
+          https://www.census.gov/construction/nrc/methodology.html
         - Leamer, E. E. (2007). "Housing IS the Business Cycle." NBER Working Paper 13428.
-
-        The Census Bureau publishes them for the United States, and FRED republishes them.
 
         Also known as: new residential construction.
 
@@ -1096,14 +1208,39 @@ class ActivityEconomics:
         Economic Analysis: the income households earn, adjusted for inflation.
 
         Real personal income excluding current transfer receipts is the income US households earn from wages, investments
-        and proprietors' income, adjusted for inflation. It deliberately leaves out government transfer payments (such as
-        unemployment insurance and Social Security), so that it reflects the income generated by ongoing economic
-        activity rather than the fiscal cushioning that automatically increases during a downturn.
+        and proprietors' income, adjusted for inflation. It answers how much income the economy itself generates for
+        households, leaving out what the government adds through benefits.
 
-        The Bureau of Economic Analysis publishes it, and FRED republishes it. It is the exact series (not a proxy) the
-        NBER's Business Cycle Dating Committee uses as one of its four primary coincident indicators for dating US
-        recessions, alongside nonfarm payrolls (see get_nonfarm_payrolls), the Industrial Production Index (see
-        get_industrial_production_index) and real personal consumption expenditures.
+        The Bureau of Economic Analysis publishes it monthly in its personal income release, and FRED republishes it;
+        without a FRED key it comes from the BEA's own file, from 1959. Personal income is the wages, proprietors' income,
+        rental income, interest and dividends that persons receive, plus transfers; this series subtracts the current
+        transfer receipts and deflates the rest with the price index for personal consumption expenditures. It is in
+        billions of chained 2017 dollars at a seasonally adjusted annual rate.
+
+        It deliberately leaves out government transfer payments (such as unemployment insurance and Social Security), so
+        that it reflects the income generated by ongoing economic activity rather than the fiscal cushioning that
+        automatically increases during a downturn. The NBER's Business Cycle Dating Committee counts it among the
+        indicators it weighs most when it dates US recessions, alongside nonfarm payroll employment, industrial
+        production, real personal consumption expenditures, real manufacturing and trade sales and employment as measured
+        by the household survey. It compares with its own history, in growth rates, and with real consumption: when
+        consumption grows faster for long, households save less or borrow more.
+
+        Monthly figures move with one-off payments, such as special dividends, bonuses or a change in the timing of farm
+        subsidies, so a single month says little. The figures are revised in the following months and in the BEA's annual
+        and comprehensive updates, which can change the path of recent years substantially. Chained dollars do not add up
+        across components, and the base year changes with comprehensive updates. Leaving out transfers can also mislead
+        the other way: in a recession with large support payments, households' total income can rise while this series
+        falls.
+
+        Close relatives are the household savings rate, the total consumption, the nonfarm payrolls, the industrial
+        production index, the recession indicator and the wage growth.
+
+        For more information, see the following sources:
+
+        - U.S. Bureau of Economic Analysis, NIPA Handbook: Concepts and Methods of the U.S. National Income and Product
+          Accounts: https://www.bea.gov/resources/methodologies/nipa-handbook
+        - National Bureau of Economic Research, Business Cycle Dating Procedure: Frequently Asked Questions:
+          https://www.nber.org/research/business-cycle-dating/business-cycle-dating-procedure-frequently-asked-questions
 
         Also known as: RPI less transfers, NBER real income indicator.
 
@@ -1211,20 +1348,38 @@ class ActivityEconomics:
         Get the NBER-based US recession indicator: 1 in the months the National Bureau of Economic Research dates as a
         recession and 0 otherwise.
 
-        The NBER recession indicator is the US business-cycle chronology of the Business Cycle Dating Committee
-        of the National Bureau of Economic Research (NBER), as a monthly series: 1 during the months of an NBER-dated
-        recession (from peak through trough) and 0 otherwise. The Committee determines recession dates retrospectively
-        from a broad set of coincident indicators, including nonfarm payrolls (see get_nonfarm_payrolls) and the
-        Industrial Production Index (see get_industrial_production_index). It does not use the rule of thumb of two
-        consecutive quarters of negative GDP growth.
+        The NBER recession indicator is the US business-cycle chronology of the Business Cycle Dating Committee of the
+        National Bureau of Economic Research (NBER), as a monthly series: 1 during the months of an NBER-dated recession
+        and 0 otherwise. It answers whether the United States was in recession in a given month, the reference against
+        which other indicators are judged.
+
+        The NBER defines a recession as a significant decline in economic activity that is spread across the economy and
+        that lasts more than a few months, judged on its depth, diffusion and duration. The Committee determines recession
+        dates retrospectively from a broad set of indicators: real personal income less transfers, nonfarm payroll
+        employment, real personal consumption expenditures, real manufacturing and trade sales, employment as measured by
+        the household survey and industrial production, and on a quarterly basis real GDP and real gross domestic income.
+        It does not use the rule of thumb of two consecutive quarters of negative GDP growth. The series runs from the
+        month after a business cycle peak through the trough month, the way FRED builds its USREC series; FRED republishes
+        it, and without a FRED key it is built from the NBER's own dates.
+
+        The series serves as the recession label to backtest whether other indicators lead, lag or coincide with
+        recessions, from the yield curve slope to the Sahm rule, and to condition returns or other data on the phase of
+        the cycle.
+
+        The dates are announced long after the fact: the Committee waits until there is no doubt, and its announcements
+        have come between four and 21 months after the turning point. A backtest that uses the indicator as if it were
+        known in real time therefore looks ahead, as the last months of the series stay 0 until a peak is announced. The
+        series is monthly and binary, so it does not show how deep a recession is, and a recession as short as the two
+        months of 2020 counts the same as a long one. It covers only the United States; other countries have their own
+        committees or none.
+
+        Close relatives are the Sahm rule, the yield curve recession probability, the yield curve slope, the nonfarm
+        payrolls, the industrial production index and the real personal income.
 
         For more information, see the following source:
 
         - National Bureau of Economic Research, Business Cycle Dating Procedure: Frequently Asked Questions:
           https://www.nber.org/research/business-cycle-dating/business-cycle-dating-procedure-frequently-asked-questions
-
-        The series serves as the recession label to backtest whether other indicators lead, lag or coincide with
-        recessions.
 
         Also known as: USREC, NBER recession dummy, business cycle indicator.
 

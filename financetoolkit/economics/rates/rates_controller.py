@@ -270,17 +270,42 @@ class RatesEconomics:
         Get the exchange rates of a variety of countries: the price of one US dollar in each national currency.
 
         An exchange rate is the price of one currency in another. Here it is the price of one US dollar in each national
-        currency, the way most exchange rates are quoted.
+        currency, the way most exchange rates are quoted. It answers how much of its own currency a country needs to buy a
+        dollar, which sets the value of its trade, its foreign debt and its foreign investments.
 
-        The OECD publishes the averages over each month, quarter or year and the Global Macro Database (GMDB) the
-        averages over each year, both in national currency per US dollar. The Bank for International Settlements (BIS)
-        publishes daily rates for around 80 currencies, with history back to 1945 for some, and the rates at the end of
-        each month for around 130, back to the 1950s for most. Its rates give daily and weekly data and the rate at the
-        end of each month, quarter or year (end of period).
+        The OECD publishes the averages over each month, quarter or year and the Global Macro Database (GMDB) the averages
+        over each year, both in national currency per US dollar. The Bank for International Settlements (BIS) publishes
+        daily rates for around 80 currencies, with history back to 1945 for some, and the rates at the end of each month
+        for around 130, back to the 1950s for most. Its rates give daily and weekly data and the rate at the end of each
+        month, quarter or year (end of period). The United States itself has no rate against the dollar.
 
-        For more information, see the following source:
+        A rise means the national currency weakens against the dollar, as more of it is needed to buy one dollar, and a
+        fall that it strengthens. A weaker currency makes a country's exports cheaper abroad and its imports dearer at
+        home, raises the burden of debt in dollars, and raises the value of foreign assets in national currency. A rate
+        compares with its own history, in percentage changes, and against inflation differentials: purchasing power parity
+        holds that, over long periods, exchange rates move to offset differences in inflation. Over shorter horizons
+        exchange rates are hard to forecast: Meese and Rogoff (1983) find that the structural exchange rate models of the
+        time did not forecast better than a random walk out of sample.
+
+        Averages and end-of-period rates answer different questions: averages fit flows such as trade and income over a
+        period, end-of-period rates fit stocks such as debt and reserves at a date, and in a period of sharp moves the two
+        differ widely. A rate against the dollar mixes the country's own news with the dollar's moves against every
+        currency, so a rise in all rates at once points to a stronger dollar rather than to weak economies; the real
+        effective exchange rate removes both the dollar and inflation. Currency reforms that replace an old currency by a
+        new one, and fixed or managed rates that jump when they are abandoned, break long histories, and official rates
+        can differ from the rates paid in parallel markets under capital controls.
+
+        Close relatives are the real effective exchange rate, the foreign exchange reserves, the terms of trade, the
+        current account balance and the inflation rate.
+
+        For more information, see the following sources:
 
         - OECD, Exchange rates: https://www.oecd.org/en/data/indicators/exchange-rates.html
+        - Meese, R. A. and Rogoff, K. (1983). "Empirical Exchange Rate Models of the Seventies: Do They Fit Out of
+          Sample?" Journal of International Economics, 14(1-2), 3-24.
+        - Müller, K., Xu, C., Lehbib, M. and Chen, Z. (2025). "The Global Macro Database: A New International
+          Macroeconomic Dataset." NBER Working Paper 33714.
+        - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
         Also known as: currency exchange, FX rates, foreign exchange rates.
 
@@ -449,15 +474,43 @@ class RatesEconomics:
         Get the Real Effective Exchange Rate (REER) of a variety of countries from the Global Macro Database (GMDB):
         the value of a currency against those of its trading partners, adjusted for inflation.
 
-        The Real Effective Exchange Rate (REER) is the value of a currency against those of its trading partners,
-        weighted by trade and adjusted for inflation. Unlike a simple bilateral exchange rate, it captures a currency's
-        overall competitiveness: a rising REER means a country's exports become more expensive (and its imports cheaper)
-        relative to its trading partners after accounting for inflation differentials, and a falling REER the opposite.
+        The Real Effective Exchange Rate (REER) is the value of a currency against those of its trading partners, weighted
+        by trade and adjusted for inflation. It answers whether a country's goods and services have become dearer or
+        cheaper against those of its competitors, the summary measure of its price competitiveness.
 
-        The Global Macro Database (GMDB) publishes it as an annual index with 2015 = 100 for every country.
+        Unlike a simple bilateral exchange rate, it captures a currency's overall competitiveness. It starts from the
+        nominal exchange rates against each trading partner, weights them by the partner's share in the country's trade
+        (often including competition in third markets) and corrects each for the gap between the country's and the
+        partner's price level, usually measured with consumer prices; Chinn (2006) sets out the construction and its
+        variants, and Klau and Fung (2006) the trade weights of the Bank for International Settlements' indices. The
+        Global Macro Database (GMDB) publishes it as an annual index with 2015 = 100 for every country.
 
-        Further information about the Global Macro Database variable can be found within
-        https://www.globalmacrodata.com/documentation.html
+        A rising REER means a country's exports become more expensive (and its imports cheaper) relative to its trading
+        partners after accounting for inflation differentials, and a falling REER the opposite. A real appreciation can
+        come from a stronger nominal currency or from inflation above that of trading partners, as in a country that keeps
+        a fixed exchange rate while its prices rise faster. The index compares with its own history: a level far above its
+        long-run average suggests a currency that is expensive in real terms, and a lasting real appreciation tends to
+        weigh on exports and the trade balance with a lag.
+
+        The level of 100 is the 2015 average of each country, so two countries' indices do not show which currency is more
+        overvalued, only how each has moved since. The choice of price index changes the result: consumer prices include
+        non-traded services and taxes, while unit labour costs or export prices track competitiveness in traded goods more
+        closely. Trade weights from one period age as trade patterns shift, for example as a new competitor grows, and
+        countries whose trade is mostly in commodities priced in US dollars are less affected by their REER than the index
+        suggests. Annual averages hide large moves within the year.
+
+        Close relatives are the exchange rates, the terms of trade, the current account balance, the exports and imports,
+        the unit labour costs and the inflation rate.
+
+        For more information, see the following sources:
+
+        - Chinn, M. D. (2006). "A Primer on Real Effective Exchange Rates: Determinants, Overvaluation, Trade Flows and
+          Competitive Devaluation." Open Economies Review, 17(1), 115-143.
+        - Klau, M. and Fung, S. S. (2006). "The New BIS Effective Exchange Rate Indices." BIS Quarterly Review, March
+          2006: https://www.bis.org/publ/qtrpdf/r_qt0603e.pdf
+        - Müller, K., Xu, C., Lehbib, M. and Chen, Z. (2025). "The Global Macro Database: A New International
+          Macroeconomic Dataset." NBER Working Paper 33714.
+        - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
         Also known as: REER, trade-weighted exchange rate, currency competitiveness index.
 
@@ -987,18 +1040,39 @@ class RatesEconomics:
         Get the short-term interest rate of a variety of countries: the 3-month rate at which banks lend to each other
         or governments borrow.
 
-        The short-term interest rate is the rate at which financial institutions lend to each other for a short period,
-        or at which short-term government paper is issued or traded in the market. It is based on three-month money
-        market rates where available; typical standardised names are "money market rate" and "treasury bill rate". The
-        rates are generally averages of daily rates.
+        The short-term interest rate is the rate at which financial institutions lend to each other for a short period, or
+        at which short-term government paper is issued or traded in the market. It answers what money costs over the next
+        few months, which closely follows the central bank's policy rate and the market's expectation of it.
 
-        The OECD publishes the 3-month interbank offered rate, and the Global Macro Database (GMDB) is an alternative
-        source. Both give the rate as a decimal fraction per annum (0.0513 for 5.13%), so the two are directly
-        interchangeable.
+        It is based on three-month money market rates where available; typical standardised names are "money market rate"
+        and "treasury bill rate". The rates are generally averages of daily rates. The OECD publishes the 3-month
+        interbank offered rate, such as EURIBOR for the euro area, monthly, quarterly or yearly, and the Global Macro
+        Database (GMDB) is an alternative source with yearly data. Both give the rate as a decimal fraction per annum
+        (0.0513 for 5.13%), so the two are directly interchangeable.
 
-        For more information, see the following source:
+        The three-month rate rises when the central bank raises its policy rate or when markets expect it to, so it moves
+        ahead of policy decisions that are well signalled. It is the short end of the yield curve and the benchmark for
+        many variable-rate loans, and with the long-term interest rate it gives the slope of the yield curve. Taking
+        inflation out gives the real interest rate, which says more about how tight policy is than the nominal rate. The
+        rate compares with its own history, with the policy rate and with the rates of countries with a similar inflation
+        record.
+
+        An interbank rate includes a premium for the credit risk of banks and for the three-month term, so in a banking
+        crisis it can rise while the central bank cuts its rate, and it then says more about stress in banks than about
+        policy. Several currencies have replaced their interbank offered rates with overnight rates on transactions, which
+        changes the definitions behind national series. Euro area members share one short-term rate, so their rates differ
+        only before they joined. Under capital controls or administered rates the series can stay flat for years without
+        reflecting market conditions.
+
+        Close relatives are the central bank policy rate, the overnight rate, the long-term interest rate, the yield curve
+        slope, the real interest rate and the Taylor rule.
+
+        For more information, see the following sources:
 
         - OECD, Short-term interest rates: https://www.oecd.org/en/data/indicators/short-term-interest-rates.html
+        - Müller, K., Xu, C., Lehbib, M. and Chen, Z. (2025). "The Global Macro Database: A New International
+          Macroeconomic Dataset." NBER Working Paper 33714.
+        - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
         Also known as: 3-month rate, money market rate, short-term yield.
 
@@ -1811,23 +1885,43 @@ class RatesEconomics:
         market rate, the shape of the yield curve in one number.
 
         The yield curve slope is the 10-year government bond yield minus the 3-month money market rate: the shape of the
-        yield curve in one number. A positive slope means long-term rates exceed short-term rates. A negative, inverted
-        curve, where short-term rates exceed long-term rates, has preceded US recessions: Estrella and Mishkin (1998)
-        find that the term spread predicts them two to six quarters ahead better than other financial and macroeconomic
-        indicators (see get_yield_curve_recession_probability).
+        yield curve in one number. It answers whether markets price interest rates to rise or fall over the coming years
+        and how tight monetary policy is against that path, and it is one of the most studied recession signals.
 
-        For more information, see the following paper:
-
-        - Estrella, A. and Mishkin, F. S. (1998). "Predicting U.S. Recessions: Financial Variables as Leading
-          Indicators." Review of Economics and Statistics, 80(1), 45-61.
-
-        The formula is as follows:
+        The formula for the yield curve slope is as follows:
 
         - Yield Curve Slope = Long Term Interest Rate - Short Term Interest Rate
 
-        Both rates are the OECD's, or both the Global Macro Database's annual rates. Both are decimal fractions (0.05 for
-        5%) whichever source is used, so the slope is one as well (-0.0122 for an inversion of 1.22 percentage points),
-        as with get_misery_index and get_real_interest_rate.
+        Where the long-term interest rate is the yield on 10-year government bonds and the short-term interest rate the
+        3-month interbank rate. Both rates are the OECD's, monthly, quarterly or yearly averages of daily rates, or both
+        the Global Macro Database's annual rates. Both are decimal fractions (0.05 for 5%) whichever source is used, so
+        the slope is one as well (-0.0122 for an inversion of 1.22 percentage points), as with the Misery Index and the
+        real interest rate.
+
+        A positive slope means long-term rates exceed short-term rates, the usual shape, as investors want a premium for
+        lending longer. A negative, inverted curve, where short-term rates exceed long-term rates, means policy is tight
+        against what markets expect for later years, and it has preceded US recessions: Estrella and Hardouvelis (1991)
+        find that the spread predicts US output growth, and Estrella and Mishkin (1998) that the term spread predicts
+        recessions two to six quarters ahead better than other financial and macroeconomic indicators. The slope compares
+        with its own history and, translated into a probability, with the yield curve recession probability.
+
+        The slope here uses the 3-month interbank rate, which carries a premium for bank credit risk, so it is lower than
+        a slope against Treasury bills and inverts sooner in banking stress. For euro area members the short rate is
+        common while the 10-year yields differ, so a member's slope includes its sovereign credit spread. The 10-year
+        yield contains a term premium that has varied over time, so the same slope can reflect different expectations;
+        quantitative easing, which lowers long yields directly, can flatten the curve without a weaker outlook. The
+        evidence comes mostly from the United States, the lead time varies from one cycle to the next, and an inversion
+        does not say when a recession starts.
+
+        Close relatives are the yield curve recession probability, the long-term and short-term interest rates, the term
+        premium within the yield decomposition, the recession indicator and the Sahm rule.
+
+        For more information, see the following sources:
+
+        - Estrella, A. and Hardouvelis, G. A. (1991). "The Term Structure as a Predictor of Real Economic Activity." The
+          Journal of Finance, 46(2), 555-576.
+        - Estrella, A. and Mishkin, F. S. (1998). "Predicting U.S. Recessions: Financial Variables as Leading Indicators."
+          Review of Economics and Statistics, 80(1), 45-61.
 
         Also known as: term spread, 10Y-3M spread, curve inversion, inverted yield curve.
 
@@ -2420,14 +2514,35 @@ class RatesEconomics:
         Survey): what new home buyers pay to borrow.
 
         The 30-year fixed mortgage rate is the rate US households borrow at to buy a home, and one of the clearest single
-        transmission points from Federal Reserve policy to the real economy. It moves with, but is not identical to, the
-        10-year Treasury yield plus a credit and prepayment spread, and directly drives housing affordability and demand.
-        It is the interest-rate complement to housing starts (see get_housing_starts): rate moves lead construction
-        activity, since higher borrowing costs price marginal buyers out of the market before builders scale back new
-        projects.
+        transmission points from Federal Reserve policy to the real economy. It answers what a new home buyer pays to
+        borrow, which drives housing affordability and demand.
 
-        Freddie Mac surveys it weekly in its Primary Mortgage Market Survey (week ending Thursday), not seasonally
-        adjusted, and FRED republishes it. The rate is a decimal fraction per annum (0.0648 for 6.48%).
+        Freddie Mac publishes it weekly in its Primary Mortgage Market Survey, on Thursdays, as the average of the rates
+        on loans offered from the previous Thursday through Wednesday, not seasonally adjusted, and FRED republishes it.
+        The rates come from the applications lenders submit to Freddie Mac for conventional, conforming, fixed-rate loans
+        to buy an owner-occupied single-family home, for borrowers with good to excellent credit and a 20% down payment.
+        The rate is a decimal fraction per annum (0.0648 for 6.48%).
+
+        It moves with, but is not identical to, the 10-year Treasury yield plus a credit and prepayment spread, since most
+        30-year mortgages are repaid or refinanced long before they mature. That spread widens when rates are volatile, as
+        the prepayment option borrowers hold is worth more, and when demand for mortgage-backed securities weakens. A
+        higher rate raises the monthly payment of a new loan and prices marginal buyers out of the market before builders
+        scale back new projects, so it is the interest-rate complement to housing starts. It compares with its own
+        history, with the 10-year Treasury yield and with the outstanding mortgage rates households actually pay.
+
+        The rate applies to new loans only: most households hold fixed-rate mortgages taken out earlier, so a rise reaches
+        their payments only when they move or refinance, and the gap between the new and the outstanding rate can lock
+        owners into their homes. It is the rate for a well-qualified borrower; others pay more, and the points and fees
+        paid upfront to lower the rate are not in it. Freddie Mac moved the survey from a weekly poll of lenders to the
+        rates in loan applications, so the long history joins two methods. Weekly figures move with single days of bond
+        market volatility.
+
+        Close relatives are the outstanding mortgage rates, the housing starts, the house prices, the long-term interest
+        rate and the central bank policy rate.
+
+        For more information, see the following source:
+
+        - Freddie Mac, About the Primary Mortgage Market Survey: https://www.freddiemac.com/pmms/about-pmms
 
         Also known as: 30-year mortgage rate, Freddie Mac PMMS rate.
 

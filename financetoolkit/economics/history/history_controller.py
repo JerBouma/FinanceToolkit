@@ -1075,24 +1075,40 @@ class HistoryEconomics(PricesEconomics):
         Get the equity-bond yield gap of the US stock market: the earnings yield of the S&P Composite minus the
         10-year Treasury yield, the comparison known as the Fed model.
 
-        The equity-bond yield gap is the earnings yield of the S&P Composite minus the 10-year Treasury yield. The
+        The equity-bond yield gap is the earnings yield of the S&P Composite minus the 10-year Treasury yield. It answers
+        whether stocks are cheap or expensive against bonds by comparing what each pays per dollar invested. The
         comparison became known as the Fed model after the Federal Reserve's Humphrey-Hawkins report of July 1997, which
-        noted that the two had moved together. Asness (2003) showed that it compares a real yield (earnings grow with
-        inflation) with a nominal one and does not predict long-term stock returns; the Excess CAPE Yield (see
-        get_excess_cape_yield) compares with a real bond yield instead.
+        noted that the two had moved together.
 
-        For more information, see the following paper:
-
-        - Asness, C. S. (2003). "Fight the Fed Model." The Journal of Portfolio Management, 30(1), 11-24.
-
-        The earnings are those of the twelve months up to the month. The formula is as follows:
+        The earnings are those of the twelve months up to the month. The formula for the equity-bond yield gap is as
+        follows:
 
         - Earnings Yield = Earnings / Price
         - Equity Bond Yield Gap = Earnings Yield - Long Interest Rate
 
-        The inputs are those of Robert Shiller's data (see get_shiller_stock_market_data): the S&P Composite's monthly
-        average price, its trailing twelve-month earnings and the 10-year Treasury yield. Every value is a decimal (0.05
-        for 5%).
+        Where the inputs are those of Robert Shiller's data: the S&P Composite's monthly average price, its trailing
+        twelve-month earnings and the 10-year Treasury yield. Every value is a decimal (0.05 for 5%).
+
+        A positive gap means stocks earn more per dollar than bonds yield, which in the Fed model's reading makes stocks
+        cheap against bonds, and a negative gap the opposite. The gap compares with its own history, with the excess CAPE
+        yield and with the implied equity risk premium.
+
+        Asness (2003) showed that it compares a real yield (earnings grow with inflation) with a nominal one and does not
+        predict long-term stock returns; the excess CAPE yield compares with a real bond yield instead. Modigliani and
+        Cohn (1979) argued that investors discount real earnings at nominal rates and so undervalue stocks when inflation
+        is high; a model that ties earnings yields to nominal bond yields builds this money illusion in. Trailing earnings
+        fall sharply in recessions, through write-offs and losses, so the earnings yield drops just when prices are low
+        and the gap then signals that stocks are dear. Reported earnings follow accounting rules that have changed over
+        the decades, and the monthly average price lags the moves within the month. The data cover the United States only.
+
+        Close relatives are the excess CAPE yield, the implied equity risk premium, the market risk premium, the Shiller
+        stock market data and the long-term interest rate.
+
+        For more information, see the following sources:
+
+        - Asness, C. S. (2003). "Fight the Fed Model." The Journal of Portfolio Management, 30(1), 11-24.
+        - Modigliani, F. and Cohn, R. A. (1979). "Inflation, Rational Valuation and the Market." Financial Analysts
+          Journal, 35(2), 24-44.
 
         Also known as: Fed model, equity risk premium proxy, earnings yield gap, yield gap.
 

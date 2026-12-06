@@ -65,18 +65,41 @@ class StabilityEconomics:
         Get the sovereign debt crisis dummy of a variety of countries from the Global Macro Database (GMDB): whether a
         country was in a sovereign debt crisis in each year.
 
-        A sovereign debt crisis is a year in which a country defaults on or restructures its government debt. The Global
-        Macro Database (GMDB) dates these crises in the style of Reinhart and Rogoff, as a yearly binary series rather
-        than a continuous economic one: 1 marks a year in which a country was in a sovereign debt crisis and 0 a year in
-        which it was not.
+        A sovereign debt crisis is a year in which a country defaults on or restructures its government debt. The series
+        answers whether, and how often, a government failed to pay its creditors on the original terms, the history that
+        shapes the risk premium on its debt and the conditions it can borrow on.
 
-        For more information, see the following source:
+        The Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) dates these crises in the style of Reinhart
+        and Rogoff, as a yearly binary series rather than a continuous economic one: 1 marks a year in which a country was
+        in a sovereign debt crisis and 0 a year in which it was not, and the year is blank where the GMDB has no record.
+        Reinhart and Rogoff (2009) define a default as the failure to pay principal or interest on the due date or within
+        the grace period, and count a restructuring, the rescheduling of debt on terms less favourable to creditors than
+        the original ones, as a default too. A crisis can last several years, from the default until the debt is settled.
 
-        - Reinhart, C. M. and Rogoff, K. S. (2009). This Time Is Different: Eight Centuries of Financial Folly.
-          Princeton University Press.
+        The dummy shows where crises cluster, in time and across countries, and serves as the event to study what comes
+        before and after a default. Reinhart and Rogoff (2011) find that banking crises often precede or accompany
+        sovereign debt crises, as governments take over the debts of banks and see revenue fall in the recession. A
+        country's record compares with its own history and with countries of a similar income level.
 
-        Further information about the Global Macro Database variable can be found within
-        https://www.globalmacrodata.com/documentation.html
+        A dummy treats a small missed payment and a deep restructuring with large losses for creditors the same, and says
+        nothing about the size of the haircut or of the debt involved. Datings differ across chronologies, in which
+        defaults count (external debt only, or domestic debt as well, which Reinhart and Rogoff include) and in when a
+        crisis ends, so the same country can show different crisis years in different sources. Inflating debt away or
+        forcing domestic banks to hold government bonds reduces the real value of debt without a formal default and is not
+        counted. Recent years are filled in with a lag.
+
+        Close relatives are the banking crisis and currency crisis indicators, the government debt to GDP ratio, the
+        government debt dynamics, the government interest expenditure to revenue ratio and the long-term interest rate.
+
+        For more information, see the following sources:
+
+        - Reinhart, C. M. and Rogoff, K. S. (2009). This Time Is Different: Eight Centuries of Financial Folly. Princeton
+          University Press.
+        - Reinhart, C. M. and Rogoff, K. S. (2011). "From Financial Crash to Debt Crisis." American Economic Review,
+          101(5), 1676-1706.
+        - Müller, K., Xu, C., Lehbib, M. and Chen, Z. (2025). "The Global Macro Database: A New International
+          Macroeconomic Dataset." NBER Working Paper 33714.
+        - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
         Also known as: sovereign default, debt crisis dummy.
 
@@ -171,17 +194,45 @@ class StabilityEconomics:
         country was in a currency crisis in each year.
 
         A currency crisis is a year in which a country's exchange rate depreciates sharply and disorderly or collapses.
-        The Global Macro Database (GMDB) dates these crises in the style of Reinhart and Rogoff, as a yearly binary
-        series rather than a continuous economic one: 1 marks a year in which a country was in a currency crisis and 0 a
-        year in which it was not.
+        The series answers whether a country's currency lost a large part of its value in a year, an event that raises the
+        burden of foreign-currency debt, feeds into inflation and often comes with a recession.
 
-        For more information, see the following source:
+        The Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) dates these crises in the style of Reinhart
+        and Rogoff, as a yearly binary series rather than a continuous economic one: 1 marks a year in which a country was
+        in a currency crisis and 0 a year in which it was not, and the year is blank where the GMDB has no record.
+        Reinhart and Rogoff (2009) date a currency crash as an annual depreciation against the US dollar, or the relevant
+        anchor currency, of 15% or more. Other chronologies use larger thresholds combined with an acceleration of the
+        depreciation: Frankel and Rose (1996) count a depreciation of at least 25% that is also an increase of at least
+        10% in the rate of depreciation, and Laeven and Valencia (2020) one of at least 30% that is also at least 10
+        percentage points above the year before.
 
-        - Reinhart, C. M. and Rogoff, K. S. (2009). This Time Is Different: Eight Centuries of Financial Folly.
-          Princeton University Press.
+        The dummy shows where crises cluster, in time and across countries, and serves as the event to study what comes
+        before and after a collapse. Kaminsky and Reinhart (1999) find that currency crises often follow the start of
+        banking crises, the twin crises, and that both tend to follow a boom in credit. A country's record compares with
+        its own history and with countries that share its exchange rate regime and inflation record.
 
-        Further information about the Global Macro Database variable can be found within
-        https://www.globalmacrodata.com/documentation.html
+        A threshold on the depreciation alone counts any large fall, including steady depreciations in countries with high
+        inflation that are not crises in the usual sense, which is why other chronologies add the acceleration condition.
+        It misses attacks that a central bank defends with reserves or sharp rate rises, and the depreciations that
+        capital controls or an official rate hide while a parallel market rate collapses. A dummy treats a 16% fall and a
+        collapse of the currency alike, and different chronologies give different crisis years for the same country.
+        Recent years are filled in with a lag.
+
+        Close relatives are the banking crisis and sovereign debt crisis indicators, the exchange rates, the real
+        effective exchange rate, the foreign exchange reserves and the current account balance to GDP ratio.
+
+        For more information, see the following sources:
+
+        - Reinhart, C. M. and Rogoff, K. S. (2009). This Time Is Different: Eight Centuries of Financial Folly. Princeton
+          University Press.
+        - Frankel, J. A. and Rose, A. K. (1996). "Currency Crashes in Emerging Markets: An Empirical Treatment." Journal
+          of International Economics, 41(3-4), 351-366.
+        - Laeven, L. and Valencia, F. (2020). "Systemic Banking Crises Database II." IMF Economic Review, 68(2), 307-361.
+        - Kaminsky, G. L. and Reinhart, C. M. (1999). "The Twin Crises: The Causes of Banking and Balance-of-Payments
+          Problems." American Economic Review, 89(3), 473-500.
+        - Müller, K., Xu, C., Lehbib, M. and Chen, Z. (2025). "The Global Macro Database: A New International
+          Macroeconomic Dataset." NBER Working Paper 33714.
+        - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
         Also known as: currency collapse, exchange rate crisis dummy.
 
@@ -274,17 +325,47 @@ class StabilityEconomics:
         country was in a systemic banking crisis in each year.
 
         A systemic banking crisis is a year of bank runs, large-scale bank failures or government intervention to prevent
-        them. The Global Macro Database (GMDB) dates these crises in the style of Reinhart and Rogoff, as a yearly binary
-        series rather than a continuous economic one: 1 marks a year in which a country was in a systemic banking crisis
-        and 0 a year in which it was not.
+        them. The series answers whether a country's banking system was in distress in a year, an event that typically
+        comes with a deep recession, a sharp rise in public debt and a long recovery.
 
-        For more information, see the following source:
+        The Global Macro Database (GMDB) of Müller, Xu, Lehbib and Chen (2025) dates these crises in the style of Reinhart
+        and Rogoff, as a yearly binary series rather than a continuous economic one: 1 marks a year in which a country was
+        in a systemic banking crisis and 0 a year in which it was not, and the year is blank where the GMDB has no record.
+        Reinhart and Rogoff (2009) date a banking crisis by events: bank runs that lead to the closure, merger or public
+        takeover of financial institutions, or, without runs, the closure, merger, takeover or large-scale government
+        assistance of an important financial institution that marks the start of a string of similar outcomes. Laeven and
+        Valencia (2020) require both significant signs of distress in the banking system and significant policy
+        intervention, such as extensive liquidity support, large guarantees or nationalisations, which gives a stricter,
+        policy-based dating.
 
-        - Reinhart, C. M. and Rogoff, K. S. (2009). This Time Is Different: Eight Centuries of Financial Folly.
-          Princeton University Press.
+        The dummy shows where crises cluster, in time and across countries, and serves as the event to study what comes
+        before and after a banking crisis. Kaminsky and Reinhart (1999) find that banking crises often precede currency
+        crises and that both tend to follow a boom in credit, and Reinhart and Rogoff (2011) that banking crises often
+        precede or accompany sovereign debt crises, as governments take over the debts of banks. The record compares with
+        the country's own history and with that of countries with similar financial systems, and alongside the credit to
+        GDP gap, the leading signal of credit booms.
 
-        Further information about the Global Macro Database variable can be found within
-        https://www.globalmacrodata.com/documentation.html
+        Dating by events depends on when interventions become visible, so the start of a crisis can be dated late, after
+        problems built up for years, and its end is uncertain. A dummy treats a crisis in a few banks the same as the
+        collapse of the whole system and says nothing about its fiscal cost or the loss of output. Chronologies differ on
+        which episodes count as systemic and on their years, so the same country can show different crisis years in
+        different sources, and recent years are filled in with a lag.
+
+        Close relatives are the sovereign debt crisis and currency crisis indicators, the credit to GDP gap, the credit to
+        GDP ratio, the debt service ratio and the financial stress indices.
+
+        For more information, see the following sources:
+
+        - Reinhart, C. M. and Rogoff, K. S. (2009). This Time Is Different: Eight Centuries of Financial Folly. Princeton
+          University Press.
+        - Reinhart, C. M. and Rogoff, K. S. (2011). "From Financial Crash to Debt Crisis." American Economic Review,
+          101(5), 1676-1706.
+        - Laeven, L. and Valencia, F. (2020). "Systemic Banking Crises Database II." IMF Economic Review, 68(2), 307-361.
+        - Kaminsky, G. L. and Reinhart, C. M. (1999). "The Twin Crises: The Causes of Banking and Balance-of-Payments
+          Problems." American Economic Review, 89(3), 473-500.
+        - Müller, K., Xu, C., Lehbib, M. and Chen, Z. (2025). "The Global Macro Database: A New International
+          Macroeconomic Dataset." NBER Working Paper 33714.
+        - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
         Also known as: banking panic, financial crisis dummy, systemic banking crisis.
 
@@ -1281,15 +1362,47 @@ class StabilityEconomics:
         risk-free investment.
 
         The market risk premium is the extra return investors demand for holding equities over a risk-free investment. It
-        consists of the country risk premium, which compensates for the additional risk of the country itself, and the
+        answers what return an equity investor in a given country should require on top of the risk-free rate, the input
+        that turns a beta into a cost of equity.
+
+        It consists of the country risk premium, which compensates for the additional risk of the country itself, and the
         total equity risk premium, which adds the premium of a mature market. FinancialModelingPrep publishes it per
-        country.
+        country following the approach of Damodaran (2012): the mature market premium is the equity risk premium of a
+        market with no default risk, and the country risk premium is the country's default spread, from its sovereign
+        rating or credit default swaps, scaled by how much more volatile its equities are than its government bonds. The
+        result is a table with one row per country, the latest estimates rather than a history, with both premiums as
+        decimal fractions (0.0446 for 4.46%).
+
+        The formula for the total equity risk premium is as follows:
+
+        - Total Equity Risk Premium = Mature Market Equity Risk Premium + Country Risk Premium
+
+        Where the country risk premium is zero for a market without default risk, so its total premium equals the mature
+        market premium.
 
         The market risk premium is a key input of the Capital Asset Pricing Model (CAPM) and with that of the cost of
         equity and the WACC. In the CAPM the cost of equity is the risk-free rate plus beta times the total equity risk
-        premium. The premium that applies to a company is that of the country where it earns its revenue rather than
-        where it is listed (weighted by revenue for a company active in several countries), with a risk-free rate
-        consistent with the one the premium was estimated against.
+        premium. The premium that applies to a company is that of the country where it earns its revenue rather than where
+        it is listed (weighted by revenue for a company active in several countries), with a risk-free rate consistent
+        with the one the premium was estimated against.
+
+        The premiums are estimates, not observed prices: the mature market premium depends on the method behind it, and
+        historical and implied premiums differ, while a premium based on ratings moves in steps when a rating changes and
+        lags the market. The premiums are in US dollar terms, so a cost of equity in another currency needs the inflation
+        difference between the two added. Adding a country premium on top of a beta estimated against a local index can
+        count country risk twice, and a snapshot taken at one date is stale after a market shock.
+
+        Close relatives are the implied equity risk premium, the excess CAPE yield, the equity-bond yield gap and the cost
+        of equity and weighted average cost of capital of the Toolkit.
+
+        For more information, see the following sources:
+
+        - Damodaran, A. (2012). Investment Valuation: Tools and Techniques for Determining the Value of Any Asset. Wiley,
+          3rd edition.
+        - Damodaran, A. (2024). "Equity Risk Premiums (ERP): Determinants, Estimation, and Implications - The 2024
+          Edition." SSRN Working Paper.
+        - Damodaran, A., Country Default Spreads and Risk Premiums:
+          https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ctryprem.html
 
         Also known as: equity risk premium, country risk premium, MRP.
 

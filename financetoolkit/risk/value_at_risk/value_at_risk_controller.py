@@ -2351,6 +2351,8 @@ class ValueAtRiskRisk:
 
         - Breach_t = 1 if Return_t < VaR_t
         - Breach_t = 0 if Return_t >= VaR_t
+        - Breaches = sum(t=1..n, Breach_t)
+        - Expected Breaches = alpha * n
         - Kupiec Statistic = -2 * ln((1 - alpha)^(n - x) * alpha^x / ((1 - x / n)^(n - x) * (x / n)^x))
         - Christoffersen Statistic = -2 * ln(L(pi) / L(pi_01, pi_11))
         - Conditional Coverage Statistic = Kupiec Statistic + Christoffersen Statistic
@@ -2448,8 +2450,8 @@ class ValueAtRiskRisk:
                 exist the result is returned in full. Defaults to None, which keeps every column.
 
         Returns:
-            pd.DataFrame: The statistic and p-value of every requested test (named after the test), the
-            Weibull Shape of the duration test, the number of breaches of the McNeil-Frey test and the Tick
+            pd.DataFrame: The Observations (n), the Breaches (x) and the Expected Breaches (alpha * n), then the
+            statistic and p-value of every requested test (named after the test), the Weibull Shape of the duration test, the number of breaches of the McNeil-Frey test and the Tick
             Loss, per asset.
 
         Notes:
@@ -2486,10 +2488,13 @@ class ValueAtRiskRisk:
 
         Which returns:
 
-        |                  |   EURUSD |   USDJPY |   GBPUSD |   Benchmark |
-        |:-----------------|---------:|---------:|---------:|------------:|
-        | Kupiec Statistic |   2.0936 |   1.8323 |   0.0402 |      0.1736 |
-        | P-Value          |   0.1479 |   0.1759 |   0.841  |      0.677  |
+        |                   |    EURUSD |    USDJPY |    GBPUSD |   Benchmark |
+        |:------------------|----------:|----------:|----------:|------------:|
+        | Observations      | 1086      | 1099      | 1091      |   1002      |
+        | Breaches          |   65      |   65      |   56      |     53      |
+        | Expected Breaches |   54.3    |   54.95   |   54.55   |     50.1    |
+        | Kupiec Statistic  |    2.0936 |    1.8323 |    0.0402 |      0.1736 |
+        | P-Value           |    0.1479 |    0.1759 |    0.841  |      0.677  |
         """
         period = period if period else "daily"
         tests = (
@@ -2529,7 +2534,8 @@ class ValueAtRiskRisk:
         )
         rolling_var = estimates("var")
 
-        results = []
+        # The counts the tests start from, so a reader can check the breach rate by hand.
+        results = [backtesting_model.get_breach_counts(returns, rolling_var, alpha)]
         for name in tests:
             if name == "kupiec":
                 result = backtesting_model.get_kupiec_test(returns, rolling_var, alpha)
@@ -2560,7 +2566,7 @@ class ValueAtRiskRisk:
                 else result
             )
 
-        result = pd.concat(results, axis=0) if len(results) > 1 else results[0]
+        result = pd.concat(results, axis=0)
 
         return apply_rounding(
             result, rounding if rounding is not None else self._rounding

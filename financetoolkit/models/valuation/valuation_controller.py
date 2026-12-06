@@ -644,11 +644,13 @@ class ValuationModels:
         the company's debt. Small changes matter: in a DCF with 2.5% perpetual growth, moving the WACC from
         8% to 9% lowers the terminal value by about 15%.
 
-        Most debt is not traded, so the book value of the debt stands in for its market value. Damodaran
-        (2012, chapter 8) values the debt instead as one coupon bond, with the interest expense as its coupon,
-        the book debt as its face value and the average maturity of the debt as its life, discounted at the
-        pre-tax cost of debt of the company's synthetic rating. Debt taken on when rates were lower is then
-        worth less than its book value, and the Cost of Debt is the rate the company would pay today:
+        Most debt is not traded, so by default the book value of the debt stands in for its market value and
+        the Cost of Debt is the Interest Expense over the Total Debt. With the value of the debt set to its
+        market value, the debt is instead valued as Damodaran (2012, chapter 8) does: as one coupon bond, with
+        the interest expense as its coupon, the book debt as its face value and the average maturity of the
+        debt as its life (five years unless set otherwise), discounted at the pre-tax cost of debt of the
+        company's synthetic rating. Debt taken on when rates were lower is then worth less than its book value,
+        and the Cost of Debt is the rate the company would pay today:
 
             - Market Value of Debt = Interest Expense * (1 - (1 + k_d)^-T) / k_d + Total Debt / (1 + k_d)^T
             - Cost of Debt = k_d = Risk Free Rate + Default Spread of the synthetic rating

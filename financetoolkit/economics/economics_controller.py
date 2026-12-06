@@ -137,12 +137,16 @@ class EconomicsBase:
             published value (FRED's output type "initial release only"), and every row is indexed by
             the day it was published rather than by the period it measures. A month of nonfarm
             payrolls appears on the day of its Employment Situation report with the value of that
-            report, not the value after the revisions and benchmarks that followed. Growth, lags,
-            rolling and trailing windows, transforms, the inflation rate from the price index and a
-            quarter averaged from months are calculated on the first releases by period, before the
-            rows are indexed by their publication day: they use only figures that were public on
-            that day, though not always the revised base the publisher used for the growth it
-            reported then. A row computed from several observations counts from the last one
+            report, not the value after the revisions and benchmarks that followed. The start and
+            end dates apply to the publication day as well: every release published between them is
+            kept, whatever period it measures, so December's payrolls report of early January belongs
+            to a range that starts on 1 January. The methods run on the first releases from three
+            years before the start date to find those releases and the earlier periods their growth
+            and lags take. Growth, lags, rolling and trailing windows, transforms, the inflation rate
+            from the price index and a quarter averaged from months are calculated on the first
+            releases by period, before the rows are indexed by their publication day: they use only
+            figures that were public on that day, though not always the revised base the publisher
+            used for the growth it reported then. A row computed from several observations counts from the last one
             published, and of the rows published on one day (the history a series started with in
             the real-time archive, or two months released together) the latest is kept.
 

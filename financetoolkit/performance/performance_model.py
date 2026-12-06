@@ -425,8 +425,25 @@ def _slope(asset: np.ndarray, market: np.ndarray) -> tuple[float, float]:
     return slope, (residuals**2).sum() / (len(asset) - 2) / sum_of_squares
 
 
+def _vasicek_prior(betas: pd.Series) -> tuple[float, float]:
+    """
+    The Vasicek prior of one sample: the mean and sample variance (ddof=1) of the OLS betas
+    of the assets, or VASICEK_SINGLE_ASSET_PRIOR with fewer than two betas.
+    """
+    estimated = betas.dropna()
+
+    if len(estimated) >= 2:  # noqa: PLR2004
+        return float(estimated.mean()), float(estimated.var(ddof=1))
+
+    return VASICEK_SINGLE_ASSET_PRIOR
+
+
 def _beta_of_sample(
-    asset_returns: pd.DataFrame, market_returns: pd.DataFrame, method: str, lags: int
+    asset_returns: pd.DataFrame,
+    market_returns: pd.DataFrame,
+    method: str,
+    lags: int,
+    prior: tuple[float, float] | None = None,
 ) -> pd.Series:
     """
     The beta of every asset over one sample of returns.
@@ -437,6 +454,9 @@ def _beta_of_sample(
             shift k from -lags to lags holding the benchmark return of k periods later.
         method (str): One of BETA_METHODS.
         lags (int): The number of leads and lags of the Dimson beta.
+        prior (tuple[float, float] | None, optional): The Vasicek prior mean and variance of
+            the sample (see _vasicek_prior). Defaults to None, which takes it from the OLS
+            betas of asset_returns.
 
     Returns:
         pd.Series: The beta per asset.
@@ -505,12 +525,9 @@ def _beta_of_sample(
 
     if method == "vasicek":
         variance = pd.Series(variances, dtype=float)
-        estimated = beta.dropna()
-
-        if len(estimated) >= 2:  # noqa: PLR2004
-            prior_mean, prior_variance = estimated.mean(), estimated.var(ddof=1)
-        else:
-            prior_mean, prior_variance = VASICEK_SINGLE_ASSET_PRIOR
+        prior_mean, prior_variance = (
+            prior if prior is not None else _vasicek_prior(beta)
+        )
 
         # The posterior weighs the asset's own beta against the prior by their
         # precisions: a noisy estimate (a large standard error) moves towards the
@@ -522,7 +539,6 @@ def _beta_of_sample(
     return beta
 
 
-@by_own_trading_days(compound=True)
 def get_beta_estimate(
     returns: pd.Series | pd.DataFrame,
     benchmark_returns: pd.Series,
@@ -541,7 +557,8 @@ def get_beta_estimate(
         - Vasicek: the OLS beta shrunk towards the cross-sectional mean beta of the assets,
           weighted by the precisions: (σ²_prior x β + SE² x β_prior) / (σ²_prior + SE²)
           (Vasicek, 1973). The prior is the mean and sample variance (with n - 1 in the denominator) of the OLS
-          betas of the assets in the same period; one asset alone gets a prior mean of 1
+          betas of the assets in the same period, also when each asset is estimated on its own
+          trading days (assets on different exchanges); one asset alone gets a prior mean of 1
           with a variance of 0.25.
         - Dimson: the sum of the slopes of a regression of the asset returns on the
           benchmark returns from `lags` periods before to `lags` periods after (Dimson, 1979).
@@ -580,6 +597,51 @@ def get_beta_estimate(
     if lags < 1:
         raise ValueError("The number of lags must be at least 1.")
 
+    if method != "vasicek":
+        return _get_beta_of_samples(
+            returns, benchmark_returns, method, lags, window_size
+        )
+
+    # The prior is cross-sectional: taken from the OLS betas of all assets together, before the
+    # estimator runs per asset on its own trading days (by_own_trading_days), where every call
+    # sees a single asset and would otherwise fall back to the single-asset prior.
+    ols = _get_beta_of_samples(returns, benchmark_returns, "ols", lags, window_size)
+    if isinstance(ols, pd.Series):
+        prior: tuple | dict = _vasicek_prior(ols)
+    else:
+        prior = {sample: _vasicek_prior(betas) for sample, betas in ols.iterrows()}
+
+    return _get_beta_of_samples(
+        returns, benchmark_returns, method, lags, window_size, prior
+    )
+
+
+@by_own_trading_days(compound=True)
+def _get_beta_of_samples(
+    returns: pd.Series | pd.DataFrame,
+    benchmark_returns: pd.Series,
+    method: str,
+    lags: int,
+    window_size: int | None,
+    prior: tuple[float, float] | dict | None = None,
+) -> pd.Series | pd.DataFrame:
+    """
+    The betas of get_beta_estimate per period, rolling window or over the whole sample, on
+    the trading days of each asset.
+
+    Args:
+        returns (pd.Series | pd.DataFrame): The asset returns, see get_beta_estimate.
+        benchmark_returns (pd.Series): The benchmark returns on the same index.
+        method (str): One of BETA_METHODS.
+        lags (int): The leads and lags of the Dimson beta.
+        window_size (int | None): A rolling window over a flat index, or None.
+        prior (tuple[float, float] | dict | None, optional): The Vasicek prior mean and
+            variance of the whole sample, or a dict of them per period or window end date.
+            Defaults to None, which takes it from the assets passed.
+
+    Returns:
+        pd.Series | pd.DataFrame: The betas, see get_beta_estimate.
+    """
     frame = returns.to_frame() if isinstance(returns, pd.Series) else returns
     market = pd.concat(
         {shift: benchmark_returns.shift(-shift) for shift in range(-lags, lags + 1)},
@@ -593,6 +655,7 @@ def get_beta_estimate(
                 market.iloc[end - window_size : end],
                 method,
                 lags,
+                prior.get(frame.index[end - 1]) if isinstance(prior, dict) else prior,
             )
             for end in range(window_size, len(frame) + 1)
         }
@@ -605,14 +668,20 @@ def get_beta_estimate(
         return pd.DataFrame(
             {
                 period: _beta_of_sample(
-                    frame[periods == period], market[periods == period], method, lags
+                    frame[periods == period],
+                    market[periods == period],
+                    method,
+                    lags,
+                    prior.get(period) if isinstance(prior, dict) else prior,
                 )
                 for period in periods.unique()
             },
             index=frame.columns,
         ).T.rename_axis(frame.index.names[0])
 
-    return _beta_of_sample(frame, market, method, lags)
+    return _beta_of_sample(
+        frame, market, method, lags, None if isinstance(prior, dict) else prior
+    )
 
 
 @by_own_trading_days(compound=True)

@@ -400,8 +400,11 @@ class ModelsBase:
 
         The price is the close on the last trading day up to the end of the fiscal period
         (the filing day with point_in_time, see _market_dates), the date of the balance sheet
-        it is combined with. Where the daily prices do not reach that day, the close of the
-        calendar period the column is labelled with is used.
+        it is combined with. A period that ends before a ticker's daily prices start (the
+        first period, whose year holds the start date) takes it from the daily data of a year
+        before the start date, and is left empty where that does not reach it either, rather
+        than valued at a later close. Where the daily prices end before the end of a period,
+        the close of the calendar period the column is labelled with is used.
         """
         columns = self._balance_sheet_statement.columns
         prices = self._historical_data["quarterly" if self._quarterly else "yearly"][
@@ -411,11 +414,30 @@ class ModelsBase:
         prices.index = prices.index.asfreq(columns.freq)
         label_prices = prices.reindex(columns).T
 
-        fiscal_prices = self._values_at_market_dates(
-            self._historical_data["daily"]["Close"]
-        )
+        market_dates = self._market_dates()
+        daily = self._historical_data["daily"]["Close"].reindex(columns=self._tickers)
+        if daily.empty:
+            return label_prices.reindex(index=self._tickers, columns=columns)
+        if market_dates.min().min() < pd.Timestamp(str(daily.index[0])):
+            lookback = self._historical_data.get("lookback")
+            if lookback is not None and not lookback.empty:
+                daily = lookback["Close"].reindex(columns=self._tickers)
+        first_days = pd.to_datetime(daily.notna().idxmax().astype(str))
 
-        return fiscal_prices.combine_first(label_prices).reindex(
+        fiscal_prices = self._values_at_market_dates(daily)
+        before_prices = market_dates.lt(first_days, axis=0)
+        if (unpriced := before_prices & fiscal_prices.isna()).any().any():
+            logger.warning(
+                "The daily prices do not reach back to the end of %s, so the market values of "
+                "those periods are left empty: pass an earlier start_date to value them.",
+                ", ".join(
+                    f"{ticker}'s {', '.join(map(str, row.index[row]))}"
+                    for ticker, row in unpriced.iterrows()
+                    if row.any()
+                ),
+            )
+
+        return fiscal_prices.combine_first(label_prices.mask(before_prices)).reindex(
             index=self._tickers, columns=columns
         )
 

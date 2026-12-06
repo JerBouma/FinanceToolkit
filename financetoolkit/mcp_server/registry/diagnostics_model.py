@@ -189,6 +189,12 @@ MISSING_DATA_PATTERN = re.compile(
     r"|\bhas no release published between .+ with point_in_time=True\b"
     # A maturity shorter or longer than a government bond yield curve quotes, whose spreads are empty.
     r"|\bbeyond the maturities the .+ yield curve quotes\b"
+    # The Cost of Equity of a company whose country has no equity risk premium, and market
+    # values of a first period the daily prices do not reach.
+    r"|^No country equity risk premium is available for the countries\b"
+    r"|^The daily prices do not reach back to the end of\b"
+    # Quarterly columns of a company that reports less often, whose flows span more time.
+    r"|\bcover more than a quarter per column\b"
 )
 
 # The notes that make an empty table with its columns the answer itself (no bubble episode

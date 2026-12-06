@@ -47,6 +47,7 @@ class FakeModule:
     _daily_historical_data = daily_prices()
     _period_end_dates = None
     _filing_dates_source = None
+    _as_filed_function = None
     _profile_source = None
     _rounding = None
     _start_date = "2020-01-01"

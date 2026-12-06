@@ -462,6 +462,9 @@ _SCHEMA_PARAM_DESCRIPTIONS: dict[str, str] = {
     "deflate_with": "With series: the country whose CPI deflates the indicators.",
     # Parameters whose name alone reads several ways.
     "risk.weights": "Weight per ticker, e.g. {'AAPL': 0.6, 'MSFT': 0.4}; empty for equal weights.",
+    "portfolio_performance.exclude_sold_positions": (
+        "true (default) leaves out sold positions; for transactions the sales, which hold the realized PnL."
+    ),
     "portfolio.weights": "Weight per ticker, e.g. {'AAPL': 0.6, 'MSFT': 0.4}; empty for equal weights.",
     "current_weights": "The weights held now, per ticker, that turnover is measured from.",
     "show_daily": "true gives a value per trading day (limit=-1 for the latest).",

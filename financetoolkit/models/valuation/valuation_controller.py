@@ -15,6 +15,7 @@ from financetoolkit.helpers import (
     calendar_periods,
     check_trailing,
     consensus_estimates,
+    get_reporting_spans,
     leading_sum,
     require_input,
     trailing_mean,
@@ -411,7 +412,8 @@ class ValuationModels:
           also periods long past: a backtest sees the country risk known today.
         - For a company whose country premium is not available (no API key, or a country
           the table does not cover), the benchmark's average return above the risk-free
-          rate over every period of the data. A short or strong sample makes this premium
+          rate over the periods of its own statements, so it does not change with the
+          periods other tickers report. A short or strong sample makes this premium
           large: over 2022-2026 the S&P 500's was about 15% a year.
 
         With quarterly data the annual yield and premium are divided by four, matching the
@@ -436,9 +438,25 @@ class ValuationModels:
         periods_per_year = 4 if self._quarterly else 1
         span = trailing or 1
 
-        risk_free_rate = risk_free_rate / periods_per_year
-        historical_premium = (benchmark_returns - risk_free_rate).mean()
+        if self._quarterly and span == 1:
+            # The flows of a column cover the time since the previous report, which for a company that
+            # reports less often than every quarter (half-yearly, or irregularly) is longer than the quarter
+            # of the rates. The statements hold no flows of a single quarter, so this is said, not adjusted.
+            reporting_spans = get_reporting_spans(self._cash_flow_statement).median(
+                axis=1
+            )
+            if not (longer := reporting_spans[reporting_spans > 1]).empty:
+                logger.warning(
+                    "The quarterly statements of %s cover more than a quarter per column, so their Interest "
+                    "Expense and Cost of Debt span that time while the Cost of Equity is a quarter's: the "
+                    "quarterly WACC sets the one against the other. Use yearly data for these companies.",
+                    ", ".join(
+                        f"{ticker} ({3 * typical:g} months)"
+                        for ticker, typical in longer.items()
+                    ),
+                )
 
+        risk_free_rate = risk_free_rate / periods_per_year
         # Scaled after the premium is averaged, which compares per-period benchmark returns with the per-period rate.  # noqa: E501
         risk_free_span = risk_free_rate * span
 
@@ -448,20 +466,42 @@ class ValuationModels:
                 risk_free_span + market_risk_premium / periods_per_year * span,
             )
 
+        excess_returns = benchmark_returns - risk_free_rate
+        # Averaged over each company's own statement periods: a fiscal year another ticker has already reported adds a period that would change this company's premium.  # noqa: E501
+        reported = self._cash_flow_statement.notna().groupby(level=0).any()
+        labels = excess_returns.index.astype(str)
+        historical_premiums = pd.Series(
+            {
+                ticker: (
+                    excess_returns[
+                        labels.isin(reported.columns[reported.loc[ticker]].astype(str))
+                    ].mean()
+                    if ticker in reported.index
+                    else excess_returns.mean()
+                )
+                for ticker in self._tickers
+            },
+            dtype=float,
+        )
         country_premiums = self._country_risk_premiums
+        premiums = (country_premiums / periods_per_year).fillna(historical_premiums)
 
-        if country_premiums.isna().all():
-            return risk_free_span, risk_free_span + historical_premium * span
+        # One premium for every company (an empty one included) keeps a single market return.
+        single_premium = premiums.nunique(dropna=False) == 1  # noqa: PD101
+        if country_premiums.isna().all() and single_premium:
+            return risk_free_span, risk_free_span + premiums.iloc[0] * span
 
         if without_premium := country_premiums[country_premiums.isna()].index.tolist():
             logger.info(
                 "No country equity risk premium is available for %s, so their Cost of Equity "
-                "uses the benchmark's average return above the risk-free rate (%.4f a period).",
+                "uses the benchmark's average return above the risk-free rate over their own "
+                "periods (%s a period).",
                 ", ".join(without_premium),
-                historical_premium,
+                ", ".join(
+                    f"{ticker} {historical_premiums[ticker]:.4f}"
+                    for ticker in without_premium
+                ),
             )
-
-        premiums = (country_premiums / periods_per_year).fillna(historical_premium)
 
         return risk_free_span, pd.DataFrame(
             {
@@ -677,7 +717,7 @@ class ValuationModels:
             market_risk_premium (float | None, optional): The annual equity risk premium the Cost of Equity
                 uses. Defaults to None, which takes the equity risk premium of each company's country
                 (Damodaran's Total Equity Risk Premium, see get_market_risk_premium) and, where that is
-                not available, the benchmark's average return above the risk-free rate over the data.
+                not available, the benchmark's average return above the risk-free rate over the company's periods.
             debt_value (str, optional): The value of the debt in the weights. Options are: "book" (the Total Debt,
                 with the Interest Expense over it as the Cost of Debt), "market" (the debt valued as a coupon bond
                 at the pre-tax cost of debt of the synthetic credit rating, which is then the Cost of Debt).
@@ -703,9 +743,18 @@ class ValuationModels:
         premium of the company's country (Damodaran's Total Equity Risk Premium, about 4.5% for the
         United States), today's premium for every period, as the source keeps no history. Without it (no API key, or a country the
         table does not cover) it is the benchmark's average return above the risk-free rate over the
-        data, which a short or strong sample makes large: about 15% a year for the S&P 500 over
-        2022-2026. Set `market_risk_premium` to use one premium for every company. Beta is estimated
-        from the period's daily returns. With quarterly data the rates are per quarter, the risk-free yield divided by four.
+        periods of the company's own statements, which a short or strong sample makes large: about 15% a
+        year for the S&P 500 over 2022-2026. Set `market_risk_premium` to use one premium for every
+        company. Beta is estimated from the period's daily returns. The market value of a period is taken at
+        the close of its fiscal period end; for a first period that ends before the start date, that close
+        and the period's daily returns come from the year before the start date where available, and its
+        market value is left empty where they do not reach. With quarterly data the rates are per quarter, the
+        risk-free yield divided by four.
+        - A company that reports less often than every quarter, such as half-yearly, has quarterly columns whose
+          Interest Expense covers the time since its previous report (six months), so its quarterly Cost of Debt
+          is that of six months while its Cost of Equity is a quarter's. The statements hold no interest of a
+          single quarter, so this is logged as a warning for every such company (detected from how many quarters
+          lie between its reported columns) rather than adjusted; use yearly data for these companies.
         - With `trailing` set, the Interest Expense is summed over the trailing periods, so the
           Cost of Debt covers that span, the risk-free rate and premium of the Cost of Equity
           are the per-period rates times `trailing` and the Beta is estimated from the daily
@@ -2208,7 +2257,7 @@ class ValuationModels:
             market_risk_premium (float | None, optional): The annual equity risk premium the Cost of Equity
                 uses. Defaults to None, which takes the equity risk premium of each company's country
                 (Damodaran's Total Equity Risk Premium, see get_market_risk_premium) and, where that is
-                not available, the benchmark's average return above the risk-free rate over the data.
+                not available, the benchmark's average return above the risk-free rate over the company's periods.
             method (str, optional): The measures to show. Options are: "standard" (Economic Value Added, the
                 EVA and its components), "momentum" (Economic Value Added Momentum, also the Revenue of a year
                 earlier and the EVA Momentum). Defaults to "standard".
@@ -6733,7 +6782,7 @@ class ValuationModels:
             market_risk_premium (float | None, optional): The annual equity risk premium the Cost of Equity
                 uses. Defaults to None, which takes the equity risk premium of each company's country
                 (Damodaran's Total Equity Risk Premium, see get_market_risk_premium) and, where that is
-                not available, the benchmark's average return above the risk-free rate over the data.
+                not available, the benchmark's average return above the risk-free rate over the company's periods.
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
@@ -6923,7 +6972,7 @@ class ValuationModels:
             market_risk_premium (float | None, optional): The annual equity risk premium the Cost of Equity
                 uses. Defaults to None, which takes the equity risk premium of each company's country
                 (Damodaran's Total Equity Risk Premium, see get_market_risk_premium) and, where that is
-                not available, the benchmark's average return above the risk-free rate over the data.
+                not available, the benchmark's average return above the risk-free rate over the company's periods.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the values. Defaults to False.
@@ -7469,11 +7518,24 @@ class ValuationModels:
         The Beta of each period (rows) and ticker (columns) from the daily returns within it,
         for the Cost of Equity. With `trailing` set, a period's Beta covers the daily returns
         of the trailing periods, the span of the rest of the Cost of Equity: a quarter's 63
-        days give an unstable Beta, a year a usable one.
+        days give an unstable Beta, a year a usable one. Where the first period (or its trailing
+        periods) begins before the start date, its Beta takes the daily returns of a year before
+        the start date where available, so it covers the full period as its market value does.
         """
-        returns_within = self._within_historical_data[
-            "quarterly" if self._quarterly else "yearly"
-        ]["Return"][list(dict.fromkeys([*self._tickers, self._benchmark_name]))]
+        period = "quarterly" if self._quarterly else "yearly"
+        within = self._within_historical_data[period]
+        first_period = pd.period_range(
+            end=begin, periods=trailing or 1, freq="Q" if self._quarterly else "Y"
+        )[0]
+        if self._start_date and first_period.start_time < pd.Timestamp(
+            self._start_date
+        ):
+            lookback = self._historical_data.get("lookback")
+            if lookback is not None and not lookback.empty:
+                within = helpers.determine_within_historical_data(period, lookback)
+        returns_within = within["Return"][
+            list(dict.fromkeys([*self._tickers, self._benchmark_name]))
+        ]
         if trailing:
             returns_within = helpers.trailing_within_periods(returns_within, trailing)
         returns_within = returns_within.loc[begin:end]

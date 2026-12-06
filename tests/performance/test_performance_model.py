@@ -3177,3 +3177,76 @@ def test_matrices_pair_a_coins_week_with_the_stocks_week():
         performance_model.get_returns(returns["Coin"], "weekly").var()
     )
     assert performance_model.get_correlation_matrix(returns).equals(returns.corr())
+
+
+def _vasicek_on_own_trading_days(returns, benchmark, holiday):
+    """
+    The Vasicek betas from scipy's least squares slopes and standard errors, each asset on
+    its own trading days (the third has no return on `holiday`, the benchmark's return of
+    that day is compounded into the next day), with the prior from the three OLS betas
+    together.
+    """
+    from scipy import stats  # noqa: PLC0415
+
+    fits = {}
+    for column in returns.columns:
+        asset, market = returns[column].copy(), benchmark.copy()
+        if column == "C":
+            after = returns.index[returns.index.get_loc(holiday) + 1]
+            market[after] = (1 + benchmark[holiday]) * (1 + market[after]) - 1
+            asset, market = asset.drop(holiday), market.drop(holiday)
+        fit = stats.linregress(market.to_numpy(), asset.to_numpy())
+        fits[column] = (fit.slope, fit.stderr**2)
+
+    betas = pd.Series({column: fit[0] for column, fit in fits.items()})
+    prior_mean, prior_variance = betas.mean(), betas.var(ddof=1)
+    return pd.Series(
+        {
+            column: (prior_variance * beta + variance * prior_mean)
+            / (prior_variance + variance)
+            for column, (beta, variance) in fits.items()
+        }
+    )
+
+
+def test_the_vasicek_prior_comes_from_every_asset_when_they_trade_on_other_days():
+    rng = np.random.default_rng(7)
+    dates = pd.period_range("2024-01-01", periods=60, freq="D")
+    benchmark = pd.Series(rng.normal(0, 0.01, len(dates)), index=dates)
+    # Betas around 2.5, far from the single-asset prior mean of 1, so the two priors pull
+    # the betas in opposite directions.
+    returns = pd.DataFrame(
+        {
+            column: beta * benchmark + rng.normal(0, 0.02, len(dates))
+            for column, beta in (("A", 2.0), ("B", 2.5), ("C", 3.0))
+        }
+    )
+    holiday = dates[30]
+    expected = _vasicek_on_own_trading_days(returns, benchmark, holiday)
+
+    on_other_days = returns.copy()
+    on_other_days.loc[holiday, "C"] = np.nan
+    vasicek = performance_model.get_beta_estimate(on_other_days, benchmark, "vasicek")
+    ols = performance_model.get_beta_estimate(on_other_days, benchmark, "ols")
+
+    pd.testing.assert_series_equal(vasicek, expected, check_names=False)
+    # Towards the mean of the three (about 2.5), so up for the lowest beta, where the
+    # single-asset prior of 1 would pull it down.
+    assert vasicek["A"] > ols["A"]
+
+    # Per period: the prior of each period from the betas of that period.
+    two_periods = pd.concat({"2024": on_other_days, "2025": on_other_days})
+    within = performance_model.get_beta_estimate(
+        two_periods, pd.concat({"2024": benchmark, "2025": benchmark}), "vasicek"
+    )
+    for period in ("2024", "2025"):
+        pd.testing.assert_series_equal(within.loc[period], expected, check_names=False)
+
+    # A rolling window shrinks towards the mean of the assets as well.
+    rolling = performance_model.get_beta_estimate(
+        on_other_days, benchmark, "vasicek", window_size=40
+    )
+    rolling_ols = performance_model.get_beta_estimate(
+        on_other_days, benchmark, "ols", window_size=40
+    )
+    assert rolling["A"].iloc[-1] > rolling_ols["A"].iloc[-1]

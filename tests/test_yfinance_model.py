@@ -987,3 +987,66 @@ def test_a_muted_call_does_not_mute_a_concurrent_one(caplog):
 
     assert "concurrent call" in caplog.text
     assert "muted call" not in caplog.text
+
+
+def statement_ticker(rows: dict):
+    """A stand-in for yfinance.Ticker whose income statement and balance sheet hold the rows."""
+    dates = pd.to_datetime(["2023-12-31", "2024-12-31"])
+
+    class StatementTicker:
+        def __init__(self, ticker):
+            self.ticker = ticker
+
+        def get_income_stmt(self, freq):
+            return pd.DataFrame(rows, index=dates).T
+
+        def get_balance_sheet(self, freq):
+            return pd.DataFrame(rows, index=dates).T
+
+    return StatementTicker
+
+
+@pytest.mark.parametrize(
+    ("rows", "expected"),
+    [
+        # SAP's 2024: restructuring left out of Yahoo's own line.
+        (
+            {
+                "OperatingIncome": [8.0, 7808.0],
+                "TotalOperatingIncomeAsReported": [6.0, 4665.0],
+            },
+            [6.0, 4665.0],
+        ),
+        # The reported figure where it is there, Yahoo's own line where it is not.
+        (
+            {
+                "OperatingIncome": [8.0, 14022.0],
+                "TotalOperatingIncomeAsReported": [np.nan, 9992.0],
+            },
+            [8.0, 9992.0],
+        ),
+        ({"TotalOperatingIncomeAsReported": [6.0, 9992.0]}, [6.0, 9992.0]),
+        ({"OperatingIncome": [8.0, 14022.0]}, [8.0, 14022.0]),
+    ],
+    ids=["both", "partly reported", "only reported", "only yahoo"],
+)
+def test_operating_income_is_the_reported_figure_where_yahoo_has_it(
+    monkeypatch, rows, expected
+):
+    monkeypatch.setattr(yfinance_model.yf, "Ticker", statement_ticker(rows))
+
+    income = yfinance_model.get_financial_statement("SAP.SG", "income")
+
+    assert income.loc["OperatingIncome"].astype(float).tolist() == expected
+
+
+def test_the_balance_sheet_keeps_its_rows(monkeypatch):
+    rows = {
+        "OperatingIncome": [8.0, 7808.0],
+        "TotalOperatingIncomeAsReported": [6.0, 4665.0],
+    }
+    monkeypatch.setattr(yfinance_model.yf, "Ticker", statement_ticker(rows))
+
+    balance = yfinance_model.get_financial_statement("SAP.SG", "balance")
+
+    assert balance.loc["OperatingIncome"].astype(float).tolist() == [8.0, 7808.0]

@@ -15,7 +15,7 @@ from datetime import datetime, timedelta
 from http.client import RemoteDisconnected
 from io import StringIO
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, unquote
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 import numpy as np
 import pandas as pd
@@ -99,6 +99,51 @@ def _log_server_error(kind: int | str, message: str, *args) -> None:
             return
         logged.add(kind)
     logger.error(message, *args)
+
+
+# The error frames of get_financial_data for a request the plan or the key leaves without its
+# data, a reason the user can act on, with how it reads in the warning.
+UNANSWERED_REQUESTS = {
+    "LIMIT REACH": "the API limit of the plan was reached",
+    "BANDWIDTH LIMIT REACH": "the bandwidth limit of the plan was reached",
+    "INVALID API KEY": "the API key is invalid",
+}
+
+
+def _unanswered(url: str, error: str) -> pd.DataFrame:
+    """
+    The error frame of a request that FinancialModelingPrep left without its data (see
+    UNANSWERED_REQUESTS), with a warning naming the endpoint and symbol, once per error,
+    endpoint and symbol within log_server_errors_once. It is logged here, where every request
+    passes, so that a dataset built from several requests (the dividends next to the prices)
+    never reads the error as an answer without saying so.
+
+    Args:
+        url (str): The request URL, of which only the endpoint and symbol are named.
+        error (str): The error, a key of UNANSWERED_REQUESTS.
+
+    Returns:
+        pd.DataFrame: An empty frame with the error as its single column.
+    """
+    parts = urlparse(url)
+    endpoint = re.sub(r"^/(?:stable|api/v\d+)/", "", parts.path)
+    symbol = parse_qs(parts.query).get("symbol", [""])[0]
+    logged = _server_errors_logged.get()
+    key = (error, endpoint, symbol)
+
+    if logged is None or key not in logged:
+        if logged is not None:
+            logged.add(key)
+        logger.warning(
+            "No data is available for Financial Modeling Prep's %s request%s: %s, so what "
+            "it holds is missing from the answer.",
+            endpoint,
+            f" of {symbol}" if symbol else "",
+            UNANSWERED_REQUESTS[error],
+        )
+
+    error_model.report_request_failure()
+    return pd.DataFrame(columns=[error])
 
 
 def determine_retry_delay(attempt: int) -> float:
@@ -290,8 +335,7 @@ def get_financial_data(
                 error_model.report_request_failure()
                 return pd.DataFrame(columns=["SPECIAL ENDPOINT"])
             if "Bandwidth Limit Reach" in error_message:
-                error_model.report_request_failure()
-                return pd.DataFrame(columns=["BANDWIDTH LIMIT REACH"])
+                return _unanswered(url, "BANDWIDTH LIMIT REACH")
             if "Limit Reach" in error_message:
                 if (
                     sleep_timer
@@ -302,15 +346,13 @@ def get_financial_data(
                     limit_retry_counter += 1
                     continue
 
-                error_model.report_request_failure()
-                return pd.DataFrame(columns=["LIMIT REACH"])
+                return _unanswered(url, "LIMIT REACH")
             if "US stocks only" in error_message:
                 error_model.report_request_failure()
                 return pd.DataFrame(columns=["US STOCKS ONLY"])
 
             if "Invalid API KEY." in error_message:
-                error_model.report_request_failure()
-                return pd.DataFrame(columns=["INVALID API KEY"])
+                return _unanswered(url, "INVALID API KEY")
 
             status_code = (
                 e.response.status_code
@@ -339,8 +381,7 @@ def get_financial_data(
             if status_code == requests.codes.too_many_requests:
                 # A 429 without FMP's own "Limit Reach" message is still a rate limit, which
                 # the callers report as one.
-                error_model.report_request_failure()
-                return pd.DataFrame(columns=["LIMIT REACH"])
+                return _unanswered(url, "LIMIT REACH")
 
             if status_code in TRANSIENT_STATUS_CODES:
                 _log_server_error(
@@ -806,7 +847,8 @@ def get_historical_data(
                       Dividends (if requested), Return, and Cumulative Return.
                       Returns an empty DataFrame if data retrieval fails or no data is found for the given parameters.
                       When the adjusted close or the dividends could not be retrieved because of a rate limit
-                      or a failed request, the frame's attrs hold "incomplete": True.
+                      or a failed request, the frame's attrs hold "incomplete": True. Dividends that could not
+                      be retrieved are NaN, unknown rather than none; a share that pays none has 0.
     """
     # Additional data is collected to ensure return calculations are correct
     end_date_value = (
@@ -909,6 +951,7 @@ def get_historical_data(
     # passes (see _failed_temporarily), so the caller can return the prices without caching.
     incomplete = False
     adjusted_data = None
+    adjusted_failed = False
 
     try:
         adjusted_data = get_financial_data(
@@ -927,12 +970,7 @@ def get_historical_data(
         incomplete = not isinstance(
             error, (KeyError, ValueError)
         ) or _failed_temporarily(adjusted_data)
-        # Without the adjusted close, returns would be based on raw prices and would therefore exclude dividends, so this is reported rather than silently accepted.  # noqa: E501
-        logger.warning(
-            "No adjusted close data found for %s, falling back to the unadjusted close. "
-            "Returns will not include dividends.",
-            ticker,
-        )
+        adjusted_failed = True
         historical_data["Adj Close"] = historical_data["Close"]
 
     historical_data = historical_data[
@@ -994,15 +1032,19 @@ def get_historical_data(
                 else:
                     historical_data["Dividends"] = 0
             except KeyError:
-                # An error message or no records at all: FMP's adjusted close holds
-                # whatever dividends there are.
+                # No records at all is a share without dividends, an error frame (a rate
+                # limit, a failed request) dividends that are unknown, NaN rather than 0, so
+                # a share that pays does not read as one that does not. FMP's adjusted close
+                # holds whatever dividends there are either way.
                 incomplete = incomplete or _failed_temporarily(dividends)
                 dividends_complete = False
-                historical_data["Dividends"] = 0
+                historical_data["Dividends"] = (
+                    np.nan if isinstance(dividends, pd.DataFrame) else 0
+                )
         except (HTTPError, URLError, RemoteDisconnected):
             incomplete = True
             dividends_complete = False
-            historical_data["Dividends"] = 0
+            historical_data["Dividends"] = np.nan
 
     if divide_ohlc_by:
         # NaN divided by divide_ohlc_by is fine, so those warnings are ignored. In case
@@ -1015,7 +1057,16 @@ def get_historical_data(
         ~historical_data.index.duplicated(keep="first")
     ]
 
-    if adjusted_data is not None and "Adj Close" in historical_data:
+    # Without FMP's adjusted close the close is adjusted with the dividends, so only without
+    # them as well do the returns leave the dividends out.
+    if adjusted_failed and not (include_dividends and dividends_complete):
+        logger.warning(
+            "No adjusted close data found for %s, so its returns use the unadjusted close "
+            "and do not include dividends.",
+            ticker,
+        )
+
+    if "Adj Close" in historical_data:
         historical_data["Adj Close"] = _unrounded_adjusted_close(
             historical_data["Close"],
             historical_data["Adj Close"],

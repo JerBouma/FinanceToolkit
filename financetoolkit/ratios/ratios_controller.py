@@ -1521,16 +1521,39 @@ class Ratios:
         Calculate the asset turnover ratio, an efficiency ratio that measures how
         efficiently a company uses its assets to generate sales.
 
-        The asset turnover ratio is an efficiency ratio that sets a company's net sales (revenue) against the assets it
-        needs to make them. It shows how much revenue each unit of assets brings in, and so how well the company
-        puts its asset base to work.
+        The asset turnover ratio sets a company's revenue against the assets it needs to make it. It answers how much
+        revenue each unit of assets brings in, and so how well the company puts its asset base to work, which together
+        with the profit margin determines the return the company earns on its assets.
 
         The formula for the asset turnover ratio is as follows:
 
         - Asset Turnover Ratio = Net Sales / Average Total Assets
 
-        A higher asset turnover ratio means the company generates more revenue per unit of assets, a more
-        efficient use of its assets.
+        Where Net Sales is the revenue of the income statement and Average Total Assets the average of the total assets of
+        the balance sheet at the start and the end of the period. With a trailing window, the revenue is summed over the
+        trailing periods and the total assets averaged over the period ends that open and close them. On quarterly data
+        without a trailing window the revenue is that of one quarter, so the ratio is about a quarter of the annual one.
+
+        A higher asset turnover ratio means the company generates more revenue per unit of assets, a more efficient use of
+        its assets. The DuPont analysis writes the return on assets as the profit margin times the asset turnover, which
+        shows why the ratio follows from the business model: a supermarket or a distributor earns a thin margin on a large
+        revenue from few assets and turns them over several times a year, while a utility or a telecom operator needs
+        large networks for its revenue and turns its assets over slowly, with a wider margin. It is therefore compared
+        with peers in the same industry and with the company's own history. Fairfield and Yohn (2001) and Soliman (2008)
+        find that changes in the asset turnover help to forecast changes in profitability, which changes in the margin
+        alone do not.
+
+        The assets are at book value: old, largely depreciated plant gives a high turnover that says more about the age of
+        the assets than about efficiency, and a company that has just invested shows a lower turnover until the new
+        capacity produces revenue. An acquisition adds goodwill and intangibles to the assets, which lowers the turnover
+        of a company that grows by buying others compared with one that grows by itself, as IAS 38 does not let a company
+        recognize the intangibles it builds. Under IFRS 16 leased assets come onto the balance sheet as right-of-use
+        assets, which lowers the turnover of a lessee. A large cash balance counts as an asset too, though it does not
+        produce revenue.
+
+        The fixed asset turnover, the working capital turnover ratio and the net long-term asset turnover relate the
+        revenue to parts of the assets, the inventory and receivables turnover to single items, and the return on assets
+        is the profit margin times this ratio.
 
         Also known as: asset efficiency, revenue per asset.
 
@@ -1538,6 +1561,10 @@ class Ratios:
 
         - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
           Analysis Techniques".
+        - Fairfield, P. M. and T. L. Yohn (2001). "Using Asset Turnover and Profit Margin to Forecast Changes in
+          Profitability." Review of Accounting Studies, 6(4), 371-385.
+        - Soliman, M.T. (2008). "The Use of DuPont Analysis by Market Participants." The Accounting Review, 83(3),
+          823-853.
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -1912,16 +1939,36 @@ class Ratios:
         Calculate the days sales in inventory ratio, an efficiency ratio that measures
         how long it takes a company to sell its inventory.
 
-        The days sales in inventory (DSI) is an efficiency ratio that expresses inventory in days: the average
-        number of days it takes a company to sell the stock it holds. It is the inventory turnover ratio turned
-        into time.
+        The days sales in inventory (DSI) expresses inventory in days: the average number of days it takes a company to
+        sell the stock it holds. It is the inventory turnover ratio turned into time, and it answers how long the money
+        spent on goods and materials stays tied up before it comes back as a sale.
 
         The formula for the days sales in inventory ratio is as follows:
 
         - Days Sales in Inventory Ratio = (Average Inventory / Cost of Goods Sold) * Days
 
-        Where Days is the number of days in the period. A lower DSI means the company sells its inventory more
-        quickly.
+        Where Average Inventory is the average of the inventory on the balance sheet at the start and the end of the
+        period, Cost of Goods Sold comes from the income statement, and Days is the number of days in the period, 365 for
+        annual data and 365 / 4 for quarterly data. With a trailing window, the cost of goods sold is summed over the
+        trailing periods, the inventory averaged over the period ends that open and close them, and the days cover the
+        whole window. The cost of goods sold, not the revenue, is the denominator, as the inventory is carried at cost.
+
+        A lower DSI means the company sells its inventory more quickly and ties up less cash in it. The level follows from
+        what a company sells: a grocer sells fresh food within days, a fashion retailer holds a season of stock, and an
+        aircraft or ship builder holds work in progress for months, so the DSI is compared with peers in the same industry
+        and over time. Lev and Thiagarajan (1993) count inventory that grows faster than sales among the signals that
+        analysts read as a warning: it can mean goods that do not sell and future write-downs.
+
+        IAS 2 measures inventory at the lower of cost and net realisable value and allows first-in, first-out or weighted
+        average cost, while US GAAP also allows last-in, first-out, which in times of rising prices values the inventory
+        at old, low costs and shortens the DSI. A write-down lowers the inventory and the DSI at once, without any faster
+        sale. The inventory on the reporting date can be far from the level during the year for a seasonal business, and a
+        company with a fiscal year end in its quiet season shows a low DSI. A service company holds little or no
+        inventory, so the measure says little about it.
+
+        The inventory turnover ratio is the same measure as turns per period, the days of sales outstanding and the days
+        of accounts payable outstanding measure the receivables and the payables in days, and with them the DSI makes up
+        the operating cycle and the cash conversion cycle.
 
         Also known as: DIO, days inventory outstanding.
 
@@ -1929,6 +1976,9 @@ class Ratios:
 
         - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
           Analysis Techniques".
+        - Lev, B. and S. R. Thiagarajan (1993). "Fundamental Information Analysis." Journal of Accounting Research, 31(2),
+          190-215.
+        - IFRS Foundation, IAS 2 Inventories: https://www.ifrs.org/issued-standards/list-of-standards/ias-2-inventories/
 
         Args:
             days (int | float, optional): The number of days in the window the flows cover. Defaults to
@@ -2191,15 +2241,51 @@ class Ratios:
         Calculate the operating cycle ratio, an efficiency ratio that measures the average
         number of days it takes a company to turn its inventory into cash.
 
-        The operating cycle is the total time a company needs to purchase inventory, convert it into finished
-        goods, sell the goods to customers and collect the receivables. It adds the days the inventory sits in
-        stock to the days it takes customers to pay.
+        The operating cycle is the number of days a company needs to turn its inventory into cash: the days the goods sit
+        in stock before they are sold plus the days it takes customers to pay for them. It answers how long the operations
+        tie up the money spent on inventory, and with it how much working capital a company needs to finance from its own
+        cash, its suppliers or its lenders.
 
         The formula for the operating cycle is as follows:
 
         - Operating Cycle Ratio = Days of Sales in Inventory + Days of Sales Outstanding
 
+        Where the Days of Sales in Inventory are the average inventory over the cost of goods sold times the number of
+        days, and the Days of Sales Outstanding the average accounts receivable over the revenue times the number of days.
+        The balances come from the balance sheet and are averaged over the opening and closing balance of the period, the
+        flows come from the income statement, and the number of days is 365 for annual data and 365 / 4 for quarterly
+        data. With a trailing window, the flows are summed over the trailing periods, the balances averaged over the
+        period ends that open and close them, and the days cover the whole window.
+
+        A shorter operating cycle means the cash comes back sooner and less capital is tied up in the operations. The
+        cycle follows from the business: a supermarket sells its stock within weeks and is paid at the till, while a
+        shipbuilder or an aircraft manufacturer holds work in progress for many months and is paid in instalments, so it
+        is compared with peers in the same industry and with the company's own history. A lengthening cycle can point to
+        inventory that does not sell or customers that pay later.
+
+        Subtracting the days the company takes to pay its suppliers gives the cash conversion cycle, which Richards and
+        Laughlin (1980) introduce as a measure of liquidity that follows the flow of cash through the operations, where
+        the current and quick ratios only compare balances on one date. The operating cycle is the part of that cycle the
+        company finances before its suppliers' credit is taken into account.
+
+        The ratio leans on proxies. Revenue stands in for credit sales, which companies rarely disclose, so for a company
+        that also sells for cash the days of sales outstanding understate how long its credit customers take to pay. The
+        inventory is valued at cost under IAS 2, and the cost formula (first-in, first-out or weighted average) changes
+        its value and with it the days. Balances on the reporting date can differ from those during the year: a company
+        whose fiscal year ends in its quiet season shows lower balances than it carries during the year, which shortens
+        the cycle on paper.
+
+        The days of inventory outstanding and the days of sales outstanding are its two parts, the days of accounts
+        payable outstanding the part that the cash conversion cycle deducts, and the inventory and receivables turnover
+        ratios express the same balances as turns per year.
+
         Also known as: inventory-to-cash cycle.
+
+        For more information, see the following sources:
+
+        - Richards, V. D. and E. J. Laughlin (1980). "A Cash Conversion Cycle Approach to Liquidity Analysis." Financial
+          Management, 9(1), 32.
+        - IFRS Foundation, IAS 2 Inventories: https://www.ifrs.org/issued-standards/list-of-standards/ias-2-inventories/
 
         Args:
             days (int | float, optional): The number of days in the window the flows cover. Defaults to
@@ -2464,16 +2550,38 @@ class Ratios:
         Calculate the days payables outstanding, an efficiency ratio that measures the
         number of days it takes a company to pay its suppliers.
 
-        The days payables outstanding (DPO) is the average number of days a company takes to pay its suppliers
-        after receiving an invoice. It shows how a company manages its accounts payable and how much it leans on
-        supplier credit.
+        The days payables outstanding (DPO) is the average number of days a company takes to pay its suppliers after
+        receiving their goods or invoices. It shows how a company manages its accounts payable and how much it leans on
+        supplier credit, which finances part of its inventory and receivables at no explicit interest.
 
         The formula for the days payables outstanding is as follows:
 
         - Days Payables Outstanding = (Average Accounts Payable / Cost of Goods Sold) * Days
 
-        Where Days is the number of days in the period. A higher DPO means the company takes longer to pay its
-        suppliers, which may affect its relationships with them.
+        Where Average Accounts Payable is the average of the accounts payable on the balance sheet at the start and the
+        end of the period, Cost of Goods Sold comes from the income statement, and Days is the number of days in the
+        period, 365 for annual data and 365 / 4 for quarterly data. With a trailing window, the cost of goods sold is
+        summed over the trailing periods, the payables averaged over the period ends that open and close them, and the
+        days cover the whole window.
+
+        A higher DPO means the company takes longer to pay its suppliers, which keeps cash in the business longer but may
+        affect its relationships with them. Subtracted from the operating cycle it gives the cash conversion cycle, so a
+        longer DPO shortens the time the company has to finance its operations itself. It is compared with the payment
+        terms in the industry and with the company's own history: a large retailer with strong bargaining power can pay
+        its suppliers after it has sold their goods, a small supplier to that retailer cannot. Petersen and Rajan (1997)
+        find that companies with less access to bank credit use more trade credit, although it is an expensive source of
+        funds once early-payment discounts are forgone, so a rising DPO can signal a company that is short of cash rather
+        than one that manages its payables well.
+
+        The cost of goods sold only approximates the purchases on credit: it leaves out the purchases that build up
+        inventory and the services and overheads that are also invoiced by suppliers and end up in the payables, so the
+        DPO of a company whose payables are mostly for services is overstated. Supplier finance arrangements, in which a
+        bank pays the supplier early and the company pays the bank later, can keep the debt within the payables and
+        lengthen the DPO; IAS 7 requires companies to disclose such arrangements. The payables on the reporting date can
+        be managed, as a company can delay payments just before it.
+
+        The days of inventory outstanding and the days of sales outstanding are the other parts of the cash conversion
+        cycle, and the accounts payables turnover ratio expresses the same payables as turns per period.
 
         Also known as: DPO, days payable outstanding.
 
@@ -2481,6 +2589,10 @@ class Ratios:
 
         - Dahlquist, J. and R. Knight (2022). "Principles of Finance." OpenStax, Rice University, section 19.1 "What Is
           Working Capital?".
+        - Petersen, M. A. and R. G. Rajan (1997). "Trade Credit: Theories and Evidence." Review of Financial Studies,
+          10(3), 661-691.
+        - IFRS Foundation, IAS 7 Statement of Cash Flows:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-7-statement-of-cash-flows/
 
         Args:
             days (int | float, optional): The number of days in the window the flows cover. Defaults to
@@ -2783,20 +2895,46 @@ class Ratios:
         its sales into cash.
 
         The cash conversion efficiency is the share of a company's sales that ends up as cash from its operations.
-        Earnings can run ahead of cash through accruals, so this ratio shows how much of the revenue the business
-        actually collects.
+        Earnings can run ahead of cash through accruals, such as sales booked before the customer pays, so this ratio
+        answers how much of the revenue the business actually collects as cash once its suppliers, staff and taxes are
+        paid.
 
         The formula for the cash conversion efficiency is as follows:
 
         - Cash Conversion Efficiency Ratio = Operating Cash Flow / Revenue
 
-        A higher ratio means the company converts more of its sales into cash.
+        Where Operating Cash Flow is the cash flow from operations of the cash flow statement and Revenue comes from the
+        income statement, both the amounts of the same period; on quarterly data that is a single quarter, unless a
+        trailing window sums several quarters, such as four for the trailing twelve months. The ratio is a decimal, so
+        0.15 is 15% of revenue. It is the same calculation as the operating cash flow to sales ratio, read here as a
+        measure of efficiency rather than of liquidity.
+
+        A higher ratio means the company converts more of its sales into cash. It is compared with the company's own
+        history and with peers in the same industry, and with the net profit margin: a cash margin that stays below the
+        profit margin means the profit rests on accruals, such as receivables or inventory that grow faster than sales.
+        Sloan (1996) finds that earnings with a large accrual component persist less than earnings backed by cash, and
+        that the market does not fully price this.
+
+        The operating cash flow comes before the capital expenditures, so a capital-intensive company converts much of its
+        revenue into operating cash that it must largely reinvest; the free cash flow margin deducts that investment.
+        Depreciation and stock-based compensation are added back as non-cash expenses, which raises the ratio for
+        companies with large assets or much equity pay. Working capital moves it: collecting faster, paying suppliers
+        later or selling receivables raises it for a year without a change in the business, and a growing company that has
+        to build inventory and extend credit shows a lower ratio than the same company at a standstill. IAS 7 lets a
+        company report interest paid under operating or financing activities, which changes the operating cash flow of two
+        otherwise equal companies.
+
+        The operating cash flow to sales ratio is the same figure, the free cash flow margin deducts the capital
+        expenditures, the income quality ratio compares the operating cash flow with the net income, and the cash
+        conversion cycle measures in days how long the operations tie up cash.
 
         Also known as: CCE, cash conversion ratio, cash efficiency ratio.
 
         For more information, see the following sources:
 
         - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley (cash flow ratios).
+        - Sloan, R.G. (1996). "Do Stock Prices Fully Reflect Information in Accruals and Cash Flows about Future
+          Earnings?" The Accounting Review, 71(3), 289-315.
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -2900,16 +3038,36 @@ class Ratios:
         Calculate the receivables turnover, a ratio that measures how efficiently a company uses its assets by
         comparing the amount of credit extended to customers to the amount of sales generated.
 
-        The receivables turnover ratio is a measure of how well a company manages its accounts receivable: how
-        many times a period it collects the credit it extends to its customers. Revenue stands in for net credit
-        sales, which companies rarely disclose.
+        The receivables turnover ratio is a measure of how well a company manages its accounts receivable: how many times
+        a period it collects the credit it extends to its customers. It answers how quickly sales turn into cash, and a
+        change in it is often the first sign of customers that pay later or of sales booked ahead of their collection.
 
         The formula for the receivables turnover ratio is as follows:
 
         - Receivables Turnover Ratio = Revenue / Average Accounts Receivable
 
-        A higher turnover ratio means the company collects payments more quickly, which ties up less cash in
-        working capital.
+        Where Revenue comes from the income statement and Average Accounts Receivable is the average of the receivables on
+        the balance sheet at the start and the end of the period. With a trailing window, the revenue is summed over the
+        trailing periods and the receivables averaged over the period ends that open and close them. Revenue stands in for
+        net credit sales, which companies rarely disclose. On quarterly data without a trailing window the revenue is that
+        of one quarter, so the turnover is about a quarter of the annual one.
+
+        A higher turnover ratio means the company collects payments more quickly, which ties up less cash in working
+        capital. It is compared with the payment terms the company offers, with peers in the same industry and with its
+        own history: a retailer paid at the till turns its receivables over many times a year, an industrial supplier with
+        long payment terms a few times. Lev and Thiagarajan (1993) count receivables that grow faster than sales among the
+        signals analysts read as a warning, as they can point to looser credit, customers in difficulty or revenue
+        recognised before it is earned.
+
+        Because revenue includes cash sales, the ratio overstates how fast credit customers pay for a company that also
+        sells for cash. Receivables are reported net of the allowance for expected credit losses under IFRS 9, so a larger
+        allowance raises the turnover without faster collection. A company that sells its receivables to a bank
+        (factoring) removes them from its balance sheet and shows a high turnover while its customers pay no faster. The
+        balance on the reporting date can be unrepresentative for a seasonal business or one that pushes sales into the
+        last weeks of its year.
+
+        The days of sales outstanding expresses the same ratio in days, the inventory and payables turnover ratios measure
+        the other working capital items, and the cash conversion cycle combines them.
 
         Also known as: receivables efficiency, accounts receivable turnover.
 
@@ -2917,6 +3075,10 @@ class Ratios:
 
         - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
           Analysis Techniques".
+        - Lev, B. and S. R. Thiagarajan (1993). "Fundamental Information Analysis." Journal of Accounting Research, 31(2),
+          190-215.
+        - IFRS Foundation, IFRS 9 Financial Instruments:
+          https://www.ifrs.org/issued-standards/list-of-standards/ifrs-9-financial-instruments/
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -3025,16 +3187,36 @@ class Ratios:
         Calculate the sales, general, and administrative (SG&A) expenses to revenue ratio,
         which measures the SG&A expenses relative to the revenue of the company.
 
-        The SG&A to revenue ratio is the share of revenue that goes to selling, general and administrative
-        expenses: the overhead of running the business beyond making the product. It gives insight into how well
-        a company controls its overhead costs.
+        The SG&A to revenue ratio is the share of revenue that goes to selling, general and administrative expenses: the
+        cost of selling the product and running the organization, beyond making the product. It answers how well a company
+        controls these overhead costs, and how much of its gross profit they take before the operating profit.
 
         The formula for the SG&A to revenue ratio is as follows:
 
         - SGA to Revenue Ratio = SGA Expenses / Revenue
 
-        Where SGA Expenses are the selling, general and administrative expenses. The ratio is a fraction, so 0.06
-        is 6%.
+        Where SGA Expenses are the selling, general and administrative expenses and Revenue the revenue, both from the
+        income statement and the amounts of the same period; on quarterly data that is a single quarter, unless a trailing
+        window sums several quarters, such as four for the trailing twelve months. The ratio is a fraction, so 0.06 is 6%.
+
+        A lower ratio means less of each unit of revenue goes to overhead, leaving more of the gross margin as operating
+        profit. It follows from the business: a branded consumer goods company spends much on advertising and a software
+        company on sales staff, while a commodity producer sells with little effort, so it is compared with peers in the
+        same industry and over time. Part of these costs is fixed in the short run, so the ratio tends to fall as revenue
+        grows. Lev and Thiagarajan (1993) count a rise in these costs out of proportion to sales among the signals
+        analysts read as a warning about the quality of earnings.
+
+        The costs do not move symmetrically with revenue: Anderson, Banker and Janakiraman (2003) find that SG&A costs
+        rise more when revenue rises than they fall when it falls, as managers keep resources they expect to need again,
+        so the ratio jumps in a downturn without any loss of discipline. The line is the company's own classification. IAS
+        1 lets a company present its expenses by function or by nature, and one that presents them by nature reports no
+        SG&A line at all; companies also differ in where they put research and development, depreciation and stock-based
+        compensation. Part of the spending, such as advertising and training, builds brands and capabilities that last for
+        years, but it is expensed at once, so a company that invests in them shows a high ratio and a low profit today.
+
+        The selling and marketing ratio and the general and administrative ratio split the same line where the company
+        reports the parts, the research and development ratio and the operating ratio measure the other operating costs
+        against revenue, and the operating margin is what remains after all of them.
 
         Also known as: SG&A ratio, selling general administrative ratio.
 
@@ -3042,6 +3224,12 @@ class Ratios:
 
         - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
           Analysis Techniques" (common-size income statement).
+        - Anderson, M. C., R. D. Banker and S. N. Janakiraman (2003). "Are Selling, General, and Administrative Costs
+          'Sticky'?" Journal of Accounting Research, 41(1), 47-63.
+        - Lev, B. and S. R. Thiagarajan (1993). "Fundamental Information Analysis." Journal of Accounting Research, 31(2),
+          190-215.
+        - IFRS Foundation, IAS 1 Presentation of Financial Statements:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-1-presentation-of-financial-statements/
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -3802,13 +3990,39 @@ class Ratios:
         Calculate the selling and marketing (S&M) expenses to revenue ratio, an efficiency ratio that measures the
         proportion of revenue spent on selling and marketing activities.
 
-        The selling and marketing to revenue ratio is the share of revenue a company spends on selling and
-        marketing. It isolates that part of the combined SG&A expense line, which makes it useful for comparing
-        how efficiently companies acquire customers, apart from their administrative overhead.
+        The selling and marketing to revenue ratio is the share of revenue a company spends on selling and marketing:
+        advertising, sales staff and commissions, promotions and distribution to customers. It answers how much it costs a
+        company to win and keep its revenue, apart from the administrative overhead it reports in the same SG&A line.
 
         The formula for the selling and marketing to revenue ratio is as follows:
 
         - Selling and Marketing to Revenue Ratio = Selling and Marketing Expenses / Revenue
+
+        Where Selling and Marketing Expenses and Revenue come from the income statement and are the amounts of the same
+        period; on quarterly data that is a single quarter, unless a trailing window sums several quarters, such as four
+        for the trailing twelve months. The ratio is a decimal, so 0.05 is 5% of revenue.
+
+        A lower ratio means the company sells its products for less, which can come from a strong brand, a product that
+        sells itself or customers that stay. A higher one is not bad in itself: a young subscription business spends
+        heavily to win customers whose revenue arrives over years, and a consumer goods company spends on advertising to
+        keep the brand that supports its prices. The ratio is compared with the company's own history and with peers in
+        the same industry, and read next to the revenue growth: spending that rises faster than revenue for years buys
+        less and less growth.
+
+        Selling costs do not adjust to revenue symmetrically. Anderson, Banker and Janakiraman (2003) find that selling,
+        general and administrative costs rise more when revenue rises than they fall when revenue falls, so the ratio
+        jumps in a downturn. Lev and Thiagarajan (1993) count a rise in these costs out of proportion to sales among the
+        signals that analysts use to judge the quality of earnings.
+
+        The line is the company's own classification. IAS 1 lets a company present its expenses by function or by nature,
+        and one that presents them by nature reports no selling and marketing line at all. Companies that report only the
+        combined SG&A line show 0 here, which means the split is not reported, not that nothing was spent. The sales
+        commissions to win a contract are capitalized under IFRS 15 when they are expected to be recovered, and amortized
+        over the contract, so a company that capitalizes them shows a lower ratio while it grows than one that expenses
+        them at once.
+
+        The SG&A to revenue ratio holds the combined line, the general and administrative ratio the other half of it, and
+        the research and development ratio and the operating ratio measure the other operating costs against revenue.
 
         Also known as: S&M ratio, sales and marketing intensity.
 
@@ -3816,6 +4030,12 @@ class Ratios:
 
         - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
           Analysis Techniques" (common-size income statement).
+        - Anderson, M. C., R. D. Banker and S. N. Janakiraman (2003). "Are Selling, General, and Administrative Costs
+          'Sticky'?" Journal of Accounting Research, 41(1), 47-63.
+        - Lev, B. and S. R. Thiagarajan (1993). "Fundamental Information Analysis." Journal of Accounting Research, 31(2),
+          190-215.
+        - IFRS Foundation, IFRS 15 Revenue from Contracts with Customers:
+          https://www.ifrs.org/issued-standards/list-of-standards/ifrs-15-revenue-from-contracts-with-customers/
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -3920,14 +4140,39 @@ class Ratios:
         Calculate the general and administrative (G&A) expenses to revenue ratio, an efficiency ratio that measures
         the proportion of revenue spent on general and administrative overhead.
 
-        The general and administrative to revenue ratio is the share of revenue a company spends on overhead:
-        management, finance, legal and the other functions that support the business. It isolates that part of
-        the combined SG&A expense line, which makes it useful for judging overhead efficiency apart from the
-        selling and marketing spend.
+        The general and administrative to revenue ratio is the share of revenue a company spends on overhead: management,
+        finance, legal, human resources and the other functions that support the business without making or selling the
+        product. It answers how lean the organization is, and whether the overhead grows in step with the business or
+        faster than it.
 
         The formula for the general and administrative to revenue ratio is as follows:
 
         - General and Administrative to Revenue Ratio = General and Administrative Expenses / Revenue
+
+        Where General and Administrative Expenses and Revenue come from the income statement and are the amounts of the
+        same period; on quarterly data that is a single quarter, unless a trailing window sums several quarters, such as
+        four for the trailing twelve months. The ratio is a decimal, so 0.05 is 5% of revenue.
+
+        A lower ratio means less of each unit of revenue goes to overhead. Much of that overhead is fixed in the short
+        run, so the ratio tends to fall as a company grows and its revenue spreads the same head office over more sales; a
+        ratio that rises while revenue grows is a sign of costs that run ahead of the business. It is compared with the
+        company's own history and with peers in the same industry, since a regulated bank or insurer carries more
+        compliance and administration than a manufacturer of the same size.
+
+        Overhead does not adjust to revenue symmetrically. Anderson, Banker and Janakiraman (2003) find that selling,
+        general and administrative costs rise more when revenue rises than they fall when revenue falls, as managers keep
+        resources they expect to need again, so the ratio jumps in a downturn without any loss of discipline. Lev and
+        Thiagarajan (1993) count a rise in these costs out of proportion to sales among the signals that analysts use to
+        judge the quality of earnings.
+
+        The split between general and administrative and selling and marketing expenses is the company's own. IAS 1 lets a
+        company present its expenses by function or by nature, and one that presents them by nature (staff costs,
+        depreciation, raw materials) reports no general and administrative line at all. Companies that report only the
+        combined line show 0 or the whole SG&A ratio here. Stock-based compensation for the management is part of these
+        expenses, so a company that pays its executives in shares raises the ratio without spending cash.
+
+        The SG&A to revenue ratio holds the combined line, the selling and marketing ratio the other half of it, and the
+        research and development ratio and the operating ratio measure the other operating costs against revenue.
 
         Also known as: G&A ratio, overhead ratio.
 
@@ -3935,6 +4180,12 @@ class Ratios:
 
         - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
           Analysis Techniques" (common-size income statement).
+        - Anderson, M. C., R. D. Banker and S. N. Janakiraman (2003). "Are Selling, General, and Administrative Costs
+          'Sticky'?" Journal of Accounting Research, 41(1), 47-63.
+        - Lev, B. and S. R. Thiagarajan (1993). "Fundamental Information Analysis." Journal of Accounting Research, 31(2),
+          190-215.
+        - IFRS Foundation, IAS 1 Presentation of Financial Statements:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-1-presentation-of-financial-statements/
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -4042,17 +4293,41 @@ class Ratios:
         Calculate the stock-based compensation (SBC) to revenue ratio, an efficiency ratio that measures how much of a
         company's revenue is being used to compensate employees through non-cash equity awards.
 
-        The stock-based compensation to revenue ratio shows how much of its revenue a company pays its employees
-        in shares and options instead of cash. Stock-based compensation is added back in the cash flow from
-        operations, yet it is a real cost to shareholders through dilution.
+        The stock-based compensation to revenue ratio is the share of revenue a company pays its employees in shares and
+        options instead of cash. It answers how much of the cost of the workforce does not show in the cash flows: the
+        expense is in the income statement, but it is added back in the cash flow from operations, while the shareholders
+        bear it through the dilution of their stake.
 
         The formula for the SBC to revenue ratio is as follows:
 
         - SBC to Revenue Ratio = Stock Based Compensation / Revenue
 
-        A high or rising ratio means more of the pay is in shares, a cost the operating cash flow does not show.
+        Where Stock Based Compensation comes from the cash flow statement, where it is added back to the net income as a
+        non-cash expense, and Revenue from the income statement. Both are the amounts of the same period; on quarterly
+        data that is a single quarter, unless a trailing window sums several quarters, such as four for the trailing
+        twelve months. The ratio is a decimal, so 0.05 is 5% of revenue.
+
+        A high or rising ratio means more of the pay is in shares, a cost that the operating cash flow and the free cash
+        flow do not show. It is compared with peers in the same industry and with the company's own history; a young
+        company short of cash has more reason to pay its staff in shares than a mature one.
+
+        IFRS 2 and ASC 718 under US GAAP require companies to expense share-based payments at the fair value of the award
+        on the grant date, spread over the vesting period. The expense is therefore not what the shares are worth when the
+        employees receive them: after a rise in the share price the real dilution is larger than the expense, and after a
+        fall smaller. Many companies buy back shares to offset the dilution, which is a cash outflow under financing
+        activities, so the free cash flow looks the same whether a company pays its employees in shares and buys them back
+        or pays them in cash, but only the second lowers it. Companies also present earnings measures that exclude the
+        expense, which makes them look more profitable than the shareholders' share of the profit is.
+
+        The stock-based-compensation-adjusted free cash flow deducts the expense from the free cash flow, the net share
+        issuance measures the dilution in the share count, and the buyback yield the cash spent on repurchases.
 
         Also known as: SBC intensity, equity compensation ratio.
+
+        For more information, see the following sources:
+
+        - IFRS Foundation, IFRS 2 Share-based Payment:
+          https://www.ifrs.org/issued-standards/list-of-standards/ifrs-2-share-based-payment/
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -4150,17 +4425,45 @@ class Ratios:
         Calculate the deferred revenue ratio, an efficiency ratio that measures the size of a company's deferred
         revenue (payments collected for goods or services not yet delivered) relative to its revenue.
 
-        Deferred revenue is cash a company has collected for goods or services it has yet to deliver. The deferred
-        revenue ratio sets that backlog of prepaid revenue against the revenue of the period.
+        Deferred revenue is cash, or a right to cash, a company has received for goods or services it has yet to deliver:
+        subscriptions paid in advance, tickets sold for future flights, maintenance contracts billed up front. The
+        deferred revenue ratio sets that balance against the revenue of the period, and answers how much future revenue
+        the company has already been paid for, and how much its customers finance its operations.
 
         The formula for the deferred revenue ratio is as follows:
 
         - Deferred Revenue Ratio = Deferred Revenue / Revenue
 
-        A deferred revenue balance that grows relative to revenue means more cash collected ahead of the revenue
-        it becomes once the goods or services are delivered.
+        Where Deferred Revenue comes from the balance sheet, the part that the company expects to recognize as revenue
+        within a year (the non-current part is a separate line and not included), and Revenue from the income statement.
+        Without a trailing window the deferred revenue is the balance at the end of the period, so the ratio shows the
+        prepaid backlog at that date; with a trailing window the balance is averaged over the period ends of the window to
+        match the summed revenue. On quarterly data the revenue of a single quarter makes the ratio about four times that
+        of a year.
+
+        A deferred revenue balance that grows relative to revenue means more cash is collected ahead of the revenue it
+        becomes once the goods or services are delivered, which supports the revenue of the coming periods and the
+        company's cash flow, as the customers pay before the costs are incurred. A falling ratio at a subscription
+        business can be the first sign of slowing bookings, before the revenue itself slows. It is compared with the
+        company's own history and with peers that sell in the same way.
+
+        Under IFRS 15 (and ASC 606 under US GAAP) deferred revenue is a contract liability: a company recognizes revenue
+        when it satisfies a performance obligation, not when it is paid. Billing terms drive the balance, so a company
+        that moves its customers from annual to monthly billing lowers its deferred revenue and the ratio without losing
+        any business. A contract that is signed but not yet billed is not in the balance at all, so the deferred revenue
+        is only part of the backlog, which companies disclose as their remaining performance obligations. Not every
+        company reports deferred revenue separately, and for those the ratio is empty.
+
+        The revenue growth shows whether the prepaid revenue turns into growth, the current ratio and the operating cash
+        flow ratio count the deferred revenue among the current liabilities, and the days of sales outstanding measure the
+        opposite case, revenue recognized before the customer pays.
 
         Also known as: deferred revenue intensity, unearned revenue ratio.
+
+        For more information, see the following sources:
+
+        - IFRS Foundation, IFRS 15 Revenue from Contracts with Customers:
+          https://www.ifrs.org/issued-standards/list-of-standards/ifrs-15-revenue-from-contracts-with-customers/
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -4265,19 +4568,46 @@ class Ratios:
         Calculate the capital expenditure intensity, the share of revenue a company
         reinvests in property, plant and equipment.
 
-        Capital expenditure intensity shows how capital-heavy a business is: utilities, telecoms,
-        semiconductor manufacturers and energy producers spend a large part of their
-        revenue on capital expenditure, software and services companies very little. Damodaran uses it,
-        together with the capex to depreciation ratio, to judge how much a company has to reinvest to grow.
+        Capital expenditure intensity is the share of revenue a company reinvests in property, plant and equipment and
+        other long-term assets. It shows how capital-heavy a business is and answers how much of each sale the company has
+        to put back into its assets to keep and grow them: utilities, telecoms, semiconductor manufacturers and energy
+        producers spend a large part of their revenue on capital expenditure, software and services companies very little.
 
         The formula for the capital expenditure intensity is as follows:
 
         - Capex Intensity = abs(Capital Expenditure) / Revenue
 
-        Over time a rising intensity points to an investment cycle (capacity being built ahead
-        of revenue), a falling one to a business that is harvesting its existing assets.
+        Where Capital Expenditure comes from the cash flow statement, where it is reported as a negative outflow, hence
+        its magnitude, and Revenue from the income statement. Both are the amounts of the same period; on quarterly data
+        that is a single quarter, unless a trailing window sums several quarters, such as four for the trailing twelve
+        months. A revenue of zero or less gives no ratio. The ratio is a decimal, so 0.08 is 8% of revenue.
+
+        Over time a rising intensity points to an investment cycle (capacity being built ahead of revenue), a falling one
+        to a business that is harvesting its existing assets. Damodaran (2012) uses the capital expenditures, together
+        with the depreciation they replace, to judge how much a company has to reinvest to grow: the capital expenditures
+        beyond the depreciation, with the change in working capital, are the reinvestment that pays for future growth.
+        Titman, Wei and Xie (2004) find that companies that raise their investment sharply earn lower stock returns
+        afterwards, which they attribute to managers who overinvest, so a jump in the intensity is not good news in
+        itself. It is compared with peers in the same industry and with the company's own history.
+
+        Capital expenditures come in projects, so the ratio jumps in the year a plant is built and falls back after; it is
+        best read over several years. Acquisitions are not capital expenditures, so a company that buys its capacity shows
+        a low intensity. Under IFRS 16 leased assets come onto the balance sheet without a cash outflow at the start, so a
+        company that leases its stores or aircraft shows a lower intensity than one that buys them, and IAS 38 lets
+        companies capitalize development costs, which can then count as investment where a company under US GAAP expenses
+        them as research and development.
+
+        The capex to depreciation ratio relates the same spending to the depreciation, the capex to operating cash flow
+        ratio to the cash available, the capex per share to the shares, the net capital expenditure deducts the
+        depreciation, and the research and development ratio measures the other large investment that is expensed.
 
         Also known as: capex to revenue, capex to sales, capex ratio, capital spending intensity.
+
+        For more information, see the following sources:
+
+        - Damodaran, A. (2012). "Investment Valuation." 3rd edition, Wiley.
+        - Titman, S., K. C. J. Wei and F. Xie (2004). "Capital Investments and Stock Returns." Journal of Financial and
+          Quantitative Analysis, 39(4), 677-700.
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -4730,16 +5060,34 @@ class Ratios:
         Calculate the revenue per employee, the revenue a company generates per employee, a
         measure of the productivity of its workforce.
 
-        The revenue per employee divides a company's sales by its headcount, a simple measure of how productive
-        its workforce is.
+        The revenue per employee divides a company's sales by its headcount: how much revenue each person it employs
+        brings in. It is a simple measure of the productivity of the workforce, and it answers whether a company grows by
+        selling more with the people it has or by hiring in step with its sales.
 
         The formula for the revenue per employee is as follows:
 
         - Revenue per Employee = Revenue / Employee Count
 
-        It is best compared within an industry, as industries differ in how much labour their
-        revenue needs. A rising revenue per employee
-        means the company grows its sales faster than its headcount.
+        Where Revenue comes from the income statement and the Employee Count is the headcount the company states in its
+        annual filing, which can be a year-end or an average count. As the revenue is compared with a year's headcount,
+        quarterly data defaults to the trailing twelve months.
+
+        A rising revenue per employee means sales grow faster than the headcount, from higher prices, automation or a
+        business that scales without more people. The level follows from the business model, so it is compared within an
+        industry and over time: a trading company that passes large volumes through few people, or a software company that
+        sells the same product many times, has a far higher revenue per employee than a restaurant chain or a consultancy
+        whose revenue is the work of its staff.
+
+        Revenue is not profit, so a high revenue per employee can come with thin margins; the net income per employee
+        measures what is left. The headcount is a count of people, not of hours or cost: part-time staff count as full
+        employees, contractors and outsourced work do not count at all, so a company that outsources its production or its
+        call centres raises its revenue per employee without becoming more productive. An acquisition adds revenue for
+        part of the year but employees at the year end, and a headcount taken at the year end of a seasonal business can
+        differ much from the average over the year. The counts are those a company reports, which can include or leave out
+        employees of subsidiaries and joint ventures.
+
+        The net income per employee sets the profit against the same headcount, and the asset turnover ratio measures the
+        revenue against the assets rather than the people.
 
         Also known as: sales per employee, revenue per head.
 
@@ -4847,15 +5195,33 @@ class Ratios:
         Calculate the net income per employee, the profit a company makes per employee, a
         measure of the productivity of its workforce.
 
-        The net income per employee is the profit a company makes per person it employs. It combines the revenue
-        per employee with the net profit margin (net income per employee = revenue per employee x net profit
-        margin), so it shows whether a productive workforce also turns its sales into profit.
+        The net income per employee is the profit a company makes per person it employs. It equals the revenue per
+        employee times the net profit margin, so it shows whether a productive workforce also turns its sales into profit,
+        and how much profit the company earns on each person it has to pay, house and manage.
 
         The formula for the net income per employee is as follows:
 
         - Net Income per Employee = Net Income / Employee Count
 
-        It is best compared within an industry.
+        Where Net Income comes from the income statement and the Employee Count is the headcount the company states in its
+        annual filing, which can be a year-end or an average count. As the net income is compared with a year's headcount,
+        quarterly data defaults to the trailing twelve months.
+
+        A higher value means each employee generates more profit for the shareholders. It is compared within an industry
+        and over time, since a capital-intensive company earns much of its profit with machines and few people, and a
+        service company with many. A rising value while the revenue per employee stays the same comes from a wider margin;
+        one that rises with the revenue per employee from more sales per person.
+
+        The net income includes interest, taxes and one-off items, so leverage, the tax rate and an impairment or a gain
+        on a sale move the figure without any change in the productivity of the staff; a loss makes it negative. The
+        headcount counts people, not hours or cost: part-time staff count as full employees, contractors and outsourced
+        work do not count at all, so a company that outsources raises the figure without becoming more productive. A
+        company that reports only a year-end count after an acquisition sets the profit of part of a year against a full
+        headcount. Stock-based compensation is part of the cost of the staff and lowers the net income, so companies that
+        pay much of the pay in shares do not look more productive than they are.
+
+        The revenue per employee sets the revenue against the same headcount, and the net profit margin is the step from
+        one to the other.
 
         Also known as: profit per employee, earnings per employee.
 
@@ -6753,14 +7119,37 @@ class Ratios:
         Calculate the quick ratio (also known as the acid-test ratio), a more stringent
         measure of liquidity that excludes inventory from current assets.
 
-        The quick ratio is a stricter version of the current ratio that counts only the assets a company can turn
-        into cash quickly: cash and cash equivalents, short-term investments and accounts receivable. It leaves
-        out inventory, prepaid expenses and other current assets, so it shows whether the company can cover its
-        short-term liabilities from its most liquid assets without relying on selling inventory.
+        The quick ratio is a stricter version of the current ratio that counts only the assets a company can turn into
+        cash quickly: cash and cash equivalents, short-term investments and accounts receivable. It leaves out inventory,
+        prepaid expenses and other current assets, so it answers whether the company can cover its short-term liabilities
+        from its most liquid assets without relying on selling inventory, the acid test that gives it its other name.
 
         The formula for the quick ratio is as follows:
 
         - Quick Ratio = (Cash and Cash Equivalents + Short Term Investments + Accounts Receivable) / Current Liabilities
+
+        Where all items come from the balance sheet at the end of the period. With a trailing window, each of them is
+        averaged over that many period ends, which smooths out a balance sheet that is unusually high or low on one
+        reporting date.
+
+        A ratio of 1 means the quick assets cover the current liabilities in full; below 1, part of them must be paid from
+        the sale of inventory, from the cash the operations bring in or from new financing. The gap between the current
+        and the quick ratio shows how much of the liquidity rests on inventory, which can take months to sell and may only
+        sell at a discount in a crisis. The ratio is compared with peers in the same industry and with the company's own
+        history: a supermarket that is paid at the till and pays its suppliers later can run a quick ratio well below 1
+        safely, as its inventory turns into cash within days, while a machine builder with slow-moving stock needs more
+        quick assets.
+
+        The receivables are counted at their carrying amount, net of the allowance for expected credit losses under IFRS
+        9, yet they are only liquid if the customers pay; a company whose receivables are slow or concentrated on a few
+        customers has less liquidity than the ratio shows. The current liabilities include items that are not paid in
+        cash, such as deferred revenue, and the current part of the long-term debt, which a company may refinance. The
+        balance sheet date can flatter the ratio, as a company can collect receivables early, delay payments or draw on a
+        credit line just before it. Cash can be restricted or held abroad.
+
+        The current ratio adds the inventory and other current assets, the cash ratio leaves out the receivables too, the
+        defensive interval ratio sets the quick assets against the daily expenses, and the receivables turnover shows how
+        quickly the receivables turn into cash.
 
         Also known as: acid-test ratio, liquid ratio.
 
@@ -6768,6 +7157,8 @@ class Ratios:
 
         - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
           Analysis Techniques".
+        - IFRS Foundation, IFRS 9 Financial Instruments:
+          https://www.ifrs.org/issued-standards/list-of-standards/ifrs-9-financial-instruments/
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -6882,13 +7273,37 @@ class Ratios:
         Calculate the cash ratio, a liquidity ratio that measures a company's ability
         to pay off its short-term liabilities with its cash and cash equivalents.
 
-        The cash ratio is the strictest of the liquidity ratios: it counts only cash, cash equivalents and
-        short-term investments against the current liabilities. It shows a company's immediate ability to cover
-        its short-term obligations with its most liquid assets.
+        The cash ratio is the strictest of the liquidity ratios: it counts only the cash, the cash equivalents and the
+        short-term investments against the current liabilities. It answers whether a company could pay its short-term
+        obligations today without selling inventory or waiting for its customers to pay, which matters most when a company
+        can no longer count on new credit.
 
         The formula for the cash ratio is as follows:
 
         - Cash Ratio = (Cash and Cash Equivalents + Short Term Investments) / Current Liabilities
+
+        Where Cash and Cash Equivalents, Short Term Investments and Current Liabilities come from the balance sheet at the
+        end of the period. With a trailing window, each of them is averaged over that many period ends, which smooths out
+        a balance sheet that is unusually high or low on one reporting date.
+
+        A ratio of 1 means the cash and short-term investments cover the current liabilities in full; below 1, part of
+        them must be paid from the cash that inventory and receivables bring in or from new financing. The ratio is
+        compared with the company's own history and with peers in the same industry. A company that collects cash before
+        it pays its suppliers, as a retailer or a subscription business does, can run a low cash ratio safely, while a
+        company with long production times and uncertain sales needs more cash to bridge them.
+
+        A high cash ratio is not always good: cash earns little, and Opler, Pinkowitz, Stulz and Williamson (1999) find
+        that companies with strong growth opportunities and riskier cash flows hold more of it, while companies with
+        access to capital markets hold less. The balance sheet date can flatter the ratio, as a company can draw on a
+        credit line or delay payments to suppliers just before it. Cash can be restricted or held in countries from which
+        it cannot be moved freely, which the balance sheet total does not show, and short-term investments can include
+        securities that are harder to sell in a crisis than their classification suggests. The current liabilities include
+        the current part of the long-term debt, so a bond that matures within a year lowers the ratio even when the
+        company can refinance it.
+
+        The current ratio and the quick ratio count more of the current assets, the defensive interval ratio sets the
+        liquid assets against the daily expenses rather than the liabilities, and the cash to assets ratio relates the
+        cash to the size of the company.
 
         Also known as: most conservative liquidity ratio.
 
@@ -6896,6 +7311,8 @@ class Ratios:
 
         - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
           Analysis Techniques".
+        - Opler, T., L. Pinkowitz, R. Stulz and R. Williamson (1999). "The Determinants and Implications of Corporate Cash
+          Holdings." Journal of Financial Economics, 52(1), 3-46.
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -7005,13 +7422,37 @@ class Ratios:
         Calculate the working capital, which is the difference between a company's current assets
         and current liabilities.
 
-        Working capital is what remains of a company's current assets after its current liabilities are paid. It
-        reflects the company's short-term financial health and its ability to cover its current obligations with
-        its liquid assets.
+        Working capital is what remains of a company's current assets once its current liabilities are paid: the liquid
+        resources it has to run the business from day to day. It answers whether a company's short-term assets, such as
+        cash, receivables and inventory, cover the obligations that fall due within a year, and how much of its capital
+        the operations tie up.
 
         The formula for the working capital is as follows:
 
         - Working Capital = Current Assets - Current Liabilities
+
+        Where Current Assets and Current Liabilities come from the balance sheet at the end of the period. With a trailing
+        window, both are averaged over that many period ends. IAS 1 classifies an asset as current when it is expected to
+        be realised within the normal operating cycle or within twelve months, and a liability as current when it is due
+        within twelve months or the company has no right to defer its settlement beyond that.
+
+        Working capital is an amount in the reporting currency, not a ratio, so it grows with the size of the company and
+        is compared over time or scaled by something else: the current ratio divides the same current assets by the
+        current liabilities, the working capital turnover ratio sets the revenue against it, and Altman (1968) uses the
+        working capital over the total assets as one of the five ratios of his Z-score. A positive working capital is a
+        cushion; a negative one means the current liabilities exceed the current assets. That is a warning for a company
+        that has to wait for its inventory to sell, but the normal state for a retailer or a subscription business that is
+        paid by its customers before it pays its suppliers, where growth releases cash rather than absorbing it.
+
+        The figure mixes operating and financing items: the cash and short-term investments on one side and the short-term
+        debt and the current part of the long-term debt on the other. Koller, Goedhart and Wessels (2020) therefore
+        separate the operating working capital, without the excess cash and the debt, from the financing of the company. A
+        bond that comes due within a year turns working capital negative without any change in the operations, and
+        inventory valued at cost under IAS 2 can be worth less, or take longer to sell, than the balance sheet suggests.
+
+        The current ratio, the quick ratio and the cash ratio put the same items in proportion, the cash conversion cycle
+        measures in days how long the operations tie up cash, and the net current asset value of Graham deducts all
+        liabilities from the current assets.
 
         Also known as: net current assets, operating liquidity.
 
@@ -7019,6 +7460,12 @@ class Ratios:
 
         - Dahlquist, J. and R. Knight (2022). "Principles of Finance." OpenStax, Rice University, section 19.1 "What Is
           Working Capital?".
+        - Altman, E. I. (1968). "Financial Ratios, Discriminant Analysis and the Prediction of Corporate Bankruptcy." The
+          Journal of Finance, 23(4), 589-609.
+        - Koller, T., Goedhart, M. and Wessels, D. (2020). "Valuation: Measuring and Managing the Value of Companies." 7th
+          edition, Wiley.
+        - IFRS Foundation, IAS 1 Presentation of Financial Statements:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-1-presentation-of-financial-statements/
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -7121,20 +7568,44 @@ class Ratios:
         Calculate the operating cash flow ratio, a liquidity ratio that measures a company's
         ability to pay off its current liabilities with its operating cash flow.
 
-        The operating cash flow ratio is a liquidity ratio that sets the cash a company's operations generate
-        against its current liabilities. Where the current ratio relies on assets that still have to be turned
-        into cash, this ratio shows whether the cash the business brings in is enough to cover its short-term
-        obligations.
+        The operating cash flow ratio sets the cash a company's operations generate in a year against its current
+        liabilities. Where the current ratio relies on assets that still have to be turned into cash, such as inventory
+        and receivables, this ratio answers whether the cash the business brings in is enough to cover the obligations
+        that fall due within the year.
 
         The formula for the operating cash flow ratio is as follows:
 
         - Operating Cash Flow Ratio = Cash Flow from Operations / Current Liabilities
+
+        Where Cash Flow from Operations comes from the cash flow statement and Current Liabilities from the balance sheet
+        at the end of the period. As the current liabilities fall due within a year, they are set against a year of
+        operating cash flow, so quarterly data defaults to the trailing twelve months.
+
+        A ratio above 1 means a year of operating cash flow would pay all current liabilities; below 1, the company relies
+        on its current assets, its cash or new financing to meet them. It is compared with the company's own history and
+        with peers in the same industry. Mills and Yamamura (1998) argue that cash flow ratios like this one show a
+        company's ability to pay its obligations better than the balance sheet ratios, since a company can have a healthy
+        current ratio while its operations consume cash, as when receivables and inventory build up faster than sales.
+
+        The ratio compares a flow over the year with a balance on one date, so a company that delays payments to its
+        suppliers just before the year end lowers its current liabilities and raises its operating cash flow at the same
+        time. The operating cash flow comes before the capital expenditures, which also compete for that cash, and moves
+        with working capital. IAS 7 lets a company report interest paid under operating or financing activities, so the
+        operating cash flow of an IFRS reporter can be before interest where that of a US company is after it. The current
+        liabilities include items that are not paid in cash, such as deferred revenue, which a subscription business
+        settles by delivering its service, so its ratio understates its liquidity.
+
+        The current ratio, the quick ratio and the cash ratio set the current assets against the same liabilities, the
+        short-term coverage ratio sets the operating cash flow against the short-term debt only, and the cash flow
+        coverage ratio against the total debt.
 
         Also known as: OCF ratio, cash liquidity.
 
         For more information, see the following sources:
 
         - Mills, J. R. and J. H. Yamamura (1998). "The Power of Cash Flow Ratios." Journal of Accountancy, October 1998.
+        - IFRS Foundation, IAS 7 Statement of Cash Flows:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-7-statement-of-cash-flows/
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -7234,18 +7705,46 @@ class Ratios:
         Calculate the operating cash flow to sales ratio, a liquidity ratio that
         measures the ability of a company to generate cash from its sales.
 
-        The operating cash flow to sales ratio is the share of a company's sales revenue that it turns into cash
-        from its operating activities.
+        The operating cash flow to sales ratio is the share of revenue that a company turns into cash from its operations.
+        It is a margin like the net profit margin, but on cash rather than on accrual earnings, so it answers how much of
+        each unit of sales actually arrives as cash once the customers have paid, the suppliers and staff are paid and the
+        taxes settled.
 
         The formula for the operating cash flow to sales ratio is as follows:
 
         - Operating Cash Flow to Sales Ratio = Cash Flow from Operations / Revenue
+
+        Where Cash Flow from Operations comes from the cash flow statement and Revenue from the income statement, both the
+        amounts of the same period; on quarterly data that is a single quarter, unless a trailing window sums several
+        quarters, such as four for the trailing twelve months. The ratio is a decimal, so 0.15 is 15% of revenue.
+
+        A higher ratio means more of the revenue becomes cash that can fund investment, repay debt or be paid out. It is
+        compared with the company's own history and with peers in the same industry, and next to the net profit margin: a
+        cash margin persistently below the profit margin means the earnings rest on accruals, such as receivables that
+        grow faster than sales or inventory that builds up. Sloan (1996) finds that earnings with a large accrual
+        component persist less than earnings backed by cash flows, and that the market does not fully see this.
+
+        The operating cash flow is before the capital expenditures, so a capital-intensive company has a high cash margin
+        that it must largely reinvest; the free cash flow margin deducts that investment. Depreciation and other non-cash
+        expenses are added back, which lifts the ratio above the profit margin for companies with large assets. Working
+        capital moves it: collecting receivables faster, paying suppliers later or selling receivables to a factor raises
+        the operating cash flow for a year without a change in the business. IAS 7 lets a company report interest and
+        dividends paid or received under operating or financing activities, and stock-based compensation is added back as
+        a non-cash expense, so two companies with the same business can show different cash margins.
+
+        The free cash flow margin deducts the capital expenditures, the net profit margin is its accrual counterpart, the
+        income quality ratio compares the operating cash flow with the net income directly, and the operating cash flow
+        ratio sets it against the current liabilities.
 
         Also known as: cash flow to sales ratio.
 
         For more information, see the following sources:
 
         - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley (cash flow ratios).
+        - Sloan, R.G. (1996). "Do Stock Prices Fully Reflect Information in Accruals and Cash Flows about Future
+          Earnings?" The Accounting Review, 71(3), 289-315.
+        - IFRS Foundation, IAS 7 Statement of Cash Flows:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-7-statement-of-cash-flows/
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -7349,15 +7848,42 @@ class Ratios:
         Calculate the short-term coverage ratio, a liquidity ratio that measures a company's
         ability to pay off its short-term obligations with its operating cash flow.
 
-        The short-term coverage ratio sets the cash a company's operations generate against the debt it has to
-        repay within a year. It shows whether the company can meet those obligations from its operating cash
-        flow alone.
+        The short-term coverage ratio sets the cash a company's operations generate in a year against the debt it has to
+        repay within that year. It answers whether the company can meet those repayments from its own business, or depends
+        on refinancing them, selling assets or drawing on its cash.
 
         The formula for the short-term coverage ratio is as follows:
 
         - Short Term Coverage Ratio = Cash Flow from Operations / Short Term Debt
 
+        Where Cash Flow from Operations comes from the cash flow statement and Short Term Debt from the balance sheet at
+        the end of the period: the borrowings due within a year. As the debt falls due within a year, it is set against a
+        year of operating cash flow, so on quarterly data the cash flow defaults to the trailing twelve months.
+
+        A ratio above 1 means a year of operating cash flow would repay all of the short-term debt; below 1, the company
+        needs its cash, new borrowing or the roll-over of its debt to meet the repayments. It is compared with the
+        company's own history and with peers in the same industry. A company with little short-term debt has a very high
+        ratio that says little, and one without any has no ratio at all.
+
+        The ratio counts only the principal: the interest on all debt is paid from the same operating cash flow, which the
+        interest coverage and debt service coverage ratios include. The operating cash flow comes before the capital
+        expenditures, so a company that must reinvest most of it has less to repay debt with than the ratio suggests. It
+        moves with working capital, which a company can manage around the reporting date, and under IAS 7 the interest
+        paid can sit in operating or financing activities, so the operating cash flow of an IFRS reporter can be before
+        interest where that of a US company is after it. The short-term debt jumps in the year a large bond comes within a
+        year of maturity, which drops the ratio without any change in the business, and a company with committed credit
+        lines can refinance easily what the ratio counts as due.
+
+        The operating cash flow ratio sets the same cash flow against all current liabilities, the cash flow coverage
+        ratio against the total debt, and the short-term debt ratio measures how much of the debt is short-term.
+
         Also known as: short-term debt coverage.
+
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley (cash flow ratios).
+        - IFRS Foundation, IAS 7 Statement of Cash Flows:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-7-statement-of-cash-flows/
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -7627,15 +8153,34 @@ class Ratios:
         Calculate the cash to assets ratio: the share of a company's assets held as cash and short-term
         investments.
 
-        The cash to assets ratio is the share of a company's assets it keeps as cash and short-term investments.
-        Companies hold cash as a buffer against shortfalls in their cash flow when raising money is costly.
+        The cash to assets ratio is the share of a company's assets it keeps as cash and short-term investments. Companies
+        hold cash as a buffer against shortfalls in their cash flow when raising money is costly, so the ratio answers how
+        much of the balance sheet is held for safety and flexibility rather than put to work in the operations.
 
         The formula for the cash to assets ratio is as follows:
 
         - Cash to Assets = Cash and Short Term Investments / Total Assets
 
-        Palazzo (2012) shows that companies whose cash flow moves most with the economy hold the most cash, and
-        that the cash to assets ratio predicts higher returns, as it reflects that risk.
+        Where Cash and Short Term Investments (the cash, cash equivalents and marketable securities) and Total Assets come
+        from the balance sheet at the end of the period. With a trailing window, both are averaged over that many period
+        ends. Total assets of zero or less give no ratio. The ratio is a decimal, so 0.10 is 10% of the assets.
+
+        Palazzo (2012) shows that companies whose cash flow moves most with the economy hold the most cash, and that the
+        cash to assets ratio predicts higher returns, as it reflects that risk. Opler, Pinkowitz, Stulz and Williamson
+        (1999) find that companies with strong growth opportunities and riskier cash flows hold more cash, and companies
+        with access to capital markets less. A high ratio therefore means a company well protected against a shortfall or
+        one with risky cash flows, and a low ratio a company that relies on its access to credit. It is compared with
+        peers in the same industry and over time.
+
+        Cash is not all free: part of it can be restricted, needed for the daily operations, or held in countries from
+        which it can only be moved at a tax cost. The ratio does not net the cash against debt, so a company that has
+        borrowed and holds the proceeds has a high ratio and no spare cash. Large acquisitions add goodwill to the total
+        assets and lower the ratio without any change in the cash, and the balance on the reporting date can be raised by
+        drawing on a credit line just before it. Banks and insurers hold cash and securities as part of their business, so
+        the ratio means something else for them.
+
+        The cash ratio sets the same cash against the current liabilities, the cash per share against the shares, the cash
+        productivity against the excess market value, and the enterprise value deducts the cash from the market value.
 
         Also known as: cash holdings, cash to total assets, Cash.
 
@@ -7643,6 +8188,8 @@ class Ratios:
 
         - Palazzo, B. (2012). "Cash Holdings, Risk, and Expected Returns." Journal of Financial Economics, 104(1),
           162-185.
+        - Opler, T., L. Pinkowitz, R. Stulz and R. Williamson (1999). "The Determinants and Implications of Corporate Cash
+          Holdings." Journal of Financial Economics, 52(1), 3-46.
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -8468,15 +9015,36 @@ class Ratios:
         Calculate the net profit margin, a profitability ratio that measures the percentage
         of profit a company earns per dollar of revenue.
 
-        The net profit margin is the share of each dollar of revenue that is left as profit after all expenses,
-        interest and taxes have been deducted: the bottom line of the income statement as a share of the top
-        line.
+        The net profit margin is the share of each unit of revenue left as profit after all expenses, interest and taxes:
+        the bottom line of the income statement as a share of the top line. It answers how much of what customers pay ends
+        up with the shareholders, and with the asset turnover and the financial leverage it makes up the return on equity.
 
         The formula for the net profit margin is as follows:
 
         - Net Profit Margin Ratio = Net Income / Revenue
 
-        A higher net profit margin means the company keeps more of each unit of revenue as profit.
+        Where Net Income and Revenue come from the income statement and are the amounts of the same period; on quarterly
+        data that is a single quarter, unless a trailing window sums several quarters, such as four for the trailing
+        twelve months. The ratio is a decimal, so 0.05 is 5% of revenue.
+
+        A higher margin means the company keeps more of each unit of revenue as profit. It follows from the business
+        model, so it is compared with peers in the same industry and with the company's own history. The DuPont analysis
+        writes the return on equity as the net profit margin times the asset turnover times the equity multiplier, which
+        shows why a low margin is no weakness in itself: a supermarket earns a thin margin on a large revenue from few
+        assets, a software company a wide margin on assets that turn over slowly (Nissim and Penman, 2001). Soliman (2008)
+        shows that changes in the margin and in the turnover carry different information about future profitability, so
+        the two are read apart.
+
+        The net income holds everything below the operating line. Interest lowers the margin of a company with more debt
+        for the same operations, and the tax rate that of a company in a higher tax jurisdiction, which the operating
+        margin and the pretax profit margin leave out. One-off items such as impairments, restructuring charges and gains
+        on disposals move the margin for a single year, and so does the result of discontinued operations, which the
+        continuing operations profit margin excludes. A company with a loss has a negative margin, whose size says little
+        about how far it is from breaking even.
+
+        The gross margin, the operating margin, the EBITDA margin and the pretax profit margin measure the profit at the
+        higher levels of the income statement, and the interest burden and tax burden ratios break the step from the
+        operating to the net profit into its parts.
 
         Also known as: net margin, bottom line margin, net income margin.
 
@@ -8484,6 +9052,10 @@ class Ratios:
 
         - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
           Analysis Techniques".
+        - Nissim, D. and Penman, S.H. (2001). "Ratio Analysis and Equity Valuation: From Research to Practice." Review of
+          Accounting Studies, 6(1), 109-154.
+        - Soliman, M.T. (2008). "The Use of DuPont Analysis by Market Participants." The Accounting Review, 83(3),
+          823-853.
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -8578,16 +9150,43 @@ class Ratios:
         Calculate the continuing operations profit margin, the net income from continuing
         operations as a share of revenue.
 
-        The continuing operations profit margin is the margin of the business a company keeps. The net profit
-        margin also includes the result of discontinued operations, such as a business that was sold or is held
-        for sale, including the gain or loss on its sale. Those results do not recur, so this margin leaves them
-        out. Both are equal for a company without discontinued operations.
+        The continuing operations profit margin is the margin of the business a company keeps. The net income also holds
+        the result of discontinued operations, a part of the business that was sold or is held for sale, together with the
+        gain or loss on selling it. That result does not recur, so this margin leaves it out and shows the profitability
+        that the remaining business carries into the next years. For a company without discontinued operations it equals
+        the net profit margin.
 
         The formula for the continuing operations profit margin is as follows:
 
         - Continuing Operations Profit Margin = Net Income from Continuing Operations / Revenue
 
+        Where Net Income from Continuing Operations and Revenue come from the income statement and are the amounts of the
+        same period; on quarterly data that is a single quarter, unless a trailing window sums several quarters, such as
+        four for the trailing twelve months.
+
+        IFRS 5 (and ASC 205-20 under US GAAP) requires a company to present the profit or loss of a discontinued operation
+        as a single amount below the profit from continuing operations, and to restate the comparative periods so that the
+        continuing business is shown on the same basis over time. That makes this margin the one to compare across years
+        in which a company sells a division: the net profit margin jumps in the year of the sale, with the gain on it,
+        while the continuing operations margin follows the business that remains. The revenue in the denominator is that
+        of the continuing operations as well, since the revenue of the discontinued part is in the single amount.
+
+        A higher margin means more of each unit of revenue of the remaining business is left as profit after all expenses,
+        interest and taxes. It is compared with the company's own history and with peers in the same industry. It still
+        includes the one-off items that are not a discontinued operation, such as impairments, restructuring charges,
+        litigation settlements and gains on selling single assets, so it is not a measure of recurring profit alone.
+        Restatement also means that the margin of an earlier year can change once a company reports a later sale, so a
+        margin taken from an older report can differ from the one here.
+
+        The net profit margin includes the discontinued operations, the pretax profit margin and the operating margin stop
+        higher up the income statement, and the gross margin measures the profit after the cost of the goods sold only.
+
         Also known as: continuous operations profit margin, net margin from continuing operations.
+
+        For more information, see the following sources:
+
+        - IFRS Foundation, IFRS 5 Non-current Assets Held for Sale and Discontinued Operations:
+          https://www.ifrs.org/issued-standards/list-of-standards/ifrs-5-non-current-assets-held-for-sale-and-discontinued-operations/
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -8688,18 +9287,47 @@ class Ratios:
         Calculate the EBITDA margin, a profitability ratio that measures the percentage of revenue that remains as
         earnings before interest, taxes, depreciation and amortization (EBITDA).
 
-        The EBITDA margin approximates a company's core operating profitability before the
-        effects of financing decisions (interest), tax jurisdictions, and non-cash
-        accounting choices around fixed and intangible assets (depreciation and
-        amortization). This makes it a metric for comparing operating
-        performance across companies with different capital structures, tax regimes,
-        and depreciation policies.
+        The EBITDA margin is the share of revenue left as earnings before interest, taxes, depreciation and amortization.
+        It approximates the cash-like profit of the operations before the effects of financing (interest), of the tax
+        jurisdictions a company operates in, and of the accounting for its fixed and intangible assets (depreciation and
+        amortization), which makes it a way to compare the operating profitability of companies with different capital
+        structures, tax regimes and depreciation policies.
 
         The formula for the EBITDA margin is as follows:
 
         - EBITDA Margin = (Operating Income + Depreciation and Amortization) / Revenue
 
+        Where Operating Income and Revenue come from the income statement and Depreciation and Amortization from the cash
+        flow statement, where it is added back to the net income. All three are the amounts of the same period; on
+        quarterly data that is a single quarter, unless a trailing window sums several quarters, such as four for the
+        trailing twelve months.
+
+        A higher margin means more of each unit of revenue is left to pay for investment, interest, taxes and the
+        shareholders. It is compared within an industry and over time, and next to the operating margin: the gap between
+        the two is the depreciation and amortization, which is large for capital-intensive companies such as telecom
+        operators and small for service companies, so the EBITDA margin flatters the first group.
+
+        EBITDA is not defined in IFRS or US GAAP, and leaving out depreciation does not make the cost of the assets go
+        away: a company that must replace its equipment every few years spends that cash on capital expenditures, which
+        the free cash flow margin and the free cash flow to EBITDA ratio take into account. Lease accounting changes the
+        margin as well. Under IFRS 16 a lessee depreciates a right-of-use asset and pays interest on the lease liability,
+        so the whole lease cost falls outside EBITDA, while under US GAAP an operating lease keeps a single lease expense
+        inside the operating income; the same company has a higher EBITDA margin under IFRS. Operating income can also
+        include impairments, restructuring costs or gains on disposals that are not part of the recurring business, and
+        the depreciation and amortization of the cash flow statement can include items, such as the amortization of
+        financing costs, that are not in the operating income.
+
+        The gross margin, the operating margin, the pretax profit margin and the net profit margin measure the profit at
+        the other levels of the income statement, and the enterprise value to EBITDA, net debt to EBITDA and EBITDA
+        interest coverage ratios set EBITDA against the value, the debt and the interest of the company.
+
         Also known as: EBITDA-to-revenue ratio.
+
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
+        - IFRS Foundation, IFRS 16 Leases: https://www.ifrs.org/issued-standards/list-of-standards/ifrs-16-leases/
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -8923,13 +9551,37 @@ class Ratios:
         """
         Calculate the pretax profit margin: the share of revenue a company keeps as profit before paying taxes.
 
-        The pretax profit margin is the share of revenue left as profit after all expenses and interest but
-        before income taxes. Leaving taxes out shows how efficiently a company generates profit from its revenue,
-        apart from the tax regimes it operates in.
+        The pretax profit margin is the share of revenue left as profit after all expenses and interest but before income
+        taxes. Leaving the taxes out shows how much profit a company makes from its revenue apart from the tax regimes it
+        operates in and the tax planning it does, which makes companies in different countries easier to compare than on
+        the net profit margin.
 
         The formula for the pretax profit margin is as follows:
 
         - Pretax Profit Margin = Income Before Tax / Revenue
+
+        Where Income Before Tax and Revenue come from the income statement and are the amounts of the same period; on
+        quarterly data that is a single quarter, unless a trailing window sums several quarters, such as four for the
+        trailing twelve months.
+
+        A higher margin means more of each unit of revenue remains for the government and the shareholders. It sits in the
+        extended DuPont analysis between the operating margin and the net profit margin: the interest burden ratio, the
+        income before tax over the operating income, measures how much of the operating profit the interest and the other
+        non-operating items take, and the tax burden ratio, the net income over the income before tax, how much the taxes
+        take. The pretax margin times the tax burden ratio is the net profit margin, and the return on equity is the
+        product of the tax burden, the interest burden, the operating margin, the asset turnover and the financial
+        leverage.
+
+        The margin is compared with the company's own history and with peers in the same industry. It includes the
+        interest, so between two companies with the same operations the one with more debt has the lower pretax margin,
+        which is why the operating margin is the measure of the operations alone. It also includes the non-operating items
+        that companies report above the tax line, such as gains and losses on investments, foreign exchange results,
+        impairments and the share of profit of associates, so one large item can move it in a single year without any
+        change in the business. For a company with a loss, the margin is negative, and its size says little about how far
+        the business is from breaking even.
+
+        The gross margin, the operating margin, the EBITDA margin and the net profit margin measure the profit at the
+        other levels of the income statement, and the effective tax rate takes the step from the pretax to the net profit.
 
         Also known as: pretax margin, EBT margin.
 
@@ -9287,14 +9939,40 @@ class Ratios:
         Calculate the operating return on assets, the operating income against the average
         total assets.
 
-        The operating return on assets is the return on assets measured with the operating income, which is
-        before interest and taxes. Unlike the return on assets, it does not depend on how the company is financed
-        or where it pays its taxes: two companies with the same operations but different leverage have the same
-        operating return on assets. It is the asset-based counterpart of the return on capital employed.
+        The operating return on assets is the return on assets measured with the operating income, which is before
+        interest and taxes. Unlike the return on assets, it does not depend on how the company is financed or where it
+        pays its taxes: two companies with the same operations but different leverage have the same operating return on
+        assets. It answers how much operating profit the business earns on everything it owns, and is the asset-based
+        counterpart of the return on capital employed.
 
         The formula for the operating return on assets is as follows:
 
         - Operating Return on Assets = Operating Income / Average Total Assets
+
+        Where Operating Income comes from the income statement and Average Total Assets is the average of the total assets
+        on the balance sheet at the start and the end of the period. With a trailing window, the operating income is
+        summed over the trailing periods and the total assets averaged over the period ends that open and close them. On
+        quarterly data without a trailing window the income is that of one quarter, so the return is about a quarter of
+        the annual one. The ratio is a decimal, so 0.08 is 8%.
+
+        A higher return means the assets produce more operating profit. It is the operating margin times the asset
+        turnover, so the same return can come from a wide margin on few sales or a thin margin on many, and the DuPont
+        analysis splits it that way (Soliman, 2008). It is compared with the company's own history and with peers in the
+        same industry, and against the cost of capital: a return persistently below what lenders and shareholders require
+        destroys value.
+
+        The numerator is before interest and taxes, but the denominator holds all assets, including cash and investments
+        whose income is not in the operating income, so a company with a large cash pile shows a lower return than its
+        operations earn. Nissim and Penman (2001) separate the operating assets from the financial ones for that reason,
+        as in the return on net operating assets. The assets are at book value: old, largely depreciated assets give a
+        high return, recent investments a low one, and goodwill from acquisitions lowers it compared with a company that
+        grew by itself. The operating income can include one-off items such as impairments and restructuring charges.
+        Under IFRS 16 a lessee carries right-of-use assets and reports the lease cost as depreciation and interest, so
+        both its assets and its operating income are higher than under US GAAP.
+
+        The return on assets uses the net income, the return on capital employed and the return on invested capital use
+        the capital employed or invested, the return on net operating assets the operating assets net of operating
+        liabilities, and the cash return on assets the operating cash flow.
 
         Also known as: OROA, operating ROA, EBIT to average total assets.
 
@@ -9302,6 +9980,10 @@ class Ratios:
 
         - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
           Analysis Techniques".
+        - Nissim, D. and Penman, S.H. (2001). "Ratio Analysis and Equity Valuation: From Research to Practice." Review of
+          Accounting Studies, 6(1), 109-154.
+        - Soliman, M.T. (2008). "The Use of DuPont Analysis by Market Participants." The Accounting Review, 83(3),
+          823-853.
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -9409,21 +10091,47 @@ class Ratios:
         uses its assets to generate operating cash flow.
 
         The cash return on assets is the return on assets measured with the operating cash flow instead of the
-        accrual-based net income. That makes it less sensitive to non-cash accounting choices (e.g. depreciation
-        method, revenue recognition timing, working capital accruals).
+        accrual-based net income. It answers how much cash the business generates on everything it owns, and is less
+        sensitive to non-cash accounting choices, such as the depreciation method, the timing of revenue recognition and
+        working capital accruals.
 
         The formula for the cash return on assets is as follows:
 
         - Cash Return on Assets = Cash Flow from Operations / Average Total Assets
 
-        Comparing cash ROA to ROA is a useful earnings-quality cross-check: a cash ROA that persistently trails
-        ROA can indicate that reported profits are not being converted into cash.
+        Where Cash Flow from Operations comes from the cash flow statement and Average Total Assets is the average of the
+        total assets on the balance sheet at the start and the end of the period. With a trailing window, the cash flow is
+        summed over the trailing periods and the total assets averaged over the period ends that open and close them. On
+        quarterly data without a trailing window the cash flow is that of one quarter, so the return is about a quarter of
+        the annual one. The ratio is a decimal, so 0.10 is 10%.
+
+        A higher return means the assets generate more cash. Comparing the cash return on assets with the return on assets
+        is a useful earnings-quality cross-check: a cash return that persistently trails the return on assets can indicate
+        that reported profits are not being converted into cash. Sloan (1996) finds that earnings that rest on accruals
+        persist less than earnings backed by cash flows and that the market does not fully price the difference. It is
+        compared with the company's own history and with peers in the same industry.
+
+        The operating cash flow comes before the capital expenditures and adds back depreciation, so a capital-intensive
+        company has a high cash return on assets that it must largely reinvest. It is also before or after interest
+        depending on the accounting: IAS 7 lets a company report interest paid under operating or financing activities,
+        and under IFRS 16 the lease payments of a lessee fall under financing, so an IFRS reporter can show a higher cash
+        return than a US company with the same business. Working capital moves the cash flow from year to year, and
+        stock-based compensation is added back as a non-cash expense. The assets are at book value, so old assets and
+        acquisitions, which add goodwill, move the denominator for reasons unrelated to the cash the business generates.
+
+        The return on assets uses the net income, the operating return on assets the operating income, the cash return on
+        equity and the cash return on invested capital set the cash flow against the equity and the invested capital, and
+        the income quality ratio compares the operating cash flow with the net income directly.
 
         Also known as: cash ROA.
 
         For more information, see the following sources:
 
         - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley (cash flow ratios).
+        - Sloan, R.G. (1996). "Do Stock Prices Fully Reflect Information in Accruals and Cash Flows about Future
+          Earnings?" The Accounting Review, 71(3), 289-315.
+        - IFRS Foundation, IAS 7 Statement of Cash Flows:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-7-statement-of-cash-flows/
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -10826,18 +11534,44 @@ class Ratios:
         Calculate the free cash flow to operating cash flow ratio, a profitability ratio that measures
         the amount of free cash flow a company generates for every dollar of operating cash flow.
 
-        The free cash flow to operating cash flow ratio is the share of the cash from operations that is left
-        as free cash flow, the cash available after all expenses and investments. It shows how well a company's
-        operating activities translate into cash it can freely use.
+        The free cash flow to operating cash flow ratio is the share of the cash from operations that is left once the
+        capital expenditures are paid. It answers how much of the cash the business generates is free to pay dividends,
+        buy back shares or repay debt, and how much the company needs to put back into its assets to keep and grow them.
 
         The formula for the free cash flow to operating cash flow ratio is as follows:
 
         - Free Cash Flow to Operating Cash Flow Ratio = Free Cash Flow / Cash Flow from Operations
 
-        A higher ratio means the company generates strong free cash flow relative to its operating cash flow,
-        which could signify efficient capital management.
+        Where Free Cash Flow is the cash flow from operations minus the capital expenditures, and both come from the cash
+        flow statement and are the amounts of the same period; on quarterly data that is a single quarter, unless a
+        trailing window sums several quarters, such as four for the trailing twelve months. As the free cash flow is the
+        operating cash flow less the investment, the ratio is one minus the capital expenditures over the operating cash
+        flow.
+
+        A ratio close to 1 means the business needs little investment and keeps nearly all of its operating cash; a low
+        ratio means much of it goes back into the assets. The level follows from the business model: a software company or
+        a consultancy needs few physical assets, a utility, a telecom operator or a chipmaker many, so the ratio is
+        compared with peers in the same industry and over time. A falling ratio can mean a company invests to grow, which
+        is good when the investment earns more than its cost, or that its assets need more upkeep.
+
+        Capital expenditures come in projects, so the ratio drops in the year a plant is built and recovers after; it is
+        best read over several years. A company that postpones maintenance raises it for a while at the cost of its
+        future, and one that grows by acquisitions, which are not capital expenditures, keeps it high where a company that
+        builds the same capacity does not. When the operating cash flow is negative, the ratio loses its meaning, as a
+        negative free cash flow over a negative operating cash flow gives a positive ratio. IFRS 16 moves the lease
+        payments of a lessee out of the operating cash flow into financing, and the leased assets do not count as capital
+        expenditures, so a company that leases its assets shows a higher ratio than one that buys them.
+
+        The capex to operating cash flow ratio is its complement, the free cash flow margin sets the free cash flow
+        against revenue, and the capex intensity and the capex to depreciation ratio relate the investment to the sales
+        and to the depreciation.
 
         Also known as: FCF to OCF ratio.
+
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley (cash flow ratios).
+        - IFRS Foundation, IFRS 16 Leases: https://www.ifrs.org/issued-standards/list-of-standards/ifrs-16-leases/
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -10944,17 +11678,44 @@ class Ratios:
         Calculate the free cash flow margin, a profitability ratio that measures the
         percentage of revenue that is converted into free cash flow.
 
-        The free cash flow margin is the cash a company actually generates, after capital expenditures, for
-        every dollar of revenue. Unlike the net profit margin, which can be distorted by non-cash accounting
-        items (e.g. depreciation, stock-based compensation, deferred taxes) and by working capital timing, it is
-        a margin in cash.
+        The free cash flow margin is the cash a company actually generates, after its capital expenditures, for every unit
+        of revenue. Unlike the net profit margin, which non-cash items such as depreciation, stock-based compensation and
+        deferred taxes and the timing of working capital can move, it is a margin in cash, and it answers how much of each
+        sale the company could pay out, use to repay debt or keep.
 
         The formula for the free cash flow margin is as follows:
 
         - Free Cash Flow Margin = Free Cash Flow / Revenue
 
-        A persistently low or declining free cash flow margin relative to the net profit margin can be a
-        quality-of-earnings warning sign.
+        Where Free Cash Flow is the cash flow from operations minus the capital expenditures, from the cash flow
+        statement, and Revenue comes from the income statement, both the amounts of the same period; on quarterly data
+        that is a single quarter, unless a trailing window sums several quarters, such as four for the trailing twelve
+        months. The ratio is a decimal, so 0.10 is 10% of revenue.
+
+        A higher margin means more of the revenue is left as cash after the business has paid for its upkeep and growth.
+        It is compared with the company's own history and with peers in the same industry, and with the net profit margin:
+        a persistently low or declining free cash flow margin relative to the net profit margin can be a
+        quality-of-earnings warning sign, as the profit rests on accruals or on investment that the income statement
+        spreads over years. Sloan (1996) finds that earnings backed by cash flows persist more than earnings that rest on
+        accruals.
+
+        Capital expenditures come in projects, so a year of heavy investment gives a low or negative margin for a company
+        that is building capacity it will earn on later; the margin is best read over several years. Stock-based
+        compensation is added back in the operating cash flow, so a company that pays its staff in shares shows a higher
+        margin than one that pays them in cash. IAS 7 lets a company report interest paid under operating or financing
+        activities, and IFRS 16 moves the lease payments of a lessee into financing, so the margin of an IFRS reporter can
+        be higher than that of a US company with the same business. Acquisitions are not capital expenditures, so a
+        company that buys its growth looks better on this margin than one that builds it.
+
+        The operating cash flow to sales ratio leaves the capital expenditures in, the free cash flow to operating cash
+        flow ratio shows how much of the operating cash remains, the free cash flow yield sets the free cash flow against
+        the market value, and the net profit margin is its accrual counterpart.
+
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley (cash flow ratios).
+        - Sloan, R.G. (1996). "Do Stock Prices Fully Reflect Information in Accruals and Cash Flows about Future
+          Earnings?" The Accounting Review, 71(3), 289-315.
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -11051,15 +11812,37 @@ class Ratios:
         Calculate the tax burden ratio, which is the ratio of a company's net income to its income before tax,
         indicating how much of a company's income is retained after taxes.
 
-        The tax burden ratio is the portion of a company's pretax earnings that it keeps after taxes, and one of
-        the components of the extended (five-step) DuPont analysis. It gives insight into the tax efficiency of
-        the company and its ability to manage its tax liabilities.
+        The tax burden ratio is the portion of a company's pretax earnings that it keeps after taxes, and one of the
+        components of the extended (five-step) DuPont analysis. It answers how much of what the business earns before
+        taxes reaches the shareholders, and with it how heavily the company is taxed, through the countries it operates
+        in, its tax planning and the incentives it uses.
 
         The formula for the tax burden ratio is as follows:
 
         - Tax Burden Ratio = Net Income / Income Before Tax
 
-        One minus the ratio is roughly the effective tax rate, so a higher ratio means a lower tax charge.
+        Where Net Income and Income Before Tax come from the income statement and are the amounts of the same period; on
+        quarterly data that is a single quarter, unless a trailing window sums several quarters, such as four for the
+        trailing twelve months. One minus the ratio is roughly the effective tax rate, so a higher ratio means a lower tax
+        charge.
+
+        The extended DuPont analysis writes the return on equity as the tax burden times the interest burden (the income
+        before tax over the operating income) times the operating margin times the asset turnover times the equity
+        multiplier, so a change in the return on equity can be traced to taxes, financing costs, operating profitability,
+        asset use or leverage. The ratio is compared with the company's own history and with peers that operate in the
+        same countries, since the statutory rates differ between them.
+
+        The net income can differ from the income before tax by more than the tax: it also includes the result of
+        discontinued operations, which is presented after tax under IFRS 5, so a gain on a sale can lift the ratio above
+        1. The tax expense of IAS 12 includes deferred taxes, so a change in a tax rate or the recognition of losses
+        carried forward moves the ratio for a year without any change in the taxes paid, which the cash tax rate shows
+        instead. When the income before tax is negative, the ratio loses its meaning: a loss with a tax benefit gives a
+        positive ratio, and a loss with a tax charge a negative one. One-off items that are not deductible, such as an
+        impairment of goodwill, raise the effective tax rate and lower the ratio.
+
+        The effective tax rate measures the same tax charge directly, the cash tax rate the taxes paid in cash, the
+        interest burden ratio is the step before it in the DuPont analysis, and the pretax profit margin and the net
+        profit margin are the margins it connects.
 
         Also known as: tax efficiency ratio, net income per EBT, net income to pre-tax income.
 
@@ -11067,6 +11850,8 @@ class Ratios:
 
         - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
           Analysis Techniques".
+        - IFRS Foundation, IAS 12 Income Taxes:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-12-income-taxes/
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -11163,18 +11948,47 @@ class Ratios:
         Calculate the cash tax rate, which measures the percentage of pretax income that is actually paid out in cash
         taxes, as opposed to the accrual-based effective tax rate.
 
-        The cash tax rate is the share of its pretax income a company actually pays in taxes. It can differ for
-        years from the tax expense in the income statement because of deferred taxes, prepayments and
-        settlements of earlier years.
+        The cash tax rate is the share of its pretax income a company actually pays in taxes in cash. The effective tax
+        rate uses the tax expense of the income statement, which includes deferred taxes, so the two can differ for years.
+        The cash tax rate answers how much of its profit a company really hands over to governments, and whether its
+        reported earnings rely on taxes that are deferred rather than saved.
 
         The formula for the cash tax rate is as follows:
 
         - Cash Tax Rate = Income Taxes Paid / Income Before Tax
 
-        Compared with the effective tax rate, it shows whether reported earnings rely on taxes that are deferred
-        rather than saved.
+        Where Income Taxes Paid comes from the cash flow statement and Income Before Tax from the income statement, both
+        the amounts of the same period; on quarterly data that is a single quarter, unless a trailing window sums several
+        quarters, such as four for the trailing twelve months. A period with zero or negative income before tax has no
+        meaningful tax rate and gives no ratio. The rate is a decimal, so 0.21 is 21%.
+
+        A cash tax rate below the effective tax rate means the company defers part of its tax, through accelerated tax
+        depreciation, losses carried forward, tax credits or timing differences; one above it means it pays taxes on
+        profits reported earlier or settles past disputes. Dyreng, Hanlon and Maydew (2008) measure tax avoidance with the
+        cash effective tax rate summed over up to ten years, as the taxes paid in a single year jump with prepayments,
+        refunds and settlements of earlier years that have little to do with that year's profit, and they find that some
+        companies keep a low rate for a decade. A trailing window over several years follows the same idea.
+
+        The taxes paid in a year include instalments on the current year's profit and payments on earlier years, while the
+        pretax income is that of the year, so a single year's rate can exceed 1 or be negative after a refund. IAS 12 (and
+        ASC 740 under US GAAP) requires the tax expense to include the deferred tax on temporary differences, which is why
+        the accrual rate is smoother. When the data has no income taxes paid for a year, the rate shows as 0, which is
+        missing data rather than a company that paid no tax. The pretax income includes the profits of all jurisdictions,
+        so a company with losses in one country and profits in another pays taxes on the profits while the combined pretax
+        income is small.
+
+        The effective tax rate uses the tax expense, the tax rate divergence measures the gap between the cash and the
+        book rate, the tax to book income ratio and the tax expense surprise use the tax expense to judge the quality of
+        earnings, and the tax burden ratio is the share of the pretax income that remains after the tax expense.
 
         Also known as: cash effective tax rate.
+
+        For more information, see the following sources:
+
+        - Dyreng, S. D., M. Hanlon and E. L. Maydew (2008). "Long-Run Corporate Tax Avoidance." The Accounting Review,
+          83(1), 61-82.
+        - IFRS Foundation, IAS 12 Income Taxes:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-12-income-taxes/
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -12094,20 +12908,49 @@ class Ratios:
         Calculate the free cash flow to EBITDA ratio, the share of EBITDA that remains as
         free cash flow after interest, taxes, working capital and capital expenditure.
 
-        EBITDA stands in for cash flow in leverage ratios such as net debt to EBITDA, and the free cash flow to
-        EBITDA ratio shows how good a proxy it is for a company: how much of the EBITDA is available to repay
-        debt.
+        EBITDA stands in for cash flow in leverage ratios such as the net debt to EBITDA ratio, and the free cash flow to
+        EBITDA ratio shows how good a proxy it is for a company: how much of the EBITDA remains as free cash flow once the
+        interest, the taxes, the working capital and the capital expenditures are paid, and so how much is available to
+        repay debt.
 
         The formula for the free cash flow to EBITDA ratio is as follows:
 
-        - Free Cash Flow to EBITDA = Free Cash Flow / (Operating Income + Depreciation and
-          Amortization)
+        - Free Cash Flow to EBITDA = Free Cash Flow / (Operating Income + Depreciation and Amortization)
 
-        Where EBITDA is the operating income plus depreciation and amortization, as in the EBITDA margin.
+        Where EBITDA is the operating income plus depreciation and amortization, as in the EBITDA margin, with the
+        Operating Income from the income statement and the Depreciation and Amortization from the cash flow statement, and
+        Free Cash Flow is the cash flow from operations minus the capital expenditures, from the cash flow statement. All
+        are the amounts of the same period; on quarterly data that is a single quarter, unless a trailing window sums
+        several quarters, such as four for the trailing twelve months. An EBITDA of zero or less gives no ratio, as the
+        ratio would flip sign.
+
         Capital-heavy businesses (utilities, telecoms, manufacturers) convert little of their EBITDA, asset-light
-        businesses (software, services) most of it.
+        businesses (software, services) most of it, since the capital expenditures are the largest step between the two. A
+        ratio that falls over time while EBITDA grows means the growth absorbs cash, in working capital or investment, and
+        a leverage ratio on EBITDA then flatters the company's ability to repay its debt. It is compared with the
+        company's own history and with peers in the same industry.
+
+        The free cash flow is after the interest paid where the company reports interest under operating activities, which
+        US GAAP requires and IAS 7 allows, so between two companies with the same operations the one with more debt
+        converts less of its EBITDA. Capital expenditures are lumpy, so a year of heavy investment depresses the ratio,
+        and acquisitions, which are not capital expenditures, leave it untouched. Under IFRS 16 the lease cost of a lessee
+        falls outside EBITDA while the principal repayments fall outside the free cash flow too, so both rise and the
+        ratio of a company that leases much of its assets is not comparable with that of a US company. EBITDA is not
+        defined in IFRS or US GAAP, and the depreciation and amortization of the cash flow statement can include items
+        that are not in the operating income.
+
+        The EBITDA margin and the free cash flow margin set the two against revenue, the net debt to EBITDA and gross debt
+        to EBITDA ratios use the EBITDA this ratio tests, and the free cash flow conversion compares the free cash flow
+        with the net income.
 
         Also known as: FCF/EBITDA, EBITDA cash conversion, EBITDA to FCF conversion, cash conversion of EBITDA.
+
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley (cash flow ratios).
+        - IFRS Foundation, IAS 7 Statement of Cash Flows:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-7-statement-of-cash-flows/
+        - IFRS Foundation, IFRS 16 Leases: https://www.ifrs.org/issued-standards/list-of-standards/ifrs-16-leases/
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -14257,18 +15100,44 @@ class Ratios:
         Calculate the cash flow coverage ratio, a solvency ratio that measures a company's
         ability to pay off its debt with its operating cash flow.
 
-        The cash flow coverage ratio compares the cash a company generates from its operations with its total
-        debt. It shows how well the company could meet its debt obligations from that cash, and a higher ratio
-        means a stronger ability to cover the debt.
+        The cash flow coverage ratio compares the cash a company generates from its operations in a year with its total
+        debt. It answers how well the company could meet its debt from the cash its business brings in: the inverse of the
+        ratio is roughly the number of years of operating cash flow it would take to repay all of the debt.
 
         The formula for the cash flow coverage ratio is as follows:
 
         - Cash Flow Coverage Ratio = Cash Flow from Operations / Total Debt
 
+        Where Cash Flow from Operations comes from the cash flow statement and Total Debt, the short-term and long-term
+        borrowings, from the balance sheet at the end of the period. As the ratio sets a year of cash flow against the
+        debt, quarterly data defaults to the trailing twelve months.
+
+        A higher ratio means a stronger ability to cover the debt from operations, and a falling one that the debt grows
+        faster than the cash flow that services it. Beaver (1966) finds a close relative of this ratio, the cash flow over
+        the total liabilities, to be the best single predictor of failure among the ratios he tests, and Mills and
+        Yamamura (1998) argue that cash flow ratios show the ability to pay obligations better than balance sheet ratios.
+        It is compared with the company's own history and with peers in the same industry, since a utility with stable
+        cash flows can carry more debt per unit of cash flow than a cyclical company.
+
+        The operating cash flow comes before the capital expenditures and the dividends, so not all of it is available to
+        repay debt; the free operating cash flow to debt ratio deducts the capital expenditures. It moves with working
+        capital, which a company can manage around the reporting date, and IAS 7 lets a company report interest paid under
+        operating or financing activities, so the operating cash flow of an IFRS reporter can be before interest where
+        that of a US company is after it. Whether lease liabilities count as debt depends on the accounting and the data:
+        under IFRS 16 the lease payments of a lessee move out of the operating cash flow into financing, while the lease
+        liability can be part of the debt. Cash is not deducted, so a company with large cash holdings looks more indebted
+        than on a net debt basis.
+
+        The solvency ratio uses a rougher cash flow against all liabilities, the free operating cash flow to debt and
+        funds from operations to debt ratios are the rating agency variants, the short-term coverage ratio sets the
+        operating cash flow against the short-term debt, and the net debt to EBITDA ratio uses EBITDA and the debt net of
+        cash.
+
         For more information, see the following sources:
 
         - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley (cash flow ratios).
         - Mills, J. R. and J. H. Yamamura (1998). "The Power of Cash Flow Ratios." Journal of Accountancy, October 1998.
+        - Beaver, W. H. (1966). "Financial Ratios As Predictors of Failure." Journal of Accounting Research, 4, 71-111.
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -14807,16 +15676,46 @@ class Ratios:
         Calculate the long-term debt to capitalization ratio, the share of a company's
         permanent capital (long-term debt plus equity) that is financed with long-term debt.
 
-        The long-term debt to capitalization ratio looks only at the capital a company has raised for the long
-        run. Unlike the debt to capital ratio, which counts all debt, it leaves out the short-term debt and the
-        current portion of the long-term debt, so it shows how the company funds itself for the long run. It lies
-        between 0 and 1 while the equity is positive.
+        The long-term debt to capitalization ratio looks only at the capital a company has raised for the long run, its
+        long-term debt and its equity, and measures the share of it that is borrowed. Unlike the debt to capital ratio,
+        which counts all debt, it leaves out the short-term debt and the current portion of the long-term debt, so it
+        answers how the company funds its permanent assets, such as plants, networks and acquisitions.
 
         The formula for the long-term debt to capitalization ratio is as follows:
 
         - Long Term Debt to Capitalization = Long Term Debt / (Long Term Debt + Total Equity)
 
+        Where Long Term Debt and Total Equity come from the balance sheet at the end of the period. The equity is the
+        total equity, including the minority interest, as for the debt to capital ratio. With a trailing window, both are
+        averaged over that many period ends. The ratio lies between 0 and 1 while the equity is positive.
+
+        A higher ratio means more of the permanent capital is borrowed, which raises the fixed interest the company must
+        pay whatever its results, and with it the risk to the shareholders and the lenders. It is compared with the
+        company's own history and with peers in the same industry, as a utility with regulated, stable cash flows can
+        carry far more long-term debt than a technology company. Rajan and Zingales (1995) compare the measures of
+        leverage and argue that the debt over the debt plus equity is a better measure of the effect of past financing
+        than ratios that include all liabilities, which also hold trade credit and other operating items.
+
+        The equity is at book value, which reflects the past: buybacks, losses and write-downs lower it and push the ratio
+        towards and beyond 1, and a negative equity makes the ratio exceed 1 or turn negative, which no longer reads as a
+        share. A company that funds itself with short-term debt or rolls over commercial paper shows a low ratio while it
+        depends heavily on lenders, so the ratio is read next to the short-term debt ratio. The long-term debt falls into
+        the current portion as it comes within a year of maturity, so the ratio drops as a bond nears repayment without
+        any change in the financing. Whether lease liabilities count as long-term debt depends on the accounting and the
+        data, as IFRS 16 brings nearly all leases onto the balance sheet.
+
+        The debt to capital ratio counts all debt, the debt to equity and net debt to equity ratios relate the debt to the
+        equity alone, the debt to market cap ratio uses the market value of the equity, and the short-term debt ratio
+        measures the share of the debt that is short-term.
+
         Also known as: long-term debt to capital, LT debt to capitalization.
+
+        For more information, see the following sources:
+
+        - CFA Institute (2020). "International Financial Statement Analysis." 4th edition, Wiley, chapter "Financial
+          Analysis Techniques".
+        - Rajan, R. G. and L. Zingales (1995). "What Do We Know about Capital Structure? Some Evidence from International
+          Data." The Journal of Finance, 50(5), 1421-1460.
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -15065,16 +15964,42 @@ class Ratios:
         Calculate the solvency ratio, the cash earnings (net income plus the non-cash
         depreciation and amortization) against all liabilities.
 
-        The solvency ratio shows how much of its total obligations, short and long term, a company could pay from
-        a year of cash earnings: the net income with the non-cash depreciation and amortization added back.
+        The solvency ratio is a company's cash earnings over a year, the net income with the non-cash depreciation and
+        amortization added back, against everything it owes, short and long term. It answers how many years of cash
+        earnings it would take to pay off all liabilities, the inverse of the ratio, and with it how much room the company
+        has to carry its obligations.
 
         The formula for the solvency ratio is as follows:
 
         - Solvency Ratio = (Net Income + Depreciation and Amortization) / Total Liabilities
 
-        A higher ratio is safer, and the level differs widely by industry.
+        Where Net Income comes from the income statement, Depreciation and Amortization from the cash flow statement and
+        Total Liabilities from the balance sheet at the end of the period. As the ratio compares a year of cash earnings
+        with the liabilities, quarterly data defaults to the trailing twelve months.
+
+        A higher ratio is safer: the company generates more cash relative to its obligations. Beaver (1966) finds this
+        ratio, the cash flow (net income plus depreciation, depletion and amortization) over the total debt, to be the
+        best single predictor among the ratios he tests of which companies later failed, already years before the failure.
+        It is compared with the company's own history and with peers in the same industry, since a utility with stable
+        cash flows can carry far more liabilities per unit of cash earnings than a cyclical manufacturer.
+
+        The numerator is a rough cash flow: it adds back depreciation and amortization but not the other non-cash items,
+        and it ignores the cash tied up in working capital and the capital expenditures, so the operating and free cash
+        flow give a more complete picture of the cash available. The total liabilities include more than debt, such as
+        trade payables, deferred revenue, provisions, pension obligations and deferred taxes, some of which are never paid
+        in cash or are settled by delivering a service. One-off items in the net income, such as an impairment or a gain
+        on a disposal, move the ratio for a year; an impairment is added back only where the cash flow statement reports
+        it within depreciation and amortization.
+
+        The cash flow coverage ratio sets the operating cash flow against the total debt only, the debt to assets and debt
+        to equity ratios measure the leverage on the balance sheet, and the interest coverage ratio measures the cover of
+        the interest.
 
         Also known as: cash flow to total liabilities (with net income plus depreciation as the cash flow).
+
+        For more information, see the following sources:
+
+        - Beaver, W. H. (1966). "Financial Ratios As Predictors of Failure." Journal of Accounting Research, 4, 71-111.
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -15179,14 +16104,43 @@ class Ratios:
         Calculate the preferred dividend coverage ratio, a solvency ratio that measures a company's ability to pay
         dividends owed to preferred shareholders out of its net income.
 
-        The preferred dividend coverage ratio is the number of times the net income covers the dividends owed to
-        the preferred shareholders, who are paid before the common shareholders.
+        The preferred dividend coverage ratio is the number of times the net income covers the dividends paid to the
+        preferred shareholders. Preferred shareholders are paid a fixed dividend before the common shareholders receive
+        anything, but after the lenders, so the ratio answers how safe that dividend is and how much room the earnings
+        leave for the common shareholders once it is paid.
 
         The formula for the preferred dividend coverage ratio is as follows:
 
         - Preferred Dividend Coverage Ratio = Net Income / abs(Preferred Dividends Paid)
 
+        Where Net Income comes from the income statement and Preferred Dividends Paid from the cash flow statement,
+        reported there as a negative outflow, hence its absolute value. Both are the amounts of the same period; on
+        quarterly data that is a single quarter, unless a trailing window sums several quarters, such as four for the
+        trailing twelve months. Without preferred dividends there is nothing to cover and the ratio is empty.
+
+        A ratio of 1 means the net income exactly covers the preferred dividends and leaves nothing for the common
+        shareholders; the higher the ratio, the more the earnings can fall before the preferred dividend is at risk. It is
+        compared with the company's own history, since a falling coverage shows a dividend that becomes harder to pay.
+
+        The net income is what remains after the interest, so the ratio says nothing about the debt that ranks ahead of
+        the preferred stock: a company with heavy interest charges can show ample preferred coverage in a good year and
+        none in a bad one. Graham and Dodd (1934) therefore judge a preferred stock by how often the earnings cover the
+        interest and the preferred dividends together, rather than the preferred dividends after the interest is paid. The
+        dividends are those paid in cash in the period, so a company that suspends the dividend on cumulative preferred
+        stock shows no dividend and an empty or flattering ratio, while the unpaid dividends accumulate as arrears that
+        come before any common dividend. Many companies have no preferred stock, and some that do report its dividends
+        together with the common dividends, in which case the ratio is empty as well. The net income includes one-off and
+        non-cash items, which make the cover look stronger or weaker for a single year.
+
+        The interest coverage ratio and the EBITDA interest coverage ratio measure the cover of the claims that rank
+        ahead, the dividend payout ratio compares all dividends with the earnings, and the earnings per share can deduct
+        the preferred dividends to show what is left per common share.
+
         Also known as: preferred dividend cover.
+
+        For more information, see the following sources:
+
+        - Graham, B. and D. L. Dodd (1934). "Security Analysis." McGraw-Hill.
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -16096,21 +17050,44 @@ class Ratios:
         Calculate the free operating cash flow (FOCF) to debt ratio of S&P Global Ratings: the cash flow left
         after capital expenditure as a share of the debt.
 
-        The free operating cash flow (FOCF) is the operating cash flow after the investment the business needs.
-        FOCF to debt is one of the supplementary ratios S&P Global Ratings uses next to its core ratios (FFO to
-        debt and debt to EBITDA). It shows how much of the debt the company could repay each year before
-        dividends and buybacks; the discretionary cash flow to debt also subtracts those.
+        The free operating cash flow (FOCF) is the operating cash flow after the investment the business needs. FOCF to
+        debt is one of the supplementary ratios S&P Global Ratings uses next to its core ratios (FFO to debt and debt to
+        EBITDA). It answers how much of the debt the company could repay each year from the cash left after keeping and
+        growing its assets, before dividends and buybacks; the discretionary cash flow to debt also subtracts those.
 
         The formula for the free operating cash flow to debt ratio is as follows:
 
         - FOCF = Cash Flow from Operations - abs(Capital Expenditure)
         - FOCF to Debt = FOCF / Total Debt
 
+        Where Cash Flow from Operations and Capital Expenditure come from the cash flow statement (the capital expenditure
+        is reported as a negative outflow, so its magnitude is subtracted) and Total Debt from the balance sheet at the
+        end of the period. As the ratio compares a year of cash flow with the debt, quarterly data defaults to the
+        trailing twelve months. A total debt of zero or less gives no ratio.
+
+        A higher ratio means the company could repay its debt sooner from the cash it generates; a negative one means the
+        operations do not even cover the investment and the debt can only be repaid from new financing or asset sales. It
+        is compared with the company's own history and with peers in the same industry.
+
+        The capital expenditures are lumpy, so a year of heavy investment depresses the ratio of a company that is
+        building future capacity, and the ratio is best read over several years. Acquisitions are not capital
+        expenditures, so a company that grows by buying others shows a higher ratio than one that builds the same
+        capacity. S&P adjusts the debt and the cash flow, for example for leases, pensions and surplus cash, and the ratio
+        here uses the reported figures, so it differs from the one in a rating report. IAS 7 lets a company report
+        interest paid under operating or financing activities, which changes the operating cash flow of two otherwise
+        equal companies, and stock-based compensation is added back as a non-cash expense.
+
+        The funds from operations to debt ratio is the core S&P ratio before working capital and investment, the
+        discretionary cash flow to debt ratio also deducts the dividends, the cash flow coverage ratio uses the operating
+        cash flow, and the net debt to EBITDA ratio sets the debt against EBITDA.
+
         Also known as: FOCF/debt, free operating cash flow to debt.
 
         For more information, see the following sources:
 
         - S&P Global Ratings (2013). "Corporate Methodology: Ratios And Adjustments."
+        - IFRS Foundation, IAS 7 Statement of Cash Flows:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-7-statement-of-cash-flows/
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -16677,9 +17654,10 @@ class Ratios:
         Calculate the degree of total leverage (DTL), the percentage change in net income for
         each percentage change in revenue: the operating and financial leverage combined.
 
-        The degree of total leverage (DTL) measures how strongly a change in revenue carries through to the
-        earnings of the shareholders. It is the product of the degree of operating leverage and the degree of
-        financial leverage over the same periods.
+        The degree of total leverage (DTL) measures how strongly a change in revenue carries through to the earnings of
+        the shareholders. Fixed operating costs make the operating income move more than the revenue, and fixed interest
+        makes the net income move more than the operating income; the degree of total leverage combines both, as the
+        product of the degree of operating leverage and the degree of financial leverage over the same periods.
 
         The formula for the degree of total leverage is as follows:
 
@@ -16687,11 +17665,38 @@ class Ratios:
         - Revenue Growth = (Revenue - Revenue(t-1)) / abs(Revenue(t-1))
         - DTL = Net Income Growth / Revenue Growth
 
-        This equals DOL * DFL over the same periods. Each change is taken over the absolute previous value, so a
-        change from a negative base keeps its sign. The ratio is unstable when revenue barely changes: a small
-        change gives a very large degree.
+        Where Net Income and Revenue come from the income statement and t-1 is the period before with annual data and the
+        same quarter a year earlier with quarterly data, so seasonality does not enter. With a trailing window, both are
+        summed over the trailing periods first. This equals DOL * DFL over the same periods. Each change is taken over the
+        absolute previous value, so a change from a negative base keeps its sign. A revenue that does not change gives no
+        ratio.
+
+        A DTL of 3 means a 1% rise in revenue came with a 3% rise in net income, and a 1% fall would come with a 3% fall.
+        A high degree means the earnings of the shareholders swing strongly with sales, which is good in an upturn and
+        painful in a downturn. Lev (1974) shows that operating leverage raises the risk of a company's stock, and
+        Mandelker and Rhee (1984) find that the degrees of operating and financial leverage together explain a large part
+        of the systematic risk of common stock, with companies trading one off against the other. It is compared with the
+        company's own history and with peers in the same industry.
+
+        Measured from two periods, the ratio is unstable when revenue barely changes: a small change gives a very large
+        degree, and it flips sign when the net income and the revenue move in opposite directions, for example when a
+        one-off gain or impairment, a tax change or a discontinued operation moves the net income. It therefore says most
+        over several periods and when revenue moves clearly. The textbook degree of leverage is defined at a level of
+        output, from the contribution margin and the fixed costs, which companies do not report; the ratio of growth rates
+        here measures the same sensitivity from the reported figures.
+
+        The degree of operating leverage and the degree of financial leverage are its two parts, the operating leverage
+        measures the share of fixed costs differently, and the interest coverage ratio shows how heavy the fixed interest
+        is.
 
         Also known as: DTL, degree of combined leverage, DCL, combined leverage, total leverage.
+
+        For more information, see the following sources:
+
+        - Lev, B. (1974). "On the Association Between Operating Leverage and Risk." Journal of Financial and Quantitative
+          Analysis, 9(4), 627-641.
+        - Mandelker, G.N. & Rhee, S.G. (1984). "The Impact of the Degrees of Operating and Financial Leverage on
+          Systematic Risk of Common Stock." Journal of Financial and Quantitative Analysis, 19(1), 45-57.
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -17194,17 +18199,47 @@ class Ratios:
         Calculate the earnings per share (EPS), a valuation ratio that measures the amount
         of net income earned per share of outstanding common stock.
 
-        Earnings per share (EPS) is the part of a company's profit that belongs to each outstanding share of its
-        common stock. It shows the profitability of a company on a per-share basis.
+        Earnings per share (EPS) is the part of a company's profit that belongs to each of its common shares. It turns the
+        net income, a figure that grows with the size of the company, into an amount per share that a shareholder can set
+        against the price paid for that share, which is why it is the denominator of the price-to-earnings ratio and the
+        numerator of the earnings yield.
 
         The formula for the earnings per share is as follows:
 
         - Earnings per Share = (Net Income - abs(Preferred Dividends Paid)) / Weighted Average Shares
 
+        Where Net Income comes from the income statement, Preferred Dividends Paid from the cash flow statement (reported
+        there as a negative outflow, hence its absolute value) and Weighted Average Shares are the number of shares
+        outstanding on average over the period, from the income statement. The preferred dividends are only deducted when
+        asked for; by default the ratio is the net income over the shares. The shares are the diluted ones by default,
+        which add the shares that options, warrants and convertible securities could create, and the basic ones otherwise.
+        On quarterly data the earnings are those of the single quarter, unless a trailing window sums several quarters
+        (four for the trailing twelve months) over the shares of the latest quarter.
+
+        EPS is read over time and against the share price rather than across companies: a company with ten times as many
+        shares has a tenth of the EPS for the same profit. Growth in EPS is the growth a shareholder takes part in, which
+        can differ from the growth of the net income.
+
+        IAS 33 (and ASC 260 under US GAAP) defines basic earnings per share as the profit attributable to the ordinary
+        shareholders, after the dividends on preference shares, over the weighted average number of ordinary shares, and
+        diluted earnings per share as the same with every dilutive potential share included. Without the deduction of the
+        preferred dividends, the default here overstates the EPS of a company with preferred stock. The deduction uses the
+        preferred dividends paid in cash, while IAS 33 deducts those of the period, including the dividends on cumulative
+        preference shares that were not declared. Several things move EPS without a change in the business: buybacks
+        shrink the share count and raise EPS without any profit growth, issuing shares in an acquisition lowers it, and
+        one-off items such as gains on a sale, impairments or restructuring charges flow through the net income. A loss
+        makes EPS negative and the price-to-earnings ratio built on it meaningless.
+
+        The revenue per share, the book value per share and the free cash flow per share put other figures on the same
+        per-share basis, the dividend payout ratio compares the dividends with the earnings, and the price-to-earnings
+        ratio and the earnings yield set the EPS against the share price.
+
         Also known as: EPS, net income per share.
 
         For more information, see the following sources:
 
+        - IFRS Foundation, IAS 33 Earnings per Share:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-33-earnings-per-share/
         - CFA Institute (2022). "CFA Program Level II Financial Ratio List."
         - Dahlquist, J. and R. Knight (2022). "Principles of Finance." OpenStax, Rice University, section 6.5 "Market
           Value Ratios".
@@ -17305,14 +18340,42 @@ class Ratios:
         Calculate the revenue per share, a valuation ratio that measures the amount
         of revenue generated per outstanding share of a company's stock.
 
-        The revenue per share is a company's revenue divided over its shares. It shows the company's ability to
-        generate revenue on a per-share basis.
+        The revenue per share is a company's revenue divided over its common shares: how much of the sales each share has
+        a claim on. It puts the top line on the same per-share basis as the share price, which makes it the denominator of
+        the price-to-sales ratio, and it shows whether the growth of the revenue reaches the shareholders or is spread
+        over more shares.
 
         The formula for the revenue per share is as follows:
 
         - Revenue per Share = Revenue / Weighted Average Shares
 
+        Where Revenue comes from the income statement and Weighted Average Shares are the number of shares outstanding on
+        average over the period, from the income statement, the diluted ones by default and the basic ones otherwise. On
+        quarterly data the revenue is that of the single quarter, unless a trailing window sums several quarters (four for
+        the trailing twelve months) over the shares of the latest quarter.
+
+        The revenue per share is read over time: when it grows more slowly than the revenue, the company has issued
+        shares, for example to pay for acquisitions or its employees, and when it grows faster, buybacks have shrunk the
+        share count. Across companies the level means little, as it depends on the number of shares a company happens to
+        have.
+
+        Revenue is not profit, so a high revenue per share says nothing about how much of it the shareholders keep: a
+        retailer has far more revenue per share than a software company of the same value, because it earns a much smaller
+        margin on it. The earnings per share and the free cash flow per share measure what is left. Revenue also depends
+        on how it is recognized: under IFRS 15 a company that acts as an agent reports only its commission as revenue,
+        where a principal reports the full amount the customer pays, so two companies with the same business can report
+        very different revenue per share.
+
+        The price-to-sales ratio divides the share price by the revenue per share, and the earnings per share, the book
+        value per share and the operating and free cash flow per share put other figures on the same per-share basis.
+
         Also known as: sales per share.
+
+        For more information, see the following sources:
+
+        - CFA Institute (2022). "CFA Program Level II Financial Ratio List."
+        - IFRS Foundation, IFRS 15 Revenue from Contracts with Customers:
+          https://www.ifrs.org/issued-standards/list-of-standards/ifrs-15-revenue-from-contracts-with-customers/
 
         Args:
             diluted (bool, optional): Whether to use diluted shares in the calculation. Defaults to True.
@@ -18534,13 +19597,39 @@ class Ratios:
         Calculate the book value per share, a valuation ratio that measures the
         amount of common equity value per share outstanding.
 
-        The book value per share is the net worth of a company, as the balance sheet records it, that belongs to
-        each outstanding share of common stock. The preferred stock is deducted, since it ranks ahead of the
-        common shareholders.
+        The book value per share is the equity of a company, as its balance sheet records it, that belongs to each common
+        share. It is the accounting counterpart of the share price: what the shareholders have put into the company and
+        left in it as retained earnings, per share, which makes it the anchor of the price-to-book ratio and of valuations
+        that start from the equity on the balance sheet.
 
         The formula for the book value per share is as follows:
 
         - Book Value per Share = (Total Shareholder Equity - Preferred Stock) / Weighted Average Shares
+
+        Where Total Shareholder Equity and Preferred Stock come from the balance sheet and Weighted Average Shares are the
+        number of shares outstanding on average over the period, from the income statement, the diluted ones by default
+        and the basic ones otherwise. The preferred stock is deducted, since it ranks ahead of the common shareholders.
+        With a trailing window, the equity, the preferred stock and the shares are each averaged over that many periods.
+
+        A rising book value per share means the company adds to its equity per share, through retained profits or through
+        issuing shares above book value. It is compared over time and with the share price; across companies it says
+        little on its own, since it depends on the number of shares.
+
+        Book value is a record of past transactions, not a market value. Under IAS 16 most companies carry property, plant
+        and equipment at cost less depreciation, and IAS 38 does not let a company recognize the brands, customer
+        relationships and know-how it builds itself, while it does recognize those it acquires, with goodwill. A software
+        or consumer brand company therefore has a book value far below what its business is worth, and an acquisitive
+        company more book value than one that grew by itself. Buybacks above book value lower the book value per share and
+        can make the equity negative, which says more about the payout than about the health of the company. The shares
+        are the weighted average of the period rather than those outstanding at its end, so after a large issue or buyback
+        the two differ. The preferred stock is deducted at its carrying amount, which can be lower than what the preferred
+        shareholders are entitled to in a liquidation. Penman (2013) shows how book value enters valuation through the
+        residual earnings model, where the value of the equity is its book value plus the present value of the profits
+        above the required return on it.
+
+        The tangible book value per share deducts the goodwill and intangible assets as well, the price-to-book ratio
+        divides the share price by the book value per share, and the earnings per share and revenue per share put the
+        flows on the same per-share basis.
 
         Also known as: BVPS, net asset value per share.
 
@@ -18549,6 +19638,9 @@ class Ratios:
         - Dahlquist, J. and R. Knight (2022). "Principles of Finance." OpenStax, Rice University, section 6.5 "Market
           Value Ratios".
         - CFA Institute (2022). "CFA Program Level II Financial Ratio List."
+        - Penman, S. H. (2013). "Financial Statement Analysis and Security Valuation." 5th edition, McGraw-Hill.
+        - IFRS Foundation, IAS 38 Intangible Assets:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-38-intangible-assets/
 
         Args:
             diluted (bool, optional): Whether to use diluted shares in the calculation. Defaults to True.
@@ -18773,14 +19865,40 @@ class Ratios:
         Calculate the interest debt per share, a valuation ratio that measures a company's
         total debt plus one year of interest expense per outstanding share.
 
-        The interest debt per share shows how much debt, with its interest, ranks ahead of each share, and can be
-        compared with the share price.
+        The interest debt per share is the debt of a company plus the interest it pays on it in a period, per common
+        share. It shows how much of the claims that rank ahead of the shareholders stands behind each share, which can be
+        set against the share price to see how much of the value of the company is financed by lenders.
 
         The formula for the interest debt per share is as follows:
 
         - Interest Debt per Share = (Interest Expense + Total Debt) / Weighted Average Shares
 
-        Because the total debt is added to the interest expense, the value is mostly debt per share.
+        Where Interest Expense comes from the income statement, Total Debt from the balance sheet at the end of the
+        period, and Weighted Average Shares are the number of shares outstanding on average over the period, from the
+        income statement, the diluted ones by default and the basic ones otherwise. With a trailing window, the interest
+        expense is summed over the trailing periods and the debt and the shares are averaged over them.
+
+        Because the total debt is added to the interest of one period, the value is mostly debt per share; the interest
+        adds the cost of a year (or a quarter) of carrying that debt. A rising value means the debt grows faster than the
+        share count. It is compared with the share price, the book value per share and the cash per share: debt per share
+        above the cash per share means the company owes more than it holds in cash, and the gap is part of what an
+        acquirer of the shares takes on.
+
+        The measure adds a stock (the debt) to a flow (the interest), so its size depends on the period: on quarterly data
+        the interest is that of one quarter unless a trailing window sums four. Whether lease liabilities count as debt
+        depends on the accounting and the data: IFRS 16 brings nearly all leases onto the balance sheet as liabilities, so
+        a company that leases its stores can show more debt per share under IFRS than under US GAAP. The interest expense
+        is the accounting expense, which can differ from the interest paid in cash, and a company with debt in several
+        currencies or at floating rates sees it change with the rates rather than the debt. Per-share figures depend on
+        the share count, so they compare over time rather than across companies.
+
+        The debt-to-equity ratio, the net debt to equity ratio and the debt to market cap ratio relate the debt to the
+        equity, and the interest coverage ratio sets the interest against the operating profit.
+
+        For more information, see the following sources:
+
+        - CFA Institute (2022). "CFA Program Level II Financial Ratio List."
+        - IFRS Foundation, IFRS 16 Leases: https://www.ifrs.org/issued-standards/list-of-standards/ifrs-16-leases/
 
         Args:
             diluted (bool, optional): Whether to use diluted shares in the calculation. Defaults to True.
@@ -18893,17 +20011,46 @@ class Ratios:
         Calculate the capex per share, a valuation ratio that measures the amount of
         capital expenditures made per outstanding share of a company's stock.
 
-        The capex per share is the capital a company invests in its operations and growth for each share. It shows
-        how much is reinvested in the business relative to the shareholder base.
+        The capex per share is the capital a company invests in property, plant and equipment and other long-term assets
+        for each common share. It shows how much of the cash the business generates goes back into it, relative to the
+        shareholder base, and it is the bridge between the operating cash flow per share and the free cash flow per share.
 
         The formula for the capex per share is as follows:
 
         - CAPEX per Share = Capital Expenditure / Weighted Average Shares
 
-        Capex per share can be compared with operating cash flow or depreciation per share: capex well above
-        depreciation for years points to expansion, capex below it to an ageing asset base.
+        Where Capital Expenditure comes from the cash flow statement, where it is reported as a negative cash outflow, so
+        the values are negative, and Weighted Average Shares are the number of shares outstanding on average over the
+        period, from the income statement, the diluted ones by default and the basic ones otherwise. On quarterly data the
+        capital expenditure is that of a single quarter, unless a trailing window sums several quarters (four for the
+        trailing twelve months) over the shares of the latest quarter.
+
+        Capex per share can be compared with operating cash flow or depreciation per share: capex well above depreciation
+        for years points to expansion, capex below it to an ageing asset base. Titman, Wei and Xie (2004) find that
+        companies that raise their capital investment sharply go on to earn lower stock returns, which they attribute to
+        managers who overinvest, so rising capex is not good news in itself. It is compared with the company's own history
+        and with peers in the same industry, as a utility or a chipmaker needs far more investment per unit of revenue
+        than a software company.
+
+        Capital expenditures come in projects, so the figure jumps in the year a plant is built and falls back after.
+        Acquisitions are not capital expenditures, so a company that buys capacity rather than building it shows low capex
+        per share. Under IFRS 16 most leased assets come onto the balance sheet without a cash outflow at the start, and
+        IAS 38 lets companies capitalize development costs, which can then count as investment where a company under US
+        GAAP expenses them, so two companies with the same spending can show different capex. Per-share figures depend on
+        the share count, so they compare over time rather than across companies.
+
+        The capex intensity and the capex to depreciation ratio relate the same spending to revenue and to depreciation,
+        the capex to operating cash flow ratio to the cash available, and the free cash flow per share is the operating
+        cash flow per share after it.
 
         Also known as: capital expenditure per share.
+
+        For more information, see the following sources:
+
+        - Titman, S., K. C. J. Wei and F. Xie (2004). "Capital Investments and Stock Returns." Journal of Financial and
+          Quantitative Analysis, 39(4), 677-700.
+        - IFRS Foundation, IAS 16 Property, Plant and Equipment:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-16-property-plant-and-equipment/
 
         Args:
             diluted (bool, optional): Whether to use diluted shares in the calculation. Defaults to True.
@@ -19143,15 +20290,46 @@ class Ratios:
         Calculate the free cash flow per share, the cash a company generates after its capital
         expenditure per outstanding share.
 
-        The free cash flow is what is left for the shareholders and lenders after the investments that keep and
-        grow the business. Per share, it is the amount that could be paid out, used for buybacks or used to pay
-        down debt. It is the denominator of the price to free cash flow ratio.
+        The free cash flow per share is the cash a company generates after the investments that keep and grow the
+        business, per common share. It is the amount per share that could be paid out, used for buybacks or used to pay
+        down debt, and the denominator of the price to free cash flow ratio when that ratio is taken per share.
 
         The formula for the free cash flow per share is as follows:
 
         - Free Cash Flow per Share = Free Cash Flow / Weighted Average Shares
 
+        Where Free Cash Flow is the cash flow from operations minus the capital expenditures, from the cash flow
+        statement, and Weighted Average Shares are the number of shares outstanding on average over the period, from the
+        income statement, the diluted ones by default and the basic ones otherwise. On quarterly data the free cash flow
+        is that of a single quarter, unless a trailing window sums several quarters (four for the trailing twelve months)
+        over the shares of the latest quarter.
+
+        A rising free cash flow per share means the cash available to the shareholders grows faster than the share count.
+        It is compared over time and with the earnings per share: free cash flow persistently below the earnings means the
+        profit is tied up in working capital or in investment, and persistently above it means the depreciation exceeds
+        what the company reinvests.
+
+        Free cash flow swings with capital expenditures, which come in projects, so a year of heavy investment gives a low
+        or negative value for a company that is building future capacity. The operating cash flow adds back stock-based
+        compensation as a non-cash expense, so a company that pays its staff in shares shows more free cash flow per share
+        than one that pays them in cash, while its share count grows; the stock-based-compensation-adjusted free cash flow
+        deducts it. IAS 7 lets a company report interest paid under operating or financing activities, so the free cash
+        flow of an IFRS reporter can be before interest where that of a US company is after it. Acquisitions are not
+        capital expenditures, so a company that grows by buying others shows more free cash flow than one that builds the
+        same capacity. Per-share figures depend on the share count, so they compare over time rather than across
+        companies.
+
+        The operating cash flow per share leaves the capital expenditures in, the capex per share holds them, the free
+        cash flow yield and the price to free cash flow ratio set the free cash flow against the market value, and the
+        earnings per share is its accrual counterpart.
+
         Also known as: FCF per share, FCFPS.
+
+        For more information, see the following sources:
+
+        - Damodaran, A. (2012). "Investment Valuation." 3rd edition, Wiley.
+        - IFRS Foundation, IAS 7 Statement of Cash Flows:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-7-statement-of-cash-flows/
 
         Args:
             diluted (bool, optional): Whether to use diluted shares in the calculation. Defaults to True.
@@ -19259,15 +20437,43 @@ class Ratios:
         Calculate the cash per share, the cash and short-term investments (marketable
         securities) a company holds per outstanding share.
 
-        The cash per share is the cash and marketable securities that stand behind each share. Compared with the
-        share price it shows which part of the price is backed by cash, and set against the debt per share it
-        shows whether the cash covers the debt.
+        The cash per share is the cash and marketable securities that stand behind each common share. Compared with the
+        share price it shows which part of the price is backed by cash, and set against the debt per share it shows
+        whether the cash covers the debt, which matters for a company whose value rests on cash it has piled up.
 
         The formula for the cash per share is as follows:
 
         - Cash per Share = (Cash and Cash Equivalents + Short Term Investments) / Weighted Average Shares
 
+        Where Cash and Cash Equivalents and Short Term Investments come from the balance sheet at the end of the period
+        and Weighted Average Shares are the number of shares outstanding on average over the period, from the income
+        statement, the diluted ones by default and the basic ones otherwise. With a trailing window, the cash and the
+        shares are averaged over that many periods.
+
+        A high cash per share relative to the price means the market values the rest of the business at little, which can
+        point to an undervalued company or to cash that the shareholders cannot reach. Opler, Pinkowitz, Stulz and
+        Williamson (1999) find that companies with strong growth opportunities and riskier cash flows hold more cash, and
+        companies with access to capital markets less, so a large cash balance can be a precaution as much as a surplus.
+
+        Cash is not all free: part of it can be restricted, needed to run the operations, or held abroad where moving it
+        home costs taxes, and short-term investments can include securities that are harder to sell than their
+        classification suggests. The figure is gross of debt, so a company with much cash and more debt has a high cash
+        per share and a negative net cash position; the cash per share minus the debt per share is the measure for that.
+        The cash is a balance on the reporting date, which a company can raise by drawing on a credit line just before it.
+        Per-share figures depend on the share count, so they compare over time and against the price rather than across
+        companies, and the shares are the weighted average of the period rather than those outstanding at its end.
+
+        The interest debt per share measures the debt per share against which the cash is set, the cash ratio relates the
+        same cash to the current liabilities, the cash to assets ratio to the size of the company, and the enterprise
+        value deducts it from the market value.
+
         Also known as: cash and short-term investments per share.
+
+        For more information, see the following sources:
+
+        - CFA Institute (2022). "CFA Program Level II Financial Ratio List."
+        - Opler, T., L. Pinkowitz, R. Stulz and R. Williamson (1999). "The Determinants and Implications of Corporate Cash
+          Holdings." Journal of Financial Economics, 52(1), 3-46.
 
         Args:
             diluted (bool, optional): Whether to use diluted shares in the calculation. Defaults to True.
@@ -19377,19 +20583,47 @@ class Ratios:
         Calculate the tangible book value per share, the common equity without goodwill and
         other intangible assets per outstanding share.
 
-        The tangible book value per share is the more conservative measure of what each share owns. Goodwill and
-        acquired intangibles cannot be sold separately and are written off first when a company gets into
-        trouble, so they are left out. It is the denominator of the price to tangible book ratio.
+        The tangible book value per share is the common equity without goodwill and other intangible assets, per common
+        share: a more conservative measure of what each share owns than the book value per share. Goodwill and acquired
+        intangibles cannot be sold apart from the business and are the first assets to be written off when a company gets
+        into trouble, so they are left out, which makes it the denominator of the price-to-tangible-book ratio.
 
         The formula for the tangible book value per share is as follows:
 
         - Tangible Book Value = Total Shareholder Equity - Preferred Stock - Goodwill and Intangible Assets
         - Tangible Book Value per Share = Tangible Book Value / Weighted Average Shares
 
-        The tangible book value is negative when the goodwill and intangibles exceed the common equity, as can
-        happen after large acquisitions or buybacks.
+        Where Total Shareholder Equity, Preferred Stock and Goodwill and Intangible Assets come from the balance sheet at
+        the end of the period and Weighted Average Shares are the number of shares outstanding on average over the period,
+        from the income statement, the diluted ones by default and the basic ones otherwise. The goodwill and intangible
+        assets are the combined line where the data reports it, and else the sum of the separate lines. With a trailing
+        window, every item is averaged over that many periods.
+
+        The tangible book value is negative when the goodwill and intangibles exceed the common equity, as can happen
+        after large acquisitions or buybacks. It is compared over time and with the share price, and it says most about
+        companies whose assets are mostly financial or physical, such as the loans and securities of a bank, and least
+        about those whose value lies in brands, software or people.
+
+        Leaving all intangibles out treats every company alike, but the balance sheets are not alike. IAS 38 does not let
+        a company recognize the brands, customer relationships and know-how it builds itself, while IFRS 3 requires an
+        acquirer to recognize those it buys, with goodwill. A company that grew by itself and one that bought its brands
+        therefore differ in book value but not in tangible book value, while their businesses can be worth the same. The
+        remaining tangible assets are at book value, so specialised plant can be worth less, and deferred tax assets count
+        only if the company makes taxable profits. The shares are the weighted average of the period rather than those
+        outstanding at its end.
+
+        The book value per share keeps the goodwill and intangibles in, the price-to-tangible-book ratio compares the
+        share price with this figure, the tangible asset value is the same equity in total and including the preferred
+        stock, and the intangibles to total assets ratio measures how much of the balance sheet is left out.
 
         Also known as: TBVPS, tangible equity per share, tangible book per share.
+
+        For more information, see the following sources:
+
+        - IFRS Foundation, IAS 38 Intangible Assets:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-38-intangible-assets/
+        - IFRS Foundation, IFRS 3 Business Combinations:
+          https://www.ifrs.org/issued-standards/list-of-standards/ifrs-3-business-combinations/
 
         Args:
             diluted (bool, optional): Whether to use diluted shares in the calculation. Defaults to True.
@@ -19621,12 +20855,37 @@ class Ratios:
         Calculate the dividend yield ratio, a valuation ratio that measures the
         amount of dividends distributed per share of stock relative to the stock's price.
 
-        The dividend yield is the dividend a share pays over a year as a share of its price: the income an
-        investment in a company's stock brings.
+        The dividend yield is the dividend a share pays over a year as a share of its price: the cash income an investment
+        in the company's stock brings, before any change in the price. It answers how much of the return a shareholder can
+        expect in cash, and it puts that income in the same unit as the yield on a bond or a deposit.
 
         The formula for the dividend yield is as follows:
 
         - Dividend Yield = Dividends per Share / Share Price
+
+        Where the Dividends per Share are those paid over a year, from the dividend history of the share and adjusted for
+        splits, and the Share Price is the close as traded on the last day of the period, or of each day with daily
+        values. With annual data the year is the fiscal year, with quarterly data the trailing four quarters, and with
+        daily values the 365 calendar days up to each day. The yield is a decimal, so 0.03 is 3%.
+
+        A high yield means the shareholder receives much cash for the price paid, which can come from a generous and
+        stable payout or from a share price that has fallen because the market expects the dividend to be cut. Fama and
+        French (1988) find that dividend yields forecast stock returns, more so over longer horizons, as a price that is
+        high relative to the dividends tends to be followed by lower returns. The yield is compared with the company's own
+        history, with peers in the same industry and with bond yields.
+
+        The dividend is only part of what a company returns: Boudoukh, Michaely, Richardson and Roberts (2007) show that
+        buybacks have become a large part of what US companies pay out, and that a payout yield that includes them
+        predicts returns better than the dividend yield, so a company that pays out by buying back its shares has a low
+        dividend yield and a high payout. A yield based on the past year counts a special dividend as if it recurs, and
+        misses a cut that has been announced but not yet paid. Dividends are paid from earnings and cash, so a yield that
+        is high because the dividend exceeds the free cash flow is not sustainable, which the dividend payout and free
+        cash flow payout ratios show. The yield is in the currency of the dividends and the price, before withholding and
+        personal taxes, which differ by country and investor.
+
+        The weighted dividend yield uses the total dividends of the cash flow statement over the weighted average shares,
+        the buyback yield and the shareholder yield add the buybacks, and the dividend growth measures how the dividend
+        per share changes.
 
         Also known as: annual dividend yield, income yield.
 
@@ -19634,6 +20893,10 @@ class Ratios:
 
         - Damodaran, A. "Variables used in Datasets", the definitions of his data sets:
           https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/variable.htm
+        - Fama, E. F. and K. R. French (1988). "Dividend Yields and Expected Stock Returns." Journal of Financial
+          Economics, 22(1), 3-25.
+        - Boudoukh, J., R. Michaely, M. Richardson and M. R. Roberts (2007). "On the Importance of Measuring Payout Yield:
+          Implications for Empirical Asset Pricing." The Journal of Finance, 62(2), 877-915.
 
         Args:
             show_daily (bool, optional): Whether to show daily values: the close of each trading day
@@ -19772,15 +21035,47 @@ class Ratios:
         Calculate the weighted dividend yield ratio, a valuation ratio that measures the
         amount of dividends distributed per share of stock relative to the stock's price.
 
-        The weighted dividend yield is the dividend yield built from the dividends actually paid, as found in the
-        cash flow statement, spread over the weighted average number of shares. It reflects the dividends paid
-        out per share more accurately when the number of shares changes during the period.
+        The weighted dividend yield is the dividend yield built from the total dividends a company paid in cash, as its
+        cash flow statement reports them, spread over the weighted average number of shares and set against the share
+        price. Where the dividend yield follows the dividend a single share received, this yield follows what the company
+        paid out in total, which differs when the number of shares changes during the year.
 
         The formula for the weighted dividend yield is as follows:
 
         - Weighted Dividend Yield = (abs(Dividends Paid) / Weighted Average Shares) / Share Price
 
+        Where Dividends Paid comes from the cash flow statement (reported there as a negative outflow, hence its absolute
+        value), Weighted Average Shares are the number of shares outstanding on average over the period, from the income
+        statement, the diluted ones by default and the basic ones otherwise, and the Share Price is the close as traded at
+        the end of the period, or on each day with daily values. As a yield compares the price with a year of dividends,
+        quarterly data defaults to the trailing twelve months. The yield is a decimal, so 0.03 is 3%.
+
+        The yield is read like the dividend yield: a high value means much cash income for the price, from a generous
+        payout or from a price that has fallen. Next to the dividend yield it shows how the share count affects the
+        payout. When a company issues many shares during the year, the dividends paid on them raise the total, while the
+        weighted average counts them only for part of the year, so this yield is higher than the dividend per share would
+        suggest; buybacks work the other way.
+
+        The dividends paid in the cash flow statement are the dividends of the company as a whole and, depending on the
+        data, can include those paid on preferred stock and to minority shareholders of subsidiaries, which do not reach
+        the common shareholders. A dividend declared in one year and paid in the next falls in the year it is paid, so the
+        yield can lag a change in the dividend policy. Fama and French (1988) find that dividend yields forecast stock
+        returns, but a yield based on the past year counts a special dividend as if it recurs, and buybacks, which
+        Boudoukh, Michaely, Richardson and Roberts (2007) show have become a large part of what US companies pay out, are
+        not in it.
+
+        The dividend yield uses the dividends per share of the share itself, the dividend payout ratio and the free cash
+        flow payout ratio compare the dividends paid with the earnings and the free cash flow, and the shareholder yield
+        adds the buybacks.
+
         Also known as: blended dividend yield.
+
+        For more information, see the following sources:
+
+        - Fama, E. F. and K. R. French (1988). "Dividend Yields and Expected Stock Returns." Journal of Financial
+          Economics, 22(1), 3-25.
+        - Boudoukh, J., R. Michaely, M. Richardson and M. R. Roberts (2007). "On the Importance of Measuring Payout Yield:
+          Implications for Empirical Asset Pricing." The Journal of Finance, 62(2), 877-915.
 
         Args:
             show_daily (bool, optional): Whether to show daily values: the close of each trading day
@@ -20223,14 +21518,46 @@ class Ratios:
         Calculate the price to free cash flow ratio, a valuation ratio that compares a
         company's market price to its free cash flow per share.
 
-        The price to free cash flow ratio is what investors pay for each unit of the free cash flow a company
-        generates. It shows how the market values a company's ability to generate cash after its investments.
+        The price to free cash flow ratio is what investors pay for each unit of free cash flow a company generates: the
+        cash left from its operations after the investments that keep and grow the business, which is what it can return
+        to its shareholders, use to pay down debt or keep. Where the price-to-earnings ratio prices accounting profit,
+        this ratio prices cash, which accruals and depreciation choices do not move.
 
         The formula for the price to free cash flow ratio is as follows:
 
         - Price to Free Cash Flow Ratio = Market Cap / Free Cash Flow
 
+        Where the Market Cap is the share price times the weighted average shares (diluted by default), taken at the end
+        of each period or on each day with daily values, and the Free Cash Flow is the cash flow from operations minus the
+        capital expenditures, from the cash flow statement. On quarterly data the free cash flow defaults to the trailing
+        twelve months, the sum of the last four quarters, as the price is compared with a year of cash flow.
+
+        A low ratio means the market pays little for the cash the company generates, which can point to an undervalued
+        company or to a market that expects the cash flow to fall. It is compared with the company's own history and with
+        peers in the same industry, and its inverse is the free cash flow yield.
+
+        Free cash flow swings more than earnings. Capital expenditures come in projects, so a year of heavy investment
+        gives a low free cash flow and a high ratio for a company that is building future capacity, and a company that
+        postpones maintenance looks cheap. A negative free cash flow gives a negative ratio that cannot be ranked with the
+        others. The operating cash flow adds back stock-based compensation as a non-cash expense, so a company that pays
+        its employees in shares shows a higher free cash flow than one that pays them in cash; the
+        stock-based-compensation-adjusted free cash flow corrects for that. The classification of interest also matters:
+        IAS 7 lets a company report interest paid under operating or financing activities, while US GAAP puts it under
+        operating, so the free cash flow of two otherwise equal companies can differ by their interest. The market cap is
+        the value of the equity only, while free cash flow before interest belongs to the debt holders as well; Damodaran
+        (2012) stresses that a multiple should pair an equity value with an equity flow, which makes the enterprise value
+        to free cash flow ratio the counterpart for the whole company.
+
+        The price-to-cash-flow ratio uses the operating cash flow before capital expenditures, and the free cash flow
+        yield and the free cash flow per share are the same comparison turned around or put per share.
+
         Also known as: P/FCF ratio.
+
+        For more information, see the following sources:
+
+        - Damodaran, A. (2012). "Investment Valuation." 3rd edition, Wiley, chapter 18 (earnings multiples).
+        - IFRS Foundation, IAS 7 Statement of Cash Flows:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-7-statement-of-cash-flows/
 
         Args:
             show_daily (bool, optional): Whether to show daily values: the close of each trading day
@@ -20951,18 +22278,43 @@ class Ratios:
         Calculate the EV to sales ratio, a valuation ratio that compares a company's
         enterprise value (EV) to its total revenue.
 
-        The EV to sales ratio is the value of the whole company, equity and debt together, for each unit of
-        revenue it generates. It shows how the market values the company's revenue for all of its investors.
+        The EV to sales ratio is the value of the whole company, its equity and its debt net of cash, for each unit of
+        revenue it generates. It values a company where earnings fail as a yardstick, such as a young company that does
+        not make a profit yet or a cyclical one at the bottom of its cycle, since revenue is rarely negative and moves
+        less with accounting choices than profit.
 
         The formula for the EV to sales ratio is as follows:
 
         - Enterprise Value to Sales Ratio = Enterprise Value / Total Revenue
+
+        Where the Enterprise Value is the market cap plus the total debt, minority interest and preferred equity, minus
+        the cash and short-term investments, taken at the end of each period or on each day with daily values, and the
+        Total Revenue comes from the income statement. On quarterly data the revenue defaults to the trailing twelve
+        months, the sum of the last four quarters, as the value is compared with a year of sales.
+
+        Revenue is not profit, so the ratio is only comparable between companies that turn their revenue into profit at
+        similar rates. Damodaran (2012) shows that the multiple follows from the operating margin: a company with twice
+        the margin is worth about twice as much per unit of revenue, all else equal, so a high ratio either reflects a
+        high or rising margin or a price that has run ahead of it. Compare it within an industry and next to the operating
+        margin or the EBITDA margin, and with the company's own history.
+
+        Because the enterprise value covers all capital providers and revenue is earned for all of them, the ratio is
+        consistent in a way the price-to-sales ratio, which sets the equity value alone against the same revenue, is not:
+        two companies with the same business but different debt have similar EV to sales ratios and different
+        price-to-sales ratios. The ratio still misleads where revenue is booked differently, such as gross versus net
+        revenue for an agent under IFRS 15, which changes the revenue for the same commission, or where an acquisition
+        adds revenue for part of the year while the enterprise value already includes all of the acquired debt.
+
+        The enterprise value to EBITDA, to EBIT, to operating cash flow and to free cash flow ratios relate the same
+        enterprise value to measures further down the income and cash flow statements.
 
         Also known as: EV/Sales.
 
         For more information, see the following sources:
 
         - Damodaran, A. (2012). "Investment Valuation." 3rd edition, Wiley, chapter 20 (revenue multiples).
+        - IFRS Foundation, IFRS 15 Revenue from Contracts with Customers:
+          https://www.ifrs.org/issued-standards/list-of-standards/ifrs-15-revenue-from-contracts-with-customers/
 
         Args:
             show_daily (bool, optional): Whether to show daily values: the close of each trading day
@@ -21236,13 +22588,45 @@ class Ratios:
         Calculate the enterprise value over operating cash flow ratio, a valuation ratio that
         measures a company's total value (including debt and equity) relative to its operating cash flow.
 
-        The EV to operating cash flow ratio is the number of times the enterprise value exceeds the cash the
-        company generates from its operations. It values the company against its ability to generate cash rather
-        than against its accounting earnings.
+        The EV to operating cash flow ratio is the number of times the enterprise value exceeds the cash the company
+        generates from its operations in a year. It values the whole company, equity and debt together, against the cash
+        its business brings in rather than against its accounting earnings, so depreciation methods, impairments and other
+        non-cash charges do not move it.
 
         The formula for the EV to operating cash flow ratio is as follows:
 
         - Enterprise Value to Operating Cash Flow Ratio = Enterprise Value / Operating Cash Flow
+
+        Where the Enterprise Value is the market cap plus the total debt, minority interest and preferred equity, minus
+        the cash and short-term investments, taken at the end of each period or on each day with daily values, and the
+        Operating Cash Flow is the cash flow from operations of the cash flow statement. On quarterly data the cash flow
+        defaults to the trailing twelve months, the sum of the last four quarters, as the value is compared with a year of
+        cash flow.
+
+        A low ratio means the market pays little for each unit of operating cash flow. It is compared with peers in the
+        same industry and with the company's own history. Across industries it favours capital-intensive companies: the
+        operating cash flow is measured before capital expenditures, so a utility or a telecom company that must reinvest
+        much of that cash looks cheaper than a software company with the same operating cash flow and little investment.
+        The enterprise value to free cash flow ratio deducts the capital expenditures and removes that difference.
+
+        The operating cash flow moves with working capital: a company that collects its receivables faster, delays its
+        payments to suppliers or sells its receivables raises it for a year without any change in its business. IAS 7 lets
+        companies report interest paid, interest received and dividends received under operating or financing activities,
+        while US GAAP puts interest paid under operating, so the operating cash flow of an IFRS reporter can be before
+        interest where that of a US company is after it. Before interest is the consistent measure for an enterprise
+        value, which belongs to the debt holders as well as the shareholders (Damodaran, 2012). Under IFRS 16 the
+        principal repayments on leases fall under financing, which raises the operating cash flow of a lessee compared
+        with a company that reports under US GAAP.
+
+        The price-to-cash-flow ratio sets the market cap alone against the same operating cash flow, and the enterprise
+        value to EBITDA ratio uses an earnings-based proxy for it.
+
+        For more information, see the following sources:
+
+        - Damodaran, A. (2012). "Investment Valuation." 3rd edition, Wiley, chapter 18 (earnings multiples).
+        - IFRS Foundation, IAS 7 Statement of Cash Flows:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-7-statement-of-cash-flows/
+        - IFRS Foundation, IFRS 16 Leases: https://www.ifrs.org/issued-standards/list-of-standards/ifrs-16-leases/
 
         Args:
             show_daily (bool, optional): Whether to show daily values: the close of each trading day
@@ -21367,18 +22751,41 @@ class Ratios:
         Calculate the earnings yield ratio, a valuation ratio that measures the earnings per share
         relative to the market price per share.
 
-        The earnings yield is the inverse of the price earnings ratio: the earnings a share produces as a share of
-        its price. It shows the earnings potential of the company relative to its current market value, and as a
-        yield it can be set against bond yields and other returns.
+        The earnings yield is the inverse of the price-to-earnings ratio: the earnings per share as a share of the share
+        price. It expresses what a share earns as a percentage of what it costs, which puts it in the same unit as a bond
+        yield or an interest rate, and it answers how much profit an investor buys with each unit of money paid.
 
         The formula for the earnings yield is as follows:
 
         - Earnings Yield Ratio = Earnings per Share / Share Price
 
+        Where the Earnings per Share are the net income over the weighted average shares (diluted by default), with the
+        preferred dividends deducted when asked for, and the Share Price is the close at the end of each period, or of
+        each day with daily values. On quarterly data the earnings default to the trailing twelve months, the sum of the
+        last four quarters, as for the price-to-earnings ratio. The yield is a decimal, so 0.05 is 5%.
+
+        A high earnings yield means the market pays little for the company's earnings, which can point to an undervalued
+        company or to one whose earnings the market expects to fall. Basu (1977) finds that stocks with high earnings to
+        price ratios earned higher returns than stocks with low ones, also after adjusting for risk. Unlike the
+        price-to-earnings ratio, the earnings yield stays meaningful when earnings are close to zero or negative: a loss
+        gives a negative yield, which still ranks below every positive one, where a price-to-earnings ratio jumps to
+        extremes near zero and flips sign. That makes the yield the form to rank or average companies on.
+
+        The earnings yield is not a cash return: only the part of the earnings paid out as dividends reaches the
+        shareholder in cash, which the dividend yield measures, and the rest is reinvested with a return that depends on
+        the company. Setting it against a bond yield compares an earnings figure that grows with inflation with a fixed
+        nominal coupon, so the two are not alike. The earnings are those of the past year and include one-off items, so a
+        large gain or impairment moves the yield for a year without a change in the business.
+
+        The price-to-earnings ratio is its inverse, the free cash flow yield and the dividend yield set cash measures
+        against the price, and the earnings per share is its numerator.
+
         Also known as: E/P ratio, inverse PE ratio.
 
         For more information, see the following sources:
 
+        - Basu, S. (1977). "Investment Performance of Common Stocks in Relation to Their Price-Earnings Ratios: A Test of
+          the Efficient Market Hypothesis." The Journal of Finance, 32(3), 663-682.
         - Damodaran, A. "Variables used in Datasets", the definitions of his data sets:
           https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/variable.htm
 
@@ -21778,14 +23185,47 @@ class Ratios:
         Calculate the tangible asset value: the book value of a company's equity without goodwill and other intangible
         assets, what remains of its tangible assets once all liabilities are paid.
 
-        The tangible asset value is what a company's physical and financial assets would leave for its shareholders
-        once every liability is paid, without counting goodwill and other intangible assets.
+        The tangible asset value is the equity of a company without its goodwill and other intangible assets: what its
+        physical and financial assets would leave once every liability is paid. It answers how much of the book value
+        rests on assets that can be counted, sold or pledged, as opposed to the premium paid in past acquisitions and the
+        intangibles recognized with them, which have no value apart from the business.
 
         The formula for the tangible asset value is as follows:
 
         - Tangible Asset Value = Total Assets - Total Liabilities - Goodwill and Intangible Assets
 
+        Where Total Assets, Total Liabilities and Goodwill and Intangible Assets come from the balance sheet at the end of
+        the period. The goodwill and intangible assets are the combined line where the data reports it, and else the sum
+        of the separate goodwill and intangible assets lines. With a trailing window, each of them is averaged over that
+        many period ends. As the total assets minus the total liabilities, the result includes the minority interest and
+        the preferred stock.
+
+        The tangible asset value is an amount in the reporting currency, so it is compared over time or set against the
+        market value and the debt of the company. Graham and Dodd (1934) give asset values a place next to earnings in the
+        analysis of a security, and the tangible value is the one that survives when the business does not. A negative
+        tangible asset value is common for companies that have grown by acquisitions, as the goodwill they record can
+        exceed their whole equity.
+
+        Deducting all intangibles treats every company alike, but the balance sheets are not alike. IAS 38 does not let a
+        company recognize the brands, customer lists and know-how it builds itself, while IFRS 3 requires the buyer of a
+        company to recognize those it acquires, together with goodwill. Two companies with the same brands therefore show
+        the same tangible asset value only if neither of them bought its brands. Tangible assets can be worth less than
+        their book value too: specialised plant has few buyers, and deferred tax assets, which count as tangible here, are
+        only worth something if the company makes taxable profits.
+
+        The tangible book value per share puts the same equity, without the preferred stock, on a per-share basis, the
+        price-to-tangible-book ratio compares it with the market value, the return on tangible assets measures the profit
+        on the tangible assets, and the net current asset value counts only the current assets.
+
         Also known as: net tangible assets.
+
+        For more information, see the following sources:
+
+        - Graham, B. and D. L. Dodd (1934). "Security Analysis." McGraw-Hill.
+        - IFRS Foundation, IAS 38 Intangible Assets:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-38-intangible-assets/
+        - IFRS Foundation, IFRS 3 Business Combinations:
+          https://www.ifrs.org/issued-standards/list-of-standards/ifrs-3-business-combinations/
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -22303,15 +23743,48 @@ class Ratios:
         Calculate the EV to free cash flow ratio, a valuation ratio that compares a
         company's enterprise value (EV) to its free cash flow.
 
-        The EV to free cash flow ratio values the whole company against the cash actually available to all capital
-        providers after reinvestment in the business. Unlike EV to operating cash flow, it nets out the capital
-        expenditures.
+        The EV to free cash flow ratio values the whole company, its equity and its debt net of cash, against the cash it
+        generates after the investments that keep and grow the business. It answers what a buyer of the entire company
+        pays for each unit of cash that remains for the providers of capital, and unlike the enterprise value to operating
+        cash flow ratio it deducts the capital expenditures.
 
         The formula for the EV to free cash flow ratio is as follows:
 
         - EV to Free Cash Flow Ratio = Enterprise Value / Free Cash Flow
 
+        Where the Enterprise Value is the market cap plus the total debt, minority interest and preferred equity, minus
+        the cash and short-term investments, taken at the end of each period or on each day with daily values, and the
+        Free Cash Flow is the cash flow from operations minus the capital expenditures, from the cash flow statement. On
+        quarterly data the free cash flow defaults to the trailing twelve months, the sum of the last four quarters, as
+        the value is compared with a year of cash flow.
+
+        A low ratio means the company generates much free cash for its value; its inverse is a free cash flow yield on the
+        whole company. It is compared with the company's own history and with peers in the same industry.
+
+        The free cash flow here is the reported one, after the interest paid where the company reports interest under
+        operating activities, which US GAAP requires and IAS 7 allows. The free cash flow that belongs to all capital
+        providers, the free cash flow to the firm of Damodaran (2012) and Koller, Goedhart and Wessels (2020), is measured
+        before interest and after taxes on operating profit, so for a company with much debt the ratio here is higher than
+        the one a valuation would use. Capital expenditures are lumpy: a year of heavy investment gives a low free cash
+        flow and a high ratio, a company that postpones maintenance looks cheap, and a negative free cash flow gives a
+        negative ratio that cannot be ranked with the others. Acquisitions are not capital expenditures, so a company that
+        grows by buying others shows a higher free cash flow than one that builds the same capacity itself. Stock-based
+        compensation is added back as a non-cash expense, which the stock-based-compensation-adjusted free cash flow
+        corrects for.
+
+        The price to free cash flow ratio sets the market cap alone against the same free cash flow, and the enterprise
+        value to EBITDA, to sales and to operating cash flow ratios relate the enterprise value to other measures of the
+        business.
+
         Also known as: EV/FCF.
+
+        For more information, see the following sources:
+
+        - Damodaran, A. (2012). "Investment Valuation." 3rd edition, Wiley, chapter 18 (earnings multiples).
+        - Koller, T., Goedhart, M. and Wessels, D. (2020). "Valuation: Measuring and Managing the Value of Companies." 7th
+          edition, Wiley.
+        - IFRS Foundation, IAS 7 Statement of Cash Flows:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-7-statement-of-cash-flows/
 
         Args:
             show_daily (bool, optional): Whether to show daily values: the close of each trading day
@@ -22713,16 +24186,43 @@ class Ratios:
         Calculate the stock-based compensation (SBC) adjusted free cash flow, which deducts non-cash SBC expenses from
         free cash flow to give a more conservative view of the cash actually available to shareholders.
 
-        The SBC adjusted free cash flow treats stock-based compensation as if it were a real cash cost. Free cash
-        flow leaves it out, because it is added back in the cash flow from operations, which can overstate the
-        cash available to shareholders. Deducting it matters most for companies that rely heavily on equity
+        The stock-based compensation adjusted free cash flow treats the shares and options a company gives its employees
+        as if they were paid in cash. The free cash flow leaves that cost out, because the cash flow from operations adds
+        it back as a non-cash expense, while the shareholders bear it through dilution. Deducting it answers what the free
+        cash flow would be if the company paid its staff in cash, which matters most for companies that rely on equity
         compensation.
 
         The formula for the SBC adjusted free cash flow is as follows:
 
         - SBC Adjusted Free Cash Flow = Free Cash Flow - Stock Based Compensation
 
+        Where Free Cash Flow is the cash flow from operations minus the capital expenditures and Stock Based Compensation
+        is the non-cash expense added back in the cash flow from operations, both from the cash flow statement and the
+        amounts of the same period; on quarterly data that is a single quarter, unless a trailing window sums several
+        quarters, such as four for the trailing twelve months. The result is an amount in the reporting currency.
+
+        The gap between the free cash flow and this figure is the share of the cash flow that rests on paying employees in
+        shares. Where the gap is large, the free cash flow and the multiples built on it, such as the price to free cash
+        flow ratio and the free cash flow yield, flatter the company compared with one that pays in cash. The figure is
+        compared with the free cash flow itself and over time.
+
+        IFRS 2 and ASC 718 under US GAAP measure the expense at the fair value of the award on the grant date, spread over
+        the vesting period, so it is not what the shares are worth when they vest: after a rise in the share price the
+        real cost to the shareholders is larger than the expense deducted here, and after a fall smaller. Many companies
+        buy back shares to offset the dilution, a cash outflow under financing activities that the free cash flow does not
+        include; deducting the expense counts that cost once, where deducting the buybacks too would count it twice. The
+        deduction also assumes the company would pay the same amount in cash, which a company short of cash might not be
+        able to.
+
+        The stock-based compensation ratio sets the same expense against revenue, the free cash flow is the figure before
+        the deduction, and the net share issuance measures the dilution in the share count.
+
         Also known as: SBC-adjusted FCF.
+
+        For more information, see the following sources:
+
+        - IFRS Foundation, IFRS 2 Share-based Payment:
+          https://www.ifrs.org/issued-standards/list-of-standards/ifrs-2-share-based-payment/
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -22826,17 +24326,43 @@ class Ratios:
         Calculate the free cash flow payout ratio, the share of free cash flow paid out as
         dividends.
 
-        The free cash flow payout ratio compares the dividends with the cash that pays them. The dividend payout
-        ratio compares the dividends with the net income, but dividends are paid from cash.
+        The free cash flow payout ratio compares the dividends a company pays with the free cash flow that has to pay for
+        them. The dividend payout ratio compares the dividends with the net income, but dividends are paid in cash, so
+        this ratio answers whether the business generates enough cash after its investments to fund the dividend without
+        running down its cash or borrowing.
 
         The formula for the free cash flow payout ratio is as follows:
 
         - Free Cash Flow Payout Ratio = abs(Dividends Paid) / Free Cash Flow
 
-        A ratio well below 1 leaves room for buybacks, debt repayment or a higher dividend; a ratio persistently
-        above 1 means the dividend is funded with cash reserves or new debt and is at risk of a cut.
+        Where Dividends Paid comes from the cash flow statement (reported there as a negative outflow, hence its absolute
+        value) and Free Cash Flow is the cash flow from operations minus the capital expenditures, from the same
+        statement. Both are the amounts of the same period; on quarterly data that is a single quarter, unless a trailing
+        window sums several quarters, such as four for the trailing twelve months. A free cash flow of zero or less gives
+        no ratio.
+
+        A ratio well below 1 leaves room for buybacks, debt repayment or a higher dividend; a ratio persistently above 1
+        means the dividend is funded with cash reserves or new debt and is at risk of a cut. Damodaran (2012) compares the
+        dividends with the free cash flow to equity in the same way, to see whether a company pays out more or less than
+        it can afford. It is compared with the company's own history and with peers in the same industry.
+
+        The free cash flow is volatile: a year of heavy investment raises the ratio above 1 for a company that can easily
+        afford its dividend, so the ratio is best read over several years. The dividends paid in the cash flow statement
+        can include those on preferred stock and those paid to minority shareholders of subsidiaries, and leave out the
+        buybacks, which are a payout too. The free cash flow here is before debt repayments, which also come out of the
+        same cash, and Damodaran's free cash flow to equity deducts them and adds new borrowing. Stock-based compensation
+        is added back in the operating cash flow, so a company that pays its staff in shares looks more able to pay its
+        dividend than it is.
+
+        The dividend payout ratio compares the dividends with the net income, the capex dividend coverage ratio sets the
+        operating cash flow against the capital expenditures and dividends together, and the shareholder yield adds the
+        buybacks to the dividends.
 
         Also known as: FCF payout ratio, dividends to free cash flow, cash dividend payout ratio, FCF dividend payout.
+
+        For more information, see the following sources:
+
+        - Damodaran, A. (2012). "Investment Valuation." 3rd edition, Wiley.
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -23509,15 +25035,36 @@ class Ratios:
         Calculate the composite debt issuance of Lyandres, Sun and Zhang (2008): the log growth of a company's
         total debt over five years, which captures every way it raises or repays debt.
 
-        The composite debt issuance is the debt counterpart of the composite equity issuance. Lyandres, Sun and
-        Zhang find that companies that raise debt earn lower returns afterwards, as companies that issue equity
-        do, and explain both with the investment they finance.
+        The composite debt issuance is the debt counterpart of the composite equity issuance: the log growth of a
+        company's total debt over five years, which captures every way it raises or repays debt, from bonds and loans to
+        debt assumed in an acquisition. Lyandres, Sun and Zhang find that companies that raise debt earn lower returns
+        afterwards, as companies that issue equity do, and explain both with the investment they finance: a company
+        invests more when its cost of capital is low, so the companies that raise capital to invest are those with lower
+        expected returns.
 
         The formula for the composite debt issuance is as follows:
 
         - Composite Debt Issuance = ln(Total Debt / Beginning Total Debt)
 
-        The beginning total debt is that at the start of the five-year window.
+        Where Total Debt comes from the balance sheet at the end of the period and the Beginning Total Debt is that at the
+        start of the five-year window, five years earlier with annual data and twenty quarters with quarterly data, unless
+        a trailing window sets another length. A debt of zero or less at either end gives no value. Every value needs the
+        debt of a window earlier, so the statements need to start that much before the first value.
+
+        A positive value means the debt has grown over the window, a negative one that the company has repaid debt; a
+        value of 0.69 is a doubling, as the growth is in logs. Companies are compared with each other in the same period,
+        as an anomaly signal is used, or with their own history. Taken from the balance sheet rather than from the issues
+        a company reports, it captures every source of new debt.
+
+        The measure counts the debt on the balance sheet, so a change in accounting changes it as well: IFRS 16 brought
+        the lease liabilities of lessees onto the balance sheet, which raises the debt of a company that leases much of
+        its assets without any new borrowing, depending on whether the data counts them as debt. Debt in a foreign
+        currency moves with the exchange rate, and an acquisition adds the debt of the company bought. A company that
+        starts from almost no debt shows a very large growth on a small amount, so the measure says most for companies
+        with meaningful debt at both ends.
+
+        The composite equity issuance of Daniel and Titman measures the same for the equity, the net external financing
+        adds up the debt and equity raised in a year, and the net share issuance measures the growth in the share count.
 
         Also known as: debt growth, composite debt issuance, CDI.
 
@@ -23525,6 +25072,8 @@ class Ratios:
 
         - Lyandres, E., L. Sun and L. Zhang (2008). "The New Issues Puzzle: Testing the Investment-Based Explanation."
           Review of Financial Studies, 21(6), 2825-2855.
+        - Daniel, K. and S. Titman (2006). "Market Reactions to Tangible and Intangible Information." The Journal of
+          Finance, 61(4), 1605-1643.
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -23829,14 +25378,36 @@ class Ratios:
         Calculate the cash productivity of Chandrashekar and Rao (2009): the value the market gives a company
         beyond its assets, per unit of cash it holds.
 
-        The cash productivity measures how much value a company creates with its cash: companies that turn their
-        cash into more value are worth more per dollar of cash. Chandrashekar and Rao find that the cash
-        productivity predicts lower returns, as the market overvalues the companies that seem to use their cash
-        best.
+        The cash productivity measures how much value a company creates with its cash: the value the market gives it
+        beyond the book value of its assets, per unit of cash it holds. Chandrashekar and Rao find that the cash
+        productivity predicts lower returns, as the market overvalues the companies that seem to use their cash best, and
+        the companies whose cash seems least productive earn the higher returns.
 
         The formula for the cash productivity is as follows:
 
         - Cash Productivity = (Market Cap + Long Term Debt - Total Assets) / Cash and Short Term Investments
+
+        Where the Market Cap is the share price times the weighted average shares at the end of each fiscal period, and
+        Long Term Debt, Total Assets and Cash and Short Term Investments come from the balance sheet of the same date.
+        Cash and short-term investments of zero or less give no value.
+
+        The numerator is the market value of the equity and the long-term debt over the book value of the assets: what the
+        market adds to, or takes from, the assets the company has. A high value means each unit of cash comes with much
+        value beyond the assets, a sign the market expects the company to deploy its cash well; a low or negative value
+        means the market values the company below its assets, and its cash looks idle. As a signal of future returns it is
+        compared across companies at the same date rather than over time.
+
+        The measure is sensitive to its denominator: a company with very little cash gets an extreme value from a small
+        change in its cash, so it says most for companies with meaningful cash holdings. The total assets are at book
+        value and include goodwill and intangibles from past acquisitions, while the intangibles a company builds itself
+        are not on the balance sheet under IAS 38, so a company that grew by itself shows a larger excess value than one
+        that bought its growth. The market cap moves with the share price every day while the balance sheet is that of the
+        period end. The long-term debt is the book value of the debt, not its market value, and the short-term debt and
+        other liabilities are left out.
+
+        The cash to assets ratio relates the cash to the size of the company, the cash per share to the shares, the
+        enterprise value deducts the cash from the market value, and the enterprise book-to-price compares the book and
+        the market value of the operations.
 
         Also known as: CashProd.
 
@@ -23844,6 +25415,8 @@ class Ratios:
 
         - Chandrashekar, S. and R. K. S. Rao (2009). "The Productivity of Corporate Cash Holdings and the Cross-Section of
           Expected Stock Returns." Working paper, University of Texas at Austin.
+        - IFRS Foundation, IAS 38 Intangible Assets:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-38-intangible-assets/
 
         Args:
             diluted (bool, optional): Whether to use diluted shares in the market cap. Defaults to True.

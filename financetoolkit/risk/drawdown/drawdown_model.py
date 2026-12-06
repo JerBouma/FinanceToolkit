@@ -351,15 +351,15 @@ def get_drawdown_state(returns: pd.DataFrame) -> pd.DataFrame:
     The formula is as follows:
 
     - Coverage = N_Below / n
-    - Active Drawdown = Drawdown_T
     - Active Duration = T - t_Peak
     - Active Recovery Duration = T - t_Trough
     - Active Recovery Return = (1 + Drawdown_T) / (1 + Drawdown_Trough) - 1
     - Active Recovery = 1 - Drawdown_T / Drawdown_Trough
 
     Where N_Below is the number of periods below the peak, T is the last period, n the number of returns, t_Peak the
-    last period at the peak and t_Trough the period of the lowest drawdown since. Active Recovery is the share of the
-    decline from the peak to the trough that has been made good.
+    last period at the peak and t_Trough the period of the lowest drawdown since. The Active Drawdown is the drawdown
+    of the last period, Drawdown_T, and the Active Recovery the share of the decline from the peak to the trough that
+    has been made good.
 
     Args:
         returns (pd.DataFrame): The returns, one column per asset.

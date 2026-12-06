@@ -835,15 +835,14 @@ def get_capital_allocation(
 
     The formula is as follows:
 
-    - Capital Expenditure = abs(Capital Expenditure)
-    - Research and Development = Research and Development Expenses
     - Acquisitions = max(-Acquisitions, 0)
     - Working Capital = max(-Change in Working Capital, 0)
-    - Dividends = abs(Dividends Paid)
-    - Share Repurchases = abs(Common Stock Repurchased)
     - Share_i = Use_i / sum(j=1..6, Use_j)
 
-    With `relative`, each of the six uses (Use_i) is returned as its share of their sum (Share_i); a sum of
+    Each use is taken as a positive amount: the capital expenditure, dividends and share repurchases
+    (Common Stock Repurchased) as the absolute value of their cash flow, and research and development
+    (Research and Development Expenses) from the income statement. With `relative`, each of the six uses
+    (Use_i) is returned as its share of their sum (Share_i); a sum of
     zero gives NaN.
 
     The cash flow statement reports the outflows as negatives. A net inflow from

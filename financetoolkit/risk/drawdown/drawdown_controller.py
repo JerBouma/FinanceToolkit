@@ -1354,7 +1354,6 @@ class DrawdownRisk:
         - Average Recovery Ratio = sum(j=1..R, (t_{Recovery,j} - t_{Trough,j}) / (t_{Trough,j} - t_{Peak,j})) / R
         - Average Recovery Return = sum(j=1..R, Wealth_{Recovery,j} / Wealth_{Trough,j} - 1) / R
         - Coverage = N_Below / n
-        - Active Drawdown = Drawdown_T
         - Active Duration = T - t_Peak
         - Active Recovery Duration = T - t_Trough
         - Active Recovery Return = (1 + Drawdown_T) / (1 + Drawdown_Trough) - 1
@@ -1367,8 +1366,8 @@ class DrawdownRisk:
         Drawdown_t < 0, T the last period and, for the Active measures, t_Peak the last period at the high and t_Trough
         the period of the lowest Drawdown since.
 
-        The Active Recovery is the share of the decline from the peak to the trough that has been made good (0 at the
-        trough, 1 back at the peak).
+        The Active Drawdown is the drawdown of the last period, Drawdown_T. The Active Recovery is the share of the
+        decline from the peak to the trough that has been made good (0 at the trough, 1 back at the peak).
 
         For more information, see the following sources:
 

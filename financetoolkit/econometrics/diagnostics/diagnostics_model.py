@@ -1584,7 +1584,7 @@ def get_gmm_moment_test(
     simulated independent normal innovations the joint test at 5% (one lag) then rejects about
     6.6% of the time at 1,000 observations and 5.3% at 2,500, against 10.5% and 8.2% with the
     sample covariance of the moments. On simulated Student-t innovations with a Shape of 10 (and
-    the same distribution assumed) the joint test rejects about 5% of the time and the Kurtosis
+    the same distribution assumed) the joint test rejects about 5% of the time and the kurtosis
     test about 3% at 1,000 and 2,500 observations. When the distribution lacks a moment the
     covariance of the four moments needs (a Student-t, skewed or not, with a Shape of 8 or
     less), their covariance is the sample covariance instead, which keeps it positive
@@ -1606,15 +1606,15 @@ def get_gmm_moment_test(
             "normal" (normal), "t" (Student-t), "skewt" (skewed Student-t of Hansen),
             "skewt_fernandez_steel" (skewed Student-t of Fernández and Steel), "ged"
             (generalized error distribution), "johnson_su" (Johnson SU). A Student-t with a Shape of 3 or
-            less has no skewness, which leaves the Skewness and Q3 conditions out, and one of 4
-            or less no kurtosis, which leaves the Kurtosis and Q4 conditions out. Defaults to
+            less has no skewness, which leaves the skewness and Q3 conditions out, and one of 4
+            or less no kurtosis, which leaves the kurtosis and Q4 conditions out. Defaults to
             "normal".
         parameters (tuple[float, ...], optional): The Shape (and Skew) of the distribution.
             Defaults to ().
 
     Returns:
-        pd.Series | pd.DataFrame: The t-statistic and p-value of the Mean, Variance, Skewness
-        and Kurtosis conditions, the Q2, Q3, Q4 and Joint statistics with their p-values,
+        pd.Series | pd.DataFrame: The t-statistic and p-value of the mean, variance, skewness
+        and kurtosis conditions, the Q2, Q3, Q4 and Joint statistics with their p-values,
         the lags and the observations; NaN for a series without variation.
 
     Notes:

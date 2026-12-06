@@ -2580,7 +2580,7 @@ class BreadthTechnicals:
         - Signed Volume = 0 if abs(Change) <= Cutoff
         - VFI = EMA(Sum(Signed Volume, `window`) / Average Volume, `smooth_window`)
 
-        Where the Volatility is the population standard deviation of the log changes of the Typical Price over 30
+        Where the volatility is the population standard deviation of the log changes of the Typical Price over 30
         periods, the Average Volume covers the n periods before the current one, and the two coefficients set the
         cutoff and the cap on the volume.
 

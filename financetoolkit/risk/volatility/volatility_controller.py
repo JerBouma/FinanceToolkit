@@ -1871,7 +1871,7 @@ class VolatilityRisk:
         average Realized Variance components.
 
         The daily Realized Variance itself can be constructed in several ways. The simplest is the squared daily
-        return, while the OHLC range-based estimators of the Volatility use the daily term behind each of those
+        return, while the OHLC range-based estimators of the volatility use the daily term behind each of those
         estimators instead (before it is aggregated over a period), which is more statistically efficient since it uses
         the daily trading range rather than only the close-to-close move.
 
@@ -2066,7 +2066,7 @@ class VolatilityRisk:
 
         The realized variance sums the squared intraday returns of a day and converges to its integrated variance
         plus its squared jumps as the bars get shorter (Andersen, Bollerslev, Diebold and Labys, 2003). It measures
-        each day's volatility on its own, where the close-to-close Volatility needs many days.
+        each day's volatility on its own, where the close-to-close volatility needs many days.
 
         - Realized Variance and Realized Volatility: the sum of the squared intraday returns and its square root.
         - Positive and Negative Semivariance: the part of the realized variance from the rises and from the falls
@@ -2309,8 +2309,8 @@ class VolatilityRisk:
         Calculate the Excess Volatility: how much the returns of an investment portfolio or asset above the risk
         free rate fluctuate in each period.
 
-        Excess Volatility is the Volatility of the Excess Return, the daily return minus the risk free rate, scaled to
-        the given period in the same way as the Volatility. It measures how much the returns above the risk free rate
+        Excess Volatility is the volatility of the Excess Return, the daily return minus the risk free rate, scaled to
+        the given period in the same way as the volatility. It measures how much the returns above the risk free rate
         fluctuate, the risk that the Sharpe ratio sets the excess return against.
 
         The formula for the Excess Volatility is as follows:

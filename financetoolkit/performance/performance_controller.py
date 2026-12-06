@@ -6356,9 +6356,9 @@ class Performance:
 
         Where the Capture Ratio averages over every day, the Upside Capture Ratio (Up) over the days the benchmark
         rose and the Downside Capture Ratio (Down) over the days it fell. N_Up is the number of days with a
-        Benchmark Return above 0 and N_Down below 0; N_{Up,Gain} counts those up days with a Return above 0,
-        N_{Down,Loss} the down days with a Return below 0, and N_{Up,Beat} and N_{Down,Beat} the up and down days
-        with a Return above the Benchmark Return. The averages are geometric by default (Morningstar), as in the
+        Benchmark Return above 0 and N_Down below 0; N_{Up,Gain} counts those up days with a return above 0,
+        N_{Down,Loss} the down days with a return below 0, and N_{Up,Beat} and N_{Down,Beat} the up and down days
+        with a return above the Benchmark Return. The averages are geometric by default (Morningstar), as in the
         Average Return line, over the same n days for the asset and the benchmark, all from the daily returns
         within each period.
 
@@ -11852,7 +11852,7 @@ class Performance:
 
         Where each day's Drawdown_t is measured from the highest value since the start of the period. The
         Conditional Drawdown at Risk (CDaR) is the average of the worst alpha share of the daily drawdowns
-        within the period and the Volatility the standard deviation of the daily returns within the period
+        within the period and the volatility the standard deviation of the daily returns within the period
         scaled to the period (times the square root of the trading days in it), so the Pitfall Indicator
         counts how many standard deviations the worst drawdowns reach.
 
@@ -11912,7 +11912,7 @@ class Performance:
         - For a rolling period, `period` instead sets the frequency of the returns themselves and the index is
         computed over a rolling window of `rolling` such returns: the excess return of the window, compounded
         and less the risk free rate compounded over the same periods, the Ulcer Index and Conditional Drawdown
-        at Risk of the window (from a wealth of 1 at its start) and the Volatility of its returns scaled to
+        at Risk of the window (from a wealth of 1 at its start) and the volatility of its returns scaled to
         the window with the square root of `rolling`.
         - Related measures: get_ulcer_performance_index.
 

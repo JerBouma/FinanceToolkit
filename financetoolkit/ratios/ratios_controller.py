@@ -6026,8 +6026,9 @@ class Ratios:
         - The depreciation and amortization of the cash flow statement includes the amortization of
         intangible assets, which shortens the ages and lives of companies with many acquired intangibles.
         - The accumulated depreciation and the gross property, plant and equipment are reported by Yahoo
-        Finance statements only, so the average age and useful life are NaN with FinancialModelingPrep
-        data. A depreciation of zero or less gives NaN.
+        Finance statements only, so the average age and useful life need the Toolkit initialised with
+        enforce_source="YahooFinance"; with FinancialModelingPrep statements they return an empty table and log
+        the reason. A depreciation of zero or less gives NaN.
 
         As an example:
 
@@ -6065,12 +6066,33 @@ class Ratios:
             :, "Property, Plant and Equipment", :
         ]
 
-        def optional(row: str) -> pd.DataFrame:
-            return (
+        # The average age and the useful life need a row that Financial Modeling Prep
+        # statements don't report; without it they would be NaN everywhere, so the reason
+        # is raised (and logged, which the MCP server shows) rather than an empty table.
+        needed = {
+            "average_age": "Accumulated Depreciation",
+            "useful_life": "Gross Property, Plant and Equipment",
+        }.get(method)
+        if needed is not None and (
+            needed not in rows or balance.loc[:, needed, :].isna().all().all()
+        ):
+            raise ValueError(
+                f"The {method.replace('_', ' ')} needs the {needed} of the balance sheet, which "
+                "only Yahoo Finance statements report; initialise the Toolkit with "
+                "enforce_source='YahooFinance' or use method='depreciation_rate' or "
+                "'remaining_life'."
+            )
+        optional_rows = {
+            row: (
                 balance.loc[:, row, :].reindex_like(property_plant_and_equipment)
                 if row in rows
                 else property_plant_and_equipment * np.nan
             )
+            for row in (
+                "Accumulated Depreciation",
+                "Gross Property, Plant and Equipment",
+            )
+        }
 
         fixed_asset_age = efficiency_model.get_fixed_asset_age(
             depreciation_and_amortization=trailing_sum(
@@ -6078,10 +6100,10 @@ class Ratios:
                 self._get_valuation_trailing(None),
             ).reindex_like(property_plant_and_equipment),
             property_plant_and_equipment=property_plant_and_equipment,
-            accumulated_depreciation=optional("Accumulated Depreciation"),
-            gross_property_plant_and_equipment=optional(
+            accumulated_depreciation=optional_rows["Accumulated Depreciation"],
+            gross_property_plant_and_equipment=optional_rows[
                 "Gross Property, Plant and Equipment"
-            ),
+            ],
             method=method,
         )
 

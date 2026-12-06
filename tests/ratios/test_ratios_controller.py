@@ -3248,6 +3248,12 @@ def test_firm_age_reads_the_ipo_date_of_the_profile(ratios_module, monkeypatch, 
     assert "IPO dates" in caplog.text
 
 
+def test_get_fixed_asset_age_without_the_rows_logs_why(ratios_module, caplog):
+    # The test statements, like Financial Modeling Prep's, report no accumulated depreciation.
+    assert ratios_module.get_fixed_asset_age(method="average_age").empty
+    assert "enforce_source='YahooFinance'" in caplog.text
+
+
 def test_get_characteristic_ratios(recorder, ratios_module):
     recorder.capture(ratios_module.get_cash_to_assets_ratio())
     recorder.capture(ratios_module.get_asset_liquidity(method="book"))

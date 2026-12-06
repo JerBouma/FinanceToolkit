@@ -1983,9 +1983,10 @@ def test_get_expected_returns_estimate_centroid(recorder, portfolio_module):
             include_benchmark=True,
         )
     )
-    # Without a ranking every other estimator is shown, and the centroid alone is empty.
+    # Without a ranking every other estimator is shown, and the centroid alone says what to pass.
     assert "Centroid" not in portfolio_module.get_expected_returns_estimate().columns
-    assert portfolio_module.get_expected_returns_estimate(method="centroid").empty
+    with pytest.raises(InvalidArgumentError, match="ranking="):
+        portfolio_module.get_expected_returns_estimate(method="centroid")
 
 
 def test_get_codependence_matrix_angular_and_gnpr(recorder, portfolio_module):

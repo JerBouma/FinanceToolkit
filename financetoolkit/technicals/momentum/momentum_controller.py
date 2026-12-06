@@ -102,8 +102,6 @@ class MomentumTechnicals:
 
         Notes:
         - The method calculates various momentum indicators for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -648,11 +646,7 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: Money Flow Index (MFI) values.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the MFI values for each asset in the Toolkit instance.
         - The MFI agrees with TA-Lib's MFI.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -783,11 +777,7 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: Williams %R values.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Williams %R values for each asset in the Toolkit instance.
         - Williams %R agrees with TA-Lib's WILLR.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -926,11 +916,7 @@ class MomentumTechnicals:
             Aroon Indicator values for the upward and downward trends and the Aroon Oscillator.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Aroon Indicator values for each asset in the Toolkit instance.
         - Aroon Up and Aroon Down agree with TA-Lib's AROON, and the Aroon Oscillator TA-Lib's AROONOSC.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -1065,11 +1051,7 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: Commodity Channel Index (CCI) values.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the CCI values for each asset in the Toolkit instance.
         - With the default `constant` of 0.015, the CCI agrees with TA-Lib's CCI.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -1207,12 +1189,6 @@ class MomentumTechnicals:
 
         Returns:
             pd.Series or pd.DataFrame: Relative Vigor Index and Signal Line values.
-
-        Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the RVI values for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -1384,17 +1360,12 @@ class MomentumTechnicals:
             volume.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Force Index values for each asset in the Toolkit instance; the Cumulative Force Index
-          as a running total from the start date.
         - The Force Index agrees with TA-Lib's EFI.
         - The Cumulative Force Index with a window of 1 agrees with finta's WOBV. With a larger window
           every change agrees with that of finta's CFI once the EMAs have converged (after about
           200 periods), but the EMA starts from the simple average of its first `window` values
           while finta's averages from the first value, and the running total keeps the difference
           of the warm-up as a constant offset.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -1543,13 +1514,9 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: Ultimate Oscillator values.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Ultimate Oscillator values for each asset in the Toolkit instance.
         - The Ultimate Oscillator agrees with TA-Lib's ULTOSC. The first period counts with its High —
           Low range and its close minus its low, so the oscillator starts on period `window_3`, one
           period before TA-Lib's.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -1716,8 +1683,6 @@ class MomentumTechnicals:
           percent, returns 0 without volume and has no signal line or histogram. With the
           Simple Moving Average it agrees with TA-Lib's PVO with that moving average and the `vosc` of
           pandas-ta-classic and Tulip Indicators, divided by 100.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -1856,11 +1821,7 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: Detrended Price Oscillator (DPO) values.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the DPO values for each asset in the Toolkit instance.
         - The DPO agrees with TA-Lib's DPO.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -2047,8 +2008,6 @@ class MomentumTechnicals:
             Movement Index Rating (ADXR) values, between 0 and 100.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the ADX values for each asset in the Toolkit instance.
         - The +DI, -DI and DX the ADX is built from are returned by `get_directional_movement_index`.
           `window` is n of every Wilder's moving average and of the ADXR's lag.
         - Wilder's smoothing is seeded with the average of the first `window` values, while TA-Lib's
@@ -2058,8 +2017,6 @@ class MomentumTechnicals:
         - Average Directional Movement Index Rating: the ADXR starts 3 * `window` — 2 periods after the first price, as in TA-Lib,
           and its first values differ from TA-Lib's ADXR in the same way until the two converge
           (within 0.01% after about 100 to 125 periods with the default window).
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -2219,8 +2176,6 @@ class MomentumTechnicals:
 
         Notes:
         - Related measures: get_average_directional_index for the ADX and the ADXR.
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Directional Movement Index for each asset in the Toolkit instance.
         - The columns are the inputs of `get_average_directional_index`, whose ADX is Wilder's
           average of this DX, so the two are consistent. Wilder's smoothing is seeded with the sum of
           the first `window` values (from the second period, the first with a previous one), so every
@@ -2232,8 +2187,6 @@ class MomentumTechnicals:
           window within 0.01% after about 100 periods for the +DM, -DM, +DI and -DI and 150 for the DX,
           and to 1e-8 after about 260.
         - A window without any directional movement (+DI and -DI both 0) has no DX.
-        - When growth is requested, the method calculates the growth of the Directional Movement Index
-          over the given lag.
 
         As an example:
 
@@ -2374,14 +2327,10 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: Chande Momentum Oscillator values.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Chande Momentum Oscillator values for each asset in the Toolkit instance.
         - By default the gains and losses are summed over the window, as Chande defines the CMO and as
           on StockCharts, which agrees with TA-Lib's CMOU. TA-Lib's CMO smooths them with Wilder's method
           instead, as in its RSI, so the two differ throughout (by up to about 55 points on daily data);
           the smoothed CMO gives TA-Lib's CMO, from the same period on.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -2531,14 +2480,10 @@ class MomentumTechnicals:
         Notes:
         - The Conversion and Base Lines and the two Leading Spans are returned, but not the Lagging Span (the
           close shifted back), which would report a future close on each date.
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Ichimoku Cloud values for each asset in the Toolkit instance.
         - The Conversion Line and Base Line agree with TA-Lib's ICHIMOKU, and so do the leading spans
           `base_window` periods earlier: TA-Lib places them on the period they are calculated on
           instead of displacing them forward, and starts every line on the `lead_span_b_window`-th
           period.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
         - The leading spans are shifted forward by exactly `base_window` periods, as StockCharts
           defines the cloud. Platforms that count the current period as the first of the 26
           shift by `base_window` - 1 and show the same values one period earlier.
@@ -2747,8 +2692,6 @@ class MomentumTechnicals:
             ValueError: If the specified `period` or `method` is not one of the valid options.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Stochastic Oscillator values for each asset in the Toolkit instance.
         - %K and %D agree with TA-Lib's STOCHF (the fast stochastic) with `fastd_period` set to
           `smooth_window` and a simple moving average, which TA-Lib's STOCH gives
           with a `slowk_period` of 1. TA-Lib starts %K on the first %D.
@@ -2768,8 +2711,6 @@ class MomentumTechnicals:
           has no range, which leaves %K missing (TA-Lib sets it to 0). With `fastk_period` set to
           `stochastic_window`, `fastd_period` to `smooth_window` and a simple moving average,
           %K and %D agree with TA-Lib's STOCHRSI.
-        - When growth is requested, the method calculates the growth of the %K and %D values
-          over the given lag.
 
         As an example:
 
@@ -3019,8 +2960,6 @@ class MomentumTechnicals:
             "Signal Line" and "Histogram" as decimals (0.02 is 2%).
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the MACD and signal line values for each asset in the Toolkit instance.
         - The averages of the MACD line are exponential by default and can be another moving average
           (`moving_average`), those of the signal line with `signal_moving_average` (TA-Lib's MACDEXT);
           `fixed` gives the fixed MACD (TA-Lib's MACDFIX). The Volume Weighted Moving Average gives the
@@ -3050,8 +2989,6 @@ class MomentumTechnicals:
           a simple average, so their first values differ until the two converge. Every EMA is seeded
           with the simple average of its first values, so the PPO starts on the `long_window`-th
           period and the signal line and histogram `signal_window` - 1 periods later.
-        - When growth is requested, the method calculates the growth of the MACD and signal values
-          over the given lag.
 
         As an example:
 
@@ -3419,8 +3356,6 @@ class MomentumTechnicals:
             Relative Strength Index (RSI) values, between 0 and 100.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the
-          RSI for each asset in the Toolkit instance.
         - Relative Strength Index: the RSI agrees with TA-Lib's RSI. Wilder's moving average starts from the simple average
           of its first `window` values, as Wilder and TA-Lib start it.
         - ConnorsRSI: equals TA-Lib's CRSI. It starts `rank_window` + 1 periods after the first
@@ -3445,8 +3380,6 @@ class MomentumTechnicals:
           closed at its open, which has no IMI (NaN) where TA-Lib returns 50.
         - Relative Momentum Index: with `momentum_window` = 1 it equals the RSI. The first `momentum_window`
           periods have no momentum, so the first average covers the first `window` momentums.
-        - When growth is requested, the method calculates the growth of the RSI
-          over the given lag.
 
         As an example:
 
@@ -3697,8 +3630,6 @@ class MomentumTechnicals:
             Oscillator) values, between -100 and 100.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the True Strength Index or the SMI Ergodic lines for each asset in the Toolkit instance.
         - r, s and p are `long_window`, `short_window` and `signal_window`. The SMI Ergodic Oscillator
           is the Histogram column.
         - Every EMA is seeded with the simple average of its first values and is missing
@@ -3709,8 +3640,6 @@ class MomentumTechnicals:
         - The TSI agrees with TA-Lib's TSI, which has no signal line, with either set of windows.
           The three SMI Ergodic columns agree with pandas-ta-classic's smi times 100, as
           pandas-ta-classic uses a scale of -1 to 1.
-        - When growth is requested, the method calculates the growth of the indicator lines
-          over the given lag.
 
         As an example:
 
@@ -3861,11 +3790,7 @@ class MomentumTechnicals:
             Balance of Power (BOP) values.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the
-          BOP for each asset in the Toolkit instance.
         - The BOP agrees with TA-Lib's BOP.
-        - When growth is requested, the method calculates the growth of the BOP
-          over the given lag.
 
         As an example:
 
@@ -3991,12 +3916,8 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: Internal Bar Strength (IBS) values as a decimal between 0 and 1.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the IBS for each asset in the Toolkit instance.
         - The IBS agrees with TA-Lib's IBS, except on a period without a range (High equal to Low), which
           has no IBS (NaN) where TA-Lib returns 0.5.
-        - When growth is requested, the method calculates the growth of the IBS
-          over the given lag.
 
         As an example:
 
@@ -4125,11 +4046,7 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: Qstick values, in price units.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Qstick for each asset in the Toolkit instance.
         - Qstick agrees with TA-Lib's QSTICK and pandas-ta-classic's qstick.
-        - When growth is requested, the method calculates the growth of the Qstick
-          over the given lag.
 
         As an example:
 
@@ -4312,16 +4229,12 @@ class MomentumTechnicals:
             values, in price units.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the AO or AC for each asset in the Toolkit instance.
         - There is no academic journal citation for the Awesome and Accelerator Oscillators.
           Like most of Bill Williams' indicators, they are practitioner-developed tools rather
           than ones derived from a published financial paper; the standard textbook sources are
           Williams' books above.
         - The AO agrees with TA-Lib's AO, and the AC with TA-Lib's AC; the AC starts
           `long_window` + `signal_window` — 2 periods after the first price.
-        - When growth is requested, the method calculates the growth of the oscillator
-          over the given lag.
 
         As an example:
 
@@ -4474,13 +4387,9 @@ class MomentumTechnicals:
             VI+ and VI- values.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Vortex Indicator values for each asset in the Toolkit instance.
         - Reference: Botes, E., & Siepman, D. (2010). "The Vortex Indicator." Technical Analysis
           of Stocks & Commodities, 28(1), 20-30.
         - VI+ and VI- agree with TA-Lib's VORTEX.
-        - When growth is requested, the method calculates the growth of the VI+ and VI-
-          over the given lag.
 
         Referenced against:
         - TA-Lib, VORTEX: https://ta-lib.org/functions/vortex.html
@@ -4611,15 +4520,11 @@ class MomentumTechnicals:
             Bull Power and Bear Power values.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Elder Ray Index values for each asset in the Toolkit instance.
         - When the close is above the EMA (uptrend), Bull Power tends to stay positive and Bear
           Power moves toward zero from below; when the close is below the EMA (downtrend), both
           tend to be negative.
         - Reference: Elder, A. (1993). "Trading for a Living." Wiley.
         - Bull Power and Bear Power agree with TA-Lib's ERI.
-        - When growth is requested, the method calculates the growth of the Bull and Bear Power
-          over the given lag.
 
         Referenced against:
         - TA-Lib, ERI: https://ta-lib.org/functions/eri.html
@@ -4780,13 +4685,9 @@ class MomentumTechnicals:
             Momentum, the change in price in price units.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Rate of Change for each asset in the Toolkit instance.
         - The Rate of Change is a decimal and agrees with TA-Lib's ROCP; TA-Lib's ROC is the same in
           percent.
         - Momentum: the Momentum agrees with TA-Lib's MOM, pandas-ta-classic's mom and finta's MOM.
-        - When growth is requested, the method calculates the growth of the Rate of Change
-          over the given lag.
 
         As an example:
 
@@ -4942,16 +4843,12 @@ class MomentumTechnicals:
             while values below 38.2 are commonly read as signalling a trending market.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Choppiness Index for each asset in the Toolkit instance.
         - Developed by Australian commodities trader Bill Dreiss; there is no formal journal
           citation. The standard textbook treatment is Kaufman, P.J. (2013). "Trading Systems
           and Methods." 5th ed. Wiley.
         - The Choppiness Index agrees with TA-Lib's CHOP, and with the true range as the box TA-Lib's
           CHOPTR. The first period counts with its High — Low range, so the index starts on period
           `window`, one period before TA-Lib's.
-        - When growth is requested, the method calculates the growth of the Choppiness
-          Index over the given lag.
 
         As an example:
 
@@ -5136,8 +5033,6 @@ class MomentumTechnicals:
             Efficiency values as a decimal between -1 and 1.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Efficiency Ratio for each asset in the Toolkit instance.
         - Kaufman's Adaptive Moving Average is the Kaufman adaptive method of `get_moving_average`. n is
           `window` and m `smooth_window`.
         - The Efficiency Ratio agrees with TA-Lib's ER, pandas-ta-classic's er and finta's ER, except on a
@@ -5146,8 +5041,6 @@ class MomentumTechnicals:
           share one unit, so the measure depends on the price level: a price that moves much more than 1 per period
           reads close to the signed Efficiency Ratio, one that moves much less close to 1 in size. The EMA is
           seeded with the simple average of its first values, as every exponential moving average of the Toolkit.
-        - When growth is requested, the method calculates the growth of the Efficiency Ratio
-          over the given lag.
 
         As an example:
 
@@ -5281,13 +5174,9 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: Vertical Horizontal Filter (VHF) values, a ratio between 0 and 1.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the VHF for each asset in the Toolkit instance.
         - The VHF agrees with TA-Lib's VHF and pandas-ta-classic's vhf and starts `window` periods after the
           first price, except on a window without any change (flat prices), which has no VHF (NaN) where TA-Lib
           returns 0.
-        - When growth is requested, the method calculates the growth of the VHF
-          over the given lag.
 
         As an example:
 
@@ -5454,16 +5343,12 @@ class MomentumTechnicals:
         Notes:
         - The windows and weights are roc_windows, sma_windows and weights; moving_average and
           signal_moving_average choose the moving averages.
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Know Sure Thing values for each asset in the Toolkit instance.
         - The KST and Signal Line are decimals and agree with TA-Lib's KST divided by 100, since TA-Lib's
           KST is in percent. TA-Lib starts the KST on the first signal value.
         - With other moving averages they agree with TA-Lib's KSTEXT with the same `rocmatype` and
           `signalmatype` divided by 100: from the first value for the simple, weighted and triangular
           averages, and after the warm-up for the recursive ones, since TA-Lib starts their recursion
           later (within 0.01% after about 85 periods for exponential averages).
-        - When growth is requested, the method calculates the growth of the KST and Signal
-          Line over the given lag.
 
         As an example:
 
@@ -5613,15 +5498,11 @@ class MomentumTechnicals:
           of daily periods applies the same windows to days, as the other technical indicators do.
         - The Rates of Change are decimals, so the curve is a weighted sum of decimal returns (0.30 where charting
           platforms show 30).
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Coppock Curve for each asset in the Toolkit instance.
         - The curve starts max(`long_roc_window`, `short_roc_window`) + `wma_window` - 1
           periods after the first price: 23 months with the defaults on monthly data, so start
           about two years before the first value you need.
         - The Coppock Curve is a decimal and agrees with TA-Lib's COPPOCK divided by 100, since TA-Lib's
           is in percent.
-        - When growth is requested, the method calculates the growth of the Coppock Curve
-          over the given lag.
 
         As an example:
 
@@ -5779,8 +5660,6 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: Fisher Transform and Trigger values, centred on zero.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Fisher Transform and trigger for each asset in the Toolkit instance.
         - The Fisher Transform agrees with TA-Lib's FISHER and starts `window` - 1 periods after the first price,
           the trigger one period later (TA-Lib gives the first trigger the value 0).
         - A window in which the median price did not move gives the neutral position 0.5, as in TA-Lib, so the
@@ -5788,8 +5667,6 @@ class MomentumTechnicals:
         - pandas-ta-classic's fisher (9 periods by default) starts one period later and equals it after the
           first values; finta's FISH smooths with exponential averages of 5 and 3 periods instead of
           Ehlers' constants, a different series.
-        - When growth is requested, the method calculates the growth of the Fisher Transform and trigger
-          over the given lag.
 
         As an example:
 
@@ -5927,15 +5804,11 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: IFT RSI values, between -1 and 1.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the IFT RSI for each asset in the Toolkit instance.
         - The RSI is that of `get_relative_strength_index` (Wilder's smoothing, seeded with a simple average,
           as TA-Lib's RSI), so the IFT RSI starts `rsi_window` + `wma_window` - 1 periods after the
           first price.
         - finta's IFT_RSI returns (Value 2² - 1) / (Value 2² + 1) instead of the hyperbolic tangent, with an
           RSI from an unseeded exponential average; this follows Ehlers' formula.
-        - When growth is requested, the method calculates the growth of the IFT RSI
-          over the given lag.
 
         As an example:
 
@@ -6086,8 +5959,6 @@ class MomentumTechnicals:
 
         Notes:
         - Related measures: get_stochastic_oscillator.
-        - The method retrieves historical data based on the specified `period` and calculates
-          the K, D and J for each asset in the Toolkit instance.
         - K, D and J agree with TA-Lib's KDJ (with its default RMA averages) and pandas-ta-classic's kdj. Every
           Wilder average is seeded with the simple average of its first values, so K starts `window`
           + `k_window` - 2 periods after the first price and D and J `d_window` - 1 periods later;
@@ -6095,8 +5966,6 @@ class MomentumTechnicals:
           dozen periods.
         - A window without a range has no RSV (NaN), where TA-Lib and pandas-ta-classic use 0; the averages
           carry on over it.
-        - When growth is requested, the method calculates the growth of the K, D and J
-          over the given lag.
 
         As an example:
 
@@ -6241,14 +6110,10 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: PSO values, between -1 and 1.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the PSO for each asset in the Toolkit instance.
         - The PSO agrees with TA-Lib's PSO. Every EMA is seeded with the simple average of its first values and is
           missing before it, so the PSO starts `window` + 2 * `smooth_window` - 3 periods after the
           first price.
         - A window without a range has no %K (NaN), where TA-Lib uses 50; the averages carry on over it.
-        - When growth is requested, the method calculates the growth of the PSO
-          over the given lag.
 
         As an example:
 
@@ -6397,15 +6262,11 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: Stochastic Momentum Index and Signal Line values, between -100 and 100.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the SMI and signal line for each asset in the Toolkit instance.
         - The SMI and signal line agree with TA-Lib's SMI. Every EMA is seeded with the simple average of its first
           values and is missing before it, so the SMI starts `window` + `long_window` +
           `short_window` - 3 periods after the first price and the signal line `signal_window` - 1
           periods later; TA-Lib starts both on the first signal value.
         - A stretch in which the smoothed range is zero has no SMI (NaN), where TA-Lib returns 0.
-        - When growth is requested, the method calculates the growth of the SMI and signal line
-          over the given lag.
 
         As an example:
 
@@ -6582,8 +6443,6 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: STC values, between 0 and 100.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the STC for each asset in the Toolkit instance.
         - The EMAs of the MACD are seeded with the simple average of their first values with an empty warm-up,
           as in `get_moving_average_convergence_divergence`. TA-Lib's STC starts the short EMA on
           the same period as the long one, so the two differ in the first values (up to 50 points)
@@ -6596,8 +6455,6 @@ class MomentumTechnicals:
         - The EVSTC takes the eVWMA of `get_moving_average` (the volume sum over the window stands in for Fries'
           number of shares outstanding). finta's EVSTC smooths its stochastic with simple averages, as its STC, so
           it differs by design.
-        - When growth is requested, the method calculates the growth of the STC
-          over the given lag.
 
         As an example:
 
@@ -6762,16 +6619,12 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: WaveTrend and Signal Line values.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the WaveTrend and signal line for each asset in the Toolkit instance.
         - The WaveTrend and signal line agree with TA-Lib's WAVETREND. Every EMA is seeded with the simple average
           of its first values and is missing before it, so the WaveTrend starts 2 * `channel_window`
           + `average_window` - 3 periods after the first price and the signal line `signal_window` -
           1 periods later. finta's WTO uses averages without a seed and equals it after the first
           values.
         - A stretch without any distance from the average has no CI (NaN), where TA-Lib returns 0.
-        - When growth is requested, the method calculates the growth of the WaveTrend and signal line
-          over the given lag.
 
         As an example:
 
@@ -6921,12 +6774,8 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: Derivative Oscillator values, in RSI points around zero.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Derivative Oscillator for each asset in the Toolkit instance.
         - The Derivative Oscillator agrees with TA-Lib's DOSC and starts `window` + `first_window` +
           `second_window` + `signal_window` - 3 periods after the first price.
-        - When growth is requested, the method calculates the growth of the Derivative Oscillator
-          over the given lag.
 
         As an example:
 
@@ -7085,16 +6934,12 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: Swing Index and Accumulative Swing Index values.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Swing Index and Accumulative Swing Index for each asset in the Toolkit instance.
         - The Swing Index agrees with TA-Lib's SI. The first period has no previous period and no Swing Index, so
           the Accumulative Swing Index starts on the second period, where it agrees with TA-Lib's ASI,
           which gives the first period 0. The ASI accumulates from the first date of the Toolkit's
           data.
         - A period without any move (R equal to 0) has no Swing Index (NaN), where TA-Lib uses 0; the ASI
           carries on over it. Neither is rounded, where Wilder rounded to whole numbers by hand.
-        - When growth is requested, the method calculates the growth of the Swing Index and Accumulative Swing Index
-          over the given lag.
 
         As an example:
 
@@ -7237,8 +7082,6 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: QQE and RSI Moving Average values, in RSI points.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the QQE and RSI Moving Average for each asset in the Toolkit instance.
         - The RSI is that of `get_relative_strength_index` and every EMA is seeded with the simple average of
           its first values with an empty warm-up, so the RSI Moving Average starts `window` +
           `smooth_window` - 1 periods after the first price and the QQE 2 * (2 * `window` - 1) - 1
@@ -7247,8 +7090,6 @@ class MomentumTechnicals:
           when the RSI Moving Average crosses the band on the other side, which can keep it on the
           old side for a few more periods (3 of 757 days on the test data); this follows the
           original MetaTrader indicator, which switches on the period of the crossing.
-        - When growth is requested, the method calculates the growth of the QQE and RSI Moving Average
-          over the given lag.
 
         As an example:
 
@@ -7386,13 +7227,9 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: PZO values, between -100 and 100.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the PZO for each asset in the Toolkit instance.
         - Every EMA is seeded with the simple average of its first values and is missing before it, so the PZO
           starts `window` periods after the first price. finta's PZO uses averages without a seed
           and equals it after the first values.
-        - When growth is requested, the method calculates the growth of the PZO
-          over the given lag.
 
         As an example:
 
@@ -7560,8 +7397,6 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: Inertia values, around 0 to 100.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Inertia for each asset in the Toolkit instance.
         - n, r and s are `window`, `rvi_window` and `std_window`; method="refined" uses the refined RVI.
           The RVI is that of `get_relative_volatility_index` and the regression that of
           `get_linear_regression`.
@@ -7569,8 +7404,6 @@ class MomentumTechnicals:
           and pandas-ta-classic's inertia with Wilder's smoothing and `std_window` equal to `rvi_window`. By
           default pandas-ta-classic smooths its RVI with an EMA and takes the standard deviation over
           the RVI window. The linear regression can overshoot the 0 to 100 range of the RVI.
-        - When growth is requested, the method calculates the growth of the Inertia
-          over the given lag.
 
         As an example:
 
@@ -7711,11 +7544,7 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: Bias values as decimals (0.05 is 5% above the average).
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Bias for each asset in the Toolkit instance.
         - Equals pandas-ta-classic's bias, also a decimal; some platforms multiply it by 100.
-        - When growth is requested, the method calculates the growth of the Bias
-          over the given lag.
         - The indicator has no single primary source; it is defined here as in pandas-ta-classic.
 
         As an example:
@@ -7843,12 +7672,8 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: AR and BR, 100 for a balance.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the AR and BR for each asset in the Toolkit instance.
         - Equals pandas-ta-classic's brar, on its scale of 100 for a balance. A window without any
           downward move has no AR or BR (missing) where pandas-ta-classic gives an infinite value.
-        - When growth is requested, the method calculates the growth of the AR and BR
-          over the given lag.
         - The indicator has no single primary source; it is defined here as in pandas-ta-classic.
 
         As an example:
@@ -7981,14 +7806,10 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: PGO values, in average true ranges.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the PGO for each asset in the Toolkit instance.
         - Equals pandas-ta-classic's pgo once Wilder's smoothing of the ATR has forgotten its seed (within
           1e-7 after 200 periods): the Toolkit's ATR includes the High — Low of the first period, as
           StockCharts does. A period without any range has no PGO (missing) where pandas-ta-classic
           gives 0.
-        - When growth is requested, the method calculates the growth of the PGO
-          over the given lag.
 
         As an example:
 
@@ -8132,12 +7953,8 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: PSL values, between 0 and 100.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the PSL for each asset in the Toolkit instance.
         - n is `window`; method="open" gives the open-based form.
         - Equals pandas-ta-classic's psl, also on the scale of 0 to 100.
-        - When growth is requested, the method calculates the growth of the PSL
-          over the given lag.
         - The indicator has no single primary source; it is defined here as in pandas-ta-classic.
 
         As an example:
@@ -8273,13 +8090,9 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: VBM values, in average true ranges.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the VBM for each asset in the Toolkit instance.
         - finta documents this formula, but its VBM subtracts the earlier close twice
           (Close.diff(n) — Close.shift(n)) and averages the true range with a simple moving average,
           so its values differ.
-        - When growth is requested, the method calculates the growth of the VBM
-          over the given lag.
 
         As an example:
 
@@ -8430,11 +8243,7 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: Long Run and Short Run, 1 when the run holds and 0 otherwise.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the AMAT for each asset in the Toolkit instance.
         - Equals pandas-ta-classic's amat (its long_run and short_run columns).
-        - When growth is requested, the method calculates the growth of the AMAT
-          over the given lag.
 
         As an example:
 
@@ -8576,11 +8385,7 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: 1 for an up trend and -1 for a down trend.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the TTM Trend for each asset in the Toolkit instance.
         - Equals pandas-ta-classic's ttm_trend. It starts `window` periods after the first price.
-        - When growth is requested, the method calculates the growth of the TTM Trend
-          over the given lag.
 
         As an example:
 
@@ -8715,12 +8520,8 @@ class MomentumTechnicals:
             Correlation Trend Indicator values between -1 and 1.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the
-          CTI for each asset in the Toolkit instance.
         - The CTI agrees with TA-Lib's CTI and pandas-ta-classic's cti (whose default window is 12).
         - A window of flat prices has no correlation and is missing, where TA-Lib gives 0.
-        - When growth is requested, the method calculates the growth of the CTI
-          over the given lag.
 
         As an example:
 
@@ -8860,14 +8661,10 @@ class MomentumTechnicals:
             Forecast Oscillator values as decimals.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the
-          Forecast Oscillator for each asset in the Toolkit instance.
         - The oscillator agrees with TA-Lib's FOSC and Tulip Indicators' fosc divided by 100: a decimal (0.01 is 1%)
           where they give a percentage.
         - pandas-ta-classic's fosc and cfo compare the price with the forecast of the same period, a line fitted
           through that price, rather than with the forecast made the period before.
-        - When growth is requested, the method calculates the growth of the Forecast Oscillator
-          over the given lag.
 
         As an example:
 
@@ -9006,16 +8803,12 @@ class MomentumTechnicals:
             Projection Oscillator values as decimals.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the
-          Projection Oscillator for each asset in the Toolkit instance.
         - Widner gives the oscillator from 0 to 100; the Toolkit gives a decimal from 0 to 1.
         - pandas-ta-classic's po is a simpler measure under the same name, the distance of the close from the
           end point of its linear regression in percent, 100 * (Close - Linear Regression) / Linear Regression,
           which follows from `get_linear_regression`.
         - With the dividend-adjusted close (the default), the high and low are adjusted by the same factor, so
           the close stays within the high and low of its period.
-        - When growth is requested, the method calculates the growth of the Projection Oscillator
-          over the given lag.
 
         As an example:
 
@@ -9157,15 +8950,11 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: The TDI and the Direction Indicator, in price units.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the
-          Trend Detection Index for each asset in the Toolkit instance.
         - Every sum covers momentum values only, so the TDI starts on period
           (`multiple` + 1) * `window` — 1 and the Direction Indicator on period 2 * `window` — 1.
           TTR's TDI sets the first `window` momentum values, which have no earlier price, to 0, so
           both start `window` periods earlier there, with sums that include those zeros; from
           then on the two agree.
-        - When growth is requested, the method calculates the growth of the Trend Detection
-          Index over the given lag.
 
         As an example:
 
@@ -9315,18 +9104,12 @@ class MomentumTechnicals:
 
         Notes:
         - Related measures: get_percent_rank, which uses the same Percent Rank.
-        - The method retrieves historical data based on the specified `period` and calculates the
-          DVI for each asset in the Toolkit instance. The first DVI needs `window` + 106 periods,
-          so with the default window a Toolkit needs about a year and a half of daily data before
-          its start date for a DVI on every date.
         - The Percent Rank lies between 0 (a new low of the window) and 1 (a new high). TTR's DVI
           ranks within a window of `n` values that includes the latest one and counts it, and
           equal values, as lower, so its rank lies between 1/n and 1. Without equal values, TTR's
           magnitude rank with n = `window` + 1 equals (`window` * DVI Magnitude + 1) / (`window` + 1);
           the stretch takes few distinct values, which TTR counts as lower when equal.
         - An unchanged close counts as a down day, as in TTR's DVI.
-        - When growth is requested, the method calculates the growth of the DVI over the
-          given lag.
 
         As an example:
 
@@ -9463,12 +9246,9 @@ class MomentumTechnicals:
             pd.DataFrame or pd.Series: The RWI High and RWI Low.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the Random Walk Index
-          for each asset in the Toolkit instance.
         - pandas-ta's rwi uses only the lookback of the window itself and Wilder's ATR, where Poulos takes the
           largest ratio over every lookback from 2 to the window with the average range of that lookback, so the two
           differ by design.
-        - When growth is requested, the method calculates the growth of the Random Walk Index over the given lag.
 
         As an example:
 
@@ -9609,11 +9389,8 @@ class MomentumTechnicals:
             pd.DataFrame or pd.Series: The impulse: 1 (up), -1 (down) or 0 (neutral).
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the impulse for each
-          asset in the Toolkit instance.
         - The EMAs are seeded with their simple average, as in `get_moving_average_convergence_divergence`, so the
           impulse starts once the MACD signal line has a slope.
-        - When growth is requested, the method calculates the growth of the impulse over the given lag.
 
         As an example:
 
@@ -9757,10 +9534,7 @@ class MomentumTechnicals:
             pd.DataFrame or pd.Series: The Trend Intensity Index and its Signal Line, between 0 and 100.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the Trend Intensity
-          Index for each asset in the Toolkit instance.
         - A window whose closes all equal the average has no index (NaN).
-        - When growth is requested, the method calculates the growth of the Trend Intensity Index over the given lag.
 
         As an example:
 

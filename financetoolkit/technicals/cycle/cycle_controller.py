@@ -107,8 +107,6 @@ class CycleTechnicals:
         - The method calculates the cycle indicators for each asset in the Toolkit instance.
         - The Hilbert transform indicators adapt to the dominant cycle of the price and the filters and
           oscillators use their own default windows, so `window` is left unused.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -335,15 +333,11 @@ class CycleTechnicals:
             pd.DataFrame or pd.Series: The dominant cycle period in periods.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the dominant cycle period for each asset in the Toolkit instance.
         - Equals TA-Lib's HT_DCPERIOD and pandas-ta-classic's ht_dcperiod.
         - The recursion starts from zero on the 12th period of each ticker's own history, as in TA-Lib,
           and the first 32 periods (TA-Lib's lookback) are NaN.
         - The Hilbert transform and the homodyne discriminator are shared with the other Hilbert Transform
           indicators and MAMA.
-        - When growth is requested, the method calculates the growth of the dominant cycle period over the
-          given lag.
 
         As an example:
 
@@ -497,16 +491,12 @@ class CycleTechnicals:
             pd.DataFrame or pd.Series: The dominant cycle phase in degrees.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the dominant cycle phase for each asset in the Toolkit instance.
         - Equals TA-Lib's HT_DCPHASE and pandas-ta-classic's ht_dcphase, in degrees as in TA-Lib and Ehlers
           (multiply by π / 180 for radians).
         - The recursion starts from zero on the 37th period of each ticker's own history, as in TA-Lib,
           and the first 63 periods (TA-Lib's lookback) are NaN.
         - The phase is an angle that wraps from 315 to -45 degrees, so its growth and its standardized
           values jump at every new cycle.
-        - When growth is requested, the method calculates the growth of the dominant cycle phase over the
-          given lag.
 
         As an example:
 
@@ -642,13 +632,9 @@ class CycleTechnicals:
             pd.DataFrame: The In Phase and Quadrature components in price units.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the phasor components for each asset in the Toolkit instance.
         - Equals TA-Lib's HT_PHASOR and pandas-ta-classic's ht_phasor.
         - The recursion starts from zero on the 12th period of each ticker's own history, as in TA-Lib,
           and the first 32 periods (TA-Lib's lookback) are NaN.
-        - When growth is requested, the method calculates the growth of the phasor components over the
-          given lag.
 
         As an example:
 
@@ -883,8 +869,6 @@ class CycleTechnicals:
             pd.DataFrame: The Sine and Lead Sine, between -1 and 1.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the sine wave for each asset in the Toolkit instance.
         - Equals TA-Lib's HT_SINE and pandas-ta-classic's ht_sine.
         - The recursion starts from zero on the 37th period of each ticker's own history, as in TA-Lib,
           and the first 63 periods (TA-Lib's lookback) are NaN.
@@ -897,8 +881,6 @@ class CycleTechnicals:
           period after the first full window. Without an imaginary part the phase is 90 degrees times
           the sign of the real part, as in Ehlers' sinewave indicator, where Tulip Indicators and
           pandas-ta-classic take 180 degrees.
-        - When growth is requested, the method calculates the growth of the sine wave over the
-          given lag.
 
         As an example:
 
@@ -1047,13 +1029,9 @@ class CycleTechnicals:
             pd.DataFrame or pd.Series: 1 when the price trends and 0 when it cycles.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the trend mode for each asset in the Toolkit instance.
         - Equals TA-Lib's HT_TRENDMODE and pandas-ta-classic's ht_trendmode after the lookback.
         - The recursion starts from zero on the 37th period of each ticker's own history, as in TA-Lib,
           and the first 63 periods (TA-Lib's lookback) are NaN, where TA-Lib returns 0.
-        - When growth is requested, the method calculates the growth of the trend mode over the
-          given lag.
 
         As an example:
 
@@ -1200,8 +1178,6 @@ class CycleTechnicals:
             pd.DataFrame: The MAMA and FAMA in price units.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the MESA adaptive moving average for each asset in the Toolkit instance.
         - Equals TA-Lib's MAMA and pandas-ta-classic's mama on the close. Ehlers applies it to the median
           price (High + Low) / 2 in his article.
         - The recursion starts from zero on the 12th period of each ticker's own history, as in TA-Lib,
@@ -1211,8 +1187,6 @@ class CycleTechnicals:
           80 periods. The Toolkit calculates the technical indicators from a year before `start_date`, so with
           daily data this warm-up falls before the dates shown.
         - With the default `close_column` of "Adj Close" the prices are adjusted for dividends.
-        - When growth is requested, the method calculates the growth of the MESA adaptive moving average over
-          the given lag.
 
         As an example:
 
@@ -1506,15 +1480,11 @@ class CycleTechnicals:
             and the decycler and centred on zero for the high-pass, band-pass and roofing filters.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Swiss Army Knife filter for each asset in the Toolkit instance.
         - Equals TA-Lib's SWAK functions on the close (not the median price), from the first period on.
         - The filter starts in the steady state of a constant price equal to the first price of each ticker's own
           history: the low-pass filters on that price, the high-pass and band-pass filters on zero, as in TA-Lib.
           Ehlers' listing starts every filter from zero, which keeps the low-pass filters far below the price for
           many periods. The SuperSmoother of the roofing filter starts on its first two values.
-        - When growth is requested, the method calculates the growth of the Swiss Army Knife filter over the
-          given lag.
 
         As an example:
 
@@ -1664,14 +1634,10 @@ class CycleTechnicals:
             pd.DataFrame or pd.Series: The Even Better Sinewave, between -1 and 1.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Even Better Sinewave for each asset in the Toolkit instance.
         - The filters start from zero on the first period of each ticker's own history, as in Ehlers' listing, and
           the first `window` periods are NaN while they settle. pandas-ta-classic starts them on the 12th period;
           the two converge as the start fades and are equal on prices that do not move before it.
         - A period without power (three filter values of zero) is NaN, where pandas-ta-classic gives 0.
-        - When growth is requested, the method calculates the growth of the Even Better Sinewave over the
-          given lag.
 
         As an example:
 
@@ -1802,14 +1768,10 @@ class CycleTechnicals:
             pd.DataFrame or pd.Series: The Detrended Synthetic Price in price units.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Detrended Synthetic Price for each asset in the Toolkit instance.
         - The averages span a quarter and a half of the window, rounded down, and are seeded with their simple
           average as every exponential moving average of the Toolkit; they agree with pandas-ta-classic's ema.
         - pandas-ta-classic's dsp subtracts one exponential moving average from the price, Price - EMA(Price, 14),
           a simpler detrender that also keeps the shorter cycles.
-        - When growth is requested, the method calculates the growth of the Detrended Synthetic Price over the
-          given lag.
 
         As an example:
 
@@ -1945,13 +1907,9 @@ class CycleTechnicals:
             pd.DataFrame: The Center of Gravity and its Trigger.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Center of Gravity Oscillator for each asset in the Toolkit instance.
         - Equals TA-Lib's CG and pandas-ta-classic's cg on the close (not the median price).
         - The oscillator is not centred on zero: for flat prices it is -(Window + 1) / 2.
         - A window whose prices sum to zero is NaN, where Ehlers' listing keeps the value before.
-        - When growth is requested, the method calculates the growth of the Center of Gravity Oscillator over the
-          given lag.
 
         As an example:
 
@@ -2133,8 +2091,6 @@ class CycleTechnicals:
             pd.DataFrame or pd.Series: The Reflex or Trendflex in standard units, around zero.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the Reflex or
-          Trendflex for each asset in the Toolkit instance.
         - The SuperSmoother starts on the first prices of each ticker's own history and the mean square from zero
           on the first sum. Ehlers' listing and pandas-ta start the SuperSmoother from zero, which the mean square
           remembers for a few hundred periods; after that the Reflex equals pandas-ta's reflex within 1e-6.
@@ -2142,7 +2098,6 @@ class CycleTechnicals:
           comparison passes pandas-ta pi=180 and sqrt2=√2 * π / 180, which gives Ehlers' coefficients.
         - pandas-ta's trendflex sums k from 1 to Window - 1, where Ehlers' listing includes k = Window, so the two
           differ by design.
-        - When growth is requested, the method calculates the growth of the oscillator over the given lag.
 
         As an example:
 
@@ -2282,11 +2237,8 @@ class CycleTechnicals:
             pd.DataFrame or pd.Series: The Cyber Cycle and its Trigger, centred on zero in price units.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the Cyber Cycle for
-          each asset in the Toolkit instance.
         - The first two periods of each ticker's own history have no second difference and are NaN; Ehlers'
           listing starts the cycle from zero there.
-        - When growth is requested, the method calculates the growth of the Cyber Cycle over the given lag.
 
         As an example:
 

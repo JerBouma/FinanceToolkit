@@ -2154,7 +2154,8 @@ class Toolkit:
         fiscal period. Financial Modeling Prep publishes the current consensus for revenues, EBITDA, EBIT, net income,
         SGA expenses and EPS, with the number of analysts behind the revenue and the EPS consensus. The periods are
         labelled like the financial statements, with the calendar year (or quarter) holding most of the fiscal period:
-        NVIDIA's fiscal year ending in January 2029 is 2028. The source has no date on which each estimate was made.
+        NVIDIA's fiscal year ending in January 2025 is labelled 2024. The source has no date on which each estimate was
+        made.
 
         The analyst counts show how much an estimate rests on: far-out years are often covered by a few analysts for
         EPS while many more still give a revenue estimate, and a consensus of one or two analysts is an opinion rather
@@ -2305,11 +2306,12 @@ class Toolkit:
         """
         Get the earnings releases of the tickers, the reported and expected earnings per share and revenue.
 
-        Companies release their earnings every quarter, and analysts estimate the earnings per share (EPS) and revenue
-        beforehand. The earnings calendar of Financial Modeling Prep holds every release of the tickers with the
-        reported and the estimated figures, either on the actual release dates or on the quarters they belong to. The
-        releases cover the Toolkit's start and end date; when the end date is today or later (the default), the
-        scheduled releases after today are included too, with the estimates and without reported figures yet.
+        The earnings calendar of Financial Modeling Prep holds every earnings release of the tickers with the reported
+        and the estimated earnings per share (EPS) and revenue, either on the actual release dates or on the quarters
+        they belong to. Companies release their earnings every quarter, and analysts estimate the EPS and revenue
+        beforehand. The releases cover the Toolkit's start and end date; when the end date is today or later (the
+        default), the scheduled releases after today are included too, with the estimates and without reported figures
+        yet.
 
         The surprise is the reported EPS against the estimate, usually as a percentage of the estimate. The size of
         the surprise and the share price reaction to it come from get_earnings_surprise.
@@ -2822,9 +2824,9 @@ class Toolkit:
         """
         Get the revenue by geographic segmentation (e.g. United States, Europe, Asia).
 
-        Companies report how their revenue splits over the regions they sell in as geographic segments in their
-        filings (e.g. United States, Europe, Asia). The split shows where a company earns its money, and so how
-        exposed it is to each region.
+        The geographic segments are the split of a company's revenue over the regions it sells in (e.g. United States,
+        Europe, Asia), as companies report them in their filings. The split shows where a company earns its money, and
+        so how exposed it is to each region.
 
         This data requires a Premium FMP subscription.
 
@@ -2932,9 +2934,9 @@ class Toolkit:
         """
         Get the revenue by product segmentation (e.g. iPad, Advertisement, Windows).
 
-        Companies report how their revenue splits over their products or business lines as product segments in their
-        filings (e.g. iPad, Advertisement, Windows). The split shows which products drive the revenue and how much a
-        company depends on each of them.
+        The product segments are the split of a company's revenue over its products or business lines (e.g. iPad,
+        Advertisement, Windows), as companies report them in their filings. The split shows which products drive the
+        revenue and how much a company depends on each of them.
 
         This data requires a Premium FMP subscription.
 
@@ -4280,10 +4282,10 @@ class Toolkit:
         Get the compensation of each company's executives per year as reported in the proxy statement (DEF 14A):
         salary, bonus, stock and option awards, incentive plan compensation, other compensation and the total.
 
-        Companies report what their executives are paid each year in the proxy statement (DEF 14A) they file with the
-        SEC: the salary, bonus, stock and option awards, incentive plan compensation, other compensation and the
-        total. Comparing pay with the company's performance shows how well management incentives are aligned with
-        shareholders. The years cover the Toolkit's start and end date.
+        Executive compensation is what a company pays its executives each year, as it reports in the proxy statement
+        (DEF 14A) it files with the SEC: the salary, bonus, stock and option awards, incentive plan compensation, other
+        compensation and the total. Comparing pay with the company's performance shows how well management incentives
+        are aligned with shareholders. The years cover the Toolkit's start and end date.
 
         Also known as: executive pay, management compensation, proxy statement compensation.
 
@@ -4448,8 +4450,8 @@ class Toolkit:
         """
         Get the number of employees each company reported in its annual filings over time.
 
-        Companies report their number of employees in their annual filings. The most recent figure is the current
-        employee count and the earlier ones show how the workforce developed, which can be set against revenue or
+        The employee count is the number of employees a company reports in its annual filings. The most recent figure is
+        the current one and the earlier ones show how the workforce developed, which can be set against revenue or
         profit to see how productive the workforce is. The figures cover the Toolkit's start and end date.
 
         Also known as: headcount, number of employees, workforce size.
@@ -4622,10 +4624,10 @@ class Toolkit:
         Get the mergers and acquisitions each company took part in, as the acquirer or as the target, based on the
         merger filings (S-4) with the SEC.
 
-        In a merger or an acquisition one company takes over another, or two companies combine, and the deal is
-        registered with the SEC in a merger filing (S-4). Financial Modeling Prep lists every deal a company took part
-        in, as the acquirer or as the target, with the other party, the filing date and a link to the filing. The
-        deals cover the Toolkit's start and end date.
+        A merger or an acquisition is a deal in which one company takes over another, or two companies combine, and the
+        deal is registered with the SEC in a merger filing (S-4). Financial Modeling Prep lists every deal a company
+        took part in, as the acquirer or as the target, with the other party, the filing date and a link to the filing.
+        The deals cover the Toolkit's start and end date.
 
         Also known as: M&A, acquisitions, mergers, takeovers.
 
@@ -5054,10 +5056,10 @@ class Toolkit:
         Get the trades members of the United States Congress disclosed in each company: who traded, when, which way
         and for how much.
 
-        Under the STOCK Act of 2012, members of the Senate and the House of Representatives, their spouses and
-        dependent children disclose every trade over $1,000 in a Periodic Transaction Report within 45 days. Financial
-        Modeling Prep collects these disclosures per company: who traded, when, which way and for how much. The amount
-        is disclosed as a range, such as $1,001 - $15,000.
+        Congressional trades are the trades that members of the Senate and the House of Representatives, their spouses
+        and dependent children disclose under the STOCK Act of 2012: every trade over $1,000, in a Periodic Transaction
+        Report within 45 days. Financial Modeling Prep collects these disclosures per company: who traded, when, which
+        way and for how much. The amount is disclosed as a range, such as $1,001 - $15,000.
 
         Studies of these trades disagree on whether they beat the market: Ziobrowski, Cheng, Boyd and Ziobrowski
         (2004) found that senators' purchases outperformed by about 12% a year in 1993-1998, while Eggers and
@@ -5190,12 +5192,12 @@ class Toolkit:
         Get the major shareholders of each company: the investors that own more than 5% of a class of its shares, from
         their Schedule 13D and 13G filings.
 
-        Anyone who comes to own more than 5% of a class of a company's voting shares files with the SEC within days
-        (Section 13(d) of the Securities Exchange Act): a Schedule 13D, or the short Schedule 13G for passive
-        investors such as index funds, and an amendment when the holding changes materially. Each filing gives the
-        shares the investor owns, the power to vote and to sell them, alone or shared with others, and its percentage
-        of the class. A new 13D in particular can announce an activist investor, which comes with positive abnormal
-        returns around the filing (Brav, Jiang, Partnoy and Thomas, 2008).
+        Beneficial ownership filings are the Schedule 13D, or the short Schedule 13G for passive investors such as index
+        funds, that anyone who comes to own more than 5% of a class of a company's voting shares files with the SEC
+        within days (Section 13(d) of the Securities Exchange Act), with an amendment when the holding changes
+        materially. Each filing gives the shares the investor owns, the power to vote and to sell them, alone or shared
+        with others, and its percentage of the class. A new 13D in particular can announce an activist investor, which
+        comes with positive abnormal returns around the filing (Brav, Jiang, Partnoy and Thomas, 2008).
 
         The filings cover the Toolkit's start and end date, by the filing date.
 
@@ -5711,10 +5713,10 @@ class Toolkit:
         Get the grades analysts gave each company: per date and grading company the previous and the new grade, and
         whether the grade was upgraded, downgraded or maintained.
 
-        Analysts grade the companies they follow and change the grade as their view changes. Financial Modeling Prep
-        lists every grade per date and grading company, with the previous and the new grade and whether the grade was
-        upgraded, downgraded or maintained. Following how the grades change over time shows how sentiment among
-        analysts develops. The grades cover the Toolkit's start and end date.
+        Stock grades are the grades analysts give the companies they follow, changed as their view changes. Financial
+        Modeling Prep lists every grade per date and grading company, with the previous and the new grade and whether
+        the grade was upgraded, downgraded or maintained. Following how the grades change over time shows how sentiment
+        among analysts develops. The grades cover the Toolkit's start and end date.
 
         Also known as: analyst ratings, upgrades and downgrades, analyst grades.
 
@@ -6092,11 +6094,11 @@ class Toolkit:
         """
         Get how many analysts recommend each company as a strong buy, buy, hold, sell or strong sell, per month.
 
-        Analysts recommend the companies they follow as a strong buy, buy, hold, sell or strong sell. Financial
-        Modeling Prep counts these recommendations per company and month, with the number of analysts, the share of
-        them recommending a (strong) buy and the mean recommendation on the conventional scale from 1 (strong buy) to
-        5 (strong sell), as used by I/B/E/S and Zacks. A falling mean recommendation means analysts are turning more
-        positive; changes in consensus recommendations predict returns (Jegadeesh, Kim, Krische and Lee, 2004).
+        Analyst recommendations rate the companies analysts follow as a strong buy, buy, hold, sell or strong sell.
+        Financial Modeling Prep counts these recommendations per company and month, with the number of analysts, the
+        share of them recommending a (strong) buy and the mean recommendation on the conventional scale from 1 (strong
+        buy) to 5 (strong sell), as used by I/B/E/S and Zacks. A falling mean recommendation means analysts are turning
+        more positive; changes in consensus recommendations predict returns (Jegadeesh, Kim, Krische and Lee, 2004).
 
         The counts cover the Toolkit's start and end date.
 
@@ -6210,12 +6212,12 @@ class Toolkit:
         Get how many analysts recommend each company as a strong buy, buy, hold, sell or strong sell today, and the
         consensus of those recommendations.
 
-        Analysts recommend the companies they follow as a strong buy, buy, hold, sell or strong sell, and the
-        consensus sums those recommendations up. Next to today's counts come the number of analysts, the share of them
-        recommending a (strong) buy, the mean recommendation on the conventional scale from 1 (strong buy) to 5
-        (strong sell), as used by I/B/E/S and Zacks, and the consensus Financial Modeling Prep draws from the counts
-        (such as "Buy"). Analysts' recommendations, and the changes in them, predict returns (Womack, 1996; Barber,
-        Lehavy, McNichols and Trueman, 2001).
+        The analyst consensus sums up the recommendations of the analysts who follow a company, each a strong buy, buy,
+        hold, sell or strong sell. Next to today's counts come the number of analysts, the share of them recommending a
+        (strong) buy, the mean recommendation on the conventional scale from 1 (strong buy) to 5 (strong sell), as used
+        by I/B/E/S and Zacks, and the consensus Financial Modeling Prep draws from the counts (such as "Buy"). Analysts'
+        recommendations, and the changes in them, predict returns (Womack, 1996; Barber, Lehavy, McNichols and Trueman,
+        2001).
 
         The consensus is today's, whatever the Toolkit's dates; get_analyst_recommendations gives the counts per
         month.
@@ -6371,11 +6373,11 @@ class Toolkit:
         Get the earnings call transcripts of each company: the full text of the call, with management's prepared
         remarks followed by the questions of analysts and the answers.
 
-        Along with its results, a company holds an earnings call in which management presents the quarter and answers
-        the questions of analysts. The transcript is the full text of that call, with management's prepared remarks
-        followed by the questions and the answers. Transcripts explain the numbers in the financial statements in
-        management's own words, and with that are an input for text analysis and AI models, e.g. to track
-        sentiment, guidance or recurring themes over time.
+        An earnings call transcript is the full text of the call a company holds along with its results, in which
+        management presents the quarter and answers the questions of analysts: management's prepared remarks followed by
+        the questions and the answers. Transcripts explain the numbers in the financial statements in management's own
+        words, and with that are an input for text analysis and AI models, e.g. to track sentiment, guidance or
+        recurring themes over time.
 
         By default only the most recent transcript is retrieved. With a fiscal period (e.g. 2025Q4) it is the call of
         that fiscal quarter, and beyond the latest it is every transcript between the Toolkit's start and end date.
@@ -6781,10 +6783,10 @@ class Toolkit:
         Get the exchange rates that convert the currency of the historical data into the currency of the financial
         statements.
 
-        The historical data of a ticker and its financial statements can be in different currencies, e.g. the
-        historical data in USD and the financial statements in EUR. Models that use both must adjust for this, so the
-        exchange rates convert the financial statements to the currency of the historical data. In these rates the
-        historical market data is the quote currency and the financial statements are the base currency.
+        These exchange rates convert the financial statements of a ticker to the currency of its historical data, as the
+        two can be in different currencies, e.g. the historical data in USD and the financial statements in EUR, and
+        models that use both must adjust for this. In these rates the historical market data is the quote currency and
+        the financial statements are the base currency.
 
         The exchange rates between any two currencies are available as well by supplying the pair as a ticker, such as
         USDEUR=X for the rate between USD and EUR.
@@ -7881,10 +7883,10 @@ class Toolkit:
         Get the filing details of each financial statement period: the reported currency, the CIK, the filing and
         acceptance dates, the fiscal period and the links to the filing.
 
-        Every financial statement comes from a filing, and its filing details say what was filed and when: the
-        reported currency, the company's CIK, the filing and acceptance dates, the fiscal period and the links to the
-        filing. With currency conversion, the Toolkit uses the reported currency to convert the financial statements
-        to the currency of the historical data.
+        The filing details of a financial statement say what was filed and when, as every financial statement comes from
+        a filing: the reported currency, the company's CIK, the filing and acceptance dates, the fiscal period and the
+        links to the filing. With currency conversion, the Toolkit uses the reported currency to convert the financial
+        statements to the currency of the historical data.
 
         Also known as: filing details, reporting metadata, reported currency.
 

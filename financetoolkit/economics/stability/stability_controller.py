@@ -1287,9 +1287,9 @@ class StabilityEconomics:
 
         The market risk premium is a key input of the Capital Asset Pricing Model (CAPM) and with that of the cost of
         equity and the WACC. In the CAPM the cost of equity is the risk-free rate plus beta times the total equity risk
-        premium. Use the premium of the country where the company earns its revenue rather than where it is listed
-        (weighted by revenue for a company active in several countries), and keep the risk-free rate consistent with the
-        one the premium was estimated against.
+        premium. The premium that applies to a company is that of the country where it earns its revenue rather than
+        where it is listed (weighted by revenue for a company active in several countries), with a risk-free rate
+        consistent with the one the premium was estimated against.
 
         Also known as: equity risk premium, country risk premium, MRP.
 

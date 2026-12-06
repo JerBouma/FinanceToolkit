@@ -281,9 +281,9 @@ class ValueAtRiskRisk:
         the tail of the returns, from the plain history to fitted distributions and volatility models.
 
         A VaR says how bad a period gets at the chosen confidence level, not how bad the periods beyond it are, so two
-        assets with the same VaR can have very different tails (see the Conditional Value at Risk for that). Compare
-        assets over the same period and confidence level. Scaling a daily VaR to a longer horizon with the square root
-        of time assumes independent and identically distributed returns, which volatility clustering breaks.
+        assets with the same VaR can have very different tails (see the Conditional Value at Risk for that). Assets
+        compare only over the same period and confidence level. Scaling a daily VaR to a longer horizon with the square
+        root of time assumes independent and identically distributed returns, which volatility clustering breaks.
 
         The Historical VaR is the empirical quantile of the returns: no distribution is assumed, the past returns are
         the distribution.
@@ -533,9 +533,6 @@ class ValueAtRiskRisk:
             pd.Series: VaR values with time as the index.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates VaR for each
-        asset in the Toolkit instance.
-        - With growth, the method calculates the growth of VaR values using the specified `lag`.
         - The VaR is calculated over the whole period, per period with `within_period` or over each trailing
         window of `rolling` returns. With the GARCH and filtered historical methods and `rolling`, the model is
         refitted every `refit_every` returns on the `rolling` returns before it, and the value at each date is
@@ -709,11 +706,11 @@ class ValueAtRiskRisk:
         Committee's minimum capital requirements for market risk (the Fundamental Review of the Trading Book) replaced the
         99% VaR with the 97.5% Expected Shortfall for banks' market-risk capital.
 
-        The CVaR is a return (negative for a loss). It rests on the few returns in the tail (a year of daily returns
-        at the 95% confidence level leaves about 12 days), so a single extreme day can move it a lot; a longer window
-        or a fitted distribution gives a steadier figure. Compare assets over the same period and confidence level.
-        The methods differ in how they estimate the tail, from the plain history to fitted distributions and
-        volatility models.
+        The CVaR is a return (negative for a loss). It rests on the few returns in the tail (a year of daily returns at
+        the 95% confidence level leaves about 12 days), so a single extreme day can move it a lot; a longer window or a
+        fitted distribution gives a steadier figure. Assets compare only over the same period and confidence level. The
+        methods differ in how they estimate the tail, from the plain history to fitted distributions and volatility
+        models.
 
         Several tail probabilities alpha_1 to alpha_K can be combined into the Weighted Conditional Value at Risk
         (Weighted CVaR), the weighted sum of the CVaR at each of them.
@@ -1043,9 +1040,6 @@ class ValueAtRiskRisk:
             pd.Series: CVaR values with time as the index.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates CVaR for each
-        asset in the Toolkit instance.
-        - With growth, the method calculates the growth of CVaR values using the specified `lag`.
         - With a list of tail probabilities in `alpha`, the result is the Weighted CVaR with the weights
         `alpha_weights` (equal weights by default); each CVaR in it uses the chosen `method`.
         - The Student-T CVaR is NaN for v <= 1, the Laplace CVaR for an `alpha` above 0.5 and the EVT CVaR for a
@@ -1529,9 +1523,6 @@ class ValueAtRiskRisk:
             pd.Series: EVaR values with time as the index.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates EVaR for each
-        asset in the Toolkit instance.
-        - With growth, the method calculates the growth of EVaR values using the specified `lag`.
         - The historic EVaR agrees with Riskfolio-Lib's EVaR_Hist and skfolio's evar, which report the loss as a
         positive number; the Toolkit keeps the sign of a return, as for the VaR and CVaR.
         - The gaussian method is the default. The historic bound is minimized over z numerically (on the logarithm
@@ -1668,9 +1659,6 @@ class ValueAtRiskRisk:
             pd.Series | pd.DataFrame: ERM values, per ticker, or per period (or date) and ticker.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates the ERM
-        for each asset in the Toolkit instance, each on its own returns.
-        - With growth, the method calculates the growth of ERM values using the specified `lag`.
         - Equals Riskfolio-Lib's Entropic_RM and skfolio's entropic_risk_measure, which report the loss as a
         positive number; the Toolkit keeps the sign of a return. The exponential average is taken in log
         space (logsumexp), so a small risk aversion does not overflow.
@@ -1806,9 +1794,6 @@ class ValueAtRiskRisk:
             pd.Series | pd.DataFrame: HMCR values, per ticker, or per period (or date) and ticker.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates the HMCR
-        for each asset in the Toolkit instance, each on its own returns.
-        - With growth, the method calculates the growth of HMCR values using the specified `lag`.
         - The HMCR of order 1 is the exact tail average of Rockafellar and Uryasev (2002), which counts the
         return at the boundary with a fraction; `get_conditional_value_at_risk` averages the returns up to the
         interpolated quantile, so the two differ slightly.
@@ -1950,9 +1935,6 @@ class ValueAtRiskRisk:
             pd.Series | pd.DataFrame: EQS values, per ticker, or per period (or date) and ticker.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` and calculates the EQS
-        for each asset in the Toolkit instance, each on its own returns.
-        - With growth, the method calculates the growth of EQS values using the specified `lag`.
         - The values are small for daily returns (a tail of 3% losses gives about 0.0009), so set `rounding`
         to 6 or more decimals, or take the square root.
         - PortfolioAnalytics' EQS objective squares the positive part of the portfolio returns, the gains, while
@@ -2135,9 +2117,6 @@ class ValueAtRiskRisk:
             pd.Series: The Marginal VaR of each asset.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` for
-        every ticker in the Toolkit instance and computes each asset's Marginal VaR against
-        the weighted portfolio built from `weights`.
         - The returns are those of the dates all assets have a return (the returns of a date only some of them traded
         on are compounded into the next date all of them traded on), and the Portfolio VaR uses the chosen method of
         get_value_at_risk, the historic method by default.
@@ -2258,9 +2237,6 @@ class ValueAtRiskRisk:
             their sum (the total portfolio VaR), for validation.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` for
-        every ticker in the Toolkit instance and computes each asset's Component VaR against
-        the weighted portfolio built from `weights`.
         - The Portfolio VaR uses the chosen method of get_value_at_risk, the historic method by default.
         - Related measures: get_marginal_value_at_risk, get_value_at_risk.
 
@@ -2330,10 +2306,10 @@ class ValueAtRiskRisk:
         Backtest a Value at Risk model against realized returns: whether its breaches come as often and as
         independently as they should.
 
-        A Value at Risk estimate is only useful if it is well calibrated against reality: its breaches, the periods with
-        a return below the VaR, should come as often as the tail probability says and independently of each other. A VaR
-        backtest compares a rolling, out-of-sample VaR path, in which each estimate uses only the returns before it and
-        never the return it is compared against, with the returns that followed.
+        A VaR backtest compares a rolling, out-of-sample VaR path, in which each estimate uses only the returns before
+        it and never the return it is compared against, with the returns that followed. A Value at Risk estimate is only
+        useful if it is well calibrated against reality: its breaches, the periods with a return below the VaR, should
+        come as often as the tail probability says and independently of each other.
 
         Kupiec's Proportion of Failures test checks whether the overall breach rate is consistent with the tail
         probability alpha. Christoffersen's independence and conditional coverage tests check whether breaches are spread

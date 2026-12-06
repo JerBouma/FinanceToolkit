@@ -422,9 +422,6 @@ class StationarityEconometrics:
             asset with fewer than 10 observations has NaN values.
 
         Notes:
-        - The method retrieves historical price data based on the specified `period` and runs the
-        chosen test for each asset in the Toolkit instance, on the level of `column` (Adj Close by
-        default).
         - `regression` sets the deterministic terms: a constant by default, a constant and trend with
         "ct", and none with "n" (the Augmented Dickey-Fuller Test only). For the Zivot-Andrews Test it
         sets the break instead: the level ("c"), the trend ("t") or both ("ct").
@@ -614,8 +611,6 @@ class StationarityEconometrics:
             per asset. An asset with fewer than 10 observations has NaN values.
 
         Notes:
-        - The method retrieves historical price data based on the specified `period` and runs the
-        KPSS test for each asset in the Toolkit instance.
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).
         - Y_t is the column level (Adj Close by default). l is the number of lags given or, by default, the Hobijn,
           Franses and Ooms (2004) automatic bandwidth.
@@ -690,21 +685,20 @@ class StationarityEconometrics:
         Calculate the Engle-Granger test for every ordered pair of tickers: whether the two prices
         are cointegrated, held together by a long-run equilibrium so that the spread reverts.
 
-        Two individually non-stationary series, such as two stock prices that each follow a random walk, are
-        cointegrated if some linear combination of them is stationary: they share a long-run equilibrium even though each
-        wanders on its own in the short run. If two assets are
-        cointegrated, the spread between them reverts to its equilibrium level, so the spread itself can be traded, with
-        the slope of the regression of one price on the other as the hedge ratio. A residual-based test of cointegration
-        asks whether the residual of that regression, the spread, has a unit root (no cointegration, the null
-        hypothesis) or is stationary (cointegration, the alternative). The result depends on which ticker is the
-        dependent one, so the two orderings of a pair can disagree; the Johansen test treats the pair without that
-        choice. Cointegration found in one window can break down in the next; testing again on a later sample shows
-        whether the relation holds.
+        The Engle-Granger Test (EG) is the two-step test of Engle and Granger (1987) for cointegration. Two individually
+        non-stationary series, such as two stock prices that each follow a random walk, are cointegrated if some linear
+        combination of them is stationary: they share a long-run equilibrium even though each wanders on its own in the
+        short run. If two assets are cointegrated, the spread between them reverts to its equilibrium level, so the
+        spread itself can be traded, with the slope of the regression of one price on the other as the hedge ratio. A
+        residual-based test of cointegration asks whether the residual of that regression, the spread, has a unit root
+        (no cointegration, the null hypothesis) or is stationary (cointegration, the alternative). The result depends on
+        which ticker is the dependent one, so the two orderings of a pair can disagree; the Johansen test treats the
+        pair without that choice. Cointegration found in one window can break down in the next; testing again on a later
+        sample shows whether the relation holds.
 
-        The Engle-Granger Test (EG) is the two-step test of Engle and Granger (1987): estimate the long-run relation by
-        OLS, then run an Augmented Dickey-Fuller test on its residuals. Because the residuals come from a fitted
-        regression, which makes them look as stationary as possible, the statistic needs its own, more negative,
-        critical values instead of those of the ordinary unit root test.
+        The first step estimates the long-run relation by OLS, the second runs an Augmented Dickey-Fuller test on its
+        residuals. Because the residuals come from a fitted regression, which makes them look as stationary as possible,
+        the statistic needs its own, more negative, critical values instead of those of the ordinary unit root test.
 
         The formula for the Engle-Granger Test starts with the OLS regression of the dependent price on the independent
         one, whose residual u_t is the spread:
@@ -858,9 +852,6 @@ class StationarityEconometrics:
             published).
 
         Notes:
-        - The method retrieves historical price data based on the specified `period` for every
-        ticker in the Toolkit instance and runs the chosen test on every ordered pair, on the level
-        of `column` (Adj Close by default).
         - The ADF lag search on the residuals runs up to `max_lag`, by default the Schwert (1989) rule
         capped at (n - 5) // 3; `lags` sets the truncation lag of the Phillips-Ouliaris long-run
         variances and of Zt* and Z alpha* of the Gregory-Hansen Test.
@@ -1023,8 +1014,6 @@ class StationarityEconometrics:
             is NaN.
 
         Notes:
-        - The method retrieves historical price data based on the specified `period` for every ticker
-        in the Toolkit instance and runs the Johansen test jointly across all of them.
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).
         - Y_t holds the column levels (Adj Close by default), with k = 1 lag by default.
         - The test runs statsmodels' coint_johansen.
@@ -1084,12 +1073,13 @@ class StationarityEconometrics:
         hedge ratio of one price on another, estimated efficiently and with standard errors that
         are valid when the prices are cointegrated.
 
-        When two prices are cointegrated, the OLS slope of one on the other is consistent, it converges to the true
-        long-run relation even faster than in an ordinary regression, but its standard errors and t-statistics are not
-        valid: the regression errors are autocorrelated and correlated with the shocks of the regressor, which biases the
-        slope in finite samples and makes its distribution non-standard. A cointegrating regression estimator corrects
-        this, so that the slope, the hedge ratio of a pairs trade, comes with a standard error that can be used to judge
-        it. The estimators assume that the pair is cointegrated; a cointegration test comes first.
+        A cointegrating regression estimator gives the slope of one cointegrated price on another, the hedge ratio of a
+        pairs trade, with a standard error that can be used to judge it. When two prices are cointegrated, the OLS slope
+        of one on the other is consistent, it converges to the true long-run relation even faster than in an ordinary
+        regression, but its standard errors and t-statistics are not valid: the regression errors are autocorrelated and
+        correlated with the shocks of the regressor, which biases the slope in finite samples and makes its distribution
+        non-standard. A cointegrating regression estimator corrects this. The estimators assume that the pair is
+        cointegrated; a cointegration test comes first (see get_engle_granger_cointegration).
 
         The Dynamic OLS (DOLS) of Stock and Watson (1993) corrects the regression by adding leads and lags of the
         changes of the regressor. These soak up the correlation between the regression errors and the regressor's
@@ -1244,9 +1234,6 @@ class StationarityEconometrics:
             long-run variance and the bandwidth (and, for Dynamic OLS, the leads and lags).
 
         Notes:
-        - The method retrieves historical price data based on the specified `period` for every
-        ticker in the Toolkit instance and estimates the regression on every ordered pair, on the
-        level of `column` (Adj Close by default).
         - `leads_lags` sets the leads and lags p of the Dynamic OLS; when it is not given, p is the
         value from 0 to floor(T^(1/3)) that minimises the BIC, every candidate fitted on the same
         sample. `bandwidth` sets the truncation lag l of the long-run (co)variances, by default the
@@ -1406,8 +1393,6 @@ class StationarityEconometrics:
             adjustment, the long-run coefficient and the orders p and q.
 
         Notes:
-        - The method retrieves historical price data based on the specified `period` for every
-        ticker in the Toolkit instance and runs the test on every ordered pair.
         - The bounds are asymptotic; statsmodels' bounds_test gives simulated finite-sample
         p-values for the same F-statistic.
         - The orders start at 1, so the regression always holds the current change of x
@@ -1544,8 +1529,6 @@ class StationarityEconometrics:
             reason is logged.
 
         Notes:
-        - The method retrieves historical price data based on the specified `period` for every
-        ticker in the Toolkit instance and tests the restrictions jointly across all of them.
         - The statistics were checked against a direct numerical maximisation of the restricted
         VECM likelihood. With det_order 1 the trend enters the short-run regression
         (unrestricted), whereas `get_johansen_cointegration` detrends the levels first, so the
@@ -1660,8 +1643,6 @@ class StationarityEconometrics:
             directional, so both orderings of every pair are included.
 
         Notes:
-        - The method retrieves historical return data based on the specified `period` for every
-        ticker in the Toolkit instance and runs the Granger causality test on every ordered pair.
         - A and B are the dependent and the independent ticker's column (Return by default), and p is max_lag (5 by
           default).
 
@@ -2569,15 +2550,15 @@ class StationarityEconometrics:
         fractionally integrated, with a memory parameter d above 0 (persistent) or below 0
         (anti-persistent), rather than having short memory as an ARMA process.
 
-        A series has long memory when its shocks fade so slowly that its autocorrelations decay hyperbolically, like
-        k^(2d - 1) at lag k, instead of exponentially as for an ARMA process. Such a series is fractionally integrated
-        with a memory parameter d: differencing it d times, a fraction, leaves short memory. d = 0 is short memory,
-        0 < d < 0.5 long memory that is still stationary (persistent), -0.5 < d < 0 anti-persistence, d from 0.5 up to 1
-        a non-stationary but mean-reverting series and d = 1 a unit root. A long memory test asks whether d differs from
-        0: the null hypothesis is short memory, the alternative long memory or anti-persistence. Lo (1991) finds little
-        evidence of long memory in US stock returns, while Ding, Granger and Engle (1993) find it in the absolute
-        returns of the S&P 500. The Hurst exponent of the series is d + 0.5, and the fractional
-        difference removes the memory once d is known.
+        A long memory test asks whether a series has long memory: shocks that fade so slowly that its autocorrelations
+        decay hyperbolically, like k^(2d - 1) at lag k, instead of exponentially as for an ARMA process. Such a series
+        is fractionally integrated with a memory parameter d: differencing it d times, a fraction, leaves short memory.
+        d = 0 is short memory, 0 < d < 0.5 long memory that is still stationary (persistent), -0.5 < d < 0
+        anti-persistence, d from 0.5 up to 1 a non-stationary but mean-reverting series and d = 1 a unit root. The test
+        asks whether d differs from 0: the null hypothesis is short memory, the alternative long memory or
+        anti-persistence. Lo (1991) finds little evidence of long memory in US stock returns, while Ding, Granger and
+        Engle (1993) find it in the absolute returns of the S&P 500. The Hurst exponent of the series is d + 0.5, and
+        the fractional difference removes the memory once d is known.
 
         The Geweke-Porter-Hudak Estimator (GPH) of Geweke and Porter-Hudak (1983) estimates d from the periodogram near
         frequency zero. The spectral density of a fractionally integrated series rises like a power of the frequency

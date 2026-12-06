@@ -2796,11 +2796,11 @@ class Discovery:
         Get Aswath Damodaran's industry averages: betas, the cost of capital, margins and valuation multiples for each
         of his roughly 95 industries and the market as a whole, per region.
 
-        Aswath Damodaran publishes averages of betas, the cost of capital, margins and valuation multiples for each of
-        his roughly 95 industries and for the market as a whole, per region. They are the inputs of a bottom-up
-        valuation: a company's beta is better estimated from the unlevered beta of its industry, relevered at its own
-        debt-to-equity ratio, than from a regression on its own noisy returns, and its multiples and margins read best
-        next to those of its industry.
+        Damodaran's industry averages are the averages of betas, the cost of capital, margins and valuation multiples
+        that Aswath Damodaran publishes for each of his roughly 95 industries and for the market as a whole, per region.
+        They are the inputs of a bottom-up valuation: a company's beta is better estimated from the unlevered beta of
+        its industry, relevered at its own debt-to-equity ratio, than from a regression on its own noisy returns, and
+        its multiples and margins read best next to those of its industry.
 
         Damodaran computes the averages from the financial statements and prices of all listed companies (about 6,000
         in the United States and 48,000 globally) at the start of each year, and publishes them every January. The
@@ -2906,9 +2906,9 @@ class Discovery:
         Get the most recent mergers and acquisitions deal announcements, including the acquirer and target companies
         and a link to the underlying SEC filing.
 
-        In a merger or an acquisition one company takes over another, or two companies combine. Financial Modeling
-        Prep lists the most recently announced deals with the acquirer, the target and a link to the underlying SEC
-        filing.
+        A merger or an acquisition is a deal in which one company takes over another, or two companies combine.
+        Financial Modeling Prep lists the most recently announced deals with the acquirer, the target and a link to the
+        underlying SEC filing.
 
         Also known as: M&A feed, deal announcements.
 
@@ -2974,12 +2974,12 @@ class Discovery:
         """
         Get the earnings releases of all companies in a date range, reported and expected.
 
-        Companies release their earnings every quarter, reporting their earnings per share (EPS) and revenue, which
-        analysts estimate beforehand. The earnings calendar of Financial Modeling Prep holds these releases for all
-        companies in a date range: the reported and estimated EPS and revenue, with the company name, the exchange of
-        the listing and the company's market capitalisation in US dollars. Upcoming releases only have the estimates,
-        so the calendar also shows which companies report in the coming days. Toolkit.get_earnings_calendar is the
-        counterpart for the tickers of a Toolkit instance, over their full history.
+        The earnings calendar of Financial Modeling Prep holds the earnings releases of all companies in a date range:
+        the reported and estimated earnings per share (EPS) and revenue, with the company name, the exchange of the
+        listing and the company's market capitalisation in US dollars. Companies release their earnings every quarter,
+        and analysts estimate the EPS and revenue beforehand. Upcoming releases only have the estimates, so the calendar
+        also shows which companies report in the coming days. Toolkit.get_earnings_calendar is the counterpart for the
+        tickers of a Toolkit instance, over their full history.
 
         A week holds thousands of releases, most of them of small companies, and every listing of a company appears
         (Cisco in New York, Frankfurt and Hong Kong). The largest reporters stand out once only the primary listing of
@@ -3232,11 +3232,11 @@ class Discovery:
         """
         Get the most recent trades members of the United States Congress disclosed, across every company.
 
-        Under the STOCK Act of 2012, members of the Senate and the House of Representatives, their spouses and
-        dependent children disclose every trade over $1,000 within 45 days. Financial Modeling Prep collects the
-        latest disclosures of either chamber: who traded which security, when, which way and for how much. The amount
-        is disclosed as a range, such as $1,001 - $15,000. The trades of specific companies over a date range come
-        from the Toolkit's get_congressional_trades.
+        Congressional trades are the trades that members of the Senate and the House of Representatives, their spouses
+        and dependent children disclose under the STOCK Act of 2012: every trade over $1,000, within 45 days. Financial
+        Modeling Prep collects the latest disclosures of either chamber: who traded which security, when, which way and
+        for how much. The amount is disclosed as a range, such as $1,001 - $15,000. The trades of specific companies
+        over a date range come from the Toolkit's get_congressional_trades.
 
         Also known as: congress trades, senate trades, house trades, politician trades, STOCK Act disclosures.
 
@@ -3311,11 +3311,12 @@ class Discovery:
         """
         Get the regular trading hours of the stock exchanges of the world and whether each is open right now.
 
-        Every stock exchange trades during set hours in its own time zone. Financial Modeling Prep lists the regular
-        opening and closing hours of the exchanges of the world and whether each is open right now. The hours are
-        local times with their offset to UTC (such as 09:30 AM -05:00 for New York in winter), so the sessions of
-        exchanges in different time zones can be compared, for example to see when Europe and the United States trade
-        at the same time. The holidays and shortened days of an exchange come from get_exchange_holidays.
+        The market hours of a stock exchange are the set hours, in its own time zone, during which it trades. Financial
+        Modeling Prep lists the regular opening and closing hours of the exchanges of the world and whether each is open
+        right now. The hours are local times with their offset to UTC (such as 09:30 AM -05:00 for New York in winter),
+        so the sessions of exchanges in different time zones can be compared, for example to see when Europe and the
+        United States trade at the same time. The holidays and shortened days of an exchange come from
+        get_exchange_holidays.
 
         Also known as: trading hours, market hours, is the market open, exchange sessions.
 

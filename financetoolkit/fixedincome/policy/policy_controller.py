@@ -349,23 +349,29 @@ class PolicyFixedIncome:
         - Broad General Collateral Rate (BGCR)
         - Secured Overnight Financing Rate (SOFR)
 
-        The first two are unsecured. The federal funds market consists of domestic unsecured
-        borrowings in U.S. dollars by depository institutions from other depository institutions
-        and certain other entities, primarily government-sponsored enterprises. The effective
-        federal funds rate (EFFR) is the volume-weighted median of overnight federal funds
-        transactions reported in the FR 2420 Report of Selected Money Market Rates. The overnight
-        bank funding rate (OBFR) is the volume-weighted median of overnight federal funds
-        transactions, Eurodollar transactions, and the domestic deposits reported as “Selected
-        Deposits” in the FR 2420 Report.
+        The Effective Federal Funds Rate (EFFR) is the volume-weighted median of overnight federal funds transactions
+        reported in the FR 2420 Report of Selected Money Market Rates. It is unsecured: the federal funds market
+        consists of domestic unsecured borrowings in U.S. dollars by depository institutions from other depository
+        institutions and certain other entities, primarily government-sponsored enterprises. The Federal Open Market
+        Committee sets its target range for this rate.
 
-        The other three are repo rates, secured by Treasuries. The TGCR is the volume-weighted
-        median of transaction-level tri-party repo data collected from the Bank of New York Mellon.
-        The BGCR adds GCF Repo transaction data obtained from the U.S. Department of the
-        Treasury's Office of Financial Research (OFR). The SOFR adds to these the data on bilateral
-        Treasury repo transactions cleared through FICC's DVP service, which the OFR also provides.
+        The Overnight Bank Funding Rate (OBFR) is the volume-weighted median of overnight federal funds transactions,
+        Eurodollar transactions and the domestic deposits reported as "Selected Deposits" in the FR 2420 Report. Like
+        the EFFR it is unsecured, and it covers a broader set of bank borrowing.
 
-        SOFR is the US dollar reference rate that replaced dollar LIBOR in loans and derivatives.
-        Being a repo rate, it can jump at month and quarter ends and when reserves get scarce, so the
+        The Tri-Party General Collateral Rate (TGCR) is the volume-weighted median of transaction-level tri-party repo
+        data collected from the Bank of New York Mellon: overnight repurchase agreements secured by Treasuries.
+
+        The Broad General Collateral Rate (BGCR) is the volume-weighted median of the same tri-party repo transactions
+        plus the GCF Repo transaction data obtained from the U.S. Department of the Treasury's Office of Financial
+        Research (OFR).
+
+        The Secured Overnight Financing Rate (SOFR) is the volume-weighted median of the transactions behind the BGCR
+        plus the bilateral Treasury repo transactions cleared through FICC's DVP service, which the OFR also provides:
+        the broadest measure of the cost of borrowing cash overnight against Treasuries.
+
+        SOFR is the US dollar reference rate that replaced dollar LIBOR in loans and derivatives. Being a repo rate,
+        it can jump at month and quarter ends and when reserves get scarce, so the
         spread between its 1st and 99th percentiles, or between SOFR and the EFFR, shows strain in
         the repo market.
 

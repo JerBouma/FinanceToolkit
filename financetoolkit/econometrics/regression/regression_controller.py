@@ -53,13 +53,13 @@ class RegressionEconometrics:
         independent tickers, such as a beta against an index, on the returns by default, or a
         robust (M-estimation) regression that outliers do not dominate.
 
-        A linear regression explains one series, the dependent ticker, with a straight line (or plane) through one or
-        more other series, the independent tickers. Each coefficient is the expected change in the dependent ticker for
-        a one-unit change in that independent ticker, holding the others fixed, and the intercept is what remains when
-        all of them are zero. With returns this estimates how strongly one asset moves with others, such as a beta
-        against an index. The estimators differ in how much a single observation may pull the
-        line: least squares squares every residual, the robust M-estimators weight an observation down once its residual
-        is large.
+        The Ordinary Least Squares (OLS) regression and its robust (M-estimation) counterparts are linear regressions:
+        they explain one series, the dependent ticker, with a straight line (or plane) through one or more other series,
+        the independent tickers. Each coefficient is the expected change in the dependent ticker for a one-unit change
+        in that independent ticker, holding the others fixed, and the intercept is what remains when all of them are
+        zero. With returns this estimates how strongly one asset moves with others, such as a beta against an index. The
+        estimators differ in how much a single observation may pull the line: least squares squares every residual, the
+        robust M-estimators weight an observation down once its residual is large.
 
         The Ordinary Least Squares (OLS) regression chooses the coefficients that minimize the sum of squared residuals.
         Under the classical assumptions (linearity, no perfect multicollinearity, homoskedastic and uncorrelated errors)

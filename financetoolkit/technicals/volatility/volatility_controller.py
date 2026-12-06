@@ -107,8 +107,6 @@ class VolatilityTechnicals:
         - The method calculates several volatility-based indicators for each asset in the Toolkit instance.
         - The Standard Deviation Channel is left out: it is fitted over the whole date range at
           once, so its values depend on later prices.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -519,8 +517,6 @@ class VolatilityTechnicals:
             price units.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the
-          Bollinger Bands or Price Bands for each asset in the Toolkit instance.
         - The middle band is the simple moving average by default and can be another moving average
           (`moving_average`). The standard deviation is the population one, not pandas' default sample
           standard deviation, as in TA-Lib and StockCharts.
@@ -534,8 +530,6 @@ class VolatilityTechnicals:
           of the deviation divided by the width to the middle band. That adds a number of standard
           deviations to a price, so the shift does not scale with the price, and the Toolkit
           leaves it out.
-        - When growth is requested, the method calculates the growth of the bands
-          over the given lag.
 
         As an example:
 
@@ -712,14 +706,10 @@ class VolatilityTechnicals:
         - Related measures: get_bollinger_bands, whose bands these are. The population standard deviation is the
           one TA-Lib and StockCharts implement. Both results are decimals, where StockCharts multiplies the
           BandWidth by 100.
-        - The method retrieves historical data based on the specified `period` and calculates
-          %B and BandWidth for each asset in the Toolkit instance.
         - A window of identical prices gives bands without width, which leaves %B missing and
           BandWidth at 0.
         - With a simple moving average, %B agrees with TA-Lib's PERCENTB and BandWidth
           agrees with TA-Lib's BBW divided by 100, since TA-Lib's BBW is in percent.
-        - When growth is requested, the method calculates the growth of %B and BandWidth
-          over the given lag.
 
         As an example:
 
@@ -850,12 +840,8 @@ class VolatilityTechnicals:
             pd.Series or pd.DataFrame: True Range values.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the
-          True Range for each asset in the Toolkit instance.
         - The True Range agrees with TA-Lib's TRANGE from the second period on. The first period, which
           has no previous close, is High — Low here and empty in TA-Lib.
-        - When growth is requested, the method calculates the growth of the True Range
-          over the given lag.
 
         As an example:
 
@@ -1210,8 +1196,6 @@ class VolatilityTechnicals:
         - Both EMAs are seeded with the simple average of their first values, as in TA-Lib and on
           StockCharts, so the first Mass Index is on period 2 × (`ema_window` — 1) + `sum_window`,
           the 41st with the default windows. The Mass Index agrees with TA-Lib's MASSI.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -1298,9 +1282,10 @@ class VolatilityTechnicals:
         Calculate the Supertrend, the Profit Maximizer or the ATR Trailing Stop: a trailing stop that shows the
         direction of the trend and flips when it is crossed.
 
-        A volatility trailing stop follows the price at a distance of a multiple of the Average True Range, so that
-        it sits further away when the market swings more. It is measured from the median price for the Supertrend,
-        from the close for the ATR Trailing Stop and from a moving average for the Profit Maximizer.
+        The Supertrend, the ATR Trailing Stop and the Profit Maximizer are volatility trailing stops: they follow the
+        price at a distance of a multiple of the Average True Range, so that they sit further away when the market
+        swings more. The distance is measured from the median price for the Supertrend, from the close for the ATR
+        Trailing Stop and from a moving average for the Profit Maximizer.
 
         The Supertrend is a trailing stop that also marks the direction of the trend: a single line that sits below
         the price in an uptrend and above it in a downtrend, and flips to the other side when the close crosses it. It
@@ -1469,8 +1454,6 @@ class VolatilityTechnicals:
             stop, in price units) and Trend Direction, or for the ATR Trailing Stop the stop and Trend Direction.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Supertrend for each asset in the Toolkit instance.
         - n is `window` and k `multiplier`; a, the Average True Range of the Profit Maximizer, is
           `atr_window`. The Average True Range is that of `get_average_true_range`.
         - There is no academic journal citation for Supertrend. Like the Parabolic SAR, it is
@@ -1488,8 +1471,6 @@ class VolatilityTechnicals:
         - ATR Trailing Stop: the stop starts below the close on the first period with an ATR. Vervoort uses a
           5-period ATR and a multiplier of 3.5. pandas-ta's atrts takes the trend from the close against its moving
           average instead of from the crossings of the stop, so it differs by design.
-        - When growth is requested, the method calculates the growth of the Supertrend and
-          Trend Direction values over the given lag.
 
         As an example:
 
@@ -1711,8 +1692,6 @@ class VolatilityTechnicals:
         - Because the ATR is seeded as on StockCharts, the first exits differ from those built on
           TA-Lib's ATR, which starts the True Range on the second period, until the two converge
           (within 0.01% after about 80 periods with the defaults).
-        - When growth is requested, the method calculates the growth of the Long Exit and Short Exit
-          over the given lag.
 
         As an example:
 
@@ -1940,8 +1919,6 @@ class VolatilityTechnicals:
             price units.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates Keltner Channels
-          for each asset in the Toolkit instance.
         - n is `window`, a `atr_window` and k `multiplier`; method="original" gives the Original Keltner
           Channels and method="aberration" the Aberration Bands. The Average True Range is that of
           `get_average_true_range`.
@@ -1953,7 +1930,6 @@ class VolatilityTechnicals:
           a multiplier of 1 it agrees with ta's KeltnerChannel in its original version.
         - Aberration bands: the ATR is that of `get_average_true_range`; pandas-ta-classic seeds its ATR
           one period later and its bands equal these once the seeds have converged.
-        - When growth is requested, the method calculates the growth of the channels over the given lag.
         - ta's KeltnerChannel defaults to Keltner's original channel.
 
         As an example:
@@ -2113,11 +2089,8 @@ class VolatilityTechnicals:
             pd.Series or pd.DataFrame: Donchian Channels (upper, middle, lower).
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates Donchian Channels
-          for each asset in the Toolkit instance.
         - TA-Lib's DONCHIAN includes the current period, so each channel here agrees with TA-Lib's of the
           previous period; including the current period, it agrees with TA-Lib's DONCHIAN.
-        - When growth is requested, the method calculates the growth of the channels over the given lag.
 
         As an example:
 
@@ -2254,8 +2227,6 @@ class VolatilityTechnicals:
         - Each ticker is measured over the days it traded, so a stock in a Toolkit with a cryptocurrency keeps its
           own returns rather than flat weekend days.
         - Close is the close_column, the Adj Close by default (the Close for intraday data).
-        - The method retrieves historical data based on the specified `period` and calculates the
-          Volatility Cone for each asset in the Toolkit instance.
 
         As an example:
 
@@ -3612,14 +3583,10 @@ class VolatilityTechnicals:
 
         Notes:
         - The line runs through all prices of the Toolkit's date range, or the last window of them.
-        - The method retrieves historical data based on the specified `period` and calculates the
-          Standard Deviation Channel for each asset in the Toolkit instance.
         - The channel agrees with pandas-ta-classic's tos_stdevall.
         - The line is fitted over the whole period at once, so every value depends on the later prices of the
           period and the channel is redrawn when the date range changes. It describes a period and is not a
           signal that was known at the time, which is why `collect_volatility_indicators` leaves it out.
-        - When growth is requested, the method calculates the growth of the Standard Deviation Channel
-          over the given lag.
 
         As an example:
 
@@ -3763,15 +3730,11 @@ class VolatilityTechnicals:
             True Range.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Signal-to-Noise Ratio for each asset in the Toolkit instance.
         - The ATR is that of `get_average_true_range`, whose first True Range is High — Low (the
           StockCharts convention). TTR's ATR starts one period later, so the ratio equals TTR's
           SNR once the seeds of the averages have converged (within 0.01% after about 100
           periods with the default window).
         - A window without any range (an ATR of 0) has no ratio.
-        - When growth is requested, the method calculates the growth of the Signal-to-Noise
-          Ratio over the given lag.
 
         As an example:
 

@@ -118,8 +118,6 @@ class OverlapTechnicals:
 
         Notes:
         - The method calculates several overlap-based indicators for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -1160,8 +1158,6 @@ class OverlapTechnicals:
             Moving Average (MA) values in price units.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the
-          MA for each asset in the Toolkit instance.
         - The simple, exponential, double exponential, triple exponential, zero lag exponential,
           Wilder, triangular, weighted and Hull moving averages agree with TA-Lib's SMA, EMA, DEMA, TEMA,
           ZLEMA, RMA, TRIMA, WMA and HMA, and the triangular, sine, Fibonacci and Pascal's weighted
@@ -1248,8 +1244,6 @@ class OverlapTechnicals:
           The recursion starts from zero on the 37th period of each ticker's own history, as in
           TA-Lib, and the first 63 periods (TA-Lib's lookback) are NaN. Ehlers compares the
           trendline with the smoothed price (or MAMA) to tell a trend from a cycle.
-        - When growth is requested, the method calculates the growth of the MA
-          over the given lag.
         - The Volume Adjusted Moving Average follows finta's definition, which has no published source, and the
           Fibonacci and Pascal's weighted averages follow pandas-ta-classic's.
 
@@ -1480,15 +1474,11 @@ class OverlapTechnicals:
 
         Notes:
         - The signal line and the histogram are added when signal_window is given.
-        - The method retrieves historical data based on the specified `period` and calculates the
-          Trix for each asset in the Toolkit instance.
         - TRIX is a decimal and agrees with TA-Lib's TRIX divided by 100, since TA-Lib's TRIX is in
           percent.
         - The signal line is an EMA seeded with the simple average of its first values, as every
           EMA of the Toolkit, and agrees with TA-Lib's EMA of the TRIX. pandas-ta-classic's trixh takes
           a simple moving average of the TRIX as its signal line instead.
-        - When growth is requested, the method calculates the growth of the Trix
-          over the given lag.
         - Daily TRIX values are small (a few hundredths of a percent), so four decimals keep
           about one significant digit. Pass a higher `rounding` (or None) for more precision.
 
@@ -1683,11 +1673,7 @@ class OverlapTechnicals:
             pd.DataFrame or pd.Series: The price of each period.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the price for each asset in the Toolkit instance.
         - The four prices agree with TA-Lib's AVGPRICE, MEDPRICE, TYPPRICE and WCLPRICE.
-        - When growth is requested, the method calculates the growth of the price over the
-          given lag.
 
         As an example:
 
@@ -1847,13 +1833,9 @@ class OverlapTechnicals:
             pd.DataFrame or pd.Series: Midpoint values.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the midpoint for each asset in the Toolkit instance.
         - The midpoint agrees with TA-Lib's MIDPOINT and the midpoint price its MIDPRICE. The middle
           line of `get_donchian_channels` ends one period earlier, so it differs whenever the
           current period sets a new high or low.
-        - When growth is requested, the method calculates the growth of the midpoint over
-          the given lag.
 
         As an example:
 
@@ -2000,14 +1982,10 @@ class OverlapTechnicals:
 
         Notes:
         - Related measures: get_moving_average, whose Holt-Winters Moving Average is the middle band.
-        - The method retrieves historical data based on the specified `period` and calculates
-          the channel for each asset in the Toolkit instance.
         - The channel agrees with pandas-ta-classic's hwc. The band of a period uses the variance up
           to the period before, which holds the deviations up to two periods before, as in the
           MQL5 indicator. Since the average starts on the first close, the bands open from the
           fourth close on.
-        - When growth is requested, the method calculates the growth of the bands over the
-          given lag.
 
         As an example:
 
@@ -2153,16 +2131,12 @@ class OverlapTechnicals:
             pd.DataFrame or pd.Series: The Gann HiLo Activator and the Trend Direction (1 up, -1 down).
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the activator for each asset in the Toolkit instance.
         - The line follows the average of the side of the trend every period, as in Krausz's
           formula. pandas-ta-classic's hilo keeps the previous value of the line on a close
           between the two averages instead, so the two are equal on every period with a close
           beyond an average and differ on the others.
         - The defaults are those of pandas-ta-classic and TradingView (13 and 21 periods);
           Krausz used three-period averages of both.
-        - When growth is requested, the method calculates the growth of the activator over
-          the given lag.
 
         As an example:
 
@@ -2309,8 +2283,6 @@ class OverlapTechnicals:
 
         Notes:
         - The minimum number of periods before a leg turns is minimum_trend_length.
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Zig Zag for each asset in the Toolkit instance.
         - Every period shows what is known at its close: the extreme of the current leg, its
           direction and how many periods ago it was set. This agrees with TA-Lib's ZIGZAG (with the
           sensitivity in percent there and the pivot as a position instead of the periods since
@@ -2321,8 +2293,6 @@ class OverlapTechnicals:
         - The first leg starts falling from the first low, as in TA-Lib, and the first
           `minimum_trend_length` periods are empty. A price equal to the extreme moves the pivot
           to the later period.
-        - When growth is requested, the method calculates the growth of the values over the
-          given lag.
 
         As an example:
 
@@ -2478,16 +2448,12 @@ class OverlapTechnicals:
         - By default the VWAP is a rolling one over the window. With an anchor the sums start at a fixed point
           instead: the first period ("all"), the start of every day, week, month, quarter or year (with intraday
           data and "daily" the session VWAP), or a date.
-        - The method retrieves historical data based on the specified `period` and calculates the
-          VWAP for each asset in the Toolkit instance.
         - The VWAP is taken over a rolling `window` by default. TA-Lib's VWAP accumulates the
           typical price times volume from the first period on, which is the anchor of all periods here
           (equal to TA-Lib's VWAP), and pandas-ta-classic's vwap starts the sums at every calendar period
           of its anchor, which is the daily, weekly, monthly, quarterly or yearly anchor here.
         - The anchor of all periods starts on the first period of the price history the Toolkit loaded,
           which can be before `start_date`.
-        - When growth is requested, the method calculates the growth of the VWAP
-          over the given lag.
 
         As an example:
 
@@ -2654,14 +2620,10 @@ class OverlapTechnicals:
           af_increment_short and af_max_short for short trades; on a reversal the SAR is moved away from the
           price by offset_on_reverse. These extended parameters (separate acceleration factors for short trades,
           a start value and an offset on reverse) are those of TA-Lib's SAREXT; the defaults give Wilder's SAR.
-        - The method retrieves historical data based on the specified `period` and calculates the
-          Parabolic SAR for each asset in the Toolkit instance.
         - The Parabolic SAR agrees with TA-Lib's SAR, which takes `af_increment` equal to `af_start`, and
           its SAREXT for any acceleration factors, start value and offset on reverse. TA-Lib's
           SAREXT returns the SAR negated during a short trade to mark the direction; here it is
           always the price level.
-        - When growth is requested, the method calculates the growth of the Parabolic SAR
-          over the given lag.
 
         As an example:
 
@@ -2929,15 +2891,11 @@ class OverlapTechnicals:
             (Camarilla), 1-2 (Woodie) or 1 (DeMark), and the central pivots when asked for.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the
-          Pivot Points for each asset in the Toolkit instance.
         - Every level comes from the previous period, so it is known at the open of the period.
         - The classic, Fibonacci, Camarilla and Woodie pivots and the central pivot range equal
           pandas-ta-classic's cpr; the classic and Fibonacci pivots also agree with finta's PIVOT and
           PIVOT_FIB, which add a fourth level. The Woodie pivot weights the previous close twice,
           as in pandas-ta-classic; some charting packages take the current open instead.
-        - When growth is requested, the method calculates the growth of the Pivot Points
-          over the given lag.
 
         As an example:
 
@@ -3090,8 +3048,6 @@ class OverlapTechnicals:
 
         Notes:
         - Close is the close_column, the Adj Close by default (the Close for intraday data).
-        - The method retrieves historical data based on the specified `period` and calculates the
-          support and resistance levels for each asset in the Toolkit instance.
         - A level is only identified on the handful of dates where a new local maximum or minimum
           is confirmed. The result is forward-filled so every date shows the most recently
           confirmed level (NaN before the first level is confirmed for that asset).
@@ -3244,8 +3200,6 @@ class OverlapTechnicals:
                 is not "uptrend" or "downtrend".
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Fibonacci Retracement Levels for each asset in the Toolkit instance.
         - The 50% level is not actually a Fibonacci ratio. It is included purely by long-standing
           market convention, based on the Dow Theory observation that markets often retrace
           about half of a prior move.
@@ -3258,8 +3212,6 @@ class OverlapTechnicals:
           indicator is a practitioner tool derived from the Fibonacci sequence's ratios rather
           than a published financial model. The standard textbook treatment is Murphy, J.J.
           (1999). "Technical Analysis of the Financial Markets." New York Institute of Finance.
-        - When growth is requested, the method calculates the growth of the retracement levels
-          over the given lag.
 
         As an example:
 
@@ -3410,13 +3362,9 @@ class OverlapTechnicals:
             price units.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the
-          averages for each asset in the Toolkit instance.
         - The averages are the exponential moving averages of `get_moving_average`, seeded with the
           simple average of their first `n` prices, and equal TTR's GMMA. The spreads start once
           every average of their groups has started; TTR's GMMA returns the averages only.
-        - When growth is requested, the method calculates the growth of the averages over the
-          given lag.
 
         As an example:
 
@@ -3585,14 +3533,11 @@ class OverlapTechnicals:
             histograms.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the Alligator for
-          each asset in the Toolkit instance.
         - The shift moves each line forward in time, so the value on a date is the average up to that many periods
           before it: no later prices are used. Williams draws the lines that many periods into the future on a
           chart; the periods after the last price are left out.
         - Before the shift, the lines equal pandas-ta's alligator of the median price, which leaves the shift to the
           user and smooths the close by default.
-        - When growth is requested, the method calculates the growth of the lines over the given lag.
 
         As an example:
 

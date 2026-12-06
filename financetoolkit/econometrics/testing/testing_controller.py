@@ -980,12 +980,13 @@ class TestingEconometrics:
         the dependent ticker on the independent tickers moves with them or changes over time, with
         the Breusch-Pagan test, White's test or the Goldfeld-Quandt test.
 
-        OLS standard errors assume that the residual variance is constant (homoskedasticity). When it is not, the
-        coefficients stay unbiased, but the standard errors, t-statistics and p-values of the regression are unreliable.
-        A test for heteroskedasticity asks whether the residual variance is constant, the null hypothesis, or moves with
-        the regressors or over time, the alternative. In returns it can: errors grow when the market moves more,
-        and volatility clusters in turbulent periods. A rejection calls for a robust (heteroskedasticity-consistent)
-        covariance or weighted least squares.
+        The Breusch-Pagan test, White's test and the Goldfeld-Quandt test are tests for heteroskedasticity: they ask
+        whether the residual variance of a regression is constant (homoskedasticity), the null hypothesis, or moves with
+        the regressors or over time, the alternative. OLS standard errors assume that the residual variance is constant.
+        When it is not, the coefficients stay unbiased, but the standard errors, t-statistics and p-values of the
+        regression are unreliable. In returns it can move: errors grow when the market moves more, and volatility
+        clusters in turbulent periods. A rejection calls for a robust (heteroskedasticity-consistent) covariance or
+        weighted least squares.
 
         The Breusch-Pagan Test of Breusch and Pagan (1979) regresses the squared residuals on the regressors and asks
         whether they explain any of the residual variance. Koenker (1981) studentized the statistic, so that it no longer
@@ -1173,12 +1174,13 @@ class TestingEconometrics:
         autocorrelation), or the Breusch-Godfrey test of autocorrelation up to a number of
         lags.
 
-        OLS standard errors assume that the residuals of consecutive periods are uncorrelated. When they are
-        autocorrelated, the coefficients stay unbiased but the standard errors are unreliable, and positive
-        autocorrelation in the residuals can signal an omitted trend or lagged effect. A test of
-        autocorrelation asks whether the residuals are uncorrelated over time, the null hypothesis, or correlated with
-        their own past, the alternative. A rejection calls for a HAC (heteroskedasticity and autocorrelation consistent)
-        covariance or generalised least squares with autocorrelated errors.
+        The Durbin-Watson statistic and the Breusch-Godfrey test are tests of autocorrelation: they ask whether the
+        residuals of a regression are uncorrelated over time, the null hypothesis, or correlated with their own past,
+        the alternative. OLS standard errors assume that the residuals of consecutive periods are uncorrelated. When
+        they are autocorrelated, the coefficients stay unbiased but the standard errors are unreliable, and positive
+        autocorrelation in the residuals can signal an omitted trend or lagged effect. A rejection calls for a HAC
+        (heteroskedasticity and autocorrelation consistent) covariance or generalised least squares with autocorrelated
+        errors.
 
         The Durbin-Watson Test of Durbin and Watson (1950, 1951) is the classical test of first-order autocorrelation in
         the residuals of a regression: it compares each residual with the one before it.
@@ -1353,13 +1355,13 @@ class TestingEconometrics:
         the regression on the independent tickers (model A) or the one on the alternative
         tickers (model B) explains it, when neither is a special case of the other.
 
-        Two explanations of the same returns, such as a sector ETF against the market, or one factor set against
-        another, cannot be compared with an F-test when neither model is a special case of the other: the models are
-        non-nested. A non-nested test takes one model as the null hypothesis and asks whether the other model explains
-        something it misses, the alternative. Each test is run both ways, model A against model B and model B against
-        model A. Rejecting one and not the other favours the one not rejected; rejecting both says each misses something
-        the other has, and rejecting neither says the data cannot tell them apart. Unlike an information criterion, the
-        tests can reject both models.
+        A non-nested test compares two explanations of the same returns, such as a sector ETF against the market, or one
+        factor set against another, when neither model is a special case of the other: the models are non-nested, so
+        they cannot be compared with an F-test. The test takes one model as the null hypothesis and asks whether the
+        other model explains something it misses, the alternative. Each test is run both ways, model A against model B
+        and model B against model A. Rejecting one and not the other favours the one not rejected; rejecting both says
+        each misses something the other has, and rejecting neither says the data cannot tell them apart. Unlike an
+        information criterion, the tests can reject both models.
 
         The J Test of Davidson and MacKinnon (1981) adds the fitted values of the rival model to the tested model as one
         extra regressor: if the tested model is right, the rival's predictions should add nothing to it. It turns the
@@ -1687,11 +1689,12 @@ class TestingEconometrics:
         ticker on the independent tickers misses a non-linear term, with Ramsey's RESET test, the
         Rainbow test or the Harvey-Collier test.
 
-        A test of the functional form asks whether a linear regression describes the relation correctly, the null
-        hypothesis, or misses a non-linear term, a transformation or a relevant variable, the alternative. A
-        misspecified form biases the coefficients and leaves structure in the residuals. The tests say that something is
-        missing, not what: a rejection is a signal to reconsider the specification, for example with a squared or
-        interaction term or a log transformation, not a prescription.
+        Ramsey's RESET test, the Rainbow test and the Harvey-Collier test are tests of the functional form: they ask
+        whether a linear regression describes the relation correctly, the null hypothesis, or misses a non-linear term,
+        a transformation or a relevant variable, the alternative. A misspecified form biases the coefficients and leaves
+        structure in the residuals. The tests say that something is missing, not what: a rejection is a signal to
+        reconsider the specification, for example with a squared or interaction term or a log transformation, not a
+        prescription.
 
         The Ramsey RESET Test (regression equation specification error test) of Ramsey (1969) uses the fact that the
         fitted values of a misspecified linear regression still carry information about the missing piece. It adds
@@ -1883,10 +1886,10 @@ class TestingEconometrics:
         on the independent tickers changed at a given break date (a structural break), or the
         Quandt-Andrews test when the date is unknown.
 
-        A test for a structural break asks whether the coefficients of a regression stayed the same throughout the
-        sample, the null hypothesis, or changed at some date, the alternative: an asset's beta shifting after a merger,
-        a regulatory change or a market regime change. A single regression over a sample with a break is misspecified,
-        as its coefficients average two different relations.
+        The Chow test and the Quandt-Andrews test are tests for a structural break: they ask whether the coefficients of
+        a regression stayed the same throughout the sample, the null hypothesis, or changed at some date, the
+        alternative: an asset's beta shifting after a merger, a regulatory change or a market regime change. A single
+        regression over a sample with a break is misspecified, as its coefficients average two different relations.
 
         The Chow Test of Chow (1960) checks for a break at a date chosen in advance. It splits the sample at that date
         into a period before and a period after, fits the regression on each part and on the full sample, and asks with

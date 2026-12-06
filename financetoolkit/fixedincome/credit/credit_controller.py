@@ -1929,12 +1929,11 @@ class CreditFixedIncome:
         Retrieve the credit spread of Gilchrist and Zakrajšek (2012) and its excess bond
         premium, monthly from 1973, as the Federal Reserve Board updates them.
 
-        The GZ credit spread of Gilchrist and Zakrajšek (2012) is the average spread of US corporate
-        bonds over Treasuries with the same cash flows, built bond by bond from the secondary market.
-        The Federal Reserve Board updates it monthly, from 1973. The excess bond premium is the part
-        of that spread that expected defaults do not explain: a measure of investors' appetite for
-        credit risk, which Gilchrist and Zakrajšek (2012) find predicts economic activity. From the
-        premium follows the probability of a recession over the next twelve months.
+        The excess bond premium is the part of the GZ credit spread that expected defaults do not explain: a measure of
+        investors' appetite for credit risk, which Gilchrist and Zakrajšek (2012) find predicts economic activity. From
+        the premium follows the probability of a recession over the next twelve months. The GZ credit spread of
+        Gilchrist and Zakrajšek (2012) is the average spread of US corporate bonds over Treasuries with the same cash
+        flows, built bond by bond from the secondary market. The Federal Reserve Board updates it monthly, from 1973.
 
         For more information, see the following sources:
 

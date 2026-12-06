@@ -185,7 +185,6 @@ class PricingOptions:
             time to expiration as the columns.
 
         Notes:
-        Notes:
         - By default the stock price (the traded close), risk free rate, dividend yield and volatility of the most
           recent date are used; changing the start date prices the option as of that date instead. The volatility is
           the annualized standard deviation of the daily returns over the year before that date (252 returns, or 365
@@ -587,6 +586,7 @@ class PricingOptions:
         - QuantLib, BinomialTrigeorgisVanillaEngine (Trigeorgis Tree): https://www.quantlib.org/reference/class_quant_lib_1_1_binomial_vanilla_engine.html
         - QuantLib, BinomialLRVanillaEngine (Leisen-Reimer Tree): https://www.quantlib.org/reference/class_quant_lib_1_1_binomial_vanilla_engine.html
         - QuantLib, BinomialJ4VanillaEngine (Exact Inversion Tree): https://www.quantlib.org/reference/class_quant_lib_1_1_binomial_vanilla_engine.html
+
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
             start from; a date without prices (a weekend or a holiday) uses the last trading day before it, and a
@@ -892,7 +892,6 @@ class PricingOptions:
             time steps as the columns.
 
         Notes:
-        Notes:
         - By default the most recent stock price is used; changing the start date uses the price on that date. The
           volatility is the annualized standard deviation of the daily returns over the year before that date (252
           returns, or 365 for a ticker that trades every day), so an earlier start date only uses what was known on
@@ -1107,7 +1106,6 @@ class PricingOptions:
             pd.DataFrame: The Put-Call Parity gap containing the tickers and strike prices as the index and the
             time to expiration as the columns. Values should be (approximately) zero.
 
-        Notes:
         Notes:
         - The dividend yield is ln(1 + dividend yield) and the time to expiration the days divided by 365.
 
@@ -1972,6 +1970,7 @@ class PricingOptions:
         - QuantLib, FdBlackScholesVanillaEngine (Finite Difference Method): https://www.quantlib.org/reference/class_quant_lib_1_1_fd_black_scholes_vanilla_engine.html
         - FinancePy, black_scholes_fd (Finite Difference Method): https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/models/finite_difference.py#L318
         - FinancePy, baw_value (Barone-Adesi-Whaley Approximation): https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/models/black_scholes_analytic.py#L682
+
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
             start from; a date without prices (a weekend or a holiday) uses the last trading day before it, and a
@@ -3677,6 +3676,7 @@ class PricingOptions:
         - FinancePy, EquityAsianOption.value_geometric (Geometric Average Option): https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/products/equity/equity_asian_option.py#L180
         - FinancePy, EquityAsianOption.value_turnbull_wakeman (Turnbull-Wakeman Approximation): https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/products/equity/equity_asian_option.py#L332
         - FinancePy, EquityAsianOption.value_curran (Curran Approximation): https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/products/equity/equity_asian_option.py#L256
+
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
             start from; a date without prices (a weekend or a holiday) uses the last trading day before it, and a

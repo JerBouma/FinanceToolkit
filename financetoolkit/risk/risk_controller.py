@@ -337,13 +337,13 @@ class Risk(
         Collect all risk metrics of every asset in one table: its volatility, tail risk, drawdowns and
         distribution side by side.
 
-        Risk has more than one face. Volatility measures how much the returns of an asset swing around their
-        mean, the value at risk and the conditional value at risk how much it can lose on a bad day, the
-        drawdowns how far it has fallen from an earlier peak and how long it took to recover, and the skewness
-        and kurtosis how far the shape of its returns departs from the normal distribution. Putting these
-        measures next to each other per period shows which kind of risk dominates an asset and how its risk
-        profile changes over time, a starting point for comparing assets and for deciding which risk needs a
-        closer look.
+        A risk overview puts the volatility, tail risk, drawdowns and distribution of every asset in one table, as risk
+        has more than one face. Volatility measures how much the returns of an asset swing around their mean, the value
+        at risk and the conditional value at risk how much it can lose on a bad day, the drawdowns how far it has fallen
+        from an earlier peak and how long it took to recover, and the skewness and kurtosis how far the shape of its
+        returns departs from the normal distribution. Putting these measures next to each other per period shows which
+        kind of risk dominates an asset and how its risk profile changes over time, a starting point for comparing
+        assets and for deciding which risk needs a closer look.
 
         Data source:
         - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
@@ -375,8 +375,6 @@ class Risk(
 
         Notes:
         - The method calculates various risk metrics for each asset in the Toolkit instance.
-        - With growth, the method calculates the growth of the ratio values
-          using the specified `lag`.
 
         As an example:
 

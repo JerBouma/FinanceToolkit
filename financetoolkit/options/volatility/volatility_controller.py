@@ -831,6 +831,7 @@ class VolatilityOptions:
         - FinancePy, SABR (SABR Model): https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/models/sabr.py#L157
         - rateslib, IRSabrSmile (SABR Model): https://rateslib.com/py/en/2.7.x/api/rateslib.volatility.IRSabrSmile.html
         - FinancePy, volatility_fns.ssvi (Surface SVI Parametrization): https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/models/volatility_fns.py#L148
+
         Args:
             expiration_dates (list[str] | None, optional): The expiration dates to
                 fit the surface over. Defaults to None, meaning the first
@@ -1105,6 +1106,7 @@ class VolatilityOptions:
         - FinancePy, volatility_fns.ssvi_local_varg: https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/models/volatility_fns.py#L318
 
         Also known as: Dupire local volatility, local vol surface, Dupire equation, local volatility model.
+
         Args:
             expiration_dates (list[str] | None, optional): The expiration dates to build the
                 surface over, at least two. Defaults to None, meaning the first
@@ -1351,6 +1353,7 @@ class VolatilityOptions:
         Returns:
             pd.DataFrame: The risk-neutral probability density, indexed by strike
             price, with one column per ticker.
+
         Notes:
         - The first and last grid points have no neighbour on one side and are left out.
         - The option chains, the price of the underlying quoted with them and the time to expiration (to 16:00 New

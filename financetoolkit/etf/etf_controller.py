@@ -1158,8 +1158,8 @@ class ETF:
         Measure how closely every fund tracks the Benchmark of the Toolkit, which for an index fund should be the
         index it follows.
 
-        An index fund aims to return what its index returns, and how closely it does so is measured against a
-        benchmark, ideally the index the fund follows. Two measures are used:
+        Tracking is how closely a fund returns what its benchmark returns, ideally the index the fund follows, as an
+        index fund aims to return what its index returns. Two measures are used:
 
         - Tracking Difference: the annualized return of the fund minus that of the benchmark over the period, as
           issuers report it. The expense ratio comes out of the fund's return, so an index fund that replicates its

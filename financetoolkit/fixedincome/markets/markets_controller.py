@@ -950,11 +950,12 @@ class MarketsFixedIncome(CurvesFixedIncome):
         themselves imply, with each bond's residual showing whether it is rich (priced above
         the curve) or cheap (below it).
 
-        A constant maturity curve is quoted at a dozen maturities. Fitting the curve to the roughly 330 Treasury notes
-        and bonds themselves gives the term structure that what trades implies, at every maturity, and measures each
-        bond against it: a bond priced above the curve is rich, one priced below it cheap. The curve is a discount
-        function d(t), the value today of 1 paid t years from now, and the methods differ in the shape they give it,
-        from a parametric curve with a handful of parameters to a spline that follows the prices more closely.
+        The fitted bond curve is the term structure that the roughly 330 Treasury notes and bonds themselves imply, at
+        every maturity, where a constant maturity curve is quoted at a dozen maturities. Fitting the curve to the bonds
+        also measures each bond against it: a bond priced above the curve is rich, one priced below it cheap. The curve
+        is a discount function d(t), the value today of 1 paid t years from now, and the methods differ in the shape
+        they give it, from a parametric curve with a handful of parameters to a spline that follows the prices more
+        closely.
 
         The fit is the same for every discount function. Each bond's price on the curve is its coupons and principal
         discounted with it:

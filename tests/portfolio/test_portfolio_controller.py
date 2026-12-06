@@ -1408,7 +1408,10 @@ def test_the_money_weighted_return_does_not_take_the_rounding_of_the_portfolio()
     )
 
 
-def test_a_purchase_from_before_a_split_is_restated(monkeypatch):
+@pytest.mark.parametrize(("numerator", "denominator"), [(4, 1), (8, 9)])
+def test_a_purchase_from_before_a_split_is_restated(
+    monkeypatch, numerator, denominator
+):
     from financetoolkit.portfolio import portfolio_controller  # noqa: PLC0415
 
     held = _offline_portfolio()
@@ -1418,9 +1421,12 @@ def test_a_purchase_from_before_a_split_is_restated(monkeypatch):
     ][0]
     volume = held._portfolio_dataset.loc[first, held._volume_column]
     price = held._portfolio_dataset.loc[first, held._price_column]
-    # The purchase as confirmed before a four for one split the day after it.
-    held._portfolio_dataset.loc[first, held._volume_column] = volume / 4
-    held._portfolio_dataset.loc[first, held._price_column] = price * 4
+    ratio = numerator / denominator
+    # The purchase as confirmed before a split the day after it. An eight for nine
+    # consolidation moves the price by 12.5%, within the range a trade can fill at, and is
+    # still found as the splits of every ticker with a transaction are looked up.
+    held._portfolio_dataset.loc[first, held._volume_column] = volume / ratio
+    held._portfolio_dataset.loc[first, held._price_column] = price * ratio
     split_date = first[0].to_timestamp() + pd.Timedelta(days=1)
 
     class _SplitToolkit:
@@ -1428,10 +1434,16 @@ def test_a_purchase_from_before_a_split_is_restated(monkeypatch):
             self.tickers = list(tickers)
 
         def get_stock_splits(self):
-            assert self.tickers == [ticker]
-            return pd.DataFrame(
-                {"Numerator": [4], "Denominator": [1]},
-                index=pd.Index([split_date], name="Date"),
+            assert self.tickers == list(
+                dict.fromkeys(held._portfolio_dataset.index.get_level_values(1))
+            )
+            return pd.concat(
+                {
+                    ticker: pd.DataFrame(
+                        {"Numerator": [numerator], "Denominator": [denominator]},
+                        index=pd.Index([split_date], name="Date"),
+                    )
+                }
             )
 
     monkeypatch.setattr(portfolio_controller, "Toolkit", _SplitToolkit)

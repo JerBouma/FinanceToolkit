@@ -29,6 +29,10 @@ CASH_YIELD_TICKER = "^IRX"
 # The trading days an asset's first price may come after the first day of an attribution.
 START_PRICE_TOLERANCE_DAYS = 5
 
+# The share of the benchmark fund its sectors without a sector fund may have before a warning
+# says the attribution covers only part of it (cash and other leftovers are below it).
+BENCHMARK_COVERAGE_TOLERANCE = 0.01
+
 # The sub-periods of a linked attribution and their pandas frequencies. Days are left out:
 # every sub-period is an attribution of its own, which over years of days takes long.
 SUB_PERIODS = {
@@ -360,7 +364,9 @@ class AttributionConstruction:
         The exposures are only as current as the fund data: funds publish their holdings with a delay, so the
         look-through shows what a fund held then, not now. A fund's sector and country weights follow its provider's
         classification, which may differ from the classification of the stocks held directly, so the same company can
-        land in two sectors. Country exposure follows the country the data assigns to each company, not where it earns
+        land in two sectors; a fund that names its sectors as an index provider does (Information Technology,
+        Financials, Health Care) is read under the sector names of the stocks' profiles (Technology, Financial
+        Services, Healthcare), so each sector has one row. Country exposure follows the country the data assigns to each company, not where it earns
         its revenue, so a European company with most of its sales in the United States counts as European. A fund that
         publishes only its largest holdings leaves the rest out of the holdings view. Derivatives, cash and other
         non-equity positions inside funds may not be in the published weights, so the exposures of a fund need not sum
@@ -591,7 +597,11 @@ class AttributionConstruction:
           towards its own sector and a fund is looked through to its sector weightings, as in
           get_look_through_exposure, so that QQQ counts as mostly Technology rather than as the sector of its issuer.
           The benchmark's sector weights come from the benchmark fund and its sector returns from the Select Sector
-          SPDR funds (XLK, XLF, XLV, ...), which track the sectors of the S&P 500.
+          SPDR funds (XLK, XLF, XLV, ...), which track the sectors of the S&P 500. A fund that names its sectors as
+          an index provider does (Information Technology, Financials, Health Care) is read under the sector names of
+          the stocks' profiles (Technology, Financial Services, Healthcare). Benchmark sectors without a sector fund,
+          such as cash, are left out and the other sectors scaled up to one; a warning says so when they hold more
+          than 1% of the benchmark fund.
 
         As an example:
 
@@ -764,6 +774,21 @@ class AttributionConstruction:
         # Portfolio sectors outside the sector funds (e.g. "Unclassified") are compared
         # with the benchmark as a whole, and so are the benchmark's own sectors without a
         # sector fund, such as cash.
+        without_fund = benchmark_weights[
+            ~benchmark_weights.index.isin(benchmark_returns.index)
+            & (benchmark_weights > 0)
+        ]
+        # A sector name outside SECTOR_NAMES would otherwise quietly leave a large part of
+        # the benchmark out; cash and other small leftovers are not worth a warning.
+        if without_fund.sum() > BENCHMARK_COVERAGE_TOLERANCE * benchmark_weights.sum():
+            logger.warning(
+                "No sector fund data is available for the benchmark's sectors %s (%.1f%% of "
+                "%s), so the attribution leaves them out and scales its other sectors up "
+                "to one.",
+                ", ".join(without_fund.index.astype(str)),
+                100 * without_fund.sum() / benchmark_weights.sum(),
+                self._benchmark_name,
+            )
         benchmark_weights = benchmark_weights[
             benchmark_weights.index.isin(benchmark_returns.index)
         ]

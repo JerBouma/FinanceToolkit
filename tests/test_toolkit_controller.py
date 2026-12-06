@@ -2315,3 +2315,29 @@ def test_other_toolkits_keep_the_currencies_found_before(monkeypatch):
         "ASML.AS": "EUR",
     }
     assert len(lookups) == 1
+
+
+def test_market_caps_in_several_currencies_are_converted_to_one(monkeypatch):
+    profile = pd.DataFrame(
+        {
+            "US": {"Market Capitalization": 100.0, "Currency": "USD"},
+            "EU": {"Market Capitalization": 100.0, "Currency": "EUR"},
+        }
+    )
+    listed, rates = _currency_toolkit(monkeypatch, None, {"US": "USD", "EU": "EUR"})
+    monkeypatch.setattr(listed, "get_profile", lambda: profile)
+    rates.rates["USDEUR=X"] = [0.8] * 5
+
+    market_caps, currency = listed._get_market_caps()
+
+    # Without a currency of its own the Toolkit adds them up in dollars, at the latest rate.
+    assert currency == "USD"
+    assert market_caps.to_dict() == pytest.approx({"US": 100.0, "EU": 125.0})
+    # With one, the profile already is in it.
+    converted, _ = _currency_toolkit(monkeypatch, "EUR", {"US": "USD", "EU": "EUR"})
+    monkeypatch.setattr(
+        converted, "get_profile", lambda: profile.assign(US=[80.0, "EUR"])
+    )
+    market_caps, currency = converted._get_market_caps()
+    assert currency == "EUR"
+    assert market_caps.to_dict() == pytest.approx({"US": 80.0, "EU": 100.0})

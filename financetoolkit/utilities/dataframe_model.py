@@ -8,6 +8,7 @@ import inspect
 from collections.abc import Callable, Mapping
 from typing import Any, TypeVar
 
+import numpy as np
 import pandas as pd
 
 from financetoolkit.utilities import logger_model
@@ -176,9 +177,9 @@ def _filter_dataframe_columns(
         coefficient name in a factor model where columns are ``(ticker, coefficient)``).
         2. Flat *columns* — filter columns whose string representation appears in
         *show_columns*.
-        3. MultiIndex *index* (fallback) — filter by the last index level (e.g.
+        3. MultiIndex *index* (fallback) — filter by any index level (e.g.
         financial-statement line items in multi-ticker data where the row index
-        is ``(ticker, line_item)``).
+        is ``(ticker, line_item)``, or ``(line_item, lag)`` with several lags).
         4. Flat *index* (fallback) — filter by the index values whose string
         representation appears in *show_columns* (e.g. single-ticker income
         statement where rows are individual line items).
@@ -258,16 +259,32 @@ def _filter_dataframe_columns(
 
     # Row-index fallback (financial statements)
     if isinstance(df.index, pd.MultiIndex):
-        level_values = df.index.get_level_values(-1)
-        available_idx = [str(v) for v in level_values.unique()]
-        idx_map = {str(v): v for v in level_values.unique()}
-        valid_idx = [c for c in show_columns if c in available_idx]
-        if valid_idx:
-            mask = level_values.isin([idx_map[c] for c in valid_idx])
-            filtered = df[mask]
-            # A last level reduced to one value repeats, so drop it and index by ticker.
-            if len(filtered.index.get_level_values(-1).unique()) == 1:
-                filtered.index = filtered.index.droplevel(-1)
+        # Every level is searched, as for the columns: the line items are the last level of
+        # (ticker, line item), but the first of (line item, lag) with a list of lags. Names
+        # on one level add up, names on different levels narrow each other.
+        row_mask = np.ones(len(df), dtype=bool)
+        matched_idx: list[str] = []
+        for level in range(df.index.nlevels):
+            level_values = df.index.get_level_values(level).astype(str)
+            level_valid = [
+                c
+                for c in show_columns
+                if c in set(level_values) and c not in matched_idx
+            ]
+            if level_valid:
+                row_mask &= level_values.isin(level_valid)
+                matched_idx.extend(level_valid)
+        if matched_idx:
+            filtered = df[row_mask]
+            # A matched level reduced to one value repeats, so drop it: Revenue of several
+            # tickers is indexed by ticker.
+            for level in reversed(range(filtered.index.nlevels)):
+                if (
+                    filtered.index.nlevels > 1
+                    and len(filtered.index.unique(level)) == 1
+                    and str(filtered.index.get_level_values(level)[0]) in matched_idx
+                ):
+                    filtered.index = filtered.index.droplevel(level)
             return filtered
     else:
         available_idx = [str(v) for v in df.index.unique()]
@@ -284,7 +301,13 @@ def _filter_dataframe_columns(
     all_available = available_cols + (
         available_idx
         if not isinstance(df.index, pd.MultiIndex)
-        else [str(v) for v in df.index.get_level_values(-1).unique()]
+        else list(
+            dict.fromkeys(
+                str(v)
+                for level in range(df.index.nlevels)
+                for v in df.index.unique(level)
+            )
+        )
     )
     logger.warning(
         "show_columns %s not matched in columns or index. Available: %s",

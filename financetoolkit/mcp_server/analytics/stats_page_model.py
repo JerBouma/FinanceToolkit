@@ -13,10 +13,45 @@ import html
 from datetime import datetime
 from typing import Any
 
+from financetoolkit.mcp_server.auth.auth_model import framed_page
+
+STATS_URL = "https://financetoolkit.jeroenbouma.com/stats"
 ACCENT = "#38bdf8"
-MUTED = "#94a3b8"
 # Two weeks of history are needed to compare the last week with the one before.
 TWO_WEEKS = 14
+# The page's own styles on top of the frame every page of the server shares.
+PAGE_STYLE = """
+main { max-width: 60rem; margin: 0 auto; padding: 2rem 16px 3rem; }
+h1 { margin: 0; font-size: 1.8rem; letter-spacing: -0.01em; }
+.sub { margin: 6px 0 1.4rem; color: var(--muted); }
+.sub code { color: var(--text-2); overflow-wrap: anywhere; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 10px; }
+.card, section, .notes { border: 1px solid var(--border); border-radius: 16px; background: var(--card); }
+.card { padding: 14px 16px; }
+.label { color: var(--muted); font-size: 0.82rem; }
+.value { margin-top: 4px; font-size: 1.7rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.notes { margin: 12px 0; padding: 14px 18px; } .notes ul { margin: 0; padding-left: 1.1rem; color: var(--text-2);
+    line-height: 1.8; }
+section { margin-top: 12px; padding: 18px 20px; } section h2 { margin: 0 0 12px; font-size: 1.05rem; }
+.muted { color: var(--muted); font-weight: 400; font-size: 0.85rem; }
+.legend { margin: -4px 0 8px; color: var(--muted); font-size: 0.85rem; }
+.legend i { display: inline-block; width: 0.8rem; height: 0.8rem; margin: 0 0.35rem 0 0.8rem; border-radius: 0.2rem;
+    vertical-align: -0.1rem; }
+.legend i:first-child { margin-left: 0; }
+.axis { fill: var(--muted); }
+.tool { display: grid; grid-template-columns: 10rem 1fr 4.5rem 4rem 4.5rem; gap: 12px; align-items: center;
+    padding: 5px 0; font-size: 0.9rem; }
+.tool.head { color: var(--muted); font-size: 0.8rem; }
+.tool .name { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.84rem;
+    color: var(--text-2); }
+.bar { height: 8px; border-radius: 999px; background: var(--chip); overflow: hidden; }
+.bar i { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.tool b { font-weight: 700; }
+svg { width: 100%; height: auto; display: block; }
+@media (max-width: 600px) { .tool { grid-template-columns: 7rem 1fr 3.5rem 3.4rem;
+    } .tool > :last-child { display: none; } }
+"""
 
 
 def _number(value: float) -> str:
@@ -44,7 +79,7 @@ def _axis_labels(history: list[dict[str, Any]], width: float, height: float) -> 
         x = (i + 0.5) / count * width
         anchor = "start" if i == 0 else "middle"
         labels.append(
-            f'<text x="{x:.1f}" y="{height + 22}" fill="{MUTED}" font-size="12" '
+            f'<text x="{x:.1f}" y="{height + 22}" class="axis" font-size="12" '
             f'text-anchor="{anchor}">{_month_day(history[i]["date"])}</text>'
         )
     return "".join(labels)
@@ -221,88 +256,34 @@ def render(summary: dict[str, Any]) -> str:
     charts = ""
     if history:
         charts = (
-            f"<section><h2>Daily calls{since_text}</h2>"
+            f'<section><h2>Daily calls <span class="muted">{since_text.strip()}</span></h2>'
             f'<p class="legend"><i style="background:rgba(56,189,248,0.6)"></i>Calls '
             '<i style="background:#fbbf24"></i>7-day average</p>'
-            f"{_calls_chart(history)}</section>"
-            f"<section><h2>Users over time</h2>{_users_chart(history)}</section>"
+            f"{_calls_chart(history)}</section>\n"
+            f"<section><h2>Users over time</h2>{_users_chart(history)}</section>\n"
         )
-    return f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta http-equiv="refresh" content="300">
-<title>Finance Toolkit MCP · Usage</title>
-<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
-<style>
-  body {{ margin: 0; background: linear-gradient(135deg, #0f172a 0%, #020617 100%) fixed; color: #f8fafc;
-         font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }}
-  main {{ max-width: 64rem; margin: 0 auto; padding: 2.5rem 1.25rem 3rem; }}
-  .head {{ display: flex; align-items: center; gap: 0.9rem; }}
-  .head img {{ width: 3rem; height: 3rem; border-radius: 0.8rem; }}
-  h1 {{ margin: 0; font-size: 1.8rem; }} h1 span {{ color: {ACCENT}; }}
-  h2 {{ font-size: 1.05rem; margin: 0 0 0.8rem; color: #e2e8f0; }}
-  .sub {{ color: {MUTED}; margin: 0.4rem 0 1.6rem; }}
-  .cards {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.8rem; }}
-  .card, section, .notes {{
-    background: rgba(30, 41, 59, 0.6);
-    border: 1px solid rgba(255,255,255,0.1);
-    border-radius: 1rem;
-  }}
-  .card {{ padding: 1rem 1.1rem; }}
-  .label {{ color: {MUTED}; font-size: 0.85rem; }}
-  .value {{ font-size: 1.7rem; font-weight: 700; margin-top: 0.3rem; font-variant-numeric: tabular-nums; }}
-  .notes {{ margin: 1rem 0; padding: 1rem 1.4rem; }}
-  .notes ul {{ margin: 0; padding-left: 1.1rem; color: #cbd5e1; line-height: 1.8; }}
-  section {{ margin-top: 1rem; padding: 1.2rem 1.4rem; }}
-  svg {{ width: 100%; height: auto; display: block; }}
-  .legend {{ color: {MUTED}; font-size: 0.85rem; margin: -0.4rem 0 0.6rem; }}
-  .legend i {{
-    display: inline-block;
-    width: 0.8rem;
-    height: 0.8rem;
-    border-radius: 0.2rem;
-    margin: 0 0.35rem 0 0.8rem;
-    vertical-align: -0.1rem;
-  }}
-  .legend i:first-child {{ margin-left: 0; }}
-  .tool {{
-    display: grid;
-    grid-template-columns: 9.5rem 1fr 4.5rem 4rem 4.5rem;
-    gap: 0.8rem;
-    align-items: center;
-    padding: 0.35rem 0;
-  }}
-  .tool.head {{ color: {MUTED}; font-size: 0.8rem; }}
-  .tool .name {{ font-family: ui-monospace, "JetBrains Mono", monospace; font-size: 0.9rem; }}
-  .bar {{ height: 0.6rem; background: rgba(148,163,184,0.12); border-radius: 0.3rem; overflow: hidden; }}
-  .bar i {{ display: block; height: 100%; background: linear-gradient(90deg, #0284c7, {ACCENT}); border-radius: 0.3rem; }}
-  .num {{ text-align: right; font-variant-numeric: tabular-nums; }}
-  .muted {{ color: {MUTED}; }}
-  code {{ font-family: ui-monospace, "JetBrains Mono", monospace; color: {ACCENT}; }}
-  footer {{ margin-top: 1.5rem; color: {MUTED}; font-size: 0.85rem; }}
-  footer a {{ color: {ACCENT}; }}
-  @media (max-width: 40rem) {{
-    .tool {{ grid-template-columns: 7rem 1fr 3.8rem 3.4rem;
-    }} .tool > :last-child {{ display: none;
-    }};
-  }}
-</style>
-</head>
-<body>
-<main>
-  <div class="head"><img src="/oauth/icon" alt=""><h1>Finance Toolkit <span>MCP</span> usage</h1></div>
-  <p class="sub">Live totals of the hosted server{since_text}. No per-user figures are published;
-  users are counted by a one-way hash of their key.</p>
-  <div class="cards">{card_html}</div>
-  {f'<div class="notes"><ul>{notes}</ul></div>' if notes else ""}
-  {charts}
-  <section><h2>Most used tools</h2>{_tools_table(summary.get("top_tools") or [], total or 1)}</section>
-  <section><h2>Calls per app{clients_since}</h2>{_clients_table(summary.get("calls_per_client") or [])}</section>
-  <footer>Updates every 5 minutes. The same figures as JSON: <code>curl {html.escape("https://financetoolkit.jeroenbouma.com/stats")}</code>.
-  Set it up yourself: <a href="https://www.jeroenbouma.com/projects/financetoolkit/mcp">Finance Toolkit MCP</a>.</footer>
-</main>
-</body>
-</html>
-"""
+    tools = _tools_table(summary.get("top_tools") or [], total or 1)
+    apps = _clients_table(summary.get("calls_per_client") or [])
+    body = (
+        "<main>\n<h1>Usage</h1>\n"
+        '<p class="sub">Calls to the hosted server, counted without arguments or other user input; '
+        "users are counted by a one-way hash of their key, and no per-user figures are published. "
+        "Refreshes every five minutes. The same figures come as JSON with "
+        f"<code>curl {html.escape(STATS_URL)}</code>.</p>\n"
+        f'<div class="cards">{card_html}</div>\n'
+        + (f'<div class="notes"><ul>{notes}</ul></div>\n' if notes else "")
+        + charts
+        + f"<section><h2>Calls per tool</h2>{tools}</section>\n"
+        + f"<section><h2>Calls per app{clients_since}</h2>{apps}</section>\n"
+        + "</main>"
+    )
+    return (
+        framed_page(
+            "Usage &middot; Finance Toolkit MCP",
+            "Usage of the hosted Finance Toolkit MCP server.",
+            PAGE_STYLE,
+            body,
+            extra_head='<meta http-equiv="refresh" content="300">\n',
+        )
+        + "</body>\n</html>\n"
+    )

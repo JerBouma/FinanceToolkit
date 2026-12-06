@@ -41,14 +41,36 @@ class PolicyFixedIncome:
         Retrieve the Euribor rates, short for Euro Interbank Offered Rate: the interest rates at which a panel of
         European banks lend funds to one another in the interbank market.
 
-        The Euro Interbank Offered Rate (Euribor) is the rate at which a panel of European banks lend unsecured
-        funds to one another. The European Money Markets Institute (EMMI) fixes it every day for maturities of one
-        week to 12 months, and the European Central Bank publishes the monthly averages of those fixings. Like
-        other money market rates, Euribor is a simple annual interest rate on an actual/360 day count.
+        The Euro Interbank Offered Rate (Euribor) is the rate at which a panel of European banks lend unsecured funds to
+        one another. It answers what banks pay for term funding in euro, and with that what floating-rate mortgages,
+        loans and derivatives across the euro area pay, as many of them reset to a Euribor rate plus a margin.
 
-        Euribor serves as a benchmark for mortgages, loans and derivatives across the euro area. The longer
-        maturities carry a term premium, but they also reflect where markets expect short rates to go, so the
-        curve inverts when rate cuts are expected.
+        The European Money Markets Institute (EMMI) determines it every day with a hybrid methodology: each panel bank
+        contributes a rate per maturity from its own eligible transactions in the unsecured euro money market, the
+        volume-weighted average rate where it has enough of them, and otherwise from transactions in nearby maturities
+        or from earlier dates, and EMMI combines the contributions into the Euribor of that maturity. The European
+        Central Bank publishes the monthly averages of those fixings for 1, 3, 6 and 12 months, and the real
+        (inflation-adjusted) counterpart of the 3-month rate. Like other money market rates, Euribor is a simple annual
+        interest rate on an actual/360 day count, as a decimal.
+
+        The longer maturities carry a term premium, but they also reflect where markets expect short rates to go, so the
+        curve inverts when rate cuts are expected. Euribor follows the ECB's deposit facility rate closely, with the
+        3-month rate moving ahead of policy decisions the market anticipates. Compare it with the ECB's policy rates and
+        the euro short-term rate: Euribor is an unsecured rate between banks, so it includes a premium for the credit
+        risk of the panel banks, which widens in a banking crisis, as in 2008 and in the euro area debt crisis, when the
+        spread of Euribor over the expected policy rate rose sharply.
+
+        The monthly averages smooth the daily fixings, so a change of policy within a month shows partly in that month
+        and partly in the next. The rate is a benchmark rather than a traded price, so it says what panel banks pay, not
+        what every bank or borrower pays. The real rate deflates the nominal one with inflation and is negative whenever
+        inflation runs above it, which tells more about the stance of monetary policy than the nominal rate does. The
+        ECB rates and the Federal Reserve rates of the same module, and the corporate borrowing cost, are close
+        relatives.
+
+        For more information, see the following source:
+
+        - European Money Markets Institute, Euribor methodology:
+          https://www.emmi-benchmarks.eu/benchmarks/euribor/methodology/
 
         Also known as: euro interbank offered rate, eurozone money market.
 

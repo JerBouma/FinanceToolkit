@@ -55,16 +55,40 @@ class DistributionRisk:
         compared with its worst returns.
 
         The Tail Ratio compares the right (gain) tail of the return distribution with the left (loss) tail: how large
-        the best returns are compared with the worst returns at the same distance from the centre.
+        the best returns are compared with the worst returns at the same distance from the centre. It answers whether
+        the good days of an asset are bigger than its bad days, a question the volatility cannot answer, as it treats
+        both tails alike.
 
         The formula for the Tail Ratio is as follows:
 
         - Tail Ratio = abs(Quantile(Returns, 1 - alpha)) / abs(Quantile(Returns, alpha))
 
-        Where alpha is the share of returns in each tail, so Quantile(Returns, 1 - alpha) is the return that the best
-        alpha share of the returns lies above and Quantile(Returns, alpha) the one that the worst alpha share lies below.
+        Where alpha is the share of returns in each tail, 0.05 by default, so Quantile(Returns, 1 - alpha) is the return
+        that the best alpha share of the returns lies above (the 95th percentile) and Quantile(Returns, alpha) the one
+        that the worst alpha share lies below (the 5th percentile). The quantiles interpolate linearly between the two
+        nearest returns. By default the ratio runs over all daily returns in the date range; it can also be taken within
+        each period or over a rolling window of the chosen period's returns.
 
-        A Tail Ratio above 1 indicates that best-case gains outsize worst-case losses.
+        A Tail Ratio above 1 indicates that best-case gains outsize worst-case losses, below 1 that the losses in the
+        tail are the larger. Cont (2001) lists a gain/loss asymmetry among the stylized facts of stock prices and
+        indices, large drawdowns but not equally large upward movements, which pulls the ratio below 1. A strategy that
+        buys options tends to score above 1 and one that sells them below 1. Compare it with the skewness, which weighs
+        every return, and with the Rachev ratio, which compares the averages beyond the two quantiles rather than the
+        quantiles themselves.
+
+        The ratio measures where the tails start, not how far they reach: the 5th percentile is the same whether the
+        worst day beyond it was a loss of 5% or of 20%, so a crash barely moves it, which the Conditional Value at Risk
+        and the worst realization pick up. Taking absolute values makes the ratio meaningless when both quantiles have
+        the same sign, as for an asset whose returns are almost all positive, where the 5th percentile is a small gain.
+        A drift in the returns shifts both quantiles: a strong positive mean raises the ratio even with symmetric swings
+        around it. It depends on the frequency and on alpha, so compare ratios at the same settings over the same dates.
+        The ratio is defined in the performance libraries (empyrical, quantstats) rather than in a paper.
+
+        For more information, see the following paper:
+
+        - Cont, R. (2001). "Empirical Properties of Asset Returns: Stylized Facts and Statistical Issues." Quantitative
+          Finance, 1(2), 223-236.
+          https://doi.org/10.1080/713665670
 
         Also known as: gain-to-pain tail ratio.
 
@@ -201,15 +225,47 @@ class DistributionRisk:
         Skewness measures the asymmetry of the distribution of returns: whether the returns are skewed towards the
         positive or the negative side of the mean. A negative skewness means that the large deviations from the mean are
         losses, a positive one that they are gains. It shows the part of the risk that the volatility leaves out, the
-        shape of the tails and the potential outliers, which helps in judging the risk and return characteristics of
-        an investment.
+        shape of the tails and the potential outliers, and so answers whether an asset tends to surprise on the downside
+        or on the upside.
 
         The formula for the skewness is as follows:
 
         - Skewness = n / ((n - 1) * (n - 2)) * sum(t=1..n, ((Return_t - Mean) / Std)^3)
 
         Where n is the number of returns, Mean their average and Std the sample standard deviation (with n - 1 in the
-        denominator). This is the bias-adjusted sample skewness (G1) of pandas and Excel's SKEW.
+        denominator). This is the bias-adjusted sample skewness (G1) of pandas and Excel's SKEW, one of the three
+        estimators Joanes and Gill (1998) compare. By default it runs over all daily returns in the date range; it can
+        also be taken within each period or over a rolling window of the chosen period's returns (at least 3).
+
+        A normal distribution has a skewness of 0. Cont (2001) lists negatively skewed returns of stock indices among
+        the stylized facts of asset returns, the gain/loss asymmetry of crashes without equally large rallies, while an
+        option buyer or a trend follower tends to show positive skewness. Investors care about it: Kraus and
+        Litzenberger (1976) and Harvey and Siddique (2000) find that assets which make a portfolio more negatively
+        skewed have to offer a higher expected return, so skewness is priced. Two assets with the same mean and
+        volatility are not equally risky if one has a strongly negative skewness.
+
+        The skewness rests on the cube of the deviations, so a single extreme return can set its sign: one crash day
+        turns a year of otherwise symmetric returns strongly negative, and the estimate from a year of daily returns has
+        a wide margin of error. The skewness of daily returns can differ in size and even sign from that of monthly
+        returns of the same asset, so compare it at the same frequency. It does not say how large the tail losses are in
+        return terms, which the Conditional Value at Risk does. The kurtosis, the Skewness-Kurtosis ratio, the
+        Cornish-Fisher Value at Risk and the Adjusted Sharpe ratio build on it, and the idiosyncratic skewness takes the
+        skewness of the part of the returns the market does not explain.
+
+        For more information, see the following sources:
+
+        - Joanes, D.N. and Gill, C.A. (1998). "Comparing Measures of Sample Skewness and Kurtosis." Journal of the Royal
+          Statistical Society: Series D (The Statistician), 47(1), 183-189.
+          https://doi.org/10.1111/1467-9884.00122
+        - Kraus, A. and Litzenberger, R.H. (1976). "Skewness Preference and the Valuation of Risk Assets." The Journal
+          of Finance, 31(4), 1085-1100.
+          https://doi.org/10.1111/j.1540-6261.1976.tb01961.x
+        - Harvey, C.R. and Siddique, A. (2000). "Conditional Skewness in Asset Pricing Tests." The Journal of Finance,
+          55(3), 1263-1295.
+          https://doi.org/10.1111/0022-1082.00247
+        - Cont, R. (2001). "Empirical Properties of Asset Returns: Stylized Facts and Statistical Issues." Quantitative
+          Finance, 1(2), 223-236.
+          https://doi.org/10.1080/713665670
 
         Also known as: return distribution asymmetry, tail skew.
 
@@ -687,10 +743,13 @@ class DistributionRisk:
         The return distribution counts how many of an asset's returns fall in each bin of equal width, the table behind
         a histogram of the returns. It shows the shape that the summary statistics (Volatility, Skewness, Kurtosis)
         condense into single numbers: whether the returns cluster around zero, lean to one side or have a few far out in
-        the tails.
+        the tails. Mandelbrot (1963) and Fama (1965) first showed with such frequency distributions that price changes
+        have far more mass in the centre and in the tails than a normal distribution allows.
 
         The bins are centred on multiples of the width, so with a width of 0.02 (two percentage points) they are centred
-        on ..., -0.02, 0, 0.02, ..., each running from half a width below its centre to half a width above it.
+        on ..., -0.02, 0, 0.02, ..., each running from half a width below its centre to half a width above it. Every bin
+        between the lowest and the highest return is listed, also when it is empty, so the table plots directly as a
+        histogram.
 
         The formula for the Return Distribution is as follows:
 
@@ -698,7 +757,33 @@ class DistributionRisk:
         - Bin Center = Bin * Bin Width
         - Relative Count = Count / n
 
-        Where Bin is the bin of a return, Count the number of returns in the bin and n the asset's number of returns.
+        Where Bin is the bin of a return, Bin Width the width of a bin (0.01 by default), Count the number of returns in
+        the bin and n the asset's number of returns. The counts run over all returns of the chosen frequency (daily by
+        default) in the date range, and the relative counts are each bin's share of the asset's returns, which compares
+        assets with histories of different length.
+
+        Read the table from the centre out: a tall, narrow centre with long tails on both sides is the fat-tailed,
+        peaked shape Cont (2001) describes as a stylized fact of asset returns, and more mass in the far left bins than
+        in the far right ones is negative skewness. For assets with different volatility, the relative counts at the
+        same width compare their spread directly: a calm bond fund puts almost all its returns in the bins around zero,
+        a volatile stock spreads them wide.
+
+        The bin width shapes what the table shows: too wide and the tails merge with the centre, too narrow and a year
+        of daily returns leaves most bins nearly empty and the shape becomes noise. A single crash day shows as one
+        isolated count far out, easy to miss in a table but the most important row for risk. The table pools all
+        returns, so it hides when they happened: two assets can have the same distribution while one had its losses
+        spread out and the other all in one month. The skewness, kurtosis, Value at Risk and normality tests summarize
+        the same distribution.
+
+        For more information, see the following papers:
+
+        - Mandelbrot, B. (1963). "The Variation of Certain Speculative Prices." The Journal of Business, 36(4), 394-419.
+          https://doi.org/10.1086/294632
+        - Fama, E.F. (1965). "The Behavior of Stock-Market Prices." The Journal of Business, 38(1), 34-105.
+          https://doi.org/10.1086/294743
+        - Cont, R. (2001). "Empirical Properties of Asset Returns: Stylized Facts and Statistical Issues." Quantitative
+          Finance, 1(2), 223-236.
+          https://doi.org/10.1080/713665670
 
         Also known as: return histogram, frequency distribution of returns.
 
@@ -783,16 +868,37 @@ class DistributionRisk:
         Calculate the variance: how widely the daily returns of an investment portfolio or asset spread
         around their mean in each period.
 
-        Variance measures the spread or dispersion of returns around their mean. A higher variance indicates more
-        variability in the returns, while a lower variance suggests that the returns are closer to the mean. It is the
-        risk measure of Markowitz's portfolio theory.
+        Variance measures the spread or dispersion of returns around their mean, the average squared deviation. It is
+        the risk measure of Markowitz's portfolio theory (1952): the variance of a portfolio follows from the variances
+        of its holdings and their covariances, which is what makes diversification something that can be calculated.
 
         The formula for the variance is as follows:
 
         - Variance = var(Daily Return) * Trading Days per Period
 
         Where var is the sample variance (with n - 1 in the denominator) of the daily returns within the period, scaled
-        to the length of the period by the number of trading days per period.
+        to the length of the period by the number of trading days per period. So the yearly variance is the variance of
+        the daily returns within the year times the number of trading days in it. With a rolling window it is the
+        variance of the last returns of the chosen period instead, such as the last twelve monthly returns, without
+        scaling.
+
+        A higher variance indicates more variability in the returns, a lower variance returns closer to the mean. The
+        square root of the variance is the volatility, which is in the same unit as the returns and easier to read: a
+        yearly variance of 0.04 is a volatility of 0.2, or 20%. The variance is the one that adds up: the variances of
+        independent returns sum, which is why scaling to a longer period multiplies the variance by the number of days,
+        and why portfolio variance is a weighted sum of variances and covariances.
+
+        Scaling the daily variance with the number of days assumes independent returns with a constant variance.
+        Volatility clusters, so a period with a turbulent month has a higher variance than its calm days suggest, and
+        serially correlated returns make the scaled figure too low (positive correlation) or too high (negative
+        correlation). Squaring the deviations makes the variance very sensitive to a few large returns, and it treats
+        gains above the mean as risk just like losses, which the downside deviation and the semi-variance of the risk
+        module avoid. The covariance matrix of the performance module holds the variances of all assets on its diagonal,
+        and the mean absolute deviation measures the spread without squaring.
+
+        For more information, see the following paper:
+
+        - Markowitz, H. (1952). "Portfolio Selection." The Journal of Finance, 7(1), 77-91.
 
         Also known as: dispersion, spread.
 
@@ -909,19 +1015,36 @@ class DistributionRisk:
 
         The Mean Absolute Deviation (MAD) is the average absolute distance of the returns from their mean. Unlike the
         variance and volatility, it does not square the deviations, which makes it less sensitive to outliers. Konno and
-        Yamazaki (1991) use it in place of the variance in their portfolio optimization model.
+        Yamazaki (1991) use it in place of the variance in their portfolio optimization model, which turns the quadratic
+        program of Markowitz into a linear one that can be solved for many assets without a covariance matrix.
 
         The formula for the Mean Absolute Deviation is as follows:
 
         - Mean Absolute Deviation = sum(t=1..n, abs(Return_t - Mean)) / n
 
-        Where Mean is the average of the n daily returns within the period.
+        Where Return_t are the n daily returns within the period (each year or quarter, or each week or month) and Mean
+        their average. The figure is per daily return and not scaled to the length of the period, unlike the variance
+        and the volatility of the same module. With a rolling window it runs over the last returns of the chosen period
+        instead, such as the last twelve monthly returns.
+
+        A higher MAD means returns that lie further from their average, a riskier asset in the same sense as a higher
+        volatility. For normally distributed returns the MAD is about 0.8 times the standard deviation (the square root
+        of 2 divided by pi), so a ratio of the MAD to the volatility (both per daily return) well below that points to
+        fat tails: a few large deviations that the standard deviation squares and the MAD does not. Konno and Yamazaki
+        show that for normally distributed returns minimizing the MAD is equivalent to minimizing the variance, which is
+        why it can stand in for the variance.
+
+        Because it weighs every deviation linearly, the MAD understates the risk of an asset whose danger lies in rare
+        large losses: a crash day counts as one large deviation rather than a squared one. It is symmetric, so it counts
+        gains above the mean as risk just like losses, which the downside deviation and the semi-deviation do not. It
+        does not scale with the square root of time the way the volatility does under independent returns, so daily
+        figures do not convert to yearly ones by a simple factor. The Gini mean difference, the average absolute
+        difference between every pair of returns, is a close relative that does not depend on the mean.
 
         For more information, see the following paper:
 
-        - Konno, H. and Yamazaki, H. (1991). "Mean-Absolute Deviation Portfolio
-          Optimization Model and Its Applications to Tokyo Stock Market." Management
-          Science, 37(5), 519-531.
+        - Konno, H. and Yamazaki, H. (1991). "Mean-Absolute Deviation Portfolio Optimization Model and Its Applications
+          to Tokyo Stock Market." Management Science, 37(5), 519-531.
 
         Referenced against:
         - Riskfolio-Lib, MAD: https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/risk.html#RiskFunctions.MAD
@@ -1173,14 +1296,43 @@ class DistributionRisk:
 
         The Autocorrelation Function (ACF) measures the correlation between a return series and a lagged version of
         itself, for a range of lags. A significant autocorrelation at a given lag indicates that returns are not fully
-        independent over time, which is relevant for assessing return predictability and volatility clustering.
+        independent over time, which is relevant for assessing return predictability, for the scaling of risk over time
+        and for the choice of a time series model.
 
         The formula for the Autocorrelation Function is as follows:
 
         - ACF(k) = sum(t=1..n-k, (r_t - Mean) * (r(t+k) - Mean)) / sum(t=1..n, (r_t - Mean)^2)
 
-        Where r_t are the n daily returns, Mean their average and k the lag, from 1 up to the number of lags. The
-        numerator runs over t = 1, ..., n - k and the denominator over all n returns.
+        Where r_t are the n daily returns over the date range, Mean their average and k the lag, from 1 up to the number
+        of lags (10 by default). The numerator runs over t = 1, ..., n - k and the denominator over all n returns, the
+        estimator of Box and Jenkins (1970), which keeps the values between -1 and 1 and shrinks the higher lags
+        slightly towards zero.
+
+        An autocorrelation near zero at every lag is what a random walk implies. Under that hypothesis the
+        autocorrelations of n returns are approximately normal with a standard error of one over the square root of n,
+        so with 2,500 daily returns (about ten years) a value beyond about 0.04 in either direction stands out at the
+        95% level. Cont (2001) lists the absence of autocorrelation in returns, except at very short intraday horizons,
+        among the stylized facts of asset returns, while the autocorrelation of absolute or squared returns stays
+        positive for many lags: volatility clusters. Lo and MacKinlay (1988) found positive autocorrelation in weekly
+        returns of portfolios of small stocks, which reject the random walk.
+
+        A positive autocorrelation means a return tends to be followed by one of the same sign (momentum or stale
+        prices), a negative one by one of the opposite sign (mean reversion or bid-ask bounce). Prices of illiquid
+        assets are often stale, which shows as positive autocorrelation and makes the volatility of daily returns
+        understate the risk over longer horizons; the smart Sharpe ratio and the Lo annualized Sharpe ratio correct for
+        it. Looking at ten lags at once means one of them will cross the 95% band by chance in about two cases out of
+        five, so a joint test such as the Ljung-Box test of the econometrics module is the better check. The ACF is
+        linear: it misses dependence in the size of the returns, which it shows only when applied to squared returns.
+
+        For more information, see the following sources:
+
+        - Box, G.E.P. and Jenkins, G.M. (1970). "Time Series Analysis: Forecasting and Control." Holden-Day.
+        - Lo, A.W. and MacKinlay, A.C. (1988). "Stock Market Prices Do Not Follow Random Walks: Evidence from a Simple
+          Specification Test." Review of Financial Studies, 1(1), 41-66.
+          https://doi.org/10.1093/rfs/1.1.41
+        - Cont, R. (2001). "Empirical Properties of Asset Returns: Stylized Facts and Statistical Issues." Quantitative
+          Finance, 1(2), 223-236.
+          https://doi.org/10.1080/713665670
 
         Referenced against:
         - statsmodels, acf: https://www.statsmodels.org/stable/generated/statsmodels.tsa.stattools.acf.html
@@ -2211,20 +2363,45 @@ class DistributionRisk:
         Calculate a Central Moment: the average deviation of the returns of an investment portfolio or
         asset from their mean raised to a power, the spread, asymmetry or tails in the returns' own units.
 
-        A central moment is the average deviation from the mean return raised to a power, the order. The
-        second central moment is the (population) variance, the third measures the asymmetry of the return
-        distribution in squared-and-cubed return units (negative when the large deviations are losses) and
-        the fourth the weight of the tails. Unlike the skewness and kurtosis, which divide by a power of the
-        standard deviation, they keep the scale of the returns, so a volatile asset has larger moments, and
-        they are the building blocks of the moment-based risk measures of portfolio optimization, such as
-        the square-root kurtosis.
+        A central moment is the average deviation from the mean return raised to a power, the order. The second central
+        moment is the (population) variance, the third measures the asymmetry of the return distribution in cubed return
+        units (negative when the large deviations are losses) and the fourth the weight of the tails. Unlike the
+        skewness and kurtosis, which divide by a power of the standard deviation, they keep the scale of the returns, so
+        a volatile asset has larger moments, and they are the building blocks of the moment-based risk measures of
+        portfolio optimization, such as the square-root kurtosis.
 
         The formula for the Central Moment is as follows:
 
         - Central Moment = sum(t=1..n, (Return_t - Mean)^`order`) / n
 
-        Where Mean is the average return, n the number of returns of the sample and order the power the deviations
-        are raised to (the population moment, without a bias adjustment).
+        Where Mean is the average return, n the number of returns of the sample and order the power the deviations are
+        raised to (3 by default; the population moment, without a bias adjustment). By default it runs over all daily
+        returns in the date range; it can also be taken within each period or over a rolling window of the chosen
+        period's returns.
+
+        The moments are the raw material of the shape statistics: the skewness is the third central moment divided by
+        the second to the power 1.5, and the kurtosis the fourth divided by the square of the second. Keeping the scale
+        is what makes them useful in a portfolio: the fourth moment of a portfolio follows from the co-moments of its
+        holdings (the coskewness and cokurtosis of the performance module), and the square root of the fourth central
+        moment is a risk measure in the unit of the variance that an optimizer can minimize to avoid fat tails. Odd
+        moments carry the sign of the asymmetry, even moments are always positive.
+
+        Because they are not standardized, central moments of assets with different volatility do not compare directly:
+        a stock with twice the volatility of another has a fourth moment sixteen times as large for the same tail shape,
+        so use the skewness and kurtosis to compare shapes. The higher the order, the more a few extreme returns
+        dominate: the fourth moment of a year of daily returns can rest on a single day, so the estimate is very noisy,
+        and for very fat-tailed returns the higher moments may not even exist, as Mandelbrot (1963) argued for the
+        variance of price changes. The population moments are biased in small samples, unlike the bias-adjusted skewness
+        and kurtosis of the same module. The L-moments of the risk module describe the same shape with less sensitivity
+        to outliers.
+
+        For more information, see the following papers:
+
+        - Joanes, D.N. and Gill, C.A. (1998). "Comparing Measures of Sample Skewness and Kurtosis." Journal of the Royal
+          Statistical Society: Series D (The Statistician), 47(1), 183-189.
+          https://doi.org/10.1111/1467-9884.00122
+        - Mandelbrot, B. (1963). "The Variation of Certain Speculative Prices." The Journal of Business, 36(4), 394-419.
+          https://doi.org/10.1086/294632
 
         Also known as: moment about the mean, third central moment, fourth central moment, square-root
         kurtosis (its square root for order 4).
@@ -2341,21 +2518,36 @@ class DistributionRisk:
         The Worst Realization is the lowest return of the sample, the loss on the worst day (or week, month). It is the
         most conservative measure of the risk in the left tail: the limit of the Value at Risk and Conditional Value at
         Risk as their tail probability goes to 0, and the risk measure of Young's (1998) minimax portfolio, which
-        minimizes the worst loss rather than the variance.
+        minimizes the worst loss rather than the variance. It answers the plainest risk question there is: what was the
+        worst that happened?
 
         The formula for the Worst Realization is as follows:
 
         - Worst Realization = min(Return_t)
 
-        Where Return_t are the returns of the sample.
+        Where Return_t are the returns of the sample, by default all daily returns in the date range; it can also be
+        taken within each period or over a rolling window of the chosen period's returns. It is a return, negative for a
+        loss, so a Worst Realization of -0.12 is a loss of 12% on the worst day.
+
+        Young chose it because it needs no assumption about the distribution of the returns and turns portfolio
+        selection into a linear program, and because it suits an investor who is averse to the worst outcome rather than
+        to variation in general. Compare it with the Value at Risk and the Conditional Value at Risk at a small tail
+        probability: when the Worst Realization is far below them, the worst day was an outlier even within the tail. A
+        daily Worst Realization compared with the volatility of the daily returns shows how many standard deviations the
+        worst day was, which for many stocks is far more than the normal distribution allows in a sample of that size.
 
         As it rests on a single observation, the Worst Realization moves in jumps and depends on the length of the
-        sample: a longer history can only add worse days.
+        sample: a longer history can only add worse days, so assets compare only over the same dates and frequency. It
+        says nothing about how often large losses occur or how they follow each other: a single crash day and a slow
+        slide of many small losses can have very different Worst Realizations and the same drawdown, which the Maximum
+        Drawdown captures. An asset that has not lived through a crisis looks safe on it simply because its worst day
+        has not come yet. The best counterpart on the upside is the maximum daily return of the performance module,
+        which ranks assets by their best day.
 
-        For more information, see the following sources:
+        For more information, see the following paper:
 
-        - Young, M.R. (1998). "A Minimax Portfolio Selection Rule with Linear Programming Solution."
-        Management Science, 44(5), 673-683.
+        - Young, M.R. (1998). "A Minimax Portfolio Selection Rule with Linear Programming Solution." Management Science,
+          44(5), 673-683.
 
         Also known as: worst return, minimax risk, maximum loss.
 
@@ -3189,19 +3381,39 @@ class DistributionRisk:
         The Skewness-Kurtosis Ratio (Bacon 2008) divides the skewness by the kurtosis, combining the two shape
         statistics an investor in fat-tailed assets cares about into one number. A positive skew is attractive and fat
         tails are not, so a higher ratio is better. It is meant for funds whose returns are far from normal, where the
-        Sharpe Ratio's reliance on the standard deviation misleads.
+        Sharpe Ratio's reliance on the standard deviation misleads, and it answers whether the departure from normality
+        works for or against the investor.
 
         The formula for the Skewness-Kurtosis Ratio is as follows:
 
         - Skewness-Kurtosis Ratio = Skewness / Kurtosis
 
-        Where the skewness and the kurtosis are the bias-adjusted sample estimates, with Pearson's kurtosis (3 for a
-        normal distribution).
+        Where the skewness and the kurtosis are the bias-adjusted sample estimates of the returns, with Pearson's
+        kurtosis (3 for a normal distribution) rather than the excess kurtosis, so the denominator is always positive
+        and the sign of the ratio is that of the skewness. By default both run over all daily returns in the date range;
+        they can also be taken within each period or over a rolling window of the chosen period's returns.
+
+        A positive ratio means the returns lean towards large gains, a negative one towards large losses, and the fatter
+        the tails, the closer to zero the ratio is pulled for the same skewness. For normal returns the skewness is 0
+        and the ratio too. The ratio is scale-free, so it compares assets of very different volatility, but it should be
+        read next to the skewness and the kurtosis themselves: a ratio of 0.1 can come from a mild skew with normal
+        tails or a strong skew with very fat tails, and those are different risks.
+
+        Both statistics are estimated with large errors, the kurtosis especially, as it rests on the fourth power of the
+        deviations and a single extreme day can double it; a year of daily returns gives a noisy ratio, and a handful of
+        monthly returns gives one that means little. The skewness of daily returns can have the opposite sign of that of
+        monthly returns of the same asset, so compare ratios at the same frequency. Because the kurtosis is in the
+        denominator, a crash raises the kurtosis and so shrinks the negative skewness it causes, which can make a crash
+        year look less bad on this ratio than on the skewness alone. The Adjusted Sharpe ratio and the Cornish-Fisher
+        Value at Risk use the same two statistics to correct a risk measure rather than to rank on their own.
 
         For more information, see the following sources:
 
-        - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution." John Wiley &
-        Sons, chapter 4.
+        - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution." John Wiley & Sons, chapter
+          4.
+        - Joanes, D.N. and Gill, C.A. (1998). "Comparing Measures of Sample Skewness and Kurtosis." Journal of the Royal
+          Statistical Society: Series D (The Statistician), 47(1), 183-189.
+          https://doi.org/10.1111/1467-9884.00122
 
         Also known as: skewness to kurtosis ratio.
 

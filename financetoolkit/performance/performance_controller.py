@@ -4665,25 +4665,38 @@ class Performance:
         Calculate the Ulcer Performance Index (UPI), also called the Martin ratio: the excess return an
         asset earns per unit of the Ulcer Index, the depth and length of its drawdowns.
 
-        The Ulcer Performance Index (UPI), also called the Martin ratio, measures the excess return earned per unit
-        of drawdown pain. Its measure of risk is Martin's Ulcer Index, in which both the depth and the duration of
-        the declines weigh in, where the Sharpe Ratio treats upward and downward swings alike.
+        The Ulcer Performance Index (UPI), also called the Martin ratio, measures the excess return earned per unit of
+        drawdown pain. Its measure of risk is the Ulcer Index of Martin and McCann (1989), in which both the depth and
+        the duration of the declines weigh in, where the Sharpe Ratio treats upward and downward swings alike. It
+        answers what an investor earned above cash for the stress of watching the investment sit below its previous
+        high.
 
         The formula for the Ulcer Performance Index is as follows:
 
         - Ulcer Performance Index = (Period Return - Risk Free Rate) / Ulcer Index
         - Ulcer Index = sqrt(mean(Drawdown_t^2))
 
-        Where each day's Drawdown_t is measured from the highest value since the start of the period (Martin's
-        definition), or of a trailing window of days within the period.
+        Where Period Return is the return of the year (or quarter), the Risk Free Rate that of the same period, and each
+        day's Drawdown_t is the decline of the compounded value from the highest value since the start of the period
+        (Martin's definition), or of a trailing window of days within the period, as a decimal. The Ulcer Index is the
+        root mean square of these daily drawdowns over the period.
 
         Similar to the Sharpe Ratio, a higher UPI is better than a lower one, since investors prefer more return for
-        less risk.
+        less risk, and a negative UPI means the asset earned less than the risk free rate. Squaring the drawdowns makes
+        deep declines count much more than shallow ones, and averaging them over every day makes long declines count
+        more than short ones: an asset that drops 20% and recovers within a week has a far lower Ulcer Index than one
+        that stays 10% below its high for months. Days at a new high count as zero, so an asset that only rises has an
+        Ulcer Index of zero and no UPI.
+
+        The UPI depends on the window the drawdowns are measured in: within one year, a decline that started the year
+        before only counts from the high of this year on, so the Ulcer Index of a year can understate the pain of a long
+        bear market, and it rests on one price path, so it varies a lot from year to year. The Ulcer Index itself is in
+        the risk module. The Calmar, Sterling, Burke and pain ratios divide the return by other drawdown measures.
 
         For more information, see the following source:
 
-        - Martin, P.G., & McCann, B.B. (1989). "The Investor's Guide to Fidelity Funds." John Wiley & Sons (the
-        Ulcer Index and the Ulcer Performance Index).
+        - Martin, P.G., & McCann, B.B. (1989). "The Investor's Guide to Fidelity Funds." John Wiley & Sons (the Ulcer
+          Index and the Ulcer Performance Index).
 
         Also known as: UPI, Martin ratio.
 
@@ -5733,13 +5746,40 @@ class Performance:
         those of its benchmark, how closely the asset follows the benchmark.
 
         The Tracking Error is the standard deviation of the active return, the difference between the returns of a
-        portfolio and those of its benchmark. It is the risk an active manager takes by deviating from the
-        benchmark, which is why it is also called active risk. A higher Tracking Error indicates greater divergence
-        from the benchmark, while a lower Tracking Error suggests that the portfolio closely follows the benchmark.
+        portfolio and those of its benchmark. It is the risk an active manager takes by deviating from the benchmark,
+        which is why it is also called active risk, and it is the number mandates set limits on: an index fund aims for
+        a tracking error near zero, an active fund needs room to deviate to have any chance of beating its benchmark.
 
         The formula for the Tracking Error is as follows:
 
         - Tracking Error = std(Portfolio Returns - Benchmark Returns)
+
+        Where Portfolio Returns and Benchmark Returns are the returns of the asset and of the benchmark on the same
+        dates, by default the daily returns within each year (or quarter), and std is the sample standard deviation
+        (with n - 1 in the denominator). With a rolling window it runs over the last returns of the chosen period across
+        the whole history instead. The figure is per return and not annualized: a tracking error of daily returns is
+        about the square root of the number of trading days in a year smaller than the yearly figure usually quoted in
+        mandates.
+
+        A higher Tracking Error indicates greater divergence from the benchmark, a lower one that the portfolio follows
+        it closely. On its own it says nothing about whether the divergence paid off: the information ratio divides the
+        average active return by the Tracking Error to answer that, as Grinold and Kahn (2000) set out. Roll (1992)
+        shows that a manager who minimizes the Tracking Error for a target active return ends up with a portfolio that
+        is not mean-variance efficient in absolute terms, with a higher total risk than needed, so a low Tracking Error
+        is not the same as a low risk.
+
+        The Tracking Error depends on the benchmark chosen: a fund measured against a broad market index can show a
+        large Tracking Error simply because its style (small caps, a single sector, another country) differs from it,
+        which the R-squared against the same benchmark shows as well. It is a standard deviation, so it treats
+        outperformance and underperformance alike, and a few large deviations weigh more than many small ones. A
+        portfolio that holds the benchmark but trades at different times (or a fund priced at another time of day) shows
+        a Tracking Error from timing alone, which falls when the frequency moves from daily to weekly or monthly
+        returns. The active share measures the same deviation from the holdings rather than from the returns.
+
+        For more information, see the following sources:
+
+        - Roll, R. (1992). "A Mean/Variance Analysis of Tracking Error." Journal of Portfolio Management, 18(4), 13-22.
+        - Grinold, R.C. and Kahn, R.N. (2000). "Active Portfolio Management." 2nd edition, McGraw-Hill.
 
         Also known as: active risk, benchmark deviation.
 
@@ -6175,27 +6215,41 @@ class Performance:
         Calculate the Downside Capture Ratio: how much of the benchmark's loss an asset takes in the
         periods the benchmark falls, below 1 when it loses less than the market in falling markets.
 
-        The Downside Capture Ratio measures how well an investment portfolio or asset performs
-        relative to a benchmark during periods in which the benchmark's return is negative. A
-        ratio below 1 (or 100%) indicates the asset lost less than the benchmark during those
-        periods.
+        The Downside Capture Ratio measures how much of the benchmark's loss an asset takes in the periods the benchmark
+        falls. It answers whether a fund protects in down markets: a ratio of 0.8 means the fund lost on average 80% of
+        what the benchmark lost on those days.
 
         The formula for the Downside Capture Ratio is as follows:
 
-        - Downside Capture Ratio = Geometric Average Return in Down Periods / Geometric Average Benchmark Return in Down Periods
+        - Downside Capture Ratio = Geometric Average Return in Down Periods / Geometric Average Benchmark Return in Down
+          Periods
         - Geometric Average Return = (PRODUCT(1 + Return))^(1 / n) - 1
 
-        Where the down periods are the observations (days within each period) with a negative benchmark
-        return and n is their number, following Morningstar's definition.
+        Where the down periods are the observations (days within each period, or the returns of a rolling window such as
+        36 months) with a negative benchmark return on which the asset also has a return, and n is their number,
+        following Morningstar's definition. The annualized method raises the geometric averages to the number of
+        observations in a year, as empyrical reports it, and the arithmetic method divides the sums of the returns, as
+        PerformanceAnalytics reports it; the three give different numbers for the same data.
 
-        The Downside Capture Ratio is read together with the Upside Capture Ratio: a downside capture below the
-        upside capture means the asset took less of the benchmark's losses than of its gains.
+        A ratio below 1 indicates the asset lost less than the benchmark when it fell, above 1 that it lost more. A
+        negative ratio means the asset rose on average while the benchmark fell, which a hedge or an asset uncorrelated
+        with the market can show. The Downside Capture Ratio is read together with the Upside Capture Ratio: a downside
+        capture below the upside capture means the asset took less of the benchmark's losses than of its gains, which
+        over a full cycle adds up to outperformance. A low downside capture with an equally low upside capture is a low
+        beta rather than skill, so look at both, or at their ratio (the capture ratios).
+
+        The ratio depends on the frequency: Morningstar computes it from monthly returns, and a fund that falls less on
+        the day but catches up over the month shows a low daily and a high monthly downside capture. Assets that close
+        at another time than the benchmark (foreign stocks against a US index) look like they capture less on a down day
+        only because part of their move comes the next day. With few down periods in a strong year the ratio rests on a
+        handful of returns and swings a lot. It also depends on the benchmark: against the wrong one, down periods of
+        the benchmark are not down periods for the asset's own market.
 
         For more information, see the following sources:
 
         - Morningstar. "Upside/Downside Capture Ratio." Morningstar Investment Glossary and methodology documents.
-        - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution."
-        2nd edition, John Wiley & Sons.
+        - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution." 2nd edition, John Wiley &
+          Sons.
 
         Referenced against:
         - empyrical, down_capture (annualized): https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L1921
@@ -7245,22 +7299,39 @@ class Performance:
         variance of its returns that the market explains in the CAPM regression on the benchmark.
 
         The R-squared of an asset against its benchmark is the share of the variance of its returns that the market
-        explains, from the CAPM regression of its returns on those of the benchmark. It shows how much of the risk
-        of an asset comes from moving with the market.
+        explains, from the CAPM regression of its returns on those of the benchmark. It shows how much of the risk of an
+        asset comes from moving with the market, and with that how much the Beta and Alpha against that benchmark can be
+        trusted to describe it.
 
         The formula for the R-squared is as follows:
 
         - R Squared = cov(Returns, Benchmark Returns)^2 / (var(Returns) * var(Benchmark Returns))
 
-        With one regressor this is the squared correlation with the benchmark. An R-squared close to 1 means the
-        asset moves almost entirely with the market, so its Beta and Alpha describe it well; a low R-squared
-        means most of its risk is its own (the specific risk of the risk decomposition), and a Beta or Treynor
-        ratio says little about it.
+        Where Returns and Benchmark Returns are the returns of the asset and the benchmark on the same dates, by default
+        the daily returns within each year (or quarter), or the period returns of a rolling window, such as 36 monthly
+        returns. With one regressor this is the squared correlation with the benchmark, between 0 and 1, and it does not
+        depend on whether the regression uses excess or raw returns as long as the risk free rate is constant within the
+        sample. Fewer than three returns give no value.
+
+        An R-squared close to 1 means the asset moves almost entirely with the market, so its Beta and Alpha describe it
+        well; a low R-squared means most of its risk is its own (the specific risk of the risk decomposition), and a
+        Beta or Treynor ratio says little about it. A diversified fund against its own index shows a high R-squared, a
+        single stock or a sector fund against a broad index a lower one. A low value can also mean that the benchmark is
+        the wrong yardstick for the asset, so that its Alpha against it measures a difference in style more than skill.
+        One minus the R-squared is the share of the variance that is specific risk, which the risk decomposition splits
+        out.
+
+        The R-squared is the square of a correlation and so says nothing about the direction or the size of the
+        co-movement: an asset with a Beta of 0.3 and one with a Beta of 2 can have the same R-squared. Daily returns of
+        assets that trade in other time zones than the benchmark (or that are priced with a delay) have a lower
+        R-squared than weekly or monthly returns, as part of their co-movement shows up a day later. One outlier, such
+        as a crash day both took part in, can raise it a lot in a short sample. The tracking error measures the same fit
+        in return units rather than as a share.
 
         For more information, see the following source:
 
-        - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution."
-        2nd edition, John Wiley & Sons.
+        - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution." 2nd edition, John Wiley &
+          Sons.
 
         Also known as: coefficient of determination, R2.
 
@@ -7373,17 +7444,41 @@ class Performance:
         Calculate the risk-return ratio of an investment portfolio or asset: its mean return per unit of
         volatility, the Sharpe ratio without the risk free rate.
 
-        The risk-return ratio is the mean return of an asset per unit of its volatility, the Sharpe ratio without
-        the risk free rate. The ratio under this name is defined in quantstats (Ran Aroussi) and ffn (Philippe
-        Morissette).
+        The risk-return ratio is the mean return of an asset per unit of its volatility: the Sharpe ratio without the
+        risk free rate. It answers how much return each unit of fluctuation bought, before asking whether that return
+        beat cash, which makes it a quick first screen of assets in one table. The ratio under this name is defined in
+        quantstats (Ran Aroussi) and ffn (Philippe Morissette); it is the reward-to-variability ratio of Sharpe (1966)
+        with a zero benchmark.
 
         The formula for the risk-return ratio is as follows:
 
         - Risk-Return Ratio = Mean(Returns) / Standard Deviation(Returns)
 
-        Leaving out the risk free rate makes it comparable across currencies and rate environments, but it
-        overstates the reward of a low-risk asset that earns little more than cash, which the Sharpe ratio corrects
-        by subtracting the risk free rate.
+        Where Returns are the returns of the asset, for example the daily returns within each year, and the standard
+        deviation is the sample standard deviation (with n - 1 in the denominator). With a rolling window, the mean and
+        standard deviation run over the last returns of the chosen period instead, such as the last twelve monthly
+        returns. The ratio is per return: a ratio of daily returns is much smaller than one of yearly returns, by about
+        the square root of the number of returns in a year, and annualizing multiplies it by exactly that square root,
+        which assumes the returns are independent of each other.
+
+        A higher ratio means a steadier path to the same return; a ratio near zero means the swings dwarf the average
+        return. Compare it with the asset's own history, with other assets over the same dates and frequency, and with
+        the Sharpe ratio of the same asset: the gap between the two grows with the level of interest rates.
+
+        Leaving out the risk free rate makes the ratio comparable across currencies and rate environments, as no rate
+        has to be chosen, but it overstates the reward of a low-risk asset that earns little more than cash: a money
+        market fund shows a very high ratio while adding nothing above the rate an investor gets without risk, which the
+        Sharpe ratio corrects by subtracting the risk free rate. With a negative mean return the ratio ranks wrongly, as
+        a more volatile asset with the same loss gets a ratio closer to zero than a calm one. The standard deviation
+        penalizes gains and losses alike and ignores skewness and fat tails, so a strategy that sells tail risk looks
+        better on it than it is. The Sortino ratio replaces the standard deviation with the downside deviation, and the
+        information ratio measures the return against a benchmark instead of against zero. The coefficient of variation
+        is its inverse, the volatility per unit of mean return.
+
+        For more information, see the following sources:
+
+        - Sharpe, W.F. (1966). "Mutual Fund Performance." Journal of Business, 39(1), 119-138.
+        - Sharpe, W.F. (1994). "The Sharpe Ratio." Journal of Portfolio Management, 21(1), 49-58.
 
         Also known as: return to risk ratio, return over volatility, information ratio against cash.
 
@@ -7988,22 +8083,42 @@ class Performance:
         probability-weighted losses below it, a ratio of upside to downside that uses the whole
         distribution of the returns.
 
-        The Omega Ratio is a risk-return measure that divides the sum of gains above a minimum
-        acceptable return (MAR) by the sum of losses below it, capturing the full shape of the
-        return distribution rather than only its first two moments (unlike the Sharpe Ratio).
+        The Omega Ratio of Keating and Shadwick (2002) divides the gains above a minimum acceptable return (MAR) by the
+        losses below it, so it captures the full shape of the return distribution rather than only its first two
+        moments, as the Sharpe ratio does. It answers whether the upside beyond a threshold the investor chooses
+        outweighs the downside below it, for a return stream that need not be normal.
 
         The formula for the Omega Ratio is as follows:
 
         - Omega Ratio = sum(i=1..N, max(Return_i - MAR, 0)) / sum(i=1..N, max(MAR - Return_i, 0))
 
-        Where the sums run over the N returns, so the numerator adds the gains above the MAR and the
-        denominator the losses below it. An Omega Ratio above 1 means the gains above the MAR outweigh the losses
-        below it.
+        Where the sums run over the N returns, by default the daily returns within each year (or quarter), so the
+        numerator adds the gains above the MAR and the denominator the losses below it. The MAR is a return per
+        observation, 0 by default: a MAR for daily returns is a daily return, so an annual hurdle of 5% has to be turned
+        into its daily equivalent first. Without any loss below the MAR the ratio is undefined and left empty. Keating
+        and Shadwick define it with the cumulative distribution of the returns, the area above the threshold over the
+        area below it; with the empirical distribution of a sample that equals these sums.
 
-        For more information, see the following source:
+        An Omega Ratio above 1 means the gains above the MAR outweigh the losses below it, and 1 that they balance. As
+        the gains and losses weigh in with their full size, a long right tail raises the ratio and a long left tail
+        lowers it, which the Sharpe ratio misses for skewed returns. Compare assets at the same MAR and frequency: the
+        ratio falls as the MAR rises, and ranking assets at one MAR can give another order than at another MAR, which is
+        why Keating and Shadwick present Omega as a function of the threshold rather than as one number.
 
-        - Keating, C. and Shadwick, W.F. (2002). "A Universal Performance Measure." Journal of Performance
-        Measurement, 6(3), 59-84.
+        Its weak spot is the sample: the ratio leans on the tails, which a short sample holds few returns of, so a
+        single large loss or the lack of one moves it a lot. With a MAR of zero and returns that are mostly positive the
+        denominator is small and the ratio can become very large. Kazemi, Schneeweis and Gupta (2004) show that the
+        Omega Ratio is the ratio of the price of a call to the price of a put on the returns at the MAR, and that the
+        Omega Ratio minus 1 is the Omega-Sharpe ratio, the excess return over the MAR per unit of downside below it,
+        which the gain-to-pain ratio measures with a MAR. The upside potential ratio and the kappa ratio are close
+        relatives built from partial moments.
+
+        For more information, see the following sources:
+
+        - Keating, C. and Shadwick, W.F. (2002). "A Universal Performance Measure." Journal of Performance Measurement,
+          6(3), 59-84.
+        - Kazemi, H., Schneeweis, T., & Gupta, R. (2004). "Omega as a Performance Measure." Journal of Performance
+          Measurement, 8(3), 16-25.
 
         Shares similar logic:
         - PerformanceAnalytics (R), Omega: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/Omega.R#L72
@@ -8291,22 +8406,43 @@ class Performance:
         the variation of the returns: Morningstar Return (the annualized geometric mean excess
         return) minus the Morningstar Risk-Adjusted Return.
 
-        Morningstar Risk measures how much return the variation of a fund's returns costs a risk-averse investor:
-        the gap between Morningstar Return, the annualized geometric mean excess return, and the Morningstar
-        Risk-Adjusted Return. It is zero for returns that never vary and grows with their variation, most with
-        variation on the downside. Morningstar rates funds Low to High on it within their category, over 36, 60
-        and 120 months.
+        Morningstar Risk measures how much return the variation of a fund's returns costs a risk-averse investor: the
+        gap between Morningstar Return, the annualized geometric mean excess return, and the Morningstar Risk-Adjusted
+        Return. It is the risk half of Morningstar's star rating, which ranks funds within their category on the
+        risk-adjusted return, and Morningstar labels funds from Low to High on it within their category, over 36, 60 and
+        120 months.
 
         The formula for Morningstar Risk is as follows:
 
         - Morningstar Risk = MRAR(0) - MRAR(gamma)
 
-        Where MRAR is the Morningstar Risk-Adjusted Return and MRAR(0) Morningstar Return.
+        Where MRAR is the Morningstar Risk-Adjusted Return of the monthly geometric excess returns, each month's total
+        return relative to the risk free return of that month, (1 + Return) / (1 + Risk Free Rate) - 1, and gamma the
+        risk aversion, 2 by default as Morningstar uses. MRAR(0) is Morningstar Return, the annualized geometric mean of
+        those excess returns, and MRAR(gamma) their annualized certainty equivalent for an investor with that risk
+        aversion. Both use the same months: those of each year (or quarter), of the whole range, or of a rolling window
+        of months such as 36 for the three year figure.
 
-        For more information, see the following:
+        Morningstar Risk is an annualized return, so 0.02 means the variation of the returns costs the investor 2% a
+        year. It is zero for returns that never vary and grows with their variation, most with variation on the
+        downside: raising each month's return to the power minus gamma weighs a bad month more than a good month of the
+        same size, so two funds with the same volatility can differ in Morningstar Risk when one of them has the larger
+        losses. The higher the gamma, the more the downside counts. Compare it with funds of the same category over the
+        same months, as Morningstar does, and with the volatility of the same fund, which weighs gains and losses alike.
+
+        The measure rests on monthly returns, so a year gives only twelve observations and a single bad month moves the
+        figure a lot; the three, five and ten year windows Morningstar uses are steadier. It looks at the variation of
+        the returns, not at their drawdowns or their timing, so a fund that loses slowly over many months can show less
+        risk than one with a single sharp drop of the same total. Morningstar adjusts for loads and for tax-advantaged
+        dividends where appropriate, which these total returns of the prices do not, so the figures differ from the ones
+        Morningstar publishes for a fund.
+
+        For more information, see the following sources:
 
         - Morningstar (2023). "The Morningstar Rating for Funds." Morningstar Methodology, April 2023.
           https://s25.q4cdn.com/634000362/files/doc_downloads/1/1157231.pdf
+        - Morningstar (2009). "MRAR Illustrated."
+          https://www.morningstar.com/content/dam/marketing/apac/au/pdfs/Legal/MRARIllustrated_Factsheet.pdf
 
         Args:
             gamma (float, optional): The risk aversion, 0 or higher. Defaults to 2.0, which
@@ -8416,28 +8552,46 @@ class Performance:
         Calculate the Gain-to-Pain Ratio: the sum of the returns divided by the sum of the absolute
         losses, how much an asset gained for the losses it went through.
 
-        The Gain-to-Pain Ratio, popularized by Jack Schwager, divides the sum of all returns by
-        the sum of the absolute value of all losses, summarizing the entire return history into
-        a single measure of return earned per unit of pain endured.
+        The Gain-to-Pain Ratio, popularized by Jack Schwager in Hedge Fund Market Wizards (2012), divides the sum of all
+        returns by the sum of the absolute value of all losses: the net return earned for each unit of loss endured on
+        the way. It answers whether a return history paid for the losses an investor had to sit through, in one number
+        that does not assume any distribution of the returns.
 
         The formula for the Gain-to-Pain Ratio is as follows:
 
         - Gain to Pain Ratio = sum(i=1..N, Return_i) / sum(i=1..N, abs(min(Return_i, 0)))
 
-        A higher ratio means more return for the losses endured on the way, and a negative one that the losses
-        outweighed the gains.
+        Where the sums run over the N returns, by default the daily returns within each year (or quarter), or the period
+        returns of the whole range or of a rolling window. Schwager computes it from monthly returns; the ratio of daily
+        returns is a different and usually lower figure, as daily returns hold more and smaller losses that partly
+        cancel within a month, so compare ratios only at the same frequency. Without any loss the ratio is undefined and
+        left empty.
+
+        A higher ratio means more return for the losses endured on the way, a ratio of 1 that the net return equals the
+        sum of the losses, and a negative one that the losses outweighed the gains. Since the losses enter with their
+        size and not squared, it penalizes many small losses as much as one large loss of the same total, which makes it
+        read differently from the Sortino ratio and from drawdown measures such as the Calmar ratio, where one deep loss
+        dominates. It ignores the order of the returns: the same losses spread out or in a row give the same ratio,
+        while the drawdown an investor lives through is very different.
 
         The Omega-Sharpe ratio of Kazemi, Schneeweis and Gupta (2004) measures the same against a minimum acceptable
-        return (MAR), and equals the Omega Ratio minus 1. The formula for the Omega-Sharpe ratio is as follows:
+        return (MAR), and equals the Omega Ratio minus 1: the sum of the returns above the MAR per unit of the
+        shortfalls below it.
+
+        The formula for the Omega-Sharpe ratio is as follows:
 
         - Omega Sharpe Ratio = sum(i=1..N, Return_i - MAR) / sum(i=1..N, max(MAR - Return_i, 0))
 
+        Where MAR is the minimum acceptable return per return, so with daily returns a daily figure; with a MAR of 0 it
+        is the Gain-to-Pain Ratio. A higher MAR turns more returns into shortfalls and lowers the ratio. The Omega Ratio
+        divides the gains above the MAR by the losses below it instead of the net return, and the d ratio weighs the
+        losses and gains by how often they occur.
+
         For more information, see the following sources:
 
-        - Schwager, J.D. (2012). "Hedge Fund Market Wizards: How Winning Traders Win." John Wiley &
-        Sons.
-        - Kazemi, H., Schneeweis, T., & Gupta, R. (2004). "Omega as a Performance Measure."
-        Journal of Performance Measurement, 8(3), 16-25.
+        - Schwager, J.D. (2012). "Hedge Fund Market Wizards: How Winning Traders Win." John Wiley & Sons.
+        - Kazemi, H., Schneeweis, T., & Gupta, R. (2004). "Omega as a Performance Measure." Journal of Performance
+          Measurement, 8(3), 16-25.
 
         Also known as: Omega-Sharpe ratio.
 
@@ -8556,22 +8710,39 @@ class Performance:
         relative to its gains, each weighted by how often they occur.
 
         The d ratio of Bacon (2008) compares the losses of an asset with its gains, each weighted by how often it
-        occurs: the total size of the losses times their number, over the total size of the gains times their
-        number.
+        occurs: the total size of the losses times their number, over the total size of the gains times their number. It
+        answers whether the downside of a return history weighs more than its upside, counting both how large and how
+        frequent the losses are.
 
         The formula for the d ratio is as follows:
 
         - d Ratio = n_d * sum(i=1..N, abs(min(Return_i, 0))) / (n_u * sum(i=1..N, max(Return_i, 0)))
 
-        Where the sums run over the N daily returns, n_d is the number of negative and n_u the number of positive daily
-        returns within the period. It is the inverse of the gain-loss (Bernardo-Ledoit) ratio weighted by the
-        frequencies of the losses and gains. Lower is better: 0 means there was no loss at all, and a value above 1
-        means the losses weigh more than the gains.
+        Where the sums run over the N daily returns within the period (or the period returns of the whole range or of a
+        rolling window), n_d is the number of negative and n_u the number of positive returns. Returns of exactly zero
+        count as neither. Without any gain the ratio is undefined and left empty.
 
-        For more information, see the following source:
+        It is the inverse of the gain-loss ratio of Bernardo and Ledoit (2000), the sum of the gains over the sum of the
+        losses, weighted by the frequencies of the losses and gains. Lower is better: 0 means there was no loss at all,
+        a value of 1 that the frequency-weighted losses balance the gains, and a value above 1 that the losses weigh
+        more than the gains. Because the counts multiply the sums, frequent losses are punished twice: a strategy that
+        loses often but little, and gains rarely but a lot, gets a high d ratio even when its total return is positive,
+        which is the profile of a trend follower. One that gains often and loses rarely, as an option seller does until
+        the crash, gets a low one; the d ratio rewards a high hit rate, which the win rate measures on its own.
 
-        - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution."
-        2nd edition, John Wiley & Sons, p. 95.
+        The ratio ignores the order of the returns and their compounding, and with daily returns within a year the
+        counts run in the hundreds, so a small shift in the share of up days moves it more than a large single loss
+        does. It has no unit and does not annualize, so compare it only across assets at the same frequency over the
+        same dates. The Omega Ratio at a threshold of zero is the gain-loss ratio without the frequency weights, and the
+        gain-to-pain ratio puts the net return over the losses instead.
+
+        For more information, see the following sources:
+
+        - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution." 2nd edition, John Wiley &
+          Sons, p. 95.
+        - Bernardo, A.E. and Ledoit, O. (2000). "Gain, Loss, and Asset Pricing." Journal of Political Economy, 108(1),
+          144-172.
+          https://doi.org/10.1086/262114
 
         Referenced against:
         - PerformanceAnalytics (R), DRatio: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/DRatio.R#L38
@@ -8820,23 +8991,39 @@ class Performance:
         Calculate the Omega Excess Return of an investment portfolio or asset, its return minus a
         charge for its downside risk, priced at the downside risk of the benchmark.
 
-        The Omega Excess Return of Bacon (2008) is the return of an asset minus a charge for its downside risk,
-        where the charge is priced at the downside risk of the benchmark. The higher the downside risk of the asset
-        relative to the benchmark, the more of its return is given up.
+        The Omega Excess Return of Bacon (2008) is the return of an asset minus a charge for its downside risk, where
+        the charge is priced at the downside risk of the benchmark. It answers what an asset earned once its downside
+        risk is paid for at the rate the market charges for downside risk, in the same unit as the return itself.
 
         The formula for the Omega Excess Return is as follows:
 
         - Omega Excess Return = Return - 3 * beta_S * sigma_DB^2
         - beta_S = sigma_D / sigma_DB
 
-        Where Return is the return of the period, sigma_D and sigma_DB are the downside deviations of the daily
-        returns of the asset and of the benchmark within the period below the minimum acceptable return, scaled to
-        the period, and beta_S is the style beta. Together the two lines give Return - 3 * sigma_D * sigma_DB.
+        Where Return is the return of the period, sigma_D and sigma_DB are the downside deviations of the daily returns
+        of the asset and of the benchmark within the period below the minimum acceptable return (0 by default, a daily
+        return), scaled to the period, and beta_S is the style beta, the downside risk of the asset relative to that of
+        the benchmark. Together the two lines give Return - 3 * sigma_D * sigma_DB. The factor 3 is Bacon's, and it
+        makes the charge the price of downside variance that the benchmark sets, times the amount of it the asset
+        carries.
+
+        A higher Omega Excess Return is better; it falls below the return as soon as the asset has any downside risk and
+        the benchmark has some too. An asset with twice the downside deviation of the benchmark pays twice the charge of
+        an asset with the same downside deviation as the benchmark. In a calm year with a low downside deviation of the
+        benchmark the charge is small for every asset, in a turbulent one it is large, so the gap between the return and
+        the Omega Excess Return grows in years of stress. Compare assets against the same benchmark and period.
+
+        The charge depends on the benchmark through its downside deviation, so a benchmark that barely fell in the
+        period makes every asset look cheap in downside risk. The downside deviation counts only returns below the
+        threshold, so in a year with few down days it rests on few returns. Being a return, the Omega Excess Return
+        mixes performance and risk in one figure, unlike the Sortino ratio, which divides by the downside deviation, or
+        the Omega Ratio, which compares the gains above a threshold with the losses below it; the downside deviation
+        itself is in the risk module.
 
         For more information, see the following source:
 
-        - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution."
-        2nd edition, John Wiley & Sons, p. 103.
+        - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution." 2nd edition, John Wiley &
+          Sons, p. 103.
 
         Referenced against:
         - PerformanceAnalytics (R), OmegaExcessReturn: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/OmegaExcessReturn.R#L36
@@ -9847,21 +10034,42 @@ class Performance:
         by `period`.
 
         A covariance matrix holds the covariance between every pair of assets, and the benchmark, at once, where the
-        covariance with the benchmark alone relates a single asset to it. It is a prerequisite for portfolio
-        variance calculations and any mean-variance optimization work (Markowitz, 1952), as the variance of a
-        portfolio follows from the weights of its holdings and this matrix.
+        covariance with the benchmark alone relates a single asset to it. It answers how the assets move together, the
+        input any diversification decision needs: Markowitz (1952) showed that the risk of a portfolio depends not only
+        on the risk of each holding but on how the holdings move together, and the variance of a portfolio follows from
+        the weights of its holdings and this matrix.
 
         The formula for the covariance is as follows:
 
         - Covariance(A, B) = sum(i=1..N, (Return_{A,i} - mean(Return_A)) * (Return_{B,i} - mean(Return_B))) / (N - 1)
+        - Portfolio Variance = w^T * Covariance Matrix * w
 
-        Where the result is the sample covariance (with N - 1 in the denominator) of the N period returns (such as
-        monthly) within the Toolkit's date range, per period and not annualized, using the overlapping (pairwise
-        complete) observations of each pair.
+        Where Return_{A,i} and Return_{B,i} are the returns of assets A and B in period i, the result is the sample
+        covariance (with N - 1 in the denominator) of the N period returns (such as monthly) within the Toolkit's date
+        range, per period and not annualized, using the overlapping (pairwise complete) observations of each pair, and w
+        is the vector of portfolio weights. The diagonal holds the variance of each asset, the square of its volatility.
 
-        For more information, see the following paper:
+        A positive covariance means two assets tend to rise and fall together, a negative one that one tends to rise
+        when the other falls, which is what diversifies a portfolio. Its size depends on the volatility of both assets,
+        so the correlation matrix, the covariance divided by the two standard deviations, is the easier one to read; the
+        covariance is the one that goes into portfolio variance and optimization. Monthly covariances are about twelve
+        times smaller than yearly ones, under the assumption of independent returns.
+
+        The sample covariance is a noisy estimate: a matrix of many assets from few returns has many more numbers to
+        estimate than the data hold, and an optimizer that inverts it leans hardest on its largest errors. Ledoit and
+        Wolf (2004) shrink it towards a structured target for that reason, which the covariance estimate of the
+        portfolio module offers along with other estimators. Pairwise complete observations let assets with different
+        histories share a matrix, but then each entry rests on its own dates, and the matrix can lose the property that
+        every portfolio has a non-negative variance. Covariances also change over time and rise in crises, just when
+        diversification is needed most, so a matrix from a calm period understates the risk of a portfolio in a stressed
+        one.
+
+        For more information, see the following papers:
 
         - Markowitz, H. (1952). "Portfolio Selection." The Journal of Finance, 7(1), 77-91.
+        - Ledoit, O. and Wolf, M. (2004). "Honey, I Shrunk the Sample Covariance Matrix." The Journal of Portfolio
+          Management, 30(4), 110-119.
+          https://doi.org/10.3905/jpm.2004.110
 
         Referenced against:
         - PyPortfolioOpt, sample_cov (frequency=1): https://pyportfolioopt.readthedocs.io/en/latest/RiskModels.html#pypfopt.risk_models.sample_cov
@@ -10397,18 +10605,46 @@ class Performance:
         Calculate the STARR (Stable Tail Adjusted Return Ratio): the excess return an asset earns per
         unit of Conditional Value at Risk, the average loss in the tail.
 
-        The Stable Tail Adjusted Return Ratio (STARR) scales the mean excess return by the Conditional Value at Risk
-        (CVaR, or Expected Shortfall), a coherent tail-risk measure that only looks at the average magnitude of the
-        losses beyond a quantile alpha. The Sharpe ratio penalizes upside and downside volatility equally via the
-        standard deviation, so STARR is more appropriate than the Sharpe ratio for return distributions with fat
-        left tails.
+        The Stable Tail Adjusted Return Ratio (STARR) of Martin, Rachev and Siboulet (2003) scales the excess return by
+        the Conditional Value at Risk (CVaR, or Expected Shortfall), the average of the returns beyond a quantile alpha.
+        It answers how much return above the risk free rate an asset earns for each unit of loss in its bad periods,
+        where the Sharpe ratio uses the standard deviation and with it penalizes upside and downside volatility alike,
+        so STARR suits return distributions with fat left tails better than the Sharpe ratio.
 
         The formula for the STARR Ratio is as follows:
 
         - STARR Ratio = Excess Return / abs(CVaR(alpha))
 
-        Where CVaR(alpha) is the average of the returns beyond the alpha quantile. A higher STARR Ratio means more
-        excess return for each unit of tail loss.
+        Where Excess Return is the return of the period minus the risk free rate of that period, and CVaR(alpha) is the
+        average of the daily returns within the period at or below their alpha quantile (the historical CVaR), scaled to
+        the period by the square root of the number of daily returns in it, so that numerator and denominator are on the
+        same horizon. With a rolling window the excess return and the CVaR run over the last returns of the chosen
+        period instead. Alpha is the tail probability, 0.05 by default for the worst 5% of the returns.
+
+        A higher STARR Ratio means more excess return for each unit of tail loss, and a negative one that the asset
+        earned less than the risk free rate. Compare it with the Sharpe ratio of the same asset: an asset with a much
+        lower STARR than Sharpe ranking has a left tail heavier than its volatility suggests. The CVaR is a coherent
+        risk measure in the sense of Artzner, Delbaen, Eber and Heath (1999): the CVaR of a combination is never larger
+        than the CVaR of its parts, which the Value at Risk does not guarantee, and Rockafellar and Uryasev (2002) show
+        how to estimate and optimize it from a sample, which makes it a natural denominator.
+
+        The CVaR rests on the few returns in the tail: at an alpha of 0.05 a year of daily returns gives only about
+        thirteen of them, so a single crash day moves the ratio a lot, and smaller alphas need longer histories. Scaling
+        the daily CVaR with the square root of time assumes independent returns, which volatility clustering breaks.
+        Compare ratios only at the same alpha and frequency. The Rachev ratio puts the right tail over the left tail
+        instead of the return over the left tail, and the Conditional Value at Risk itself is in the value at risk
+        module.
+
+        For more information, see the following sources:
+
+        - Martin, R.D., Rachev, S.T. and Siboulet, F. (2003). "Phi-Alpha Optimal Portfolios and Extreme Risk
+          Management." Wilmott, 2003(6), 70-83.
+        - Artzner, P., Delbaen, F., Eber, J.-M. and Heath, D. (1999). "Coherent Measures of Risk." Mathematical Finance,
+          9(3), 203-228.
+          https://doi.org/10.1111/1467-9965.00068
+        - Rockafellar, R.T. and Uryasev, S. (2002). "Conditional Value-at-Risk for General Loss Distributions." Journal
+          of Banking & Finance, 26(7), 1443-1471.
+          https://doi.org/10.1016/S0378-4266(02)00271-6
 
         Also known as: Stable Tail Adjusted Return Ratio, Conditional Sharpe Ratio.
 
@@ -10548,23 +10784,39 @@ class Performance:
         by the average loss in the left tail, how large the extreme gains are compared to the extreme
         losses.
 
-        The Rachev Ratio (R-Ratio) compares the "quality" of the best outcomes to the "quality" of
-        the worst outcomes by taking the ratio of the right-tail Expected Shortfall to the left-tail Expected
-        Shortfall. Where the Sharpe ratio looks at the whole distribution through its standard deviation, the
-        Rachev Ratio looks at the tails only, which matters for skewed returns.
+        The Rachev Ratio (R-Ratio) of Biglova, Ortobelli, Rachev and Stoyanov (2004) compares the best outcomes with the
+        worst outcomes of an asset by taking the ratio of the right-tail Expected Shortfall to the left-tail Expected
+        Shortfall. Where the Sharpe ratio looks at the whole distribution through its standard deviation, the Rachev
+        Ratio looks at the tails only, which matters for skewed returns: it answers whether the extreme gains of an
+        asset are large enough to make up for its extreme losses.
 
         The formula for the Rachev Ratio is as follows:
 
         - Rachev Ratio = ES_right(alpha) / ES_left(alpha)
 
         Where ES_right(alpha) is the average of the best alpha fraction of returns and ES_left(alpha) the average
-        magnitude of the worst alpha fraction of returns. A ratio above 1 indicates that the average size of
-        extreme gains outweighs the average size of extreme losses.
+        magnitude of the worst alpha fraction of returns, both the historical Expected Shortfall (Conditional Value at
+        Risk) of the returns, by default the daily returns within each year (or quarter). Alpha is 0.05 by default for
+        the best and worst 5% of the returns; the original allows a different tail size for each side, which this
+        function keeps equal.
+
+        A ratio above 1 indicates that the average size of extreme gains outweighs the average size of extreme losses, a
+        positively skewed tail profile, and a ratio below 1 that the losses in the tail are the larger, as for a
+        strategy that sells options or for most equity indices in a crash year. As both tails come from the same returns
+        and are on the same scale, the ratio has no unit and needs no annualization, but it does depend on the
+        frequency: daily and monthly tails differ in shape. Biglova and others use it as the objective of portfolio
+        selection, preferring the portfolio with the best trade-off between the tails.
+
+        The two tails each rest on few returns, about thirteen of a year of daily returns at an alpha of 0.05, so a
+        single crash day or a single rebound day moves the ratio a lot, and smaller alphas need longer histories. The
+        ratio says nothing about the average return: an asset with large swings in both directions and a negative mean
+        can score above 1. Compare it at the same alpha and frequency, and read it with the skewness of the returns and
+        the tail ratio, which compares a high and a low percentile instead of the averages beyond them.
 
         For more information, see the following paper:
 
-        - Biglova, A., Ortobelli, S., Rachev, S.T. and Stoyanov, S. (2004). "Different Approaches to Risk Estimation
-        in Portfolio Theory." The Journal of Portfolio Management, 31(1), 103-112.
+        - Biglova, A., Ortobelli, S., Rachev, S.T. and Stoyanov, S. (2004). "Different Approaches to Risk Estimation in
+          Portfolio Theory." The Journal of Portfolio Management, 31(1), 103-112.
 
         Also known as: R-Ratio.
 
@@ -13564,20 +13816,42 @@ class Performance:
         months, year to date, the last year, the last 3, 5 and 10 years (annualized) and since the start of
         the data (annualized), the table of returns fund factsheets show.
 
-        Trailing returns are the returns of an investment over windows that end at its latest close: month to date,
-        the last 3 and 6 months, year to date, the last year, the last 3, 5 and 10 years and since the start of the
-        data. They are the table of returns fund factsheets show, and tell at a glance how an investment did over
-        short and long horizons. The returns of 3 years and longer are annualized, so they compare with each
-        other as a rate per year.
+        Trailing returns are the returns of an investment over windows that end at its latest close: month to date, the
+        last 3 and 6 months, year to date, the last year, the last 3, 5 and 10 years and since the start of the data.
+        They are the table of returns fund factsheets show, and tell at a glance how an investment did over short and
+        long horizons, which is how investors compare funds and judge whether a recent result fits the long-run record.
+        The returns of 3 years and longer are annualized, so they compare with each other as a rate per year.
 
         The formula for the trailing returns is as follows:
 
         - Trailing Return = Last Close / Start Close - 1
         - Annualized Trailing Return = (1 + Trailing Return)^(365.25 / Calendar Days) - 1
 
-        Where the Calendar Days are the days in the window and the Start Close is the close at the start of the
-        window. The return since inception is the Compound Annual Growth Rate over the date range. The returns use
-        the dividend-adjusted close, so they are total returns.
+        Where Last Close is the dividend-adjusted close of the last day, the Calendar Days are the days in the window
+        and the Start Close is the close at the start of the window, the last close before it begins. The return since
+        inception is the Compound Annual Growth Rate over the date range. The returns use the dividend-adjusted close,
+        so they are total returns. A window longer than the history of a ticker is left empty rather than filled with a
+        shorter one.
+
+        Trailing returns read best side by side: a fund strong over one year but weak over five had a good recent run,
+        one that is steady across all windows has a consistent record. Annualizing turns a ten year return into a yearly
+        rate that compares with a three year one and with an interest rate; the shorter windows are not annualized,
+        because a strong month raised to a yearly rate says nothing about the year.
+
+        They all end on the same day, so a single bad or good day changes every window at once, and they shift as that
+        day moves: a crash that drops out of the three year window raises the three year return a day later without
+        anything happening now. The returns of every calendar year, which the GIPS standards ask firms to present, do
+        not have this end-point sensitivity; the calendar returns give them. An annualized return is a geometric average
+        and hides the path: the same five year figure can come from a steady climb or a crash and recovery, which the
+        maximum drawdown and the volatility show. The figures are before any fees an investor pays and in the currency
+        of the listing.
+
+        For more information, see the following sources:
+
+        - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution." 2nd edition, John Wiley &
+          Sons.
+        - CFA Institute, Global Investment Performance Standards (GIPS) for Firms:
+          https://www.gipsstandards.org/standards/gips-standards-for-firms/
 
         Also known as: trailing performance, period returns, MTD, YTD, 1Y, 3Y, 5Y, 10Y returns.
 
@@ -13666,19 +13940,40 @@ class Performance:
         factsheets.
 
         Calendar returns are the returns of an investment per calendar month and per calendar year, laid out as the
-        monthly returns table of fund factsheets: the years as the rows, the months as the columns and the return
-        of the whole year next to them. The table shows the seasonality and the streaks of a return history, and
-        how a year's return was built up month by month.
+        monthly returns table of fund factsheets: the years as the rows, the months as the columns and the return of the
+        whole year next to them. The table shows the seasonality and the streaks of a return history, and how a year's
+        return was built up month by month, which a single annual figure hides.
 
         The formula for the calendar returns is as follows:
 
         - Month Return = prod(i=1..N, 1 + Daily Return_i) - 1
         - Year Return = prod(m=1..12, 1 + Month Return_m) - 1
 
-        Where N is the number of daily returns in the month. A month without any return (before the start date or a
-        listing, or after the end date) is NaN, and the Year compounds the months it has, so a partial first or last
-        year is the return over the months covered. The returns use the dividend-adjusted close, so they are total
-        returns.
+        Where N is the number of daily returns in the month and Daily Return_i the return of day i. A month without any
+        return (before the start date or a listing, or after the end date) is NaN, and the Year compounds the months it
+        has, so a partial first or last year is the return over the months covered. The returns use the
+        dividend-adjusted close, so they are total returns, linked geometrically as time-weighted returns, the way Bacon
+        (2008) and the GIPS standards build a period return from shorter ones.
+
+        Read the table across a row to see how a year came about (one strong month or a steady climb), and down a column
+        to see whether a month tends to be strong or weak. A month that stands out in many years suggests a seasonal
+        pattern, but twenty years give only twenty observations of each month, so a pattern in the table is a hypothesis
+        to test rather than evidence; the seasonality and significance tests of the econometrics module are made for
+        that.
+
+        The returns are those of the price data, in the currency of the listing, before any fees an investor pays, so
+        they differ from the returns a fund reports net of costs. A partial year is not annualized, so a first year that
+        starts in November shows the return of two months next to full years. The months compound into the year, so the
+        year's return is not the sum of the months, and the average of a column is not the return of holding the asset
+        in that month every year. The trailing returns give the same history as windows ending at the last close, and
+        the returns of the performance module give the returns of any period.
+
+        For more information, see the following sources:
+
+        - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution." 2nd edition, John Wiley &
+          Sons.
+        - CFA Institute, Global Investment Performance Standards (GIPS) for Firms:
+          https://www.gipsstandards.org/standards/gips-standards-for-firms/
 
         Also known as: monthly returns table, return table, calendar year returns.
 

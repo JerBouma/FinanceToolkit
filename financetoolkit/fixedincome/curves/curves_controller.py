@@ -222,25 +222,43 @@ class CurvesFixedIncome:
         zero-coupon (spot) yield curve on a day: the interest rate, implied by that day's curve,
         for a loan that starts at a future date.
 
-        A forward rate is the interest rate, implied by today's zero-coupon curve, for a loan that
-        starts at a future date and ends at a later one. Borrowing for the long maturity, or for the
-        near maturity and then again at the forward rate, must cost the same. The forward rate
-        follows from this no-arbitrage pricing rather than being a forecast of future rates, and it
-        contains a term premium.
+        A forward rate is the interest rate, implied by today's zero-coupon curve, for a loan that starts at a future
+        date and ends at a later one. Borrowing for the long maturity, or for the near maturity and then again at the
+        forward rate, must cost the same. The forward rate follows from this no-arbitrage pricing rather than being a
+        forecast of future rates, and it contains a term premium. It answers what rate can be locked in today for a
+        future period, the rate behind forward rate agreements, rate futures and the pricing of floating-rate cash
+        flows.
 
         The formula for the forward rate is as follows:
 
         - Forward Rate = ((1 + r_2)^t_2 / (1 + r_1)^t_1)^(1 / (t_2 - t_1)) - 1
 
-        Where:
+        Where r_1 is the zero-coupon rate at the near maturity t_1 and r_2 the zero-coupon rate at the far maturity t_2,
+        in years, both read from the country's curve on the date with the chosen interpolation. The zero-coupon curve is
+        bootstrapped from the country's government bond par yields and annually compounded, so the forward rate is
+        annually compounded as well, as a decimal. The table holds every pair of a near maturity (rows, 1 to 5 years by
+        default) and a later far maturity (columns, 5 to 10 years by default).
 
-        - r_1 = Zero-coupon rate at the near maturity, read from the curve with the interpolation
-        - t_1 = Near maturity, in years
-        - r_2 = Zero-coupon rate at the far maturity, read from the curve with the interpolation
-        - t_2 = Far maturity, in years
+        When the curve rises, the forward rates lie above the spot rates, and when it falls, below them: a 5-year rate 5
+        years ahead well above today's 5-year rate means the curve prices in higher rates or a sizeable term premium.
+        Forwards far ahead, such as the 5-year rate 5 years ahead, look past the near-term path of policy and so are
+        read as a gauge of long-run rate and inflation expectations. Fama (1984) finds that forward rates do carry
+        information about future spot rates, but that they also contain term premiums that vary over time, so a forward
+        rate is a biased forecast.
 
-        The zero-coupon curve is bootstrapped from the country's government bond par yields and
-        annually compounded, so the forward rate is annually compounded as well.
+        Forward rates amplify the shape of the curve and its errors: small kinks in the zero-coupon rates become large
+        swings in the forwards between them, so the interpolation matters, and a linear interpolation of zero rates
+        gives forwards that jump at every node. Par yields are available for few maturities in some countries, so long
+        forwards rest on few points. The forwards of government curves include the convenience of government bonds and
+        differ from those of swap curves. The instantaneous forward curve, the par yield, the zero-coupon curve and the
+        term premium of the same module, and the forward rate agreement of the swaps module, build on the same curves.
+
+        For more information, see the following sources:
+
+        - Tuckman, B. and Serrat, A. (2022). "Fixed Income Securities: Tools for Today's Markets." Wiley, 4th edition.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 4.
+        - Fama, E.F. (1984). "The Information in the Term Structure." Journal of Financial Economics, 13(4), 509-528.
+          https://doi.org/10.1016/0304-405X(84)90013-8
 
         Also known as: implied forward rate, forward-forward rate.
 
@@ -1687,16 +1705,40 @@ class CurvesFixedIncome:
         U.S. Department of the Treasury: the yields at which the US government borrows, for
         every maturity from 1 Month through 30 Year in a single dataset.
 
-        The Treasury par yield curve is the curve of yields at which the US government borrows, for every
-        maturity from 1 Month through 30 Year, as the U.S. Department of the Treasury publishes it every day.
-        It is the official curve of US government borrowing, which serves as a discount curve for bond valuation
-        and as the benchmark for credit spreads such as the G-spread.
+        The Treasury par yield curve is the curve of yields at which the US government borrows, for every maturity from
+        1 Month through 30 Year, as the U.S. Department of the Treasury publishes it every day. It is the official curve
+        of US government borrowing, which serves as a discount curve for bond valuation and as the benchmark for credit
+        spreads such as the G-spread, and it answers what a risk-free investment in dollars yields over each horizon.
 
-        These are par yields: the coupons at which a new Treasury of each maturity would price at par,
-        interpolated by the Treasury from the most recently auctioned securities. They are bond-equivalent
-        yields, compounded twice a year like the coupons. Discounting individual cash flows needs zero-coupon
-        (spot) rates bootstrapped from them; on a steep curve the two differ by several basis points at long
-        maturities.
+        The Treasury derives the curve with a monotone convex method from indicative bid-side price quotations for the
+        most recently auctioned bills, notes and bonds, which the Federal Reserve Bank of New York collects at or near
+        3:30 PM each trading day. Every maturity is read from that fitted curve, also where no security of exactly that
+        maturity exists. These are par yields: the coupons at which a new Treasury of each maturity would price at par.
+        They are bond-equivalent yields, compounded twice a year like the coupons, returned as decimals.
+
+        The shape of the curve is read as the market's view of the economy and of monetary policy: a rising curve when
+        rates are expected to rise or investors ask a premium for lending longer, an inverted one (short above long
+        rates) when the market expects the Federal Reserve to cut, which Estrella and Mishkin (1998) find to be among
+        the best financial predictors of US recessions. The spread between the 10-year and the 2-year or 3-month rate,
+        which the yield curve spread of the same module gives, is the usual summary of that shape.
+
+        Discounting individual cash flows needs zero-coupon (spot) rates bootstrapped from these par yields, which the
+        zero-coupon curve of the same module gives; on a steep curve the two differ by several basis points at long
+        maturities. The curve uses only the most recently auctioned securities, which trade at a premium for their
+        liquidity, so older Treasuries of the same maturity yield a little more, as Krishnamurthy (2002) shows for the
+        30-year bond. Maturities the Treasury did not issue for a time have gaps in their history. The Federal Reserve's
+        own fitted Treasury curve, the government bond yields of other countries and the Nelson-Siegel-Svensson fit are
+        close relatives.
+
+        For more information, see the following sources:
+
+        - U.S. Department of the Treasury, Treasury Yield Curve Methodology:
+          https://home.treasury.gov/policy-issues/financing-the-government/interest-rate-statistics/treasury-yield-curve-methodology
+        - Estrella, A. and Mishkin, F.S. (1998). "Predicting U.S. Recessions: Financial Variables as Leading
+          Indicators." Review of Economics and Statistics, 80(1), 45-61.
+          https://doi.org/10.1162/003465398557320
+        - Krishnamurthy, A. (2002). "The Bond/Old-Bond Spread." Journal of Financial Economics, 66(2-3), 463-506.
+          https://doi.org/10.1016/S0304-405X(02)00207-6
 
         Also known as: the Treasury yield curve, the risk-free curve.
 
@@ -3346,20 +3388,45 @@ class CurvesFixedIncome:
         much the "equity dampener" EIOPA publishes, daily from 1991, raises or lowers the
         equity charges of the standard formula.
 
-        The symmetric adjustment, or "equity dampener", is the amount by which the equity capital charges of
-        the Solvency II standard formula are raised or lowered. EIOPA publishes it daily from 1991. The
-        adjustment raises the charge when equity prices are above their three-year average and lowers it
-        when they are below, between -10% and +10%, which lowers the capital charge after a fall in equity
-        prices. With the risk-free rate term structures it completes the market inputs of the
-        standard formula's market risk module.
+        The symmetric adjustment, or "equity dampener", is the amount by which the equity capital charges of the
+        Solvency II standard formula are raised or lowered. EIOPA publishes it daily from 1991. It answers how much
+        capital a European insurer has to hold against its equity investments at a given moment, and it is
+        counter-cyclical by design: after a fall in equity prices it lowers the charge, so insurers are not forced to
+        sell into a falling market.
+
+        Article 172 of the Solvency II Delegated Regulation defines it from an equity index EIOPA computes from a basket
+        of stock market indices:
+
+        - Symmetric Adjustment = 1 / 2 * ((CI - AI) / AI - 0.08)
+
+        Where CI is the current level of the index and AI the average of its daily levels over the last 36 months. The
+        adjustment is capped at -0.1 and +0.1, so it raises the charge when equity prices are above their three-year
+        average (by more than the 8% the formula allows for) and lowers it when they are below. With the risk-free rate
+        term structures it completes the market inputs of the standard formula's market risk module.
 
         The formula for the equity charges is as follows:
 
         - Equity Charge_1 = 0.39 + Symmetric Adjustment
         - Equity Charge_2 = 0.49 + Symmetric Adjustment
 
-        Where Equity Charge_1 is the charge of type 1 equities, listed in the EEA or OECD, and Equity
-        Charge_2 that of type 2, the other equities.
+        Where Equity Charge_1 is the charge of type 1 equities, listed in the EEA or OECD, and Equity Charge_2 that of
+        type 2, the other equities, both as a decimal of the value of the holdings. All values are decimals: an
+        adjustment of -0.05 lowers a type 1 charge to 0.34.
+
+        A positive adjustment follows a rally above the three-year average and raises the capital insurers need for the
+        same equities; a negative one follows a fall and frees capital. Read it with the EIOPA risk-free rates, the
+        other market input of the standard formula, to see how the market moved the capital requirements of insurers.
+
+        The adjustment applies only to insurers on the standard formula, not to those with an approved internal model,
+        and only to the equity risk charge, with other charges (such as for strategic participations or long-term equity
+        investments) set differently. It is based on one index for all of Europe, so it moves with the broad market
+        rather than with an insurer's own holdings. As a three-year average, AI lags: after a long rally the adjustment
+        stays positive even when prices have started to fall.
+
+        For more information, see the following source:
+
+        - European Union, Commission Delegated Regulation (EU) 2015/35 (Solvency II), Article 172:
+          https://eur-lex.europa.eu/eli/reg_del/2015/35/oj
 
         Also known as: equity dampener, symmetric adjustment, Solvency II equity charge.
 
@@ -3458,14 +3525,43 @@ class CurvesFixedIncome:
         spot rates of UK government bonds (gilts) and of overnight index swaps on SONIA
         (OIS, from 2009), for maturities from 0.5 years to 40 years (25 years for OIS).
 
-        The Bank of England's yield curves are the UK spot curves the Bank estimates daily from 1985: the
-        zero-coupon rates of UK government bonds (gilts) and of overnight index swaps on SONIA (OIS, from 2009),
-        for maturities from 0.5 years to 40 years (25 years for OIS). Unlike the par yields of 5, 10 and 20
-        years of the government bond yield curve, they cover the full range of maturities with history back to
-        1985.
+        The Bank of England's yield curves are the UK spot curves the Bank estimates daily from 1985: the zero-coupon
+        rates of UK government bonds (gilts) and of overnight index swaps on SONIA (OIS, from 2009), for maturities from
+        0.5 years to 40 years (25 years for OIS). Unlike the par yields of 5, 10 and 20 years of the government bond
+        yield curve, they cover the full range of maturities with history back to 1985. They answer what the UK
+        government, and the market for overnight rates, pay for money over every horizon, the curves for discounting
+        sterling cash flows.
 
-        The Bank of England publishes them continuously compounded, and they are returned that way: a spot
-        rate r discounts a payment in t years with exp(-r t).
+        The Bank fits each curve with the variable roughness penalty spline of Anderson and Sleath (2001), a smoothing
+        spline after Waggoner (1997) that is allowed to bend more at the short end, where the market prices in policy
+        rate moves, than at the long end, where a smooth curve is expected. The nominal curve is fitted to the prices of
+        conventional gilts, the OIS curve to SONIA overnight index swap rates. The curves can be chosen daily, weekly or
+        monthly, the last value of each period.
+
+        The Bank of England publishes them continuously compounded, and they are returned that way: a spot rate r
+        discounts a payment in t years as follows.
+
+        - Discount Factor = exp(-r * t)
+
+        A rising curve means longer borrowing costs more, usually because the market expects higher rates or asks a term
+        premium; an inverted short end that the market expects the Bank to cut rates. The gap between the gilt and the
+        OIS curve shows the price of gilts compared with the expected policy rate, which moves with the supply of and
+        demand for gilts. The real and the implied inflation curves of the Bank, in the economics module, split the
+        nominal curve into its real rate and its inflation compensation.
+
+        Fitted curves are smooth by design, so individual gilts trade above or below them, and the fit is least reliable
+        at the ends: at the shortest maturities, where few gilts exist, and at the longest, beyond the last bonds.
+        Continuous compounding gives slightly lower numbers than the annual or semi-annual yields of gilts quoted in the
+        market, so convert before comparing. The OIS curve is the closer one to a risk-free rate, the gilt curve
+        includes the supply and convenience of government bonds.
+
+        For more information, see the following sources:
+
+        - Anderson, N. and Sleath, J. (2001). "New Estimates of the UK Real and Nominal Yield Curves." Bank of England
+          Working Paper No. 126.
+          https://www.bankofengland.co.uk/working-paper/2001/new-estimates-of-the-uk-real-and-nominal-yield-curves
+        - Waggoner, D.F. (1997). "Spline Methods for Extracting Interest Rate Curves from Coupon Bond Prices." Federal
+          Reserve Bank of Atlanta Working Paper 97-10.
 
         Also known as: gilt curve, UK spot curve, SONIA OIS curve.
 

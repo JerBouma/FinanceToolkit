@@ -194,13 +194,43 @@ class CreditFixedIncome:
 
         The effective yield of an ICE BofA index is the yield of the US corporate bonds of a given maturity or rating
         category as a whole, an index of the cost of corporate borrowing. ICE Data Indices calculates it and FRED
-        (Federal Reserve Bank of St. Louis) republishes it. It is aggregated from the yields of the constituent bonds,
-        weighted by their market capitalisation, so it is an index-level yield of the corporate bond market segment
-        rather than a statistic derived from any single bond's coupon.
+        (Federal Reserve Bank of St. Louis) republishes it. It answers what companies of a given credit quality pay to
+        borrow in the bond market, and what an investor locks in by buying the market today, before defaults.
 
-        ICE states each bond's yield in conventional terms, compounded at the bond's coupon frequency (ICE Bond Index
-        Methodologies): twice a year for the US indices, so their effective yields compound semi-annually like
-        Treasury yields.
+        The investment grade indices hold US dollar corporate bonds publicly issued in the US domestic market with an
+        investment grade rating, based on the average of Moody's, S&P and Fitch, at least one year to final maturity, a
+        fixed coupon schedule and a minimum amount outstanding; the high yield indices those rated below investment
+        grade. The maturity indices split the investment grade index by remaining maturity (1-3, 3-5, 5-7, 7-10, 10-15
+        and more than 15 years), the rating indices by rating (AAA, AA, A and BBB, and for high yield BB, B and CCC and
+        lower).
+
+        The formula for the effective yield is as follows:
+
+        - Effective Yield = sum(i=1..N, w_i * y_i)
+
+        Where y_i is the yield of each of the N bonds in the index and w_i its weight by market capitalisation, so it is
+        an index-level yield of the corporate bond market segment rather than a statistic derived from any single bond's
+        coupon. ICE states each bond's yield in conventional terms, compounded at the bond's coupon frequency (ICE Bond
+        Index Methodologies): twice a year for the US indices, so their effective yields compound semi-annually like
+        Treasury yields. The yields are decimals.
+
+        The effective yield moves with Treasury yields and with credit spreads: the option-adjusted spread of the same
+        indices is the part above Treasuries, so a rise in the effective yield with an unchanged spread is a rate move,
+        and one with a widening spread is a credit move. The higher the rating, the closer the yield to Treasuries; the
+        gap between BBB and BB marks the step from investment grade to high yield, which many investors cannot cross.
+
+        A yield is not an expected return: defaults and downgrades take part of it, the more so the lower the rating,
+        and Elton, Gruber, Agrawal and Mann (2001) find that expected default losses explain only a small part of
+        corporate spreads, with taxes and a risk premium making up most of the rest. For callable bonds, common in high
+        yield, the yield to worst of the same indices is the more conservative figure. The index changes composition
+        every month as bonds enter and leave, so a change in yield can come from a change in its maturity or rating mix.
+
+        For more information, see the following sources:
+
+        - ICE Data Indices, Bond Index Methodologies (downloadable from the index platform): https://indices.ice.com/
+        - Elton, E.J., Gruber, M.J., Agrawal, D. and Mann, C. (2001). "Explaining the Rate Spread on Corporate Bonds."
+          The Journal of Finance, 56(1), 247-277.
+          https://doi.org/10.1111/0022-1082.00324
 
         Also known as: ICE BofA corporate bond yield, credit yield.
 
@@ -308,11 +338,42 @@ class CreditFixedIncome:
         maturity or rating category, coupons and price changes included.
 
         The total return of an ICE BofA index is the gain of holding the US corporate bonds of a given maturity or
-        rating category, as an index value. ICE Data Indices calculates it and FRED (Federal Reserve Bank of St.
-        Louis) republishes it.
+        rating category, coupons and price changes included, as an index value. ICE Data Indices calculates it and FRED
+        (Federal Reserve Bank of St. Louis) republishes it. It answers what an investor in the corporate bond market
+        earned, the number to compare with the returns of stocks, Treasuries or a bond fund.
+
+        The investment grade indices hold US dollar corporate bonds publicly issued in the US domestic market with an
+        investment grade rating, based on the average of Moody's, S&P and Fitch, at least one year to final maturity, a
+        fixed coupon schedule and a minimum amount outstanding; the high yield indices hold those rated below investment
+        grade, by rating category. The bonds are weighted by their market value and the index is rebalanced at the end
+        of every month, with coupons received during the month held as cash until then. The maturity indices split the
+        investment grade index by remaining maturity (1-3, 3-5, 5-7, 7-10, 10-15 and more than 15 years), the rating
+        indices split it by rating (AAA, AA, A and BBB, and for high yield BB, B and CCC and lower).
+
+        The formula for the total return index is as follows:
+
+        - Index_t = Index_{t-1} * (1 + Return_t)
+
+        Where Return_t is the total return of the bonds in the index on day t: the change in their prices plus the
+        coupons and accrued interest earned, weighted by market value. The return over any period is the ratio of the
+        index values at its end and start minus 1.
 
         The total return includes the interest, capital gains, dividends and distributions realized over a period, so
-        for a bond index it combines the coupons with the changes in the bonds' prices.
+        for a bond index it combines the coupons with the changes in the bonds' prices. Over long periods the coupons
+        dominate; over months the price changes do, which come from moves in Treasury yields (a longer maturity index
+        reacts more, through its duration) and in credit spreads (a lower rated index reacts more). Compare the rating
+        indices with each other to see the reward for credit risk, and with Treasury returns of the same duration to
+        separate it from the interest rate effect.
+
+        The index is not investable at no cost: a fund that tracks it pays transaction costs and fees, and corporate
+        bonds are expensive to trade, so fund returns fall short of the index. Bonds leave the index when they are
+        downgraded out of their rating category or fall below a year to maturity, so a rating index sells its fallen
+        angels after their price has already dropped, which lowers its return compared with holding the bonds. The index
+        values are levels, comparable only as returns over the same dates.
+
+        For more information, see the following source:
+
+        - ICE Data Indices, Bond Index Methodologies (downloadable from the index platform): https://indices.ice.com/
 
         Data source:
         - FRED (Federal Reserve Bank of St. Louis), ICE BofA US Corporate and High Yield Index Total Return Index Value
@@ -418,14 +479,46 @@ class CreditFixedIncome:
         given maturity or rating category pay if their issuers redeem them at the least favourable moment for
         investors.
 
-        The yield to worst of an ICE BofA index is the lowest yield the US corporate bonds of a given maturity or
-        rating category pay, short of a default, if their issuers redeem them at the least favourable moment for
-        investors. ICE Data Indices calculates it and FRED (Federal Reserve Bank of St. Louis) republishes it.
+        The yield to worst of an ICE BofA index is the lowest yield the US corporate bonds of a given maturity or rating
+        category pay, short of a default, if their issuers redeem them at the least favourable moment for investors. ICE
+        Data Indices calculates it and FRED (Federal Reserve Bank of St. Louis) republishes it. It answers what an
+        investor can count on at the least, given that issuers call their bonds when refinancing is cheaper.
+
+        The formula for the yield to worst of a bond is as follows:
+
+        - Yield to Worst = min(Yield to Maturity, Yield to Call)
+
+        Where the Yield to Call is the yield if the issuer redeems the bond at each date and price its call schedule
+        allows, the lowest of them counting. The index yield to worst is the market-value weighted average over the
+        bonds in the index. The investment grade indices hold US dollar corporate bonds publicly issued in the US
+        domestic market with an investment grade rating, based on the average of Moody's, S&P and Fitch, and the high
+        yield indices those rated below investment grade; the maturity indices split the investment grade index by
+        remaining maturity, the rating indices by rating.
 
         The standard US convention for this series is to use semi-annual coupon payments, whereas the standard in the
-        foreign markets is to use coupon payments with frequencies of annual, semi-annual, quarterly, and monthly.
-        These series state every index in semi-annual terms, so the yields are compounded twice a year whatever the
-        coupon frequency.
+        foreign markets is to use coupon payments with frequencies of annual, semi-annual, quarterly, and monthly. These
+        series state every index in semi-annual terms, so the yields are compounded twice a year whatever the coupon
+        frequency, as decimals.
+
+        For an index of mostly non-callable bonds, as investment grade indices largely are, the yield to worst is almost
+        the same as the effective yield. For high yield, where most bonds are callable, it is lower, as a bond trading
+        above its call price is expected to be called and its yield is capped there; the gap widens when yields fall and
+        bonds rise above their call prices. Compare the yield to worst with the effective yield of the same index to see
+        how much call risk the index carries, and with the yield of Treasuries of a similar maturity for the credit
+        spread.
+
+        The yield to worst assumes the issuer acts at the worst moment for the investor and that the bond does not
+        default, so for low rated bonds it still overstates what investors receive on average. Calls depend on future
+        rates, which the yield to worst replaces with a single worst case; the option-adjusted spread of the same
+        indices values the call option with a model instead. Elton, Gruber, Agrawal and Mann (2001) show that most of
+        the spread over Treasuries is not compensation for expected defaults, which a yield does not show.
+
+        For more information, see the following sources:
+
+        - ICE Data Indices, Bond Index Methodologies (downloadable from the index platform): https://indices.ice.com/
+        - Elton, E.J., Gruber, M.J., Agrawal, D. and Mann, C. (2001). "Explaining the Rate Spread on Corporate Bonds."
+          The Journal of Finance, 56(1), 247-277.
+          https://doi.org/10.1111/0022-1082.00324
 
         Data source:
         - FRED (Federal Reserve Bank of St. Louis), ICE BofA US Corporate and High Yield Index Semi-Annual Yield to Worst
@@ -1927,18 +2020,54 @@ class CreditFixedIncome:
         Retrieve the credit spread of Gilchrist and Zakrajšek (2012) and its excess bond
         premium, monthly from 1973, as the Federal Reserve Board updates them.
 
-        The excess bond premium is the part of the GZ credit spread that expected defaults do not explain: a measure of
-        investors' appetite for credit risk, which Gilchrist and Zakrajšek (2012) find predicts economic activity. From
-        the premium follows the probability of a recession over the next twelve months. The GZ credit spread of
-        Gilchrist and Zakrajšek (2012) is the average spread of US corporate bonds over Treasuries with the same cash
-        flows, built bond by bond from the secondary market. The Federal Reserve Board updates it monthly, from 1973.
+        The GZ credit spread of Gilchrist and Zakrajšek (2012) is the average spread of US corporate bonds over
+        Treasuries with the same cash flows, built bond by bond from the secondary market. The excess bond premium is
+        the part of that spread that expected defaults do not explain: a measure of investors' appetite for credit risk,
+        which Gilchrist and Zakrajšek (2012) find predicts economic activity. It answers whether credit is expensive
+        because defaults are expected or because lenders have pulled back, and the second is the one that foreshadows
+        recessions.
+
+        Gilchrist and Zakrajšek build the spread from the prices of senior unsecured bonds of US non-financial
+        companies. Each bond's spread is its yield minus the yield of a synthetic Treasury security with exactly the
+        same cash flows, priced off the Treasury zero-coupon curve, so the spread is free of differences in maturity and
+        coupon:
+
+        - S_{i,t} = y_{i,t} - y_{i,t}^f
+        - GZ Spread_t = mean(S_{i,t})
+
+        Where y_{i,t} is the yield of bond i in month t and y_{i,t}^f that of its synthetic Treasury. To split the
+        spread, they regress the log spread of every bond on the issuer's distance to default (from the Merton model, a
+        measure of the expected default risk) and the bond's characteristics Z_{i,t} (such as its duration, amount
+        outstanding, coupon, age and whether it is callable), and the excess bond premium is the average gap between the
+        spreads and the spreads that regression predicts:
+
+        - ln(S_{i,t}) = beta * DD_{i,t} + gamma^T * Z_{i,t} + epsilon_{i,t}
+        - Fitted S_{i,t} = exp(beta * DD_{i,t} + gamma^T * Z_{i,t} + sigma^2 / 2)
+        - EBP_t = mean(S_{i,t} - Fitted S_{i,t})
+
+        Where sigma is the standard deviation of the regression errors epsilon. The Federal Reserve Board updates the
+        series monthly from 1973, with the probability of a recession over the next twelve months that a probit model of
+        the premium and other financial indicators implies (Favara, Gilchrist, Lewis and Zakrajšek, 2016). The spread
+        and premium are decimals, the probability a fraction.
+
+        A rising premium means investors demand more for credit risk than default expectations justify, a sign that the
+        risk-bearing capacity of lenders is shrinking; Gilchrist and Zakrajšek find that it predicts lower employment
+        and output and has more predictive power than the GZ spread as a whole. A premium near zero is normal and a
+        negative one points to loose credit conditions. The recession probability puts the premium on a scale that is
+        easier to read, and the financial stress index measures stress across all markets.
+
+        The premium is an estimate, so its values depend on the model and on the sample of bonds. It covers US
+        non-financial companies only, so stress among banks or abroad shows only through its effect on US corporate
+        bonds. The premium is a residual, so it absorbs anything the model leaves out, such as liquidity in the bond
+        market, not only risk appetite.
 
         For more information, see the following sources:
 
-        - Gilchrist, S., & Zakrajšek, E. (2012). Credit Spreads and Business Cycle
-          Fluctuations. American Economic Review, 102(4), 1692-1720.
+        - Gilchrist, S., & Zakrajšek, E. (2012). Credit Spreads and Business Cycle Fluctuations. American Economic
+          Review, 102(4), 1692-1720.
           https://doi.org/10.1257/aer.102.4.1692
-        - Federal Reserve Board, Updating the Recession Risk and the Excess Bond Premium:
+        - Favara, G., Gilchrist, S., Lewis, K.F. and Zakrajšek, E. (2016). Federal Reserve Board, Updating the Recession
+          Risk and the Excess Bond Premium:
           https://www.federalreserve.gov/econres/notes/feds-notes/updating-the-recession-risk-and-the-excess-bond-premium-20161006.html
 
         Also known as: GZ spread, Gilchrist-Zakrajšek spread, EBP, credit market sentiment.
@@ -2026,14 +2155,39 @@ class CreditFixedIncome:
         Central Bank publishes monthly from 2003, for the euro area and every member: the
         average interest rate on new bank loans to companies across maturities and loan sizes.
 
-        The composite cost of borrowing for non-financial corporations is the average interest rate
-        on new bank loans to companies across maturities and loan sizes, which the European Central
-        Bank publishes monthly from 2003 for the euro area and every member. It is an annualised
-        agreed rate: the rate the bank and the company agree on, converted to a rate compounded once
-        a year.
+        The composite cost of borrowing for non-financial corporations is the average interest rate on new bank loans to
+        companies across maturities and loan sizes, which the European Central Bank publishes monthly from 2003 for the
+        euro area and every member. It answers what companies pay for bank credit, a large source of debt financing in
+        the euro area, and so how the ECB's policy rates pass through to the economy.
 
-        It measures the cost of bank credit to euro area companies, and unlike euro area corporate
-        bond indices, which are licensed data, it is freely available.
+        The ECB builds it from its MFI interest rate statistics: the banks of every member report the rates on the new
+        loans they grant each month, by maturity and size, and the composite weighs the rates of these loan categories
+        by their new business volumes into one rate per country.
+
+        The formula for the composite cost of borrowing is as follows:
+
+        - Cost of Borrowing = sum(k=1..K, w_k * r_k)
+
+        Where r_k is the rate on new loans of category k (short and long rate fixation, small and large loans) and w_k
+        its share of the new business volume. It is an annualised agreed rate: the rate the bank and the company agree
+        on, converted to a rate compounded once a year, as a decimal.
+
+        A rising cost of borrowing tightens financing for companies and usually follows the policy rates and the Euribor
+        with a lag, as loans reprice. The gap between member states shows fragmentation: in the euro area debt crisis
+        companies in some countries paid far more than in others for the same policy rate. Compare it with the Euribor
+        and the ECB's policy rates to see how much of a change passed through, and with the corporate bond yields of the
+        ICE BofA indices, as large companies can borrow in the bond market instead.
+
+        The rate covers new business only, so it moves faster than the average rate companies pay on their existing
+        debt. The agreed rate leaves out fees and other charges of the loan, so the total cost of a loan is higher. A
+        change in the mix of loans, such as more short-term borrowing when short rates are low, moves the composite
+        without any change in the price of a given loan. It is unlike euro area corporate bond indices, which are
+        licensed data, in that it is freely available.
+
+        For more information, see the following source:
+
+        - European Central Bank, Composite cost of borrowing indicators:
+          https://www.ecb.europa.eu/stats/financial_markets_and_interest_rates/bank_interest_rates/composite_cost_of_borrowing/html/index.en.html
 
         Also known as: cost of borrowing for corporations, euro area lending rate, corporate
         credit cost.
@@ -2129,18 +2283,36 @@ class CreditFixedIncome:
         publishes daily for the euro area, its largest members, the United Kingdom, the United
         States and China, back to 1980 for some.
 
-        The Composite Indicator of Systemic Stress (CISS) is an index of financial stress the
-        European Central Bank publishes daily for the euro area, its largest members, the United
-        Kingdom, the United States and China, back to 1980 for some (Hollo, Kremer and Lo Duca,
-        2012). It combines stress in money, bond, equity and foreign exchange markets and among
-        financial intermediaries into a number between 0 (calm) and 1 (crisis), weighting the
-        segments more heavily when they are stressed at the same time. It peaked in 2008 and in the
-        euro area debt crisis.
+        The Composite Indicator of Systemic Stress (CISS) is an index of financial stress the European Central Bank
+        publishes daily for the euro area, its largest members, the United Kingdom, the United States and China, back to
+        1980 for some (Hollo, Kremer and Lo Duca, 2012). It answers how stressed the financial system is as a whole,
+        rather than one market, and so whether a sell-off is a market correction or a systemic event that threatens
+        lending and growth.
+
+        The CISS combines stress in five segments of the financial system: money markets, bond markets, equity markets,
+        financial intermediaries and foreign exchange markets. Each segment is measured by a few market indicators, such
+        as realized volatilities, spreads and the largest losses over a window, each turned into a number between 0 and
+        1 by its rank in its own history (its empirical distribution function), so that the indicators are comparable.
+        The segments are then combined as in portfolio theory, weighting them by their correlations over time: when the
+        segments are stressed at the same time, the index rises far more than when one segment is stressed alone. The
+        result is a number between 0 (calm) and 1 (crisis).
+
+        A rising CISS means stress is building and spreading across markets. It peaked in 2008 and in the euro area debt
+        crisis. Hollo, Kremer and Lo Duca find that high readings go with a weakening of economic activity, which makes
+        it a gauge of when financial conditions turn from a market matter into a macroeconomic one. Compare countries to
+        see where stress starts and how it spreads, and read it with the excess bond premium, which measures stress in
+        the US corporate bond market alone.
+
+        The ranking against its own history makes the CISS a relative measure: a value of 0.5 means stress is high
+        compared with the past of the series, not that half of a crisis has occurred, and a new extreme can only push it
+        towards 1. It measures stress in prices, not in balance sheets, so a build-up of risk in quiet markets shows as
+        low stress until prices react.
 
         For more information, see the following sources:
 
-        - Hollo, D., Kremer, M., & Lo Duca, M. (2012). CISS - A Composite Indicator of
-          Systemic Stress in the Financial System. ECB Working Paper No. 1426.
+        - Hollo, D., Kremer, M., & Lo Duca, M. (2012). CISS - A Composite Indicator of Systemic Stress in the Financial
+          System. ECB Working Paper No. 1426.
+          https://www.ecb.europa.eu/pub/pdf/scpwps/ecbwp1426.pdf
 
         Also known as: CISS, systemic stress, financial stress, financial conditions.
 

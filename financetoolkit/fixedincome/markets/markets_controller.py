@@ -643,20 +643,43 @@ class MarketsFixedIncome(CurvesFixedIncome):
         (yield to maturity minus the Treasury par yield) of each issuer at, for example, 2, 5
         and 10 years, interpolated between the issuer's own bonds.
 
-        Issuer spreads compare the credit of bond issuers at the same maturities: the G-Spread (yield to
-        maturity minus the Treasury par yield) of each issuer at, for example, 2, 5 and 10 years,
-        interpolated between the issuer's own bonds. Picking one bond per issuer by hand compares bonds of
-        different maturities, and spreads differ by maturity; at the same maturity the difference is the
-        credit.
+        Issuer spreads compare the credit of bond issuers at the same maturities: the G-Spread (yield to maturity minus
+        the Treasury par yield) of each issuer at, for example, 2, 5 and 10 years, interpolated between the issuer's own
+        bonds. Picking one bond per issuer by hand compares bonds of different maturities, and spreads differ by
+        maturity; at the same maturity the difference is the credit. It answers which issuers the market sees as
+        riskier, and how the market prices an issuer's credit over time.
 
         The formula for the issuer spread is as follows:
 
         - Spread(T) = s(a) + (s(b) - s(a)) * (T - a) / (b - a)
 
-        Where, for each issuer, a and b are the years to maturity of the issuer's bonds closest below and
-        above T and s their G-Spreads. The spreads are differences of bond-equivalent yields, compounded
-        twice a year. A maturity outside the range of the issuer's bonds has no spread, as a spread curve
-        is not extrapolated.
+        Where, for each issuer, a and b are the years to maturity of the issuer's bonds closest below and above T and s
+        their G-Spreads; bonds of the same maturity count with their average spread. The bonds come from the holdings of
+        bond ETFs, with their prices, yields and G-Spreads as the bond universe gives them, and the years to maturity
+        are counted on the 30/360 day count. The spreads are differences of bond-equivalent yields, compounded twice a
+        year, as decimals. The default maturities are 2, 3, 5, 7, 10, 20 and 30 years, and a maturity outside the range
+        of the issuer's bonds has no spread, as a spread curve is not extrapolated. The table also shows the number of
+        bonds and the shortest and longest maturity they cover.
+
+        A higher spread means the market asks more for lending to that issuer, and a spread curve that rises with
+        maturity the usual shape for strong issuers, whose risk grows with the horizon; an inverted one marks an issuer
+        in distress, where the near-term default risk dominates. Compare issuers of the same rating and sector at the
+        same maturity, and an issuer's spread with its rating to see whether the market agrees with the agencies.
+
+        A spread is not only credit risk: Elton, Gruber, Agrawal and Mann (2001) find that expected default losses
+        explain a small part of corporate spreads, with state taxes on corporate interest and a risk premium making up
+        most of the rest, and illiquid bonds trade at wider spreads than liquid ones of the same issuer. The G-Spread
+        compares with a par yield of the same maturity, not with a bond of the same cash flows, so a high coupon bond
+        and a low coupon bond of one issuer can differ in spread; the Z-spread of the bonds module avoids that. An
+        issuer with bonds at only a few maturities gets its curve from straight lines between them. Callable bonds and
+        bonds with other features carry spreads for their options, not only for the credit.
+
+        For more information, see the following sources:
+
+        - Tuckman, B. and Serrat, A. (2022). "Fixed Income Securities: Tools for Today's Markets." Wiley, 4th edition.
+        - Elton, E.J., Gruber, M.J., Agrawal, D. and Mann, C. (2001). "Explaining the Rate Spread on Corporate Bonds."
+          The Journal of Finance, 56(1), 247-277.
+          https://doi.org/10.1111/0022-1082.00324
 
         Also known as: issuer spread curve, credit curve, spread at a maturity, interpolated
         G-spread, credit spread comparison.

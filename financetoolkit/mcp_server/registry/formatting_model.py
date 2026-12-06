@@ -85,6 +85,9 @@ def _idx_key(index: pd.Index) -> str:
     return "index"
 
 
+# The label calculate_growth gives each lag of a growth over several lags.
+LAG_LABEL = re.compile(r"^Lag \d+$")
+
 # Column levels a table may have for one level to be stacked into its rows.
 STACKABLE_COLUMN_LEVELS = 2
 
@@ -233,17 +236,25 @@ def _df_to_records(dataframe: pd.DataFrame) -> list[dict]:
 
     # ── Case 2: MultiIndex index (ticker, metric) — multi-ticker financials ───
     if isinstance(dataframe.index, pd.MultiIndex):
+        # A growth over several lags adds the lag ("Lag 1", "Lag 4") as the last level, after
+        # the line item, which then is the metric.
+        metric_level = len(dataframe.index.names) - 1
+        if not dataframe.index.names[-1] and all(
+            LAG_LABEL.match(str(label)) for label in dataframe.index.unique(-1)
+        ):
+            metric_level -= 1
         level_names: list[str] = []
         for i, name in enumerate(dataframe.index.names):
             if name:
                 level_names.append(str(name))
                 continue
             vals = dataframe.index.get_level_values(i)
-            last = i == len(dataframe.index.names) - 1
-            if not last and _looks_like_tickers(vals.unique()):
+            if i < metric_level and _looks_like_tickers(vals.unique()):
                 level_names.append("ticker")
-            elif last:
+            elif i == metric_level:
                 level_names.append("metric")
+            elif i > metric_level:
+                level_names.append("lag")
             else:
                 level_names.append(f"level_{i}")
 

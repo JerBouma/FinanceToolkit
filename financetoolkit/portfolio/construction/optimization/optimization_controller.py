@@ -2199,7 +2199,7 @@ class OptimizationConstruction:
             expected_returns_span,
         )
         benchmark = (
-            self._get_benchmark_returns(period)
+            self._get_benchmark_returns(period, returns.index)
             if expected_returns == "capm" or covariance == "ledoit_wolf_single_factor"
             else None
         )
@@ -5292,12 +5292,16 @@ class OptimizationConstruction:
                 between 0 and 1. Defaults to None, which sets each view's uncertainty to the
                 variance of the view scaled by tau.
             market_weights (dict[str, float] | None, optional): The market weight per asset.
-                Defaults to None, which uses the market capitalizations of the assets.
+                Defaults to None, which uses today's market capitalizations of the assets
+                (whatever the date range) in one currency: that of the Toolkit, or otherwise
+                USD at the latest exchange rate. Pass the weights of another date to weigh
+                the assets as they were then.
             risk_aversion (float | str, optional): The risk aversion δ of the market, or
                 "market" for the one the benchmark implies, (E[r_m] - r_f) / σ²_m, with
                 the benchmark's arithmetic average return and variance (ddof=1) per
-                period both annualized by the number of periods in a year. Defaults to
-                2.5.
+                period both annualized by the number of periods in a year, on the periods
+                of the assets' returns (a benchmark return of a period that is left out is
+                carried into the next one, compounded). Defaults to 2.5.
             tau (float, optional): The uncertainty of the implied returns relative to the
                 covariance matrix. Defaults to 0.05.
             method (str, optional): The model. Options are: "standard" (Black-Litterman Model, views on assets),
@@ -5441,11 +5445,11 @@ class OptimizationConstruction:
         assets = covariance_matrix.index.tolist()
 
         if risk_aversion == "market":
-            benchmark = self._get_benchmark_returns(period)
+            benchmark = self._get_benchmark_returns(period, returns.index)
             if benchmark is None:
                 raise ValueError("The market risk aversion needs a benchmark.")
             risk_aversion = optimization_model.get_market_implied_risk_aversion(
-                benchmark.reindex(returns.index),
+                benchmark,
                 self._get_periods_per_year(period, returns.index),
                 risk_free_rate,
             )
@@ -5511,8 +5515,17 @@ class OptimizationConstruction:
             profile = self._get_profile(
                 "pass the market weights of the assets with market_weights"
             )
-            market = pd.to_numeric(
-                profile.loc["Market Capitalization"].reindex(assets), errors="coerce"
+            # Market caps in different listing currencies are only comparable in one.
+            market_caps, currency = (
+                self._market_cap_function()
+                if self._market_cap_function is not None
+                else None
+            ) or (profile.loc["Market Capitalization"], "")
+            market = pd.to_numeric(market_caps.reindex(assets), errors="coerce")
+            logger.warning(
+                "The market weights are the assets' market capitalizations of today%s, "
+                "whatever the date range; pass market_weights for those of another date.",
+                f" in {currency}" if currency else "",
             )
         if market.isna().any():
             missing = ", ".join(market[market.isna()].index)

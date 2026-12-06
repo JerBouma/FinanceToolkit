@@ -6,6 +6,9 @@ from typing import TYPE_CHECKING
 import pandas as pd
 
 from financetoolkit.helpers import label_holdings
+from financetoolkit.portfolio.construction.attribution.attribution_model import (
+    SECTOR_NAMES,
+)
 from financetoolkit.utilities import logger_model
 
 logger = logger_model.get_logger()
@@ -73,7 +76,9 @@ def get_fund_weights(
     """
     Retrieve the sector, country or holding weights of funds.
 
-    The data of the caller's own tickers is read from its Toolkit, so it is retrieved once;
+    The sectors a fund names as an index provider does (Information Technology, Financials)
+    are named as those of a stock's profile and of SECTOR_ETFS (Technology, Financial
+    Services), see SECTOR_NAMES. The data of the caller's own tickers is read from its Toolkit, so it is retrieved once;
     other funds (a benchmark) come from a Toolkit of their own.
 
     Args:
@@ -106,6 +111,12 @@ def get_fund_weights(
     )
     if kind == "sector":
         result = fund_data("sector_weightings")
+        # A sector under another name (Information Technology for Technology) is added to
+        # its own, so funds and stocks share one name per sector.
+        if isinstance(result, pd.DataFrame | pd.Series) and not result.empty:
+            result = result.groupby(
+                lambda sector: SECTOR_NAMES.get(sector, sector), sort=False
+            ).sum(min_count=1)
     elif kind == "country":
         result = fund_data("country_weightings")
     elif kind == "information":

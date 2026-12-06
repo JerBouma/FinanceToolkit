@@ -200,8 +200,12 @@ class DynamicsEconometrics:
             raise ValueError("None of the tickers has data to fit the regimes to.")
 
         if probabilities:
+            # Each ticker is fitted on its own dates and pd.concat joins daily periods in the
+            # order it meets them, so a date only a later ticker has would come last.
             result = pd.concat(
-                {ticker: smoothed for ticker, (_, smoothed) in fits.items()}, axis=1
+                {ticker: smoothed for ticker, (_, smoothed) in fits.items()},
+                axis=1,
+                sort=True,
             )
         else:
             result = pd.DataFrame(
@@ -861,7 +865,9 @@ class DynamicsEconometrics:
         if not betas:
             raise ValueError("None of the tickers has data for a time-varying beta.")
 
-        result = pd.concat(betas, axis=1)
+        # Each ticker runs on the dates it shares with the independent ticker; sorted, so a
+        # date only a later ticker has does not come after the last date.
+        result = pd.concat(betas, axis=1, sort=True)
 
         return apply_rounding(
             result, rounding if rounding is not None else self._rounding
@@ -1135,8 +1141,12 @@ class DynamicsEconometrics:
         }
 
         if time_series:
+            # Each pair runs on the dates both have; sorted, so a date only a later pair has
+            # does not come after the last date.
             result = pd.concat(
-                {f"{a} / {b}": series for (a, b), (series, _) in fits.items()}, axis=1
+                {f"{a} / {b}": series for (a, b), (series, _) in fits.items()},
+                axis=1,
+                sort=True,
             )
         else:
             result = pd.DataFrame(

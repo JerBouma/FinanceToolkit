@@ -449,6 +449,9 @@ class SignificanceEconometrics:
                 for series in changes.columns
             },
             axis=1,
+            # Each series keeps its own dates and pd.concat joins daily periods in the order it
+            # meets them, so a date only a later series has would come after the last date.
+            sort=True,
         ).swaplevel(1, 0, axis=1)
 
         # The measures in reading order, each with the series in their own order.
@@ -596,6 +599,8 @@ class SignificanceEconometrics:
                 for series in levels.columns
             },
             axis=1,
+            # A year only a later series has would otherwise come after the last year.
+            sort=True,
         )
 
         return apply_rounding(

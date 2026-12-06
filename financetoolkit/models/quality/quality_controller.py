@@ -715,19 +715,48 @@ class QualityModels:
 
         Joel Greenblatt's Magic Formula looks for good businesses at a low price. Companies are ranked on two
         measures and the ranks are added: the Earnings Yield shows how cheap the company is and the Return on
-        Capital how good the business is, so the lowest total combines a good business with a low price.
+        Capital how good the business is, so the lowest total combines a good business with a low price. It
+        answers a stock picker's question in one number: which of these companies offers the most operating
+        profit per unit of price while earning the most on the capital it needs? Greenblatt (2006) applies it to a
+        broad universe of listed companies, leaves out utilities and financial companies, and buys the best
+        ranked ones in a portfolio held for a year.
 
         The formula for the Magic Formula is as follows:
 
-            - Earnings Yield = EBIT / Enterprise Value
-            - Return on Capital = EBIT / (Net Working Capital + Net Fixed Assets)
+        - Earnings Yield = EBIT / Enterprise Value
+        - Return on Capital = EBIT / (Net Working Capital + Net Fixed Assets)
+        - Magic Formula Rank = Rank(Earnings Yield Rank + Return on Capital Rank)
 
-        Net working capital excludes cash and short-term debt, so the return on capital
-        measures the operating business.
+        Where EBIT is the reported Operating Income (summed over the trailing four quarters on quarterly data),
+        Enterprise Value the market capitalization (the share price at the end of the period times the
+        weighted average shares) plus the Total Debt, Minority Interest and Preferred Stock minus the Cash and
+        Cash Equivalents, Net Working Capital the current assets without the cash minus the current liabilities
+        without the short-term debt, Net Fixed Assets the net Property, Plant and Equipment, and Rank the rank
+        across the Toolkit's tickers in each period, 1 for the highest Earnings Yield or Return on Capital and 1
+        for the lowest sum of the two ranks. Leaving the cash and the debt out of the capital makes the return on
+        capital measure the operating business, independent of how it is financed, and taking the EBIT over the
+        enterprise value makes the earnings yield compare companies with different debt fairly.
 
-        For more information, see the following book:
+        A rank of 1 is the most attractive company of the group on both counts together; a company can reach
+        the top by being very cheap with an average business or excellent at an average price. As the ranks are
+        relative, they say nothing about whether the group as a whole is cheap, and they change when tickers are
+        added or removed, so the universe passed to the Toolkit is the choice that matters most. Look at the
+        earnings yield and the return on capital themselves, and at their history, next to the ranks.
+
+        The return on capital leaves out goodwill and other intangible assets, so a company that grew through
+        acquisitions shows a high return on the tangible capital without having earned it on what it paid, and a
+        company whose capital is in brands, software or research, expensed under IAS 38 rather than capitalized,
+        shows a return far above that of a manufacturer. A company with little or negative capital, such as one
+        whose suppliers fund its working capital, has no meaningful return on capital and gets none. The EBIT of
+        a single year can be lifted by a cyclical peak or by one-off items, which makes a cyclical company look
+        cheapest just before its profits fall. Banks and insurers have no operating income or working capital in
+        this sense, which is why Greenblatt leaves them out.
+
+        For more information, see the following sources:
 
         - Greenblatt, J. (2006). "The Little Book That Beats the Market." Wiley.
+        - IFRS Foundation, IAS 38 Intangible Assets:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-38-intangible-assets/
 
         Also known as: Greenblatt formula, earnings yield and return on capital ranking.
 
@@ -1130,23 +1159,58 @@ class QualityModels:
         Calculate James Montier's C-Score, a count from 0 to 6 of warning signs that a company
         is "cooking the books".
 
-        James Montier's C-Score counts the warning signs that a company is "cooking the books", from 0 to 6.
-        Each sign is 1 when present:
+        James Montier's C-Score counts the warning signs that a company is "cooking the books", from 0 to 6. It
+        answers an investor's screening question: which companies show the accounting patterns that tend to come
+        before earnings disappointments, so that their reported profits deserve a closer look? Montier (2008)
+        picked six signs that are simple to check from the statements, each pointing at a way to bring profits
+        forward or hide costs, and counts them with equal weight rather than estimating a model.
 
-        - A growing gap between net income and cash flow from operations.
-        - Rising days sales outstanding: receivables growing faster than sales.
-        - Rising days sales of inventory: inventory growing faster than cost of sales.
-        - Rising other current assets relative to revenue, a place to park costs.
-        - Falling depreciation relative to gross property, plant and equipment, which
-          flatters earnings.
-        - Total asset growth above 10%, typical of serial acquirers.
+        The formula for the Montier C-Score compares every ratio with its value a year earlier, with a sign of
+        1 when it moves in the suspicious direction and 0 otherwise:
 
-        Montier found that companies scoring 5 or 6 underperformed the market markedly.
+        - Gap = Net Income - Operating Cash Flow
+        - S_1 = 1 if Gap > Gap(t-1)
+        - S_2 = 1 if Accounts Receivable / Revenue > Accounts Receivable(t-1) / Revenue(t-1)
+        - S_3 = 1 if Inventory / Cost of Goods Sold > Inventory(t-1) / Cost of Goods Sold(t-1)
+        - S_4 = 1 if Other Current Assets / Revenue > Other Current Assets(t-1) / Revenue(t-1)
+        - S_5 = 1 if Depreciation / Fixed Assets < Depreciation(t-1) / Fixed Assets(t-1)
+        - S_6 = 1 if Total Assets / Total Assets(t-1) - 1 > 0.10
+        - C Score = S_1 + S_2 + S_3 + S_4 + S_5 + S_6
 
-        For more information, see the following paper:
+        Where Gap is the gap between the Net Income of the income statement and the Operating Cash Flow of the
+        cash flow statement, S_1 to S_6 the six signs (the Net Income to Cash Flow Gap, Days Sales Outstanding,
+        Days Sales of Inventory, Other Current Assets to Revenue, Depreciation to Fixed Assets and Total Asset
+        Growth), Revenue and Cost of Goods Sold from the income statement, Depreciation the Depreciation and
+        Amortization, Fixed Assets the gross Property, Plant and Equipment (the net amount for a company that does
+        not report the gross one), and Accounts Receivable, Inventory, Other Current Assets and Total Assets the
+        balances at the end of the period. The flows cover a year (the trailing four quarters on quarterly data),
+        and a company without inventory never raises the inventory sign.
+
+        Montier found that companies scoring 5 or 6 underperformed the market markedly, so the higher the score,
+        the more reason to check the accounts. The signs have support of their own: earnings made of accruals
+        rather than cash persist less and are overpriced by the market (Sloan, 1996), and companies that grow
+        their assets fastest earn low subsequent returns (Cooper, Gulen and Schill, 2008). Read the score next to
+        its signs, as a 3 from rising receivables and a fall in depreciation is a different story from a 3 that
+        is all growth, and next to the Beneish M-Score and the accruals ratio, which look for the same patterns.
+
+        Each sign has an innocent explanation. A fast-growing company raises its receivables, inventory and assets as a
+        matter of course, and an acquisition adds them in one step, so growth companies collect signs without any
+        manipulation. A longer useful life under IAS 16, or a large share of assets under construction, which are not
+        depreciated until they are in use, lowers the depreciation rate, and a company whose sales are seasonal or that
+        changed its fiscal year end shows jumps in the days ratios. The signs are binary, so a tiny increase counts as
+        much as a large one, and the score of a single year moves a lot; a score that stays high for several years says
+        more. Banks and insurers have no inventory or working capital in this sense, and the score is not meant for them.
+
+        For more information, see the following sources:
 
         - Montier, J. (2008). "Cooking the Books, or, More Sailing Under the Black Flag."
           Société Générale, Mind Matters.
+        - Sloan, R. G. (1996). "Do Stock Prices Fully Reflect Information in Accruals and Cash Flows About Future
+          Earnings?" The Accounting Review, 71(3), 289-315. https://doi.org/10.2308/tar-9608042309
+        - Cooper, M. J., Gulen, H. and Schill, M. J. (2008). "Asset Growth and the Cross-Section of Stock
+          Returns." The Journal of Finance, 63(4), 1609-1651. https://doi.org/10.1111/j.1540-6261.2008.01370.x
+        - IFRS Foundation, IAS 16 Property, Plant and Equipment:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-16-property-plant-and-equipment/
 
         Also known as: C-Score, cooking the books score.
 

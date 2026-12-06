@@ -3136,3 +3136,44 @@ def test_correlation_matrix_matches_pyportfolioopt():
     result = performance_model.get_correlation_matrix(REFERENCE_FRAME)
 
     np.testing.assert_allclose(result.to_numpy(), expected, rtol=1e-12)
+
+
+def test_matrices_pair_a_coins_week_with_the_stocks_week():
+    dates = pd.period_range("2024-01-01", periods=364, freq="D")
+    rng = np.random.default_rng(3)
+    returns = pd.DataFrame(
+        {
+            "Coin": rng.normal(0, 0.03, 364),
+            "Stock": rng.normal(0, 0.01, 364),
+            "Other": rng.normal(0, 0.01, 364),
+        },
+        index=dates,
+    )
+    returns.loc[dates.dayofweek >= 5, ["Stock", "Other"]] = np.nan  # noqa: PLR2004
+
+    correlation = performance_model.get_correlation_matrix(returns, "weekly")
+    covariance = performance_model.get_covariance_matrix(returns, "weekly")
+
+    # The coin's weekend goes into the Monday, so both weeks run from Friday to Friday.
+    growth = (1 + returns["Coin"].fillna(0)).cumprod()
+    weekdays = returns["Stock"].dropna().index
+    pair = pd.concat(
+        [growth.loc[weekdays].pct_change(), returns["Stock"].loc[weekdays]], axis=1
+    )
+    pair.iloc[0, 0] = returns["Coin"].loc[weekdays[0]]
+    weekly = performance_model.get_returns(pair, "weekly")
+    assert correlation.loc["Coin", "Stock"] == pytest.approx(
+        weekly["Coin"].corr(weekly["Stock"])
+    )
+    assert covariance.loc["Stock", "Coin"] == pytest.approx(
+        weekly["Coin"].cov(weekly["Stock"])
+    )
+    # The stocks trade on the same days and the diagonal holds each one's own returns.
+    stocks = performance_model.get_returns(returns[["Stock", "Other"]], "weekly")
+    assert correlation.loc["Stock", "Other"] == pytest.approx(
+        stocks["Stock"].corr(stocks["Other"])
+    )
+    assert covariance.loc["Coin", "Coin"] == pytest.approx(
+        performance_model.get_returns(returns["Coin"], "weekly").var()
+    )
+    assert performance_model.get_correlation_matrix(returns).equals(returns.corr())

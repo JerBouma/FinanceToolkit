@@ -1093,3 +1093,32 @@ def test_calculate_growth_counts_the_periods_with_a_value(caplog):
     caplog.clear()
     statistics_model.calculate_growth(dataset, lag=1, axis="index")
     assert "The lag of" not in caplog.text
+
+
+def test_returns_between_shared_dates_compound_the_dates_only_one_traded():
+    dates = pd.period_range("2024-01-04", periods=7, freq="D")  # Thursday to Wednesday
+    returns = pd.DataFrame(
+        {
+            "Coin": [0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07],
+            "Stock": [np.nan, 0.1, np.nan, np.nan, 0.2, 0.3, np.nan],
+        },
+        index=dates,
+    )
+
+    between = statistics_model.get_returns_between_shared_dates(returns)
+
+    # Friday keeps its own return (Thursday lies before the shared sample), Monday holds the
+    # coin's weekend and the last Wednesday, after the last shared date, is left out.
+    assert [str(date) for date in between.index] == [
+        "2024-01-05",
+        "2024-01-08",
+        "2024-01-09",
+    ]
+    assert between["Coin"].tolist() == pytest.approx(
+        [0.02, 1.03 * 1.04 * 1.05 - 1, 0.06]
+    )
+    assert between["Stock"].tolist() == [0.1, 0.2, 0.3]
+    assert between.loc["2024-01-09", "Coin"] == 0.06  # noqa: PLR2004
+    assert statistics_model.get_returns_between_shared_dates(
+        returns.assign(Stock=np.nan)
+    ).empty

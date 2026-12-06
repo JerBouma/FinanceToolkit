@@ -950,6 +950,44 @@ def by_own_trading_days(
     return wrapper
 
 
+def get_returns_between_shared_dates(returns: pd.DataFrame) -> pd.DataFrame:
+    """
+    The returns of the columns between the dates on which every column has a return, to pair
+    the moves of series that trade on different days (a cryptocurrency against a stock, two
+    exchanges with different holidays) over the same span of time.
+
+    The returns of the dates on which only some of the columns traded are compounded into the
+    next date all of them traded, so that no move is lost: Π (1 + r_t) - 1 over the dates
+    since the previous shared one. Pairing each one's own daily return instead would compare,
+    after a weekend, a coin's move since Sunday with a stock's move since Friday. The first
+    shared date keeps its own return, as the dates before it lie outside the common sample,
+    and the dates after the last shared date are left out.
+
+    Args:
+        returns (pd.DataFrame): The returns, one column per series, NaN on the dates a series
+            did not trade.
+
+    Returns:
+        pd.DataFrame: The returns on the dates every column has one.
+    """
+    shared = returns.notna().all(axis=1)
+
+    if not shared.any():
+        return returns.iloc[0:0]
+
+    # Every date belongs to the next shared date (counted from the end), so the dates in
+    # between are compounded into it; a column without returns in between keeps its own
+    # return, unchanged by the rounding of the product, and so does the first shared date,
+    # whose dates before stay out.
+    group = pd.Series(shared.to_numpy()[::-1].cumsum()[::-1], index=returns.index)
+    compounded = (1 + returns.fillna(0)).groupby(group).transform("prod") - 1
+    carries = returns.notna().groupby(group).transform("sum") > 1
+    carries.loc[shared.idxmax()] = False
+    between = compounded.where(carries, returns)
+
+    return between[shared]
+
+
 def apply_rounding(
     dataset: pd.Series | pd.DataFrame, rounding: int | None
 ) -> pd.Series | pd.DataFrame:

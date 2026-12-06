@@ -1247,8 +1247,9 @@ class Performance:
         so the first day of a period uses the benchmark return of the day before.
         - Blume found that Betas move towards 1 between estimation windows by about a third. Vasicek shrinks each Beta
         in proportion to its uncertainty: the prior is the mean and sample variance (with n - 1 in the denominator) of
-        the OLS Betas of the tickers in the same period, so it depends on which tickers are passed. A single ticker
-        gets a prior mean of 1 (the market's Beta) with a variance of 0.25.
+        the OLS Betas of the tickers in the same period, so it depends on which tickers are passed, also when tickers
+        on exchanges with other holidays are each estimated on their own trading days. A single ticker gets a prior
+        mean of 1 (the market's Beta) with a variance of 0.25.
         - The upside and downside Betas show asymmetric market exposure: a stock with a downside Beta above
         its upside Beta falls harder in down markets than it rises in up markets. The benchmark's direction
         picks the observations: upside uses the periods the benchmark rose, downside those it fell. The split is

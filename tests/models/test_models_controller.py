@@ -4020,3 +4020,59 @@ def test_get_optimal_capital_structure(recorder, models_module, monkeypatch):
     )
     with pytest.raises(InvalidArgumentError, match="firm_type must be one of"):
         models_module.get_optimal_capital_structure(firm_type="tiny")
+
+
+@pytest.mark.parametrize(
+    ("quarters", "trailing", "warned"),
+    [
+        (["2024Q2", "2024Q4", "2025Q2", "2025Q4"], None, "NESN.SW (6 months)"),
+        (["2024Q1", "2024Q4", "2025Q1", "2025Q3"], None, "NESN.SW (6 months)"),
+        (["2024Q2", "2024Q4", "2025Q2", "2025Q4"], 2, None),
+        ([f"{y}Q{q}" for y in (2024, 2025) for q in range(1, 5)], None, None),
+    ],
+    ids=["half-yearly", "irregular", "trailing", "quarterly"],
+)
+def test_a_company_reporting_less_often_than_its_quarterly_columns_is_said(
+    caplog, quarters, trailing, warned
+):
+    from types import SimpleNamespace
+
+    from financetoolkit.mcp_server.registry.diagnostics_model import (
+        MISSING_DATA_PATTERN,
+    )
+    from financetoolkit.models.models_controller import Models
+
+    columns = pd.period_range("2024Q1", "2025Q4", freq="Q")
+    statement = pd.DataFrame(
+        [
+            [1.0 if str(column) in quarters else np.nan for column in columns],
+            # AAPL reports every quarter.
+            [1.0] * len(columns),
+        ],
+        index=pd.MultiIndex.from_tuples(
+            [("NESN.SW", "Interest Expense"), ("AAPL", "Interest Expense")]
+        ),
+        columns=columns,
+    )
+    models = SimpleNamespace(_quarterly=True, _cash_flow_statement=statement)
+
+    with caplog.at_level("WARNING"):
+        Models._capital_asset_pricing_inputs(
+            models,
+            pd.Series(0.04, index=columns),
+            pd.Series(0.02, index=columns),
+            0.05,
+            trailing,
+        )
+
+    messages = [
+        record.getMessage()
+        for record in caplog.records
+        if "cover more than a quarter" in record.getMessage()
+    ]
+    if warned is None:
+        assert messages == []
+    else:
+        assert len(messages) == 1
+        assert warned in messages[0] and "AAPL" not in messages[0]
+        assert MISSING_DATA_PATTERN.search(messages[0])

@@ -29,6 +29,9 @@ logger = logger_model.get_logger()
 
 # The raw name of the row holding each fiscal period's last day, mapped to Period End Date by statistics_yf.csv as FinancialModelingPrep's periodEndDate is by statistics.csv.  # noqa: E501
 PERIOD_END_DATE_ITEM = "periodEndDate"
+# The operating income as the company reports it, which stands in for Yahoo Finance's own
+# OperatingIncome (see get_financial_statement).
+AS_REPORTED_OPERATING_INCOME = "TotalOperatingIncomeAsReported"
 
 # The fiscal quarter of each period (Q1 to Q4, FY for a year), mapped to Period by statistics_yf.csv as FinancialModelingPrep's period is by statistics.csv.  # noqa: E501
 FISCAL_PERIOD_ITEM = "period"
@@ -125,6 +128,10 @@ def get_financial_statement(
     Returns:
         pd.DataFrame: A pandas DataFrame containing the requested financial statement.
                       The columns are periods (yearly or quarterly), and the rows are financial items.
+                      The OperatingIncome of the income statement is the operating income as
+                      reported (TotalOperatingIncomeAsReported) wherever Yahoo Finance has it,
+                      and Yahoo Finance's own OperatingIncome, which leaves out items it
+                      considers unusual, elsewhere.
                       Returns an empty DataFrame if the data cannot be retrieved or if the
                       ticker is invalid.
     """
@@ -177,6 +184,21 @@ def get_financial_statement(
         # yfinance only hands back a dict when asked with as_dict=True, which never
         # happens here; treating anything else as "no data" keeps the fallback path.
         return pd.DataFrame()
+
+    if (
+        statement == "income"
+        and AS_REPORTED_OPERATING_INCOME in financial_statement.index
+    ):
+        # Yahoo Finance's OperatingIncome leaves out items it considers unusual (restructuring,
+        # impairments), so it differs from the operating income the company reports and the one
+        # FinancialModelingPrep gives (Coca-Cola's 2024: 14.0bn against 10.0bn). The reported
+        # figure is the Operating Income wherever Yahoo Finance has it.
+        reported = financial_statement.loc[AS_REPORTED_OPERATING_INCOME]
+        financial_statement.loc["OperatingIncome"] = (
+            reported.combine_first(financial_statement.loc["OperatingIncome"])
+            if "OperatingIncome" in financial_statement.index
+            else reported
+        )
 
     if not financial_statement.empty:
         record_source(policy_model.YAHOO_FINANCE)

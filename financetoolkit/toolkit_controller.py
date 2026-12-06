@@ -7424,6 +7424,11 @@ class Toolkit:
         exchange rate of each period, as IAS 21.39-40 does for income and expenses. EPS and EPS Diluted are converted
         as well; share counts and ratios are not.
 
+        From Yahoo Finance, the Operating Income is the operating income as the company reports it (Yahoo Finance's
+        Total Operating Income as Reported, which matches FinancialModelingPrep's) wherever Yahoo Finance has it, and
+        Yahoo Finance's own operating income, which leaves out items it considers unusual such as restructuring, for
+        the periods without it.
+
         Also known as: profit and loss, revenue, net income, earnings, P&L statement.
 
         For more information, see the following source:

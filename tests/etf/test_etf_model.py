@@ -250,3 +250,82 @@ def test_the_concentration_reports_the_weight_it_leaves_out():
             "Cash and Derivatives Weight"
         ]
     )
+
+
+@pytest.mark.parametrize(
+    ("symbol", "name", "isin"),
+    [
+        ("IR", "INGERSOLL RAND", "US45687V1061"),
+        ("IR", "Ingersoll Rand Inc", "US45687V1061"),
+        ("RAND", "RAND CAPITAL", "US7521852020"),
+        ("DG", "DOLLAR GENERAL", "US2566771059"),
+        ("FCFS", "CASH", "US33768G1076"),
+    ],
+)
+def test_a_line_with_a_ticker_and_an_isin_is_a_security_whatever_its_name(
+    symbol, name, isin
+):
+    holdings = pd.DataFrame({"Name": [name], "ISIN": [isin]}, index=[symbol])
+
+    assert etf_model.is_security(holdings).iloc[0]
+
+
+@pytest.mark.parametrize(
+    ("label", "name", "isin"),
+    [
+        # No ISIN: a currency or cash line, with or without a ticker of its own.
+        ("USD", "US DOLLAR", ""),
+        ("ZAR", "SOUTH AFRICAN RAND", None),
+        ("", "CASH", ""),
+        # An ISIN without a ticker is labelled by that ISIN, so the name decides.
+        ("XS0000000009", "EURO", "XS0000000009"),
+        # Not a well-formed ISIN.
+        ("JPY", "JAPANESE YEN", "JPY"),
+    ],
+)
+def test_a_currency_line_without_a_ticker_and_an_isin_stays_cash(label, name, isin):
+    holdings = pd.DataFrame({"Name": [name], "ISIN": [isin]}, index=[label])
+
+    assert not etf_model.is_security(holdings).iloc[0]
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "S&P500 EMINI FUT  Dec26",
+        "S&P500 EMINI FUT DEC 2026",
+        "MSCI EAFE FUT MAR27",
+        "RUSSELL 2000 E-MINI FUTURE December 2026",
+        "EURO STOXX 50 FUTURES SEP-26",
+        "NASDAQ 100 E-MINI DEC26 FUT",
+        "TOPIX FUT JUN 12 2026",
+        "US 10YR NOTE FUT 2026-12-18",
+    ],
+)
+def test_futures_with_their_expiry_in_any_format_are_not_securities(name):
+    holdings = pd.DataFrame({"Name": [name], "ISIN": [""]}, index=[name])
+
+    assert not etf_model.is_security(holdings).iloc[0]
+
+
+@pytest.mark.parametrize(
+    "name", ["FUTURE FUEL CORP", "Futu Holdings Ltd ADR", "FUTURES FIRST DECOR INC"]
+)
+def test_companies_named_after_futures_stay_securities(name):
+    holdings = pd.DataFrame({"Name": [name], "ISIN": [""]}, index=["X"])
+
+    assert etf_model.is_security(holdings).iloc[0]
+
+
+def test_the_ticker_is_read_from_the_last_level_of_the_holdings_of_several_funds():
+    holdings = pd.DataFrame(
+        {
+            "Name": ["INGERSOLL RAND", "US DOLLAR", "S&P500 EMINI FUT  Dec26"],
+            "ISIN": ["US45687V1061", "", ""],
+        },
+        index=pd.MultiIndex.from_tuples(
+            [("IVV", "IR"), ("IVV", "USD"), ("VOO", "S&P500 EMINI FUT  Dec26")]
+        ),
+    )
+
+    assert etf_model.is_security(holdings).tolist() == [True, False, False]

@@ -5822,10 +5822,6 @@ class Performance:
 
         Also known as: active risk, benchmark deviation.
 
-        For more information, see the following source:
-
-        - Roll, R. (1992). "A Mean/Variance Analysis of Tracking Error." Journal of Portfolio Management, 18(4), 13-22.
-
         Shares similar logic:
         - PerformanceAnalytics (R), TrackingError: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/TrackingError.R#L32
 
@@ -10696,11 +10692,6 @@ class Performance:
           https://doi.org/10.1016/S0378-4266(02)00271-6
 
         Also known as: Stable Tail Adjusted Return Ratio, Conditional Sharpe Ratio.
-
-        For more information, see the following source:
-
-        - Martin, R.D., Rachev, S.T. and Siboulet, F. (2003). "Phi-Alpha Optimal Portfolios and Extreme Risk
-        Management." Wilmott, 2003(6), 70-83.
 
         Shares similar logic:
         - PerformanceAnalytics (R), Return.excess: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/Return.excess.R#L42

@@ -1624,11 +1624,6 @@ class ETF:
 
         Also known as: active share, portfolio difference, deviation from the benchmark.
 
-        For more information, see the following paper:
-
-        - Cremers, K.J.M., & Petajisto, A. (2009). "How Active Is Your Fund Manager? A New
-          Measure That Predicts Performance." Review of Financial Studies, 22(9), 3329-3365.
-
         Args:
             rounding (int | None, optional): The number of decimals to round the results to.
                 Defaults to None, which uses the rounding of the Toolkit.

@@ -262,11 +262,6 @@ class CurvesFixedIncome:
 
         Also known as: implied forward rate, forward-forward rate.
 
-        For more information, see the following books:
-
-        - Tuckman, B. and Serrat, A. (2022). "Fixed Income Securities: Tools for Today's Markets." Wiley, 4th edition.
-        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 4.
-
         Referenced against:
         - QuantLib, YieldTermStructure.forwardRate: https://www.quantlib.org/reference/class_quant_lib_1_1_yield_term_structure.html
 
@@ -2531,13 +2526,9 @@ class CurvesFixedIncome:
         - Total = Carry + Roll Down
         - Total = P(T - h) / P(T) - (1 + r)^h
 
-        Where:
-
-        - z(m) = The zero-coupon rate of maturity m, annually compounded
-        - P(m) = (1 + z(m))^(-m), the price of a zero-coupon bond paying 1 at m
-        - T = The maturity of the bond, in years
-        - h = The horizon, in years
-        - r = The financing rate over the horizon: the zero-coupon rate of the horizon, z(h)
+        Where z(m) is the annually compounded zero-coupon rate of maturity m, P(m) = (1 + z(m))^(-m) the price of a
+        zero-coupon bond paying 1 at m, T the maturity of the bond and h the horizon, both in years, and r the
+        financing rate over the horizon, the zero-coupon rate of the horizon z(h).
 
         Each bond is repriced exactly on the unchanged curve: the carry is what it earns over the
         financing if its own yield stays z(T), the roll-down the price change from its yield moving to

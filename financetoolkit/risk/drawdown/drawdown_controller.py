@@ -1283,24 +1283,16 @@ class DrawdownRisk:
         The formula for the drawdown table is as follows:
 
         - Drawdown_t = Wealth_t / Peak_t - 1
-        - To Trough = t_Trough - t_Peak
-        - To Recovery = t_Recovery - t_Trough
-        - Length = t_Recovery - t_Peak
         - Recovery Needed = -Drawdown / (1 + Drawdown)
         - Recovery Ratio = To Recovery / To Trough
         - Recovery Return = Wealth_Recovery / Wealth_Trough - 1
-        - To Trough Days = Date_Trough - Date_Peak
-        - To Recovery Days = Date_Recovery - Date_Trough
-        - Length Days = Date_Recovery - Date_Peak
-        - Length Years = Length Days / 365.25
 
         Where Drawdown_t is the drawdown series, with Wealth_t the value of 1 invested at the start and Peak_t its
-        running high, t_Peak, t_Trough and t_Recovery are the periods and Date_Peak, Date_Trough and Date_Recovery the
-        dates of the Peak, Trough and Recovery. A drawdown runs from the Peak (the last period at a high) to the Recovery
-        (the first period back at that high), with its Trough at the lowest Drawdown in between. To Trough, To Recovery
-        and Length count periods (trading days for daily data), the Days measures count calendar days between the same
-        dates (the last day of each period for weekly or longer periods), and Length Years is Length Days in years of
-        365.25 days.
+        running high. A drawdown runs from the Peak (the last period at a high) to the Recovery (the first period back at
+        that high), with its Trough at the lowest Drawdown in between. To Trough, To Recovery and Length are the number of
+        periods from the Peak to the Trough, from the Trough to the Recovery and from the Peak to the Recovery (trading
+        days for daily data). The Days measures count the calendar days between the same dates (the last day of each
+        period for weekly or longer periods), and Length Years is Length Days in years of 365.25 days.
 
         Calendar time compares assets on exchanges with other holidays, and reads as the time an investor waited. The
         Recovery Needed is the gain needed from the trough to be back at the peak, which is larger than the drawdown

@@ -96,9 +96,6 @@ class OutputEconomics:
         - United Nations, European Commission, International Monetary Fund, OECD and World Bank (2009). System of
           National Accounts 2008: https://unstats.un.org/unsd/nationalaccount/docs/SNA2008.pdf
 
-        For more information on the Global Macro Database see:
-        https://www.globalmacrodata.com/documentation.html
-
         Also known as: GDP, national income, economic growth, real GDP, real GDP in USD, cross-country comparable GDP.
 
         Data source:

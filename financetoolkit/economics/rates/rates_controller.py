@@ -901,9 +901,6 @@ class RatesEconomics:
 
         The rate is a decimal fraction per annum (0.05375 for 5.375%), like every other rate in the Finance Toolkit.
 
-        Further information about the Global Macro Database variable can be found within
-        https://www.globalmacrodata.com/documentation.html
-
         Also known as: policy rate, benchmark rate, base rate.
 
         Data source:

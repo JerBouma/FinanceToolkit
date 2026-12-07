@@ -479,6 +479,8 @@ _SCHEMA_PARAM_DESCRIPTIONS: dict[str, str] = {
     "show_daily": "true gives a value per trading day (limit=-1 for the latest).",
     "within_period": "true: a value per period from its daily returns.",
     "risk.within_period": "true (default, weekly to yearly): per period from its daily returns.",
+    "performance.period": "'daily' to 'yearly', or 'all' for one value over start_date to end_date.",
+    "risk.period": "'daily' to 'yearly', or 'all' for one value over start_date to end_date.",
     "diluted": "true uses the diluted share count.",
     "valuation.include_dividends": "true deducts preferred dividends from net income.",
     "options.volatility": "The annual volatility to use; empty for that of the past year.",
@@ -898,8 +900,9 @@ _ISIN_TICKERS: dict[str, str] = {}
 # The most rows a note names one by one; more are counted instead.
 MAXIMUM_NAMED_ROWS = 10
 
-# The periods the toolkit resamples to, and the intervals of intraday data.
-PERIODS = ("daily", "weekly", "monthly", "quarterly", "yearly", "annual")
+# The periods the toolkit resamples to, "all" for the whole date range as one period, and
+# the intervals of intraday data.
+PERIODS = ("daily", "weekly", "monthly", "quarterly", "yearly", "annual", "all")
 INTRADAY_PERIODS = ("1min", "5min", "15min", "30min", "1hour")
 
 
@@ -4804,9 +4807,14 @@ class ToolRegistry:
                         and not rolling
                         and unit_period != "daily"
                     ):
+                        within = (
+                            "the date range"
+                            if unit_period == "all"
+                            else f"each {_period_name(unit_period)}"
+                        )
                         notes.append(
                             "The tracking error is the standard deviation of the daily return "
-                            f"differences within each {_period_name(unit_period)}, a daily figure: "
+                            f"differences within {within}, a daily figure: "
                             "multiply it by the square root of 252 for an annualized one."
                         )
                     elif (

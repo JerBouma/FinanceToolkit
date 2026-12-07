@@ -3,10 +3,12 @@
 # ruff: noqa
 
 
+import numpy as np
 import pandas as pd
 import pytest
 
 from financetoolkit import historical_model
+from financetoolkit.utilities.statistics_model import get_period_labels
 
 
 def _frame(start: str, end: str) -> pd.DataFrame:
@@ -242,9 +244,7 @@ def test_period_aggregation_matches_an_aggregation_per_column():
     }
 
     for period in ["weekly", "monthly", "quarterly", "yearly"]:
-        dates = historical_model.to_period_index(historical.index).asfreq(
-            historical_model.PERIOD_TRANSLATION[period]
-        )
+        dates = get_period_labels(historical.index, period)
         expected = historical.groupby(dates.rename("Date")).agg(
             {column: aggregations.get(column[0], "last") for column in historical}
         )
@@ -677,3 +677,26 @@ def test_yahoo_finance_standing_in_for_every_ticker_is_said(monkeypatch, caplog)
     )
     assert message.startswith("No historical data found for KO")
     assert MISSING_DATA_PATTERN.search(message)
+
+
+def test_convert_daily_to_other_period_whole_range():
+    dates = pd.PeriodIndex(pd.bdate_range("2022-01-03", "2022-06-30"), freq="D")
+    close = pd.Series(np.linspace(100, 150, len(dates)), index=dates)
+    daily = pd.concat(
+        {
+            "Close": close,
+            "Adj Close": close,
+            "Return": close.pct_change(),
+            "Cumulative Return": close / 100,
+        },
+        axis=1,
+    )
+    daily.columns = pd.MultiIndex.from_tuples(
+        [(column, "A") for column in daily.columns]
+    )
+
+    result = historical_model.convert_daily_to_other_period("all", daily)
+
+    assert len(result) == 1
+    assert result["Return", "A"].iloc[0] == pytest.approx(150 / 100 - 1)
+    assert result["Cumulative Return", "A"].iloc[0] == pytest.approx(1.5)

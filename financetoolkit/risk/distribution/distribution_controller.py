@@ -23,6 +23,7 @@ from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import (
     apply_rounding,
     finalize_dataset,
+    whole_range_period,
 )
 
 # ruff: noqa: E501
@@ -30,6 +31,7 @@ from financetoolkit.utilities.statistics_model import (
 
 @filter_shown_columns
 @track_sources
+@whole_range_period
 class DistributionRisk:
     """
     The shape of the return distribution: variance, skewness, kurtosis, central and partial moments, L-moments, the Gini mean difference, the tail Gini, range measures, the worst realization, the Hill estimator, the tail ratio, the mean absolute deviation, the coefficient of variation, autocorrelation, the significance of a move, and memory, fractal and chaos measures: the Hurst exponent (generalized, rescaled range, detrended fluctuation), the fractal dimension (Higuchi, Katz, Petrosian), the correlation dimension and the Lyapunov exponent.
@@ -98,7 +100,7 @@ class DistributionRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             alpha (float, optional): The percentile used to define each tail (e.g., 0.05 uses the 5th and
             95th percentile). Defaults to 0.05.
             within_period (bool, optional): Whether to calculate the Tail Ratio within the specified period or
@@ -161,7 +163,9 @@ class DistributionRisk:
         validate_alpha(alpha)
         period = period if period else "daily"
 
-        check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
+        check_period(
+            period, ["daily", "weekly", "monthly", "quarterly", "yearly", "all"]
+        )
         check_rolling(rolling, self._historical_data, period)
         if (
             period == "daily"
@@ -274,7 +278,7 @@ class DistributionRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             within_period (bool, optional): Whether to calculate the skewness within the specified period or for the
             entire period. Thus whether to look at the skewness within a specific year (if period = 'yearly') or look
             at the entirety of all years. Defaults to False.
@@ -334,7 +338,9 @@ class DistributionRisk:
         """
         period = period if period else "daily"
 
-        check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
+        check_period(
+            period, ["daily", "weekly", "monthly", "quarterly", "yearly", "all"]
+        )
         check_rolling(rolling, self._historical_data, period, 3)
         if (
             period == "daily"
@@ -423,7 +429,7 @@ class DistributionRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             within_period (bool, optional): Whether to calculate the kurtosis within the specified period or for the
             entire period. Thus whether to look at the kurtosis within a specific year (if period = 'yearly') or look
             at the entirety of all years. Defaults to False.
@@ -486,7 +492,9 @@ class DistributionRisk:
         """
         period = period if period else "daily"
 
-        check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
+        check_period(
+            period, ["daily", "weekly", "monthly", "quarterly", "yearly", "all"]
+        )
         check_rolling(rolling, self._historical_data, period, 4)
         if (
             period == "daily"
@@ -649,7 +657,7 @@ class DistributionRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             within_period (bool, optional): Whether to calculate the estimator within the specified period
             or for the entire period. Defaults to False.
             Note that this requires intraday data when period = 'daily', since a
@@ -707,7 +715,9 @@ class DistributionRisk:
         """
         period = period if period else "daily"
 
-        check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
+        check_period(
+            period, ["daily", "weekly", "monthly", "quarterly", "yearly", "all"]
+        )
         if (
             period == "daily"
             and within_period
@@ -908,8 +918,8 @@ class DistributionRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "weekly", "monthly", "quarterly",
-                "yearly". Defaults to "quarterly" if the Toolkit is initialised with quarterly=True, otherwise
-                "yearly".
+                "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit is
+                initialised with quarterly=True, otherwise "yearly".
             rolling (int, optional): The rolling window size to use for the calculation. If set,
             Variance is calculated over a rolling window of this many periods (e.g. period='monthly'
             and rolling=6 gives the rolling 6-month variance) instead of one value per `period`.
@@ -970,7 +980,7 @@ class DistributionRisk:
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
 
-        check_period(period, ["weekly", "monthly", "quarterly", "yearly"])
+        check_period(period, ["weekly", "monthly", "quarterly", "yearly", "all"])
         check_rolling(rolling, self._historical_data, period)
 
         if rolling:
@@ -1055,8 +1065,8 @@ class DistributionRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "weekly", "monthly", "quarterly",
-                "yearly". Defaults to "quarterly" if the Toolkit is initialised with quarterly=True, otherwise
-                "yearly".
+                "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit is
+                initialised with quarterly=True, otherwise "yearly".
             rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
                 Mean Absolute Deviation is calculated over a rolling window of this many periods across the
                 full return history instead of per `period`. At least 2. Defaults to None.
@@ -1119,7 +1129,7 @@ class DistributionRisk:
             (
                 ["daily", "weekly", "monthly", "quarterly", "yearly"]
                 if rolling
-                else ["weekly", "monthly", "quarterly", "yearly"]
+                else ["weekly", "monthly", "quarterly", "yearly", "all"]
             ),
         )
         check_rolling(rolling, self._historical_data, period)
@@ -1193,8 +1203,8 @@ class DistributionRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "weekly", "monthly", "quarterly",
-                "yearly". Defaults to "quarterly" if the Toolkit is initialised with quarterly=True, otherwise
-                "yearly".
+                "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit is
+                initialised with quarterly=True, otherwise "yearly".
             rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
                 Coefficient of Variation is calculated over a rolling window of this many periods across the
                 full return history instead of per `period`. At least 2. Defaults to None.
@@ -1255,7 +1265,7 @@ class DistributionRisk:
             (
                 ["daily", "weekly", "monthly", "quarterly", "yearly"]
                 if rolling
-                else ["weekly", "monthly", "quarterly", "yearly"]
+                else ["weekly", "monthly", "quarterly", "yearly", "all"]
             ),
         )
         check_rolling(rolling, self._historical_data, period)
@@ -2248,7 +2258,7 @@ class DistributionRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             order (float, optional): The order of the moment, 0 or higher: 0 for the frequency, 1 for the
             potential, 2 for the variance and higher orders for the extremes. Defaults to 1.
             minimum_acceptable_return (float | str, optional): The minimum acceptable return (MAR) per
@@ -2417,7 +2427,7 @@ class DistributionRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             order (int, optional): The order of the moment, an integer of 2 or higher. Defaults to 3.
             within_period (bool, optional): Whether to calculate the Central Moment within the specified period or
             for the entire period. Thus whether to look at the Central Moment within a specific year (if period =
@@ -2557,7 +2567,7 @@ class DistributionRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             within_period (bool, optional): Whether to calculate the Worst Realization within the specified period or
             for the entire period. Thus whether to look at the Worst Realization within a specific year (if period =
             'yearly') or look at the entirety of all years. Defaults to False.
@@ -2684,7 +2694,7 @@ class DistributionRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             within_period (bool, optional): Whether to calculate the Gini Mean Difference within the specified period or
             for the entire period. Thus whether to look at the Gini Mean Difference within a specific year (if period =
             'yearly') or look at the entirety of all years. Defaults to False.
@@ -2813,7 +2823,7 @@ class DistributionRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             alpha (float, optional): The tail probability, between 0.0001 and 1. Defaults to 0.05.
             points (int, optional): The number of tail probabilities the Conditional Value at Risk
             is averaged over. Defaults to 100.
@@ -2962,7 +2972,7 @@ class DistributionRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             measure (str, optional): The range to calculate. Options are: "range" (Range), "var" (VaR
             Range), "cvar" (CVaR Range), "tail_gini" (Tail Gini Range), "evar" (EVaR Range). Defaults to
             "range".
@@ -3117,7 +3127,7 @@ class DistributionRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             order (int, optional): The order k, an integer of 1 or higher (1 is the mean, 2 the L-scale,
             3 with ratio=True the L-skewness and 4 the L-kurtosis). Defaults to 2.
             ratio (bool, optional): Whether to return the L-moment ratio, which needs an order of 2 or
@@ -3261,7 +3271,7 @@ class DistributionRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             order (int, optional): The highest L-moment order, an integer of 2 or higher. Defaults to 4.
             method (str, optional): How the L-moments are weighted. Options are: "msd" (minimum squared
             differences), "mss" (minimum sum of squares), "crra" (constant relative risk aversion).
@@ -3422,7 +3432,7 @@ class DistributionRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             within_period (bool, optional): Whether to calculate the Skewness-Kurtosis Ratio within the specified
             period or for the entire period. Thus whether to look at the Skewness-Kurtosis Ratio within a specific
             year (if period = 'yearly') or look at the entirety of all years. Defaults to False.

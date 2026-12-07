@@ -9,10 +9,9 @@ from numpy.lib.stride_tricks import sliding_window_view
 from financetoolkit.risk.helpers import get_days_per_period, get_observed_span
 from financetoolkit.utilities.error_model import check_option, validate_window
 from financetoolkit.utilities.statistics_model import (
-    PERIOD_TRANSLATION,
     by_own_trading_days,
     drop_non_finite,
-    to_period_index,
+    get_period_labels,
     validate_period,
 )
 
@@ -793,11 +792,7 @@ def get_variance(
         raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
 
     days_per_period = get_days_per_period(returns, period, groups)
-    dates = (
-        groups
-        if groups is not None
-        else to_period_index(returns.index).asfreq(PERIOD_TRANSLATION[period])
-    )
+    dates = groups if groups is not None else get_period_labels(returns.index, period)
 
     return returns.groupby(dates).var() * days_per_period
 
@@ -864,11 +859,7 @@ def get_volatility(
         raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
 
     days_per_period = get_days_per_period(returns, period, groups)
-    dates = (
-        groups
-        if groups is not None
-        else to_period_index(returns.index).asfreq(PERIOD_TRANSLATION[period])
-    )
+    dates = groups if groups is not None else get_period_labels(returns.index, period)
 
     return returns.groupby(dates).std() * np.sqrt(days_per_period)
 
@@ -911,7 +902,7 @@ def get_compounded_volatility(
         raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
 
     days_per_period = get_days_per_period(returns, period)
-    groups = to_period_index(returns.index).asfreq(PERIOD_TRANSLATION[period])
+    groups = get_period_labels(returns.index, period)
     grouped = returns.groupby(groups)
 
     variance = grouped.var()
@@ -1951,11 +1942,7 @@ def get_mean_absolute_deviation(
 
     validate_period(period)
 
-    dates = (
-        groups
-        if groups is not None
-        else to_period_index(returns.index).asfreq(PERIOD_TRANSLATION[period])
-    )
+    dates = groups if groups is not None else get_period_labels(returns.index, period)
 
     return returns.groupby(dates).apply(lambda x: (x - x.mean()).abs().mean())
 
@@ -2011,11 +1998,7 @@ def get_coefficient_of_variation(
 
     validate_period(period)
 
-    dates = (
-        groups
-        if groups is not None
-        else to_period_index(returns.index).asfreq(PERIOD_TRANSLATION[period])
-    )
+    dates = groups if groups is not None else get_period_labels(returns.index, period)
 
     grouped = returns.groupby(dates)
 

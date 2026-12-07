@@ -23,6 +23,7 @@ from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import (
     apply_rounding,
     finalize_dataset,
+    whole_range_period,
 )
 from financetoolkit.utilities.transform_model import transform_result
 
@@ -31,6 +32,7 @@ from financetoolkit.utilities.transform_model import transform_result
 
 @filter_shown_columns
 @track_sources
+@whole_range_period
 class LiquidityRisk:
     """
     Market liquidity: the Amihud illiquidity measure (also over the up and down days), the
@@ -124,7 +126,7 @@ class LiquidityRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             within_period (bool, optional): Whether to calculate the ratio within the specified period or
             for the entire period. Defaults to False. Note that this requires intraday data when period = 'daily', since a
             single day only nests observations when intraday data was fetched.
@@ -193,7 +195,9 @@ class LiquidityRisk:
         """
         period = period if period else "daily"
 
-        check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
+        check_period(
+            period, ["daily", "weekly", "monthly", "quarterly", "yearly", "all"]
+        )
         if (
             period == "daily"
             and within_period
@@ -502,7 +506,7 @@ class LiquidityRisk:
 
         Args:
             period (str, optional): The period each regression runs within. Options are: "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "monthly".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "monthly".
             rolling (int, optional): Regress on the days of the last `rolling` periods together instead of one
                 period (e.g. period='monthly' and rolling=3 for a three-month lambda at every month end).
                 At least 2. Defaults to None.
@@ -614,7 +618,7 @@ class LiquidityRisk:
 
         period = period if period else "monthly"
 
-        check_period(period, ["weekly", "monthly", "quarterly", "yearly"])
+        check_period(period, ["weekly", "monthly", "quarterly", "yearly", "all"])
         check_rolling(rolling, self._historical_data, period)
 
         scale = (
@@ -757,7 +761,7 @@ class LiquidityRisk:
 
         Args:
             period (str, optional): The data frequency. Options are: "daily", "weekly", "monthly", "quarterly",
-                "yearly". Defaults to "daily".
+                "yearly", "all" (one value over the whole date range). Defaults to "daily".
             within_period (bool, optional): Whether to calculate the spread within the specified period or
             for the entire period. Defaults to False. Note that this requires intraday data when period = 'daily', since a
             single day only nests observations when intraday data was fetched.
@@ -802,7 +806,9 @@ class LiquidityRisk:
         """
         period = period if period else "daily"
 
-        check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
+        check_period(
+            period, ["daily", "weekly", "monthly", "quarterly", "yearly", "all"]
+        )
         if (
             period == "daily"
             and within_period
@@ -978,8 +984,8 @@ class LiquidityRisk:
         - RiskLabAI, corwin_schultz_estimator (Corwin-Schultz Spread): https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/features/microstructural_features/corwin_schultz.py#L106
 
         Args:
-            period (str, optional): The period to estimate the spread over. Options are: "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "monthly", as in the papers.
+            period (str, optional): The period to estimate the spread over. Options are: "weekly", "monthly", "quarterly",
+                "yearly", "all" (one value over the whole date range). Defaults to "monthly", as in the papers.
             rolling (int, optional): Estimate the spread from the pairs of the last `rolling` periods together
                 (method="edge", "fong_holden_trzcinka"), or average the two-day spreads of the last `rolling` periods
                 (method="corwin_schultz" and "abdi_ranaldo"), instead of one period (e.g. period='monthly' and
@@ -1066,7 +1072,7 @@ class LiquidityRisk:
 
         period = period if period else "monthly"
 
-        check_period(period, ["weekly", "monthly", "quarterly", "yearly"])
+        check_period(period, ["weekly", "monthly", "quarterly", "yearly", "all"])
         check_rolling(rolling, self._historical_data, period)
 
         high, low, close = (
@@ -1163,8 +1169,9 @@ class LiquidityRisk:
         - RiskLabAI, bekker_parkinson_volatility_estimates: https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/features/microstructural_features/bekker_parkinson_volatility_estimator.py#L51
 
         Args:
-            period (str, optional): The period to estimate the volatility over and scale to. Options are:
-                "weekly", "monthly", "quarterly", "yearly". Defaults to "monthly", as for the Corwin-Schultz spread.
+            period (str, optional): The period to estimate the volatility over and scale to. Options are: "weekly",
+                "monthly", "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "monthly", as
+                for the Corwin-Schultz spread.
             rolling (int, optional): Average the two-day volatilities of the last `rolling` periods instead of
                 one period (e.g. period='monthly' and rolling=3 for a three-month estimate at every month end).
                 At least 2. Defaults to None.
@@ -1227,7 +1234,7 @@ class LiquidityRisk:
         """
         period = period if period else "monthly"
 
-        check_period(period, ["weekly", "monthly", "quarterly", "yearly"])
+        check_period(period, ["weekly", "monthly", "quarterly", "yearly", "all"])
         check_rolling(rolling, self._historical_data, period)
 
         volatility = market_liquidity_model.get_bekker_parkinson_volatility(
@@ -1312,7 +1319,8 @@ class LiquidityRisk:
 
         Args:
             period (str, optional): The period to sum the daily turnover over. Options are: "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "monthly", as in the paper.
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "monthly", as in the
+                paper.
             rolling (int, optional): The mean of the turnover of the last `rolling` periods instead of the
                 turnover per period (e.g. rolling=3 for the paper's three-month average). At least 2. Only for
                 the turnover itself. Defaults to None.
@@ -1385,7 +1393,7 @@ class LiquidityRisk:
         """
         period = period if period else "monthly"
 
-        check_period(period, ["weekly", "monthly", "quarterly", "yearly"])
+        check_period(period, ["weekly", "monthly", "quarterly", "yearly", "all"])
         check_rolling(rolling, self._historical_data, period)
         check_option(
             "method", method, ("turnover", "volatility", "coefficient_of_variation")
@@ -1535,7 +1543,7 @@ class LiquidityRisk:
 
         Args:
             period (str, optional): The period each regression runs within. Options are: "monthly", "quarterly",
-                "yearly". Defaults to "monthly", as in the paper.
+                "yearly", "all" (one value over the whole date range). Defaults to "monthly", as in the paper.
             model (str, optional): The factors to regress on. Options are: "fama_french" (the Fama and French
                 three factors Mkt-RF, SMB and HML), "capm" (the excess return of the benchmark), "q" (the
                 q-factors MKT, ME, IA and ROE of Hou, Xue and Zhang), "q5" (the q-factors and expected growth
@@ -1615,7 +1623,7 @@ class LiquidityRisk:
         """
         period = period if period else "monthly"
 
-        check_period(period, ["monthly", "quarterly", "yearly"])
+        check_period(period, ["monthly", "quarterly", "yearly", "all"])
         check_rolling(rolling, self._historical_data, period)
         excess_returns, factor_returns = self._get_idiosyncratic_regression_data(
             model, region
@@ -1702,7 +1710,7 @@ class LiquidityRisk:
 
         Args:
             period (str, optional): The period each regression runs within. Options are: "monthly", "quarterly",
-                "yearly". Defaults to "monthly", as in the book.
+                "yearly", "all" (one value over the whole date range). Defaults to "monthly", as in the book.
             model (str, optional): The factors to regress on. Options are: "fama_french" (the Fama and French
                 three factors Mkt-RF, SMB and HML), "capm" (the excess return of the benchmark), "q" (the
                 q-factors MKT, ME, IA and ROE of Hou, Xue and Zhang), "q5" (the q-factors and expected growth
@@ -1778,7 +1786,7 @@ class LiquidityRisk:
         """
         period = period if period else "monthly"
 
-        check_period(period, ["monthly", "quarterly", "yearly"])
+        check_period(period, ["monthly", "quarterly", "yearly", "all"])
         check_rolling(rolling, self._historical_data, period)
 
         excess_returns, factor_returns = self._get_idiosyncratic_regression_data(
@@ -2025,8 +2033,8 @@ class LiquidityRisk:
         - Liu Liquidity Measure: Liu's LM, LM12, Liu liquidity, turnover-adjusted zero volume
 
         Args:
-            period (str, optional): The period counted over. Options are: "weekly", "monthly", "quarterly",
-                "yearly". Defaults to "monthly"; Liu's measure is defined for months.
+            period (str, optional): The period counted over. Options are: "weekly", "monthly", "quarterly", "yearly",
+                "all" (one value over the whole date range). Defaults to "monthly"; Liu's measure is defined for months.
             rolling (int, optional): Count over the last `rolling` periods together (rolling=12 with a monthly
                 period gives Liu's LM12). At least 2. Defaults to None.
             method (str, optional): The measure. Options are: "zero_return" (Zero Return Days, the share of days
@@ -2094,7 +2102,7 @@ class LiquidityRisk:
 
         period = period if period else "monthly"
 
-        check_period(period, ["weekly", "monthly", "quarterly", "yearly"])
+        check_period(period, ["weekly", "monthly", "quarterly", "yearly", "all"])
         check_rolling(rolling, self._historical_data, period)
 
         volume = self._get_prices("Volume")
@@ -2173,8 +2181,8 @@ class LiquidityRisk:
         PriceDelaySlope, PriceDelayTstat.
 
         Args:
-            period (str, optional): The period each regression runs over. Options are: "quarterly", "yearly".
-                Defaults to "yearly", the year of weekly returns of the paper.
+            period (str, optional): The period each regression runs over. Options are: "quarterly", "yearly", "all" (one
+                value over the whole date range). Defaults to "yearly", the year of weekly returns of the paper.
             method (str, optional): The delay measure. Options are: "d1" (the share of the R² of the lags),
                 "d2" (the lag-weighted coefficients), "d3" (the lag-weighted t-statistics). Defaults to "d1".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -2237,7 +2245,7 @@ class LiquidityRisk:
 
         period = period if period else "yearly"
 
-        check_period(period, ["quarterly", "yearly"])
+        check_period(period, ["quarterly", "yearly", "all"])
 
         weekly_returns = self._historical_data["weekly"]["Return"]
         delay = market_liquidity_model.get_price_delay(

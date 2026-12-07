@@ -14,6 +14,7 @@ from scipy.stats import linregress
 
 from financetoolkit.cache import policy_model
 from financetoolkit.cache.cache_controller import get_active_cache
+from financetoolkit.econometrics.least_squares_model import fit_least_squares
 from financetoolkit.performance.helpers import (
     get_newey_west_lags,
     remove_undefined_ratios,
@@ -41,10 +42,10 @@ from financetoolkit.utilities.error_model import (
 from financetoolkit.utilities.requests_model import TOOLKIT_HEADERS, get_request
 from financetoolkit.utilities.sources_model import record_url
 from financetoolkit.utilities.statistics_model import (
-    PERIOD_TRANSLATION,
     PERIODS_PER_YEAR,
     by_own_trading_days,
     drop_non_finite,
+    get_period_labels,
     get_returns_between_shared_dates,
     to_period_index,
     validate_period,
@@ -298,7 +299,7 @@ def get_beta_implied_return(
         benchmark_return = get_returns(benchmark_returns, period)
 
         # Each period takes the beta of its first trading day, the one known when it began.
-        labels = to_period_index(returns.index).asfreq(PERIOD_TRANSLATION[period])
+        labels = get_period_labels(returns.index, period)
         beta = daily_beta.groupby(labels).nth(0)
         beta.index = labels[~labels.duplicated()]
 
@@ -370,7 +371,7 @@ def get_residual_value(
     labels = to_period_index(market_cap.index)
 
     if period != "daily":
-        labels = labels.asfreq(PERIOD_TRANSLATION[period])
+        labels = get_period_labels(labels, period)
 
     # The last market cap of every period (the latest close with known shares), carried to
     # the period after it.
@@ -1180,6 +1181,15 @@ def get_factor_asset_correlations(
     return correlations
 
 
+# The statistics of every coefficient of a factor regression with show_full_results, and the
+# keys of `fit_least_squares` they come from.
+FACTOR_REGRESSION_STATISTICS = {
+    "Standard Error": "standard_errors",
+    "t-Statistic": "t_statistics",
+    "P-Value": "p_values",
+}
+
+
 def _ordinary_least_squares(
     regressors: pd.DataFrame, response: pd.Series
 ) -> tuple[float, np.ndarray, np.ndarray]:
@@ -1246,6 +1256,7 @@ def _r_squared(response: pd.Series, fitted: np.ndarray) -> float:
 def get_fama_and_french_model_multi(
     excess_returns: pd.Series,
     factor_dataset: pd.DataFrame,
+    show_full_results: bool = False,
 ) -> tuple[dict, pd.Series, str | None]:
     """
     Calculate the Fama and French 5 Factor Model regression: how much of the asset's excess
@@ -1271,9 +1282,25 @@ def get_fama_and_french_model_multi(
 
     Where Mkt - RF is the market factor (Mkt-RF).
 
+    With show_full_results, the Intercept and the slope of every factor also get their
+    standard error, t-statistic and p-value from the OLS covariance of the coefficients:
+
+    - Standard Error = sqrt(diag(sigma^2 * (X' * X)^(-1)))
+    - t-Statistic = Coefficient / Standard Error
+    - P-Value = 2 * (1 - T_(n - k)(abs(t-Statistic)))
+
+    Where X holds a column of ones and the factors, sigma^2 is the sum of squared residuals divided by n - k, n is
+    the number of observations, k the number of coefficients and T_(n - k) the Student-t distribution function
+    with n - k degrees of freedom (see `financetoolkit.econometrics.least_squares_model.fit_least_squares`).
+
+    Referenced against:
+    - statsmodels, OLS: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.OLS.html
+
     Args:
         excess_returns (pd.Series): the excess returns.
         factor_dataset (pd.DataFrame): the factor dataset with each factor in a column.
+        show_full_results (bool, optional): Whether to add the standard error, t-statistic and
+            p-value of the Intercept and of every factor's slope. Defaults to False.
 
     Returns:
         dict: the regression results.
@@ -1308,6 +1335,11 @@ def get_fama_and_french_model_multi(
         regression_results["Mean Squared Error (MSE)"] = np.nan
         regression_results["R Squared"] = np.nan
 
+        if show_full_results:
+            for name in ["Intercept", *factor_dataset.columns]:
+                for statistic in FACTOR_REGRESSION_STATISTICS:
+                    regression_results[f"{name} {statistic}"] = np.nan
+
         return regression_results, excess_returns * np.nan, error_message
 
     intercept, coefficients, y_pred = _ordinary_least_squares(
@@ -1337,6 +1369,17 @@ def get_fama_and_french_model_multi(
 
     regression_results["Mean Squared Error (MSE)"] = mse
     regression_results["R Squared"] = r_squared
+
+    if show_full_results:
+        fit = fit_least_squares(
+            np.asarray(excess_returns, dtype=float),
+            np.column_stack(
+                [np.ones(len(factor_dataset)), np.asarray(factor_dataset, dtype=float)]
+            ),
+        )
+        for position, name in enumerate(["Intercept", *factor_dataset.columns]):
+            for statistic, key in FACTOR_REGRESSION_STATISTICS.items():
+                regression_results[f"{name} {statistic}"] = float(fit[key][position])
 
     return regression_results, residuals, error_message
 
@@ -4562,11 +4605,7 @@ def get_returns(
 
     validate_period(period)
 
-    dates = (
-        groups
-        if groups is not None
-        else to_period_index(returns.index).asfreq(PERIOD_TRANSLATION[period])
-    )
+    dates = groups if groups is not None else get_period_labels(returns.index, period)
 
     # min_count=1 keeps a period without any return (a ticker that listed later or a gap in its history) NaN; the plain product of an empty group is 1, which would report a return of exactly 0 for it.  # noqa: E501
     period_returns = (1 + returns).groupby(dates).prod(min_count=1) - 1

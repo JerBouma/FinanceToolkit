@@ -90,8 +90,10 @@ from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import check_period, validate_window
 from financetoolkit.utilities.sources_model import track_sources, without_sources
 from financetoolkit.utilities.statistics_model import (
+    WHOLE_RANGE_PERIOD,
     apply_rounding,
     calculate_growth,
+    get_period_labels,
     shift_periods,
 )
 from financetoolkit.utilities.transform_model import (
@@ -8229,7 +8231,8 @@ class Toolkit:
         supplied over a longer range.
 
         Args:
-            period (str): "intraday", "daily", "weekly", "monthly", "quarterly" or "yearly".
+            period (str): "intraday", "daily", "weekly", "monthly", "quarterly", "yearly" or
+                "all" (the whole date range as one period).
             report (bool, optional): Whether to log a period without data or with a day or two
                 of daily prices. A module reports it when it loads the period for a
                 calculation; a lookup of the tickers does not, so a calculation reports it
@@ -8246,6 +8249,23 @@ class Toolkit:
             if self._intraday_period:
                 self.get_intraday_data(period=self._intraday_period)
             return self._intraday_historical_data
+
+        # The whole date range as one period (period="all" of the modules), converted from the
+        # daily data of the range, which reports what it lacks.
+        if period == WHOLE_RANGE_PERIOD:
+            daily_historical_data = self._get_module_historical_data("daily", report)
+            if daily_historical_data.empty:
+                return daily_historical_data
+            return _convert_daily_to_other_period(
+                period=period,
+                daily_historical_data=daily_historical_data,
+                rounding=None,
+                return_column=(
+                    self._daily_historical_data_params[1]
+                    if self._daily_historical_data_params
+                    else "Adj Close"
+                ),
+            )
 
         # A period outside these is a mistake in the call, not missing data, so it raises.
         check_period(period, ("daily", "weekly", "monthly", "quarterly", "yearly"))
@@ -9080,7 +9100,8 @@ class Toolkit:
         data of that period when a calculation first asks for it.
 
         Args:
-            period (str): "daily", "weekly", "monthly", "quarterly" or "yearly".
+            period (str): "daily", "weekly", "monthly", "quarterly", "yearly" or "all" (the
+                whole date range as one period).
 
         Returns:
             pd.DataFrame: The risk free rate of the period.
@@ -9088,6 +9109,15 @@ class Toolkit:
         Raises:
             InvalidArgumentError: For any other period, naming the periods.
         """
+        # The whole date range as one period, the average of the daily rate over the range.
+        if period == WHOLE_RANGE_PERIOD:
+            daily_rate = self._get_module_risk_free_rate("daily").loc[
+                self._start_date : self._end_date
+            ]
+            return daily_rate.groupby(
+                get_period_labels(daily_rate.index, period)
+            ).mean()
+
         # A period outside these is a mistake in the call, not missing data, so it raises.
         check_period(period, ("daily", "weekly", "monthly", "quarterly", "yearly"))
 

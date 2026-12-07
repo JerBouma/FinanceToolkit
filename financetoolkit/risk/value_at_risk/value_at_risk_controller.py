@@ -35,6 +35,7 @@ from financetoolkit.utilities.statistics_model import (
     PERIODS_PER_YEAR,
     apply_rounding,
     finalize_dataset,
+    whole_range_period,
 )
 
 # ruff: noqa: E501
@@ -244,6 +245,7 @@ def _get_out_of_sample_estimates(
 
 @filter_shown_columns
 @track_sources
+@whole_range_period
 class ValueAtRiskRisk:
     """
     Value at Risk and its relatives: the Generalized Pareto tail fit and mean excess function behind the EVT VaR, conditional and entropic VaR, the higher moment coherent risk and expected quadratic shortfall, marginal and component VaR, and the VaR and expected shortfall backtests.
@@ -469,7 +471,7 @@ class ValueAtRiskRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             alpha (float, optional): The tail probability for the VaR calculation (e.g., 0.05 for the 95%
             confidence level). Defaults to 0.05.
             within_period (bool, optional): Whether to calculate VaR within the specified period or for the entire
@@ -570,7 +572,9 @@ class ValueAtRiskRisk:
         """
         period = period if period else "daily"
 
-        check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
+        check_period(
+            period, ["daily", "weekly", "monthly", "quarterly", "yearly", "all"]
+        )
         check_rolling(rolling, self._historical_data, period)
         if (
             period == "daily"
@@ -978,7 +982,7 @@ class ValueAtRiskRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             alpha (float | list[float], optional): The tail probability for the CVaR calculation (e.g., 0.05 for
             the 95% confidence level), or a list of them for the Weighted CVaR. Defaults to 0.05.
             within_period (bool, optional): Whether to calculate CVaR within the specified period or for the entire
@@ -1085,7 +1089,9 @@ class ValueAtRiskRisk:
         """
         period = period if period else "daily"
 
-        check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
+        check_period(
+            period, ["daily", "weekly", "monthly", "quarterly", "yearly", "all"]
+        )
         check_rolling(rolling, self._historical_data, period)
         if (
             period == "daily"
@@ -1489,7 +1495,7 @@ class ValueAtRiskRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             alpha (float, optional): The tail probability for the EVaR calculation (e.g., 0.05 for the 95%
             confidence level). Defaults to 0.05.
             within_period (bool, optional): Whether to calculate EVaR within the specified period or for the entire
@@ -1626,7 +1632,7 @@ class ValueAtRiskRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             risk_aversion (float, optional): The risk aversion z, larger than 0, in the units of the returns.
                 Defaults to 1, the default of Riskfolio-Lib and skfolio.
             alpha (float, optional): The tail probability (e.g., 0.05 for the 95% confidence level).
@@ -1762,7 +1768,7 @@ class ValueAtRiskRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             order (float, optional): The order p of the moment, at least 1. Defaults to 2.
             alpha (float, optional): The tail probability (e.g., 0.05 for the 95% confidence level).
                 Defaults to 0.05.
@@ -1904,7 +1910,7 @@ class ValueAtRiskRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             alpha (float, optional): The tail probability (e.g., 0.05 for the 95% confidence level).
                 Defaults to 0.05.
             within_period (bool, optional): Whether to calculate the EQS within the specified period or for the

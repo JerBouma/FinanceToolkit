@@ -2,7 +2,7 @@
 
 __docformat__ = "google"
 
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from functools import cached_property
 
 import pandas as pd
@@ -23,19 +23,49 @@ from financetoolkit.risk.volatility.volatility_controller import VolatilityRisk
 from financetoolkit.utilities import factor_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
+    WHOLE_RANGE_REFUSAL,
     InvalidArgumentError,
     check_period,
     handle_errors,
 )
 from financetoolkit.utilities.logger_model import get_logger, log_each_message_once
 from financetoolkit.utilities.sources_model import track_sources
-from financetoolkit.utilities.statistics_model import apply_rounding, finalize_dataset
+from financetoolkit.utilities.statistics_model import (
+    WHOLE_RANGE_PERIOD,
+    apply_rounding,
+    finalize_dataset,
+    whole_range_period,
+)
 
 logger = get_logger()
 
 
+def get_period_historical_data(
+    historical_data: Mapping[str, pd.DataFrame], period: str
+) -> pd.DataFrame:
+    """
+    The historical data of a period for the risk measures, see `RiskBase.__init__`.
+
+    Args:
+        historical_data (Mapping[str, pd.DataFrame]): The historical data per period.
+        period (str): The period.
+
+    Raises:
+        InvalidArgumentError: For period="all", whose single row of returns a measure over
+            the returns of several periods can not use.
+
+    Returns:
+        pd.DataFrame: The historical data of the period.
+    """
+    if period == WHOLE_RANGE_PERIOD:
+        raise InvalidArgumentError(WHOLE_RANGE_REFUSAL.strip())
+
+    return historical_data[period]
+
+
 @filter_shown_columns
 @track_sources
+@whole_range_period
 class RiskBase:
     """
     The data every risk topic shares: the tickers, returns and prices.
@@ -101,7 +131,14 @@ class RiskBase:
         | MSFT      | -0.2188 |
         | Benchmark | -0.1279 |
         """
-        self._historical_data = historical_data if historical_data is not None else {}
+        # The returns and prices of each period. Those of the whole date range (period="all")
+        # are a single row, which the measures of a value per period do not read (they take the
+        # returns within the period), so a measure that reads them runs over the returns of each
+        # period and is refused rather than answered from one return.
+        source_historical_data = historical_data if historical_data is not None else {}
+        self._historical_data = LazyDict(
+            lambda period: get_period_historical_data(source_historical_data, period)
+        )
         self._annualized_risk_free_rate_data = (
             risk_free_rate_data if risk_free_rate_data is not None else {}
         )
@@ -201,7 +238,9 @@ class RiskBase:
         the full history for a rolling window, else those of `_get_returns`. `minimum` is the
         smallest rolling window the measure has a value for.
         """
-        check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
+        check_period(
+            period, ["daily", "weekly", "monthly", "quarterly", "yearly", "all"]
+        )
         if (
             period == "daily"
             and within_period
@@ -307,6 +346,7 @@ FACTOR_COLLECTIONS["all"] = FACTOR_COLLECTIONS["anomalies"] + [
 
 @filter_shown_columns
 @track_sources
+@whole_range_period
 class Risk(
     ValueAtRiskRisk,
     DrawdownRisk,

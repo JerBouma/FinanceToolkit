@@ -1220,3 +1220,61 @@ def test_a_rolling_or_trailing_window_counts_each_tickers_own_trading_days():
     assert summed.iloc[7, 0] == pytest.approx(4 + 6 + 7)
     assert np.isnan(rolled.iloc[5, 0])
     assert rolled.iloc[6, 1] == pytest.approx((8 + 10 + 12) / 3)
+
+
+def test_get_period_labels_gives_one_label_for_the_whole_range():
+    dates = pd.period_range("2021-01-04", "2021-03-31", freq="D")
+
+    quarterly = statistics_model.get_period_labels(dates, "quarterly")
+    whole_range = statistics_model.get_period_labels(dates, "all")
+
+    assert list(quarterly.unique().astype(str)) == ["2021Q1"]
+    assert whole_range.freqstr == "D"
+    assert list(whole_range.unique().astype(str)) == ["2021-03-31"]
+    assert len(statistics_model.get_period_labels(dates[:0], "all")) == 0
+
+
+def test_validate_period_accepts_the_whole_range():
+    statistics_model.validate_period("all")
+
+    with pytest.raises(InvalidArgumentError):
+        statistics_model.validate_period("decade")
+
+
+class WholeRangeExample:
+    """A class with a period method, grouped as the controllers group their returns."""
+
+    def __init__(self, returns: pd.DataFrame):
+        self._historical_data = {"daily": returns}
+        self._start_date = "2021-01-01"
+        self._end_date = "2021-12-31"
+
+    def get_mean(
+        self, period: str = "yearly", rolling: int | None = None, growth: bool = False
+    ):
+        returns = self._historical_data["daily"]
+        labels = statistics_model.get_period_labels(returns.index, period)
+        return returns.groupby(labels).mean()
+
+
+def test_whole_range_period_labels_one_value_by_the_dates_of_the_range():
+    dates = pd.PeriodIndex(pd.bdate_range("2021-01-04", "2021-12-30"), freq="D")
+    returns = pd.DataFrame(
+        {
+            "A": np.linspace(-0.01, 0.02, len(dates)),
+            "B": np.linspace(0.01, 0, len(dates)),
+        },
+        index=dates,
+    )
+    example = statistics_model.whole_range_period(WholeRangeExample)(returns)
+
+    result = example.get_mean(period="all")
+
+    assert list(result.index) == ["2021-01-04 to 2021-12-30"]
+    np.testing.assert_allclose(result.to_numpy()[0], returns.mean().to_numpy())
+    assert len(example.get_mean(period="monthly")) == 12
+
+    with pytest.raises(InvalidArgumentError, match="rolling"):
+        example.get_mean(period="all", rolling=3)
+    with pytest.raises(InvalidArgumentError, match="growth"):
+        example.get_mean(period="all", growth=True)

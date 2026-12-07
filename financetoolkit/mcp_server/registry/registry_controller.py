@@ -474,7 +474,10 @@ _SCHEMA_PARAM_DESCRIPTIONS: dict[str, str] = {
     "portfolio_performance.exclude_sold_positions": (
         "true (default) leaves out sold positions; for transactions the sales, which hold the realized PnL."
     ),
-    "portfolio.weights": "Weight per ticker, e.g. {'AAPL': 0.6, 'MSFT': 0.4}; empty for equal weights.",
+    "portfolio.weights": (
+        "Weight per ticker, e.g. {'AAPL': 0.6, 'MSFT': 0.4}; empty for equal weights "
+        "(not in a limit check)."
+    ),
     "current_weights": "The weights held now, per ticker, that turnover is measured from.",
     "show_daily": "true gives a value per trading day (limit=-1 for the latest).",
     "within_period": "true: a value per period from its daily returns.",

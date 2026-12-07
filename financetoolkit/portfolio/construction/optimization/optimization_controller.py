@@ -5589,3 +5589,215 @@ class OptimizationConstruction:
             axis=1,
         )
         return self._round(table, rounding)
+
+    @handle_errors
+    def get_weight_limit_check(
+        self,
+        weights: dict[str, float] | None = None,
+        minimum_weight: float | dict[str, float] = 0.0,
+        maximum_weight: float | dict[str, float] = 1.0,
+        sector_bounds: dict[str, tuple[float, float]] | None = None,
+        country_bounds: dict[str, tuple[float, float]] | None = None,
+        net_exposure: float = 1.0,
+        gross_exposure: float | None = None,
+        current_weights: dict[str, float] | None = None,
+        maximum_turnover: float | None = None,
+        include_benchmark: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Check weights against the limits the optimizers take: per limit the value the weights
+        give it, the limit and how far the value is over or under it.
+
+        The optimizers find weights that meet a set of limits; this checks weights that already exist, such as
+        those held now or those of a proposal, against the same limits. The weights are checked as they are given:
+        they are not scaled to sum to one and nothing is optimized. Every limit is read as the optimizers read it:
+
+        - Per asset, the weight w_i against minimum_weight and maximum_weight.
+        - Per sector and country with bounds, the total weight of its assets, Σ_{i ∈ g} w_i.
+        - The net exposure Σ w_i, which the optimizers hold at exactly net_exposure.
+        - The gross exposure Σ |w_i| against gross_exposure, when given.
+        - The turnover Σ |w_i - w0_i| from the current weights w0 against maximum_turnover,
+          when there are current weights.
+
+        For more information, see the following paper, which the turnover is defined as in:
+
+        - Lobo, M. S., Fazel, M. and Boyd, S. (2007). "Portfolio Optimization with Linear
+          and Fixed Transaction Costs." Annals of Operations Research, 152(1), 341-365.
+
+        Also known as: constraint check, limit check, compliance check, mandate check,
+        investment guideline check.
+
+        Data source:
+        - FinancialModelingPrep, Company Profile Data (profile):
+          https://site.financialmodelingprep.com/developer/docs/stable/profile-symbol
+
+        Args:
+            weights (dict[str, float] | None, optional): The weight per asset to check, e.g.
+                {"AAPL": 0.38, "MSFT": 0.62}; an asset left out has a weight of 0. Defaults to
+                None, which uses the latest weights of the Portfolio the Toolkit came from, as
+                they are (the same weights the turnover is then measured from). Without
+                such a Portfolio the weights are needed: equal weights are not assumed, as
+                they are nobody's holdings. A latest weight the Portfolio does not know (a
+                holding has no price) is refused for an asset that is checked, not read as 0.
+            minimum_weight (float | dict[str, float], optional): The lowest weight of
+                every asset, or per asset, e.g. {"AAPL": 0.05} (the others keep 0); a
+                negative value allows short positions. Defaults to 0.
+            maximum_weight (float | dict[str, float], optional): The highest weight of
+                every asset, or per asset, e.g. {"AAPL": 0.3} (the others keep 1).
+                Defaults to 1.
+            sector_bounds (dict[str, tuple[float, float]] | None, optional): The minimum
+                and maximum total weight per sector, e.g. {"Technology": (0, 0.4)}, with
+                the sector of each asset from its company profile. Defaults to None.
+            country_bounds (dict[str, tuple[float, float]] | None, optional): The minimum
+                and maximum total weight per country, named in full or by its two-letter
+                code, e.g. {"United States": (0, 0.6)}, with the country of each asset
+                from its company profile. Defaults to None.
+            net_exposure (float, optional): The sum the weights should have: 1 for a fully
+                invested portfolio, 0 for a market neutral one. Defaults to 1.
+            gross_exposure (float | None, optional): The highest sum of the absolute
+                weights, e.g. 1.6 for a 130/30 portfolio. Defaults to None, no limit.
+            current_weights (dict[str, float] | None, optional): The weights held now,
+                e.g. {"AAPL": 0.5, "MSFT": 0.5} (an asset left out is not held), which
+                the turnover is measured from. Defaults to None, which uses the latest
+                weights of the Portfolio the Toolkit came from when a maximum turnover
+                needs them.
+            maximum_turnover (float | None, optional): The highest turnover
+                Σ |w_i - w0_i| from the current weights, e.g. 0.2 to trade at most 10%
+                of the portfolio each way. Defaults to None, no limit.
+            include_benchmark (bool, optional): Whether to include the benchmark as an
+                asset. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the Toolkit's rounding.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per limit the Value the weights give it, its Minimum and Maximum
+            (NaN where there is none), the Difference (the value minus the limit it is
+            outside of: positive when over the maximum, negative when under the minimum,
+            0 when within) and the Result in words: "Within", "No limit" or the difference
+            in percentage points, e.g. "8 percentage points over".
+
+        Notes:
+        - A value is compared with its limit as the optimizers compare the weights they
+          find, within their tolerance of 1e-8, so the weights an optimizer returns pass
+          the limits it was given. Weights copied from a rounded table can be outside a
+          limit by that rounding; a Difference smaller than the rounding is shown unrounded.
+        - Each row checks one limit, within that tolerance. Whether any weights can meet
+          all the limits together, which an optimizer checks before it starts, is another
+          question and not asked here: limits that contradict each other are checked row
+          by row, and so is a net exposure of 0 without short positions, which only a
+          portfolio that holds nothing meets.
+        - Limits that cannot be read (a value that is not a finite number, a minimum above
+          its maximum) are refused.
+        - The sector and country of each asset are those of its company profile, as for
+          the optimizers (an asset without one, such as the benchmark, is in none).
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT", "JNJ", "XOM"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+        )
+
+        toolkit.portfolio.get_weight_limit_check(
+            weights={"AAPL": 0.38, "MSFT": 0.32, "JNJ": 0.2, "XOM": 0.1},
+            maximum_weight=0.3,
+            sector_bounds={"Technology": (0, 0.6)},
+            current_weights={"AAPL": 0.25, "MSFT": 0.25, "JNJ": 0.25, "XOM": 0.25},
+            maximum_turnover=0.2,
+        )
+        ```
+
+        Which returns:
+
+        | Limit             |   Value |   Minimum |   Maximum |   Difference | Result                    |
+        |:------------------|--------:|----------:|----------:|-------------:|:--------------------------|
+        | Weight AAPL       |    0.38 |         0 |       0.3 |         0.08 | 8 percentage points over  |
+        | Weight MSFT       |    0.32 |         0 |       0.3 |         0.02 | 2 percentage points over  |
+        | Weight JNJ        |    0.2  |         0 |       0.3 |         0    | Within                    |
+        | Weight XOM        |    0.1  |         0 |       0.3 |         0    | Within                    |
+        | Sector Technology |    0.7  |         0 |       0.6 |         0.1  | 10 percentage points over |
+        | Net Exposure      |    1    |         1 |       1   |         0    | Within                    |
+        | Turnover          |    0.4  |       nan |       0.2 |         0.2  | 20 percentage points over |
+        """
+        assets = self._get_assets(include_benchmark)
+        latest = (self._portfolio_weights or {}).get("daily", pd.DataFrame())
+        # A weight the Portfolio does not know is not a weight of 0: for an asset that is
+        # checked it is refused where it would be read, as the weights to check or the
+        # weights to trade from. An asset the Portfolio does not hold has a weight of 0.
+        unknown = (
+            []
+            if latest.empty
+            else [
+                asset
+                for asset in latest.columns[latest.iloc[-1].isna()]
+                if asset in assets
+            ]
+        )
+        if unknown and (
+            weights is None
+            or (current_weights is None and maximum_turnover is not None)
+        ):
+            # The benchmark by its ticker: handle_errors reads an error that names the
+            # Benchmark as a benchmark that is not set.
+            names = [
+                str(
+                    self._benchmark_name
+                    if asset == BENCHMARK_TICKER and self._benchmark_name
+                    else asset
+                )
+                for asset in unknown
+            ]
+            raise ValueError(
+                "The latest weights of the Portfolio are unknown for "
+                f"{', '.join(names)} (a holding has no price); pass "
+                + ("the weights to check" if weights is None else "current_weights")
+                + " instead."
+            )
+        if weights is None and latest.empty:
+            # Equal weights, the default of the measures of a portfolio, are no holdings
+            # to check: a row could read "Within" for weights nobody has.
+            raise ValueError(
+                "No weights are given and the Toolkit does not come from a Portfolio, so "
+                "there are no weights to check: pass the weights."
+            )
+        if weights is None:
+            # As they are, which the turnover is measured from as well, and not scaled to
+            # one as for the measures of a fully invested portfolio (_resolve_weights).
+            given = latest.iloc[-1].reindex(assets).fillna(0).astype(float)
+        else:
+            given = pd.Series(weights, dtype=float)
+            unknown = [asset for asset in given.index if asset not in assets]
+            if unknown:
+                raise ValueError(
+                    f"The weights name assets that are not loaded: {', '.join(unknown)}."
+                )
+            given = given.reindex(assets, fill_value=0.0)
+        table = optimization_model.get_weight_limit_check(
+            given,
+            **self._get_constraints(
+                assets, minimum_weight, maximum_weight, sector_bounds, country_bounds
+            ),
+            net_exposure=net_exposure,
+            gross_exposure=gross_exposure,
+            current_weights=self._get_current_weights(
+                current_weights, assets, maximum_turnover is not None
+            ),
+            maximum_turnover=maximum_turnover,
+        )
+        rounded = self._round(table, rounding)
+        # A difference smaller than the rounding is kept (to ten decimals, past the
+        # tolerance of the comparison), so that it does not read as 0 next to the Result
+        # that names it.
+        rounded["Difference"] = rounded["Difference"].where(
+            rounded["Difference"] != 0, table["Difference"].round(10)
+        )
+        return rounded

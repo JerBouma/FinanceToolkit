@@ -4792,3 +4792,120 @@ def test_rolling_risk_contributions_need_two_periods():
         optimization_model.get_rolling_risk_contributions(
             pd.Series({"A": 1.0}), returns, 1, 252
         )
+
+
+def test_given_weights_are_checked_against_each_limit():
+    weights = pd.Series({"A": 0.38, "B": 0.32, "C": 0.2, "D": 0.1})
+
+    table = optimization_model.get_weight_limit_check(
+        weights,
+        maximum_weight=0.3,
+        groups=pd.DataFrame(
+            {"Sector": {"A": "Technology", "B": "Technology", "C": "Energy"}}
+        ),
+        group_bounds={"Sector": {"Technology": (0, 0.6), "Energy": (0.25, 1)}},
+        gross_exposure=1.5,
+        current_weights=pd.Series({"A": 0.3, "B": 0.3, "C": 0.3}),
+        maximum_turnover=0.2,
+    )
+
+    assert table.index.tolist() == [
+        "Weight A",
+        "Weight B",
+        "Weight C",
+        "Weight D",
+        "Sector Technology",
+        "Sector Energy",
+        "Net Exposure",
+        "Gross Exposure",
+        "Turnover",
+    ]
+    # A 38% holding against a 30% cap.
+    assert table.loc["Weight A", ["Value", "Minimum", "Maximum"]].tolist() == [
+        0.38,
+        0.0,
+        0.3,
+    ]
+    assert table.loc["Weight A", "Difference"] == pytest.approx(0.08)
+    assert table.loc["Weight A", "Result"] == "8 percentage points over"
+    assert table.loc["Weight B", "Result"] == "2 percentage points over"
+    assert table.loc["Sector Technology", "Result"] == "10 percentage points over"
+    assert table.loc["Sector Energy", "Difference"] == pytest.approx(-0.05)
+    assert table.loc["Sector Energy", "Result"] == "5 percentage points under"
+    # The trades from the current weights, 0.08 + 0.02 + 0.1 + 0.1, against 0.2.
+    assert table.loc["Turnover", "Value"] == pytest.approx(0.3)
+    assert table.loc["Turnover", "Result"] == "10 percentage points over"
+    within = ["Weight C", "Weight D", "Net Exposure", "Gross Exposure"]
+    assert (table.loc[within, "Result"] == "Within").all()
+    assert (table.loc[within, "Difference"] == 0).all()
+
+
+def test_a_weight_check_takes_the_weights_as_they_are_given():
+    # Weights that sum to 0.9 with a short position are neither scaled nor refused.
+    weights = pd.Series({"A": 0.7, "B": -0.2, "C": 0.4})
+
+    table = optimization_model.get_weight_limit_check(
+        weights,
+        minimum_weight=-0.1,
+        gross_exposure=1.2,
+        current_weights=pd.Series({"A": 0.5}),
+    )
+
+    assert table["Value"].tolist() == pytest.approx([0.7, -0.2, 0.4, 0.9, 1.3, 0.8])
+    assert table["Result"].to_dict() == {
+        "Weight A": "Within",
+        "Weight B": "10 percentage points under",
+        "Weight C": "Within",
+        "Net Exposure": "10 percentage points under",
+        "Gross Exposure": "10 percentage points over",
+        # Current weights without a maximum turnover show the turnover, which has no limit.
+        "Turnover": "No limit",
+    }
+    assert (
+        optimization_model.get_weight_limit_check(weights, net_exposure=0.9).loc[
+            "Net Exposure", "Result"
+        ]
+        == "Within"
+    )
+    with pytest.raises(ValueError, match="needs the current weights"):
+        optimization_model.get_weight_limit_check(weights, maximum_turnover=0.2)
+    with pytest.raises(ValueError, match="The weights of B are not numbers"):
+        optimization_model.get_weight_limit_check(pd.Series({"A": 1.0, "B": np.nan}))
+    with pytest.raises(ValueError, match="maximum_weight names assets that are not"):
+        optimization_model.get_weight_limit_check(weights, maximum_weight={"Z": 0.3})
+    # A limit of a group that is unknown or infinite is not one the weights are within.
+    groups = pd.DataFrame({"Country": {"A": "US", "B": "US", "C": "NL"}})
+    for unknown in ((0, float("nan")), (float("nan"), 1), (0, float("inf"))):
+        with pytest.raises(
+            ValueError,
+            match="minimum and maximum of Country 'US' must be finite numbers",
+        ):
+            optimization_model.get_weight_limit_check(
+                weights, groups=groups, group_bounds={"Country": {"US": unknown}}
+            )
+
+
+@pytest.mark.parametrize(
+    "limits",
+    [
+        {
+            "maximum_weight": 0.4,
+            "groups": pd.DataFrame({"Sector": dict(zip(ASSETS, "XXYY", strict=True))}),
+            "group_bounds": {"Sector": {"X": (0.5, 0.6)}},
+            "current_weights": pd.Series(0.25, index=ASSETS),
+            "maximum_turnover": 0.3,
+        },
+        {"minimum_weight": -0.5, "net_exposure": 0.5, "gross_exposure": 0.7},
+    ],
+)
+def test_the_weights_of_an_optimizer_pass_the_limits_it_was_given(limits):
+    weights = optimization_model.get_minimum_variance_weights(COVARIANCE, **limits)
+    free = optimization_model.get_minimum_variance_weights(COVARIANCE, -1, 1)
+
+    table = optimization_model.get_weight_limit_check(weights, **limits)
+
+    assert table["Result"].isin(["Within"]).all()
+    # The limits bind: the weights without them are outside at least one.
+    assert (
+        optimization_model.get_weight_limit_check(free, **limits)["Difference"] != 0
+    ).any()

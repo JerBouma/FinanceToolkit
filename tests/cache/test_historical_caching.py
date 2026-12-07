@@ -780,3 +780,63 @@ def test_a_remembered_yahoo_finance_history_does_not_hide_earlier_provider_data(
         earlier = collect_rates("1998-12-23", "2003-12-31")
 
         assert str(earlier.index.min()) == "1998-12-23"
+
+
+def xetra_ticker(requested: list[dict]):
+    """A stand-in for yfinance.Ticker with daily bars of a share on Xetra, which did not trade
+    on Friday 31 December 2021, answering any range as Yahoo Finance does."""
+
+    class XetraTicker:
+        def __init__(self, ticker):
+            self.ticker = ticker
+
+        def history(self, start, end, **kwargs):  # noqa: ARG002
+            requested.append({"start": start, "end": end})
+            days = pd.bdate_range(start, end, inclusive="left", tz="Europe/Berlin")
+            days = days[days != pd.Timestamp("2021-12-31", tz="Europe/Berlin")]
+            return pd.DataFrame(
+                {
+                    "Open": 100.0,
+                    "High": 100.0,
+                    "Low": 100.0,
+                    "Close": 100.0,
+                    "Adj Close": 100.0,
+                    "Volume": 1000,
+                    "Dividends": 0.0,
+                    "Stock Splits": 0.0,
+                },
+                index=days,
+            )
+
+    return XetraTicker
+
+
+def test_filling_a_cached_range_without_trading_days_is_no_missing_data(
+    cache, monkeypatch, caplog
+):
+    from financetoolkit import yfinance_model
+
+    requested: list[dict] = []
+    monkeypatch.setattr(yfinance_model.yf, "Ticker", xetra_ticker(requested))
+
+    def collect_from(start):
+        return historical_model.get_historical_data(
+            tickers=["SAP.DE"],
+            start=start,
+            end="2023-03-31",
+            enforce_source="YahooFinance",
+            show_errors=True,
+            cache=cache,
+        )[0]
+
+    # Yahoo Finance is asked for a year before the start, so the cache holds the prices
+    # from the first trading day of 2022, Monday 3 January.
+    collect_from("2023-01-01")
+    with caplog.at_level("INFO", logger="financetoolkit"):
+        prices = collect_from("2021-12-31")
+
+    # The range the cache lacks, from Friday 31 December to Sunday 2 January, was asked for
+    # and holds no trading day: that is no data missing for SAP.DE.
+    assert len(requested) == 2  # noqa: PLR2004
+    assert not [record for record in caplog.records if record.levelno >= 30]
+    assert str(prices.index[0]) == "2022-01-03"

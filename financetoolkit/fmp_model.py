@@ -928,8 +928,10 @@ def get_historical_data(
             & (bar_dates <= pd.Timestamp(end_date_string))
         ).any()
     ):
-        logger.warning(
-            "The given start and end date result in no data found for %s", ticker
+        # A range without a trading day of the ticker (see yfinance_model.get_historical_data),
+        # reported by historical_model.get_historical_data when it is the range asked for.
+        logger.debug(
+            "No prices of %s from %s to %s.", ticker, start_date_string, end_date_string
         )
         return pd.DataFrame()
 

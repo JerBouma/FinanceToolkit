@@ -33,6 +33,40 @@ MAX_STRIKES = 10_000
 MAX_OPTION_VALUES = 10_000_000
 
 
+def keep_strikes_near_price(
+    dataset: pd.DataFrame | pd.Series,
+    stock_prices: pd.Series,
+    strike_price_range: float,
+) -> pd.DataFrame | pd.Series:
+    """
+    Keep the rows of the strikes within a fraction of each ticker's own stock price, the
+    strikes where options trade and where an implied volatility means something: deep in
+    or out of the money a quote is often stale or one-sided.
+
+    Args:
+        dataset (pd.DataFrame | pd.Series): Rows indexed by ticker and strike price.
+        stock_prices (pd.Series): The stock price of each ticker.
+        strike_price_range (float): The fraction of the stock price, 0.05 for the strikes
+            from 95% to 105% of it.
+
+    Returns:
+        pd.DataFrame | pd.Series: The rows of the strikes within the range.
+    """
+    if strike_price_range < 0:
+        raise InvalidArgumentError(
+            "strike_price_range is a fraction of the stock price, e.g. 0.05 for the strikes "
+            f"within 5% of it, not {strike_price_range!r}. Please pass a value of 0 or more."
+        )
+
+    spot = dataset.index.get_level_values(0).map(stock_prices)
+    strikes = dataset.index.get_level_values(1)
+
+    return dataset[
+        (strikes >= spot * (1 - strike_price_range))
+        & (strikes <= spot * (1 + strike_price_range))
+    ]
+
+
 def define_strike_prices(
     tickers: list[str],
     stock_price: pd.DataFrame,

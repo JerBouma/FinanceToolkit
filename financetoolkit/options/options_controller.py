@@ -636,18 +636,16 @@ class OptionsBase:
 
         if strike_price_range is not None:
             # The strikes around the current price, where the trading (and the question) is.
-            current_prices = pd.Series(
-                {
-                    ticker: self._spot_price(ticker, option_chains.loc[ticker])
-                    for ticker in option_chains.index.get_level_values(0).unique()
-                }
+            option_chains = helpers.keep_strikes_near_price(
+                option_chains,
+                pd.Series(
+                    {
+                        ticker: self._spot_price(ticker, option_chains.loc[ticker])
+                        for ticker in option_chains.index.get_level_values(0).unique()
+                    }
+                ),
+                strike_price_range,
             )
-            spot = option_chains.index.get_level_values(0).map(current_prices)
-            strikes = option_chains.index.get_level_values(1)
-            option_chains = option_chains[
-                (strikes >= spot * (1 - strike_price_range))
-                & (strikes <= spot * (1 + strike_price_range))
-            ]
 
         option_chains = option_chains.drop(columns="Underlying Price", errors="ignore")
 

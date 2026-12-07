@@ -751,6 +751,9 @@ def option_market(monkeypatch, options_module):
                     "Bid": np.maximum(values - 0.02, 0.0),
                     "Ask": values + 0.02,
                     "Last Price": values,
+                    # As the source quotes them: the change today, in percent.
+                    "Change": 0.01 * values,
+                    "Percent Change": np.full(len(strikes), 1.0),
                     "Volume": 50.0 + strikes % 7,
                     "Open Interest": (300.0 if put_option else 200.0)
                     * np.exp(-(((strikes - price) / (0.1 * price)) ** 2)),
@@ -2673,3 +2676,51 @@ def test_the_skew_and_gamma_exposure_solve_the_implied_volatility_from_the_price
         )
     # The at-the-money volatility is that of the prices (0.25 at the money), not the quotes.
     assert skew["At-the-Money Volatility"].to_numpy() == pytest.approx(0.25, abs=0.01)
+
+
+def near_the_price(
+    table: pd.DataFrame | pd.Series, module, strike_price_range: float
+) -> pd.DataFrame | pd.Series:
+    """The rows of the strikes within the range of each ticker's own last price."""
+    price = table.index.get_level_values(0).map(
+        lambda ticker: float(module._prices[ticker].dropna().iloc[-1])
+    )
+    strikes = table.index.get_level_values(1)
+    return table[
+        (strikes >= price * (1 - strike_price_range))
+        & (strikes <= price * (1 + strike_price_range))
+    ]
+
+
+@pytest.mark.parametrize("strike_price_range", [0.0, 0.05, 0.2])
+def test_the_implied_volatility_keeps_the_strikes_near_each_tickers_price(
+    option_market, strike_price_range
+):
+    module, _ = option_market
+
+    every_strike = module.get_implied_volatility()
+    near = module.get_implied_volatility(strike_price_range=strike_price_range)
+
+    # The same volatilities as without the range, for the strikes within it of each
+    # ticker's own price; a range of 0 keeps a strike only at the price itself.
+    pd.testing.assert_series_equal(
+        near, near_the_price(every_strike, module, strike_price_range)
+    )
+    assert strike_price_range == 0 or near.index.get_level_values(0).nunique() == len(
+        module._tickers
+    )
+
+    every_quote = module.get_option_chains(expiration_date=near.name)
+    near_quotes = module.get_option_chains(
+        expiration_date=near.name, strike_price_range=strike_price_range
+    )
+    pd.testing.assert_frame_equal(
+        near_quotes, near_the_price(every_quote, module, strike_price_range)
+    )
+
+
+def test_a_negative_strike_price_range_is_refused(option_market):
+    module, _ = option_market
+
+    with pytest.raises(InvalidArgumentError, match="strike_price_range"):
+        module.get_implied_volatility(strike_price_range=-0.05)

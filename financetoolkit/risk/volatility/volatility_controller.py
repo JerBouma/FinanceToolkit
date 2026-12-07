@@ -397,10 +397,9 @@ class VolatilityRisk:
         the Term Structure: The ARCH-M Model." Econometrica, 55(2), 391-407.
 
         Also known as:
-        - Generalized Autoregressive Conditional Heteroskedasticity Model: GARCH, GARCH(1, 1), sGARCH, volatility
-        clustering, conditional heteroscedasticity, conditional variance, GARCH-in-mean, ARCH-M, AR-GARCH, ARMA-GARCH,
-        ARFIMA-GARCH, fractionally integrated ARMA, Student-t GARCH, skewed-t GARCH, standardized residuals
-        - Glosten-Jagannathan-Runkle GARCH: GJR-GARCH, gjr garch, GJR
+        - Generalized Autoregressive Conditional Heteroskedasticity Model: GARCH, GARCH(1, 1), sGARCH, GARCH-in-mean,
+        ARCH-M, ARMA-GARCH
+        - Glosten-Jagannathan-Runkle GARCH: GJR-GARCH, GJR
         - Exponential GARCH: EGARCH, log-GARCH
         - Integrated GARCH: IGARCH, iGARCH
         - Asymmetric Power ARCH: APARCH, apARCH, power GARCH
@@ -720,8 +719,7 @@ class VolatilityRisk:
         - Engle, R.F. and Lee, G.G.J. (1999). "A Long-Run and Short-Run Component Model of Stock Return
         Volatility." In Cointegration, Causality and Forecasting, Oxford University Press, 475-497.
 
-        Also known as: volatility forecast, predicted volatility, GJR-GARCH forecast, EGARCH forecast, APARCH
-        forecast, IGARCH forecast, component GARCH forecast.
+        Also known as: GARCH volatility forecast.
 
         Referenced against:
         - arch, GARCH (GJR-GARCH forecast): https://bashtage.github.io/arch/univariate/generated/arch.univariate.GARCH.html
@@ -963,48 +961,18 @@ class VolatilityRisk:
         - Standard Error = sqrt(Diag(H^(-1)))
         - Robust Standard Error = sqrt(Diag(H^(-1) * J * H^(-1)))
 
-        Where r_t are the returns (not demeaned), I(t-1) is 1 when r(t-1) < 0 and 0 otherwise and
-        z_t = r_t / sigma_t. The constraints are Omega, Alpha, Beta > 0 and Alpha + Beta < 1 for GARCH,
-        Alpha + Gamma / 2 + Beta < 1 and Alpha + Gamma >= 0 for GJR-GARCH, and Omega in [-15, 5], Alpha and
-        Gamma in [-1, 1] and |Beta| < 1 for EGARCH. The GARCH parameters are estimated by maximizing the
-        Gaussian log-likelihood with L-BFGS-B, started from a domain-informed initial guess and from 32 points
-        of a Sobol sequence, and the best fit is finished with Nelder-Mead. The search runs on the parameters
-        scaled to their bounds, as Omega (of the order of a daily variance) and Alpha and Beta differ by orders
-        of magnitude.
+        Where r_t are the returns (not demeaned), I(t-1) is 1 when r(t-1) < 0 and 0 otherwise and z_t = r_t / sigma_t.
+        The parameters maximize the log-likelihood within the bounds that keep the variance positive and the model
+        stationary, such as Omega, Alpha and Beta above 0 and Alpha + Beta below 1 for GARCH. The realized GARCH
+        maximizes the joint log-likelihood of the returns and the realized measure (Hansen, Huang and Shek, 2012), so
+        its information criteria do not compare with those of the other models.
 
-        The variance recursion starts from a backcast, an exponentially weighted average
-        (decay 0.94) of the first 75 squared returns, which stands in for both the squared
-        return and the variance before the first observation (with the leverage term of GJR-GARCH at its
-        expectation, Gamma / 2, and ln sigma_1^2 = Omega + Beta * ln(Backcast) for EGARCH), and every
-        observation enters the likelihood. This is the start the arch package uses, so the estimates agree
-        with it.
-
-        The other models (and GARCH, GJR-GARCH and EGARCH with another distribution or mean) are fitted the same way
-        on the returns divided by their standard deviation, with bounds for every parameter on that scale, and the
-        parameters are converted back: Omega is multiplied by the scale to the power of the model (2, Delta, or 1
-        for TGARCH and AVGARCH; EGARCH's Omega gains 2 * (1 - Beta) * ln(scale)) and Mu by the scale. The constraints
-        are a persistence below 1 (IGARCH sets Beta = 1 - Alpha), |Gamma| < 1 for the rotation of APARCH and family
-        GARCH, Delta in [0.05, 4], 0 < Alpha + Beta < Rho < 1 and Phi < Beta for component GARCH, D in [0, 1], Beta
-        in [0, 1) and every ARCH(∞) weight non-negative for FIGARCH (Conrad and Haag, 2006), Beta + Gamma * Phi < 1
-        for the realized GARCH, |AR(1)| and |MA(1)| < 1, a Fractional D in (-0.5, 0.5), a Shape in [2.05, 100] for the Student-t distributions, in [1.01, 50] for the GED and in
-        [0.2, 20] for the Johnson SU, and a Skew in (-1, 1) for Hansen's, [0.1, 10] for Fernández and Steel's and
-        [-10, 10] for the Johnson SU. The power models (APARCH and its sub-models) start from sigma_1^Delta = Omega +
-        (Alpha + Beta) * Backcast^(Delta / 2), as the arch package does, and the component model from
-        q_1 = sigma_1^2 = Omega + Rho * Backcast. The realized GARCH divides its realized measure by the square of
-        the scale, so Omega gains 2 * (1 - Beta - Gamma) * ln(scale) and Xi 2 * (1 - Phi) * ln(scale), and starts
-        from ln sigma_1^2 = Omega + Beta * ln(Backcast) + Gamma * ln(Measure Backcast), the measure averaged like the
-        squared returns. Its log-likelihood is the joint one of the returns and the measure (Hansen, Huang and
-        Shek, 2012), so its information criteria do not compare with those of the other models.
-
-        The persistence is the factor by which a shock carries over to the next period on average, and the
-        half-life the number of periods until half of it has faded. The expectations over the innovation
-        distribution are evaluated numerically. The information criteria are per observation, as in R's rugarch, so
-        the lowest value marks the preferred model among fits on the same returns. The standard errors come from
-        the Hessian H of the log-likelihood and the robust ones (Bollerslev and Wooldridge, 1992) also from the
-        outer product J of the scores of every observation, both by central finite differences; the robust ones
-        remain valid when the innovation distribution is misspecified (quasi maximum likelihood).
-
-
+        The persistence is the factor by which a shock carries over to the next period on average, and the half-life
+        the number of periods until half of it has faded. The information criteria are per observation, so the lowest
+        value marks the preferred model among fits on the same returns. The standard errors come from the Hessian H of
+        the log-likelihood and the robust ones (Bollerslev and Wooldridge, 1992) also from the outer product J of the
+        scores of every observation; the robust ones remain valid when the innovation distribution is misspecified
+        (quasi maximum likelihood).
 
         With Alpha + Beta (the persistence) close to 1, a volatility shock of daily returns fades over weeks rather
         than days. The long-run variance the model reverts to is Omega / (1 - Alpha - Beta).
@@ -1038,9 +1006,7 @@ class VolatilityRisk:
         Measures of Volatility." Journal of Applied Econometrics, 27(6), 877-906.
 
 
-        Also known as: GARCH weights, GARCH coefficients, conditional variance parameters, GJR-GARCH
-        parameters, EGARCH parameters, leverage parameters, APARCH parameters, degrees of freedom, persistence,
-        half-life, unconditional variance, long-run variance, information criteria, GARCH standard errors.
+        Also known as: GARCH coefficients.
 
         Referenced against:
         - arch, GARCH: https://bashtage.github.io/arch/univariate/generated/arch.univariate.GARCH.html
@@ -1101,8 +1067,18 @@ class VolatilityRisk:
         prone to unstable, boundary-hugging fits on short return histories, which include quarterly
         data over a few years. Prefer daily or weekly returns. Its fit is a deterministic multi-start search
         that takes far longer than the others, about 45 seconds per ticker of daily returns.
-        - The fitted parameters serve directly, for example to seed a separate volatility simulation, where get_garch
-        and get_garch_forecast give the (forecasted) conditional variance path.
+        - The fitted parameters serve directly, for example to seed a separate volatility simulation, where the GARCH
+        model and the GARCH forecast give the (forecasted) conditional variance path.
+        - The log-likelihood is maximized with L-BFGS-B from a domain-informed initial guess and 32 points of a Sobol
+        sequence, finished with Nelder-Mead, on the parameters scaled to their bounds. The models other than GARCH,
+        GJR-GARCH and EGARCH with normal innovations and no mean are fitted on the returns divided by their standard
+        deviation, and their parameters converted back. The variance recursion starts from a backcast, an
+        exponentially weighted average (decay 0.94) of the first 75 squared returns, as the arch package does, so the
+        estimates agree with it. Besides a persistence below 1, the bounds are Delta in [0.05, 4], D in [0, 1], a Shape
+        in [2.05, 100] for the Student-t distributions, [1.01, 50] for the GED and [0.2, 20] for the Johnson SU, and a
+        Skew in (-1, 1) for Hansen's, [0.1, 10] for Fernández and Steel's and [-10, 10] for the Johnson SU. The
+        expectations over the innovation distribution, the Hessian and the scores are evaluated numerically, and the
+        information criteria are per observation as in rugarch.
 
         As an example:
 
@@ -1254,7 +1230,7 @@ class VolatilityRisk:
         - Hansen, P.R., Huang, Z. and Shek, H.H. (2012). "Realized GARCH: A Joint Model for Returns and Realized
         Measures of Volatility." Journal of Applied Econometrics, 27(6), 877-906.
 
-        Also known as: news impact, leverage effect curve, asymmetric volatility response.
+        Also known as: NIC.
 
         Shares similar logic:
         - rugarch (R), newsimpact: https://github.com/cran/rugarch/blob/1.5-6/R/rugarch-methods.R#L2287
@@ -1431,8 +1407,7 @@ class VolatilityRisk:
         - Pascual, L., Romo, J. and Ruiz, E. (2006). "Bootstrap Prediction for Returns and Volatilities in GARCH
         Models." Computational Statistics & Data Analysis, 50(9), 2293-2312.
 
-        Also known as: GARCH Monte Carlo, volatility simulation, GARCH scenarios, simulated return paths, GARCH
-        bootstrap, bootstrap forecast density, ugarchboot, parameter uncertainty.
+        Also known as: GARCH Monte Carlo, GARCH bootstrap.
 
         Shares similar logic:
         - rugarch (R), ugarchsim: https://github.com/cran/rugarch/blob/1.5-6/R/rugarch-methods.R#L1090
@@ -1670,10 +1645,13 @@ class VolatilityRisk:
         Where r are the daily returns, var their sample variance (with n - 1 in the denominator), g their geometric
         mean and P the trading days per period.
 
-        Also known as: standard deviation of returns. The range-based estimators are also known
-        as Parkinson's range-based or high-low volatility, Garman-Klass range-based volatility,
-        Rogers-Satchell drift-independent volatility, Yang-Zhang drift-independent
-        overnight-aware volatility and GK-YZ volatility.
+        Also known as:
+        - Close-to-Close Volatility: historical volatility, standard deviation of returns
+        - Parkinson Volatility: high-low volatility, Parkinson's range-based volatility
+        - Garman-Klass Volatility: Garman-Klass estimator
+        - Rogers-Satchell Volatility: drift-independent volatility
+        - Yang-Zhang Volatility: Yang-Zhang estimator
+        - Garman-Klass Yang-Zhang Volatility: GK-YZ volatility
 
         For more information about the range-based estimators, see the following papers:
 
@@ -2099,8 +2077,7 @@ class VolatilityRisk:
         - Huang, X. and Tauchen, G. (2005). "The Relative Contribution of Jumps to Total Price Variance."
           Journal of Financial Econometrics, 3(4), 456-499.
 
-        Also known as: realized variance, realized volatility, realised variance, realized semivariance, good and
-        bad volatility, bipower variation, jump variation, intraday volatility.
+        Also known as: RV, realized volatility.
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -2212,8 +2189,7 @@ class VolatilityRisk:
           Components in the Measurement, Modeling, and Forecasting of Return Volatility." The Review of
           Economics and Statistics, 89(4), 701-720.
 
-        Also known as: BNS jump test, Barndorff-Nielsen Shephard jump test, Huang-Tauchen test, ratio jump
-        statistic, intraday jump detection, jump component.
+        Also known as: BNS jump test, Barndorff-Nielsen Shephard jump test, Huang-Tauchen test, ratio jump statistic.
 
         Args:
             alpha (float, optional): The significance level of the one-sided test. Defaults to 0.05.
@@ -2335,8 +2311,6 @@ class VolatilityRisk:
         For more information, see the following paper:
 
         - Sharpe, W.F. (1994). "The Sharpe Ratio." Journal of Portfolio Management, 21(1), 49-58.
-
-        Also known as: standard deviation of excess returns.
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "weekly", "monthly", "quarterly",
@@ -2490,7 +2464,7 @@ class VolatilityRisk:
         - Markowitz, H.M. (1959). "Portfolio Selection: Efficient Diversification of Investments." John
         Wiley & Sons, chapter 9 (the semi-variance).
 
-        Also known as: semi-deviation, semi-variance (its square), downside risk, downside volatility.
+        Also known as: semi-deviation, downside volatility.
 
         Referenced against:
         - Riskfolio-Lib, SemiDeviation: https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/risk.html#RiskFunctions.SemiDeviation
@@ -2675,7 +2649,7 @@ class VolatilityRisk:
         - Sortino, F.A. and van der Meer, R. (1991). "Downside Risk." The Journal of Portfolio Management, 17(4), 27-31.
           https://doi.org/10.3905/jpm.1991.409343
 
-        Also known as: upside risk, upside volatility, upside semi-deviation.
+        Also known as: upside volatility, upside semi-deviation.
 
         Shares similar logic:
         - PerformanceAnalytics (R), UpsideRisk: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/UpsideRisk.R#L54

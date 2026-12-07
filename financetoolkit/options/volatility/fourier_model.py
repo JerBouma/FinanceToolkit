@@ -72,7 +72,7 @@ def get_fourier_price(
     models of the Finance Toolkit: a model only supplies the characteristic function.
 
     The characteristic function is that of X = ln(S_T / F), the log of the stock price at
-    expiration over the forward price F = S * e^((r — q)T), so φ(u) = E[e^(iuX)] with φ(—i) = 1
+    expiration over the forward price F = S * e^((r - q)T), so φ(u) = E[e^(iuX)] with φ(-i) = 1
     (the forward is the expected price). Every model below is written in that form, which
     leaves the rate and dividend yield to this function.
 
@@ -110,7 +110,7 @@ def get_fourier_price(
     which makes it the most precise and the default. The COS method needs one evaluation of φ
     per term for every strike at once and converges exponentially in the number of terms for
     smooth densities, but fat tails widen the truncation range and need more terms: a Heston
-    model with a volatile variance and a slow mean reversion (σ = 1.5, κ = 0.5, ρ = —0.9) over
+    model with a volatile variance and a slow mean reversion (σ = 1.5, κ = 0.5, ρ = -0.9) over
     five years is 2e-2 off with 1024 terms and 6e-6 with 4096. The number of terms therefore
     starts from the width of the range, 8 per standard deviation of X and at least cos_terms,
     and doubles until the sums of N and 2N terms agree within cos_tolerance per unit of the
@@ -123,9 +123,9 @@ def get_fourier_price(
     finite and is accurate only with a margin above it (see FFT_MOMENT_ORDER), which the
     Heston, Bates and Variance Gamma pricers check before using it.
 
-    Every price is kept at or above its no-arbitrage lower bound, max(S * e^(—qT) — K * e^(—rT), 0)
-    for a call and max(K * e^(—rT) — S * e^(—qT), 0) for a put, which takes out the integration
-    noise of prices close to it (such as —1e-13 for a deep out-of-the-money option a day from
+    Every price is kept at or above its no-arbitrage lower bound, max(S * e^(-qT) - K * e^(-rT), 0)
+    for a call and max(K * e^(-rT) - S * e^(-qT), 0) for a put, which takes out the integration
+    noise of prices close to it (such as -1e-13 for a deep out-of-the-money option a day from
     expiration).
 
     Referenced against:

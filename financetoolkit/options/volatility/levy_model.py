@@ -58,7 +58,7 @@ def get_merton_characteristic_function(
     Returns:
         np.ndarray: E[e^(iuX)] for every u.
 
-    As an example, φ(—i) = E[S_T / F] = 1 (the forward is the expected price) and φ(1):
+    As an example, φ(-i) = E[S_T / F] = 1 (the forward is the expected price) and φ(1):
 
     ```python
     import numpy as np
@@ -274,7 +274,7 @@ def get_variance_gamma_characteristic_function(
 
     Where σ is the volatility, θ the drift (the skew: negative for a heavier left tail),
     ν the variance rate (the kurtosis) and ω the compensator that makes the forward the
-    expected price. It needs 1 — θν — σ²ν / 2 > 0.
+    expected price. It needs 1 - θν - σ²ν / 2 > 0.
 
     Args:
         u (np.ndarray): The arguments, real or complex.
@@ -286,7 +286,7 @@ def get_variance_gamma_characteristic_function(
     Returns:
         np.ndarray: E[e^(iuX)] for every u.
 
-    As an example, φ(—i) = E[S_T / F] = 1 (the forward is the expected price) and φ(1):
+    As an example, φ(-i) = E[S_T / F] = 1 (the forward is the expected price) and φ(1):
 
     ```python
     import numpy as np
@@ -362,7 +362,7 @@ def get_variance_gamma_price(
     Where Re is the real part, i the imaginary unit and Integral(0, Infinity, f) the integral of f over u from
     0 to infinity.
 
-    Where S is the stock price, K is the strike price, F = S * e^((r — q)T) the forward price,
+    Where S is the stock price, K is the strike price, F = S * e^((r - q)T) the forward price,
     r is the continuously compounded risk-free rate, q is the continuous dividend yield, T is
     the time to expiration in years, σ is the volatility, θ the drift and ν the variance
     rate. As ν goes to zero the price goes to the Black-Scholes price with volatility σ when
@@ -393,7 +393,7 @@ def get_variance_gamma_price(
     Raises:
         TypeError: If a scalar input is not a float or int.
         ValueError: If the volatility or variance rate is not positive, or
-            1 — θν — σ²ν / 2 is not positive (the forward is then infinite).
+            1 - θν - σ²ν / 2 is not positive (the forward is then infinite).
 
     Notes:
         References: Madan, D. B., Carr, P. and Chang, E. C. (1998). "The Variance Gamma
@@ -403,7 +403,7 @@ def get_variance_gamma_price(
         independent integration of the conditional Black-Scholes price over the gamma clock,
         and QuantLib's VarianceGammaEngine within 2e-8, the
         precision of its own integration. The Carr-Madan transform needs
-        the moment E[S_T^p] to exist, 1 — θνp — σ²νp² / 2 > 0, for p = α + 1 of the damping
+        the moment E[S_T^p] to exist, 1 - θνp - σ²νp² / 2 > 0, for p = α + 1 of the damping
         α = 1.5, and is accurate only with a margin above it, so with p = 4 (see
         fourier_model.FFT_MOMENT_ORDER). That fails for a large variance rate or volatility,
         and the price is then taken with the COS method instead, with a warning: the

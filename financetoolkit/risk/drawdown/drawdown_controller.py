@@ -97,7 +97,7 @@ class DrawdownRisk:
           of Banking & Finance, 26(7), 1443-1471.
           https://doi.org/10.1016/S0378-4266(02)00271-6
 
-        Also known as: CDaR, uncompounded CDaR, absolute CDaR.
+        Also known as: CDaR, conditional drawdown.
 
         Shares similar logic:
         - Riskfolio-Lib, CDaR_Rel (compounded): https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/risk.html#RiskFunctions.CDaR_Rel
@@ -284,7 +284,7 @@ class DrawdownRisk:
         - Rockafellar, R.T. and Uryasev, S. (2002). "Conditional Value-at-Risk for General Loss
         Distributions." Journal of Banking & Finance, 26(7), 1443-1471.
 
-        Also known as: CED, conditional expected drawdown, expected maximum drawdown in the tail.
+        Also known as: CED.
 
         Shares similar logic:
         - RiskLabAI, conditional_expected_drawdown: https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/RiskLabAI/backtest/robust_statistics.py#L88
@@ -435,7 +435,7 @@ class DrawdownRisk:
         - Chekhlov, A., Uryasev, S. and Zabarankin, M. (2005). "Drawdown Measure in Portfolio Optimization."
         International Journal of Theoretical and Applied Finance, 8(1), 13-58.
 
-        Also known as: DaR, drawdown quantile, uncompounded DaR, absolute DaR.
+        Also known as: DaR, drawdown quantile.
 
         Shares similar logic:
         - Riskfolio-Lib, DaR_Rel (compounded): https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/risk.html#RiskFunctions.DaR_Rel
@@ -576,7 +576,7 @@ class DrawdownRisk:
         - Ahmadi-Javid, A. (2012). "Entropic Value-at-Risk: A New Coherent Risk Measure." Journal of
         Optimization Theory and Applications, 155(3), 1105-1123.
 
-        Also known as: EDaR, entropic drawdown, uncompounded EDaR, absolute EDaR.
+        Also known as: EDaR, entropic drawdown.
 
         Referenced against:
         - skfolio, edar: https://skfolio.org/generated/skfolio.measures.edar.html
@@ -693,8 +693,8 @@ class DrawdownRisk:
 
         The Maximum Drawdown (MDD) is the largest decline of an investment portfolio or asset from a high to a later low
         over a given time horizon, the worst loss an investor who bought at the top would have seen. It sums up the
-        downside risk of an investment in one figure that is easy to grasp, which helps investors judge their risk
-        tolerance.
+        downside risk of an investment in one figure: a Maximum Drawdown of -0.35 means that at the worst point the
+        investment stood 35% below its earlier high, and it would need a gain of about 54% to get back to it.
 
         The formula for the Maximum Drawdown is as follows:
 
@@ -718,8 +718,7 @@ class DrawdownRisk:
         - Chekhlov, A., Uryasev, S. and Zabarankin, M. (2005). "Drawdown Measure in Portfolio Optimization."
         International Journal of Theoretical and Applied Finance, 8(1), 13-58.
 
-        Also known as: max drawdown, peak-to-trough decline, rolling maximum drawdown, uncompounded drawdown,
-        absolute drawdown.
+        Also known as: MDD, max drawdown, peak-to-trough decline.
 
         Referenced against:
         - skfolio, max_drawdown: https://skfolio.org/generated/skfolio.measures.max_drawdown.html
@@ -1139,8 +1138,7 @@ class DrawdownRisk:
         -Drawdown_t / (1 + Drawdown_t), and Deepest Since is, for Drawdown_t < 0, the last date s < t with
         Drawdown_s <= Drawdown_t.
 
-        Also known as: underwater curve, underwater plot, drawdown curve, distance from the high, gain needed
-        to recover, breakeven return, recovery return.
+        Also known as: underwater curve, drawdown curve.
 
         Shares similar logic:
         - PerformanceAnalytics (R), Drawdowns: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/Drawdowns.R#L3
@@ -1296,8 +1294,7 @@ class DrawdownRisk:
         recovery took longer than the decline. The Recovery Return is the gain from the trough to the close of the
         recovery, which can be more than the Recovery Needed when that close lies above the old peak.
 
-        Also known as: worst drawdowns, drawdown details, drawdown periods, gain needed to recover, recovery
-        duration ratio, recovery return.
+        Also known as: worst drawdowns table, drawdown periods.
 
         Shares similar logic:
         - PerformanceAnalytics (R), table.Drawdowns: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/table.Drawdowns.R#L54
@@ -1437,9 +1434,7 @@ class DrawdownRisk:
         - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution." John Wiley & Sons,
         2nd edition.
 
-        Also known as: drawdown summary, average drawdown, drawdown deviation, average drawdown length, average
-        recovery time, average drawdown days, time under water, current drawdown, open drawdown, recovery
-        duration ratio.
+        Also known as: drawdown summary.
 
         Shares similar logic:
         - PerformanceAnalytics (R), AverageDrawdown: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/maxDrawdown.R#L178
@@ -1577,7 +1572,7 @@ class DrawdownRisk:
 
         - Martin, P.G. and McCann, B.B. (1989). "The Investor's Guide to Fidelity Funds." John Wiley & Sons.
 
-        Also known as: UI, drawdown risk, uncompounded ulcer index.
+        Also known as: UI, Martin's ulcer index.
 
         Referenced against:
         - Riskfolio-Lib, UCI_Rel (compounded, no window): https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/risk.html#RiskFunctions.UCI_Rel
@@ -1744,7 +1739,7 @@ class DrawdownRisk:
         - Bacon, C.R. (2013). "Practical Risk-Adjusted Performance Measurement." John Wiley & Sons,
         chapter 5 (the Pain Index of Zephyr Associates).
 
-        Also known as: average drawdown, mean drawdown.
+        Also known as: Zephyr Pain Index.
 
         Shares similar logic:
         - PerformanceAnalytics (R), PainIndex: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/PainIndex.R#L38
@@ -1873,11 +1868,11 @@ class DrawdownRisk:
         Calculate the Average Drawdown of an investment portfolio or asset's returns: how deep a typical setback
         is, or how far below its high the asset typically was.
 
-        The Average Drawdown has two definitions. Bacon (2008), PerformanceAnalytics and ffn average the depth of the
+        The Average Drawdown has two definitions. Bacon (2008) averages the depth of the
         drawdown episodes: every decline from a high until the asset is back at it counts once, with its deepest point.
-        Chekhlov, Uryasev and Zabarankin (2005), Riskfolio-Lib and skfolio average the drawdown of every period instead,
-        the periods at a high counting as 0, which weighs a drawdown by how long it lasted (the Pain Index is that
-        average per year as a positive number).
+        Chekhlov, Uryasev and Zabarankin (2005) average the drawdown of every period instead, the periods at a high
+        counting as 0, which weighs a drawdown by how long it lasted. The Pain Index is this observation average of the
+        daily drawdowns within each year (or quarter), as a positive number.
 
         The formula for the episode average, the default, is as follows:
 
@@ -1906,7 +1901,7 @@ class DrawdownRisk:
         - Chekhlov, A., Uryasev, S. and Zabarankin, M. (2005). "Drawdown Measure in Portfolio Optimization."
         International Journal of Theoretical and Applied Finance, 8(1), 13-58.
 
-        Also known as: ADD, average drawdown depth, mean drawdown, uncompounded average drawdown.
+        Also known as: ADD, average drawdown depth, mean drawdown.
 
         Referenced against:
         - skfolio, average_drawdown (observation): https://skfolio.org/generated/skfolio.measures.average_drawdown.html

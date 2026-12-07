@@ -121,7 +121,7 @@ def get_covar(
     - Adrian, T., & Brunnermeier, M.K. (2016). "CoVaR." American Economic Review,
     106(7), 1705-1741.
 
-    Also known as: Conditional Value at Risk (systemic risk sense), Delta-CoVaR.
+    Also known as: Delta-CoVaR.
 
     Args:
         returns (pd.Series): The returns of the asset/institution whose conditional

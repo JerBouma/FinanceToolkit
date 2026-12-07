@@ -195,7 +195,7 @@ class MultiAssetOptions:
         - Haug, E. G. (2007). "The Complete Guide to Option Pricing Formulas." 2nd edition, McGraw-Hill,
           chapter 5.
 
-        Also known as: Margrabe option, exchange option, outperformance option, swap option.
+        Also known as: Margrabe option.
 
         Referenced against:
         - QuantLib, AnalyticEuropeanMargrabeEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_european_margrabe_engine.html
@@ -422,8 +422,8 @@ class MultiAssetOptions:
         Pricing Formulas." 2nd edition, McGraw-Hill, chapter 5.
 
         Also known as:
-        - Bjerksund-Stensland Approximation: spread option, relative performance option, closed form spread option
-        - Kirk Approximation: Kirk's approximation, Kirk's formula, crack spread option, spark spread option
+        - Bjerksund-Stensland Approximation: Bjerksund-Stensland spread option formula
+        - Kirk Approximation: Kirk's approximation, Kirk's formula
 
         Referenced against:
         - QuantLib, BjerksundStenslandSpreadEngine (Bjerksund-Stensland Approximation): https://www.quantlib.org/reference/class_quant_lib_1_1_bjerksund_stensland_spread_engine.html

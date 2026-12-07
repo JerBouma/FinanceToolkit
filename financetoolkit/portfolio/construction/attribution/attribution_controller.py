@@ -545,7 +545,7 @@ class AttributionConstruction:
         - Bacon, C. (2004). Practical Portfolio Performance Measurement and Attribution.
           Wiley, pp. 191-196.
 
-        Also known as: performance attribution, BHB attribution, sector attribution.
+        Also known as: BHB attribution, Brinson-Hood-Beebower attribution.
 
         Args:
             weights (dict[str, float] | None, optional): The weight per asset at the start of
@@ -903,8 +903,7 @@ class AttributionConstruction:
         - Fama, E. F. and French, K. R. (2015). "A Five-Factor Asset Pricing Model."
           Journal of Financial Economics, 116(1), 1-22.
 
-        Also known as: performance attribution to risk factors, factor return attribution,
-        returns-based attribution, common and specific returns.
+        Also known as: factor return attribution, returns-based attribution.
 
         Referenced against:
         - empyrical, perf_attrib: https://github.com/stefan-jansen/empyrical-reloaded/blob/0.7.3/src/empyrical/perf_attrib.py#L5

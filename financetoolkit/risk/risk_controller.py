@@ -772,7 +772,7 @@ class Risk(
               here uses its own, and its event returns average the single-period returns at
               each offset where these are the price paths rebased to the period itself.
 
-        Also known as: predictive power, information coefficient, factor testing, alpha signal
+        Also known as: information coefficient analysis, IC analysis.
 
         As an example:
 

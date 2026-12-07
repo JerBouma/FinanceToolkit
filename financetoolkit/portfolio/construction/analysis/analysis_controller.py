@@ -548,12 +548,12 @@ class AnalysisConstruction:
           John Wiley & Sons, New York.
 
         Also known as:
-        - Volatility Contribution: risk decomposition, marginal contribution to risk, MCTR, risk budget
+        - Volatility Contribution: component risk, percentage contribution to risk
         - Conditional Value at Risk Contribution: component CVaR, component expected shortfall, CVaR contribution
         - Semideviation Contribution: downside risk contribution, downside deviation contribution
         - Mean Absolute Deviation Contribution: MAD contribution
         - Conditional Drawdown at Risk Contribution: CDaR contribution, drawdown contribution
-        - Value at Risk Contribution: component VaR, VaR contribution
+        - Value at Risk Contribution: component VaR
         - Entropic Value at Risk Contribution: EVaR contribution
         - Worst Realization Contribution: worst loss contribution, minimax contribution
         - Gini Mean Difference Contribution: GMD contribution
@@ -950,8 +950,7 @@ class AnalysisConstruction:
         - Rockafellar, R. T. and Uryasev, S. (2002). "Conditional Value-at-Risk for General
           Loss Distributions." Journal of Banking & Finance, 26(7), 1443-1471.
 
-        Also known as: portfolio risk report, risk summary, risk metrics of weights, VaR and CVaR of
-        a weighted portfolio.
+        Also known as: portfolio risk report, portfolio VaR.
 
         Args:
             weights (dict[str, float] | None, optional): The weight per asset; weights that sum to less than one hold the rest, 1 - Σw, as cash at the risk
@@ -1079,7 +1078,7 @@ class AnalysisConstruction:
         - Cornuejols, G., Peña, J. and Tütüncü, R. (2018). "Optimization Methods in
           Finance." 2nd edition, Cambridge University Press.
 
-        Also known as: share allocation, whole share rounding, lot sizing, order sizes.
+        Also known as: share allocation, lot sizing.
 
         Shares similar logic:
         - PyPortfolioOpt, DiscreteAllocation.lp_portfolio (integer programme): https://pyportfolioopt.readthedocs.io/en/latest/Postprocessing.html#pypfopt.discrete_allocation.DiscreteAllocation.lp_portfolio
@@ -1231,8 +1230,7 @@ class AnalysisConstruction:
         - Rubin, D. B. (1981). "The Bayesian Bootstrap." The Annals of Statistics, 9(1),
           130-134.
 
-        Also known as: walk-forward backtest, out-of-sample backtest, rolling
-        optimization, 1/N comparison.
+        Also known as: walk-forward backtest, rolling optimization backtest.
 
         Args:
             methods (list[str] | str | None, optional): The optimizers to backtest, as a list or comma separated.
@@ -1730,7 +1728,7 @@ class AnalysisConstruction:
 
         Also known as:
         - Historical Mean: mean historical return, arithmetic mean return, sample mean
-        - Geometric Mean: CAGR, compound annual growth rate, geometric mean return
+        - Geometric Mean: geometric mean return
         - Exponentially Weighted Mean: EWMA return, exponential mean return
         - Exponentially Weighted Geometric Mean: compounded EWMA return
         - CAPM Expected Return: CAPM return, equilibrium return, beta-implied return
@@ -2452,7 +2450,7 @@ class AnalysisConstruction:
 
         Also known as:
         - Sample Covariance: covariance matrix, empirical covariance, historical covariance
-        - Ledoit-Wolf Shrinkage: Ledoit-Wolf covariance, shrunk covariance, shrinkage towards the identity
+        - Ledoit-Wolf Shrinkage: Ledoit-Wolf covariance, shrinkage towards the identity
         - Ledoit-Wolf Constant Correlation Shrinkage: constant correlation model, Honey I Shrunk the Sample Covariance
           Matrix
         - Ledoit-Wolf Single Factor Shrinkage: single index shrinkage, market model shrinkage
@@ -2464,7 +2462,7 @@ class AnalysisConstruction:
         - Spectral Denoised Covariance: eigenvalue clipping, spectral denoising
         - Targeted Shrinkage Covariance: targeted shrinkage denoising
         - Gerber Covariance: Gerber statistic, Gerber matrix
-        - Detoned Covariance: detoned correlation, market-removed correlation
+        - Detoned Covariance: detoned covariance matrix
         - Factor Model Covariance: factor covariance, factor risk model, Fama-French covariance
         - Minimum Covariance Determinant: MCD, FastMCD, robust covariance
         - j-LoGo Covariance: LoGo, TMFG covariance, sparse inverse covariance
@@ -2709,8 +2707,8 @@ class AnalysisConstruction:
         assets, to see how much of it random returns alone could produce.
 
         Random matrix theory tells how much structure a correlation matrix would show if the returns were unrelated.
-        The eigenvalues of the correlation matrix of T periods of N unrelated returns with variance σ² fall between
-        the edges λ- and λ+ of the Marčenko-Pastur distribution. An eigenvalue above λ+ is signal (the market,
+        The eigenvalues of the correlation matrix of T periods of N unrelated returns fall between the lower and the
+        upper edge of the Marčenko-Pastur distribution. An eigenvalue above the upper edge is signal (the market,
         sectors, styles), the ones below it are indistinguishable from noise and are what the denoised covariance
         estimators average, remove or shrink (López de Prado, 2020, chapter 2).
 
@@ -2722,8 +2720,8 @@ class AnalysisConstruction:
         - Fit Error = sum(j=1..1000, (f(x_j) - k(x_j))^2)
 
         Where q = T / N, x_j are the 1,000 points between lambda_minus and lambda_plus and k is a Gaussian kernel
-        density of the eigenvalues. The density holds for λ between lambda_minus and lambda_plus. The noise variance
-        σ² minimizes the Fit Error (López de Prado, 2020, section 2.4), and the signal eigenvalues are those above
+        density of the eigenvalues. The density holds between the edges lambda_minus and lambda_plus. The noise variance
+        sigma^2 minimizes the Fit Error (López de Prado, 2020, section 2.4), and the signal eigenvalues are those above
         lambda_plus.
 
         For more information, see the following sources:
@@ -2736,8 +2734,7 @@ class AnalysisConstruction:
         - López de Prado, M. (2020). "Machine Learning for Asset Managers." Cambridge
           University Press, chapter 2.
 
-        Also known as: Marchenko-Pastur, Marcenko-Pastur fit, random matrix theory, RMT,
-        eigenvalue spectrum, noise eigenvalues, signal eigenvalues.
+        Also known as: Marchenko-Pastur fit, Marcenko-Pastur fit.
 
         Shares similar logic:
         - RiskLabAI, find_max_eval: https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/data/denoise/denoising.py#L138
@@ -3086,13 +3083,13 @@ class AnalysisConstruction:
           de Prado, M. (2020). "Machine Learning for Asset Managers." Cambridge University Press, chapters 2 and 3.
 
         Also known as:
-        - Pearson Correlation: correlation, linear correlation, correlation distance
+        - Pearson Correlation: Pearson's r, linear correlation
         - Spearman Rank Correlation: Spearman's rho, rank correlation
         - Kendall Rank Correlation: Kendall's tau, tau-b
         - Gerber Statistic: Gerber correlation, Gerber co-movement
         - Detoned Correlation: market-removed correlation
         - Distance Correlation: dCor, Brownian correlation
-        - Mutual Information: normalized mutual information, variation of information
+        - Mutual Information: normalized mutual information
         - Lower Tail Dependence: tail dependence matrix, lower tail dependence coefficient
         - Absolute Angular Codependence: absolute angular distance
         - Squared Angular Codependence: squared angular distance
@@ -3329,7 +3326,7 @@ class AnalysisConstruction:
         Also known as:
         - Hierarchical Clustering: agglomerative clustering, correlation clusters, dendrogram
         - Fast Threshold Clustering Algorithm: FTCA, threshold clustering
-        - Optimal Number of Clusters: ONC, k-means clustering, silhouette clustering
+        - Optimal Number of Clusters: ONC
 
         Referenced against:
         - skfolio, HierarchicalClustering (Hierarchical Clustering): https://skfolio.org/generated/skfolio.cluster.HierarchicalClustering.html
@@ -3486,9 +3483,9 @@ class AnalysisConstruction:
         how the return of one asset moves with the joint variation of two others.
 
         Coskewness extends skewness to several assets: it measures how the return of one asset moves with the joint
-        variation of two others, for example whether an asset tends to fall when the others swing widely. The skewness
-        of a portfolio with weights w is w'M3(w ⊗ w) / σ_p³, so M3 is the input of mean-variance-skewness
-        optimizations and the modified (Cornish-Fisher) VaR of a portfolio.
+        variation of two others, for example whether an asset tends to fall when the others swing widely. The third
+        moment of a portfolio follows from the matrix and the portfolio weights alone, so the matrix is the input of
+        mean-variance-skewness optimizations and of the modified (Cornish-Fisher) VaR of a portfolio.
 
         The formula for the coskewness matrix is as follows:
 
@@ -3501,10 +3498,10 @@ class AnalysisConstruction:
 
         Where r_{t,i} is the return of asset i in each of the T periods, mu_i its average return, w_t the weight of
         period t and span the span of the exponential weights. The first weights are those of the sample, semi and
-        CCC-GARCH estimators and the second those of the exponential one. The semi estimator puts min(r_{t,i} - mu_i,
-        0) in place of every deviation (only returns below the average count). The CCC-GARCH estimator takes the
-        standardized residuals of the CCC-GARCH(1, 1) model at the next-period volatilities, z_i,t σ_i,T+1 / s(z_i),
-        as the returns (Bollerslev, 1990), the next-period coskewness of the model.
+        CCC-GARCH estimators and the second those of the exponential one. The semi estimator counts only the deviations
+        below the average and sets the others to zero. The CCC-GARCH estimator uses as returns the standardized
+        residuals of the CCC-GARCH(1, 1) model, rescaled to unit variance and multiplied by each asset's volatility for
+        the next period (Bollerslev, 1990), which gives the coskewness the model expects for the next period.
 
         For more information, see the following papers:
 
@@ -3514,7 +3511,7 @@ class AnalysisConstruction:
           Comoments and Implications for Portfolio Selection." The Review of Financial
           Studies, 23(4), 1467-1502.
 
-        Also known as: coskewness, third co-moment matrix, M3.
+        Also known as: third co-moment matrix, M3.
 
         Shares similar logic:
         - PerformanceAnalytics (R), M3.MM (sample): https://github.com/cran/PerformanceAnalytics/blob/2.1.0/R/MultivariateMoments.R#L34
@@ -3628,7 +3625,7 @@ class AnalysisConstruction:
           Moments." European Financial Management, 12(1), 29-55.
         - Cajas, D. (2022). "Convex Optimization of Portfolio Kurtosis." SSRN 4202967.
 
-        Also known as: cokurtosis, fourth co-moment matrix, M4, semi cokurtosis.
+        Also known as: fourth co-moment matrix, M4.
 
         Shares similar logic:
         - PerformanceAnalytics (R), M4.MM (sample): https://github.com/cran/PerformanceAnalytics/blob/2.1.0/R/MultivariateMoments.R#L72
@@ -3726,10 +3723,10 @@ class AnalysisConstruction:
         The simulated histories come from one of the following:
 
         - The stationary bootstrap of Politis and Romano (1994), blocks of a random length with
-          a geometric distribution of mean block_size, wrapping from the last period to the
+          a geometric distribution of the chosen mean block length, wrapping from the last period to the
           first.
-        - The circular block bootstrap: blocks of block_size periods that wrap around.
-        - The moving block bootstrap: blocks of block_size periods that start where a whole
+        - The circular block bootstrap: blocks of a fixed length that wrap around.
+        - The moving block bootstrap: blocks of a fixed length that start where a whole
           block fits (Künsch, 1989).
         - The normal distribution: histories drawn from a multivariate normal distribution with
           the average returns and the sample covariance.
@@ -3746,8 +3743,7 @@ class AnalysisConstruction:
         - Tütüncü, R. H. and Koenig, M. (2004). "Robust Asset Allocation." Annals of
           Operations Research, 132, 157-187.
 
-        Also known as: bootstrapped expected returns, uncertainty set, estimation error,
-        block bootstrap.
+        Also known as: bootstrapped uncertainty set.
 
         Shares similar logic:
         - Riskfolio-Lib, bootstrapping: https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/parameters.html#ParamsEstimation.bootstrapping
@@ -3884,8 +3880,7 @@ class AnalysisConstruction:
         - Jolliffe, I. T. (1982). "A Note on the Use of Principal Components in
           Regression." Journal of the Royal Statistical Society, Series C, 31(3), 300-303.
 
-        Also known as: factor exposures, factor betas, loadings matrix, stepwise
-        regression, principal components regression.
+        Also known as: factor exposures, factor betas.
 
         Referenced against:
         - Riskfolio-Lib, loadings_matrix (backward selection, every factor kept): https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/parameters.html#ParamsEstimation.loadings_matrix
@@ -4196,33 +4191,25 @@ class AnalysisConstruction:
         Pooling (Meucci, 2008).
 
         Entropy Pooling turns views on the assets into a new set of probabilities for the historical periods. The
-        probabilities are those closest to equal probabilities in relative entropy, Σ p_t ln(p_t T), under which the
-        views hold. The returns themselves stay as they were, so the posterior keeps the fat tails and co-movements of
-        the history; only how much each period counts changes. The posterior expected returns and covariance matrix
-        follow from the probabilities.
+        probabilities are those closest to equal probabilities in relative entropy under which the views hold. The
+        returns themselves stay as they were, so the posterior keeps the fat tails and co-movements of the history; only
+        how much each period counts changes. The posterior expected returns and covariance matrix follow from the
+        probabilities.
 
-        Views are annualized, like those of the Black-Litterman model:
+        Views are annualized, like those of the Black-Litterman model, and can be set on the expected return of an
+        asset (an arithmetic return a year) or on the difference between the expected returns of two, on the
+        volatility of an asset, on the correlation of two assets, and as a ranking of the expected returns from the
+        highest to the lowest. A ranking view (Meucci, 2008) states only the order, not by how much: every asset's
+        expected return under the new probabilities is at most that of the asset ranked above it. Each view is an
+        equality or an inequality. The views on volatilities hold the expected returns found with the views on them,
+        and the views on correlations hold both the expected returns and the volatilities, the sequential treatment of
+        Meucci, Ardia and Keel (2011).
 
-        - views: the expected return of an asset ({"AAPL": 0.10}, an arithmetic return a
-          year) or the difference of two ({"AAPL-MSFT": 0.02}).
-        - volatility_views: the annualized volatility of an asset ({"AAPL": 0.25}).
-        - correlation_views: the correlation of two assets ({"AAPL-MSFT": 0.5}).
-        - ranking: an ordering of the expected returns, from the highest to the lowest
-          (["XOM", "MSFT", "AAPL"]), the ranking views of Meucci (2008): the inequalities
-          E_p[r_(k+1)] ≤ E_p[r_(k)] for every pair of neighbours, imposed with the views on
-          the expected returns. Only the order is stated, not by how much.
-
-        A view is an equality (a number) or an inequality, a pair (">=", 0.10) or ("<=", 0.10). The views on
-        volatilities hold the means found with the mean views, and the views on correlations hold both the means and
-        the volatilities, the sequential treatment of Meucci, Ardia and Keel (2011).
-
-        With opinions, a list of views of several experts, each a dictionary with the
-        keys "views", "volatility_views", "correlation_views" and "ranking", every opinion gets its
-        own posterior and these are pooled with the opinion weights (equal by default; any
-        weight left to sum to one goes to the equal prior probabilities): linearly,
-        p = Σ π_k p_k (Stone, 1961), or logarithmically, p ∝ Π p_k^π_k (Genest and Zidek,
-        1986), optionally weighing down opinions far from the consensus by
-        exp(-α KL(p_k ‖ c)) with α the divergence penalty.
+        The views of several experts can be pooled. Every expert's views give their own probabilities, which are
+        combined with the weights of the experts, any weight left to sum to one going to the equal prior probabilities:
+        linearly, as their weighted average (Stone, 1961), or logarithmically, as their weighted geometric average
+        scaled to sum to one (Genest and Zidek, 1986). Optionally, an expert far from the consensus weighs less, by a
+        penalty on the relative entropy of their probabilities to those of the consensus.
 
         For more information, see the following sources:
 
@@ -4235,8 +4222,7 @@ class AnalysisConstruction:
         - Genest, C. and Zidek, J. V. (1986). "Combining Probability Distributions: A
           Critique and an Annotated Bibliography." Statistical Science, 1(1), 114-135.
 
-        Also known as: fully flexible views, fully flexible probabilities, opinion pooling,
-        views on scenarios, ranking views, ordering views.
+        Also known as: fully flexible views, fully flexible probabilities.
 
         Referenced against:
         - skfolio, EntropyPooling: https://skfolio.org/generated/skfolio.prior.EntropyPooling.html
@@ -4245,16 +4231,18 @@ class AnalysisConstruction:
         Args:
             views (dict[str, float | tuple[str, float]] | None, optional): The annualized expected return
                 views, per asset or pair of assets: a number, or a pair such as (">=", 0.10) for an
-                inequality. Defaults to None.
+                inequality, such as {"AAPL": 0.10} or {"AAPL-MSFT": 0.02} for the difference between two.
+                Defaults to None.
             volatility_views (dict[str, float | tuple[str, float]] | None, optional): The annualized
                 volatility views, per asset: a number, or a pair such as ("<=", 0.25). Defaults to None.
             correlation_views (dict[str, float | tuple[str, float]] | None, optional): The correlation
                 views, per pair of assets: a number, or a pair such as (">=", 0.5). Defaults to None.
             ranking (list[str] | None, optional): Assets from the highest expected return
-                to the lowest, at least two. Defaults to None.
+                to the lowest, at least two, such as ["XOM", "MSFT", "AAPL"]. Defaults to None.
             opinions (list[dict] | None, optional): The views of several experts to pool,
-                instead of views, volatility_views, correlation_views and ranking. Defaults
-                to None.
+                instead of views, volatility_views, correlation_views and ranking: a list with a
+                dictionary per expert with the keys "views", "volatility_views", "correlation_views"
+                and "ranking". Defaults to None.
             opinion_weights (list[float] | None, optional): The weight of every opinion,
                 summing to at most one. Defaults to None, equal weights.
             pooling (str, optional): How the opinions are pooled. Options are: "linear" (arithmetic mixture),

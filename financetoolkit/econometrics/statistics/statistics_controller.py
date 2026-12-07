@@ -88,7 +88,7 @@ class StatisticsEconometrics:
         - pandas-ta-classic, linreg: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/linreg.py#L92
 
         Also known as: LINEARREG, linear regression indicator, end-point moving average, least squares moving average,
-        LSMA, TSF, time series forecast, linear regression slope, intercept, angle.
+        LSMA, TSF, time series forecast.
 
         Args:
             period (str | None, optional): The data frequency (daily, weekly, monthly, quarterly, or
@@ -201,7 +201,7 @@ class StatisticsEconometrics:
         Referenced against:
         - pandas-ta-classic, slope: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/momentum/slope.py#L12
 
-        Also known as: slope, rise over run, average change per period, angle.
+        Also known as: rise over run, average change per period.
 
         Args:
             period (str | None, optional): The data frequency (daily, weekly, monthly, quarterly, or
@@ -297,7 +297,7 @@ class StatisticsEconometrics:
         """
         Calculate the Pearson Correlation of every series with another: how closely they move
         together, with the benchmark, another ticker of the Toolkit (or series of the data) or
-        another price column of the same ticker, such as the high against the low as in TA-Lib.
+        another price column of the same ticker, such as the high against the low.
 
         The Pearson correlation measures how closely two series move together in a straight-line relation. It is +1
         when the two series move up and down together, -1 when they move in opposite directions and around 0 when they
@@ -315,7 +315,7 @@ class StatisticsEconometrics:
         the two leads:
 
         - ρ(k) = Corr(Xₜ, Yₜ₊ₖ) for k = -`lags`..`lags`, over the dates where both exist; a large ρ(k)
-          at a positive k means the asset moves first and `against` follows k periods later
+          at a positive k means the asset moves first and the other series follows k periods later
 
         By default the correlation is that of the returns, so it shows whether the moves of two assets go together. On
         price levels (the adjusted close), two series that both trend have a high correlation even when their daily
@@ -333,8 +333,7 @@ class StatisticsEconometrics:
         - TA-Lib, CORREL: https://ta-lib.org/functions/correl.html
         - pandas-ta-classic, correl: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/statistics/correl.py#L11
 
-        Also known as: CORREL, Pearson correlation coefficient, rolling correlation, correlation with the benchmark,
-        cross-correlation, CCF, lead-lag correlation.
+        Also known as: CORREL, Pearson correlation coefficient, cross-correlation, CCF.
 
         Args:
             period (str | None, optional): The data frequency (daily, weekly, monthly, quarterly, or
@@ -518,9 +517,10 @@ class StatisticsEconometrics:
         Calculate the Percentile of a series: the value below which a given share of the
         observations lies, by default the median (0.5), such as the upper quartile (0.75).
 
-        A percentile of a series is the value below which a given share of its observations lies: the 0.5 percentile
-        is the median and the 0.75 percentile the upper quartile. The rolling median is a moving average that a single
-        outlier, such as one day with a spike, does not pull along, as it depends only on the order of the prices.
+        A percentile of a series is the value below which a given share of its observations lies: the 0.5 quantile (the
+        50th percentile) is the median and the 0.75 quantile (the 75th percentile) the upper quartile. The rolling
+        median is a moving average that a single outlier, such as one day with a spike, does not pull along, as it
+        depends only on the order of the prices.
 
         The formula for the Percentile is as follows:
 
@@ -532,8 +532,8 @@ class StatisticsEconometrics:
 
         Where n is the number of observations of the whole sample or of the rolling window and y_0 <= ... <= y_(n - 1)
         are the sorted values, positions counted from 0. Linear interpolates between the two values around the
-        position (Hyndman and Fan's definition 7); the 0.5 percentile is then the median, the middle value or the mean
-        of the two middle values. Nearest Rank is the k-th smallest value (Hyndman and Fan's definition 1).
+        position (Hyndman and Fan's definition 7); the 0.5 quantile is then the median, the middle value or the mean of
+        the two middle values. Nearest Rank is the k-th smallest value (Hyndman and Fan's definition 1).
 
         For more information, see the following sources:
 
@@ -587,7 +587,7 @@ class StatisticsEconometrics:
           each over the dates it has a value. With `rolling`, the first value needs a full window of data from the
           start date.
         - The nearest rank agrees with TA-Lib's PERCENTILE, and the linear interpolation with pandas-ta-classic's
-          quantile. The linear 0.5 percentile, the median, agrees with TA-Lib's MEDIAN, pandas-ta-classic's median
+          quantile. The linear 0.5 quantile, the median, agrees with TA-Lib's MEDIAN, pandas-ta-classic's median
           and finta's SMM (whose default window is 9).
         - The percentile is a decimal (0.5 is the median) where TA-Lib takes a percentage.
         - The percentile is 0.5 and the method the linear interpolation by default.
@@ -662,6 +662,13 @@ class StatisticsEconometrics:
 
         Where Close(t) is the latest price and the window holds the earlier prices it is compared with: every earlier
         observation (n - 1 of them) over the full history, or the prices of the rolling window.
+
+        A Percent Rank near 1 marks a price close to the top of its range and near 0 one close to the bottom, without
+        any assumption about the distribution of the prices, so an outlier moves it no more than any other price.
+        Over a rolling window it works as a bounded oscillator: a value above 0.9 says the price is higher than 90% of
+        the window, a stretched level for a mean-reversion strategy and a confirmation of strength for a trend follower.
+        It only counts the order of the prices, not how far apart they are, so two very different rallies can share
+        the same Percent Rank.
 
         For more information, see the following sources:
 
@@ -778,12 +785,17 @@ class StatisticsEconometrics:
         Where Mean(Close) and StdDev(Close) are the mean and the sample standard deviation (ddof=1) of the full
         history or of every rolling window.
 
-        A large absolute value marks a price far from its average.
+        A large absolute value marks a price far from its average: for normally distributed prices about 95% of the
+        values lie within 2 of it, so a Z-Score beyond 2 or -2 is unusual and one beyond 3 rare. Prices are rarely
+        normal and trend over time, so over the full history the Z-Score mostly reflects the trend; a rolling window
+        compares the price with its recent range instead, which is how mean-reversion strategies use it, buying below
+        -2 and selling above 2 for a price that returns to its average. It is in units of the dispersion of the
+        window, so the same move gives a smaller Z-Score after a volatile stretch than after a calm one.
 
         Referenced against:
         - pandas-ta-classic, zscore: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/statistics/zscore.py#L12
 
-        Also known as: z-score, standard score, ZSCORE, normalized price.
+        Also known as: standard score, ZSCORE.
 
         Args:
             period (str | None, optional): The data frequency (daily, weekly, monthly, quarterly, or
@@ -888,6 +900,12 @@ class StatisticsEconometrics:
 
         Where n is the number of observations of the full history or of the rolling window, and mean(Close) the
         average of those same observations.
+
+        The Mean Absolute Deviation is in the units of the price, so it compares only between series of a similar
+        price level; dividing it by the mean gives a relative figure. For normally distributed prices it is about 0.8
+        times the standard deviation, and a ratio well below that points to a few large deviations, fat tails, that
+        the standard deviation weighs more heavily. A rising rolling Mean Absolute Deviation shows the prices
+        spreading out, as in a breakout or a sell-off, and a falling one a market that is settling into a range.
 
         For more information, see the following sources:
 
@@ -1354,7 +1372,7 @@ class StatisticsEconometrics:
         - Permutation Entropy: ordinal pattern entropy
         - Spectral Entropy: power spectral entropy
         - Singular Value Decomposition Entropy: SVD entropy
-        - Shannon Entropy: plug-in entropy, entropy rate, entropy features
+        - Shannon Entropy: plug-in entropy
         - Lempel-Ziv Entropy: LZ entropy
         - Kontoyiannis Entropy: match-length entropy estimator
         - Share Entropy: ENTP, entropy of prices
@@ -1615,7 +1633,7 @@ class StatisticsEconometrics:
         Referenced against:
         - antropy, lziv_complexity: https://github.com/raphaelvallat/antropy/blob/v0.2.3/src/antropy/entropy.py#L915
 
-        Also known as: LZ complexity, LZ76, Lempel-Ziv-Welch complexity, LZC.
+        Also known as: LZ complexity, LZ76, LZC.
 
         Args:
             period (str | None, optional): The data frequency (daily, weekly, monthly, quarterly, or
@@ -1747,7 +1765,7 @@ class StatisticsEconometrics:
         - antropy, hjorth_params: https://github.com/raphaelvallat/antropy/blob/v0.2.3/src/antropy/entropy.py#L1126
         - antropy, num_zerocross: https://github.com/raphaelvallat/antropy/blob/v0.2.3/src/antropy/entropy.py#L1033
 
-        Also known as: Hjorth activity, Hjorth mobility, Hjorth complexity, zero-crossing rate.
+        Also known as: Hjorth activity, Hjorth mobility, Hjorth complexity.
 
         Args:
             period (str | None, optional): The data frequency (daily, weekly, monthly, quarterly, or
@@ -1893,8 +1911,8 @@ class StatisticsEconometrics:
         Electroacoustics, 15(2), 70-73.
 
         Also known as:
-        - Periodogram: power spectrum, spectrum, spectral density, frequency domain, spectral analysis, cycles
-        - Welch Method: Welch's method, Welch periodogram, averaged periodogram, power spectral density
+        - Periodogram: power spectrum, sample spectrum
+        - Welch Method: Welch's method, averaged periodogram
 
         Referenced against:
         - scipy, signal.periodogram (Periodogram): https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.periodogram.html
@@ -2025,8 +2043,7 @@ class StatisticsEconometrics:
           on time averaging over short, modified periodograms." IEEE Transactions on Audio and Electroacoustics,
           15(2), 70-73.
 
-        Also known as: spectral coherence, coherency, squared coherence, cross-spectrum, cross-spectral analysis,
-        phase spectrum, lead-lag by frequency.
+        Also known as: spectral coherence, magnitude-squared coherence, coherency.
 
         Referenced against:
         - scipy, signal.coherence: https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.coherence.html

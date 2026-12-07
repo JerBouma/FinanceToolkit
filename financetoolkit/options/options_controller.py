@@ -52,7 +52,7 @@ class OptionsBase:
         """
         Initializes the Options Controller Class. The Options module is meant to calculate important options
         metrics such as the First, Second and Third Order Greeks, the Black Scholes Model and the Option
-        Chains as well as Implied Volatilities, Breeden—Litzenberger and more.
+        Chains as well as Implied Volatilities, Breeden-Litzenberger and more.
 
         Each dataset is either the data itself or a function without arguments that retrieves
         it, which is called when a calculation first needs that dataset. The Toolkit passes
@@ -494,7 +494,7 @@ class OptionsBase:
         Finance has no options for a ticker, the theoretical prices of the Black-Scholes model and the Greeks give
         an understanding of what its options would be worth over time.
 
-        Also known as: calls, puts, strike prices, expiry dates, option data.
+        Also known as: options chain.
 
         Data source:
         - Yahoo Finance, option chains (options):
@@ -707,5 +707,5 @@ class Options(
     """
     The Options module is meant to calculate important options metrics such as the
     First, Second and Third Order Greeks, the Black Scholes Model and the Option Chains as well as
-    Implied Volatilities, Breeden—Litzenberger and more.
+    Implied Volatilities, Breeden-Litzenberger and more.
     """

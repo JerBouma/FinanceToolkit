@@ -967,7 +967,8 @@ class OptimizationConstruction:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Calculate the efficient frontier.
+        Calculate the efficient frontier: the portfolios with the lowest volatility for every level of expected
+        return, and their weights.
 
         The efficient frontier of Markowitz (1952) is the set of portfolios with the lowest volatility for each level of
         expected return, from the minimum variance portfolio up to the highest return the weight bounds allow. Every
@@ -1869,8 +1870,8 @@ class OptimizationConstruction:
         Where A and D are the covariance blocks of the two halves of a cluster and B the block between them, M the
         step-up matrix that spreads the assets of the other half over those of this one (the identity for halves of
         equal size), 1 a vector of ones and Var_IV the variance of the inverse variance portfolio of a block. A_tilde
-        is made symmetric, and by the third line its inverse gives the minimum variance weights of the half up to a
-        scale. D_tilde is the same for the other half and α is the share of the first half.
+        is made symmetric, and its inverse times a vector of ones gives the minimum variance weights of the half up
+        to a scale. D_tilde is the same for the other half and α is the share of the first half.
 
         The halves are then split further on Ã and D̃. The assets are clustered and
         ordered as in Hierarchical Risk Parity, so γ = 0 gives its weights.
@@ -3289,9 +3290,10 @@ class OptimizationConstruction:
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - CVaR = zeta_0 + sum(t=1..T, max(0, -X_t - zeta_0)) / (alpha * T)
 
-        It only looks at the losses in the tail, which makes it a coherent measure of risk that rewards
-        diversification, but with alpha = 0.05 it rests on one period in twenty, so the weights move more from one
-        sample to the next than those of the minimum variance portfolio.
+        The Conditional Value at Risk is a coherent measure of risk (Acerbi and Tasche, 2002): unlike the Value at
+        Risk, the risk of a combination of portfolios is never more than the sum of their risks, so diversification is
+        never penalized. It only looks at the losses in the tail, so with alpha = 0.05 it rests on one period in twenty
+        and the weights move more from one sample to the next than those of the minimum variance portfolio.
 
         The Mean-CDaR Optimization weighs the expected return of a portfolio against its Conditional Drawdown at Risk
         (CDaR), the average of the worst alpha share of the drawdowns of the uncompounded cumulative return of the
@@ -3371,6 +3373,8 @@ class OptimizationConstruction:
           Value-at-Risk." Journal of Risk, 2(3), 21-41.
         - Conditional Value at Risk, Conditional Drawdown at Risk: Rockafellar, R. T. and Uryasev, S. (2002).
           "Conditional Value-at-Risk for General Loss Distributions." Journal of Banking & Finance, 26(7), 1443-1471.
+        - Conditional Value at Risk: Acerbi, C. and Tasche, D. (2002). "On the Coherence of Expected Shortfall."
+          Journal of Banking & Finance, 26(7), 1487-1503.
         - Conditional Value at Risk: Martin, R. D., Rachev, S. T. and Siboulet, F. (2003). "Phi-Alpha Optimal
           Portfolios and Extreme Risk Management." Wilmott Magazine, November, 70-83.
         - Conditional Drawdown at Risk, Maximum Drawdown, Average Drawdown: Chekhlov, A., Uryasev, S. and Zabarankin,
@@ -3382,22 +3386,17 @@ class OptimizationConstruction:
           Cutting-Plane and Column Generation Algorithms: Applications to Network Design." Networks, 49(1), 3-17.
 
         Also known as:
-        - Mean Absolute Deviation: MAD, mean-MAD portfolio, mean absolute deviation portfolio
-        - Semideviation: semi-deviation, downside deviation, mean-semivariance, Sortino-optimal portfolio
-        - Lower Partial Moment: LPM, first lower partial moment
-        - Worst Realization: minimax portfolio, worst loss
-        - Gini Mean Difference: GMD, mean-Gini, Gini-optimal portfolio
-        - Tail Gini: Gini shortfall
-        - Range: return range
-        - Conditional Value at Risk Range: CVaR range
-        - Tail Gini Range: TG range
-        - Ulcer Index: mean-Ulcer, UI
-        - Conditional Value at Risk: CVaR, expected shortfall, minimum CVaR weights, mean-CVaR, tail risk
-          optimization, maximum CVaR ratio weights, maximum STARR, stable tail adjusted return ratio, mean-CVaR
-          tangency portfolio
-        - Conditional Drawdown at Risk: CDaR, minimum CDaR, minimum drawdown weights, drawdown optimization
-        - Maximum Drawdown: MDD, minimum maximum drawdown
-        - Average Drawdown: minimum average drawdown
+        - Mean Absolute Deviation: mean-MAD portfolio, Konno-Yamazaki model
+        - Semideviation: mean-semideviation portfolio, mean-semivariance portfolio
+        - Lower Partial Moment: mean-LPM portfolio
+        - Worst Realization: minimax portfolio
+        - Gini Mean Difference: mean-Gini portfolio
+        - Ulcer Index: mean-Ulcer portfolio
+        - Conditional Value at Risk: mean-CVaR portfolio, mean-expected shortfall portfolio, minimum CVaR portfolio,
+          maximum STARR portfolio
+        - Conditional Drawdown at Risk: mean-CDaR portfolio, minimum CDaR portfolio
+        - Maximum Drawdown: minimum maximum drawdown portfolio
+        - Average Drawdown: minimum average drawdown portfolio
 
         Referenced against:
         - skfolio, MeanRisk: https://skfolio.org/generated/skfolio.optimization.MeanRisk.html
@@ -3837,8 +3836,7 @@ class OptimizationConstruction:
         - Charnes, A. and Cooper, W. W. (1962). "Programming with Linear Fractional
           Functionals." Naval Research Logistics Quarterly, 9(3-4), 181-186.
 
-        Also known as: robust mean-variance, robust Markowitz, max-min portfolio,
-        uncertainty set optimization.
+        Also known as: robust mean-variance, robust Markowitz.
 
         Referenced against:
         - Riskfolio-Lib, Portfolio.wc_optimization (box): https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/portfolio.html#Portfolio.Portfolio.wc_optimization
@@ -4108,8 +4106,7 @@ class OptimizationConstruction:
         min over τ of τ + E[max(-X - τ, 0)] / α the loss is the maximum of two
         linear pieces, and its worst case is min λε + Σ s_t / T over λ ≥ 0 with s_t bounding
         each piece in period t after the most harmful shift of the returns. Per asset that
-        shift is either none or down to -100%, so the programme has n + 2 + T + 2n
-        variables and is solved exactly with HiGHS. At a radius of 0 it is the historical
+        shift is either none or down to -100%, so the worst case is found exactly. At a radius of 0 it is the historical
         mean-CVaR portfolio.
 
         For more information, see the following papers:
@@ -4494,8 +4491,7 @@ class OptimizationConstruction:
         - Grinold, R.C. and Kahn, R.N. (2000). "Active Portfolio Management." 2nd edition,
           McGraw-Hill.
 
-        Also known as: index tracking, benchmark tracking, minimum active risk, maximum
-        information ratio portfolio.
+        Also known as: index tracking, benchmark tracking, minimum active risk portfolio.
 
         Referenced against:
         - skfolio, BenchmarkTracker (tracking error): https://skfolio.org/generated/skfolio.optimization.BenchmarkTracker.html

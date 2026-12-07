@@ -59,8 +59,7 @@ class DiagnosticsEconometrics:
         The Lagrange Multiplier (LM) test regresses the squared, demeaned returns on q lags of themselves and tests
         whether the R-squared of that regression is significantly different from zero. The weighted test of Fisher and
         Gallagher (2012) works from the autocorrelations of the squared returns instead and gives the first lags the
-        most weight, so a test over many lags is not diluted by the later ones and keeps its power. It is the ARCH
-        test R's rugarch reports for a fitted GARCH model.
+        most weight, so a test over many lags is not diluted by the later ones and keeps its power.
 
         The formula for the ARCH-LM test is as follows:
 
@@ -77,8 +76,9 @@ class DiagnosticsEconometrics:
         which give it the mean and variance of Q_W.
 
         A significant result (low p-value) indicates that the returns exhibit volatility clustering, and a
-        GARCH-family model is an appropriate choice for them. A high p-value suggests fitting a GARCH model would not
-        be meaningful, since there is no detectable time-varying volatility to model.
+        GARCH-family model is an appropriate choice for them. A high p-value only means that the test finds
+        no volatility clustering at these lags, not that the volatility is constant: the test may lack the power to
+        detect it, and a GARCH model may still be worth checking on a longer sample.
 
         For more information about the method, see the following papers:
 
@@ -89,7 +89,7 @@ class DiagnosticsEconometrics:
         Time Series Goodness of Fit Testing." Journal of the American Statistical
         Association, 107(498), 777-787.
 
-        Also known as: ARCH-LM test, Engle's ARCH test, weighted ARCH-LM test, McLeod-Li test.
+        Also known as: ARCH-LM test, Engle's ARCH test, weighted ARCH-LM test.
 
         Referenced against:
         - statsmodels, het_arch: https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.het_arch.html
@@ -206,7 +206,7 @@ class DiagnosticsEconometrics:
         - Jarque, C.M. and Bera, A.K. (1987). "A Test for Normality of Observations
         and Regression Residuals." International Statistical Review, 55(2), 163-172.
 
-        Also known as: JB test, normality test.
+        Also known as: JB test.
 
         Referenced against:
         - statsmodels, jarque_bera: https://www.statsmodels.org/stable/generated/statsmodels.stats.stattools.jarque_bera.html
@@ -421,10 +421,10 @@ class DiagnosticsEconometrics:
         Normal Samples." Biometrika, 70(1), 227-234.
 
         Also known as:
-        - Shapiro-Wilk Test: Shapiro-Wilk W test, SW test, normality test
+        - Shapiro-Wilk Test: Shapiro-Wilk W test, SW test
         - Anderson-Darling Test: AD test, Anderson-Darling A-squared test
         - Lilliefors Test: Kolmogorov-Smirnov normality test, KS normality test
-        - D'Agostino-Pearson Test: D'Agostino K-squared test, omnibus normality test, normaltest
+        - D'Agostino-Pearson Test: D'Agostino K-squared test, omnibus normality test
 
         Referenced against:
         - scipy, shapiro (Shapiro-Wilk Test): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.shapiro.html
@@ -681,7 +681,7 @@ class DiagnosticsEconometrics:
         - Kanzler, L. (1999). "Very Fast and Correctly Sized Estimation of the BDS Statistic."
         Working paper, University of Oxford.
 
-        Also known as: Brock-Dechert-Scheinkman test, BDS independence test, nonlinearity test.
+        Also known as: Brock-Dechert-Scheinkman test, BDS independence test.
 
         Referenced against:
         - statsmodels, bds: https://www.statsmodels.org/stable/generated/statsmodels.tsa.stattools.bds.html
@@ -865,7 +865,7 @@ class DiagnosticsEconometrics:
 
         Also known as:
         - Ljung-Box Test: Ljung-Box Q test, LB test, Q statistic, portmanteau test, weighted Ljung-Box test
-        - Box-Pierce Test: Box-Pierce Q test, portmanteau test, weighted Box-Pierce test
+        - Box-Pierce Test: Box-Pierce Q test, weighted Box-Pierce test
 
         Referenced against:
         - statsmodels, acorr_ljungbox (Ljung-Box Test, Box-Pierce Test): https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.acorr_ljungbox.html
@@ -1128,8 +1128,7 @@ class DiagnosticsEconometrics:
         Tests Using Ranks and Signs." Journal of Business & Economic Statistics, 18(1), 1-9.
 
         Also known as:
-        - Lo-MacKinlay Variance Ratio Test: VR test, variance ratio test, Lo-MacKinlay test, random walk test, mean
-        reversion test, trending or mean-reverting
+        - Lo-MacKinlay Variance Ratio Test: VR test, Lo-MacKinlay test, mean reversion test, trending or mean-reverting
         - Chow-Denning Test: Chow-Denning multiple variance ratio test, multiple variance ratio test, CD test
         - Wright Rank Test: R1 test, Wright's rank test, rank variance ratio test
         - Wright Rank Score Test: R2 test, Wright's rank score test
@@ -1393,10 +1392,10 @@ class DiagnosticsEconometrics:
         section 17.3 (17.3.2 for the Chu-Stinchcombe-White test).
 
         Also known as:
-        - OLS-CUSUM Test: CUSUM test, CUSUM of OLS residuals test, Ploberger-Kramer test, structural break test
+        - OLS-CUSUM Test: CUSUM test, CUSUM of OLS residuals test, Ploberger-Kramer test
         - Recursive CUSUM Test: CUSUM of recursive residuals, Brown-Durbin-Evans test, recursive CUSUM test
-        - Chu-Stinchcombe-White Test: CSW CUSUM, CSW test, bubble test
-        - CUSUM of Squares Test: CUSUMSQ, CUSUM of squares, variance break test
+        - Chu-Stinchcombe-White Test: CSW CUSUM, CSW test
+        - CUSUM of Squares Test: CUSUMSQ, CUSUM of squares
 
         Referenced against:
         - statsmodels, breaks_cusumolsresid (OLS-CUSUM Test): https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.breaks_cusumolsresid.html
@@ -1545,8 +1544,7 @@ class DiagnosticsEconometrics:
         - Engle, R.F. and Ng, V.K. (1993). "Measuring and Testing the Impact of News on
         Volatility." The Journal of Finance, 48(5), 1749-1778.
 
-        Also known as: sign bias test, Engle-Ng test, size bias test, leverage effect test, asymmetric volatility
-        test, GARCH residual diagnostics.
+        Also known as: Engle-Ng test, Engle-Ng sign bias test.
 
         Referenced against:
         - rugarch (R), signbias: https://github.com/cran/rugarch/blob/1.5-6/R/rugarch-tests.R#L195
@@ -1683,8 +1681,7 @@ class DiagnosticsEconometrics:
         European Monetary System: Mean Reversion, Conditional Heteroscedasticity, and
         Jumps." Journal of Business & Economic Statistics, 11(3), 351-360.
 
-        Also known as: adjusted Pearson goodness of fit test, chi-squared goodness of fit test, probability integral
-        transform test, GARCH distribution test, GARCH residual diagnostics.
+        Also known as: adjusted Pearson goodness of fit test, chi-squared goodness of fit test.
 
         Referenced against:
         - rugarch (R), gof: https://github.com/cran/rugarch/blob/1.5-6/R/rugarch-tests.R#L223
@@ -1841,8 +1838,7 @@ class DiagnosticsEconometrics:
         - Imhof, J.P. (1961). "Computing the Distribution of Quadratic Forms in Normal Variables."
         Biometrika, 48(3/4), 419-426.
 
-        Also known as: Nyblom test, Hansen stability test, parameter constancy test, parameter instability test, GARCH
-        stability test, structural change in GARCH, Hansen OLS stability test, beta stability test.
+        Also known as: Nyblom-Hansen test, Hansen stability test, parameter constancy test.
 
         Referenced against:
         - statsmodels, breaks_hansen (linear model): https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.breaks_hansen.html
@@ -2031,8 +2027,7 @@ class DiagnosticsEconometrics:
         - Hansen, L.P. (1982). "Large Sample Properties of Generalized Method of Moments
         Estimators." Econometrica, 50(4), 1029-1054.
 
-        Also known as: GMM orthogonality test, moment test, Hansen J test of standardized residuals, GARCH residual
-        diagnostics, conditional moment test.
+        Also known as: GMM orthogonality test, conditional moment test.
 
         Shares similar logic:
         - rugarch (R), GMMTest: https://github.com/cran/rugarch/blob/1.5-6/R/rugarch-tests.R#L534

@@ -127,11 +127,7 @@ class SignificanceEconometrics:
         the first dates they were reached, so the start date works as the anchor of an event window: the rise from the
         start to the peak, the date of the peak and the fall from it to the latest value.
 
-        Also known as: highest since, lowest since, record high, multi-year high, level percentile, historical
-        percentile, how unusual is the latest value, change since, change between two dates, cumulative change, event
-        window, peak, trough, drawdown from the peak, change from the high, change from the low, multiple, compound
-        annual growth rate (CAGR), annualised change, peak to trough, time to recover the peak, change in percentage
-        points, how often at or below a level, the last time above a level.
+        Also known as: historical percentile, highest since, lowest since.
 
         Referenced against:
         - scipy, percentileofscore (kind="mean"): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.percentileofscore.html
@@ -329,8 +325,7 @@ class SignificanceEconometrics:
         ties. The VaR Multiple is NaN when the trailing alpha quantile is zero or positive, as there is no loss to
         scale the change by.
 
-        Also known as: sigma move, largest move since, biggest daily rise since, standardized change, yield move
-        significance.
+        Also known as: sigma move, standardized move.
 
         Referenced against:
         - scipy, percentileofscore (kind="mean"): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.percentileofscore.html
@@ -525,9 +520,6 @@ class SignificanceEconometrics:
         labelled by the year it ends; the same month for both gives the change over twelve months. A year without the
         value of either month has no change, so the current year is empty until its last month is published.
 
-        Also known as: same period each year, seasonal change, year-to-date comparison, change from February to
-        October, largest since, fastest since, seasonality.
-
         Args:
             from_month (int, optional): The month the window starts, 1 (January) to 12
                 (December). Defaults to 1.
@@ -677,11 +669,10 @@ class SignificanceEconometrics:
         highest x(t) over a positive or above-level run, the lowest over a negative or below-level run and the level
         (0 without one) for a run at it; the Peak Date is the first date of the run the Peak was reached.
 
-        The tolerance makes a value within a rounding error of the level equal to it, so an inflation rate that
-        reaches the model as 3.7 / 100 = 0.037000000000000005 is "At Level" for the level 0.037 and not above it.
+        A value within a rounding error of the level counts as equal to it, so an inflation rate of 3.7% is "At Level"
+        for a level of 3.7% even when converting it to a decimal leaves a tiny difference.
 
-        Also known as: streak, run length, consecutive months, months in a row, how long has it been negative, first
-        positive since, every run above a level, spells, episodes above a threshold, how high did it get.
+        Also known as: run length, spells.
 
         Args:
             period (str | None, optional): The data frequency (daily, weekly, monthly, quarterly, or

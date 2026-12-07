@@ -100,8 +100,8 @@ class DynamicsEconometrics:
         - Hamilton, J.D. (1989). "A New Approach to the Economic Analysis of Nonstationary
           Time Series and the Business Cycle." Econometrica, 57(2), 357-384.
 
-        Also known as: Markov switching model, hidden Markov model, regime detection, bull and bear regimes, MS-AR,
-        Markov switching autoregression.
+        Also known as: Markov switching model, Hamilton regime-switching model, MS-AR, Markov switching
+        autoregression.
 
         Args:
             period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or
@@ -249,12 +249,12 @@ class DynamicsEconometrics:
         - psi_star(t+1) = rho * (-sin(lambda) * psi_t + cos(lambda) * psi_{star,t}) + kappa_{star,t}
 
         Where y_t is the series, mu_t the trend, psi_t the cycle and epsilon_t the irregular noise, normal with mean 0.
-        The second and third lines are the local linear trend, a level and a slope beta_t that drift; the local level has
-        no slope (mu(t+1) = mu_t + eta_t) and the smooth trend keeps the drifting slope without the noise eta_t
-        (mu(t+1) = mu_t + beta_t, an integrated random walk). The cycle is damped (0 < rho < 1) and stochastic, with
-        frequency lambda and the Cycle Period 2 * pi / lambda, and the Irregular is the series less the trend and the
-        cycle. The variances, rho and lambda are fitted by Maximum Likelihood with the Kalman filter, and the components
-        are the smoothed estimates given the whole sample.
+        The equations of the level and the slope are the local linear trend, a level and a slope beta_t that drift; the
+        local level has no slope (mu(t+1) = mu_t + eta_t) and the smooth trend keeps the drifting slope without the
+        noise eta_t (mu(t+1) = mu_t + beta_t, an integrated random walk). The cycle is damped (0 < rho < 1) and
+        stochastic, with frequency lambda and the Cycle Period 2 * pi / lambda, and the Irregular is the series less the
+        trend and the cycle. The variances, rho and lambda are fitted by Maximum Likelihood with the Kalman filter, and
+        the components are the smoothed estimates given the whole sample.
 
         The trend shows where the series is heading and the cycle how far it lies above or below that path. The Trend
         Standard Error is the square root of the smoothed variance of mu_t, so a band of ±1.96 standard errors around
@@ -267,8 +267,7 @@ class DynamicsEconometrics:
         - Harvey, A.C. and Jaeger, A. (1993). "Detrending, Stylized Facts and the Business
           Cycle." Journal of Applied Econometrics, 8(3), 231-247.
 
-        Also known as: UCM, structural time series model, local level model, local linear trend, trend-cycle
-        decomposition, output gap.
+        Also known as: UCM, structural time series model, local level model, local linear trend model.
 
         Shares similar logic:
         - statsmodels, UnobservedComponents: https://www.statsmodels.org/stable/generated/statsmodels.tsa.statespace.structural.UnobservedComponents.html
@@ -423,7 +422,7 @@ class DynamicsEconometrics:
         - Bai, J. and Perron, P. (2003). "Computation and Analysis of Multiple Structural
           Change Models." Journal of Applied Econometrics, 18(1), 1-22.
 
-        Also known as: Bai-Perron test, multiple structural breaks, change point detection, regime shifts.
+        Also known as: Bai-Perron test, multiple structural break test.
 
         Args:
             period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or
@@ -571,8 +570,7 @@ class DynamicsEconometrics:
         - Jackson, B. et al. (2005). "An Algorithm for Optimal Partitioning of Data on an
         Interval." IEEE Signal Processing Letters, 12(2), 105-108.
 
-        Also known as: PELT, change point detection, changepoints, variance change points, volatility regimes,
-        segmentation, multiple structural breaks.
+        Also known as: PELT, pruned exact linear time, change point detection.
 
         Referenced against:
         - ruptures, Pelt: https://github.com/deepcharles/ruptures/blob/v1.1.10/src/ruptures/detection/pelt.py#L11
@@ -732,8 +730,7 @@ class DynamicsEconometrics:
         - Zivot, E. and Wang, J. (2006). "Modeling Financial Time Series with S-PLUS."
           Springer, 2nd edition, chapter 9.
 
-        Also known as: Kalman filter beta, rolling beta, dynamic beta, state space regression, rolling regression,
-        rolling OLS, recursive regression, expanding window regression.
+        Also known as: Kalman filter beta, dynamic beta, rolling regression, recursive regression.
 
         Referenced against:
         - statsmodels, RollingOLS (rolling and expanding regressions): https://www.statsmodels.org/stable/generated/statsmodels.regression.rolling.RollingOLS.html
@@ -912,6 +909,14 @@ class DynamicsEconometrics:
         of z and Q_0 = bar(Q). R_t holds the conditional correlations and Det is the determinant. a and b maximize the
         correlation log-likelihood, with a >= 0, b >= 0 and a + b < 1.
 
+        The a and b read like the alpha and beta of a GARCH model, for the correlation instead of the variance: a large a
+        means the correlation jumps after joint surprises, and a + b close to 1 that a change in the correlation lasts
+        long before it reverts to the long-run correlation bar(Q). With a close to 0 the model comes down to a constant
+        correlation. A conditional correlation that rises in a sell-off shows the diversification between two assets
+        fading when it is needed most, which a hedge ratio or a portfolio risk based on the long-run correlation
+        misses. The model gives every pair the same a and b, which keeps it estimable for many assets but makes all
+        correlations react alike.
+
         For more information, see the following papers:
 
         - Engle, R. (2002). "Dynamic Conditional Correlation: A Simple Class of
@@ -920,7 +925,7 @@ class DynamicsEconometrics:
         - Longin, F. and Solnik, B. (2001). "Extreme Correlation of International Equity Markets."
           The Journal of Finance, 56(2), 649-676.
 
-        Also known as: DCC-GARCH, dynamic conditional correlation, time-varying correlation, multivariate GARCH.
+        Also known as: DCC, dynamic conditional correlation model.
 
         Args:
             period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or
@@ -1060,7 +1065,7 @@ class DynamicsEconometrics:
         - Engle, R.F. and Granger, C.W.J. (1987). "Co-Integration and Error Correction:
           Representation, Estimation, and Testing." Econometrica, 55(2), 251-276.
 
-        Also known as: statistical arbitrage, spread trading, z-score strategy, half-life of mean reversion.
+        Also known as: spread trading, pairs strategy.
 
         Referenced against:
         - statsmodels, coint: https://www.statsmodels.org/stable/generated/statsmodels.tsa.stattools.coint.html
@@ -1218,8 +1223,7 @@ class DynamicsEconometrics:
         - Broadie, M., Glasserman, P., & Kou, S. (1997). "A Continuity Correction for Discrete Barrier Options."
         Mathematical Finance, 7(4), 325-349.
 
-        Also known as: optimal trading rule, OTR, profit-taking and stop-loss, Ornstein-Uhlenbeck trading rule, mean
-        reversion trading rule, synthetic backtest.
+        Also known as: OTR, optimal profit-taking and stop-loss levels.
 
         Referenced against:
         - RiskLabAI, ou_rule_metrics: https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/backtest/ou_trading_rules.py#L148

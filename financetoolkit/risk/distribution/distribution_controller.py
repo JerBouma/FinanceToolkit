@@ -92,8 +92,6 @@ class DistributionRisk:
           Finance, 1(2), 223-236.
           https://doi.org/10.1080/713665670
 
-        Also known as: gain-to-pain tail ratio.
-
         Shares similar logic:
         - empyrical, tail_ratio: https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L1501
         - quantstats, tail_ratio: https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L2192
@@ -237,7 +235,7 @@ class DistributionRisk:
         - Skewness = n / ((n - 1) * (n - 2)) * sum(t=1..n, ((Return_t - Mean) / Std)^3)
 
         Where n is the number of returns, Mean their average and Std the sample standard deviation (with n - 1 in the
-        denominator). This is the bias-adjusted sample skewness (G1) of pandas and Excel's SKEW, one of the three
+        denominator). This is the bias-adjusted sample skewness (G1), one of the three
         estimators Joanes and Gill (1998) compare. By default it runs over all daily returns in the date range; it can
         also be taken within each period or over a rolling window of the chosen period's returns (at least 3).
 
@@ -271,7 +269,7 @@ class DistributionRisk:
           Finance, 1(2), 223-236.
           https://doi.org/10.1080/713665670
 
-        Also known as: return distribution asymmetry, tail skew.
+        Also known as: third standardized moment.
 
         Shares similar logic:
         - scipy, skew: https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.skew.html
@@ -417,12 +415,12 @@ class DistributionRisk:
         - z_t = (Return_t - Mean) / Std
 
         Where n is the number of returns, Mean their average and Std the sample standard deviation (with n - 1 in the
-        denominator). This is the bias-adjusted sample excess kurtosis (G2) of pandas and Excel's KURT.
+        denominator). This is the bias-adjusted sample excess kurtosis (G2).
 
         Within a single year one exceptional day (an earnings shock, a market-wide gap) can push the kurtosis of daily
         returns far up, so a high value can reflect one event rather than a persistently fat-tailed distribution.
 
-        Also known as: tail heaviness, fat tails, leptokurtosis.
+        Also known as: excess kurtosis.
 
         Shares similar logic:
         - scipy, kurtosis: https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.kurtosis.html
@@ -651,7 +649,7 @@ class DistributionRisk:
         Issues." Quantitative Finance, 1(2), 223-236.
 
         Also known as:
-        - Hill Estimator: Hill tail index estimator, Hill's estimator, tail index, extreme value index, tail exponent
+        - Hill Estimator: Hill tail index estimator, Hill's estimator
         - Pickands Estimator: Pickands' estimator, Pickands tail estimator
         - Moment Estimator: Dekkers-Einmahl-de Haan estimator, DEdH estimator, moment tail estimator
 
@@ -909,8 +907,6 @@ class DistributionRisk:
         For more information, see the following paper:
 
         - Markowitz, H. (1952). "Portfolio Selection." The Journal of Finance, 7(1), 77-91.
-
-        Also known as: dispersion, spread.
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "weekly", "monthly", "quarterly",
@@ -1539,8 +1535,7 @@ class DistributionRisk:
         Goldberger, A.L. (1994). "Mosaic organization of DNA nucleotides." Physical Review E, 49(2), 1685-1689.
 
         Also known as:
-        - Generalized Hurst Exponent: Hurst exponent, GHE, multifractal Hurst exponent, long memory, persistence,
-        trending or mean-reverting, mean reversion
+        - Generalized Hurst Exponent: GHE, multifractal Hurst exponent, mean reversion, trending or mean-reverting
         - Rescaled Range Analysis: R/S analysis, rescaled range, R/S Hurst exponent, classic Hurst exponent
         - Detrended Fluctuation Analysis: DFA, DFA exponent, detrended fluctuation
 
@@ -1795,7 +1790,7 @@ class DistributionRisk:
         Medical Systems, 212-217.
 
         Also known as:
-        - Higuchi Fractal Dimension: HFD, Higuchi dimension, fractal roughness, fractal dimension
+        - Higuchi Fractal Dimension: HFD, Higuchi dimension
         - Katz Fractal Dimension: KFD, Katz dimension
         - Petrosian Fractal Dimension: PFD, Petrosian dimension
 
@@ -2075,7 +2070,7 @@ class DistributionRisk:
         Turbulence." Lecture Notes in Mathematics, 898, 366-381.
 
         Also known as:
-        - Rosenstein Lyapunov Exponent: largest Lyapunov exponent, LLE, maximal Lyapunov exponent, chaos exponent
+        - Rosenstein Lyapunov Exponent: largest Lyapunov exponent, LLE, maximal Lyapunov exponent
         - Eckmann Lyapunov Exponent: Lyapunov spectrum, Lyapunov exponents, Eckmann-Ruelle method
 
         Referenced against:
@@ -2236,8 +2231,7 @@ class DistributionRisk:
         - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution." John Wiley &
         Sons, chapter 4 (Downside Potential, Downside and Upside Frequency, Upside Potential).
 
-        Also known as: LPM, UPM, downside potential, downside frequency, upside frequency, upside potential,
-        shortfall probability, semi-moment.
+        Also known as: LPM, UPM, semi-moment.
 
         Referenced against:
         - Riskfolio-Lib, LPM: https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/risk.html#RiskFunctions.LPM
@@ -2367,7 +2361,7 @@ class DistributionRisk:
     ):
         """
         Calculate a Central Moment: the average deviation of the returns of an investment portfolio or
-        asset from their mean raised to a power, the spread, asymmetry or tails in the returns' own units.
+        asset from their mean raised to a power, the spread, asymmetry or tails in the return units raised to that power.
 
         A central moment is the average deviation from the mean return raised to a power, the order. The second central
         moment is the (population) variance, the third measures the asymmetry of the return distribution in cubed return
@@ -2409,8 +2403,7 @@ class DistributionRisk:
         - Mandelbrot, B. (1963). "The Variation of Certain Speculative Prices." The Journal of Business, 36(4), 394-419.
           https://doi.org/10.1086/294632
 
-        Also known as: moment about the mean, third central moment, fourth central moment, square-root
-        kurtosis (its square root for order 4).
+        Also known as: moment about the mean, third central moment, fourth central moment.
 
         Referenced against:
         - skfolio, third_central_moment: https://skfolio.org/generated/skfolio.measures.third_central_moment.html
@@ -2797,10 +2790,10 @@ class DistributionRisk:
         - c_j = (alpha_{j+1} - alpha_{j-1}) * alpha_j / alpha^2
         - c_m = (alpha_m - alpha_{m-1}) / alpha
 
-        Where c_j for j = 2, ..., m - 1 is the third line, alpha_1 < ... < alpha_m = alpha are m evenly spaced tail
-        probabilities from 0.0001 to alpha (the number of points) and CVaR(alpha_j) is the average of the alpha_j share
-        of the lowest returns, the return at the boundary counting with its fraction (the ordered weighted average of
-        Cajas 2021).
+        Where c_j is the weight of the j-th tail probability, the middle one for j = 2, ..., m - 1, alpha_1 < ... <
+        alpha_m = alpha are m evenly spaced tail probabilities from 0.0001 to alpha (the number of points) and
+        CVaR(alpha_j) is the average of the alpha_j share of the lowest returns, the return at the boundary counting
+        with its fraction (the ordered weighted average of Cajas 2021).
 
         For more information, see the following sources:
 
@@ -2955,7 +2948,7 @@ class DistributionRisk:
         - Cajas, D. (2021). "OWA Portfolio Optimization: A Disciplined Convex Programming Framework."
         SSRN Electronic Journal.
 
-        Also known as: return range, VaR range, CVaR range, Tail Gini range, EVaR range, tail spread.
+        Also known as: return range, VaR range, CVaR range, Tail Gini range, EVaR range.
 
         Referenced against:
         - Riskfolio-Lib, RG (Range): https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/risk.html#RiskFunctions.RG
@@ -3244,11 +3237,12 @@ class DistributionRisk:
         - phi_k >= phi_{k+1}
 
         Where lambda_k is the L-moment of order k, order the highest order included and max_weight the largest weight
-        of a single order. The last four lines are the constraints on the weights, and the phi_k follow from the
-        method: the minimum squared differences method minimizes the squared differences between the neighbouring
-        weights of the ordered weighted average, the minimum sum of squares method the sum of its squared weights and
-        the constant relative risk aversion method sets φ_k in proportion to Π_(i=1..k-1) (risk_aversion + i - 1) / k!,
-        after which the ordered weights are made non-decreasing.
+        of a single order. The weights phi_k sum to one, are not negative, stay below the largest weight and do not
+        rise with the order, and follow from the method: the minimum squared differences method minimizes the squared
+        differences between the neighbouring weights of the ordered weighted average, the minimum sum of squares method
+        the sum of its squared weights, and the constant relative risk aversion method sets each weight in proportion
+        to a product that grows with the risk aversion of the investor, after which the ordered weights are made
+        non-decreasing.
 
         For more information, see the following sources:
 

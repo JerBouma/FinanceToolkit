@@ -185,7 +185,7 @@ def get_continuously_compounded_rate(
     yield directly in e^(-r * t) would overstate the discounting and the forward drift.
 
     The 13-week Treasury bill rate (^IRX) is quoted as a bank discount rate d instead, whose
-    bond-equivalent yield is 365 * d / (360 — d * days). The Toolkit's rate series do not carry
+    bond-equivalent yield is 365 * d / (360 - d * days). The Toolkit's rate series do not carry
     their maturity, so every series is treated as a semi-annual bond-equivalent yield; for the
     13-week rate this understates the yield slightly (a 5.00% discount rate is a 5.13%
     bond-equivalent yield), making it an approximation.

@@ -78,7 +78,7 @@ class PricingOptions:
 
         - The option is European and can only be exercised at expiration.
         - The underlying stock follows a lognormal distribution.
-        - The risk—free rate and volatility of the underlying stock are known and constant.
+        - The risk-free rate and volatility of the underlying stock are known and constant.
         - The returns on the underlying stock are normally distributed.
 
         The formula for the Black Scholes Model is as follows:
@@ -141,7 +141,7 @@ class PricingOptions:
         - Haug, E.G., Haug, J. and Lewis, A. (2003). "Back to Basics: A New Approach to the Discrete Dividend Problem."
           Wilmott Magazine, September, 37-47.
 
-        Also known as: BSM, Black-Scholes-Merton, option pricing model, escrowed dividend model, discrete dividends.
+        Also known as: BSM, Black-Scholes-Merton model.
 
         Referenced against:
         - QuantLib, AnalyticDividendEuropeanEngine (escrowed): https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_dividend_european_engine.html
@@ -583,7 +583,7 @@ class PricingOptions:
         Options in Binomial Trees." Mathematical Finance, 20(1), 89-103.
 
         Also known as:
-        - Cox-Ross-Rubinstein Tree: CRR, binomial option pricing model, binomial tree, lattice model
+        - Cox-Ross-Rubinstein Tree: CRR, binomial option pricing model
         - Jarrow-Rudd Tree: JR tree, equal probabilities tree
         - Tian Tree: moment matching tree, third moment tree
         - Trigeorgis Tree: log-transformed binomial tree
@@ -842,8 +842,8 @@ class PricingOptions:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Simulate the Stock Price based on the Binomial Model: the prices each ticker can reach after every
-        combination of up and down movements up to expiration.
+        Calculate the binomial stock price tree: the prices each ticker can reach after every combination of up and
+        down movements up to expiration.
 
         A binomial tree describes the prices a stock can reach by the time an option expires. The time to
         expiration is split into steps, and in every step the price moves up by a factor u or down by a factor d,
@@ -866,7 +866,7 @@ class PricingOptions:
         is the binomial tree itself. Plotted per ticker it shows the fan of prices the stock can reach, which widens
         with the volatility and the time to expiration.
 
-        Also known as: binomial tree, stock price tree, stock price path, lattice.
+        Also known as: binomial tree, binomial lattice, stock price tree.
 
         For more information, see the following sources:
 
@@ -1058,8 +1058,8 @@ class PricingOptions:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Calculate the Put-Call Parity gap, the amount by which Black-Scholes call and put
-        prices deviate from the no-arbitrage relationship between them.
+        Calculate the Put-Call Parity gap: a check that the Black-Scholes call and put prices satisfy the
+        no-arbitrage relationship between them, zero up to rounding.
 
         Put-Call Parity is the no-arbitrage relationship between the prices of a European call and a European put
         with the same strike price and time to expiration: C - P = S * e^(-q * t) - K * e^(-r * t). Owning the call
@@ -1075,13 +1075,13 @@ class PricingOptions:
         price, K is the strike price, r is the continuously compounded risk-free rate, q is the continuous dividend
         yield and t is the time to expiration in years.
 
-        Because both prices come from the same Black-Scholes model and inputs, the gap is (up to floating point
-        precision) always zero. That makes it a useful diagnostic to confirm that a set of option prices is
-        internally consistent, or, when plugging in externally observed call and put prices, to detect potential
-        arbitrage.
+        Both prices here come from the Black-Scholes model with the same inputs, which satisfies the parity by
+        construction, so the gap is always zero up to rounding: the table is a check that the call and put prices are
+        consistent with each other, not a measure of mispricing. Applied to observed market prices of a call and a put,
+        the same relationship shows a gap where the quotes allow an arbitrage, before trading costs, or where the
+        option is American and can be exercised early.
 
-        Also known as: Put-Call Parity, PCP, the no-arbitrage relationship between calls
-        and puts.
+        Also known as: PCP.
 
         For more information, see the following sources:
 
@@ -1283,8 +1283,7 @@ class PricingOptions:
         The higher the foreign rate is against the domestic one, the lower the forward exchange rate and so the
         lower the value of a call on the foreign currency and the higher that of a put.
 
-        Also known as: the Black-Scholes model for currency options, FX option pricing
-        model.
+        Also known as: GK model, FX Black-Scholes model.
 
         For more information, see the following sources:
 
@@ -1992,10 +1991,10 @@ class PricingOptions:
         Continuation Region." Management Science, 61(5), 1094-1107.
 
         Also known as:
-        - QD+ Approximation: QD+, QdPlus, Li's approximation, American option price
-        - Barone-Adesi-Whaley Approximation: BAW, quadratic approximation, early exercise premium
+        - QD+ Approximation: QD+, QdPlus, Li's approximation
+        - Barone-Adesi-Whaley Approximation: BAW, quadratic approximation
         - Ju-Zhong Approximation: Ju-Zhong quadratic approximation, corrected quadratic approximation
-        - QD Fixed Point Method: QdFp, Andersen-Lake-Offengenden, exact American option price
+        - QD Fixed Point Method: QdFp, Andersen-Lake-Offengenden
         - Finite Difference Method: Crank-Nicolson, finite differences, PDE method
         - Bjerksund-Stensland 2002 Approximation: BS2002, Bjerksund-Stensland approximation
         - Bjerksund-Stensland 1993 Approximation: BS1993, flat boundary approximation
@@ -2371,7 +2370,7 @@ class PricingOptions:
         - Schroder, M. (1989). "Computing the Constant Elasticity of Variance Option Pricing Formula." The Journal of
           Finance, 44(1), 211-219.
 
-        Also known as: CEV model, constant elasticity of variance, CEV option price, leverage effect skew.
+        Also known as: CEV model, constant elasticity of variance model.
 
         Referenced against:
         - QuantLib, AnalyticCEVEngine: https://github.com/lballabio/QuantLib/blob/v1.44/ql/pricingengines/vanilla/analyticcevengine.hpp#L62
@@ -2590,7 +2589,7 @@ class PricingOptions:
 
         - Black, F. (1976). "The Pricing of Commodity Contracts." Journal of Financial Economics, 3(1-2), 167-179.
 
-        Also known as: Black-76, Black's model, options on futures, options on forwards, commodity options.
+        Also known as: Black-76, Black's model, Black futures option model.
 
         Referenced against:
         - QuantLib, blackFormula: https://www.quantlib.org/reference/namespace_quant_lib.html#adfe71f9b0b157cae6e4bd53faaa676af
@@ -4376,8 +4375,8 @@ class PricingOptions:
           Mathematical Finance, 7(4), 325-349.
         - Haug, E. G. (2007). "The Complete Guide to Option Pricing Formulas." 2nd edition, McGraw-Hill, section 4.19.
 
-        Also known as: one-touch option, no-touch option, double one-touch, double no-touch, American digital
-        option, barrier binary option, touch probability.
+        Also known as: one-touch option, no-touch option, double one-touch, double no-touch, American digital option,
+        barrier binary option.
 
         Referenced against:
         - QuantLib, AnalyticDigitalAmericanEngine (one-touch): https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_digital_american_engine.html
@@ -4899,7 +4898,7 @@ class PricingOptions:
         - Rubinstein, M. (1990). "Pay Now, Choose Later." Risk, 3(2).
         - Haug, E. G. (2007). "The Complete Guide to Option Pricing Formulas." 2nd edition, McGraw-Hill, section 4.6.
 
-        Also known as: forward-start option, delayed option, cliquet option, ratchet option, performance option.
+        Also known as: forward-start option, delayed option, performance option.
 
         Referenced against:
         - QuantLib, AnalyticCliquetEngine (cliquet): https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_cliquet_engine.html
@@ -5145,7 +5144,7 @@ class PricingOptions:
         (short) for the leg, or the entry price of a stock leg, each for one unit per leg. The P&L (PnL) is not
         discounted.
 
-        Also known as: option strategy payoff diagram, P&L profile.
+        Also known as: payoff diagram, profit and loss diagram.
 
         For more information, see the following book:
 

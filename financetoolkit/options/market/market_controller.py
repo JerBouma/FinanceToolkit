@@ -358,7 +358,7 @@ class MarketOptions:
           Financial Studies, 19(3), 871-908.
           https://doi.org/10.1093/rfs/hhj024
 
-        Also known as: PCR, put/call ratio, options sentiment.
+        Also known as: PCR, put/call ratio.
 
         Data source:
         - Yahoo Finance, option chains (options):
@@ -479,7 +479,7 @@ class MarketOptions:
           Journal of Financial Economics, 78(1), 49-87.
           https://doi.org/10.1016/j.jfineco.2004.08.005
 
-        Also known as: max pain theory, option pain, maximum pain.
+        Also known as: max pain, maximum pain, option pain.
 
         Data source:
         - Yahoo Finance, option chains (options):
@@ -568,7 +568,7 @@ class MarketOptions:
 
         - SqueezeMetrics (2017). "Gamma Exposure (GEX)." White paper.
 
-        Also known as: GEX, dealer gamma, gamma positioning, net gamma.
+        Also known as: GEX, dealer gamma exposure, net gamma exposure.
 
         Args:
             expiration_dates (list[str] | None, optional): The expiries to include. Defaults
@@ -831,20 +831,18 @@ class MarketOptions:
         Where Delta is the delta of the options (25 for 0.25), IV_Call(Delta) and IV_Put(Delta) the implied
         volatility of the call and the put with that delta and ATM IV the at-the-money volatility.
 
-        For equities the risk reversal is usually negative: out-of-the-money puts are
-        dearer than calls. A more negative risk
-        reversal means more fear of a fall; the butterfly measures how much both tails cost
-        relative to the centre. The 10-delta options lie further in the tails, so their risk
-        reversal and butterfly show the price of crash and tail protection that the
-        25-delta options only partly reflect.
+        For equities the risk reversal is usually negative: out-of-the-money puts are dearer than calls. A more negative
+        risk reversal means more fear of a fall, and a higher butterfly a more curved smile: the market prices large
+        moves either way as more likely than a normal distribution does. The 10-delta options lie further in the tails,
+        so their risk reversal and butterfly show the price of crash and tail protection that the 25-delta options only
+        partly reflect.
 
         For more information, see the following books:
 
         - Gatheral, J. (2006). "The Volatility Surface: A Practitioner's Guide." Wiley.
         - Clark, I. J. (2011). "Foreign Exchange Option Pricing: A Practitioner's Guide." Wiley.
 
-        Also known as: risk reversal, volatility smile, skew, butterfly spread volatility,
-        25-delta skew, 10-delta skew, smile strangle.
+        Also known as: volatility smirk, implied volatility skew.
 
         Args:
             expiration_dates (list[str] | None, optional): The expiries to use. Defaults to
@@ -950,7 +948,7 @@ class MarketOptions:
         earnings announcement (an expiry on the announcement day itself settles at that day's close, before an
         announcement made after the close).
 
-        Also known as: expected move, straddle move, earnings move, implied earnings move.
+        Also known as: expected move, straddle-implied move.
 
         Data source:
         - Yahoo Finance, option chains (options):
@@ -1190,7 +1188,7 @@ class MarketOptions:
         - Britten-Jones, M. and Neuberger, A. (2000). "Option Prices, Implied Price
           Processes, and Stochastic Volatility." The Journal of Finance, 55(2), 839-866.
 
-        Also known as: VIX methodology, model-free volatility, variance swap volatility.
+        Also known as: MFIV, VIX-style implied volatility.
 
         Args:
             days (int, optional): The constant maturity in calendar days, at least 1. Defaults to 30.
@@ -1302,7 +1300,7 @@ class MarketOptions:
         - Carr, P. and Wu, L. (2009). "Variance Risk Premiums." The Review of Financial
           Studies, 22(3), 1311-1341.
 
-        Also known as: VRP, implied minus realized volatility, variance risk premium.
+        Also known as: VRP, variance risk premium.
 
         Args:
             days (int, optional): The horizon in calendar days of both volatilities, at least 1.
@@ -1435,7 +1433,7 @@ class MarketOptions:
           Quantitative Finance, 1(1), 19-37.
         - Cboe Global Markets (2023). "Cboe Volatility Index (VIX) White Paper."
 
-        Also known as: option-implied moments, implied skewness, implied kurtosis, BKM moments.
+        Also known as: BKM moments, option-implied moments.
 
         Args:
             expiration_dates (list[str] | None, optional): The expiries to use. Defaults to
@@ -1604,7 +1602,7 @@ class MarketOptions:
           Laws, and the Differential Pricing of Individual Equity Options." The Review of
           Financial Studies, 16(1), 101-143.
 
-        Also known as: Cboe SKEW, tail risk index, black swan index, implied skewness index.
+        Also known as: SKEW index.
 
         Args:
             days (int, optional): The constant maturity in calendar days, at least 1. Defaults to 30.
@@ -1730,7 +1728,7 @@ class MarketOptions:
         - Carr, P. and Madan, D. (1998). "Towards a Theory of Volatility Trading." In Volatility:
           New Estimation Techniques for Pricing Derivatives, Risk Books, 417-427.
 
-        Also known as: variance swap rate, variance strike, fair variance, DDKZ replication.
+        Also known as: variance strike, fair variance strike.
 
         Referenced against:
         - QuantLib, ReplicatingVarianceSwapEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_replicating_variance_swap_engine.html
@@ -1899,8 +1897,7 @@ class MarketOptions:
           Journal of Finance, 40(5), 1283-1301.
         - Wilmott, P. (2006). "Paul Wilmott on Quantitative Finance." 2nd edition, chapter 12.
 
-        Also known as: delta hedging P&L, hedged option P&L, gamma scalping backtest,
-        realized hedging error.
+        Also known as: delta hedging P&L, hedged option P&L.
 
         Args:
             days (int, optional): The trading days from the sale to expiration, at least 1. Defaults to 63,
@@ -2131,8 +2128,7 @@ class MarketOptions:
         - Leland, H. E. (1985). "Option Pricing and Replication with Transactions Costs." The
           Journal of Finance, 40(5), 1283-1301.
 
-        Also known as: hedging error distribution, discrete hedging simulation, delta hedging
-        Monte Carlo.
+        Also known as: discrete delta hedging simulation, delta hedging Monte Carlo.
 
         Referenced against:
         - FinancePy, simulate_hedge_paths: https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/models/black_scholes_hedging_sim.py#L592

@@ -194,7 +194,7 @@ def get_implied_volatility(
     Calculate the Black-Scholes implied volatility: the volatility at which the
     Black-Scholes price equals an observed market price of an option.
 
-    It is the root of Black-Scholes price(σ) — market price, found with Brent's method
+    It is the root of Black-Scholes price(σ) - market price, found with Brent's method
     (scipy.optimize.brentq) on the volatility interval [1e-6, 5].
 
     Args:
@@ -616,7 +616,7 @@ def get_black_76_implied_volatility(
     Calculate the Black-76 implied volatility of an option on a futures or forward contract:
     the volatility at which the Black-76 price equals an observed market price.
 
-    It is the root of Black-76 price(σ) — market price, found with Brent's method on the
+    It is the root of Black-76 price(σ) - market price, found with Brent's method on the
     volatility interval [1e-6, 5].
 
     Also known as: implied volatility of options on futures, Black implied volatility.
@@ -624,7 +624,7 @@ def get_black_76_implied_volatility(
     The Black-76 price is the Black-Scholes price with a dividend yield equal to the
     risk-free rate (see get_black_76), so this is the Black-Scholes implied volatility of
     get_implied_volatility with that yield and the same no-arbitrage bounds:
-    e^(—rt) * max(F — K, 0) < call < e^(—rt) * F and e^(—rt) * max(K — F, 0) < put < e^(—rt) * K.
+    e^(-rt) * max(F - K, 0) < call < e^(-rt) * F and e^(-rt) * max(K - F, 0) < put < e^(-rt) * K.
 
     Shares similar logic:
     - QuantLib, blackFormulaImpliedStdDev: https://www.quantlib.org/reference/namespace_quant_lib.html#ae5515dd7810c45e5a7c61df4a00a8166
@@ -968,9 +968,9 @@ def _phi(
             dividend_yield.
         volatility (float): The volatility of the stock.
         scale_price (float): The price P the result is expressed in, returning
-            φ / P^γ. The γ = β terms of the approximation are multiplied by α = (I — K) * I^(—β),
+            φ / P^γ. The γ = β terms of the approximation are multiplied by α = (I - K) * I^(-β),
             which together with S^β overflows at low volatility; passing P = I lets the caller
-            compute (I — K) * (S / I)^β directly. Defaults to 1.0 (the plain φ).
+            compute (I - K) * (S / I)^β directly. Defaults to 1.0 (the plain φ).
 
     Returns:
         float: The value of the phi function divided by scale_price^gamma.
@@ -1125,7 +1125,7 @@ def _american_call_binomial_value(
     fallback of the Bjerksund-Stensland approximation where its boundary is undefined.
 
     The tree centres its moves on the cost of carry, u = e^(b * Δt + σ√Δt) and
-    d = e^(b * Δt — σ√Δt), with p = (e^(b * Δt) — d) / (u — d). Unlike the Cox-Ross-Rubinstein
+    d = e^(b * Δt - σ√Δt), with p = (e^(b * Δt) - d) / (u - d). Unlike the Cox-Ross-Rubinstein
     moves u = e^(σ√Δt), this keeps p between 0 and 1 at any volatility and cost of carry.
 
     Args:
@@ -1169,9 +1169,9 @@ def _bjerksund_stensland_bounds(
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
     Helper function that returns the inputs of the Bjerksund-Stensland call approximations
-    as arrays of one shape, the exercise value max(S — K, 0), the generalized Black-Scholes
+    as arrays of one shape, the exercise value max(S - K, 0), the generalized Black-Scholes
     price of the European call with the same cost of carry (through the dividend yield
-    q = r — b), and the elements where early exercise can pay: before expiration and with a
+    q = r - b), and the elements where early exercise can pay: before expiration and with a
     cost of carry below the risk-free rate. Both values are lower bounds of the American
     call, which elsewhere equals the larger of the two (the exercise value at expiration).
     Early exercise is not optimal when the cost of carry is at least the risk-free rate,
@@ -1344,8 +1344,8 @@ def _bjerksund_stensland_call(
             scale_price=scale_price,
         )
 
-    # α * S^β and α * φ(β) are written as (I — K) * (S / I)^β and (I — K) * φ(β) / I^β: at low
-    # volatility β is large and S^β and I^(—β) overflow and underflow on their own.  # noqa: E501
+    # α * S^β and α * φ(β) are written as (I - K) * (S / I)^β and (I - K) * φ(β) / I^β: at low
+    # volatility β is large and S^β and I^(-β) overflow and underflow on their own.  # noqa: E501
     first_premium = first_boundary - strike_price
     second_premium = second_boundary - strike_price
     approximation = (
@@ -1439,7 +1439,7 @@ def _bjerksund_stensland_1993_call(
     b_zero = np.maximum(
         strike_price, risk_free_rate / (risk_free_rate - cost_of_carry) * strike_price
     )
-    # The single flat boundary I = B0 + (B∞ — B0) * (1 — e^h(T)), with the 1993 h(T).
+    # The single flat boundary I = B0 + (B∞ - B0) * (1 - e^h(T)), with the 1993 h(T).
     h_time = (
         -(
             cost_of_carry * time_to_expiration
@@ -1463,7 +1463,7 @@ def _bjerksund_stensland_1993_call(
             scale_price=scale_price,
         )
 
-    # α * S^β and α * φ(β) written as (I — K) * (S / I)^β and (I — K) * φ(β) / I^β, which
+    # α * S^β and α * φ(β) written as (I - K) * (S / I)^β and (I - K) * φ(β) / I^β, which
     # stay finite at low volatility, see _bjerksund_stensland_call.
     premium = boundary - strike_price
     approximation = (
@@ -1516,7 +1516,7 @@ def get_bjerksund_stensland(
     the early-exercise boundary is flat in steps: once the stock price rises above (for
     calls) or falls below (for puts) a computed trigger price, immediate exercise is
     assumed optimal. The 2002 version splits the option's life at
-    t1 = ½(√5 — 1) * T into two periods, each with its own flat boundary, which brings
+    t1 = ½(√5 - 1) * T into two periods, each with its own flat boundary, which brings
     the price closer to the exact American value than the single flat boundary of the
     1993 version.
 

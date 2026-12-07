@@ -101,7 +101,7 @@ def get_heston_characteristic_function(
     Returns:
         np.ndarray: E[e^(iuX)] for every u.
 
-    As an example, φ(—i) = E[S_T / F] = 1 (the forward is the expected price) and φ(1):
+    As an example, φ(-i) = E[S_T / F] = 1 (the forward is the expected price) and φ(1):
 
     ```python
     import numpy as np
@@ -155,7 +155,7 @@ def get_heston_moment_explosion_time(
     order when the variance reverts fast enough against the correlation.
 
     The moment is E[S_T^p] = F^p * e^(A(T) + B(T) * v0), where B solves the Riccati equation
-    dB / dt = σ²B² / 2 + (ρσp — κ)B + p(p — 1) / 2 from B(0) = 0, and the moment explodes when B
+    dB / dt = σ²B² / 2 + (ρσp - κ)B + p(p - 1) / 2 from B(0) = 0, and the moment explodes when B
     does. The time follows from integrating that equation from 0 to infinity.
 
     The explosion time T_star is infinite when p(p - 1) ≤ 0, or when D ≥ 0 and b < 0. Otherwise the
@@ -247,7 +247,7 @@ def get_heston_price(
     downward sloping skew of equity options, and the volatility of the variance curves the
     smile.
 
-    The model is dS = (r — q)S dt + √v S dW_1 and dv = κ(θ — v) dt + σ√v dW_2, with
+    The model is dS = (r - q)S dt + √v S dW_1 and dv = κ(θ - v) dt + σ√v dW_2, with
     dW_1 dW_2 = ρ dt. The price follows from the characteristic function in the form of
     Albrecher et al. (2007) (see get_heston_characteristic_function) with the Fourier pricer
     of the Toolkit (see fourier_model.get_fourier_price): Lewis' integral by default, or the
@@ -263,7 +263,7 @@ def get_heston_price(
     Where Re is the real part, i the imaginary unit and Integral(0, Infinity, f) the integral of f over u from
     0 to infinity.
 
-    Where S is the stock price, K is the strike price, F = S * e^((r — q)T) the forward price,
+    Where S is the stock price, K is the strike price, F = S * e^((r - q)T) the forward price,
     r is the continuously compounded risk-free rate, q is the continuous dividend yield, T is
     the time to expiration in years, v0 is the variance today, κ the speed of mean reversion,
     θ the long-run variance, σ the volatility of the variance and ρ the correlation. The
@@ -421,7 +421,7 @@ def get_bates_price(
     Where Re is the real part, i the imaginary unit and Integral(0, Infinity, f) the integral of f over u from
     0 to infinity.
 
-    Where S is the stock price, K is the strike price, F = S * e^((r — q)T) the forward price,
+    Where S is the stock price, K is the strike price, F = S * e^((r - q)T) the forward price,
     r is the continuously compounded risk-free rate, q is the continuous dividend yield, T is
     the time to expiration in years, v0, κ, θ, σ and ρ are the Heston parameters (see
     get_heston_price), λ is the jump intensity (jumps per year) and μ and δ are the mean and

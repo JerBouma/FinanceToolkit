@@ -16,7 +16,11 @@ from financetoolkit.fixedincome.markets import bond_data_model
 from financetoolkit.fixedincome.markets.markets_controller import MarketsFixedIncome
 from financetoolkit.utilities import logger_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
-from financetoolkit.utilities.error_model import check_option, handle_errors
+from financetoolkit.utilities.error_model import (
+    InvalidArgumentError,
+    check_option,
+    handle_errors,
+)
 from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import apply_rounding
 
@@ -144,6 +148,117 @@ def _curve_measures(bond: pd.Series, terms: dict, spot_rates: pd.Series) -> dict
     }
 
 
+def _described_bonds(
+    coupon_rate: float | list[float] | None,
+    years_to_maturity: float | list[float] | None,
+    yield_to_maturity: float | list[float] | None,
+    price: float | list[float] | None,
+    frequency: int | list[int],
+    par_value: float | list[float],
+) -> pd.DataFrame:
+    """
+    The terms of bonds described by their coupon, maturity and yield or price, one row per
+    bond: a single value applies to every bond, lists give one value per bond.
+
+    Args:
+        coupon_rate (float | list[float] | None): The annual coupon rates (decimal).
+        years_to_maturity (float | list[float] | None): The years to maturity.
+        yield_to_maturity (float | list[float] | None): The yields to maturity (decimal).
+        price (float | list[float] | None): The clean prices per 100 of par.
+        frequency (int | list[int]): The coupon payments per year.
+        par_value (float | list[float]): The face values.
+
+    Returns:
+        pd.DataFrame: The Coupon, Years to Maturity, Frequency, Par Value and the Yield to
+        Maturity or Price, indexed by Bond (1, 2, ...).
+
+    Raises:
+        InvalidArgumentError: If a term is missing, not a number or out of its range, both or
+            neither of yield_to_maturity and price are given, or the lists differ in length.
+    """
+    for name, value in (
+        ("coupon_rate", coupon_rate),
+        ("years_to_maturity", years_to_maturity),
+    ):
+        if value is None:
+            raise InvalidArgumentError(
+                f"{name} is missing. Please pass the bond's coupon_rate (decimal, 0.04 for 4%), "
+                "years_to_maturity (10 for ten years) and a yield_to_maturity or price."
+            )
+    if (yield_to_maturity is None) == (price is None):
+        raise InvalidArgumentError(
+            "Please pass either yield_to_maturity (decimal, 0.045 for 4.5%) or price (clean, per 100 "
+            "of par), " + ("not both." if price is not None else "one of the two.")
+        )
+
+    terms = {
+        "coupon_rate": coupon_rate,
+        "years_to_maturity": years_to_maturity,
+        "frequency": frequency,
+        "par_value": par_value,
+        "yield_to_maturity" if price is None else "price": (
+            yield_to_maturity if price is None else price
+        ),
+    }
+    values = {}
+    for name, value in terms.items():
+        try:
+            values[name] = np.atleast_1d(np.asarray(value, dtype=float))
+        except (TypeError, ValueError) as error:
+            raise InvalidArgumentError(
+                f"{name} must be a number or a list of numbers, not {value!r}."
+            ) from error
+    lengths = {name: array.size for name, array in values.items() if array.size != 1}
+    if len(set(lengths.values())) > 1:
+        raise InvalidArgumentError(
+            "The lists of terms must be of equal length, one value per bond, got "
+            + ", ".join(f"{length} for {name}" for name, length in lengths.items())
+            + ". A single value applies to every bond."
+        )
+    count = max(lengths.values(), default=1)
+    table = pd.DataFrame(
+        {name: np.broadcast_to(array, count) for name, array in values.items()},
+        index=pd.RangeIndex(1, count + 1, name="Bond"),
+    )
+
+    # Rates are decimals: a coupon or yield of 1 or more is almost surely a percentage (4 for 4%).  # noqa: E501
+    checks = {
+        "coupon_rate": (
+            table["coupon_rate"].between(0, 1, inclusive="left"),
+            "at least 0 and below 1, a decimal (0.04 for 4%)",
+        ),
+        "years_to_maturity": (
+            table["years_to_maturity"] > 0,
+            "above 0, as a matured bond has no cash flows left",
+        ),
+        "frequency": (
+            (table["frequency"] >= 1)
+            & (table["frequency"] == table["frequency"].round()),
+            "a whole number of payments a year of at least 1 (2 for semi-annual coupons)",
+        ),
+        "par_value": (table["par_value"] > 0, "above 0"),
+    }
+    if price is None:
+        checks["yield_to_maturity"] = (
+            table["yield_to_maturity"].between(-1, 1, inclusive="neither"),
+            "between -1 and 1, a decimal (0.045 for 4.5%)",
+        )
+    else:
+        checks["price"] = (
+            table["price"] > 0,
+            "above 0, the clean price per 100 of par",
+        )
+    for name, (valid, requirement) in checks.items():
+        if not valid.all():
+            raise InvalidArgumentError(
+                f"{name} must be {requirement}, not {float(table.loc[~valid, name].iloc[0])!r}. "
+                f"Please pass a valid {name}."
+            )
+    table["frequency"] = table["frequency"].astype(int)
+
+    return table
+
+
 # The bond calculators price per 100 of par with coupons twice a year, as US Treasuries and
 # corporate bonds pay them.
 PAR_VALUE = 100
@@ -179,7 +294,7 @@ DURATION_TYPES = {
 @track_sources
 class BondsFixedIncome(MarketsFixedIncome):
     """
-    Bond analytics: present value, duration, yield to maturity, Z-spread, key rate durations, bucketed deltas, the parallel shift ladder, the Taylor price change, the bond equivalent yield and bond statistics.
+    Bond analytics: present value, duration, yield to maturity, Z-spread, key rate durations, bucketed deltas, the parallel shift ladder, the Taylor price change, convexity, the bond equivalent yield, bond statistics and the analytics of a bond described by its terms.
     """
 
     def _select_bonds(
@@ -485,10 +600,9 @@ class BondsFixedIncome(MarketsFixedIncome):
           those of every bill, note and bond maturing within it. Floating rate notes are left out.
         - Spot Rate(t) is the zero-coupon rate of get_zero_coupon_curve and the bill yield that of
           get_bond_equivalent_yield.
-        - To calculate these statistics for terms of your own, use the functions of
-          financetoolkit.fixedincome.bonds.bond_model (get_bond_price, get_yield_to_maturity,
-          get_macaulays_duration, get_modified_duration, get_effective_duration, get_dollar_duration, get_dv01,
-          get_convexity and get_z_spread).
+        - For a bond described by its coupon, maturity and yield or price, get_bond_analytics gives these statistics
+          (apart from the curve measures, which bond_model.get_bond_price_from_curve and bond_model.get_z_spread
+          give).
 
         As an example:
 
@@ -846,8 +960,8 @@ class BondsFixedIncome(MarketsFixedIncome):
         - The Macaulay Duration is returned in the column "Macaulay's Duration".
         - The Effective Duration shifts the yield to maturity by 0.01 down and up. It reprices the fixed cash flows,
         so for a callable bond it does not include the embedded option, which needs a model that values the option.
-        - Convexity, the second-order correction, is part of `get_taylor_price_change`; the DV01 is part of
-        `collect_bond_statistics`. For terms of your own, use the duration functions of `bond_model`.
+        - Convexity, the second-order correction, is `get_convexity`; the DV01 is part of
+        `collect_bond_statistics`. For a bond described by its terms, use `get_bond_analytics`.
 
         As an example:
 
@@ -887,6 +1001,133 @@ class BondsFixedIncome(MarketsFixedIncome):
         return self._bond_table(
             selection,
             pd.Series(durations, name=name, dtype=float),
+            rounding if rounding is not None else self._rounding,
+        )
+
+    @handle_errors
+    def get_convexity(
+        self,
+        bonds: list[str] | str | None = None,
+        issuer: list[str] | str | None = None,
+        etfs: list[str] | str | None = None,
+        maturity_start: str | None = None,
+        maturity_end: str | None = None,
+        date: str | None = None,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Calculate the convexity of individual bonds at their yield to maturity: how much the duration of each bond
+        changes with its yield, the curvature of the price-yield relation that duration leaves out.
+
+        Convexity is the second-order measure of a bond's interest rate risk. Duration treats the relation between the
+        price and the yield as a straight line, while the true relation curves upwards: when yields fall the price
+        rises by more than duration predicts, and when yields rise it falls by less. Convexity measures that curvature,
+        so a bond with more convexity gains more and loses less for the same move in yields, and the duration of a
+        portfolio holds over a wider range of yields. Redington (1952) made it the second condition of immunisation:
+        assets whose convexity exceeds that of the liabilities they match keep their surplus for a small parallel
+        shift in either direction. Convexity grows with the maturity and is larger for low coupons and low yields, as
+        more of the value sits in distant cash flows.
+
+        The convexity is measured at the bond's yield to maturity, compounded twice a year, by repricing the bond one
+        basis point below and above it, which is the effective convexity of Fabozzi (2007) and equals the second
+        derivative of the price to the yield divided by the price for a bond with fixed cash flows. The formula is
+        as follows:
+
+        - Convexity = (Dirty Price(YTM + 0.0001) + Dirty Price(YTM - 0.0001) - 2 * Dirty Price) / (Dirty Price * 0.0001^2)
+
+        Where Dirty Price is the market price plus the accrued interest per 100 of face value and Dirty Price(YTM +
+        0.0001) and Dirty Price(YTM - 0.0001) the dirty prices with the yield to maturity YTM raised and lowered by
+        one basis point. It is the second term of the Taylor estimate of the price change for a change Delta y in
+        the yield:
+
+        - Price Change = -Modified Duration * Delta y + 0.5 * Convexity * Delta y^2
+
+        A Convexity of 80 adds 0.5 * 80 * 0.01^2 = 0.4% to the price change of a one percentage point move in either
+        direction, on top of what the Modified Duration gives.
+
+        For more information, see the following sources:
+
+        - Redington, F.M. (1952). "Review of the Principles of Life-office Valuations." Journal of the Institute of
+        Actuaries, 78(3), 286-340.
+        - Fabozzi, F.J. (2007). "Fixed Income Analysis." 2nd edition, CFA Institute Investment Series, Wiley.
+
+        Also known as: bond convexity, effective convexity, second-order price sensitivity.
+
+        Referenced against:
+        - QuantLib, BondFunctions.convexity: https://www.quantlib.org/reference/struct_quant_lib_1_1_bond_functions.html
+
+        Args:
+            bonds (list[str] | str | None, optional): CUSIPs or ISINs, see
+                `collect_bond_statistics`. Defaults to None.
+            issuer (list[str] | str | None, optional): Part of an issuer's name, such as
+                "Apple". Defaults to None.
+            etfs (list[str] | str | None, optional): The bond ETFs to select bonds from,
+                see `get_bond_universe`. Defaults to None.
+            maturity_start (str | None, optional): The earliest maturity (YYYY-MM-DD).
+                Defaults to None.
+            maturity_end (str | None, optional): The latest maturity (YYYY-MM-DD). Defaults
+                to None.
+            date (str | None, optional): The day of the Treasury prices (YYYY-MM-DD).
+                Defaults to None, the latest day with prices.
+            rounding (int | None, optional): The number of decimals to round the results
+                to. Defaults to None, which uses the rounding of the class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: One row per bond with the Issuer, Security Type, Coupon, Maturity,
+            Price, Price Date and Convexity (in years squared).
+
+        Notes:
+        - The bonds are selected as in `collect_bond_statistics`, and the yield to maturity is that of
+        `get_yield_to_maturity`, compounded twice a year.
+        - A Treasury bill pays once, at maturity, and is priced on its bond-equivalent yield, simple interest up to
+        half a year, so its convexity follows from that pricing: 2 * t^2 / (1 + YTM * t)^2 up to half a year.
+        - The convexity agrees with QuantLib's analytical BondFunctions.convexity to within about 1e-5 of its value;
+        the difference is that of the one basis point repricing.
+        - Related measures: get_duration, get_taylor_price_change. For a bond described by its coupon, maturity and
+        yield or price, use `get_bond_analytics`.
+
+        As an example:
+
+        ```python
+        from financetoolkit import FixedIncome
+
+        fixedincome = FixedIncome()
+
+        convexity = fixedincome.get_convexity(date="2026-11-05")
+
+        convexity[["Security Type", "Coupon", "Maturity", "Price", "Convexity"]]
+        ```
+
+        Which returns:
+
+        |           | Security Type   |   Coupon | Maturity   |    Price |   Convexity |
+        |:----------|:----------------|---------:|:-----------|---------:|------------:|
+        | 91282CRU7 | Note            |   0.0462 | 2028-10-31 | 100.312  |      4.5145 |
+        | 91282CLR0 | Note            |   0.0412 | 2029-10-31 |  98.875  |      9.2977 |
+        | 91282CRT0 | Note            |   0.0475 | 2031-10-31 | 100.688  |     22.7527 |
+        | 91282CRV5 | Note            |   0.0488 | 2033-10-31 | 101.062  |     40.7069 |
+        | 91282CRF0 | Note            |   0.0462 | 2036-08-15 |  98.4375 |     71.6857 |
+        | 912810RU4 | Bond            |   0.0288 | 2046-11-15 |  70.0312 |    241.459  |
+        | 912810UW6 | Bond            |   0.0512 | 2056-08-15 |  98.125  |    333.204  |
+        """
+        selection = self._select_bonds(
+            bonds, issuer, etfs, maturity_start, maturity_end, date
+        )
+        convexity = {
+            bond: _yield_measures(row, _bond_terms(row), row["Yield to Maturity"])[
+                "Convexity"
+            ]
+            for bond, row in selection.iterrows()
+        }
+
+        return self._bond_table(
+            selection,
+            pd.Series(convexity, name="Convexity", dtype=float),
             rounding if rounding is not None else self._rounding,
         )
 
@@ -973,8 +1214,8 @@ class BondsFixedIncome(MarketsFixedIncome):
         Notes:
         - The yield is solved with the secant method. For a bill it is the bond-equivalent yield of its discount price
           (as in get_bond_equivalent_yield), for TIPS the real yield.
-        - The bonds are selected as in collect_bond_statistics. For terms of your own, use
-          bond_model.get_yield_to_maturity, and for the yield to worst of a call schedule
+        - The bonds are selected as in collect_bond_statistics. For a bond described by its terms, use
+          get_bond_analytics with a price, and for the yield to worst of a call schedule
           bond_model.get_yield_to_worst.
         - Related measures: get_z_spread.
 
@@ -1707,8 +1948,8 @@ class BondsFixedIncome(MarketsFixedIncome):
           Treasuries are selected on from_date (so the benchmark Treasuries are those that already traded then) and
           priced again on the price date (date). Only Treasuries have prices on earlier days, so other bonds are
           left out.
-        - The bonds are selected as in collect_bond_statistics. For terms of your own, use
-          bond_model.get_taylor_price_change.
+        - The bonds are selected as in collect_bond_statistics. For a bond described by its terms, use
+          get_bond_analytics with a yield_change.
 
         As an example:
 
@@ -1936,4 +2177,219 @@ class BondsFixedIncome(MarketsFixedIncome):
 
         return apply_rounding(
             result, rounding if rounding is not None else self._rounding
+        )
+
+    @handle_errors
+    def get_bond_analytics(
+        self,
+        coupon_rate: float | list[float] | None = None,
+        years_to_maturity: float | list[float] | None = None,
+        yield_to_maturity: float | list[float] | None = None,
+        price: float | list[float] | None = None,
+        frequency: int | list[int] = 2,
+        par_value: float | list[float] = 100,
+        yield_change: float | None = None,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Calculate the price, yield, durations, DV01 and convexity of bonds described by their terms: what a bond
+        with a given coupon and maturity is worth at a yield, or yields at a price, and how its price responds to a
+        change in that yield.
+
+        A fixed-rate bond is described by its coupon rate, its years to maturity and how often it pays, and priced by
+        discounting its coupons and principal at one rate, the yield to maturity. Given the yield, that gives the
+        price; given the price, the yield is the rate that discounts the cash flows to it. From the same discounting
+        follow the measures of interest rate risk. The Macaulay Duration is the average time until the cash flows
+        arrive, each weighted by its present value as a share of the price, which Macaulay (1938) introduced to
+        compare bonds with different coupons. Hicks (1939) derived the elasticity of the price to the yield, the
+        Modified Duration: the percentage price change for a change in the yield. The Effective Duration measures the
+        same by repricing at a yield one percentage point lower and higher, the Dollar Duration and DV01 turn it
+        into an amount per face value, and the Convexity measures how much the duration itself changes with the
+        yield, the curvature that makes the price rise more when yields fall than it falls when they rise
+        (Redington, 1952). With a yield change, the Taylor estimate of the price change combines the Modified
+        Duration and Convexity.
+
+        The sums run over the remaining payment times t in years, with m coupons a year of Par Value * Coupon / m
+        and the principal repaid with the last coupon, all discounted at the yield to maturity YTM compounded m times a
+        year. The formula for the bond analytics is as follows:
+
+        - PV(t) = Cash Flow(t) / (1 + YTM / m)^(m * t)
+        - Dirty Price = sum(PV(t))
+        - Dirty Price = Price + Accrued Interest
+        - Macaulay Duration = sum(t * PV(t)) / Dirty Price
+        - Modified Duration = Macaulay Duration / (1 + YTM / m)
+        - Effective Duration = (Dirty Price(YTM - 0.01) - Dirty Price(YTM + 0.01)) / (2 * Dirty Price * 0.01)
+        - Dollar Duration = Modified Duration * Dirty Price / 100
+        - DV_01 = (Price(YTM - 0.0001) - Price(YTM + 0.0001)) / 2
+        - Convexity = (Dirty Price(YTM + 0.0001) + Dirty Price(YTM - 0.0001) - 2 * Dirty Price) / (Dirty Price * 0.0001^2)
+        - Price Change = -Modified Duration * Delta y + 0.5 * Convexity * Delta y^2
+
+        Where DV_01 is the DV01, Delta y the yield change and the Price Change the estimated change of the dirty
+        price as a decimal. A maturity that is not a whole number of coupon periods places today inside a coupon
+        period: the coupon schedule runs back from maturity, the next coupon is paid after the remaining part of the
+        period and the Accrued Interest is the coupon earned over the part that has passed. Given a price, the yield to
+        maturity is the YTM at which the first two lines give that price, solved with the secant method.
+
+        For more information, see the following sources:
+
+        - Macaulay Duration: Macaulay, F.R. (1938). "Some Theoretical Problems Suggested by the Movements of Interest
+        Rates, Bond Yields and Stock Prices in the United States Since 1856." National Bureau of Economic Research.
+        - Modified Duration: Hicks, J.R. (1939). "Value and Capital." Oxford University Press.
+        - Convexity: Redington, F.M. (1952). "Review of the Principles of Life-office Valuations." Journal of the
+        Institute of Actuaries, 78(3), 286-340.
+        - Effective Duration, Dollar Duration: Fabozzi, F.J. (2007). "Fixed Income Analysis." 2nd edition, CFA
+        Institute Investment Series, Wiley.
+
+        Also known as: bond calculator, bond pricing, bond duration and convexity, price-yield calculator.
+
+        Referenced against:
+        - QuantLib, BondFunctions.cleanPrice: https://www.quantlib.org/reference/struct_quant_lib_1_1_bond_functions.html
+        - QuantLib, BondFunctions.yield: https://www.quantlib.org/reference/struct_quant_lib_1_1_bond_functions.html
+        - QuantLib, BondFunctions.duration (Modified Duration, Macaulay Duration): https://www.quantlib.org/reference/struct_quant_lib_1_1_bond_functions.html
+        - QuantLib, BondFunctions.convexity: https://www.quantlib.org/reference/struct_quant_lib_1_1_bond_functions.html
+
+        Args:
+            coupon_rate (float | list[float] | None, optional): The annual coupon rate (decimal, 0.04 for 4%), 0 for a
+                zero-coupon bond. Required. Defaults to None.
+            years_to_maturity (float | list[float] | None, optional): The years until the bond matures, above 0.
+                Required. Defaults to None.
+            yield_to_maturity (float | list[float] | None, optional): The yield to maturity (decimal), compounded
+                frequency times a year. Pass it or a price. Defaults to None.
+            price (float | list[float] | None, optional): The clean (quoted) price per 100 of par, to solve the yield
+                to maturity from. Pass it or a yield_to_maturity. Defaults to None.
+            frequency (int | list[int], optional): The number of coupon payments a year, which is also the
+                compounding of the yield. Defaults to 2, the semi-annual bond-equivalent convention of US Treasuries
+                and corporate bonds.
+            par_value (float | list[float], optional): The face value, the currency of the Dollar Duration and DV01.
+                Defaults to 100.
+            yield_change (float | None, optional): The change in the yield to maturity (decimal, 0.01 for one
+                percentage point, negative for a fall) to estimate the price change for. Defaults to None, which
+                leaves out the Price Change.
+            rounding (int | None, optional): The number of decimals to round the results
+                to. Defaults to None, which uses the rounding of the class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: One row per bond, indexed by Bond (1, 2, ...), with the Coupon, Years to Maturity,
+            Frequency, Par Value, Price and Accrued Interest (per 100 of par), Yield to Maturity (decimal), Macaulay's
+            Duration, Modified Duration and Effective Duration (in years), Dollar Duration and DV01 (per Par Value of
+            face), Convexity and, with a yield_change, the Price Change (decimal).
+
+        Notes:
+        - Several bonds go in as lists of equal length, one value per bond; a single value applies to every bond.
+        - The bond is priced on a coupon date when the years to maturity are a whole number of coupon periods, so
+          the price is then also the dirty price. The periods are of equal length (a 30/360-style count).
+        - The DV01 is the symmetric one basis point repricing, Modified Duration * Dirty Price / 10,000. QuantLib's
+          BondFunctions.basisPointValue is the price change of a one basis point rise alone, which is smaller by the
+          convexity term 0.5 * Convexity * 0.0001^2 * Dirty Price.
+        - A price that no yield gives (such as one far above the sum of the cash flows) leaves the yield and the
+          measures of that bond empty, with a warning.
+        - For real bonds priced in the market, use collect_bond_statistics, get_duration and get_convexity.
+
+        As an example:
+
+        ```python
+        from financetoolkit import FixedIncome
+
+        fixedincome = FixedIncome()
+
+        analytics = fixedincome.get_bond_analytics(
+            coupon_rate=[0, 0.04, 0.04, 0.06],
+            years_to_maturity=10,
+            yield_to_maturity=[0.045, 0.04, 0.045, 0.045],
+            yield_change=0.01,
+        )
+
+        analytics.T
+        ```
+
+        Which returns:
+
+        |                     |        1 |        2 |        3 |        4 |
+        |:--------------------|---------:|---------:|---------:|---------:|
+        | Coupon              |   0      |   0.04   |   0.04   |   0.06   |
+        | Years to Maturity   |  10      |  10      |  10      |  10      |
+        | Frequency           |   2      |   2      |   2      |   2      |
+        | Par Value           | 100      | 100      | 100      | 100      |
+        | Price               |  64.0816 | 100      |  96.0091 | 111.973  |
+        | Accrued Interest    |   0      |   0      |   0      |   0      |
+        | Yield to Maturity   |   0.045  |   0.04   |   0.045  |   0.045  |
+        | Macaulay's Duration |  10      |   8.3392 |   8.2978 |   7.8107 |
+        | Modified Duration   |   9.78   |   8.1757 |   8.1152 |   7.6388 |
+        | Effective Duration  |   9.798  |   8.1895 |   8.1287 |   7.6511 |
+        | Dollar Duration     |   6.2672 |   8.1757 |   7.7913 |   8.5534 |
+        | DV01                |   0.0627 |   0.0818 |   0.0779 |   0.0855 |
+        | Convexity           | 100.43   |  78.8979 |  78.0053 |  71.5885 |
+        | Price Change        |  -0.0928 |  -0.0778 |  -0.0773 |  -0.0728 |
+        """
+        bonds = _described_bonds(
+            coupon_rate,
+            years_to_maturity,
+            yield_to_maturity,
+            price,
+            frequency,
+            par_value,
+        )
+
+        analytics = {}
+        for bond, row in bonds.iterrows():
+            terms = {
+                "par_value": row["par_value"],
+                "coupon_rate": row["coupon_rate"],
+                "years_to_maturity": row["years_to_maturity"],
+                "frequency": int(row["frequency"]),
+            }
+            # Prices are quoted per 100 of par, while the model prices in units of the par value.
+            per_100 = 100 / terms["par_value"]
+            if price is None:
+                bond_yield = row["yield_to_maturity"]
+                bond_price = (
+                    bond_model.get_bond_price(**terms, yield_to_maturity=bond_yield)
+                    * per_100
+                )
+            else:
+                bond_price = row["price"]
+                # A tight tolerance, so the yield prices the bond at its price to well below a cent per 100.
+                bond_yield = bond_model.get_yield_to_maturity(
+                    **terms,
+                    bond_price=bond_price / per_100,
+                    guess=max(terms["coupon_rate"], 0.03),
+                    tolerance=1e-10,
+                )
+                if not np.isfinite(bond_yield):
+                    logger.warning(
+                        "No yield to maturity prices bond %s (coupon %s, %s years) at %s, so its yield and "
+                        "measures are left empty.",
+                        bond,
+                        terms["coupon_rate"],
+                        terms["years_to_maturity"],
+                        bond_price,
+                        extra=logger_model.QUALIFIES_ANSWER,
+                    )
+
+            analytics[bond] = {
+                "Coupon": terms["coupon_rate"],
+                "Years to Maturity": terms["years_to_maturity"],
+                "Frequency": terms["frequency"],
+                "Par Value": terms["par_value"],
+                "Price": bond_price,
+                "Accrued Interest": bond_model.get_accrued_interest(**terms) * per_100,
+                "Yield to Maturity": bond_yield,
+                **{
+                    name: function(**terms, yield_to_maturity=bond_yield)
+                    for name, function in YIELD_MEASURES.items()
+                },
+            }
+            if yield_change is not None:
+                analytics[bond]["Price Change"] = bond_model.get_taylor_price_change(
+                    **terms, yield_to_maturity=bond_yield, yield_change=yield_change
+                )
+
+        return apply_rounding(
+            pd.DataFrame.from_dict(analytics, orient="index").rename_axis("Bond"),
+            rounding if rounding is not None else self._rounding,
         )

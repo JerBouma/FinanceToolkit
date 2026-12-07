@@ -40,6 +40,7 @@ from financetoolkit.mcp_server.registry.diagnostics_model import (
     set_call_state_notes,
 )
 from financetoolkit.portfolio.portfolio_controller import Portfolio
+from financetoolkit.toolkit_controller import ANALYST_ESTIMATES_POINT_IN_TIME_DAYS
 from financetoolkit.utilities import error_model, validation_model
 from financetoolkit.utilities.logger_model import get_logger
 from financetoolkit.utilities.sources_model import (
@@ -450,9 +451,10 @@ class ToolkitProvider:
                 call: transactions, holdings, weights or a preset, with optional
                 start_date, initial_value, rebalancing and currency (see
                 ``registry_controller._portfolio_inputs``). Defaults to None.
-            point_in_time (bool): Whether Economics returns its FRED series as first
-                published, indexed by the day they were published (Economics(point_in_time=True)).
-                Defaults to ``False``.
+            point_in_time (bool): Whether the data is as it was public on each day: the
+                Toolkit's statements from the day they were filed (Toolkit(point_in_time=True))
+                and Economics' FRED series as first published, indexed by the day they were
+                published (Economics(point_in_time=True)). Defaults to ``False``.
             **method_kwargs: Additional keyword arguments forwarded verbatim to
                 the underlying controller method.
 
@@ -592,6 +594,7 @@ class ToolkitProvider:
                     toolkit_risk_free_rate=toolkit_risk_free_rate,
                     toolkit_basket=toolkit_basket,
                     toolkit_currency=toolkit_currency,
+                    point_in_time=point_in_time,
                     api_key=effective_key,
                     fred_api_key=effective_fred_key,
                     **method_kwargs,
@@ -613,6 +616,7 @@ class ToolkitProvider:
                     toolkit_risk_free_rate=toolkit_risk_free_rate,
                     toolkit_basket=toolkit_basket,
                     toolkit_currency=toolkit_currency,
+                    point_in_time=point_in_time,
                     api_key=effective_key,
                     fred_api_key=effective_fred_key,
                     **method_kwargs,
@@ -687,7 +691,8 @@ class ToolkitProvider:
                 )
             )
         # The notes made from the state of the Toolkit that answered (its relabelled fiscal
-        # years, converted statements, tickers without prices), worked out now and kept with
+        # years, converted statements, tickers without prices, what point_in_time leaves
+        # out), worked out now and kept with
         # the answer, so a cached answer has them in any process.
         state_notes = (
             self.get_transformation_notes(
@@ -701,6 +706,7 @@ class ToolkitProvider:
                 toolkit_risk_free_rate=toolkit_risk_free_rate,
                 toolkit_basket=toolkit_basket,
                 toolkit_currency=toolkit_currency,
+                point_in_time=point_in_time,
             )
             if category in ("ticker", "toolkit") and tickers
             else []
@@ -883,10 +889,12 @@ class ToolkitProvider:
         toolkit_risk_free_rate: str = "10y",
         toolkit_basket: bool = False,
         toolkit_currency: str = "",
+        point_in_time: bool = False,
     ) -> list[str]:
         """Return human-readable notes describing data transformations applied to
         the most recent result for the given Toolkit instance (benchmark handling, the
-        currency of an investor, fiscal-year relabelling and currency conversion).
+        currency of an investor, fiscal-year relabelling, currency conversion and what
+        point_in_time left out).
 
         Args:
             tickers (list[str]): The ticker symbols of the request.
@@ -905,6 +913,8 @@ class ToolkitProvider:
             toolkit_currency (str, optional): The currency every amount of money of the
                 Toolkit is converted to (Toolkit(currency="EUR")). Defaults to "", each ticker in
                 its listing currency.
+            point_in_time (bool, optional): Whether the Toolkit uses each period's figures only
+                from the day they were filed (Toolkit(point_in_time=True)). Defaults to False.
 
         Returns:
             list[str]: The notes. An empty list when no transformations were applied or
@@ -928,6 +938,7 @@ class ToolkitProvider:
                 toolkit_risk_free_rate=toolkit_risk_free_rate,
                 toolkit_basket=toolkit_basket,
                 toolkit_currency=toolkit_currency,
+                point_in_time=point_in_time,
                 api_key=effective_key,
                 fred_api_key=effective_fred_key,
             )
@@ -937,6 +948,30 @@ class ToolkitProvider:
         with hold_lock(self.instance_lock(toolkit)):
             fy_adj: dict = dict(getattr(toolkit, "_fiscal_year_adjustments", {}))
             prices = getattr(toolkit, "_daily_historical_data", pd.DataFrame())
+            without_filing_dates = list(getattr(toolkit, "_point_in_time_excluded", []))
+            without_estimates = bool(
+                getattr(toolkit, "_analyst_estimates_point_in_time_logged", False)
+            )
+
+        # The Toolkit logs what point_in_time leaves out once, when it first retrieves the
+        # statements or estimates, so every later answer of the kept Toolkit says it from
+        # what the Toolkit holds. Naming the tickers also keeps them from being reported as
+        # unknown symbols.
+        if without_filing_dates:
+            notes.append(
+                f"With point_in_time, {', '.join(without_filing_dates)} "
+                f"{'is' if len(without_filing_dates) == 1 else 'are'} left out of the financial "
+                "statements and everything calculated from them: point in time needs the filing "
+                "dates of FinancialModelingPrep, which has none for "
+                f"{'it' if len(without_filing_dates) == 1 else 'them'} (as for companies that do "
+                "not file with the SEC)."
+            )
+        if without_estimates:
+            notes.append(
+                "With point_in_time, analyst estimates and everything calculated from them are "
+                f"empty for an end_date more than {ANALYST_ESTIMATES_POINT_IN_TIME_DAYS} days "
+                "ago: FinancialModelingPrep only has today's estimates, not those known then."
+            )
 
         # A ticker without prices keeps an empty column in the Toolkit; its absence is only
         # logged by the call that downloads the prices, so every later answer of the kept
@@ -1057,12 +1092,14 @@ class ToolkitProvider:
         toolkit_risk_free_rate: str = "10y",
         toolkit_basket: bool = False,
         toolkit_currency: str = "",
+        point_in_time: bool = False,
     ) -> Toolkit:
         """
         Return a (potentially cached) Toolkit instance for the requested tickers and date range.
 
         This method will attempt to return a cached Toolkit instance if one exists for the
-        combination of tickers, start_date, end_date, quarterly flag and the provider API hash.
+        combination of tickers, start_date, end_date, quarterly flag, the Toolkit's settings
+        (benchmark, risk-free rate, basket, currency, point_in_time) and the provider API hash.
         The cache key holds the uppercase tickers in the order given, as the Toolkit
         takes its first ticker as the dependent one (econometrics, pairs trading) and
         orders its answers by them. Access to the cache is guarded by an
@@ -1088,6 +1125,8 @@ class ToolkitProvider:
             toolkit_currency (str, optional): The currency every amount of money of the
                 Toolkit is converted to (Toolkit(currency="EUR")). Defaults to "", each ticker in
                 its listing currency.
+            point_in_time (bool, optional): Whether the Toolkit uses each period's figures only
+                from the day they were filed (Toolkit(point_in_time=True)). Defaults to False.
 
         Returns:
             Toolkit: A Toolkit instance configured for the requested tickers and parameters.
@@ -1111,7 +1150,7 @@ class ToolkitProvider:
             f"{','.join(upper_tickers)}"
             f"|{start_date}|{end_date}|{quarterly}"
             f"|{benchmark_ticker or 'none'}|{toolkit_risk_free_rate}|{toolkit_basket}"
-            f"|{toolkit_currency}"
+            f"|{toolkit_currency}|{point_in_time}"
             f"|{key_hash}"
         )
 
@@ -1135,6 +1174,7 @@ class ToolkitProvider:
                 risk_free_rate=toolkit_risk_free_rate,
                 basket=toolkit_basket,
                 currency=toolkit_currency or None,
+                point_in_time=point_in_time,
                 use_cached_data=self._use_cached_data,
                 rounding=None,
             )
@@ -1154,6 +1194,7 @@ class ToolkitProvider:
         toolkit_risk_free_rate: str = "10y",
         toolkit_basket: bool = False,
         toolkit_currency: str = "",
+        point_in_time: bool = False,
         **kwargs: Any,
     ) -> pd.DataFrame | pd.Series | dict | float | int | str:
         """
@@ -1179,6 +1220,8 @@ class ToolkitProvider:
             toolkit_currency (str, optional): The currency every amount of money of the
                 Toolkit is converted to (Toolkit(currency="EUR")). Defaults to "", each ticker in
                 its listing currency.
+            point_in_time (bool, optional): Whether the Toolkit uses each period's figures only
+                from the day they were filed (Toolkit(point_in_time=True)). Defaults to False.
             **kwargs: Arbitrary keyword arguments forwarded to the resolved sub-module method.
 
         Returns:
@@ -1196,6 +1239,7 @@ class ToolkitProvider:
             toolkit_risk_free_rate=toolkit_risk_free_rate,
             toolkit_basket=toolkit_basket,
             toolkit_currency=toolkit_currency,
+            point_in_time=point_in_time,
         )
         with hold_lock(self.instance_lock(toolkit_instance)):
             module = getattr(toolkit_instance, module_name)
@@ -1214,6 +1258,7 @@ class ToolkitProvider:
         toolkit_risk_free_rate: str = "10y",
         toolkit_basket: bool = False,
         toolkit_currency: str = "",
+        point_in_time: bool = False,
         **kwargs: Any,
     ) -> pd.DataFrame | pd.Series | dict | float | int | str:
         """
@@ -1239,6 +1284,8 @@ class ToolkitProvider:
             toolkit_currency (str, optional): The currency every amount of money of the
                 Toolkit is converted to (Toolkit(currency="EUR")). Defaults to "", each ticker in
                 its listing currency.
+            point_in_time (bool, optional): Whether the Toolkit uses each period's figures only
+                from the day they were filed (Toolkit(point_in_time=True)). Defaults to False.
             **kwargs (Any): Additional keyword arguments forwarded to the invoked Toolkit method.
 
         Returns:
@@ -1256,6 +1303,7 @@ class ToolkitProvider:
             toolkit_risk_free_rate=toolkit_risk_free_rate,
             toolkit_basket=toolkit_basket,
             toolkit_currency=toolkit_currency,
+            point_in_time=point_in_time,
         )
         with hold_lock(self.instance_lock(toolkit_instance)):
             return getattr(toolkit_instance, method_name)(**kwargs)

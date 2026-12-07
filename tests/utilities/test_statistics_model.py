@@ -1122,3 +1122,101 @@ def test_returns_between_shared_dates_compound_the_dates_only_one_traded():
     assert statistics_model.get_returns_between_shared_dates(
         returns.assign(Stock=np.nan)
     ).empty
+
+
+def test_daily_growth_skips_the_days_a_ticker_did_not_trade():
+    days = pd.period_range("2025-11-24", periods=5, freq="D")
+    rsi = pd.DataFrame(
+        {"AAPL": [50, 52, 54, np.nan, 55.0], "VWCE.DE": [40, 41, 42, 43, 44.0]},
+        index=days,
+    )
+    # A series of a ticker that is undefined on a day its other series have values.
+    trin = pd.DataFrame(
+        {"AAPL": [1, 2, 3, np.nan, 5.0], "VWCE.DE": [1, np.nan, 3, 4, 5.0]}, index=days
+    )
+
+    growth = statistics_model.calculate_growth(rsi, axis="rows")
+
+    # AAPL did not trade on the 27th: the 28th is compared with the 26th.
+    assert np.isnan(growth.loc[days[3], "AAPL"])
+    assert growth.loc[days[4], "AAPL"] == pytest.approx(round(55 / 54 - 1, 4))
+    assert growth["VWCE.DE"].tolist()[1:] == pytest.approx(
+        [
+            round(value, 4)
+            for value in (41 / 40 - 1, 42 / 41 - 1, 43 / 42 - 1, 44 / 43 - 1)
+        ]
+    )
+
+    lags = statistics_model.calculate_growth(rsi, lag=[1, 2], axis="rows")
+    assert lags.loc[days[4], ("AAPL", "Lag 2")] == pytest.approx(round(55 / 52 - 1, 4))
+
+    both = statistics_model.calculate_growth(
+        pd.concat({"RSI": rsi, "TRIN": trin}, axis=1), axis="rows"
+    )
+    # VWCE.DE traded on the 25th (its RSI has a value), so its missing TRIN stays a gap.
+    assert np.isnan(both.loc[days[2], ("TRIN", "VWCE.DE")])
+    assert both.loc[days[4], ("RSI", "AAPL")] == pytest.approx(round(55 / 54 - 1, 4))
+
+    # Yearly data keeps comparing with the period before.
+    yearly = rsi.set_axis(pd.period_range("2020", periods=5, freq="Y"))
+    assert np.isnan(statistics_model.calculate_growth(yearly, axis="rows").iloc[4, 0])
+
+
+@pytest.mark.parametrize("lag", [1, 3, [1, 2, 5]])
+@pytest.mark.parametrize("axis", ["rows", "columns"])
+def test_daily_growth_of_three_calendars_equals_each_ticker_alone(lag, axis):
+    # Holidays at the start, inside and at the end of each ticker's history, on dates the
+    # others traded; with axis="columns" the dates are the columns.
+    days = pd.bdate_range("2025-11-03", periods=30).to_period("D")
+    rng = np.random.default_rng(5)
+    alone = {}
+    for ticker, holidays in (
+        ("AAPL", [3, 17, 18]),
+        ("ASML.AS", [0, 9, 29]),
+        ("7203.T", [5, 6, 12, 22]),
+    ):
+        own_days = days.delete(holidays)
+        alone[ticker] = pd.Series(
+            100 + rng.normal(0, 1, len(own_days)).cumsum(), index=own_days
+        )
+    table = pd.DataFrame(alone).reindex(days)
+
+    growth = statistics_model.calculate_growth(
+        table if axis == "rows" else table.T, lag=lag, axis=axis
+    )
+    growth = growth if axis == "rows" else growth.T
+
+    for ticker, values in alone.items():
+        expected = statistics_model.calculate_growth(
+            values.to_frame(ticker), lag=lag, axis="rows"
+        )
+        pd.testing.assert_frame_equal(
+            (
+                growth[[ticker]].reindex(values.index)
+                if not isinstance(lag, list)
+                else growth[ticker].reindex(values.index)
+            ),
+            expected if not isinstance(lag, list) else expected[ticker],
+            check_freq=False,
+        )
+
+
+def test_a_rolling_or_trailing_window_counts_each_tickers_own_trading_days():
+    days = pd.bdate_range("2025-11-03", periods=12).to_period("D")
+    table = pd.DataFrame(
+        {"AAPL": np.arange(12.0), "VWCE.DE": np.arange(12.0) * 2}, index=days
+    )
+    table.iloc[5, 0] = np.nan
+
+    rolled = statistics_model.finalize_dataset(
+        table, None, None, None, rolling=3, axis="rows", apply_slice=False, rounding=6
+    )
+    summed = statistics_model.finalize_dataset(
+        table, None, None, None, trailing=3, axis="rows", apply_slice=False, rounding=6
+    )
+
+    # The window after AAPL's holiday holds its last three trading days: 3, 4 and 6.
+    assert rolled.iloc[6, 0] == pytest.approx((3 + 4 + 6) / 3)
+    assert summed.iloc[7, 0] == pytest.approx(4 + 6 + 7)
+    assert np.isnan(rolled.iloc[5, 0])
+    assert rolled.iloc[6, 1] == pytest.approx((8 + 10 + 12) / 3)

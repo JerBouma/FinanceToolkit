@@ -404,3 +404,75 @@ def concat_frames(frames: Mapping[str, object]) -> pd.DataFrame:
             combined = combined.sort_index(axis=1)
 
     return combined
+
+
+def get_days_without_values(dataset: pd.Series | pd.DataFrame) -> pd.DataFrame:
+    """
+    The days each series of a daily table did not trade: dates on which a ticker (the last
+    level of the columns) has no value at all while another ticker has one. Tickers of
+    different exchanges share the dates of one table, so a ticker is empty on the holidays of
+    its own exchange, which are no periods of its own history. A ticker with a value in any of
+    its columns traded that day, so a series undefined on a day (an indicator dividing by zero)
+    is not counted.
+
+    Args:
+        dataset (pd.Series | pd.DataFrame): The values with dates as the index.
+
+    Returns:
+        pd.DataFrame: True on the days a ticker did not trade, by date (rows) and ticker
+        (columns); empty for anything other than a daily table.
+    """
+    if not (
+        isinstance(dataset, pd.DataFrame)
+        and isinstance(dataset.index, pd.PeriodIndex | pd.DatetimeIndex)
+        and str(dataset.index.freqstr or "").upper().startswith(("D", "B"))
+        and dataset.shape[1] > 1
+    ):
+        return pd.DataFrame()
+
+    has_value = dataset.notna()
+    traded = has_value.T.groupby(level=-1, sort=False).any().T
+
+    return (~traded).mul(has_value.any(axis=1), axis=0).astype(bool)
+
+
+def apply_over_trading_days(
+    dataset: pd.Series | pd.DataFrame,
+    function: Callable[..., pd.Series | pd.DataFrame],
+    *args: Any,
+    **kwargs: Any,
+) -> pd.Series | pd.DataFrame:
+    """
+    Apply a calculation along the dates of a table (a shift, a change, a rolling window) so
+    that each ticker counts its own trading days: a ticker that did not trade on some dates
+    (see get_days_without_values) is calculated on the dates it did and placed back, empty on
+    the others. The day after a holiday is then compared with the ticker's last trading day
+    rather than with the empty holiday, and a window of n periods holds n of its own days.
+
+    Args:
+        dataset (pd.Series | pd.DataFrame): The values with dates as the index.
+        function (Callable[..., pd.Series | pd.DataFrame]): The calculation, which takes the
+            values followed by `args` and `kwargs` and keeps their dates and columns (it may
+            add a column level after them, such as a lag).
+        *args: The further positional arguments of the function.
+        **kwargs: The further keyword arguments of the function.
+
+    Returns:
+        pd.Series | pd.DataFrame: The calculation over each ticker's own trading days.
+    """
+    result = function(dataset, *args, **kwargs)
+    days_without_values = get_days_without_values(dataset)
+
+    if days_without_values.empty or not days_without_values.to_numpy().any():
+        return result
+
+    tickers = dataset.columns.get_level_values(-1)
+
+    for ticker in days_without_values.columns[days_without_values.any()]:
+        traded = ~days_without_values[ticker].to_numpy()
+        own = function(dataset.loc[traded, tickers == ticker], *args, **kwargs).reindex(
+            dataset.index
+        )
+        result[own.columns] = own
+
+    return result

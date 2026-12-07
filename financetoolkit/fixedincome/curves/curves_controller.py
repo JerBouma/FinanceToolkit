@@ -299,6 +299,8 @@ class CurvesFixedIncome:
                 maturities), in years or as labels such as '6M'. Defaults to None, 1 to 5 years.
             far_maturity (float | str | list | None, optional): The further maturity (or
                 maturities), in years or as labels such as '10Y'. Defaults to None, 5 to 10 years.
+                A forward rate with a maturity beyond the shortest or longest the curve quotes that
+                day is NaN, with a warning.
             country (str, optional): The country, see `get_zero_coupon_curve`. Defaults to
                 "United States".
             date (str | None, optional): The day of the curve (YYYY-MM-DD), or the last day
@@ -346,9 +348,8 @@ class CurvesFixedIncome:
         |               2 |   0.0474 | 0.0505 | 0.0551 |
         |               5 | nan      | 0.0524 | 0.056  |
         """
-        maturities, zero_rates = self._curve_nodes(
-            self._latest_yield_curve(country, date), country, interpolation
-        )
+        par_curve = self._latest_yield_curve(country, date)
+        maturities, zero_rates = self._curve_nodes(par_curve, country, interpolation)
         near = parse_maturities(near_maturity, range(1, 6))
         far = parse_maturities(far_maturity, range(5, 11))
         if not any(far_years > near_years for near_years in near for far_years in far):
@@ -382,6 +383,19 @@ class CurvesFixedIncome:
                 }
                 for far_years in far
             }
+        )
+        on_curve = dict(
+            zip(
+                near + far,
+                fixedincome_helpers.maturities_on_curve(par_curve, near + far, country),
+                strict=True,
+            )
+        )
+        forward_rates = forward_rates.where(
+            np.outer(
+                [on_curve[years] for years in forward_rates.index],
+                [on_curve[years] for years in forward_rates.columns],
+            )
         )
         forward_rates.index.name = "Near Maturity"
         forward_rates.columns.name = "Far Maturity"
@@ -463,7 +477,8 @@ class CurvesFixedIncome:
 
         Args:
             years_to_maturity (float | str | list | None, optional): The maturities, in years
-                or as labels such as '15Y'. Defaults to None, 1 to 30 years.
+                or as labels such as '15Y'. Defaults to None, 1 to 30 years. A maturity beyond
+                the shortest or longest the curve quotes that day is NaN, with a warning.
             country (str, optional): The country, see `get_zero_coupon_curve`. Defaults to
                 "United States".
             date (str | None, optional): The day of the curve (YYYY-MM-DD), or the last day
@@ -510,9 +525,8 @@ class CurvesFixedIncome:
         |                  25 |      0.0526 |
         """
         frequency = COUPON_FREQUENCIES.get(country, 2)
-        maturities, zero_rates = self._curve_nodes(
-            self._latest_yield_curve(country, date), country, interpolation
-        )
+        par_curve = self._latest_yield_curve(country, date)
+        maturities, zero_rates = self._curve_nodes(par_curve, country, interpolation)
 
         par_yields = pd.Series(
             {
@@ -527,6 +541,11 @@ class CurvesFixedIncome:
             },
             name="Par Yield",
             dtype=float,
+        )
+        par_yields = par_yields.where(
+            fixedincome_helpers.maturities_on_curve(
+                par_curve, list(par_yields.index), country
+            )
         )
         par_yields.index.name = "Years to Maturity"
 
@@ -594,7 +613,8 @@ class CurvesFixedIncome:
         Args:
             maturities (float | str | list | None, optional): The maturities, in years or as
                 labels such as '6M' (a list or a comma-separated string). Defaults to None,
-                3 and 6 months and 1 to 30 years.
+                3 and 6 months and 1 to 30 years. A maturity beyond the shortest or longest
+                the curve quotes that day is NaN, with a warning.
             country (str, optional): The country, see `get_zero_coupon_curve`. Defaults to
                 "United States".
             date (str | None, optional): The day of the curve (YYYY-MM-DD), or the last day
@@ -644,9 +664,8 @@ class CurvesFixedIncome:
         |       20   |                       0.0549 |      0.0552 |
         |       30   |                       0.0485 |      0.0541 |
         """
-        nodes = self._curve_nodes(
-            self._latest_yield_curve(country, date), country, interpolation
-        )
+        par_curve = self._latest_yield_curve(country, date)
+        nodes = self._curve_nodes(par_curve, country, interpolation)
         years = np.array(
             parse_maturities(maturities, [0.25, 0.5, *range(1, 31)]), dtype=float
         )
@@ -664,6 +683,9 @@ class CurvesFixedIncome:
             {"Instantaneous Forward Rate": forwards, "Zero Rate": annual},
             index=pd.Index([maturity_key(value) for value in years], name="Maturity"),
         )
+        curve.loc[
+            ~fixedincome_helpers.maturities_on_curve(par_curve, list(years), country)
+        ] = np.nan
 
         return apply_rounding(
             curve, rounding if rounding is not None else self._rounding
@@ -903,10 +925,15 @@ class CurvesFixedIncome:
 
         Where both yields are the par yields of the government bond yield curve, as the Treasury and
         FRED (T10Y2Y, T10Y3M) calculate the spreads, interpolated linearly for a maturity the curve
-        does not quote. They keep the source's quote convention: for the United States
-        bond-equivalent yields, compounded twice a year beyond a year and simple interest for the
-        bill maturities up to half a year, so a spread against a bill yield mixes the two conventions,
-        as the published spreads do.
+        does not quote. A maturity shorter than the shortest or longer than the longest the curve
+        quotes that day has no yield, so its spreads are empty (with a warning) rather than taken
+        from the nearest quoted maturity: the United Kingdom's curve starts at 5 years and has no
+        2-year yield, and the Bank of Canada quotes its bills only on Wednesdays, so its daily
+        "10Y-3M" is empty on the other days, while the weekly and monthly history take the last
+        yield of each maturity in the week or month. They keep the source's quote convention: for
+        the United States bond-equivalent yields, compounded twice a year beyond a year and simple
+        interest for the bill maturities up to half a year, so a spread against a bill yield mixes
+        the two conventions, as the published spreads do.
 
         A butterfly measures the curvature of the curve instead: twice how far the yield of a middle
         maturity (the body) lies above the average yield of a short and a long maturity (the wings),
@@ -1020,13 +1047,27 @@ class CurvesFixedIncome:
             )
 
         par_curve = self._latest_yield_curve(country, date)
-        maturities = [maturity_key(label) for label in par_curve.index]
+        if middle_maturity is not None:
+            requested = parse_maturities(short_maturity, [2]) + parse_maturities(
+                middle_maturity, []
+            )
+            requested += parse_maturities(long_maturity, [10])
+        else:
+            requested = parse_maturities(long_maturity, [5, 10, 30])
+            requested += parse_maturities(short_maturity, [0.25, 2])
+        # The curve of the day as a history of one date, so it is read as the history is.
+        curve = par_curve.to_frame().T.rename(columns=maturity_key)
+        yields = fixedincome_helpers.leave_out_beyond_curve(
+            yieldcurve_model.get_interpolated_yields(curve, sorted(set(requested))),
+            sorted(set(requested)),
+            curve,
+            country,
+        ).iloc[0]
 
         def par_yield(maturity: float) -> float:
-            return float(
-                np.interp(maturity, maturities, par_curve.to_numpy(dtype=float))
-            )
+            return float(yields[maturity])
 
+        label = fixedincome_helpers.maturity_label
         if middle_maturity is not None:
             middles = parse_maturities(middle_maturity, [])
             wings = [
@@ -1034,7 +1075,6 @@ class CurvesFixedIncome:
                 for short_years in parse_maturities(short_maturity, [2])
                 for long_years in parse_maturities(long_maturity, [10])
             ]
-            label = fixedincome_helpers.maturity_label
             butterflies = pd.DataFrame(
                 {
                     f"{label(short_years)}/{label(long_years)}": {
@@ -1124,8 +1164,12 @@ class CurvesFixedIncome:
                     "A butterfly needs a middle maturity between the short and the long one, "
                     "such as short_maturity='2Y', middle_maturity='5Y', long_maturity='10Y'."
                 )
-            yields = yieldcurve_model.get_interpolated_yields(
-                curve, sorted({years for triple in triples for years in triple})
+            requested = sorted({years for triple in triples for years in triple})
+            yields = fixedincome_helpers.leave_out_beyond_curve(
+                yieldcurve_model.get_interpolated_yields(curve, requested),
+                requested,
+                curve,
+                country,
             )
             history = pd.DataFrame(
                 {
@@ -1146,8 +1190,12 @@ class CurvesFixedIncome:
                 for short_years in parse_maturities(short_maturity, [0.25, 2])
                 if long_years > short_years
             ]
-            yields = yieldcurve_model.get_interpolated_yields(
-                curve, sorted({years for pair in pairs for years in pair})
+            requested = sorted({years for pair in pairs for years in pair})
+            yields = fixedincome_helpers.leave_out_beyond_curve(
+                yieldcurve_model.get_interpolated_yields(curve, requested),
+                requested,
+                curve,
+                country,
             )
             history = pd.DataFrame(
                 {
@@ -2040,9 +2088,16 @@ class CurvesFixedIncome:
                 zero_rates = np.where(par_curve.notna(), zero_rates, np.nan)
             rows[date] = zero_rates
 
-        return pd.DataFrame.from_dict(rows, orient="index", columns=labels).dropna(
-            how="all"
-        )
+        zero_curve = pd.DataFrame.from_dict(rows, orient="index", columns=labels)
+        if maturities is not None:
+            zero_curve = fixedincome_helpers.leave_out_beyond_curve(
+                zero_curve,
+                list(years),
+                curve.rename(columns=curve_model.maturity_in_years),
+                country,
+            )
+
+        return zero_curve.dropna(how="all")
 
     @handle_errors
     @transform_result
@@ -2140,6 +2195,8 @@ class CurvesFixedIncome:
             maturities (float | str | list | None, optional): The maturities to return the
                 zero rates of, in years or as labels such as '4Y' (a list or a
                 comma-separated string). Defaults to None, the maturities the curve quotes.
+                A maturity beyond the shortest or longest the curve quotes on a date is NaN on
+                that date, with a warning.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None.
             transform (str | list[str] | None, optional): Time series steps applied to the result in order,
                 such as "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
@@ -2314,8 +2371,10 @@ class CurvesFixedIncome:
                 three factors of Nelson and Siegel, 1987). Defaults to "svensson".
             maturities (list[float | str] | str | None, optional): The maturities, in years or
                 as labels such as "3M" and "10Y" (a list or a comma-separated string), to
-                return the fitted zero-coupon yields at instead of the parameters. Defaults
-                to None, which returns the parameters.
+                return the fitted zero-coupon yields at instead of the parameters. A maturity
+                beyond the shortest or longest the curve quotes on a date is NaN on that date
+                (the fit is not extrapolated), with a warning. Defaults to None, which returns
+                the parameters.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None.
             transform (str | list[str] | None, optional): Time series steps applied to the result in order,
                 such as "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
@@ -2423,6 +2482,9 @@ class CurvesFixedIncome:
                 index=parameters.index,
                 columns=labels,
             )
+            fits[country] = fixedincome_helpers.leave_out_beyond_curve(
+                fits[country], list(years), zero_curve, country
+            )
 
         if not fits:
             return pd.DataFrame()
@@ -2506,7 +2568,8 @@ class CurvesFixedIncome:
             maturities (list[float | str] | str | None, optional): The maturities of the
                 bonds, in years or as labels such as "2Y" (a list or a comma-separated
                 string), at least one longer than the horizon; a maturity shorter than the horizon
-                is NaN. Defaults to None, every maturity of the curve longer than the horizon.
+                is NaN, and so is a maturity beyond the longest the curve quotes on a date (with
+                a warning). Defaults to None, every maturity of the curve longer than the horizon.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None.
             transform (str | list[str] | None, optional): Time series steps applied to the result in order,
                 such as "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
@@ -2604,6 +2667,18 @@ class CurvesFixedIncome:
                 )
                 continue
             result = pd.DataFrame.from_dict(measures, orient="index")
+            beyond = (
+                fixedincome_helpers.leave_out_beyond_curve(
+                    pd.DataFrame(1.0, index=result.index, columns=years),
+                    years,
+                    curve.rename(columns=curve_model.maturity_in_years),
+                    country,
+                )
+                .isna()
+                .to_numpy()
+            )
+            positions = [years.index(maturity) for _, maturity in result.columns]
+            result = result.mask(beyond[:, positions])
             result.columns = pd.MultiIndex.from_tuples(
                 [
                     (component, fixedincome_helpers.maturity_label(maturity))

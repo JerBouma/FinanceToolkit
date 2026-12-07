@@ -479,8 +479,11 @@ def test_interpolated_yields_are_linear_between_quoted_maturities():
         index=pd.period_range("2024-01-01", periods=2, freq="D"),
     )
 
-    yields = yieldcurve_model.get_interpolated_yields(curve, [1.5, 6.0, 30.0])
+    yields = yieldcurve_model.get_interpolated_yields(curve, [0.25, 1.5, 6.0, 30.0])
 
-    assert yields.iloc[0].tolist() == pytest.approx([0.025, 0.04, 0.05])
+    # A maturity beyond the quoted ones has no yield rather than the nearest quoted one.
+    assert yields.iloc[0].tolist() == pytest.approx(
+        [np.nan, 0.025, 0.04, np.nan], nan_ok=True
+    )
     # One quoted yield has no line to interpolate along.
     assert yields.iloc[1].isna().all()

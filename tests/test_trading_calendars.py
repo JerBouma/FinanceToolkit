@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from financetoolkit import Toolkit, historical_model
+from financetoolkit import Toolkit, historical_model, yfinance_model
 from financetoolkit.helpers import enrich_historical_data
 
 DAYS = pd.bdate_range("2021-01-01", "2023-12-29")
@@ -148,3 +148,40 @@ def test_the_drawdown_statistics_do_not_depend_on_the_benchmarks_days(calendars)
         calendars["mixed"].risk.get_drawdown_statistics().loc[["X"]],
         calendars["own"].risk.get_drawdown_statistics().loc[["X"]],
     )
+
+
+def test_the_daily_growth_of_a_ticker_does_not_depend_on_the_benchmarks_days(
+    monkeypatch,
+):
+    # The day after a date only the benchmark traded is compared with the ticker's last
+    # trading day, not with the empty date between them. The Treasury rates, which the
+    # indicators do not use, are not downloaded (the Yahoo Finance request answers without data).
+    monkeypatch.setattr(
+        yfinance_model, "get_historical_data", lambda *args, **kwargs: pd.DataFrame()
+    )
+    rng = np.random.default_rng(3)
+    asset_days = DAYS.delete(rng.choice(len(DAYS), 40, replace=False))
+    asset = prices(asset_days, 1)
+
+    def toolkit_with(benchmark):
+        historical = pd.concat({"X": asset, "Benchmark": benchmark}).unstack(level=0)
+        historical = historical.reindex(["X", "Benchmark"], level=1, axis=1)
+        historical = historical_model.fill_non_trading_days(historical).sort_index()
+        return Toolkit(
+            ["X"],
+            historical=historical,
+            convert_currency=False,
+            sleep_timer=False,
+            start_date="2021-01-01",
+            end_date="2023-12-31",
+        )
+
+    mixed = toolkit_with(prices(DAYS, 2))
+    own = toolkit_with(prices(asset_days, 2))
+
+    for method in ("get_relative_strength_index", "get_moving_average"):
+        of_mixed = getattr(mixed.technicals, method)(growth=True)["X"].dropna()
+        of_own = getattr(own.technicals, method)(growth=True)["X"].dropna()
+
+        assert len(of_own) > 700
+        pd.testing.assert_series_equal(of_mixed, of_own)

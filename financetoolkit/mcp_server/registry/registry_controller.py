@@ -81,6 +81,7 @@ from financetoolkit.mcp_server.registry.formatting_model import (
     filled_day_notes,
     format_result,
     has_period_columns,
+    is_price_table,
     is_time_index_of,
     is_yearly,
     observed_period,
@@ -88,6 +89,7 @@ from financetoolkit.mcp_server.registry.formatting_model import (
     rebase_result,
     sample_rows,
     select_rows,
+    shows_column,
     signal_rows,
     skipped_periods_note,
 )
@@ -170,9 +172,14 @@ _PARAM_DESCRIPTIONS: dict[str, str] = {
         "theirs and its ratios are calculated on those sums (per-share figures stay empty)."
     ),
     "point_in_time": (
-        "true for the US series of FRED as first published, indexed by the day each was "
-        "published (no later revisions), with start_date and end_date applied to that day; "
-        "indicators from other sources are left out."
+        "true for the data as it was public on each day, for a backtest or an answer as known "
+        "on a past end_date. Financial statements, and every ratio and model calculated from "
+        "them, hold only the periods filed by end_date, and daily ratios apply a period from "
+        "its filing day (FinancialModelingPrep filing dates: tickers without them are left "
+        "out); analyst estimates only count for an end_date within the last week; the US "
+        "series of FRED come as first published, indexed by the day each was published (no "
+        "later revisions), with start_date and end_date applied to that day, and indicators "
+        "from other sources are left out."
     ),
     "growth": "Return period-over-period growth rates instead of absolute values.",
     "lag": "Number of periods to lag when computing growth rates.",
@@ -411,7 +418,8 @@ _PARAM_DESCRIPTIONS: dict[str, str] = {
 # the full description of each parameter it takes.
 _SCHEMA_PARAM_DESCRIPTIONS: dict[str, str] = {
     "indicator": (
-        "The indicator, or a list of up to five; search_metrics with its name gives its parameters."
+        "The indicator or a list of up to five; search_metrics with its name lists the "
+        "parameters only it takes."
     ),
     "tickers": "Tickers or ISINs, e.g. 'AAPL,MSFT'.",
     "start_date": "YYYY-MM-DD; empty for the default range (often five years).",
@@ -420,7 +428,7 @@ _SCHEMA_PARAM_DESCRIPTIONS: dict[str, str] = {
     "benchmark_ticker": "SPY by default; 'None' for no benchmark.",
     "risk_free_rate": "The Treasury yield used as the risk-free rate.",
     "basket": "true adds the tickers together as one company, 'Total'.",
-    "point_in_time": "true for the US FRED series as first published, by publication day.",
+    "point_in_time": "true for what was public on each day.",
     "compound": "With growth=true, the compound annual growth rate over lag periods.",
     "standardize": "Return Z-scores of the values (of the growth with growth=true).",
     "cumulative": "Compound the values over time, starting at 1.",
@@ -509,8 +517,8 @@ UNIVERSAL_PARAMETERS = (
 # and so has the Portfolio below. It repeats in every ticker tool, so it stays short: how
 # prices and statements are converted, and what is not, is in the notes of each answer.
 _TOOLKIT_CURRENCY_DESCRIPTION = (
-    "The investor's currency, e.g. 'EUR', that amounts of money are converted to; empty keeps each "
-    "ticker's own."
+    "The investor's currency (e.g. 'EUR') amounts are converted to; empty keeps each "
+    "ticker's."
 )
 
 # The indicators of the tools with a currency whose amounts stay as they are published: the
@@ -1016,7 +1024,11 @@ def keep_unknown_arguments(
 
 
 def unknown_parameter_notes(
-    tool_name: str, unknown: list[str], parameters: list[str]
+    tool_name: str,
+    unknown: list[str],
+    parameters: list[str],
+    indicator: str = "",
+    indicator_parameters: list[str] | None = None,
 ) -> list[str]:
     """Name the arguments that are no parameter of a tool, with the parameter meant.
 
@@ -1024,17 +1036,30 @@ def unknown_parameter_notes(
         tool_name (str): The tool that was called.
         unknown (list[str]): The arguments that are no parameter of the tool.
         parameters (list[str]): The parameters of the tool.
+        indicator (str, optional): The indicator that was called. Defaults to "".
+        indicator_parameters (list[str] | None, optional): The parameters of the indicator
+            itself, named when no parameter is near enough, as the tool schema leaves out
+            those that only this indicator takes. Defaults to None.
 
     Returns:
         list[str]: A note per unknown argument, with the closest parameter when one is
-            near enough to be what was meant (`perid` for `period`).
+            near enough to be what was meant (`perid` for `period`), else the indicator's
+            own parameters.
     """
     notes = []
     for pname in unknown:
         near = difflib.get_close_matches(pname, parameters, n=1, cutoff=0.8)
+        if near:
+            hint = f"; did you mean `{near[0]}`?"
+        elif indicator_parameters:
+            hint = f"; `{indicator}` takes " + ", ".join(
+                f"`{name}`" for name in indicator_parameters
+            )
+            hint += " besides the parameters of the tool."
+        else:
+            hint = "."
         notes.append(
-            f"`{pname}` is not a parameter of `{tool_name}` and was ignored"
-            + (f"; did you mean `{near[0]}`?" if near else ".")
+            f"`{pname}` is not a parameter of `{tool_name}` and was ignored{hint}"
         )
 
     return notes
@@ -1130,6 +1155,40 @@ def _offer_indicator_list(mcp: Any, tool_name: str) -> None:
         reference,
         {"type": "array", "items": reference, "maxItems": MAX_INDICATORS},
     ]
+
+
+# The fewest indicators of a tool that take a parameter for its input schema to list it.
+MINIMUM_INDICATORS_IN_SCHEMA = 2
+
+
+def _list_shared_parameters(mcp: Any, tool_name: str, own_parameters: set[str]) -> None:
+    """Leave the parameters that only one indicator of a tool takes out of its input schema.
+
+    A client reads every tool's schema before its first call, while a parameter of one
+    indicator (window_1 of one oscillator) only matters once that indicator is chosen;
+    search_metrics with the indicator's name gives each of its parameters in full. The
+    tool still takes them: the arguments are validated with the model of the tool's
+    signature, which keeps every parameter with its type, and the schema allows
+    properties it does not list.
+
+    Args:
+        mcp (Any): The FastMCP server.
+        tool_name (str): The tool whose input schema to trim.
+        own_parameters (set[str]): The parameters that one indicator of the tool takes.
+    """
+    tool_manager = getattr(mcp, "_tool_manager", None)
+    tool = tool_manager.get_tool(tool_name) if tool_manager is not None else None
+    if tool is None:
+        return
+
+    properties = tool.parameters.get("properties", {})
+    for name in own_parameters:
+        properties.pop(name, None)
+    if "required" in tool.parameters:
+        tool.parameters["required"] = [
+            name for name in tool.parameters["required"] if name in properties
+        ]
+    tool.parameters["additionalProperties"] = True
 
 
 # The most characters of one tool in the tool listing (its name, description and input
@@ -1546,6 +1605,9 @@ PERIODS_PER_YEAR = {"daily": 252, "weekly": 52, "monthly": 12, "quarterly": 4}
 # The note on a change that is empty because its base period has no value, with the name of
 # the series (a country or ticker).
 NO_CHANGE_PATTERN = re.compile(r"^No change for (.+?) in ")
+
+# The note on the windows of a transform step a gap in a series empties, with the series.
+TRANSFORM_GAP_PATTERN = re.compile(r"^(.+?) has no value for .+ window of '")
 
 
 def _has_fiscal_periods(result: object) -> bool:
@@ -2138,8 +2200,10 @@ class RouterGroupSpec(NamedTuple):
         currency (bool): Whether the tool takes the Toolkit's currency, for the tools on
             tickers whose amounts of money it converts (all but options, and econometrics,
             whose tool would otherwise outgrow MAXIMUM_TOOL_CHARACTERS).
-        point_in_time (bool): Whether the tool takes Economics' point_in_time, for the tools
-            with US series from FRED, which then come as first published.
+        point_in_time (bool): Whether the tool takes point_in_time, for the tools whose answers
+            it changes: those reading the Toolkit's financial statements, filing days or
+            analyst estimates (Toolkit(point_in_time=True)), the econometrics tools whose series
+            can name them, and those with US series from FRED (Economics(point_in_time=True)).
     """
 
     tool_name: str
@@ -2536,6 +2600,8 @@ class ToolRegistry:
         # The module and category of every indicator per tool, for the indicators an
         # econometrics call names as its series.
         self._routes: dict[str, dict[str, tuple[str, str]]] = {}
+        # The tools that take point_in_time, which a series of their indicators is asked with.
+        self._point_in_time_tools: set[str] = set()
         self._module_class_map: dict[str, type] = self._resolve_class_map(
             module_class_map
         )
@@ -2781,6 +2847,7 @@ class ToolRegistry:
         period: str | None = None,
         basket: bool = False,
         deflate_with: str | None = None,
+        point_in_time: bool = False,
     ) -> pd.DataFrame:
         """
         Retrieves the indicators an econometrics call names as its series, each through
@@ -2803,6 +2870,9 @@ class ToolRegistry:
             deflate_with (str | None, optional): The country whose consumer price index is
                 passed on to every indicator that takes deflate_with, for its values in
                 real terms. Defaults to None, nominal values.
+            point_in_time (bool, optional): Whether the indicators of the tools that take
+                point_in_time are asked for the data as it was public on each day. Defaults
+                to False.
 
         Returns:
             pd.DataFrame: The series, a column each, by date.
@@ -2904,6 +2974,8 @@ class ToolRegistry:
                 "quarterly": quarterly,
                 "benchmark_ticker": benchmark_ticker,
                 "toolkit_basket": basket and by_ticker,
+                "point_in_time": point_in_time
+                and tools[0] in self._point_in_time_tools,
             }
             parameters = self._inspector.get_method_param_names(
                 self._module_class_map.get(module), reference.indicator
@@ -3087,6 +3159,7 @@ class ToolRegistry:
             m: list(inspect.signature(getattr(owning_class(m), m)).parameters)
             for m in group_methods
         }
+        indicator_parameter_names = {p.name for p in extra_params}
         # The parameters each indicator takes as a number only, by the kind of number.
         number_kinds = {
             m: {
@@ -3569,7 +3642,7 @@ class ToolRegistry:
             toolkit_basket = bool(
                 spec.basket and to_boolean(kwargs.pop("basket", False))
             )
-            # Economics' own setting: its FRED series as first published.
+            # The Toolkit's and Economics' own setting: the data as it was public on each day.
             point_in_time = bool(
                 spec.point_in_time and to_boolean(kwargs.pop("point_in_time", False))
             )
@@ -3875,8 +3948,17 @@ class ToolRegistry:
                             f"Invalid input for `{tool_name}` (`{method_name}`): {exc}"
                         )
 
+            own_parameters = [
+                pname
+                for pname in method_param_order[method_name]
+                if pname in indicator_parameter_names
+            ]
             unknown_notes = unknown_parameter_notes(
-                tool_name, unknown_arguments, tool_parameters
+                tool_name,
+                unknown_arguments,
+                tool_parameters,
+                method_name,
+                own_parameters,
             )
 
             # A period the toolkit does not know would surface as a confusing missing-item
@@ -3957,6 +4039,7 @@ class ToolRegistry:
                                 ),
                                 basket=toolkit_basket,
                                 deflate_with=deflate_with,
+                                point_in_time=point_in_time,
                             ),
                             changes=changes,
                             **method_kwargs,
@@ -4067,8 +4150,27 @@ class ToolRegistry:
                             "(end of period), not an average."
                         )
                 unmatched_columns: list[str] = []
-                # Read before show_columns can leave out the Volume and Return they need.
-                filled_days = filled_day_notes(result)
+                # Read before show_columns can leave out the Volume and Return they need. After a
+                # transform the repeated closes no longer show in the values, so they are read
+                # from the prices without it (held by the Toolkit, so not downloaded again).
+                filled_days = filled_day_notes(result, show_columns)
+                if (
+                    method_kwargs.get("transform")
+                    and not raw_series
+                    and is_price_table(result)
+                ):
+                    filled_days = filled_day_notes(
+                        provider.call_method(
+                            **call_arguments,
+                            benchmark_ticker=benchmark_ticker,
+                            toolkit_risk_free_rate=toolkit_risk_free_rate,
+                            toolkit_basket=toolkit_basket,
+                            toolkit_currency=toolkit_currency,
+                            **{**method_kwargs, "transform": None},
+                        ),
+                        show_columns,
+                        method_kwargs["transform"],
+                    )
                 # The Toolkit of the call, for what the notes look up about its tickers.
                 toolkit_arguments = {
                     "tickers": tickers,
@@ -4081,6 +4183,7 @@ class ToolRegistry:
                     "toolkit_risk_free_rate": toolkit_risk_free_rate,
                     "toolkit_basket": toolkit_basket,
                     "toolkit_currency": toolkit_currency,
+                    "point_in_time": point_in_time,
                 }
                 # From the request, and from the Toolkit that answered: worked out by the
                 # provider with the answer, or kept with it in the cache.
@@ -4139,9 +4242,21 @@ class ToolRegistry:
                                     else qualifiers
                                 ),
                             )
-                            if shown_labels is None
-                            or not (unchanged := NO_CHANGE_PATTERN.match(note))
-                            or unchanged.group(1) in shown_labels
+                            if (
+                                shown_labels is None
+                                or not (unchanged := NO_CHANGE_PATTERN.match(note))
+                                or unchanged.group(1) in shown_labels
+                            )
+                            # A series show_columns leaves out is not in the answer.
+                            and not (
+                                (gap := TRANSFORM_GAP_PATTERN.match(note))
+                                and isinstance(result, pd.DataFrame)
+                                and any(
+                                    str(label) == gap.group(1)
+                                    and not shows_column(label, show_columns)
+                                    for label in result.columns
+                                )
+                            )
                         ]
                     )
                 )
@@ -4619,6 +4734,7 @@ class ToolRegistry:
                                     toolkit_risk_free_rate=toolkit_risk_free_rate,
                                     toolkit_basket=toolkit_basket,
                                     toolkit_currency=toolkit_currency,
+                                    point_in_time=point_in_time,
                                 ).items()
                                 if ticker in ranked_tickers
                             }
@@ -4739,9 +4855,14 @@ class ToolRegistry:
                     if session_note:
                         notes.append(session_note)
                 # A note on how the benchmark was chosen only confuses an answer that has
-                # no benchmark in it, such as an ETF's holdings.
+                # no benchmark in it, such as an ETF's holdings. The days a ticker did not
+                # trade stay named, as another ticker traded on them.
                 if not _mentions_benchmark(result):
-                    notes = [note for note in notes if "the benchmark" not in note]
+                    notes = [
+                        note
+                        for note in notes
+                        if "the benchmark" not in note or note in filled_days
+                    ]
                     requested = {ticker.upper() for ticker in tickers or []}
                     # A requested ticker that is the benchmark is then simply absent, which needs saying; as the only ticker it is kept (with another benchmark).  # noqa: E501
                     if (
@@ -5104,6 +5225,8 @@ class ToolRegistry:
             )
             for method_name in group_methods
         }
+        if spec.point_in_time:
+            self._point_in_time_tools.add(spec.tool_name)
 
         # Each indicator by name, the first sentence of its docstring and its aliases, so
         # search_metrics can point at the indicator itself rather than only its tool, its
@@ -5216,6 +5339,22 @@ class ToolRegistry:
             )
             _strip_schema_titles(self._mcp, spec.tool_name)
             _offer_indicator_list(self._mcp, spec.tool_name)
+            takers = Counter(
+                name
+                for method_name in group_methods
+                for name in self._inspector.get_method_param_names(
+                    (method_to_cls or {}).get(method_name) or cls, method_name
+                )
+            )
+            _list_shared_parameters(
+                self._mcp,
+                spec.tool_name,
+                {
+                    name
+                    for name in indicator_parameters
+                    if takers[name] < MINIMUM_INDICATORS_IN_SCHEMA
+                },
+            )
             _fit_tool_listing(
                 self._mcp,
                 spec.tool_name,

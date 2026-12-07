@@ -795,6 +795,30 @@ def test_capture_ratios_use_geometric_averages():
     ) == pytest.approx(up["A"])
 
 
+def test_get_currency_contribution():
+    local_returns = pd.DataFrame({"US": [0.10, -0.02], "EU": [0.03, 0.0]})
+    returns = pd.DataFrame({"US": [0.045, 0.029], "EU": [0.03, 0.0]})
+
+    table = performance_model.get_currency_contribution(local_returns, returns)
+
+    # A 10% gain while the currency loses 5% is a 4.5% gain: 5.5 percentage points less.
+    assert table["US"].iloc[0].to_dict() == pytest.approx(
+        {
+            "Local Return": 0.10,
+            "Currency Return": -0.05,
+            "Return": 0.045,
+            "Currency Contribution": -0.055,
+        }
+    )
+    # A 2% loss while the currency gains 5% is a 2.9% gain.
+    assert table[("US", "Currency Return")].iloc[1] == pytest.approx(0.05)
+    assert table[("US", "Currency Contribution")].iloc[1] == pytest.approx(0.049)
+    assert (table["EU"][["Currency Return", "Currency Contribution"]] == 0).all(
+        axis=None
+    )
+    assert table.columns.get_level_values(0).unique().tolist() == ["US", "EU"]
+
+
 def test_get_returns_keeps_periods_without_data_missing():
     dates = pd.period_range("2023-01-02", "2023-12-29", freq="D")
     rng = np.random.default_rng(3)

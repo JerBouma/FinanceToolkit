@@ -1891,7 +1891,9 @@ class VolatilityOptions:
         put_option: bool = False,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         show_parameters: bool = False,
@@ -1954,9 +1956,15 @@ class VolatilityOptions:
             equals 25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that
             the strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 calendar days after the start date, so at least 2. Defaults to 30,
             which gives expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the pricing. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
             risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
@@ -2028,7 +2036,9 @@ class VolatilityOptions:
         |            310 |      37.2321 |      37.313  |      38.2669 |
         |            320 |      47.1053 |      46.5792 |      46.7986 |
         """
-        validate_window("expiration_time_range", expiration_time_range, minimum=2)
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
 
         start_date = self._pricing_date(start_date)
         stock_price = self._prices.loc[start_date]
@@ -2099,21 +2109,22 @@ class VolatilityOptions:
             tickers=list(fits),
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
+            values_per_strike=len(time_to_expiration_list),
         )
 
-        # The weekdays after the pricing date up to and including each expiration.
+        # The weekdays after the pricing date up to and including each expiration, per calendar day to it.
         first_day = start_date.to_timestamp()
-        trading_days = [
-            int(
+        trading_days = {
+            days: int(
                 np.busday_count(
                     (first_day + pd.Timedelta(days=1)).date(),
                     (first_day + pd.Timedelta(days=days + 1)).date(),
                 )
             )
-            for days in range(expiration_time_range)
-        ]
+            for days in (round(time * 365) for time in time_to_expiration_list)
+        }
 
         heston_nandi_option: dict[str, dict[float, dict[float, float]]] = {}
         dividend_yield_value: dict[str, float] = {}
@@ -2145,7 +2156,7 @@ class VolatilityOptions:
                         method="cos",
                     )
                 )
-                for days, periods in enumerate(trading_days)
+                for days, periods in trading_days.items()
             }
 
             heston_nandi_option[ticker] = {

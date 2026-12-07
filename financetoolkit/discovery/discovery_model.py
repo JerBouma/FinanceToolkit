@@ -1157,17 +1157,29 @@ def get_sectors_performance(
     return sectors_performance
 
 
-def get_biggest_gainers(api_key: str, user_subscription: str = "Free") -> pd.DataFrame:
+def get_biggest_gainers(
+    api_key: str, user_subscription: str = "Free", index: str | None = None
+) -> pd.DataFrame:
     """
-    Get the biggest gainers.
+    Get the biggest gainers of the market or, with an index, among its members.
 
     Args:
         api_key (str): the API key from Financial Modeling Prep.
         user_subscription (str, optional): The user subscription level. Defaults to "Free".
+        index (str | None, optional): The index whose members are ranked, one of
+            INDEX_CONSTITUENTS. Defaults to None, the market-wide list.
 
     Returns:
         pd.DataFrame: DataFrame of biggest gainers.
     """
+    if index is not None:
+        return get_index_movers(
+            api_key=api_key,
+            index=index,
+            ranking="gainers",
+            user_subscription=user_subscription,
+        )
+
     url = f"https://financialmodelingprep.com/stable/biggest-gainers?apikey={api_key}"
 
     biggest_gainers = get_cached_financial_data(
@@ -1202,17 +1214,29 @@ def get_biggest_gainers(api_key: str, user_subscription: str = "Free") -> pd.Dat
     return biggest_gainers
 
 
-def get_biggest_losers(api_key: str, user_subscription: str = "Free") -> pd.DataFrame:
+def get_biggest_losers(
+    api_key: str, user_subscription: str = "Free", index: str | None = None
+) -> pd.DataFrame:
     """
-    Get the biggest losers.
+    Get the biggest losers of the market or, with an index, among its members.
 
     Args:
         api_key (str): the API key from Financial Modeling Prep.
         user_subscription (str, optional): The user subscription level. Defaults to "Free".
+        index (str | None, optional): The index whose members are ranked, one of
+            INDEX_CONSTITUENTS. Defaults to None, the market-wide list.
 
     Returns:
         pd.DataFrame: DataFrame of biggest losers.
     """
+    if index is not None:
+        return get_index_movers(
+            api_key=api_key,
+            index=index,
+            ranking="losers",
+            user_subscription=user_subscription,
+        )
+
     url = f"https://financialmodelingprep.com/stable/biggest-losers?apikey={api_key}"
 
     biggest_losers = get_cached_financial_data(
@@ -1248,18 +1272,28 @@ def get_biggest_losers(api_key: str, user_subscription: str = "Free") -> pd.Data
 
 
 def get_most_active_stocks(
-    api_key: str, user_subscription: str = "Free"
+    api_key: str, user_subscription: str = "Free", index: str | None = None
 ) -> pd.DataFrame:
     """
-    Get the most active stocks.
+    Get the most active stocks of the market or, with an index, among its members.
 
     Args:
         api_key (str): the API key from Financial Modeling Prep.
         user_subscription (str, optional): The user subscription level. Defaults to "Free".
+        index (str | None, optional): The index whose members are ranked, one of
+            INDEX_CONSTITUENTS. Defaults to None, the market-wide list.
 
     Returns:
         pd.DataFrame: DataFrame of most active stocks.
     """
+    if index is not None:
+        return get_index_movers(
+            api_key=api_key,
+            index=index,
+            ranking="most_active",
+            user_subscription=user_subscription,
+        )
+
     url = f"https://financialmodelingprep.com/stable/most-actives?apikey={api_key}"
 
     most_active = get_cached_financial_data(
@@ -1290,6 +1324,117 @@ def get_most_active_stocks(
     most_active = most_active.set_index("Symbol")
 
     return most_active
+
+
+# How the members of an index are ranked: the column sorted on and whether the lowest come
+# first. Most active follows the market-wide list of Financial Modeling Prep, which ranks by
+# the number of shares traded.
+INDEX_MOVER_RANKINGS = {
+    "gainers": ("Change %", False),
+    "losers": ("Change %", True),
+    "most_active": ("Volume", False),
+}
+
+# The columns of the market-wide gainers, losers and most active lists, in their order.
+MOVER_COLUMNS = ["Price", "Name", "Change", "Change %", "Exchange"]
+
+
+def get_index_movers(
+    api_key: str,
+    index: str = "S&P 500",
+    ranking: str = "gainers",
+    user_subscription: str = "Free",
+) -> pd.DataFrame:
+    """
+    Get today's biggest gainers, biggest losers or most active stocks among the members of an
+    index, ranked from the members' own quotes rather than the market-wide lists, which are
+    mostly small companies outside any index.
+
+    Args:
+        api_key (str): the API key from Financial Modeling Prep.
+        index (str, optional): The index. Options are: "S&P 500" (the S&P 500), "NASDAQ 100" (the
+            NASDAQ 100), "Dow Jones" (the Dow Jones Industrial Average). Defaults to "S&P 500".
+        ranking (str, optional): The ranking. Options are: "gainers" (the largest rise first),
+            "losers" (the largest fall first), "most_active" (the most shares traded first).
+            Defaults to "gainers".
+        user_subscription (str, optional): The user subscription level. Defaults to "Free".
+
+    Returns:
+        pd.DataFrame: The members indexed by symbol with their price, name, change, change as a
+        decimal and exchange, in the order of the ranking. Members without a quote are left out
+        with a warning.
+    """
+    error_model.check_option("ranking", ranking, tuple(INDEX_MOVER_RANKINGS))
+
+    constituents = get_index_constituents(
+        api_key=api_key, index=index, user_subscription=user_subscription
+    )
+
+    if constituents.empty:
+        return pd.DataFrame()
+
+    symbols = list(constituents.index)
+    quotes = pd.concat(
+        [
+            get_cached_financial_data(
+                url=(
+                    "https://financialmodelingprep.com/stable/batch-quote?symbols="
+                    f"{','.join(symbols[i : i + QUOTE_BATCH_SIZE])}&apikey={api_key}"
+                ),
+                user_subscription=user_subscription,
+            )
+            for i in range(0, len(symbols), QUOTE_BATCH_SIZE)
+        ]
+    )
+
+    if quotes.empty or "symbol" not in quotes.columns:
+        logger.warning(
+            "No quote data is available for the members of the %s, so they cannot be ranked.",
+            index,
+        )
+        return pd.DataFrame()
+
+    quotes = (
+        quotes.drop_duplicates("symbol")
+        .rename(
+            columns={
+                "symbol": "Symbol",
+                "name": "Name",
+                "change": "Change",
+                "price": "Price",
+                "changePercentage": "Change %",
+                "exchange": "Exchange",
+                "volume": "Volume",
+            }
+        )
+        .set_index("Symbol")
+        .reindex(columns=[*MOVER_COLUMNS, "Volume"])
+    )
+
+    column, ascending = INDEX_MOVER_RANKINGS[ranking]
+    quotes[column] = pd.to_numeric(quotes[column], errors="coerce")
+    # Only members of the index, each ranked on a value of its own today.
+    movers = quotes[quotes.index.isin(symbols) & quotes[column].notna()]
+
+    if missing := sorted(set(symbols) - set(movers.index)):
+        logger.warning(
+            "No quote data is available for %d members of the %s (%s), so they are left out of the ranking.",
+            len(missing),
+            index,
+            ", ".join(missing),
+        )
+
+    # The change is published in percent and returned as a decimal (0.0125 is +1.25%), rounded
+    # beyond the quoted precision to remove the float residue of the division.
+    movers = movers.assign(
+        **{
+            "Change %": (
+                pd.to_numeric(movers["Change %"], errors="coerce") / 100
+            ).round(10)
+        }
+    )
+
+    return movers.sort_values(column, ascending=ascending, kind="stable")[MOVER_COLUMNS]
 
 
 def get_crypto_list(api_key: str, user_subscription: str = "Free") -> pd.DataFrame:

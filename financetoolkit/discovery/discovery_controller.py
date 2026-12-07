@@ -758,7 +758,9 @@ class Discovery:
         return sectors_performance
 
     def get_biggest_gainers(
-        self, show_columns: str | list[str] | None = None
+        self,
+        index: str | None = None,
+        show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
         Get the stocks whose price rose the most today.
@@ -770,8 +772,16 @@ class Discovery:
         Data source:
         - FinancialModelingPrep, Biggest Stock Gainers (biggest-gainers):
           https://site.financialmodelingprep.com/developer/docs/stable/biggest-gainers
+        - FinancialModelingPrep, Stock Batch Quote (batch-quote), with an index:
+          https://site.financialmodelingprep.com/developer/docs/stable/batch-quote
+        - FinancialModelingPrep, S&P 500, Nasdaq and Dow Jones Index (sp500-constituent, nasdaq-constituent,
+          dowjones-constituent), with an index:
+          https://site.financialmodelingprep.com/developer/docs/stable/sp-500
 
         Args:
+            index (str | None): The index whose members are ranked instead of the whole market. Options are:
+                "S&P 500" (the S&P 500), "NASDAQ 100" (the NASDAQ 100), "Dow Jones" (the Dow Jones Industrial
+                Average). Defaults to None, which gives the market-wide list.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -782,6 +792,9 @@ class Discovery:
 
         Notes:
             - The change percentage ("Change %") is a decimal (0.0125 is +1.25%).
+            - With an index, the members are ranked from their own quotes (Stock Batch Quote),
+              sorted on the change percentage, the largest rise first.
+              Members without a quote are left out with a warning that names them.
 
         As an example:
 
@@ -811,13 +824,15 @@ class Discovery:
         | IMC      |  8.99   | IMC Rare Earths Ltd            |   1.99   |   0.284286 | AMEX       |
         """
         biggest_gainers = discovery_model.get_biggest_gainers(
-            api_key=self._api_key, user_subscription=self._fmp_plan
+            api_key=self._api_key, user_subscription=self._fmp_plan, index=index
         )
 
         return biggest_gainers
 
     def get_biggest_losers(
-        self, show_columns: str | list[str] | None = None
+        self,
+        index: str | None = None,
+        show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
         Get the stocks whose price fell the most today.
@@ -829,8 +844,16 @@ class Discovery:
         Data source:
         - FinancialModelingPrep, Biggest Stock Losers (biggest-losers):
           https://site.financialmodelingprep.com/developer/docs/stable/biggest-losers
+        - FinancialModelingPrep, Stock Batch Quote (batch-quote), with an index:
+          https://site.financialmodelingprep.com/developer/docs/stable/batch-quote
+        - FinancialModelingPrep, S&P 500, Nasdaq and Dow Jones Index (sp500-constituent, nasdaq-constituent,
+          dowjones-constituent), with an index:
+          https://site.financialmodelingprep.com/developer/docs/stable/sp-500
 
         Args:
+            index (str | None): The index whose members are ranked instead of the whole market. Options are:
+                "S&P 500" (the S&P 500), "NASDAQ 100" (the NASDAQ 100), "Dow Jones" (the Dow Jones Industrial
+                Average). Defaults to None, which gives the market-wide list.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -841,6 +864,9 @@ class Discovery:
 
         Notes:
             - The change percentage ("Change %") is a decimal (0.0125 is +1.25%).
+            - With an index, the members are ranked from their own quotes (Stock Batch Quote),
+              sorted on the change percentage, the largest fall first.
+              Members without a quote are left out with a warning that names them.
 
         As an example:
 
@@ -871,13 +897,15 @@ class Discovery:
         """
 
         biggest_losers = discovery_model.get_biggest_losers(
-            api_key=self._api_key, user_subscription=self._fmp_plan
+            api_key=self._api_key, user_subscription=self._fmp_plan, index=index
         )
 
         return biggest_losers
 
     def get_most_active_stocks(
-        self, show_columns: str | list[str] | None = None
+        self,
+        index: str | None = None,
+        show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
         Get the stocks traded the most today.
@@ -888,8 +916,16 @@ class Discovery:
         Data source:
         - FinancialModelingPrep, Top Traded Stocks (most-actives):
           https://site.financialmodelingprep.com/developer/docs/stable/most-active
+        - FinancialModelingPrep, Stock Batch Quote (batch-quote), with an index:
+          https://site.financialmodelingprep.com/developer/docs/stable/batch-quote
+        - FinancialModelingPrep, S&P 500, Nasdaq and Dow Jones Index (sp500-constituent, nasdaq-constituent,
+          dowjones-constituent), with an index:
+          https://site.financialmodelingprep.com/developer/docs/stable/sp-500
 
         Args:
+            index (str | None): The index whose members are ranked instead of the whole market. Options are:
+                "S&P 500" (the S&P 500), "NASDAQ 100" (the NASDAQ 100), "Dow Jones" (the Dow Jones Industrial
+                Average). Defaults to None, which gives the market-wide list.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -900,6 +936,9 @@ class Discovery:
 
         Notes:
             - The change percentage ("Change %") is a decimal (0.0125 is +1.25%).
+            - With an index, the members are ranked from their own quotes (Stock Batch Quote),
+              sorted on the number of shares traded today, the most first.
+              Members without a quote are left out with a warning that names them.
 
         As an example:
 
@@ -930,7 +969,7 @@ class Discovery:
         """
 
         most_active_stocks = discovery_model.get_most_active_stocks(
-            api_key=self._api_key, user_subscription=self._fmp_plan
+            api_key=self._api_key, user_subscription=self._fmp_plan, index=index
         )
 
         return most_active_stocks

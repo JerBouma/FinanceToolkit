@@ -96,20 +96,16 @@ class SignificanceEconometrics:
         The formula for the level significance is as follows:
 
         - Percentile = (N_below + 0.5 * N_equal) / N
-        - Rank = 1 + N_above
         - Change Since Start = (x(T) - x(0)) / abs(x(0))
-        - Change From Highest = (x(T) - max(x)) / abs(max(x))
-        - Change From Lowest = (x(T) - min(x)) / abs(min(x))
-        - Multiple Since Start = x(T) / x(0)
         - Annualised Change = (x(T) / x(0))^(1 / Years) - 1
         - Largest Drawdown = min((x(t) - Peak(t)) / abs(Peak(t)))
-        - Peak(t) = max(x(s))
 
-        Where x(T) is the latest value of a series, x(0) its first observation and s runs over its earlier
-        observations. N is the number of earlier observations s < T, and N_below, N_equal and N_above are those below,
-        equal to and above x(T), so Rank is 1 for the highest of the history. Years are the years between the first
-        and the latest date, Peak(t) is the highest value up to t (s <= t) and the Largest Drawdown is the lowest over
-        every t. The dates and counts are defined as follows:
+        Where x(T) is the latest value of a series, x(0) its first observation and s runs over its earlier observations. N
+        is the number of earlier observations s < T, and N_below, N_equal and N_above are those below, equal to and above
+        x(T). The Rank is 1 + N_above, so it is 1 for the highest of the history. The Change From Highest and the Change
+        From Lowest are the Change Since Start with max(x) and min(x) in place of x(0), and the Multiple Since Start is
+        x(T) / x(0). Years are the years between the first and the latest date, Peak(t) is the highest value up to t
+        (s <= t) and the Largest Drawdown is the lowest over every t. The dates and counts are defined as follows:
 
         - Highest Since: the last date s < T with x(s) >= x(T).
         - Lowest Since: the last date s < T with x(s) <= x(T).

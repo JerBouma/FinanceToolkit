@@ -511,21 +511,26 @@ class AttributionConstruction:
         - Allocation_t = (w_{p,t} - w_{b,t}) * (r_{b,t} - B_t)
         - Selection_t = w_{b,t} * (r_{p,t} - r_{b,t})
         - Interaction_t = (w_{p,t} - w_{b,t}) * (r_{p,t} - r_{b,t})
+
+        Where w_{p,t} and w_{b,t} are the portfolio and benchmark weights of a segment at the start of sub-period t,
+        r_{p,t} and r_{b,t} its portfolio and benchmark returns and B_t the benchmark return of the sub-period. Without a
+        period the three effects apply once to the whole range.
+
+        The formula for the linking of Cariño (1999) is as follows:
+
         - Linked Effect = sum(t=1..T, k_t / K * Effect_t)
         - k_t = (ln(1 + R_t) - ln(1 + B_t)) / (R_t - B_t) if R_t != B_t
         - k_t = 1 / (1 + R_t) if R_t = B_t
-        - K = (ln(1 + R) - ln(1 + B)) / (R - B) if R != B
-        - K = 1 / (1 + R) if R = B
+
+        Where R_t and B_t are the portfolio and benchmark returns of sub-period t, R and B those compounded over all T
+        sub-periods and K is k_t with R and B in place of R_t and B_t.
+
+        The formula for the linking of Menchero (2000) is as follows:
+
         - Linked Effect = sum(t=1..T, (M + alpha_t) * Effect_t)
         - M = ((R - B) / T) / ((1 + R)^(1 / T) - (1 + B)^(1 / T)) if R != B
         - M = (1 + R)^((T - 1) / T) if R = B
         - alpha_t = (R - B - M * sum(s=1..T, R_s - B_s)) / sum(s=1..T, (R_s - B_s)^2) * (R_t - B_t)
-
-        Where w_{p,t} and w_{b,t} are the portfolio and benchmark weights of a segment at the start of sub-period t,
-        r_{p,t} and r_{b,t} its portfolio and benchmark returns, R_t and B_t the portfolio and benchmark returns of
-        the sub-period and R and B those compounded over all T sub-periods. The first Linked Effect, with k_t and K,
-        is Cariño's linking and the second, with M and alpha_t, Menchero's. Without a period the first three lines
-        apply once to the whole range.
 
         For more information, see the following papers:
 

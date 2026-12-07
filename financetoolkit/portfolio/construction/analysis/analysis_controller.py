@@ -929,16 +929,14 @@ class AnalysisConstruction:
         - Annualized Volatility = std(r_t) * sqrt(P)
         - Sharpe Ratio = mean(Excess_t) / std(Excess_t) * sqrt(P)
         - Sortino Ratio = mean(Excess_t) / sqrt(sum(t=1..T, min(Excess_t, 0)^2) / T) * sqrt(P)
-        - Wealth_t = prod(s=1..t, 1 + r_s)
-        - Peak_t = max(Peak(t-1), Wealth_t)
         - Maximum Drawdown = min(Wealth_t / Peak_t - 1)
-        - Value at Risk = Q_alpha(r_t)
         - Conditional Value at Risk = sum(t=1..T, I_t * r_t) / sum(t=1..T, I_t)
 
         Where r_t is the portfolio return of each of the T periods, P the periods per year, Excess_t = r_t - Risk Free
-        Rate / P and Peak_0 = 1. The Maximum Drawdown is the largest fall of the compounded value from its peak, the
-        minimum over every period. Q_alpha is the historical alpha quantile of the returns per period and I_t is 1
-        when r_t <= Value at Risk and 0 otherwise.
+        Rate / P, Wealth_t the compounded value of 1 invested at the start and Peak_t its running high, from Peak_0 = 1.
+        The Maximum Drawdown is the largest fall of the compounded value from its peak, the minimum over every period. The
+        Value at Risk is the historical alpha quantile of the returns per period and I_t is 1 when r_t <= Value at Risk
+        and 0 otherwise.
 
         Losses, drawdowns, the Value at Risk and the Conditional Value at Risk are
         negative returns, as in the Risk module.

@@ -872,20 +872,17 @@ class ValuationModels:
         the equity and, as the interest coverage falls, lowers the rating and raises the cost of the debt. Up to
         the optimum the first effect wins and the WACC falls; beyond it the second does.
 
-        At each debt ratio the Debt and Equity split today's firm Value, and the Beta is relevered from the
-        Unlevered Beta of today's debt and equity (Hamada). The Pre-tax Cost of Debt is the risk free rate
-        plus the Default Spread of the synthetic rating of the Interest Coverage Ratio, iterated from the best
-        rating until the rating no longer changes. The Effective Tax Rate (the column Tax Rate) only shields
-        the interest the EBIT covers.
+        At each debt ratio the Debt and Equity split today's firm Value, and the Beta is relevered from the Unlevered Beta
+        of today's debt and equity (Hamada). The Pre-tax Cost of Debt is the risk free rate plus the Default Spread of the
+        synthetic rating of the Interest Coverage Ratio, the EBIT over the Interest Expense (the Debt times the Pre-tax
+        Cost of Debt), iterated from the best rating until the rating no longer changes. The Effective Tax Rate (the
+        column Tax Rate) only shields the interest the EBIT covers.
 
         The formula for the optimal capital structure is as follows:
 
         - Unlevered Beta = Levered Beta / (1 + (1 - Tax Rate) * Current Debt / Current Equity)
         - Beta = Unlevered Beta * (1 + (1 - Tax Rate) * Debt / Equity)
         - Cost of Equity = Risk Free Rate + Beta * Equity Risk Premium
-        - Pre Tax Cost of Debt = Risk Free Rate + Default Spread
-        - Interest Expense = Debt * Pre Tax Cost of Debt
-        - Interest Coverage Ratio = EBIT / Interest Expense
         - Effective Tax Rate = Tax Rate * min(1, max(EBIT, 0) / Interest Expense)
         - WACC = Equity / Value * Cost of Equity + Debt / Value * Pre Tax Cost of Debt * (1 - Effective Tax Rate)
 

@@ -2163,7 +2163,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
         that security (Burghardt and Belton, 2005, The Treasury Bond Basis; Hull, 2022,
         Options, Futures and Other Derivatives, ch. 6.2).
 
-        The formula for the conversion factor, basis and implied repo rate is as follows:
+        The formula for the conversion factor and the implied repo rate is as follows:
 
         - Conversion Factor = a * (c / 2 + C + d) - b
         - a = 1 / 1.03^(v / 6)
@@ -2171,22 +2171,19 @@ class MarketsFixedIncome(CurvesFixedIncome):
         - C = 1 / 1.03^(2 * n) if z < 7
         - C = 1 / 1.03^(2 * n + 1) if z >= 7
         - d = (c / 0.06) * (1 - C)
-        - v = z if z < 7
-        - v = z - 6 if z >= 7
-        - Invoice Price = F * CF + AI_T
-        - Gross Basis = P - F * CF
-        - Carry = P - Forward Price
-        - Net Basis = Gross Basis - Carry
         - Implied Repo Rate = (F * CF + AI_T + sum(c_k) - (P + AI_0)) /
           ((P + AI_0) * Days / 360 - sum(c_k * (Days - d_k) / 360))
 
-        Where the conversion factor CF is the price per 1 of par at a 6% yield, compounded twice a year, on
-        the first day of the delivery month (CME Group, "Calculating U.S. Treasury Futures Conversion
-        Factors"), rounded to four decimals, with n and z the whole years and months to maturity, and the
-        carry is the coupon income less the repo cost to delivery. Here c is the coupon, P the clean price
-        (FedInvest), F the futures price, AI_0 and AI_T the accrued interest on the price date and the
-        delivery date, Days the days to the delivery date and c_k the coupons paid before it, d_k days from
+        Where the conversion factor CF is the price per 1 of par at a 6% yield, compounded twice a year, on the first day
+        of the delivery month (CME Group, "Calculating U.S. Treasury Futures Conversion Factors"), rounded to four
+        decimals, with n and z the whole years and months to maturity and v equal to z, less 6 when z is 7 or more. Here c
+        is the coupon, P the clean price (FedInvest), F the futures price, AI_0 and AI_T the accrued interest on the price
+        date and the delivery date, Days the days to the delivery date and c_k the coupons paid before it, d_k days from
         the price date. Rates are simple interest on actual/360.
+
+        The Invoice Price is the futures price times the conversion factor plus AI_T, and the Gross Basis the clean price
+        less the futures price times the conversion factor. The Net Basis is the Gross Basis less the carry, the clean
+        price less the forward price, which is the coupon income less the repo cost to delivery.
 
         The cheapest to deliver has the highest implied repo rate and the lowest net basis.
 

@@ -2350,9 +2350,6 @@ class PricingOptions:
 
         The formula for the CEV model is as follows:
 
-        - delta = sigma * S^(1 - beta)
-        - F = S * exp((r - q) * T)
-        - nu = 1 / (1 - beta)
         - v = delta^2 * (exp(2 * (r - q) * (1 - beta) * T) - 1) / (2 * (r - q) * (1 - beta)) if r != q
         - v = delta^2 * T if r = q
         - x = F^(2 * (1 - beta)) / ((1 - beta)^2 * v)
@@ -2361,10 +2358,11 @@ class PricingOptions:
         - Put = exp(-r * T) * (K * (1 - Chi Sq(x, nu, y)) - F * Chi Sq(y, nu + 2, x))
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk-free rate, q is the
-        continuously compounded dividend yield, sigma is the annualized volatility, beta is the elasticity, T is the
-        time to expiration in years, F is the futures price of the expiration and Chi Sq(z, k, λ) is the distribution
-        function of the non-central chi-squared distribution with k degrees of freedom and non-centrality λ. With β =
-        1 the values are those of the Black-Scholes model. At zero days to expiration the value is the exercise value.
+        continuously compounded dividend yield, sigma is the annualized volatility, beta is the elasticity, T is the time
+        to expiration in years, delta = sigma * S^(1 - beta) the local volatility scale, F = S * exp((r - q) * T) the
+        futures price of the expiration, nu = 1 / (1 - beta) and Chi Sq(z, k, λ) is the distribution function of the
+        non-central chi-squared distribution with k degrees of freedom and non-centrality λ. With β = 1 the values are
+        those of the Black-Scholes model. At zero days to expiration the value is the exercise value.
 
         For more information, see the following sources:
 
@@ -3158,43 +3156,27 @@ class PricingOptions:
 
         The formula for a single barrier (Reiner and Rubinstein, 1991, in the notation of Haug, 2007) is as follows:
 
-        - b = r - q
         - mu = (b - sigma^2 / 2) / sigma^2
         - lambda = sqrt(mu^2 + 2 * r / sigma^2)
         - x_1 = ln(S / K) / (sigma * sqrt(T)) + (1 + mu) * sigma * sqrt(T)
-        - x_2 = ln(S / H) / (sigma * sqrt(T)) + (1 + mu) * sigma * sqrt(T)
-        - y_1 = ln(H^2 / (S * K)) / (sigma * sqrt(T)) + (1 + mu) * sigma * sqrt(T)
-        - y_2 = ln(H / S) / (sigma * sqrt(T)) + (1 + mu) * sigma * sqrt(T)
         - z = ln(H / S) / (sigma * sqrt(T)) + lambda * sigma * sqrt(T)
         - A = phi * S * exp((b - r) * T) * N(phi * x_1) - phi * K * exp(-r * T) * N(phi * x_1 - phi * sigma * sqrt(T))
-        - B = phi * S * exp((b - r) * T) * N(phi * x_2) - phi * K * exp(-r * T) * N(phi * x_2 - phi * sigma * sqrt(T))
         - C = phi * S * exp((b - r) * T) * (H / S)^(2 * (mu + 1)) * N(eta * y_1) -
           phi * K * exp(-r * T) * (H / S)^(2 * mu) * N(eta * y_1 - eta * sigma * sqrt(T))
-        - D = phi * S * exp((b - r) * T) * (H / S)^(2 * (mu + 1)) * N(eta * y_2) -
-          phi * K * exp(-r * T) * (H / S)^(2 * mu) * N(eta * y_2 - eta * sigma * sqrt(T))
         - E = `rebate` * exp(-r * T) * (N(eta * x_2 - eta * sigma * sqrt(T)) - (H / S)^(2 * mu) *
           N(eta * y_2 - eta * sigma * sqrt(T)))
         - F = `rebate` * ((H / S)^(mu + lambda) * N(eta * z) + (H / S)^(mu - lambda) *
           N(eta * z - 2 * eta * lambda * sigma * sqrt(T)))
-        - Down and Out Call = A - C + F if K > H
-        - Down and Out Call = B - D + F if K <= H
-        - Down and In Call = C + E if K > H
-        - Down and In Call = A - B + D + E if K <= H
-        - Up and Out Call = F if K > H
-        - Up and Out Call = A - B + C - D + F if K <= H
-        - Up and In Call = A + E if K > H
-        - Up and In Call = B - C + D + E if K <= H
-        - Down and Out Put = A - B + C - D + F if K > H
-        - Down and Out Put = F if K <= H
-        - Down and In Put = B - C + D + E if K > H
-        - Down and In Put = A + E if K <= H
-        - Up and Out Put = B - D + F if K > H
-        - Up and Out Put = A - C + F if K <= H
-        - Up and In Put = A - B + D + E if K > H
-        - Up and In Put = C + E if K <= H
 
-        Where H is the barrier, phi is 1 for a call and -1 for a put, eta is 1 for a down barrier and -1 for an up
-        barrier and the rebate is paid in the scenario where the option does not exist.
+        Where H is the barrier, b = r - q the cost of carry, phi is 1 for a call and -1 for a put, eta is 1 for a down
+        barrier and -1 for an up barrier and the rebate is paid in the scenario where the option does not exist. x_2, y_1
+        and y_2 are x_1 with ln(S / H), ln(H^2 / (S * K)) and ln(H / S) in place of ln(S / K), B is A with x_2 in place of
+        x_1 and D is C with y_2 in place of y_1.
+
+        Each price adds up these terms, the first sum when K > H and the second when K <= H: the Down and Out Call is
+        A - C + F or B - D + F, the Down and In Call C + E or A - B + D + E, the Up and Out Call F or A - B + C - D + F,
+        the Up and In Call A + E or B - C + D + E, the Down and Out Put A - B + C - D + F or F, the Down and In Put
+        B - C + D + E or A + E, the Up and Out Put B - D + F or A - C + F and the Up and In Put A - B + D + E or C + E.
 
         The formula for the double knock-out, with a lower barrier L and an upper barrier U, is as follows:
 
@@ -3204,14 +3186,11 @@ class PricingOptions:
           N(d_{2,n} - sigma * sqrt(T))) - (L^(n + 1) / (U^n * S))^(mu_D - 2) * (N(d_{3,n} - sigma * sqrt(T)) -
           N(d_{4,n} - sigma * sqrt(T))))
         - d_{1,n} = (ln(S * U^(2 * n) / (K_L * L^(2 * n))) + (b + sigma^2 / 2) * T) / (sigma * sqrt(T))
-        - d_{2,n} = (ln(S * U^(2 * n) / (U * L^(2 * n))) + (b + sigma^2 / 2) * T) / (sigma * sqrt(T))
         - d_{3,n} = (ln(L^(2 * n + 2) / (K_L * S * U^(2 * n))) + (b + sigma^2 / 2) * T) / (sigma * sqrt(T))
-        - d_{4,n} = (ln(L^(2 * n + 2) / (U * S * U^(2 * n))) + (b + sigma^2 / 2) * T) / (sigma * sqrt(T))
         - mu_D = 2 * b / sigma^2 + 1
-        - K_L = max(K, L)
 
-        Where K_L is the lowest price at which the call pays; the put is priced the same way over the prices between L
-        and min(K, U).
+        Where K_L = max(K, L) is the lowest price at which the call pays, and d_{2,n} and d_{4,n} are d_{1,n} and d_{3,n}
+        with U in place of K_L. The put is priced the same way over the prices between L and min(K, U).
 
         The formula for the partial-time knock-out with a start window is as follows:
 

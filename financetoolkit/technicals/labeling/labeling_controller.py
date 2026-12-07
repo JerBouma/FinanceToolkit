@@ -128,22 +128,24 @@ class LabelingTechnicals:
           from its average over the last n periods, a filter after the z-score peak detection of
           van Brakel (2014).
 
-        The formula for the event filter is as follows:
+        The formula for the CUSUM filter is as follows:
 
-        - y_t = ln(p_t / p(t-1))
         - Upper Sum = max(0, Upper Sum(t-1) + y_t)
         - Lower Sum = min(0, Lower Sum(t-1) + y_t)
-        - h_t = `threshold` * sigma_t
         - Event_t = -1 if Lower Sum < -h_t
         - Event_t = 1 if Upper Sum > h_t
+
+        Where p_t is the price, y_t = ln(p_t / p(t-1)) its log return, h_t the threshold times sigma_t and sigma_t the
+        AFML daily volatility (an exponentially weighted standard deviation of the returns). A Lower Sum below -h_t comes
+        first and resets to 0, and an Upper Sum above h_t resets likewise.
+
+        The formula for the Z-score filter is as follows:
+
         - z_t = (p_t - mean(p, `window`)) / std(p, `window`)
         - Event_t = 1 if z_t >= `threshold`
         - Event_t = -1 if z_t <= -`threshold`
 
-        Where p_t is the price, y_t its log return and sigma_t the AFML daily volatility (an exponentially weighted
-        standard deviation of the returns). The first two Event_t lines are the CUSUM filter: a Lower Sum below -h_t comes
-        first and resets to 0, and an Upper Sum above h_t resets likewise. The last two are the Z-score filter. Every
-        other date has an Event_t of 0.
+        Every other date has an Event_t of 0.
 
         Each value uses the prices up to its date only.
 

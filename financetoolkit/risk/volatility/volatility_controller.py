@@ -928,21 +928,16 @@ class VolatilityRisk:
         The last line is the density of the normal distribution, for which the log-likelihood comes down to
         -sum(ln(sigma_t^2) + e_t^2 / sigma_t^2) / 2 up to a constant.
 
-        The formula for the persistence is as follows, with z a standardized innovation of the chosen distribution:
+        The persistence is Alpha + Beta for GARCH, Beta for EGARCH (the persistence of the log variance), 1 for IGARCH,
+        Rho for component GARCH, and for FIGARCH 1 when D > 0 and Phi when D = 0. The formula for the persistence of the
+        other models is as follows, with z a standardized innovation of the chosen distribution:
 
-        - Persistence = Alpha + Beta
         - Persistence = Alpha + Gamma * E(min(z, 0)^2) + Beta
-        - Persistence = Beta
-        - Persistence = 1
         - Persistence = Alpha * E((abs(z) - Gamma * z)^Delta) + Beta
         - Persistence = Alpha * E((abs(z - Shift) - Gamma * (z - Shift))^d) + Beta
-        - Persistence = Rho
-        - Persistence = 1 if D > 0
-        - Persistence = Phi if D = 0
         - Persistence = Beta + Gamma * Phi
 
-        The lines are GARCH, GJR-GARCH, EGARCH (the persistence of the log variance), IGARCH, APARCH with TGARCH
-        and NGARCH, AVGARCH (d = 1) with NAGARCH (d = 2), component GARCH, FIGARCH (two lines) and the realized
+        The lines are GJR-GARCH, APARCH with TGARCH and NGARCH, AVGARCH (d = 1) with NAGARCH (d = 2) and the realized
         GARCH (the persistence of the log variance).
 
         The formula for the unconditional variance is as follows, with d the power of the model (2, Delta, or 1 for
@@ -2081,19 +2076,16 @@ class VolatilityRisk:
 
         The formula for the Realized Variance is as follows, with r_j the M intraday log returns of a day:
 
-        - r_1 = ln(Close_1 / Open_1)
-        - r_j = ln(Close_j / Close_{j-1})
         - Realized Variance = sum(j=1..M, r_j^2)
-        - Realized Volatility = sqrt(Realized Variance)
         - Positive Semivariance = sum(j=1..M, max(r_j, 0)^2)
         - Negative Semivariance = sum(j=1..M, min(r_j, 0)^2)
         - Bipower Variation = mu_1^(-2) * (M / (M - 1)) * sum(j=2..M, abs(r_j) * abs(r_{j-1}))
         - Jump Variation = max(Realized Variance - Bipower Variation, 0)
 
-        Where r_j for j >= 2 are the later bars, so the overnight return is left out, the semivariances sum the
-        squares of the positive and the negative returns, mu_1 = sqrt(2 / pi) is the mean absolute value of a
-        standard normal and M / (M - 1) the small-sample
-        factor of Huang and Tauchen (2005), which matters for hourly bars with M = 7.
+        Where the first return r_1 = ln(Close_1 / Open_1) runs from the open to the close of the first bar and every later
+        one from the close of the bar before, so the overnight return is left out. The semivariances sum the squares of
+        the positive and the negative returns, mu_1 = sqrt(2 / pi) is the mean absolute value of a standard normal and
+        M / (M - 1) the small-sample factor of Huang and Tauchen (2005), which matters for hourly bars with M = 7.
 
         For more information, see the following papers:
 

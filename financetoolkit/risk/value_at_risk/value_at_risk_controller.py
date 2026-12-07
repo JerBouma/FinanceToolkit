@@ -2331,27 +2331,23 @@ class ValueAtRiskRisk:
 
         The formula for the VaR backtest is as follows:
 
-        - Breach_t = 1 if Return_t < VaR_t
-        - Breach_t = 0 if Return_t >= VaR_t
-        - Breaches = sum(t=1..n, Breach_t)
-        - Expected Breaches = alpha * n
         - Kupiec Statistic = -2 * ln((1 - alpha)^(n - x) * alpha^x / ((1 - x / n)^(n - x) * (x / n)^x))
         - Christoffersen Statistic = -2 * ln(L(pi) / L(pi_01, pi_11))
-        - Conditional Coverage Statistic = Kupiec Statistic + Christoffersen Statistic
         - Duration Statistic = 2 * (ln(L(hat(a), hat(b))) - ln(L(a_0, 1)))
         - McNeil Frey Statistic = mean(e) / (std(e) / sqrt(x))
         - e_t = (CVaR_t - Return_t) / Volatility_t if Breach_t = 1
         - Tick Loss = sum(t=1..n, (alpha - Breach_t) * (Return_t - VaR_t)) / n
 
-        Where VaR_t is the alpha quantile of the returns in the window before t, n is the number of out-of-sample VaR
-        estimates and x the number of breaches. L(pi) is the likelihood of the breach sequence with a single breach
-        probability pi, and L(pi_01, pi_11) that of a first-order Markov chain in which the breach probability depends on
-        whether the previous period was a breach. L(a, b) is the Weibull likelihood of the number of periods between
-        breaches, with the periods before the first and after the last breach as censored durations, hat(a) and hat(b)
-        its estimates, a_0 the estimate with b = 1 and b = 1 the exponential distribution of a model without memory
-        (b_hat below 1 means breaches cluster). CVaR_t is the Conditional Value at Risk of the same window and
-        distribution and Volatility_t the standard deviation (with n - 1 in the denominator) of the window (the
-        volatility forecast with the GARCH method).
+        Where VaR_t is the alpha quantile of the returns in the window before t, Breach_t is 1 when Return_t < VaR_t and 0
+        otherwise, n is the number of out-of-sample VaR estimates and x the number of breaches, the Breaches, against
+        Expected Breaches of alpha * n. The Conditional Coverage Statistic is the sum of the Kupiec and Christoffersen
+        Statistics. L(pi) is the likelihood of the breach sequence with a single breach probability pi, and L(pi_01,
+        pi_11) that of a first-order Markov chain in which the breach probability depends on whether the previous period
+        was a breach. L(a, b) is the Weibull likelihood of the number of periods between breaches, with the periods before
+        the first and after the last breach as censored durations, hat(a) and hat(b) its estimates, a_0 the estimate with
+        b = 1 and b = 1 the exponential distribution of a model without memory (b_hat below 1 means breaches cluster).
+        CVaR_t is the Conditional Value at Risk of the same window and distribution and Volatility_t the standard
+        deviation (with n - 1 in the denominator) of the window (the volatility forecast with the GARCH method).
 
         The McNeil-Frey p-value is the share of bootstrap resamples of the residuals less their mean whose statistic is
         at least as large (one-sided). The Kupiec and Christoffersen statistics are compared with a χ² distribution with

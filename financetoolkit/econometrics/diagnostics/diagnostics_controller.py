@@ -64,20 +64,17 @@ class DiagnosticsEconometrics:
 
         The formula for the ARCH-LM test is as follows:
 
-        - epsilon_t = r_t - mean(r)
         - epsilon_t^2 = a_0 + sum(i=1..q, a_i * epsilon(t-i)^2) + u_t
         - ARCH-LM = (T - q) * R^2
-        - p_LM = 1 - ChiSquaredCDF(ARCH-LM, q)
         - Q_W = T * sum(k=1..q, ((q - k + 1) / q) * rho_k^2)
-        - p_W = 1 - GammaCDF(Q_W, Shape, Scale)
         - Shape = 3 * (q + 1)^2 * q / (4 * (2 * q^2 + 3 * q + 1))
         - Scale = 2 * (2 * q^2 + 3 * q + 1) / (3 * q * (q + 1))
 
-        Where r_t are the returns, epsilon_t the returns demeaned by their sample mean, q the number of lags, T - q
-        the number of observations in the auxiliary regression and R^2 its R-squared. ARCH-LM is chi-squared with q
-        degrees of freedom, which gives its p-value p_LM. Q_W is the weighted test, with rho_k the autocorrelation of
-        epsilon_t^2 at lag k; its p-value p_W comes from the Gamma distribution, whose Shape and Scale give it the mean
-        and variance of Q_W.
+        Where r_t are the returns, epsilon_t the returns demeaned by their sample mean, q the number of lags, T - q the
+        number of observations in the auxiliary regression and R^2 its R-squared. ARCH-LM is chi-squared with q degrees of
+        freedom, which gives its p-value p_LM. Q_W is the weighted test, with rho_k the autocorrelation of epsilon_t^2 at
+        lag k; its p-value p_W is 1 less the distribution function of the Gamma distribution with this Shape and Scale,
+        which give it the mean and variance of Q_W.
 
         A significant result (low p-value) indicates that the returns exhibit volatility clustering, and a
         GARCH-family model is an appropriate choice for them. A high p-value suggests fitting a GARCH model would not
@@ -661,22 +658,18 @@ class DiagnosticsEconometrics:
 
         The formula for the BDS test is as follows:
 
-        - I_{s,t} = 1 if abs(r_s - r_t) < epsilon
-        - I_{s,t} = 0 if abs(r_s - r_t) >= epsilon
-        - epsilon = 1.5 * std(r)
-        - n_m = n - m + 1
         - C_m = 2 / (n_m * (n_m - 1)) * sum(prod(j=0..m-1, I_{s+j,t+j}))
         - K = sum(t=1..n, c_t^2 - c_t) / (n * (n - 1) * (n - 2))
-        - c_t = sum(I_{s,t})
         - sigma_m^2 = 4 * (K^m + 2 * sum(j=1..m-1, K^(m - j) * C^(2 * j)) + (m - 1)^2 * C^(2 * m) - m^2 * K * C^(2 * m - 2))
         - W = sqrt(n_m) * (C_m - C_{1,m}^m) / sigma_m
         - P Value = 2 * (1 - Phi(abs(W)))
 
-        Where r are the n returns, I_{s,t} marks two returns closer than the distance epsilon, which is 1.5 times
-        their standard deviation (ddof = 1), the middle of the 0.5 to 2 BDS recommend, and m is the embedding
-        dimension. The sum of C_m runs over all pairs s < t, the sum of c_t over every s other than t. C_{1,m} is C_m
-        for single returns (m = 1) over the last n_m returns and C is C_1 over all n returns. W is standard normal
-        under independence, with Phi its distribution function.
+        Where r are the n returns and m is the embedding dimension, with n_m = n - m + 1 stretches of m returns. I_{s,t}
+        is 1 when abs(r_s - r_t) < epsilon and 0 otherwise, so it marks two returns closer than the distance epsilon,
+        which is 1.5 times their standard deviation (ddof = 1), the middle of the 0.5 to 2 BDS recommend. The sum of C_m
+        runs over all pairs s < t, and c_t is the number of returns within epsilon of r_t, the sum of I_{s,t} over every s
+        other than t. C_{1,m} is C_m for single returns (m = 1) over the last n_m returns and C is C_1 over all n returns.
+        W is standard normal under independence, with Phi its distribution function.
 
         A large W (low p-value) rejects independence. Applied to the standardized residuals of a GARCH model, a pass
         means the model captured the dependence.
@@ -2013,24 +2006,20 @@ class DiagnosticsEconometrics:
 
         The formula for the GMM orthogonality test is as follows:
 
-        - g_{Mean,t} = z_t
-        - g_{Variance,t} = z_t^2 - 1
-        - g_{Skewness,t} = z_t^3 - s
-        - g_{Kurtosis,t} = z_t^4 - kappa
-        - g_{Q2,j,t} = (z_t^2 - 1) * (z(t-j)^2 - 1)
-        - g_{Q3,j,t} = (z_t^3 - s) * (z(t-j)^3 - s)
-        - g_{Q4,j,t} = (z_t^4 - kappa) * (z(t-j)^4 - kappa)
-        - bar(g) = sum(t=1..T, g_t) / T
+        - g_{k,t} = z_t^k - m_k
+        - g_{Qk,j,t} = (z_t^k - m_k) * (z(t-j)^k - m_k)
         - S_{a,b} = m_{a+b} - m_a * m_b
         - t Statistic_i = bar(g_i) / sqrt(S_{i,i} / T)
         - Q Statistic = T * bar(g)' * S^(-1) * bar(g)
 
-        Where z_t are the standardized residuals, and s and kappa the skewness and kurtosis (not excess) of the fitted
-        innovation distribution. Each condition has expectation 0 under the null, with j = 1, ..., L for L lags. g_t holds
-        the conditions of return t over the T returns after the first L. S is their covariance under the null of
-        independent innovations: S_{a,b} between the mean, variance, skewness and kurtosis conditions (powers a and b),
-        with m_k = E(z^k) the raw moments of the fitted innovation distribution, E(a_t * c_t)^2 between the products of
-        the centred powers a and c at the same lag, and 0 between different lags and between the moments and the products.
+        Where z_t are the standardized residuals and m_k = E(z^k) the raw moments of the fitted innovation distribution:
+        0, 1, s and kappa for k = 1 to 4, with s and kappa its skewness and kurtosis (not excess). The first line gives
+        the Mean, Variance, Skewness and Kurtosis conditions for k = 1, 2, 3 and 4, and the second the Q2, Q3 and Q4
+        conditions for k = 2, 3 and 4 at the lags j = 1, ..., L. Each condition has expectation 0 under the null. g_t
+        holds the conditions of return t over the T returns after the first L, and bar(g) is their average over those
+        returns. S is their covariance under the null of independent innovations: S_{a,b} between the mean, variance,
+        skewness and kurtosis conditions (powers a and b), E(a_t * c_t)^2 between the products of the centred powers a and
+        c at the same lag, and 0 between different lags and between the moments and the products.
 
         The t Statistic has two-sided p-values from the normal distribution. The Q2, Q3 and Q4 Statistics take their L
         conditions and are chi-squared with L degrees of freedom; the Joint Statistic takes all 4 + 3 * L conditions

@@ -29,6 +29,16 @@ class InvalidArgumentError(ValueError):
     """An argument the method does not accept, raised with the values it does accept."""
 
 
+# Why a method refuses period="all" (the whole date range as one period, see
+# `statistics_model.whole_range_period`): it runs over the values of several periods.
+WHOLE_RANGE_REFUSAL = (
+    "period='all' takes the whole date range as one period, while this calculation runs over the "
+    "values of several periods (or gives one per date), so for a figure over the whole date range "
+    "pass the frequency of the returns, such as 'daily', and set the range with start_date and "
+    "end_date. "
+)
+
+
 def join_options(options) -> str:
     """Write the options as 'a', 'b' or 'c'."""
     names = [repr(option) for option in options]
@@ -69,7 +79,8 @@ def check_period(period: str, periods) -> None:
     if not isinstance(period, str) or period not in periods:
         raise InvalidArgumentError(
             f"period must be one of {join_options(periods)}, not {period!r}. "
-            f"Please pass one of these as period."
+            + (WHOLE_RANGE_REFUSAL if period == "all" else "")
+            + "Please pass one of these as period."
         )
 
 

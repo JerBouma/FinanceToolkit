@@ -7,7 +7,9 @@ import numpy as np
 import pandas as pd
 
 from financetoolkit.utilities.statistics_model import (
+    WHOLE_RANGE_PERIOD,
     WITHIN_PERIOD_TRANSLATION,
+    get_period_labels,
     to_datetime_index,
 )
 
@@ -48,7 +50,8 @@ def determine_within_dataset(
 
     Args:
         dataset (pd.DataFrame): The daily dataset, with a PeriodIndex.
-        period (str): The period to group by (weekly, monthly, quarterly or yearly).
+        period (str): The period to group by (weekly, monthly, quarterly, yearly or all, the
+            whole date range).
         correlation (bool, optional): Whether to return the correlation matrix of the
             columns per period instead of the daily observations. Defaults to False.
 
@@ -62,6 +65,17 @@ def determine_within_dataset(
     """
     dataset_new = dataset.copy()
     dataset_new.index = pd.DatetimeIndex(dataset_new.to_timestamp().index)
+
+    if period == WHOLE_RANGE_PERIOD:
+        labels = get_period_labels(dataset.index, period)
+        if correlation:
+            return dataset_new.set_axis(labels).groupby(level=0).corr()
+        within_historical_data = dataset_new.copy()
+        within_historical_data.index = pd.MultiIndex.from_arrays(
+            [labels, to_datetime_index(dataset_new.index).to_period("D")]
+        )
+        return within_historical_data
+
     period_symbol = WITHIN_PERIOD_TRANSLATION[period]
 
     if correlation:

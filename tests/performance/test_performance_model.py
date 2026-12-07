@@ -3250,3 +3250,44 @@ def test_the_vasicek_prior_comes_from_every_asset_when_they_trade_on_other_days(
         on_other_days, benchmark, "ols", window_size=40
     )
     assert rolling["A"].iloc[-1] > rolling_ols["A"].iloc[-1]
+
+
+def test_get_fama_and_french_model_multi_full_results_match_statsmodels():
+    sm = pytest.importorskip("statsmodels.api")
+    rng = np.random.default_rng(7)
+    factors = pd.DataFrame(
+        rng.normal(0, 0.01, size=(250, 3)), columns=["Mkt-RF", "SMB", "HML"]
+    )
+    excess_returns = pd.Series(
+        0.0002 + factors @ np.array([1.1, -0.3, 0.05]) + rng.normal(0, 0.005, size=250)
+    )
+
+    results, _, _ = performance_model.get_fama_and_french_model_multi(
+        excess_returns=excess_returns,
+        factor_dataset=factors,
+        show_full_results=True,
+    )
+    reference = sm.OLS(excess_returns, sm.add_constant(factors)).fit()
+
+    for name, label in zip(
+        ["const", *factors.columns], ["Intercept", *factors.columns]
+    ):
+        coefficient = (
+            results["Intercept"] if label == "Intercept" else results[f"{label} Slope"]
+        )
+        assert coefficient == pytest.approx(reference.params[name], rel=1e-9)
+        assert results[f"{label} Standard Error"] == pytest.approx(
+            reference.bse[name], rel=1e-9
+        )
+        assert results[f"{label} t-Statistic"] == pytest.approx(
+            reference.tvalues[name], rel=1e-9
+        )
+        assert results[f"{label} P-Value"] == pytest.approx(
+            reference.pvalues[name], rel=1e-6, abs=1e-12
+        )
+    assert results["R Squared"] == pytest.approx(reference.rsquared, rel=1e-9)
+
+    without_statistics, _, _ = performance_model.get_fama_and_french_model_multi(
+        excess_returns=excess_returns, factor_dataset=factors
+    )
+    assert "Mkt-RF Standard Error" not in without_statistics

@@ -23,9 +23,10 @@ from financetoolkit.utilities.error_model import (
 )
 from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import (
-    PERIOD_TRANSLATION,
     apply_rounding,
     finalize_dataset,
+    get_period_labels,
+    whole_range_period,
 )
 
 # ruff: noqa: E501
@@ -35,6 +36,7 @@ MINIMUM_TICKERS_FOR_ALL_PAIRS = 2
 
 @filter_shown_columns
 @track_sources
+@whole_range_period
 class DependenceRisk:
     """
     Dependence between assets: copula fits, simulations and the best fitting copula, the tail dependence coefficient,
@@ -1036,7 +1038,7 @@ class DependenceRisk:
                 the Toolkit (such as ^GSPC), whose returns are retrieved for the same dates. Defaults to None,
                 which uses the benchmark.
             period (str, optional): The period of each estimate. Options are: "monthly", "quarterly",
-                "yearly". Defaults to "yearly", as in the paper.
+                "yearly", "all" (one value over the whole date range). Defaults to "yearly", as in the paper.
             alpha (float, optional): The tail probability of the market returns. Defaults to 0.05, the
                 5% worst days of the market.
             rolling (int, optional): Use the daily returns of the last `rolling` periods instead of one
@@ -1112,7 +1114,7 @@ class DependenceRisk:
         validate_alpha(alpha)
         period = period if period else "yearly"
 
-        check_period(period, ["monthly", "quarterly", "yearly"])
+        check_period(period, ["monthly", "quarterly", "yearly", "all"])
         check_rolling(rolling, self._historical_data, period)
 
         tickers, market = self._market_pairs(ticker, market_ticker)
@@ -1205,7 +1207,7 @@ class DependenceRisk:
                 (such as ^GSPC), whose returns are retrieved for the same dates. Defaults to None, which uses
                 the benchmark.
             period (str, optional): The period of each estimate. Options are: "monthly", "quarterly",
-                "yearly". Defaults to "yearly".
+                "yearly", "all" (one value over the whole date range). Defaults to "yearly".
             decline (float, optional): The fall of the market over six months that defines the crisis, as a
                 decimal. Defaults to 0.4, as in V-Lab.
             capital_ratio (float, optional): The prudential capital ratio k, the share of the assets a firm
@@ -1295,7 +1297,7 @@ class DependenceRisk:
         """
         period = period if period else "yearly"
 
-        check_period(period, ["monthly", "quarterly", "yearly"])
+        check_period(period, ["monthly", "quarterly", "yearly", "all"])
         check_rolling(rolling, self._historical_data, period)
         if self._capital_shortfall_function is None:
             raise ValueError(
@@ -1330,7 +1332,7 @@ class DependenceRisk:
 
         # The Close is NaN on the days a ticker did not trade, so this is the close of each ticker's last trading day of the period.  # noqa: E501
         period_close = (
-            close.groupby(close.index.asfreq(PERIOD_TRANSLATION[period]))
+            close.groupby(get_period_labels(close.index, period))
             .last()
             .reindex(beta.index)
         )

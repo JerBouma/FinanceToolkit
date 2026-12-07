@@ -7,6 +7,8 @@ import difflib
 import functools
 import inspect
 from collections.abc import Callable, Iterable
+from contextvars import ContextVar
+from typing import TypeVar
 
 import numpy as np
 import pandas as pd
@@ -67,6 +69,23 @@ PERIODS_PER_YEAR = {
     "quarterly": 4,
     "yearly": 1,
 }
+
+# The period that takes the whole date range as one: a measure gets a single value over every
+# observation from the start to the end date, such as a Sharpe ratio over the last three years.
+WHOLE_RANGE_PERIOD = "all"
+
+# The class a class decorator returns, so type checkers keep its type.
+ClassType = TypeVar("ClassType", bound=type)
+
+# The label of the whole date range while a method runs with period="all": its end date. Every
+# dataset a calculation groups (returns, the benchmark, the risk free rate, factors) gets this one
+# label, whatever its own last date is (the factors can end earlier, a stock's last trading day
+# can fall before a cryptocurrency's weekend), so they line up; and as it lies in the date range,
+# the slices of a result to the start and end date keep it. Outside such a method the label is the
+# last date of the data grouped.
+_whole_range_label: ContextVar[pd.Period | None] = ContextVar(
+    "whole_range_label", default=None
+)
 
 
 # Short forms of country names, matched in lowercase, and the names the sources use.
@@ -138,12 +157,187 @@ def validate_period(period: str) -> None:
     Raises when a period is not one of the periods returns and prices are grouped by.
 
     Args:
-        period (str): The period, weekly, monthly, quarterly or yearly.
+        period (str): The period, weekly, monthly, quarterly, yearly or all (the whole date range).
 
     Raises:
-        InvalidArgumentError: If the period is not weekly, monthly, quarterly or yearly.
+        InvalidArgumentError: If the period is not weekly, monthly, quarterly, yearly or all.
     """
-    check_period(period, list(PERIOD_TRANSLATION))
+    check_period(period, [*PERIOD_TRANSLATION, WHOLE_RANGE_PERIOD])
+
+
+def get_period_labels(index: pd.Index, period: str) -> pd.PeriodIndex:
+    """
+    The period each date of a PeriodIndex falls in, the labels returns and prices are grouped
+    by: the week, month, quarter or year of the date, or for period="all" one label for every
+    date, the end of the whole date range (see `_whole_range_label`), so the whole range is
+    a single period.
+
+    Args:
+        index (pd.Index): The dates, a PeriodIndex.
+        period (str): The period, weekly, monthly, quarterly, yearly or all.
+
+    Returns:
+        pd.PeriodIndex: The period of every date, with the name of the index.
+    """
+    dates = to_period_index(index)
+
+    if period != WHOLE_RANGE_PERIOD:
+        return dates.asfreq(PERIOD_TRANSLATION[period])
+
+    label = _whole_range_label.get()
+    if label is None and len(dates):
+        label = dates.max()
+
+    return pd.PeriodIndex(
+        [label.asfreq("D")] * len(dates) if label is not None else [],
+        freq="D",
+        name=dates.name,
+    )
+
+
+def _name_whole_range_axis(index: pd.Index, label: pd.Period, name: str) -> pd.Index:
+    """
+    The index with the label of the whole date range replaced by its name, on the level that
+    holds only that label (a result per date keeps its dates, even one on the end date).
+    """
+    if isinstance(index, pd.MultiIndex):
+        for level, values in enumerate(index.levels):
+            if isinstance(values, pd.PeriodIndex) and list(values) == [label]:
+                index = index.set_levels(pd.Index([name]), level=level)
+        return index
+
+    if isinstance(index, pd.PeriodIndex) and len(index) and (index == label).all():
+        return pd.Index([name] * len(index), name=index.name or "Date")
+
+    return index
+
+
+def _name_whole_range(result: object, label: pd.Period, name: str) -> object:
+    """
+    The result of a method run with period="all", its period labelled by the dates of the
+    whole range (e.g. "2023-01-03 to 2025-12-31") rather than by the end date it was grouped
+    under. A tuple (such as a result with its residuals) is labelled item by item.
+    """
+    if isinstance(result, tuple):
+        return tuple(_name_whole_range(item, label, name) for item in result)
+
+    if isinstance(result, pd.DataFrame):
+        return result.set_axis(
+            _name_whole_range_axis(result.index, label, name), axis="index"
+        ).set_axis(_name_whole_range_axis(result.columns, label, name), axis="columns")
+
+    if isinstance(result, pd.Series):
+        return result.set_axis(_name_whole_range_axis(result.index, label, name))
+
+    return result
+
+
+def _whole_range_method(function: Callable, signature: inspect.Signature) -> Callable:
+    """
+    Wrap a method with a period parameter so that period="all" measures the whole date range
+    as one period, see `whole_range_period`.
+
+    Args:
+        function (Callable): The method.
+        signature (inspect.Signature): Its signature.
+
+    Returns:
+        Callable: The wrapped method.
+    """
+
+    @functools.wraps(function)
+    def wrapper(*args, **kwargs):
+        bound = signature.bind_partial(*args, **kwargs)
+
+        if bound.arguments.get("period") != WHOLE_RANGE_PERIOD:
+            return function(*args, **kwargs)
+
+        if bound.arguments.get("rolling"):
+            raise InvalidArgumentError(
+                "period='all' measures the whole date range as a single period, which has no "
+                "rolling window of periods. Please leave out rolling, or pass another period with it."
+            )
+        if bound.arguments.get("growth"):
+            raise InvalidArgumentError(
+                "growth compares a period with the one before it, and period='all' gives a single "
+                "period over the whole date range. Please leave out growth, or pass another period."
+            )
+        if bound.arguments.get("transform"):
+            raise InvalidArgumentError(
+                "transform applies its steps along the periods, and period='all' gives a single "
+                "period over the whole date range. Please leave out transform, or pass another period."
+            )
+        # The whole range is one period, so its measure comes from the returns within it; the
+        # returns of the period itself would be a single return.
+        if "within_period" in signature.parameters:
+            bound.arguments["within_period"] = True
+
+        # A method that another one with period="all" calls (a Treynor ratio its beta) keeps the
+        # label it is grouped under, so the outer method can combine the two.
+        instance = bound.arguments.get("self")
+        end_date = getattr(instance, "_end_date", None)
+        if _whole_range_label.get() is not None or end_date is None:
+            return function(*bound.args, **bound.kwargs)
+
+        label = pd.Period(end_date, freq="D")
+        token = _whole_range_label.set(label)
+        try:
+            result = function(*bound.args, **bound.kwargs)
+        finally:
+            _whole_range_label.reset(token)
+
+        start_date = getattr(instance, "_start_date", None)
+        historical_data = getattr(instance, "_historical_data", None)
+        dates = (
+            historical_data["daily"].loc[start_date:end_date].index
+            if historical_data is not None
+            else pd.PeriodIndex([], freq="D")
+        )
+        name = (
+            f"{dates[0]} to {dates[-1]}"
+            if len(dates)
+            else f"{start_date} to {end_date}"
+        )
+
+        return _name_whole_range(result, label, name)
+
+    return wrapper
+
+
+def whole_range_period(cls: ClassType) -> ClassType:
+    """
+    Class decorator that gives every public method with a period parameter the period "all":
+    the whole date range from the start to the end date as one period, so a measure gets a
+    single value over it (such as the Sharpe ratio over the last three years) where the other
+    periods give one per week, month, quarter or year. It is done in one place for every method:
+
+    - The observations are grouped under one label, the end date (see `get_period_labels`), and
+      the result is labelled by the first and last date of the data, e.g. "2023-01-03 to
+      2025-12-31".
+    - A method with within_period measures the period from the returns within it.
+    - rolling, growth and transform, which need several periods, raise an InvalidArgumentError
+      that says so.
+
+    Args:
+        cls (type): The class.
+
+    Returns:
+        type: The same class.
+    """
+    for name, member in list(vars(cls).items()):
+        if (
+            name.startswith("_")
+            or not callable(member)
+            or isinstance(member, staticmethod | classmethod | type)
+        ):
+            continue
+
+        signature = inspect.signature(member)
+
+        if "period" in signature.parameters:
+            setattr(cls, name, _whole_range_method(member, signature))
+
+    return cls
 
 
 def newey_west_long_run_variance(residuals: np.ndarray, lags: int) -> float:

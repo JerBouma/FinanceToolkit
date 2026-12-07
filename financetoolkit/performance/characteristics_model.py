@@ -8,8 +8,8 @@ import pandas as pd
 from financetoolkit.performance.helpers import get_rolling_factor_slope
 from financetoolkit.utilities.error_model import validate_window
 from financetoolkit.utilities.statistics_model import (
-    PERIOD_TRANSLATION,
     by_own_trading_days,
+    get_period_labels,
 )
 
 
@@ -49,7 +49,7 @@ def get_maximum_daily_return(
         `top` returns.
     """
     validate_window("top", top, 1)
-    groups = returns.index.asfreq(PERIOD_TRANSLATION[period])
+    groups = get_period_labels(returns.index, period)
 
     # The rank within the period, from the largest return down; missing returns get no rank.
     ranks = returns.groupby(groups).rank(ascending=False, method="first")

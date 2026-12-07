@@ -10,11 +10,12 @@ import pandas as pd
 from financetoolkit.utilities.error_model import check_period, validate_window
 from financetoolkit.utilities.logger_model import get_logger
 from financetoolkit.utilities.statistics_model import (
-    PERIOD_TRANSLATION,
     PERIODS_PER_YEAR,
     VOLATILITY_WINDOW_TRANSLATION,
+    WHOLE_RANGE_PERIOD,
     WITHIN_PERIOD_TRANSLATION,
     convert_annualized_rate_to_period,
+    get_period_labels,
     to_period_index,
 )
 
@@ -129,7 +130,7 @@ def determine_within_historical_data(
         pd.DataFrame: The historical data with a (period, observation) multi-index.
     """
     # An unknown period is a mistake in the call; a known one without data is missing data.
-    check_period(period, list(WITHIN_PERIOD_TRANSLATION))
+    check_period(period, [*WITHIN_PERIOD_TRANSLATION, WHOLE_RANGE_PERIOD])
     if period == "intraday" and not intraday_period:
         raise KeyError(period)
 
@@ -143,17 +144,6 @@ def determine_within_historical_data(
     if period == "daily" and intraday_historical_data.empty:
         raise KeyError(period)
 
-    # The intraday entry maps each intraday_period to a symbol; every other entry is the
-    # symbol itself.
-    symbol = WITHIN_PERIOD_TRANSLATION[period]
-    period_symbol = (
-        symbol[intraday_period]
-        if isinstance(symbol, dict) and intraday_period is not None
-        else symbol
-    )
-    if not isinstance(period_symbol, str):
-        raise TypeError(f"No period symbol resolved for {period}.")
-
     source_data = (
         intraday_historical_data
         if not intraday_historical_data.empty
@@ -161,11 +151,26 @@ def determine_within_historical_data(
     )
     dates = pd.DatetimeIndex(source_data.to_timestamp().index)
 
+    if period in ("intraday", "daily"):
+        # The intraday entry maps each intraday_period to a symbol; the daily entry is the
+        # symbol itself.
+        symbol = WITHIN_PERIOD_TRANSLATION[period]
+        period_symbol = (
+            symbol[intraday_period]
+            if isinstance(symbol, dict) and intraday_period is not None
+            else symbol
+        )
+        if not isinstance(period_symbol, str):
+            raise TypeError(f"No period symbol resolved for {period}.")
+        periods = dates.to_period(period_symbol)
+    else:
+        periods = get_period_labels(source_data.index, period)
+
     # The daily period nests intraday observations inside each day, so like the intraday period it needs a minute-level inner index rather than a daily one.  # noqa: E501
     inner_freq = "min" if period in ("intraday", "daily") else "D"
     period_data = source_data.copy()
     period_data.index = pd.MultiIndex.from_arrays(
-        [dates.to_period(period_symbol), dates.to_period(inner_freq)]
+        [periods, dates.to_period(inner_freq)]
     )
 
     return period_data
@@ -293,7 +298,8 @@ def get_days_per_period(
     Args:
         returns (pd.Series | pd.DataFrame): The daily returns (or another daily estimator
             term) with a daily DatetimeIndex or PeriodIndex.
-        period (str): The period to scale to: weekly, monthly, quarterly or yearly.
+        period (str): The period to scale to: weekly, monthly, quarterly, yearly or all (the
+            whole date range, scaled to a year).
         groups (pd.Series | np.ndarray | None, optional): Explicit group labels used instead
             of calendar periods, for data without a date index. Its rows are not dates, so
             the trading day convention of 252 days a year applies. Defaults to None.
@@ -302,10 +308,14 @@ def get_days_per_period(
         float | pd.Series: The daily returns per period, a float for a Series or for
         `groups`, otherwise indexed by column.
     """
-    if groups is not None:
-        return VOLATILITY_WINDOW_TRANSLATION[period]
+    # The whole date range is scaled to a year, as a yearly period is: its volatility is the
+    # annualized one over every return of the range rather than one growing with its length.
+    scale_period = "yearly" if period == WHOLE_RANGE_PERIOD else period
 
-    return get_observations_per_year(returns) / PERIODS_PER_YEAR[period]
+    if groups is not None:
+        return VOLATILITY_WINDOW_TRANSLATION[scale_period]
+
+    return get_observations_per_year(returns) / PERIODS_PER_YEAR[scale_period]
 
 
 def get_observed_span(
@@ -515,7 +525,7 @@ def compound_risk_free_rate(
     rate = align_annualized_rate(annualized_rate, dates)
     growth = (1 + rate) ** (days_since_date_before / 365)
 
-    return growth.groupby(dates.asfreq(PERIOD_TRANSLATION[period])).prod() - 1
+    return growth.groupby(get_period_labels(dates, period)).prod() - 1
 
 
 def get_risk_free_rate_per_ticker(
@@ -555,7 +565,7 @@ def get_risk_free_rate_per_ticker(
     Raises:
         KeyError: For any other period, as a dictionary of the periods would.
     """
-    if period not in PERIODS_PER_YEAR:
+    if period not in PERIODS_PER_YEAR and period != WHOLE_RANGE_PERIOD:
         raise KeyError(period)
 
     daily_historical_data = historical_data["daily"]
@@ -688,7 +698,7 @@ def get_corwin_schultz_pairs(
     prices = pd.concat([high_prices, low_prices, close_prices], axis=1)
     # A bad bar (a price of 0 or below) has no logarithm, and a day without a High, Low or Close is not a trading day of the asset, so both leave the pairs.  # noqa: E501
     prices = prices.where(prices > 0).dropna()
-    periods = to_period_index(prices.index).asfreq(PERIOD_TRANSLATION[period])
+    periods = get_period_labels(prices.index, period)
 
     high, low, close = (prices.iloc[:, number].to_numpy() for number in range(3))
 
@@ -770,7 +780,7 @@ def get_slope_through_origin(
         `minimum_observations` observations or with a regressor of 0 throughout.
     """
     data = pd.concat([dependent, regressor], axis=1).dropna()
-    periods = to_period_index(data.index).asfreq(PERIOD_TRANSLATION[period])
+    periods = get_period_labels(data.index, period)
     y, x = data.iloc[:, 0].to_numpy(), data.iloc[:, 1].to_numpy()
 
     sums = sum_per_period(
@@ -819,10 +829,8 @@ def get_paired_windows(
     if aligned.empty:
         return
 
-    periods = to_period_index(aligned.index).asfreq(PERIOD_TRANSLATION[period])
-    last_period = (
-        to_period_index(returns.index).asfreq(PERIOD_TRANSLATION[period]).max()
-    )
+    periods = get_period_labels(aligned.index, period)
+    last_period = get_period_labels(returns.index, period).max()
     window = rolling if rolling else 1
     asset = aligned["Asset"].to_numpy()
     market = aligned["Market"].to_numpy()
@@ -900,10 +908,8 @@ def get_factor_residuals_per_period(
     if data.empty:
         return {}
 
-    periods = to_period_index(data.index).asfreq(PERIOD_TRANSLATION[period])
-    last_period = (
-        to_period_index(excess_returns.index).asfreq(PERIOD_TRANSLATION[period]).max()
-    )
+    periods = get_period_labels(data.index, period)
+    last_period = get_period_labels(excess_returns.index, period).max()
     window = rolling if rolling else 1
     minimum = max(minimum_observations, factors.shape[1] + 2)
 

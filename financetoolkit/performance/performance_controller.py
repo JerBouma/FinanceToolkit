@@ -52,12 +52,13 @@ from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import (
     PERIOD_TRANSLATION,
     PERIODS_PER_YEAR,
+    WHOLE_RANGE_PERIOD,
     apply_rounding,
     convert_annualized_rate_to_period,
     finalize_dataset,
     to_multi_index,
     to_period_index,
-    validate_period,
+    whole_range_period,
 )
 from financetoolkit.utilities.transform_model import transform_result
 
@@ -103,6 +104,7 @@ STYLE_TICKERS = ["IWD", "IWF", "IWN", "IWO", "AGG", "BIL"]
 
 @filter_shown_columns
 @track_sources
+@whole_range_period
 class Performance:
     """
     The Performance module is meant to calculate important performance metrics such
@@ -694,9 +696,9 @@ class Performance:
           https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.history.html
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
@@ -1204,9 +1206,9 @@ class Performance:
         - empyrical, beta (Ordinary Least Squares Beta): https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L1314
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             rolling (int, optional): The rolling window size to use for the calculation. If you select
                 period = 'monthly' and set rolling to 12 you obtain the rolling 12-month Beta. At least 2. Defaults to None.
             method (str, optional): The estimator of the Beta. Options are: "ols" (Ordinary Least Squares Beta,
@@ -1475,6 +1477,7 @@ class Performance:
         | Residual Percentile    | 0.4231            | 0.8482           | 0.7588            | 0.4896            |
         | Residual Largest Since | 2026-11-04        | 2026-10-27       | 2026-11-04        | 2026-11-04        |
         """
+        check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
         returns = self._get_column("daily", "Return", within_period=False)
 
         implied_returns = performance_model.get_beta_implied_return(
@@ -1572,9 +1575,9 @@ class Performance:
         - empyrical, beta: https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L1314
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             rolling (int, optional): The rolling window size to use for the Beta component of the
             calculation. If set, Beta is estimated over a rolling window of this many periods across
             the full return history instead of per `period`. At least 2. Defaults to None.
@@ -1804,9 +1807,9 @@ class Performance:
           https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             factors_to_calculate (list of str, optional): List of factors to calculate scores and residuals for.
                 Defaults to ["Mkt-RF", "SMB", "HML", "RMW", "CMA"].
             region (str, optional): The region whose factors to use (the factors of Ken French's library
@@ -1977,9 +1980,9 @@ class Performance:
           https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             factors_to_calculate (list of str, optional): List of factors to calculate scores and residuals for.
                 Defaults to ["Mkt-RF", "SMB", "HML", "RMW", "CMA"].
             exclude_risk_free (bool, optional): Whether to exclude the risk-free rate from the results. Defaults to True.
@@ -2049,8 +2052,11 @@ class Performance:
         fama_and_french_dataset = self._get_fama_and_french_dataset(region)
 
         # The correlations are calculated for the whole periods within the date range
-        # only, rather than for every period since 1963 and then sliced.
-        period_symbol = PERIOD_TRANSLATION[period]
+        # only, rather than for every period since 1963 and then sliced. The whole date
+        # range runs from the start to the end date itself.
+        period_symbol = (
+            "D" if period == WHOLE_RANGE_PERIOD else PERIOD_TRANSLATION[period]
+        )
         first_period_start = (
             pd.Period(self._start_date, freq=period_symbol).start_time
             if self._start_date
@@ -2093,6 +2099,7 @@ class Performance:
         region: str = "United States",
         model: str = "fama_french",
         rolling: int | None = None,
+        show_full_results: bool = False,
         rounding: int | None = None,
         growth: bool = False,
         lag: int | list[int] = 1,
@@ -2181,9 +2188,9 @@ class Performance:
         - statsmodels, RollingOLS: https://www.statsmodels.org/stable/generated/statsmodels.regression.rolling.RollingOLS.html
 
         Args:
-            period (str, optional): The period for the calculation. Options are: "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period for the calculation. Options are: "weekly", "monthly", "quarterly",
+                "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit is
+                initialised with quarterly=True, otherwise "yearly".
             method (str, optional): The regression. Options are: "multi" (one regression on all factors
                 together), "simple" (a separate regression per factor). Defaults to "multi".
             factors_to_calculate (list of str, optional): List of factors to calculate scores and residuals for.
@@ -2206,6 +2213,9 @@ class Performance:
                 linear regression is fitted on the last `rolling` daily observations at every date instead of
                 once per period, so the factor loadings show how the exposures move over time (e.g. 126 for
                 the six months pyfolio uses). Only with the multi method. At least 2. Defaults to None.
+            show_full_results (bool, optional): Whether to add the standard error, t-statistic and p-value of the
+                Intercept and of every factor's slope (the multi method, without rolling; the simple method always
+                gives the slope's p-value and standard error). Defaults to False.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the ratio values. Defaults to False.
@@ -2303,6 +2313,11 @@ class Performance:
                 raise InvalidArgumentError(
                     "A rolling regression requires method='multi'. Please pass method='multi' or leave out rolling."
                 )
+            if show_full_results:
+                raise InvalidArgumentError(
+                    "show_full_results gives the statistics of a regression per period, which a rolling regression "
+                    "does not have. Please leave out rolling or show_full_results."
+                )
 
             return self._get_rolling_factor_model(
                 self._get_fama_and_french_dataset(region, model),
@@ -2353,7 +2368,9 @@ class Performance:
                         daily_residuals[ticker][dataset_period],
                         error_message,
                     ) = performance_model.get_fama_and_french_model_multi(
-                        excess_returns=excess_returns, factor_dataset=factor_data
+                        excess_returns=excess_returns,
+                        factor_dataset=factor_data,
+                        show_full_results=show_full_results,
                     )
 
                     if error_message:
@@ -2659,6 +2676,7 @@ class Performance:
         period: str | None = None,
         region: str = "United States",
         rolling: int | None = None,
+        show_full_results: bool = False,
         rounding: int | None = None,
         growth: bool = False,
         lag: int | list[int] = 1,
@@ -2704,9 +2722,9 @@ class Performance:
         - statsmodels, RollingOLS: https://www.statsmodels.org/stable/generated/statsmodels.regression.rolling.RollingOLS.html
 
         Args:
-            period (str, optional): The period for the calculation. Options are: "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period for the calculation. Options are: "weekly", "monthly", "quarterly",
+                "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit is
+                initialised with quarterly=True, otherwise "yearly".
             region (str, optional): The region whose factors to use (the factors of Ken French's library
                 for that region's stocks). Options are: "United States", "Developed", "Developed ex US",
                 "Europe", "Japan", "Asia Pacific ex Japan", "North America". Every region's factors are
@@ -2718,6 +2736,8 @@ class Performance:
                 is fitted on the last `rolling` daily observations at every date instead of once per period, so
                 the factor loadings show how the exposures move over time (e.g. 126 for the six months pyfolio
                 uses). At least 2. Defaults to None.
+            show_full_results (bool, optional): Whether to add the standard error, t-statistic and p-value of the
+                Intercept and of every factor's slope (without rolling). Defaults to False.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the ratio values. Defaults to False.
@@ -2781,6 +2801,11 @@ class Performance:
         """
         # Carhart (1997) extends the *three* factor model. The three and five factor files share Mkt-RF, HML and RF but their SMB series differ, so the three factor file is the correct source here.  # noqa: E501
         check_rolling(rolling, self._historical_data, "daily")
+        if rolling and show_full_results:
+            raise InvalidArgumentError(
+                "show_full_results gives the statistics of a regression per period, which a rolling regression "
+                "does not have. Please leave out rolling or show_full_results."
+            )
         three_factor_dataset = (
             performance_model.obtain_fama_and_french_three_factor_dataset(region=region)
         )
@@ -2835,7 +2860,9 @@ class Performance:
                     _,
                     error_message,
                 ) = performance_model.get_fama_and_french_model_multi(
-                    excess_returns=excess_returns, factor_dataset=factor_data
+                    excess_returns=excess_returns,
+                    factor_dataset=factor_data,
+                    show_full_results=show_full_results,
                 )
 
                 if error_message:
@@ -3149,9 +3176,9 @@ class Performance:
         - PerformanceAnalytics (R), ActivePremium (Active Premium): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/ActivePremium.R#L35
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             show_full_results (bool, optional): Whether to show the actual and benchmark returns next to the
                 Alpha. Only used when method="standard" or "annualized". Defaults to False.
             rolling (int, optional): The rolling window size to use for the calculation, in periods, across
@@ -3420,9 +3447,9 @@ class Performance:
         - empyrical, beta: https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L1314
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             rolling (int, optional): The rolling window size to use for the Beta component of the
             calculation. If set, Beta is estimated over a rolling window of this many periods across
             the full return history instead of per `period`. At least 2. Defaults to None.
@@ -3717,9 +3744,9 @@ class Performance:
         - ffn, calc_expected_max_sharpe (Deflated Sharpe Ratio): https://github.com/pmorissette/ffn/blob/v1.4.1/ffn/core.py#L3048
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             rolling (int, optional): The rolling period to use for the calculation. If you select
             period = 'monthly' and set rolling to 12 you obtain the rolling 12-month Sharpe Ratio.
             At least 2. Defaults to None, which calculates the Sharpe ratio within each period.
@@ -4164,9 +4191,9 @@ class Performance:
         - RiskLabAI, probabilistic_sharpe_ratio (Probabilistic Sortino Ratio): https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/backtest/probabilistic_sharpe_ratio.py#L16
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             rolling (int, optional): The rolling window size to use for the calculation. If set,
             the Sortino ratio is calculated over a rolling window of this many periods across the
             full return history instead of per `period`. At least 2. Defaults to None.
@@ -4373,9 +4400,9 @@ class Performance:
         Also known as: SFRatio, Roy's safety-first criterion.
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             minimum_acceptable_return (float, optional): The minimum acceptable (shortfall) return as an annual
                 decimal return, e.g. 0.02 for 2% a year. Defaults to 0.0.
             rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
@@ -4549,9 +4576,9 @@ class Performance:
         - PerformanceAnalytics (R), UpsidePotentialRatio: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/UpsidePotentialRatio.R#L72
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
                 ratio is calculated over a rolling window of this many periods across the full return history
                 instead of per `period`. At least 2. Defaults to None.
@@ -4719,9 +4746,9 @@ class Performance:
         - PerformanceAnalytics (R), Return.excess: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/Return.excess.R#L42
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             rolling (int | None, optional): The number of trailing days whose highest value each day's drawdown
                 is measured from. At least 2. Defaults to None, which measures it from the highest value since the start of
                 the period, as Martin (1987) defines the Ulcer Index.
@@ -4871,9 +4898,9 @@ class Performance:
         - empyrical, annual_return: https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L408
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             within_period (bool, optional): Whether to calculate the Maximum Drawdown within the
             specified period or for the entire period. Thus whether to look at the Maximum Drawdown
             within a specific year (if period = 'yearly') or look at the entirety of all years.
@@ -5066,9 +5093,9 @@ class Performance:
         - empyrical, annual_return: https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L408
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             within_period (bool, optional): Whether to measure the drawdowns on the daily returns within
             each period, or on the period returns of the whole history, one D_Lar for every period. Thus
             whether to look at the drawdowns within a specific year (if period = 'yearly') or at the
@@ -5256,9 +5283,9 @@ class Performance:
         - PerformanceAnalytics (R), BurkeRatio (modified): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/BurkeRatio.R#L37
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             within_period (bool, optional): Whether to calculate the drawdowns within the specified
             period or for the entire period. Thus whether to look at the drawdowns within a specific
             rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
@@ -5427,9 +5454,9 @@ class Performance:
         - PerformanceAnalytics (R), PainRatio: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/PainRatio.R#L33
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             within_period (bool, optional): Whether to calculate the Pain Index from the daily drawdowns
                 within each period (if period = 'yearly', a Pain Index per year) or from the drawdowns of the
                 `period` returns over the full history (one Pain Index from the yearly returns of all years).
@@ -5604,9 +5631,9 @@ class Performance:
         - PerformanceAnalytics (R), Modigliani: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/Modigliani.R#L36
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "weekly", "monthly", "quarterly",
+                "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit is
+                initialised with quarterly=True, otherwise "yearly".
             rolling (int, optional): The rolling window size to use for the calculation. If set,
             the M2 ratio is calculated over a rolling window of this many periods across the full
             return history instead of per `period`. Only for method="standard". At least 2. Defaults to None.
@@ -5803,9 +5830,9 @@ class Performance:
         - PerformanceAnalytics (R), TrackingError: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/TrackingError.R#L32
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             rolling (int, optional): The rolling window size to use for the calculation. If set,
             Tracking Error is calculated over a rolling window of this many periods across the
             full return history instead of per `period`. At least 2. Defaults to None.
@@ -5950,9 +5977,9 @@ class Performance:
         - ffn, calc_information_ratio: https://github.com/pmorissette/ffn/blob/v1.4.1/ffn/core.py#L1691
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             rolling (int, optional): The rolling window size to use for the calculation. If set,
             the Information Ratio is calculated over a rolling window of this many periods across
             the full return history instead of per `period`. At least 2. Defaults to None.
@@ -6097,9 +6124,9 @@ class Performance:
         - empyrical, roll_up_down_capture: https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L2070
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             rolling (int, optional): The rolling window size to use for the calculation. If you select
                 period = 'monthly' and set rolling to 36 you obtain the rolling three year Upside Capture
                 Ratio of the monthly returns, Morningstar's figure. At least 2. Defaults to None, which uses the daily
@@ -6273,9 +6300,9 @@ class Performance:
         - PerformanceAnalytics (R), UpDownRatios (arithmetic): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/UpDownRatios.R#L44
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             rolling (int, optional): The rolling window size to use for the calculation. If you select
                 period = 'monthly' and set rolling to 36 you obtain the rolling three year Downside Capture
                 Ratio of the monthly returns, Morningstar's figure. At least 2. Defaults to None, which uses the daily
@@ -6452,9 +6479,9 @@ class Performance:
         - quantstats, win_rate: https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L564
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             method (str, optional): How the capture ratios average the returns. Options are:
                 - "geometric": the geometric average return per day (Morningstar).
                 - "annualized": the geometric average annualized, (1 + average)^P - 1 with P the days in a
@@ -6638,9 +6665,9 @@ class Performance:
         - empyrical, batting_average: https://github.com/stefan-jansen/empyrical-reloaded/blob/0.7.3/src/empyrical/stats.py#L1973
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
                 Win Rate is calculated over a rolling window of this many periods across the full return
                 history instead of per `period`. At least 2. Defaults to None.
@@ -6823,6 +6850,7 @@ class Performance:
         |       18 | 0.8155 | 0.835  | 0.301  |
         |       36 | 0.8941 | 0.9294 | 0.0824 |
         """
+        check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
         returns = self._get_column(period, "Return", within_period=False)
         benchmark_returns = (
             self._get_column(period, "Return", within_period=False, benchmark=True)
@@ -6899,9 +6927,9 @@ class Performance:
         - empyrical, down_alpha_beta: https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L2004
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             market (str, optional): What splits the bull and bear days. Options are: "excess_return" (the
                 sign of the benchmark excess return, PerformanceAnalytics), "return" (the sign of the
                 benchmark return, empyrical). Defaults to "excess_return".
@@ -7083,9 +7111,9 @@ class Performance:
         - empyrical, beta_fragility_heuristic: https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L1565
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
@@ -7208,9 +7236,9 @@ class Performance:
         - pyfolio, stability_of_timeseries: https://github.com/quantopian/pyfolio/blob/0.9.2/pyfolio/timeseries.py#L368
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             within_period (bool, optional): Whether to calculate the stability from the daily returns within each
                 period or from the period returns of the entirety of all periods, one value per ticker.
                 Defaults to True.
@@ -7351,9 +7379,9 @@ class Performance:
         - quantstats, r_squared: https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L2828
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             rolling (int, optional): The rolling window size to use for the calculation. If you select
                 period = 'monthly' and set rolling to 36 you obtain the rolling three year R-squared of the
                 monthly returns. At least 2. Defaults to None, which uses the daily returns within each period.
@@ -7506,9 +7534,9 @@ class Performance:
         - ffn, calc_risk_return_ratio: https://github.com/pmorissette/ffn/blob/v1.4.1/ffn/core.py#L1592
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             rolling (int, optional): The rolling window size to use for the calculation. If you select
                 period = 'monthly' and set rolling to 12 you obtain the rolling 12-month ratio. At least 2. Defaults to None.
             annualize (bool, optional): Whether to annualize the ratio, multiplying it by the square root of the
@@ -7651,9 +7679,9 @@ class Performance:
         - PerformanceAnalytics (R), TotalRisk: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/TotalRisk.R#L30
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
@@ -7811,9 +7839,9 @@ class Performance:
         - PerformanceAnalytics (R), CAPM.epsilon: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/CAPM.epsilon.R#L33
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the ratios. Defaults to False.
@@ -7977,9 +8005,9 @@ class Performance:
         - PerformanceAnalytics (R), Kappa: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/Kappa.R#L52
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
                 Kappa Ratio is calculated over a rolling window of this many periods across the full return
                 history instead of per `period`. At least 2. Defaults to None.
@@ -8138,9 +8166,9 @@ class Performance:
         - quantstats, omega: https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1508
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             within_period (bool, optional): Whether to calculate the Omega Ratio within the specified
             period or for the entire period. Thus whether to look at the Omega Ratio within a specific
             year (if period = 'yearly') or look at the entirety of all years. Defaults to True.
@@ -8612,9 +8640,9 @@ class Performance:
         - quantstats, gain_to_pain_ratio: https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1584
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             within_period (bool, optional): Whether to calculate the Gain-to-Pain Ratio within the
             specified period or for the entire period. Thus whether to look at the Gain-to-Pain Ratio
             within a specific year (if period = 'yearly') or look at the entirety of all years.
@@ -8760,9 +8788,9 @@ class Performance:
         - PerformanceAnalytics (R), DRatio: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/DRatio.R#L38
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             within_period (bool, optional): Whether to calculate the ratio from the daily returns
             within each period or from the period returns of the entirety of all periods, one value
             per ticker. Defaults to True.
@@ -8892,9 +8920,9 @@ class Performance:
         - PerformanceAnalytics (R), ProspectRatio: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/ProspectRatio.R#L32
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             within_period (bool, optional): Whether to calculate the ratio from the daily returns
             within each period or from the period returns of the entirety of all periods, one value
             per ticker. Defaults to True.
@@ -9041,9 +9069,9 @@ class Performance:
         - PerformanceAnalytics (R), OmegaExcessReturn: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/OmegaExcessReturn.R#L36
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             minimum_acceptable_return (float, optional): The minimum acceptable return (MAR) per daily
             return that the downside deviations are measured below. Defaults to 0.0.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -9177,9 +9205,9 @@ class Performance:
         - PerformanceAnalytics (R), Return.excess: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/Return.excess.R#L42
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             within_period (bool, optional): Whether to calculate the Kelly Criterion from the daily
                 returns within each period (e.g. each year if period = 'yearly') or from the returns
                 of the periods themselves over the whole history. Defaults to True.
@@ -9386,11 +9414,10 @@ class Performance:
         - ffn, PerformanceStats (best_day to worst_year): https://github.com/pmorissette/ffn/blob/v1.4.1/ffn/core.py#L123
 
         Args:
-            period (str, optional): The period of the returns over the whole history, or with
-                within_period=True the period the daily returns are grouped by. Options are: "daily",
-                "weekly", "monthly", "quarterly", "yearly". Defaults to "daily",
-                or with within_period=True to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period of the returns over the whole history, or with within_period=True the
+                period the daily returns are grouped by. Options are: "daily", "weekly", "monthly", "quarterly", "yearly",
+                "all" (one value over the whole date range). Defaults to "daily", or with within_period=True to
+                "quarterly" if the Toolkit is initialised with quarterly=True, otherwise "yearly".
             within_period (bool, optional): Whether to calculate the statistics from the daily returns
                 within each period (e.g. each year if period = 'yearly') instead of from the returns of
                 `period` over the whole history. Defaults to False.
@@ -9692,8 +9719,8 @@ class Performance:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with quarterly=True,
-                otherwise "yearly".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             cumulative (bool, optional): Whether to return the cumulative return over time
             instead of the discrete return per period. Defaults to False.
             logarithmic (bool, optional): Whether to return log returns, ln(1 + return), or with
@@ -9763,7 +9790,9 @@ class Performance:
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
 
-        check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
+        check_period(
+            period, ["daily", "weekly", "monthly", "quarterly", "yearly", "all"]
+        )
 
         returns = self._historical_data["daily"]["Return"]
 
@@ -9850,8 +9879,8 @@ class Performance:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "weekly", "monthly", "quarterly",
-                "yearly". Defaults to "quarterly" if the Toolkit is initialised with quarterly=True, otherwise
-                "yearly".
+                "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit is
+                initialised with quarterly=True, otherwise "yearly".
             cumulative (bool, optional): Whether to return the cumulative excess return over time
             instead of the discrete excess return per period. Defaults to False.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -9914,7 +9943,7 @@ class Performance:
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
 
-        check_period(period, ["weekly", "monthly", "quarterly", "yearly"])
+        check_period(period, ["weekly", "monthly", "quarterly", "yearly", "all"])
 
         returns = self._historical_data["daily"]["Return"]
         period_returns = performance_model.get_returns(returns, period)
@@ -10242,9 +10271,9 @@ class Performance:
         - PerformanceAnalytics (R), AppraisalRatio (Appraisal Ratio): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/AppraisalRatio.R#L45
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             rolling (int, optional): The rolling window size to use for the calculation. If set, Beta and
             the residual standard deviation are estimated over a rolling window of this many periods
             across the full return history instead of per `period`, the residuals of each window from
@@ -10468,9 +10497,9 @@ class Performance:
         - empyrical, beta: https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L1314
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             rolling (int, optional): The rolling window size to use for the calculation. If set, Beta and
             the standard deviations of the asset and the benchmark are estimated from the returns per
             `period` over a rolling window of this many periods across the full return history,
@@ -10677,9 +10706,9 @@ class Performance:
         - PerformanceAnalytics (R), Return.excess: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/Return.excess.R#L42
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             within_period (bool, optional): Whether to calculate the CVaR within the specified
             period or for the entire period. Thus whether to look at the CVaR within a specific
             rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
@@ -10844,9 +10873,9 @@ class Performance:
         - PerformanceAnalytics (R), RachevRatio: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/RachevRatio.R#L30
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             within_period (bool, optional): Whether to calculate the Rachev Ratio within the
             specified period or for the entire period. Thus whether to look at the return
             distribution within a specific year (if period = 'yearly') or look at the entirety of
@@ -11006,9 +11035,9 @@ class Performance:
         - PerformanceAnalytics (R), MarketTiming (Henriksson-Merton Model): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/MarketTiming.R#L52
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             method (str, optional): The timing model. Options are: "treynor_mazuy" (Treynor-Mazuy Model, the
                 quadratic timing term Gamma), "henriksson_merton" (Henriksson-Merton Model, the piecewise timing
                 term Up Market Beta). Defaults to "treynor_mazuy".
@@ -11400,9 +11429,9 @@ class Performance:
         Also known as: Sharpe ratio confidence interval, Sharpe ratio estimation error.
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             method (str, optional): The standard error, as described above. Options are: "iid" (independent
                 normal returns), "non_normal" (independent skewed and fat-tailed returns), "gmm" (serially
                 correlated and heteroskedastic returns). Defaults to "iid".
@@ -11577,9 +11606,9 @@ class Performance:
         - Ledoit-Wolf Test: robust Sharpe ratio test, HAC Sharpe ratio test, Sharpe ratio significance test
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             method (str, optional): The test. Options are: "memmel" (Jobson-Korkie-Memmel Test, for independent
                 normal returns), "ledoit_wolf" (Ledoit-Wolf Test, with a HAC standard error). Defaults to "memmel".
             lags (int, optional): The number of lags L in the Newey-West covariance, only used when
@@ -11710,9 +11739,9 @@ class Performance:
         - quantstats, sharpe: https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L938
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             rolling (int, optional): The rolling window size, in observations of `period`.
                 At least 2. Defaults to None, one value per period.
             benchmark_sharpe_ratio (float, optional): The benchmark Sharpe ratio SR*, on the scale
@@ -11881,9 +11910,9 @@ class Performance:
         - PerformanceAnalytics (R), CoSkewness: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/CoMoments.R#L391
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             method (str, optional): The co-moment, as described above. Options are: "standardized" (the
                 standardized co-moment), "residual" (the residual co-moment). Defaults to "standardized".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -12010,9 +12039,9 @@ class Performance:
         - PerformanceAnalytics (R), CoKurtosis: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/CoMoments.R#L466
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             method (str, optional): The co-moment, as described above. Options are: "standardized" (the
                 standardized co-moment), "residual" (the residual co-moment). Defaults to "standardized".
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -12144,9 +12173,9 @@ class Performance:
         - quantstats, serenity_index: https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1906
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
                 Serenity Index is calculated over a rolling window of this many periods across the full return
                 history instead of per `period`. At least 2. Defaults to None.
@@ -12325,9 +12354,9 @@ class Performance:
         - PerformanceAnalytics (R), Return.excess: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/Return.excess.R#L42
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             risk_measure (str, optional): The risk measure, as described above. Options are: "var", "cvar",
                 "evar", "erm", "worst", "mad", "lpm", "gmd", "max_drawdown", "average_drawdown", "dar", "cdar",
                 "edar", "ulcer". Defaults to "cvar".
@@ -12494,9 +12523,9 @@ class Performance:
         - ffn, calc_information_ratio: https://github.com/pmorissette/ffn/blob/v1.4.1/ffn/core.py#L1691
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             rolling (int | None, optional): The number of periods in each rolling window. At least 2. Defaults to None, which
                 uses the daily returns within each period.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -12632,7 +12661,8 @@ class Performance:
 
         Args:
             period (str, optional): The period the largest daily returns are taken within. Options are: "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "monthly", as in the paper.
+                "monthly", "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "monthly", as
+                in the paper.
             top (int, optional): The number of largest daily returns averaged. Defaults to 1.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -12686,7 +12716,7 @@ class Performance:
         | 2025-05 | 0.0631 | 0.0694 | 0.0354 |
         | 2025-06 | 0.0225 | 0.0823 | 0.0131 |
         """
-        check_period(period, ["weekly", "monthly", "quarterly", "yearly"])
+        check_period(period, ["weekly", "monthly", "quarterly", "yearly", "all"])
 
         maximum_daily_return = characteristics_model.get_maximum_daily_return(
             self._get_column("daily", "Return", within_period=False),
@@ -14538,7 +14568,7 @@ class Performance:
         | Theta 2         | 0      |     0 | 0.023 |     0 |
         | Smoothing Index | 0.918  |     1 | 0.955 |     1 |
         """
-        validate_period(period)
+        check_period(period, ["weekly", "monthly", "quarterly", "yearly"])
 
         returns = (
             self._get_column(period, "Return", within_period=False)
@@ -14605,9 +14635,9 @@ class Performance:
         - backtrader, VWR: https://github.com/backtrader/backtrader/blob/1.9.74.123/backtrader/analyzers/vwr.py#L32
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly",
-                "monthly", "quarterly", "yearly". Defaults to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
+                is initialised with quarterly=True, otherwise "yearly".
             within_period (bool, optional): Whether to calculate the VWR from the daily returns within each
                 period (e.g. each year if period = 'yearly') or from the returns of the periods themselves over
                 the whole history. Defaults to True.
@@ -14752,11 +14782,10 @@ class Performance:
         Also known as: bets concentration, HHI of returns, Herfindahl-Hirschman Index of returns.
 
         Args:
-            period (str, optional): The period of the returns over the whole history, or with
-                within_period=True the period the daily returns are grouped by. Options are: "daily",
-                "weekly", "monthly", "quarterly", "yearly". Defaults to "daily",
-                or with within_period=True to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period of the returns over the whole history, or with within_period=True the
+                period the daily returns are grouped by. Options are: "daily", "weekly", "monthly", "quarterly", "yearly",
+                "all" (one value over the whole date range). Defaults to "daily", or with within_period=True to
+                "quarterly" if the Toolkit is initialised with quarterly=True, otherwise "yearly".
             within_period (bool, optional): Whether to calculate the concentration from the daily returns
                 within each period (e.g. each year if period = 'yearly') instead of from the returns of
                 `period` over the whole history. Defaults to False.
@@ -14886,11 +14915,10 @@ class Performance:
         - RiskLabAI, failure_probability: https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/backtest/strategy_risk.py#L281
 
         Args:
-            period (str, optional): The period of the returns over the whole history, or with
-                within_period=True the period the daily returns are grouped by. Options are: "daily",
-                "weekly", "monthly", "quarterly", "yearly". Defaults to "daily",
-                or with within_period=True to "quarterly" if the Toolkit is initialised with
-                quarterly=True, otherwise "yearly".
+            period (str, optional): The period of the returns over the whole history, or with within_period=True the
+                period the daily returns are grouped by. Options are: "daily", "weekly", "monthly", "quarterly", "yearly",
+                "all" (one value over the whole date range). Defaults to "daily", or with within_period=True to
+                "quarterly" if the Toolkit is initialised with quarterly=True, otherwise "yearly".
             within_period (bool, optional): Whether to calculate the strategy risk from the daily returns
                 within each period (e.g. each year if period = 'yearly') instead of from the returns of
                 `period` over the whole history. Defaults to False.

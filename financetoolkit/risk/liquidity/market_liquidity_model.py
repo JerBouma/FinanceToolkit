@@ -19,11 +19,11 @@ from financetoolkit.risk.helpers import (
 )
 from financetoolkit.utilities.error_model import validate_window
 from financetoolkit.utilities.statistics_model import (
-    PERIOD_TRANSLATION,
     VOLATILITY_WINDOW_TRANSLATION,
+    WHOLE_RANGE_PERIOD,
     by_own_trading_days,
     drop_non_finite,
-    to_period_index,
+    get_period_labels,
     validate_period,
 )
 
@@ -543,7 +543,7 @@ def get_abdi_ranaldo_spread(
     prices = pd.concat([high_prices, low_prices, close_prices], axis=1)
     # A bad bar (a price of 0 or below) has no logarithm, and a day without a High, Low or Close is not a trading day of the asset, so both leave the pairs.  # noqa: E501
     prices = np.log(prices.where(prices > 0).dropna())
-    periods = to_period_index(prices.index).asfreq(PERIOD_TRANSLATION[period])
+    periods = get_period_labels(prices.index, period)
 
     high, low, close = (prices.iloc[:, number].to_numpy() for number in range(3))
     mid_range = (high + low) / 2
@@ -652,7 +652,7 @@ def get_edge_spread(
     prices = pd.concat([open_prices, high_prices, low_prices, close_prices], axis=1)
     # A bad bar (a price of 0 or below) has no logarithm, and a day without all four prices is not a trading day of the asset, so both leave the pairs.  # noqa: E501
     prices = np.log(prices.where(prices > 0).dropna())
-    periods = to_period_index(prices.index).asfreq(PERIOD_TRANSLATION[period])
+    periods = get_period_labels(prices.index, period)
 
     open_, high, low, close = (prices.iloc[:, number].to_numpy() for number in range(4))
     mid_range = (high + low) / 2
@@ -839,7 +839,7 @@ def get_share_turnover(
         raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
 
     daily_turnover = volume / shares_outstanding.where(shares_outstanding > 0)
-    dates = to_period_index(volume.index).asfreq(PERIOD_TRANSLATION[period])
+    dates = get_period_labels(volume.index, period)
 
     turnover = daily_turnover.groupby(dates).sum(min_count=1)
     complete = (
@@ -938,7 +938,12 @@ def get_idiosyncratic_volatility(
     if not isinstance(excess_returns, pd.Series):
         raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
 
-    scale = np.sqrt(VOLATILITY_WINDOW_TRANSLATION["yearly" if annualize else period])
+    # The whole date range is scaled to a year, as get_days_per_period scales it.
+    scale = np.sqrt(
+        VOLATILITY_WINDOW_TRANSLATION[
+            "yearly" if annualize or period == WHOLE_RANGE_PERIOD else period
+        ]
+    )
     residuals = get_factor_residuals_per_period(
         excess_returns, factors, period, rolling, minimum_observations
     )
@@ -1381,7 +1386,7 @@ def get_roll_impact(
 
     data = pd.concat([close_prices, dollar_volume], axis=1)
     data = data[(data.iloc[:, 0] > 0) & (data.iloc[:, 1] >= 0)]
-    periods = to_period_index(data.index).asfreq(PERIOD_TRANSLATION[period])
+    periods = get_period_labels(data.index, period)
 
     if len(data) <= MINIMUM_ROLL_OBSERVATIONS:
         return pd.Series(dtype=float, name=close_prices.name)
@@ -1695,7 +1700,7 @@ def get_amivest_liquidity(
         )
 
     data = pd.concat([returns.abs(), dollar_volume], axis=1).dropna()
-    periods = to_period_index(data.index).asfreq(PERIOD_TRANSLATION[period])
+    periods = get_period_labels(data.index, period)
     sums = sum_per_period(
         pd.DataFrame(data.to_numpy(), index=periods, columns=["Move", "Dollars"]),
         rolling,
@@ -1746,7 +1751,7 @@ def get_return_to_turnover(
         )
 
     ratio = drop_non_finite(returns.abs() / turnover.where(turnover > 0)).dropna()
-    periods = to_period_index(ratio.index).asfreq(PERIOD_TRANSLATION[period])
+    periods = get_period_labels(ratio.index, period)
     sums = sum_per_period(
         pd.DataFrame({"Ratio": ratio.to_numpy(), "Days": 1.0}, index=periods), rolling
     )
@@ -1800,7 +1805,7 @@ def get_invariance_illiquidity(
         )
 
     data = pd.concat([returns, dollar_volume], axis=1).dropna()
-    periods = to_period_index(data.index).asfreq(PERIOD_TRANSLATION[period])
+    periods = get_period_labels(data.index, period)
     values = data.iloc[:, 0].to_numpy()
     sums = sum_per_period(
         pd.DataFrame(
@@ -1868,7 +1873,7 @@ def get_martin_liquidity(
     data = pd.concat([close_prices, volume], axis=1).dropna()
     data = data[(data.iloc[:, 0] > 0) & (data.iloc[:, 1] > 0)]
     daily = (data.iloc[:, 0].diff() ** 2 / data.iloc[:, 1]).dropna()
-    periods = to_period_index(daily.index).asfreq(PERIOD_TRANSLATION[period])
+    periods = get_period_labels(daily.index, period)
     sums = sum_per_period(
         pd.DataFrame({"Index": daily.to_numpy()}, index=periods), rolling
     )
@@ -1931,7 +1936,7 @@ def get_hui_heubel_liquidity(
     data.columns = ["High", "Low", "Close", "Volume", "Shares"]
     data = data[(data["Low"] > 0) & (data["Shares"] > 0)]
     data["Dollars"] = data["Close"] * data["Volume"]
-    periods = to_period_index(data.index).asfreq(PERIOD_TRANSLATION[period])
+    periods = get_period_labels(data.index, period)
     grouped = data.groupby(periods)
     price_range = grouped["High"].max() / grouped["Low"].min() - 1
     turnover = grouped["Dollars"].sum() / (
@@ -1999,7 +2004,7 @@ def get_pastor_stambaugh_liquidity(
     ).dropna()
     excess = (data.iloc[:, 0] - data.iloc[:, 1]).to_numpy()
     current = data.iloc[:, 0].to_numpy()
-    periods = to_period_index(data.index).asfreq(PERIOD_TRANSLATION[period])
+    periods = get_period_labels(data.index, period)
     # A pair is a day and the trading day after it within the same period.
     same_period = np.asarray(periods[1:] == periods[:-1])
     regressors = np.column_stack(
@@ -2078,7 +2083,7 @@ def get_fong_holden_trzcinka_spread(
         )
 
     values = returns.dropna()
-    periods = to_period_index(values.index).asfreq(PERIOD_TRANSLATION[period])
+    periods = get_period_labels(values.index, period)
     array = values.to_numpy()
     sums = sum_per_period(
         pd.DataFrame(
@@ -2173,7 +2178,7 @@ def get_zero_trading_days(
     )
     # The asset's trading days: a price on the day (a day without volume still has a close).
     data = data[data.iloc[:, 0].notna()]
-    periods = to_period_index(data.index).asfreq(PERIOD_TRANSLATION[period])
+    periods = get_period_labels(data.index, period)
     sums = sum_per_period(
         pd.DataFrame(
             {
@@ -2306,7 +2311,7 @@ def get_price_delay(
         [market.shift(lag) for lag in range(PRICE_DELAY_LAGS + 1)], axis=1
     )
     data = pd.concat([returns, lagged], axis=1).dropna()
-    periods = to_period_index(data.index).asfreq(PERIOD_TRANSLATION[period])
+    periods = get_period_labels(data.index, period)
     delay = {}
 
     for label in periods.unique():

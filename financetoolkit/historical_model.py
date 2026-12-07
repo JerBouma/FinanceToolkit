@@ -15,10 +15,10 @@ from financetoolkit.utilities import error_model, logger_model
 from financetoolkit.utilities.logger_model import QUALIFIES_ANSWER
 from financetoolkit.utilities.sources_model import without_sources
 from financetoolkit.utilities.statistics_model import (
-    PERIOD_TRANSLATION,
+    WHOLE_RANGE_PERIOD,
     apply_rounding,
     drop_non_finite,
-    to_period_index,
+    get_period_labels,
     validate_period,
 )
 
@@ -1014,9 +1014,7 @@ def convert_daily_to_other_period(
     """
     validate_period(period)
 
-    period_str = PERIOD_TRANSLATION[period]
-
-    dates = to_period_index(daily_historical_data.index).asfreq(period_str)
+    dates = get_period_labels(daily_historical_data.index, period)
     dates.name = "Date"
 
     # Each column has to be aggregated on its own terms. Taking the last value of the period for every column would report the final day's Open, High, Low and Volume as if they described the whole period.  # noqa: E501
@@ -1094,21 +1092,30 @@ def convert_daily_to_other_period(
             )
 
     if "Return" in period_historical_data:
+        # The whole date range runs from the first price of each column, as there is no
+        # period before it to start from.
+        previous_close = (
+            daily_historical_data[return_column].bfill().iloc[0].to_numpy()
+            if period == WHOLE_RANGE_PERIOD
+            else period_historical_data[return_column].shift()
+        )
         period_historical_data["Return"] = drop_non_finite(
-            period_historical_data[return_column]
-            / period_historical_data[return_column].shift()
-            - 1
+            period_historical_data[return_column] / previous_close - 1
         )
 
-    if "Cumulative Return" in period_historical_data:
+    if "Cumulative Return" in period_historical_data and period == WHOLE_RANGE_PERIOD:
+        period_historical_data["Cumulative Return"] = (
+            1 + period_historical_data["Return"]
+        ).fillna(1)
+    elif "Cumulative Return" in period_historical_data:
         if start:
             start = max(
-                pd.PeriodIndex([start], freq=period_str)[0],
+                get_period_labels(pd.PeriodIndex([start], freq="D"), period)[0],
                 period_historical_data.index[0],
             )
         if end:
             end = min(
-                pd.PeriodIndex([end], freq=period_str)[0],
+                get_period_labels(pd.PeriodIndex([end], freq="D"), period)[0],
                 period_historical_data.index[-1],
             )
 
@@ -1334,7 +1341,7 @@ def calculate_period_average(
             ],
         ]
 
-    dates = to_period_index(daily_data.index).asfreq(PERIOD_TRANSLATION[period])
+    dates = get_period_labels(daily_data.index, period)
     dates.name = "Date"
 
     period_average = daily_data.groupby(dates).mean().sort_index()

@@ -18,13 +18,17 @@ from financetoolkit.utilities.error_model import (
     validate_alpha,
 )
 from financetoolkit.utilities.sources_model import track_sources
-from financetoolkit.utilities.statistics_model import finalize_dataset
+from financetoolkit.utilities.statistics_model import (
+    finalize_dataset,
+    whole_range_period,
+)
 
 # ruff: noqa: E501
 
 
 @filter_shown_columns
 @track_sources
+@whole_range_period
 class DrawdownRisk:
     """
     Drawdowns: the maximum drawdown, its duration and recovery time, the drawdown series, table and statistics, the average drawdown, the drawdown at risk and its conditional and entropic versions, the conditional expected drawdown, the ulcer index and the pain index.
@@ -107,7 +111,7 @@ class DrawdownRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             alpha (float, optional): The tail probability for the CDaR calculation (e.g., 0.05 for the 95%
             confidence level). Defaults to 0.05.
             within_period (bool, optional): Whether to calculate CDaR within the specified period or for the entire
@@ -179,7 +183,9 @@ class DrawdownRisk:
         validate_alpha(alpha)
         period = period if period else "daily"
 
-        check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
+        check_period(
+            period, ["daily", "weekly", "monthly", "quarterly", "yearly", "all"]
+        )
         check_rolling(rolling, self._historical_data, period)
         if (
             period == "daily"
@@ -289,7 +295,7 @@ class DrawdownRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             window (int, optional): The length of each path in returns of `period`. Defaults to 21, a month of
                 trading days.
             alpha (float, optional): The tail probability for the CED calculation (e.g., 0.05 for the worst 5% of
@@ -442,7 +448,7 @@ class DrawdownRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             alpha (float, optional): The tail probability for the DaR calculation (e.g., 0.05 for the 95%
             confidence level). Defaults to 0.05.
             compound_returns (bool, optional): Whether to compound the returns into the wealth path the drawdowns are
@@ -583,7 +589,7 @@ class DrawdownRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             alpha (float, optional): The tail probability for the EDaR calculation (e.g., 0.05 for the 95%
             confidence level). Defaults to 0.05.
             compound_returns (bool, optional): Whether to compound the returns into the wealth path the drawdowns are
@@ -732,7 +738,7 @@ class DrawdownRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             within_period (bool, optional): Whether to calculate the Maximum Drawdown within the specified period
             or for the entire period. Thus whether to look at the Maximum Drawdown within a specific year
             (if period = 'yearly') or look at the entirety of all years. Defaults to False.
@@ -883,7 +889,7 @@ class DrawdownRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             within_period (bool, optional): Whether to calculate the duration within the specified period or
             for the entire period. Thus whether to look at the duration within a specific year (if period =
             'yearly') or look at the entirety of all years. Defaults to False.
@@ -1020,7 +1026,7 @@ class DrawdownRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             within_period (bool, optional): Whether to calculate the recovery time within the specified period
             or for the entire period. Thus whether to look at the recovery time within a specific year (if
             period = 'yearly') or look at the entirety of all years. Defaults to False.
@@ -1598,7 +1604,8 @@ class DrawdownRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "quarterly" for a quarterly Toolkit, otherwise "yearly".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" for a
+                quarterly Toolkit, otherwise "yearly".
             rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
                 Ulcer Index is calculated over a rolling window of this many periods across the full return
                 history instead of per `period`. At least 2. Defaults to None.
@@ -1667,7 +1674,9 @@ class DrawdownRisk:
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
 
-        check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
+        check_period(
+            period, ["daily", "weekly", "monthly", "quarterly", "yearly", "all"]
+        )
         check_rolling(rolling, self._historical_data, period)
 
         if (
@@ -1757,7 +1766,8 @@ class DrawdownRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "quarterly" for a quarterly Toolkit, otherwise "yearly".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" for a
+                quarterly Toolkit, otherwise "yearly".
             rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
                 Pain Index is calculated over a rolling window of this many periods across the full return
                 history instead of per `period`. At least 2. Defaults to None.
@@ -1819,7 +1829,9 @@ class DrawdownRisk:
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
 
-        check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
+        check_period(
+            period, ["daily", "weekly", "monthly", "quarterly", "yearly", "all"]
+        )
         check_rolling(rolling, self._historical_data, period)
 
         if (
@@ -1922,7 +1934,7 @@ class DrawdownRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             method (str, optional): The average. Options are: "episode" (the average depth of the drawdown
             episodes), "observation" (the average drawdown of every period). Defaults to "episode".
             compound_returns (bool, optional): Whether to compound the returns into the wealth path the drawdowns are

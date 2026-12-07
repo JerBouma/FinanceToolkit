@@ -11,8 +11,8 @@ from scipy import stats
 from financetoolkit.risk.helpers import get_days_per_period
 from financetoolkit.utilities.error_model import validate_alpha
 from financetoolkit.utilities.statistics_model import (
-    PERIOD_TRANSLATION,
     by_own_trading_days,
+    get_period_labels,
     to_period_index,
     validate_period,
 )
@@ -68,9 +68,7 @@ def _group_and_scale(
         period.
     """
     dates = (
-        groups
-        if groups is not None
-        else to_period_index(daily_term.index).asfreq(PERIOD_TRANSLATION[period])
+        groups if groups is not None else get_period_labels(daily_term.index, period)
     )
     grouped = daily_term.groupby(dates)
 
@@ -530,9 +528,7 @@ def get_yang_zhang_volatility(
     dates = (
         groups
         if groups is not None
-        else to_period_index(open_to_close_returns.index).asfreq(
-            PERIOD_TRANSLATION[period]
-        )
+        else get_period_labels(open_to_close_returns.index, period)
     )
     number_of_days = open_to_close_returns.groupby(dates).count()
 

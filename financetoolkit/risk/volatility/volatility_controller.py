@@ -23,6 +23,7 @@ from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import (
     apply_rounding,
     finalize_dataset,
+    whole_range_period,
 )
 from financetoolkit.utilities.transform_model import transform_result
 
@@ -54,6 +55,7 @@ def _forecast_index(
 
 @filter_shown_columns
 @track_sources
+@whole_range_period
 class VolatilityRisk:
     """
     Volatility: GARCH-family fits (GARCH, GJR-GARCH, EGARCH, IGARCH, APARCH, the family GARCH sub-models, component GARCH,
@@ -1695,8 +1697,8 @@ class VolatilityRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "weekly", "monthly", "quarterly",
-                "yearly". Defaults to "quarterly" if the Toolkit is initialised with quarterly=True, otherwise
-                "yearly".
+                "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit is
+                initialised with quarterly=True, otherwise "yearly".
             rolling (int, optional): The rolling window size to use for the calculation. If set,
             Volatility is calculated over a rolling window of this many periods (e.g. period='monthly'
             and rolling=6 gives the rolling 6-month volatility) instead of one value per `period`: the
@@ -1786,7 +1788,7 @@ class VolatilityRisk:
 
         period = period if period else "quarterly" if self._quarterly else "yearly"
 
-        check_period(period, ["weekly", "monthly", "quarterly", "yearly"])
+        check_period(period, ["weekly", "monthly", "quarterly", "yearly", "all"])
         check_rolling(rolling, self._historical_data, period)
 
         if rolling and method != "close_to_close":
@@ -2350,8 +2352,8 @@ class VolatilityRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "weekly", "monthly", "quarterly",
-                "yearly". Defaults to "quarterly" if the Toolkit is initialised with quarterly=True, otherwise
-                "yearly".
+                "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit is
+                initialised with quarterly=True, otherwise "yearly".
             rolling (int, optional): The rolling window size to use for the calculation. If set,
             Excess Volatility is calculated over a rolling window of this many periods (e.g.
             period='monthly' and rolling=6 gives the rolling 6-month Excess Volatility) instead of
@@ -2417,7 +2419,7 @@ class VolatilityRisk:
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
 
-        check_period(period, ["weekly", "monthly", "quarterly", "yearly"])
+        check_period(period, ["weekly", "monthly", "quarterly", "yearly", "all"])
         check_rolling(rolling, self._historical_data, period)
 
         if rolling:
@@ -2513,7 +2515,7 @@ class VolatilityRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             minimum_acceptable_return (float | str, optional): The minimum acceptable return (MAR) used as the
             threshold below which returns are considered downside, per observation of the chosen `period`, or
             "mean" for the Semi-Deviation below the mean. Defaults to 0.0.
@@ -2578,7 +2580,9 @@ class VolatilityRisk:
         """
         period = period if period else "daily"
 
-        check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
+        check_period(
+            period, ["daily", "weekly", "monthly", "quarterly", "yearly", "all"]
+        )
         check_rolling(rolling, self._historical_data, period)
         if (
             period == "daily"
@@ -2690,7 +2694,7 @@ class VolatilityRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             minimum_acceptable_return (float, optional): The minimum acceptable return (MAR) per
             observation of the chosen `period` (e.g. per day), above which returns count as upside.
             Defaults to 0.0.
@@ -2822,7 +2826,7 @@ class VolatilityRisk:
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly". Defaults to "daily".
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             minimum_acceptable_return (float, optional): The minimum acceptable return (MAR) per
             observation of the chosen `period` (e.g. per day). Defaults to 0.0.
             method (str, optional): The ratio. Options are: "volatility" (Volatility Skewness, the ratio of

@@ -496,9 +496,6 @@ class PricesEconomics:
         figures are the harmonised index (HICP), which differs from national CPIs, for example in leaving out the costs
         of owner-occupied housing.
 
-        Further information about the Global Macro Database variable can be found within
-        https://www.globalmacrodata.com/documentation.html
-
         Also known as: CPI-based inflation, price increases, consumer prices, core
         inflation, energy inflation, food inflation, services inflation, shelter inflation, PCE
         inflation, core PCE, PCE deflator, three-month annualized inflation, inflation momentum.

@@ -1485,9 +1485,6 @@ class GovernmentEconomics:
         - European Union, Protocol (No 12) on the excessive deficit procedure:
           https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:12008M/PRO/12
 
-        Further information about the Global Macro Database variable can be found within
-        https://www.globalmacrodata.com/documentation.html
-
         Also known as: deficit-to-GDP, fiscal balance.
 
         Data source:

@@ -684,10 +684,6 @@ class MarketsFixedIncome(CurvesFixedIncome):
         Also known as: issuer spread curve, credit curve, spread at a maturity, interpolated
         G-spread, credit spread comparison.
 
-        For more information, see the following book:
-
-        - Tuckman, B. and Serrat, A. (2022). "Fixed Income Securities: Tools for Today's Markets." Wiley, 4th edition.
-
         Data source:
         - FinancialModelingPrep, ETF & Fund Holdings (etf/holdings):
           https://site.financialmodelingprep.com/developer/docs/stable/holdings

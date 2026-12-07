@@ -912,10 +912,6 @@ class DistributionRisk:
 
         Also known as: dispersion, spread.
 
-        For more information, see the following paper:
-
-        - Markowitz, H. (1952). "Portfolio Selection." The Journal of Finance, 7(1), 77-91.
-
         Args:
             period (str, optional): The data frequency for returns. Options are: "weekly", "monthly", "quarterly",
                 "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit is

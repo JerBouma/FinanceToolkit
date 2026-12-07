@@ -375,10 +375,6 @@ class LoansFixedIncome:
         Also known as: amortization table, mortgage schedule, repayment schedule, interest and
         principal per payment, remaining balance.
 
-        For more information, see the following book:
-
-        - Fabozzi, F.J. (2016). "Bond Markets, Analysis, and Strategies." Pearson, 9th edition.
-
         Data source:
         - FRED (Federal Reserve Bank of St. Louis), 30-Year Fixed Rate Mortgage Average in the United States
           (MORTGAGE30US):

@@ -2346,10 +2346,6 @@ class VolatilityRisk:
 
         Also known as: standard deviation of excess returns.
 
-        For more information, see the following paper:
-
-        - Sharpe, W.F. (1994). "The Sharpe Ratio." Journal of Portfolio Management, 21(1), 49-58.
-
         Args:
             period (str, optional): The data frequency for returns. Options are: "weekly", "monthly", "quarterly",
                 "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit is
@@ -2964,10 +2960,6 @@ class VolatilityRisk:
         - J.P. Morgan/Reuters (1996). "RiskMetrics -- Technical Document." 4th edition.
 
         Also known as: RiskMetrics volatility, exponentially weighted volatility.
-
-        For more information, see the following source:
-
-        - J.P. Morgan/Reuters (1996). "RiskMetrics -- Technical Document." 4th edition.
 
         Shares similar logic:
         - arch, EWMAVariance: https://bashtage.github.io/arch/univariate/generated/arch.univariate.EWMAVariance.html

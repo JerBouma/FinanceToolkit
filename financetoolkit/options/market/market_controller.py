@@ -737,10 +737,6 @@ class MarketOptions:
 
         Also known as: volatility term structure, IV curve, volatility curve.
 
-        For more information, see the following book:
-
-        - Gatheral, J. (2006). "The Volatility Surface: A Practitioner's Guide." Wiley.
-
         Data source:
         - Yahoo Finance, option chains (options):
           https://finance.yahoo.com/quote/AAPL/options/

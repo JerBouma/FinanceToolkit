@@ -687,19 +687,22 @@ class BondsFixedIncome(MarketsFixedIncome):
         any credit or liquidity risk, and the gap with its price is what the Z-spread measures. It answers what a bond
         is worth on the risk-free curve, the starting point for asking why it trades where it does.
 
-        The present value is the clean price. The formula for the present value is as follows, over the remaining
-        coupons i = 1 to n:
+        The present value is the clean price: the remaining coupons and the face value discounted on the Treasury
+        zero-coupon curve, less the accrued interest. The formula for the present value is as follows:
 
         - Dirty Price = sum(i=1..n, C / (1 + s(t_i) / 2)^(2 * t_i)) + F / (1 + s(t_n) / 2)^(2 * t_n)
         - Accrued Interest = C * a
         - Present Value = Dirty Price - Accrued Interest
 
-        Where C is the coupon payment per half year, 100 * Coupon / 2, F the face value of 100, t_i the time of the i-th
-        cash flow in years on the bond's actual coupon dates, a the elapsed fraction of the current coupon period (0 on
-        a coupon date) and s(t) the Treasury zero-coupon rate at t years of the zero-coupon curve of the price date,
-        restated from annual to semi-annual compounding and interpolated linearly between the bills and the half-yearly
-        coupon dates of the bootstrap. Each cash flow is discounted at its own rate rather than at one yield, so the
-        price reflects the shape of the curve. TIPS have no present value on the nominal curve.
+        Where C is the half-yearly coupon (100 * coupon / 2), F the face value of 100, n the number of remaining
+        coupons, t_i the time of the i-th payment in years on the bond's coupon dates, a the elapsed fraction of the
+        current coupon period (0 on a coupon date) and s(t) the zero-coupon rate at t years from get_zero_coupon_curve
+        on the price date, on semi-annual compounding.
+
+        The zero-coupon rates are restated from annual to semi-annual compounding and interpolated linearly between the
+        bills and the half-yearly coupon dates of the bootstrap. Each payment is discounted at its own rate rather than at
+        one yield, so the price reflects the shape of the curve. TIPS are left out, since their inflation-linked payments
+        can't be discounted on the nominal curve.
 
         A corporate bond trades below its present value, as investors want compensation for default and illiquidity; the
         larger the gap, the more the market charges for the issuer's risk. A Treasury that trades above its present
@@ -719,10 +722,6 @@ class BondsFixedIncome(MarketsFixedIncome):
         - Tuckman, B. and Serrat, A. (2022). "Fixed Income Securities: Tools for Today's Markets." Wiley, 4th edition.
 
         Also known as: PV, bond pricing, discounted cash flows, theoretical price.
-
-        For more information, see the following book:
-
-        - Tuckman, B. and Serrat, A. (2022). "Fixed Income Securities: Tools for Today's Markets." Wiley, 4th edition.
 
         Referenced against:
         - QuantLib, DiscountingBondEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_discounting_bond_engine.html
@@ -1153,17 +1152,14 @@ class BondsFixedIncome(MarketsFixedIncome):
         full. The yield is a nominal annual rate compounded twice a year (bond-equivalent), as the Treasury and US
         corporate bond markets quote it.
 
-        The formula for the yield to maturity is as follows, solved for YTM over the remaining coupons i = 1 to n:
+        The formula for the yield to maturity is as follows, solved for YTM:
 
         - Price + C * a = sum(i=1..n, C / (1 + YTM / 2)^(2 * t_i)) + F / (1 + YTM / 2)^(2 * t_n)
 
-        Where:
-
-        - C = Coupon payment per half year, 100 * Coupon / 2
-        - a = Elapsed fraction of the current coupon period, in actual days for Treasuries (actual/actual) and
-          on the 30/360 Bond Basis for corporate bonds, 0 on a coupon date
-        - t_i = Time of the i-th cash flow in years, on the bond's actual coupon dates
-        - F = Face value of 100
+        Where C is the half-yearly coupon (100 * coupon / 2), F the face value of 100, n the number of remaining
+        coupons, t_i the time of the i-th payment in years on the bond's coupon dates and a the elapsed fraction of the
+        current coupon period (0 on a coupon date). The elapsed fraction is counted in actual days for Treasuries
+        (actual/actual) and on the 30/360 Bond Basis for corporate bonds.
 
         The yield to maturity puts bonds of different prices and coupons on one rate, but it is one average rate for
         all cash flows: bonds with the same maturity but different coupons have different yields even when both are

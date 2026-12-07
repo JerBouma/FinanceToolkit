@@ -89,21 +89,18 @@ class ForecastingEconometrics:
 
         The formula for the Diebold-Mariano test is as follows:
 
-        - Realized Variance_t = r_t^2
         - sigma_t^2 = lambda * sigma(t-1)^2 + (1 - lambda) * r(t-1)^2
         - d_t = L(r_t^2 - f_{a,t}) - L(r_t^2 - f_{b,t})
-        - L(e) = e^2
-        - L(e) = abs(e)
         - DM = mean(d) / sqrt(gamma_0 / n) * sqrt((n - 1) / n)
         - gamma_0 = sum(t=1..n, (d_t - mean(d))^2) / n
         - P Value = 2 * (1 - T_{n-1}(abs(DM)))
 
-        Where r_t is the return and sigma_t^2 the EWMA forecast with the decay lambda, so the forecast for t uses
-        returns up to t - 1. The rolling forecast is the sample variance (ddof=1) of the returns in a window up to t -
-        1. f_{a,t} and f_{b,t} are the two forecasts, d_t the difference of their losses over n periods, and the loss
-        L is squared (e^2) or absolute (abs(e)). DM includes the Harvey, Leybourne and Newbold (1997) correction for a
-        one-step horizon, and T_{n-1} is the distribution function of the Student-t distribution with n - 1 degrees of
-        freedom.
+        Where r_t is the return, r_t^2 the realized variance and sigma_t^2 the EWMA forecast with the decay lambda, so the
+        forecast for t uses returns up to t - 1. The rolling forecast is the sample variance (ddof=1) of the returns in a
+        window up to t - 1. f_{a,t} and f_{b,t} are the two forecasts, d_t the difference of their losses over n periods,
+        and the loss L is squared (e^2) or absolute (abs(e)). DM includes the Harvey, Leybourne and Newbold (1997)
+        correction for a one-step horizon, and T_{n-1} is the distribution function of the Student-t distribution with
+        n - 1 degrees of freedom.
 
         A negative statistic favours the first method and a positive one the second; a p-value below the chosen
         significance level says the difference in accuracy is significant.

@@ -6431,25 +6431,20 @@ class Performance:
         rising and in falling markets. Together they show how an asset behaves in different markets, which a single
         return or Beta averages away.
 
-        The formulas for the capture ratios and the up and down statistics are as follows:
+        The formula for the capture ratios is as follows:
 
         - Capture Ratio = Average Return / Average Benchmark Return
         - Upside Capture Ratio = Average Return_Up / Average Benchmark Return_Up
         - Downside Capture Ratio = Average Return_Down / Average Benchmark Return_Down
-        - Up Down Capture Ratio = Upside Capture Ratio / Downside Capture Ratio
         - Average Return = prod(i=1..n, 1 + Return_i)^(1 / n) - 1
-        - Up Number = N_{Up,Gain} / N_Up
-        - Down Number = N_{Down,Loss} / N_Down
-        - Up Percent = N_{Up,Beat} / N_Up
-        - Down Percent = N_{Down,Beat} / N_Down
 
-        Where the Capture Ratio averages over every day, the Upside Capture Ratio (Up) over the days the benchmark
-        rose and the Downside Capture Ratio (Down) over the days it fell. N_Up is the number of days with a
-        Benchmark Return above 0 and N_Down below 0; N_{Up,Gain} counts those up days with a return above 0,
-        N_{Down,Loss} the down days with a return below 0, and N_{Up,Beat} and N_{Down,Beat} the up and down days
-        with a return above the Benchmark Return. The averages are geometric by default (Morningstar), as in the
-        Average Return line, over the same n days for the asset and the benchmark, all from the daily returns
-        within each period.
+        Where the Capture Ratio averages over every day, the Upside Capture Ratio (Up) over the days the benchmark rose
+        and the Downside Capture Ratio (Down) over the days it fell, and the Up Down Capture Ratio is the Upside Capture
+        Ratio over the Downside Capture Ratio. The averages are geometric by default (Morningstar), as in the Average
+        Return line, over the same n days for the asset and the benchmark, all from the daily returns within each period.
+        Of the days with a Benchmark Return above 0, the Up Number is the share with a return above 0 and the Up Percent
+        the share with a return above the Benchmark Return. Of the days with a Benchmark Return below 0, the Down Number
+        is the share with a return below 0 and the Down Percent the share with a return above the Benchmark Return.
 
         An Up/Down Capture Ratio above 1 means the asset kept more of the benchmark's gains than of its losses.
         A high Up Number with a low Down Number shows an asset that rises with the market but falls less often;
@@ -9337,43 +9332,38 @@ class Performance:
         large ones. These statistics are absolute: a win is a positive return, unlike the Win Rate against the
         benchmark, which counts the days an asset beats its benchmark.
 
-        The formulas for the return statistics are as follows:
+        The formulas for the wins and losses are as follows:
 
-        - Win Rate = N_Pos / (N_Pos + N_Neg)
         - Average Win = sum(i=1..n, max(Return_i, 0)) / N_Pos
         - Average Loss = sum(i=1..n, min(Return_i, 0)) / N_Neg
-        - Payoff Ratio = Average Win / abs(Average Loss)
         - Profit Factor = sum(i=1..n, max(Return_i, 0)) / abs(sum(i=1..n, min(Return_i, 0)))
         - Expectancy = Win Rate * Average Win + (1 - Win Rate) * Average Loss
-        - Recovery Factor = Cumulative Return / abs(Maximum Drawdown)
-        - Common Sense Ratio = Profit Factor * Tail Ratio
-        - Tail Ratio = abs(Q_95) / abs(Q_5)
-        - Best Return = max(Return_i)
-        - Worst Return = min(Return_i)
-        - Exposure = (N_Pos + N_Neg) / n
-        - CPC Index = Profit Factor * Win Rate * Payoff Ratio
         - Profit Ratio = (Average Win / N_Pos) / (abs(Average Loss) / N_Neg)
-        - Outlier Win Ratio = Q_99 / Average Win
-        - Outlier Loss Ratio = Q_1 / Average Loss
         - Risk of Ruin = ((1 - Win Rate) / (1 + Win Rate))^n
-        - Risk Adjusted Return = Annualized Return / Exposure
+
+        Where n is the number of returns, N_Pos the number of positive and N_Neg the number of negative returns. The Win
+        Rate is N_Pos as a share of the returns that are not zero, N_Pos + N_Neg, and the Exposure is that number as a
+        share of n. The Payoff Ratio is the Average Win over the absolute Average Loss, the CPC Index the Profit Factor
+        times the Win Rate times the Payoff Ratio and the Common Sense Ratio the Profit Factor times the Tail Ratio, the
+        absolute 95th percentile of the returns over the absolute 5th percentile. The Outlier Win Ratio is the 99th
+        percentile over the Average Win and the Outlier Loss Ratio the 1st percentile over the Average Loss. The Best and
+        Worst Return are the highest and the lowest return, and the Max Consecutive Wins (Losses) is the longest run of
+        positive (negative) returns.
+
+        The formulas for the annualized return and the confidence limits of the mean return are as follows:
+
         - Annualized Return = prod(i=1..n, 1 + Return_i)^(P / n) - 1
-        - Mean Return = sum(i=1..n, Return_i) / n
         - Standard Error = std(Return) / sqrt(n)
         - Lower Confidence Limit = Mean Return - t(1 - (1 - c) / 2, n - 1) * Standard Error
         - Upper Confidence Limit = Mean Return + t(1 - (1 - c) / 2, n - 1) * Standard Error
 
-        Where n is the number of returns, N_Pos the number of positive and N_Neg the number of negative returns,
-        Q_k the k-th percentile of the returns, c the confidence level and t the quantile of Student's t
-        distribution. The Max Consecutive Wins (Losses) is the longest run of positive (negative) returns. The
-        Annualized Return compounds the returns with P the returns in a
-        year (252 daily returns, 365 for a ticker that trades on weekends such as a cryptocurrency, or 52, 12,
-        4 or 1 for weekly, monthly, quarterly or yearly returns). The confidence limits show how far the true
-        mean return can lie from the measured one: when they straddle 0, the history does not tell a positive
-        mean return from luck.
-
-        The Recovery Factor compounds the returns into the cumulative return and keeps its sign,
-        so a history that lost money does not appear to recover.
+        Where P is the number of returns in a year (252 daily returns, 365 for a ticker that trades on weekends such as a
+        cryptocurrency, or 52, 12, 4 or 1 for weekly, monthly, quarterly or yearly returns), the Mean Return the average
+        return, c the confidence level and t the quantile of Student's t distribution. The confidence limits show how far
+        the true mean return can lie from the measured one: when they straddle 0, the history does not tell a positive
+        mean return from luck. The Risk Adjusted Return is the Annualized Return over the Exposure, and the Recovery
+        Factor is the cumulative return over the absolute Maximum Drawdown, with the returns compounded and the sign of
+        the cumulative return kept, so a history that lost money does not appear to recover.
 
         The Expectancy and the Payoff Ratio follow Tharp (2006). The Common Sense Ratio, the CPC Index, the
         Profit Ratio, the Outlier Win and Loss Ratios, the Risk of Ruin, the Exposure and the Risk-Adjusted
@@ -11169,22 +11159,19 @@ class Performance:
         The formula for the factor analysis is as follows:
 
         - IC_t = Spearman(f_{i,t}, R_{i,t})
-        - Demeaned Return_{i,t} = R_{i,t} - mean(R_{j,t})
         - w_{i,t} = (f_{i,t} - mean(f_t)) / sum(j=1..N, abs(f_{j,t} - mean(f_t)))
         - R_F(t) = sum(i=1..N, w_{i,t} * R_{i,t})
         - R_F(t) = alpha + beta * R_U(t) + epsilon(t)
-        - R_U(t) = mean(R_{i,t})
         - Annualized Alpha = (1 + alpha)^(P / h) - 1
         - Mean Return per Period = (1 + Mean Return)^(1 / h) - 1
-        - Standard Error per Period = Standard Error / sqrt(h)
-        - Standard Error = sigma / sqrt(T)
 
-        Where f_{i,t} is the factor of ticker i at period t, R_{i,t} its forward return from t over the horizon
-        h, Spearman the rank correlation over the N tickers (the information coefficient IC), the mean of the
-        demeaned return runs over the tickers j of the group of i (all tickers without groups), w_{i,t} is the
-        weight of the factor-weighted portfolio with return R_F, R_U the return of the equally weighted
-        tickers, alpha and beta the least squares intercept and slope and P the number of periods in a year.
-        The Standard Error of a quantile is the standard deviation sigma of its returns over the T periods.
+        Where f_{i,t} is the factor of ticker i at period t, R_{i,t} its forward return from t over the horizon h,
+        Spearman the rank correlation over the N tickers (the information coefficient IC), w_{i,t} the weight of the
+        factor-weighted portfolio with return R_F, R_U the mean return of the equally weighted tickers, alpha and beta the
+        least squares intercept and slope and P the number of periods in a year. The demeaned return is R_{i,t} less the
+        mean return over the tickers of the group of i (all tickers without groups). The Standard Error of a quantile is
+        the standard deviation sigma of its returns over the T periods divided by sqrt(T), and the Standard Error per
+        Period divides it by sqrt(h).
 
         Shares similar logic:
         - alphalens, factor_information_coefficient: https://github.com/stefan-jansen/alphalens-reloaded/blob/v0.4.4/src/alphalens/performance.py#L28
@@ -14868,9 +14855,6 @@ class Performance:
 
         The formula for the strategy risk is as follows:
 
-        - p = N_Pos / N
-        - pi_plus = sum(i=1..N, max(Return_i, 0)) / N_Pos
-        - pi_minus = sum(i=1..N, min(Return_i, 0)) / (N - N_Pos)
         - Binomial Sharpe Ratio = ((pi_plus - pi_minus) * p + pi_minus) / ((pi_plus - pi_minus) * sqrt(p * (1 - p))) *
           sqrt(n)
         - p_star = (-b + sqrt(b^2 - 4 * a * c)) / (2 * a)
@@ -14880,14 +14864,13 @@ class Performance:
         - n_star = theta^2 * (pi_plus - pi_minus)^2 * p * (1 - p) / ((pi_plus - pi_minus) * p + pi_minus)^2
         - Probability of Failure = Phi((p_star - p) / sqrt(p * (1 - p) / N))
 
-        Where p is the precision, N_Pos the number of returns above 0, pi_plus the Average Gain (of the returns
-        above 0), pi_minus the Average Loss (of the returns of 0 or below), p_star the Implied Precision, n_star
-        the Implied Frequency, n the number of bets a year (252 daily returns, 365 for a ticker that trades on
-        weekends such as a cryptocurrency, or 52, 12, 4 or 1 for weekly, monthly, quarterly or yearly returns),
-        theta the target Sharpe ratio, N the number of returns and Phi the standard normal distribution function.
-        The Implied Precision is the precision that reaches theta at the measured gains, losses and frequency,
-        the Implied Frequency the number of bets a year that reaches theta at the measured precision, gains and
-        losses.
+        Where p is the precision, the share of the N returns that are above 0, pi_plus the Average Gain, the average of
+        the returns above 0, pi_minus the Average Loss, the average of the returns of 0 or below, p_star the Implied
+        Precision, n_star the Implied Frequency, n the number of bets a year (252 daily returns, 365 for a ticker that
+        trades on weekends such as a cryptocurrency, or 52, 12, 4 or 1 for weekly, monthly, quarterly or yearly returns),
+        theta the target Sharpe ratio, N the number of returns and Phi the standard normal distribution function. The
+        Implied Precision is the precision that reaches theta at the measured gains, losses and frequency, the Implied
+        Frequency the number of bets a year that reaches theta at the measured precision, gains and losses.
 
         For more information, see the following sources:
 

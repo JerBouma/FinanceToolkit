@@ -626,20 +626,17 @@ class Models(
         The formula for the factor analysis is as follows:
 
         - IC_t = Spearman(f_{i,t}, R_{i,t})
-        - Demeaned Return_{i,t} = R_{i,t} - bar(R_t)
         - w_{i,t} = (f_{i,t} - bar(f_t)) / sum(j=1..N, abs(f_{j,t} - bar(f_t)))
         - R_{F,t} = sum(i=1..N, w_{i,t} * R_{i,t})
         - R_{F,t} = alpha + beta * R_{U,t} + epsilon_t
-        - R_{U,t} = bar(R_t)
         - Annualized Alpha = (1 + alpha)^(P / h) - 1
         - Per Period Return = (1 + Mean Return)^(1 / h) - 1
-        - Per Period Standard Error = Standard Error / sqrt(h)
-        - Quantile Standard Error = std(Quantile Return_t) / sqrt(T)
 
-        Where w_{i,t} is the weight of the factor portfolio, R_{F,t} its return, regressed on the return R_{U,t}
-        of the equally weighted tickers for its alpha and beta, the per period lines turn a mean return and its
-        standard error over h periods into one period, and the standard error of a quantile is the standard
-        deviation of its return over the periods divided by the square root of their number.
+        Where w_{i,t} is the weight of the factor portfolio and R_{F,t} its return, regressed on the return
+        R_{U,t} = bar(R_t) of the equally weighted tickers for its alpha and beta, and the Demeaned Return_{i,t} is
+        R_{i,t} - bar(R_t). The Per Period Return turns a mean return over h periods into one period and the Per Period
+        Standard Error divides its standard error by sqrt(h). The standard error of a quantile is the standard deviation
+        of its return over the T periods divided by sqrt(T).
 
         Shares similar logic:
         - alphalens, factor_information_coefficient: https://github.com/stefan-jansen/alphalens-reloaded/blob/v0.4.4/src/alphalens/performance.py#L28

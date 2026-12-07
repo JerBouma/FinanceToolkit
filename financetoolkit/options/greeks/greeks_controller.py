@@ -1844,16 +1844,15 @@ class GreeksOptions:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - d_2 = d_1 - sigma * sqrt(t)
-        - Call Delta = exp(-q * t) * N(d_1)
-        - Put Delta = -exp(-q * t) * N(-d_1)
         - Call Option Price = S * exp(-q * t) * N(d_1) - K * exp(-r * t) * N(d_2)
         - Put Option Price = K * exp(-r * t) * N(-d_2) - S * exp(-q * t) * N(-d_1)
-        - Call Lambda = Call Delta * Stock Price / Call Option Price
-        - Put Lambda = Put Delta * Stock Price / Put Option Price
+        - Call Lambda = exp(-q * t) * N(d_1) * S / Call Option Price
+        - Put Lambda = -exp(-q * t) * N(-d_1) * S / Put Option Price
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years, phi is
-        the standard normal probability density and N the cumulative standard normal distribution.
+        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years and N the
+        cumulative standard normal distribution. Each lambda is the delta of the option, exp(-q * t) * N(d_1) for a call
+        and -exp(-q * t) * N(-d_1) for a put, times the stock price over the option price.
 
         The Lambda can be interpreted as follows:
 

@@ -2210,21 +2210,16 @@ class MomentumTechnicals:
 
         The formula for the Directional Movement System is as follows:
 
-        - Up Move = High - High(t-1)
-        - Down Move = Low(t-1) - Low
         - Plus DM_1 = Up Move if Up Move > max(Down Move, 0)
-        - Plus DM_1 = 0 if Up Move <= max(Down Move, 0)
         - Minus DM_1 = Down Move if Down Move > max(Up Move, 0)
-        - Minus DM_1 = 0 if Down Move <= max(Up Move, 0)
-        - Plus DM = Plus DM(t-1) - Plus DM(t-1) / `window` + Plus DM_1
-        - Minus DM = Minus DM(t-1) - Minus DM(t-1) / `window` + Minus DM_1
         - Plus DI = 100 * Plus DM / True Range Sum
         - Minus DI = 100 * Minus DM / True Range Sum
         - DX = 100 * abs(Plus DI - Minus DI) / (Plus DI + Minus DI)
 
-        Where Plus DM and Minus DM are Wilder's running sums of the one-period movements over the window of n
-        periods, Sum(t) = Sum(t-1) - Sum(t-1) / n + Value, and the True Range Sum is the same running sum of the True
-        Range.
+        Where the Up Move is the High less the High of the period before and the Down Move the Low of the period before
+        less the Low, and each one-period movement is 0 when its condition does not hold. Plus DM and Minus DM are
+        Wilder's running sums of the one-period movements over the window of n periods,
+        Sum(t) = Sum(t-1) - Sum(t-1) / n + Value, and the True Range Sum is the same running sum of the True Range.
 
         +DI crossing above -DI is Wilder's buy signal and crossing below it his sell signal, which he only
         took when the ADX showed a trend. The DX itself is jumpy; the ADX and the ADXR smooth it.
@@ -5811,19 +5806,15 @@ class MomentumTechnicals:
 
         The formula for the Fisher Transform is as follows:
 
-        - Median Price = (High + Low) / 2
-        - Lowest = Min(Median Price, `window`)
-        - Highest = Max(Median Price, `window`)
         - Position = (Median Price - Lowest) / (Highest - Lowest)
         - Raw Value = 0.66 * (Position - 0.5) + 0.67 * Value(t-1)
-        - Value = Raw Value if abs(Raw Value) <= 0.99
-        - Value = 0.999 * sign(Raw Value) if abs(Raw Value) > 0.99
         - Fisher Transform = 0.5 * ln((1 + Value) / (1 - Value)) + 0.5 * Fisher Transform(t-1)
-        - Trigger = Fisher Transform(t-1)
 
-        Where Lowest and Highest cover the last n periods, and the Position is 0.5 when they are equal. Value and
-        Fisher Transform start from 0, as in Ehlers' published formula. The transform is centred on zero and bounded
-        by ln(1999), about -7.6 and 7.6.
+        Where the Median Price is the average of the high and the low, Lowest and Highest are its lowest and highest
+        values over the last n periods, and the Position is 0.5 when they are equal. The Value is the Raw Value, or 0.999
+        with the sign of the Raw Value when its absolute value is above 0.99, and the Trigger is the Fisher Transform of
+        the period before. Value and Fisher Transform start from 0, as in Ehlers' published formula. The transform is
+        centred on zero and bounded by ln(1999), about -7.6 and 7.6.
 
         For more information, see the following sources:
 
@@ -7165,22 +7156,18 @@ class MomentumTechnicals:
 
         The formula for the Swing Index is as follows:
 
-        - A = abs(High - Close(t-1))
-        - B = abs(Low - Close(t-1))
-        - C = abs(High - Low)
-        - D = abs(Close(t-1) - Open(t-1))
         - R = A - 0.5 * B + 0.25 * D if A >= max(B, C)
         - R = B - 0.5 * A + 0.25 * D if B >= C
         - R = C + 0.25 * D if C > B
-        - K = max(A, B)
         - N = (Close - Close(t-1)) + 0.5 * (Close - Open) + 0.25 * (Close(t-1) - Open(t-1))
         - Swing Index = 50 * (N / R) * (K / `limit_move`)
-        - Accumulative Swing Index = Accumulative Swing Index(t-1) + Swing Index
 
-        Where R takes the first of its three cases that holds, and the Accumulative Swing Index is the running sum of
-        the Swing Index since the first period. The limit move is the largest move a futures contract may make in
-        one period. A stock has none, so the limit move is a scale in price units: the Swing Index stays within -100
-        and 100 only for moves within it, and only the shape of the ASI, not its level, carries meaning.
+        Where A and B are the distances from the previous close to the high and to the low, C the distance from the high
+        to the low and D the distance between the previous open and close, all in absolute terms, and K is the larger of A
+        and B. R takes the first of its three cases that holds, and the Accumulative Swing Index is the running sum of the
+        Swing Index since the first period. The limit move is the largest move a futures contract may make in one period.
+        A stock has none, so the limit move is a scale in price units: the Swing Index stays within -100 and 100 only for
+        moves within it, and only the shape of the ASI, not its level, carries meaning.
 
         For more information, see the following sources:
 
@@ -9457,18 +9444,14 @@ class MomentumTechnicals:
 
         - Return = Close / SMA(Close, 3) - 1
         - Magnitude = SMA((SMA(Return, 5) + SMA(Return, 100) / 10) / 2, 5)
-        - Direction = 1 if Close > Close(t-1)
-        - Direction = -1 if Close <= Close(t-1)
         - Stretch = SMA((Sum(Direction, 10) + Sum(Direction, 100) / 10) / 2, 2)
-        - DVI Magnitude = Percent Rank(Magnitude, `window`)
-        - DVI Stretch = Percent Rank(Stretch, `window`)
         - DVI = `magnitude_weight` * DVI Magnitude + (1 - `magnitude_weight`) * DVI Stretch
 
-        Where the Percent Rank is the share of the previous values in the window that are lower than the latest one.
-        A DVI above 0.5 marks a price stretched upwards
-        relative to the past year and one below 0.5 a price stretched downwards. Varadi uses it
-        for short-term mean reversion: buy below 0.5 and sell above it, preferably in the
-        direction of the longer trend.
+        Where the Direction is 1 when the close is above the close of the period before and -1 otherwise, and the DVI
+        Magnitude and the DVI Stretch are the Percent Ranks of the Magnitude and the Stretch over the window, the share of
+        the previous values in the window that are lower than the latest one. A DVI above 0.5 marks a price stretched
+        upwards relative to the past year and one below 0.5 a price stretched downwards. Varadi uses it for short-term
+        mean reversion: buy below 0.5 and sell above it, preferably in the direction of the longer trend.
 
         For more information, see the following sources:
 

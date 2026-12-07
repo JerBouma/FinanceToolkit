@@ -514,21 +514,18 @@ class TechnicalsBase:
         The formula for the factor analysis is as follows:
 
         - IC_t = corr(Rank(f_{i,t}), Rank(R_{i,t}))
-        - Demeaned Return_{i,t} = R_{i,t} - mean(R_{j,t})
         - w_{i,t} = (f_{i,t} - mean(f_t)) / sum(abs(f_{j,t} - mean(f_t)))
         - R_{F,t} = sum(w_{i,t} * R_{i,t})
         - R_{F,t} = alpha + beta * R_{U,t} + epsilon_t
         - Annualized Alpha = (1 + alpha)^(Periods per Year / h) - 1
         - Period Return = (1 + Mean Return)^(1 / h) - 1
-        - Period Standard Error = Standard Error / sqrt(h)
-        - Quantile Standard Error = sigma_Q / sqrt(T)
 
-        Where f_{i,t} is the factor of ticker i at t and R_{i,t} its forward return over the horizon h. The IC is
-        the Spearman rank correlation over the tickers i, the demeaned return subtracts the mean over the tickers j
-        (of the group of i), w_{i,t} is the weight of ticker i in the factor-weighted portfolio with return R_{F,t},
-        and R_{U,t} is the mean forward return of all tickers. Each period's mean return and standard error convert
-        to a per-period figure over h, and the standard error of a quantile is its standard deviation sigma_Q over
-        the T periods divided by sqrt(T).
+        Where f_{i,t} is the factor of ticker i at t and R_{i,t} its forward return over the horizon h. The IC is the
+        Spearman rank correlation over the tickers i, the demeaned return subtracts the mean over the tickers j (of the
+        group of i), w_{i,t} is the weight of ticker i in the factor-weighted portfolio with return R_{F,t}, and R_{U,t}
+        is the mean forward return of all tickers. The Period Return converts a mean return over h periods to one period
+        and the Period Standard Error divides its standard error by sqrt(h). The standard error of a quantile is its
+        standard deviation sigma_Q over the T periods divided by sqrt(T).
 
         A positive mean IC that is consistent from period to period, with a high IC information ratio and a large
         share of periods with a positive IC, points to an indicator that ranks the later returns; a wide top minus

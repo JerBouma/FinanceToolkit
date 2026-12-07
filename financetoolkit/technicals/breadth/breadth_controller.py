@@ -2048,16 +2048,14 @@ class BreadthTechnicals:
 
         - Trend = 1 if HLC > HLC(t-1)
         - Trend = -1 if HLC < HLC(t-1)
-        - Trend = Trend(t-1) if HLC = HLC(t-1)
-        - DM = High - Low
         - CM = CM(t-1) + DM if Trend = Trend(t-1)
         - CM = DM(t-1) + DM if Trend != Trend(t-1)
         - Volume Force = Volume * abs(2 * DM / CM - 1) * Trend * 100
         - KVO = EMA(Volume Force, `short_window`) - EMA(Volume Force, `long_window`)
-        - Signal Line = EMA(KVO, `signal_window`)
 
-        Where HLC is High + Low + Close, DM the range of the period and CM the range accumulated since the trend last
-        turned.
+        Where HLC is High + Low + Close, the Trend keeps its value of the period before when HLC is unchanged, DM is the
+        range of the period, High - Low, and CM the range accumulated since the trend last turned. The Signal Line is an
+        EMA of the KVO over the signal window.
 
         Klinger designed it to follow the long-term flow of money while staying sensitive to short-term
         reversals: the KVO crossing its signal line, or diverging from price at a new high or low, is his
@@ -2681,20 +2679,18 @@ class BreadthTechnicals:
 
         The formula for the Volume Flow Indicator is as follows:
 
-        - Typical Price = (High + Low + Close) / 3
         - Volatility = StdDev(ln(Typical Price / Typical Price(t-1)), 30)
         - Cutoff = `coefficient` * Volatility * Close
-        - Average Volume = SMA(Volume(t-1), `window`)
         - Capped Volume = min(Volume, `volume_coefficient` * Average Volume)
-        - Change = Typical Price - Typical Price(t-1)
         - Signed Volume = Capped Volume if Change > Cutoff
         - Signed Volume = -Capped Volume if Change < -Cutoff
-        - Signed Volume = 0 if abs(Change) <= Cutoff
         - VFI = EMA(Sum(Signed Volume, `window`) / Average Volume, `smooth_window`)
 
-        Where the volatility is the population standard deviation of the log changes of the Typical Price over 30
-        periods, the Average Volume covers the n periods before the current one, and the two coefficients set the
-        cutoff and the cap on the volume.
+        Where the Typical Price is the average of the high, low and close and the Change its change from the period
+        before, the Volatility is the population standard deviation of the log changes of the Typical Price over 30
+        periods and the Average Volume the average volume over the n periods before the current one. The Signed Volume is
+        0 when the Change lies within the Cutoff either way, and the two coefficients set the cutoff and the cap on the
+        volume.
 
         Katsanos read a VFI above zero as a bullish flow of money and below zero as a bearish one, a crossing of zero
         as a change in trend and a divergence from price as an early warning. The VFI is in units of the average

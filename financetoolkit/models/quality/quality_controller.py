@@ -75,18 +75,14 @@ class QualityModels:
             - Gross Margin Criteria: Examines the company's gross margin, a measure of profitability.
             - Asset Turnover Ratio Criteria: Evaluates the efficiency of asset utilization and sales generation.
 
-        Following Piotroski (2000), the Return on Assets, the Operating Cash Flow in the accruals signal and
-        the Asset Turnover are scaled by the total assets at the beginning of the period, while the
-        leverage signal divides long-term debt by the average of the beginning and ending total assets.
+        Following Piotroski (2000), the Return on Assets (ROA) and the Asset Turnover divide the Net Income and the
+        Revenue by the total assets at the beginning of the period, as does the accruals signal with the Operating Cash
+        Flow, while the Leverage divides the Long Term Debt by the average of the beginning and ending total assets. The
+        Current Ratio is the Total Current Assets over the Total Current Liabilities and the Gross Margin the Revenue less
+        the Cost of Goods Sold, as a share of the Revenue.
 
         The formula for the Piotroski Score is as follows:
 
-        - ROA = Net Income / Beginning Total Assets
-        - Leverage = Long Term Debt / Average Total Assets
-        - Average Total Assets = (Beginning Total Assets + Total Assets) / 2
-        - Current Ratio = Total Current Assets / Total Current Liabilities
-        - Gross Margin = (Revenue - Cost of Goods Sold) / Revenue
-        - Asset Turnover = Revenue / Beginning Total Assets
         - Return on Assets Criteria = 1 if ROA > 0
         - Operating Cashflow Criteria = 1 if Operating Cash Flow > 0
         - Change in Return on Assets Criteria = 1 if ROA > ROA(t-1)
@@ -96,11 +92,10 @@ class QualityModels:
         - Number of Shares Criteria = 1 if Common Stock Issued = 0
         - Gross Margin Criteria = 1 if Gross Margin > Gross Margin(t-1)
         - Asset Turnover Criteria = 1 if Asset Turnover > Asset Turnover(t-1)
-        - Piotroski Score = sum(c=1..9, Criteria_c)
 
-        Where ROA is the Return on Assets, (t-1) is the same period a year earlier and Beginning Total Assets
-        are the total assets at the end of the previous period. Every criterion is 1 when the condition of its
-        line holds and 0 otherwise, and the Piotroski Score adds the nine criteria Criteria_c.
+        Where (t-1) is the same period a year earlier and Beginning Total Assets are the total assets at the end of the
+        previous period. Every criterion is 1 when the condition of its line holds and 0 otherwise, and the Piotroski
+        Score is the sum of the nine criteria.
 
         A firm that issues shares each year scores lower on the share issuance criterion, so compare scores within
         a sector.

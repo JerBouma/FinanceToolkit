@@ -275,22 +275,19 @@ class CycleTechnicals:
         - Smooth = (4 * Price + 3 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 10
         - H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) *
           (0.075 * Period(t-1) + 0.54)
-        - Detrender = H(Smooth)
-        - Q_1 = H(Detrender)
-        - I_1 = Detrender(t-3)
         - I_2 = 0.2 * (I_1 - H(Q_1)) + 0.8 * I_2(t-1)
         - Q_2 = 0.2 * (Q_1 + H(I_1)) + 0.8 * Q_2(t-1)
         - Re = 0.2 * (I_2 * I_2(t-1) + Q_2 * Q_2(t-1)) + 0.8 * Re(t-1)
         - Im = 0.2 * (I_2 * Q_2(t-1) - Q_2 * I_2(t-1)) + 0.8 * Im(t-1)
         - Raw Period = 360 / arctan(Im / Re)
-        - Limited Period = min(max(Raw Period, 0.67 * Period(t-1)), 1.5 * Period(t-1))
-        - Bounded Period = min(max(Limited Period, 6), 50)
         - Period = 0.2 * Bounded Period + 0.8 * Period(t-1)
         - Dominant Cycle Period = 0.33 * Period + 0.67 * Dominant Cycle Period(t-1)
 
-        Where Price is the close, x(t-k) the value of x k periods ago and H the Hilbert transform, whose bandwidth
-        follows the Period of the period before. Angles are in degrees. The Raw Period keeps the value of the period
-        before while Im or Re is zero.
+        Where Price is the close, x(t-k) the value of x k periods ago and H the Hilbert transform, whose bandwidth follows
+        the Period of the period before. The Detrender is H(Smooth), Q_1 is H(Detrender) and I_1 is the Detrender of three
+        periods ago. Angles are in degrees. The Raw Period keeps the value of the period before while Im or Re is zero,
+        and the Bounded Period is the Raw Period limited to between 0.67 and 1.5 times the Period of the period before and
+        then to between 6 and 50.
 
         For more information, see the following sources:
 
@@ -423,32 +420,17 @@ class CycleTechnicals:
         The formula for the Hilbert Transform Dominant Cycle Phase is as follows:
 
         - Smooth = (4 * Price + 3 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 10
-        - H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) *
-          (0.075 * Period(t-1) + 0.54)
-        - Detrender = H(Smooth)
-        - Q_1 = H(Detrender)
-        - I_1 = Detrender(t-3)
-        - I_2 = 0.2 * (I_1 - H(Q_1)) + 0.8 * I_2(t-1)
-        - Q_2 = 0.2 * (Q_1 + H(I_1)) + 0.8 * Q_2(t-1)
-        - Re = 0.2 * (I_2 * I_2(t-1) + Q_2 * Q_2(t-1)) + 0.8 * Re(t-1)
-        - Im = 0.2 * (I_2 * Q_2(t-1) - Q_2 * I_2(t-1)) + 0.8 * Im(t-1)
-        - Raw Period = 360 / arctan(Im / Re)
-        - Limited Period = min(max(Raw Period, 0.67 * Period(t-1)), 1.5 * Period(t-1))
-        - Bounded Period = min(max(Limited Period, 6), 50)
-        - Period = 0.2 * Bounded Period + 0.8 * Period(t-1)
-        - Dominant Cycle Period = 0.33 * Period + 0.67 * Dominant Cycle Period(t-1)
-        - N = floor(Dominant Cycle Period + 0.5)
         - Real = sum(i=0..N-1, sin(360 * i / N) * Smooth(t-i))
         - Imag = sum(i=0..N-1, cos(360 * i / N) * Smooth(t-i))
         - Angle = arctan(Real / Imag)
         - Dominant Cycle Phase = Angle + 90 + 360 / Dominant Cycle Period if Imag >= 0
         - Dominant Cycle Phase = Angle + 270 + 360 / Dominant Cycle Period if Imag < 0
 
-        Where Price is the close, x(t-k) the value of x k periods ago and H the Hilbert transform, whose bandwidth
-        follows the Period of the period before. Angles are in degrees. The Raw Period keeps the value of the period
-        before while Im or Re is zero, N is the Dominant Cycle Period rounded to the nearest whole period, and when
-        Imag is zero the Angle is the Angle of the period before plus 90 * sign(Real). The Dominant Cycle Phase is
-        reduced by 360 when it is above 315.
+        Where Price is the close and x(t-k) the value of x k periods ago. The Dominant Cycle Period is the Hilbert
+        Transform Dominant Cycle Period, measured from the Smooth price with Ehlers' homodyne discriminator in the steps
+        of that indicator, and N is the Dominant Cycle Period rounded to the nearest whole period. Angles are in degrees.
+        When Imag is zero the Angle is the Angle of the period before plus 90 * sign(Real), and the Dominant Cycle Phase
+        is reduced by 360 when it is above 315.
 
         For more information, see the following sources:
 
@@ -1599,18 +1581,14 @@ class CycleTechnicals:
         - alpha = (1 - sin(360 / Window)) / cos(360 / Window)
         - HP = 0.5 * (1 + alpha) * (Price - Price(t-1)) + alpha * HP(t-1)
         - a = exp(-sqrt(2) * pi / Smoothing Window)
-        - b = 2 * a * cos(sqrt(2) * 180 / Smoothing Window)
-        - c_2 = b
-        - c_3 = -a^2
-        - c_1 = 1 - c_2 - c_3
-        - Filter = c_1 * (HP + HP(t-1)) / 2 + c_2 * Filter(t-1) + c_3 * Filter(t-2)
-        - Wave = (Filter + Filter(t-1) + Filter(t-2)) / 3
-        - Power = (Filter^2 + Filter(t-1)^2 + Filter(t-2)^2) / 3
+        - c_2 = 2 * a * cos(sqrt(2) * 180 / Smoothing Window)
+        - Filter = (1 - c_2 + a^2) * (HP + HP(t-1)) / 2 + c_2 * Filter(t-1) - a^2 * Filter(t-2)
         - Even Better Sinewave = Wave / sqrt(Power)
 
         Where Window is the cutoff period of the high-pass filter, the longest cycle kept, 40 periods by default,
         Smoothing Window the critical period of the SuperSmoother, the shortest cycle kept, 10 periods by default, and
-        Price(t-1) the price of the period before; Price is the close. Angles are in degrees.
+        Price(t-1) the price of the period before; Price is the close. The Wave is the average of the Filter over the last
+        three periods and the Power the average of its square over the same periods. Angles are in degrees.
 
         The division by the square root of the power is an automatic gain control: whatever the amplitude of the cycle,
         the wave is scaled to about -1 to 1, so it compares across tickers and over time. While the price moves in a cycle

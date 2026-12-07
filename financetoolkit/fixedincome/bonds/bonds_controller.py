@@ -537,21 +537,17 @@ class BondsFixedIncome(MarketsFixedIncome):
 
         - PV(t) = Cash Flow(t) / (1 + YTM / 2)^(2 * t)
         - Dirty Price = sum(PV(t))
-        - Dirty Price = Price + Accrued Interest
-        - Current Yield = Coupon * 100 / Price
         - Macaulay Duration = sum(t * PV(t)) / Dirty Price
-        - Modified Duration = Macaulay Duration / (1 + YTM / 2)
         - Effective Duration = (Dirty Price(YTM - 0.01) - Dirty Price(YTM + 0.01)) / (2 * Dirty Price * 0.01)
-        - Dollar Duration = Modified Duration * Dirty Price / 100
         - DV_01 = (Price(YTM - 0.0001) - Price(YTM + 0.0001)) / 2
         - Convexity = (Dirty Price(YTM + 0.0001) + Dirty Price(YTM - 0.0001) - 2 * Dirty Price) / (Dirty Price * 0.0001^2)
-        - Present Value = sum(Cash Flow(t) / (1 + Spot Rate(t) / 2)^(2 * t)) - Accrued Interest
         - Price = sum(Cash Flow(t) / (1 + (Spot Rate(t) + Z Spread) / 2)^(2 * t)) - Accrued Interest
 
-        Where the Z Spread is the spread that solves the last line and DV_01 is the DV01. Spot Rate(t) is the
-        Treasury zero-coupon rate, restated from annual to semi-annual compounding, interpolated linearly between
-        the bills and the half-yearly coupon dates of the bootstrap, on which every par bond of the par yield curve
-        prices at par.
+        Where the Dirty Price is the Price plus the Accrued Interest, the Z Spread is the spread that solves the last line
+        and DV_01 is the DV01. The Present Value is the right-hand side of the last line with a Z Spread of 0, and the
+        Current Yield, Modified Duration and Dollar Duration are those of the fields above. Spot Rate(t) is the Treasury
+        zero-coupon rate, restated from annual to semi-annual compounding, interpolated linearly between the bills and the
+        half-yearly coupon dates of the bootstrap, on which every par bond of the par yield curve prices at par.
 
         Bills pay no coupon and their yield is the bond-equivalent yield, simple interest up to half a year, so their
         durations and convexity follow from that pricing: a modified duration of t / (1 + YTM * t) up to half a year
@@ -2212,20 +2208,19 @@ class BondsFixedIncome(MarketsFixedIncome):
 
         - PV(t) = Cash Flow(t) / (1 + YTM / m)^(m * t)
         - Dirty Price = sum(PV(t))
-        - Dirty Price = Price + Accrued Interest
         - Macaulay Duration = sum(t * PV(t)) / Dirty Price
-        - Modified Duration = Macaulay Duration / (1 + YTM / m)
         - Effective Duration = (Dirty Price(YTM - 0.01) - Dirty Price(YTM + 0.01)) / (2 * Dirty Price * 0.01)
-        - Dollar Duration = Modified Duration * Dirty Price / 100
         - DV_01 = (Price(YTM - 0.0001) - Price(YTM + 0.0001)) / 2
         - Convexity = (Dirty Price(YTM + 0.0001) + Dirty Price(YTM - 0.0001) - 2 * Dirty Price) / (Dirty Price * 0.0001^2)
         - Price Change = -Modified Duration * Delta y + 0.5 * Convexity * Delta y^2
 
-        Where DV_01 is the DV01, Delta y the yield change and the Price Change the estimated change of the dirty
-        price as a decimal. A maturity that is not a whole number of coupon periods places today inside a coupon
-        period: the coupon schedule runs back from maturity, the next coupon is paid after the remaining part of the
-        period and the Accrued Interest is the coupon earned over the part that has passed. Given a price, the yield to
-        maturity is the YTM at which the first two lines give that price, solved with the secant method.
+        Where the Dirty Price is the Price plus the Accrued Interest, the Modified Duration is the Macaulay Duration
+        divided by 1 + YTM / m and the Dollar Duration the Modified Duration times the Dirty Price divided by 100. DV_01
+        is the DV01, Delta y the yield change and the Price Change the estimated change of the dirty price as a decimal. A
+        maturity that is not a whole number of coupon periods places today inside a coupon period: the coupon schedule
+        runs back from maturity, the next coupon is paid after the remaining part of the period and the Accrued Interest
+        is the coupon earned over the part that has passed. Given a price, the yield to maturity is the YTM at which the
+        first two lines give that price, solved with the secant method.
 
         For more information, see the following sources:
 

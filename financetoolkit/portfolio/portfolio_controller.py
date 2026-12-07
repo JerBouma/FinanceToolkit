@@ -4156,22 +4156,18 @@ class Portfolio:
 
         The formula for the trade statistics is as follows:
 
-        - Win Rate = N_Win / N
         - Average Win = sum(i=1..N, max(PnL_i, 0)) / N_Win
         - Average Loss = sum(i=1..N, min(PnL_i, 0)) / N_Loss
-        - Payoff Ratio = Average Win / abs(Average Loss)
         - Profit Factor = sum(i=1..N, max(PnL_i, 0)) / abs(sum(i=1..N, min(PnL_i, 0)))
         - Expectancy = Win Rate * Average Win - N_Loss / N * abs(Average Loss)
-        - Expectancy Ratio = Expectancy / abs(Average Loss)
         - SQN = sqrt(N) * mean(PnL_i) / std(PnL_i)
         - Kelly Criterion = Win Rate - (1 - Win Rate) / Payoff Ratio
-        - Coverage = N_Held / N_Days
-        - Overlap Coverage = N_Overlap / N_Held
 
-        Where PnL_i is the PnL of each of the N closed trades, of which N_Win made a profit and N_Loss a loss, and of
-        the N_Days trading days since the first transaction, N_Held have at least one trade held and N_Overlap more
-        than one. The Expectancy equals the mean PnL per trade (in multiples of the average loss for the Expectancy
-        Ratio).
+        Where PnL_i is the PnL of each of the N closed trades, of which N_Win made a profit and N_Loss a loss. The Win
+        Rate is N_Win as a share of N, the Payoff Ratio the Average Win over the absolute Average Loss and the Expectancy
+        Ratio the Expectancy over the absolute Average Loss. The Expectancy equals the mean PnL per trade. Of the trading
+        days since the first transaction, the Coverage is the share with at least one trade held and the Overlap Coverage
+        the share of those with more than one.
 
         Tharp defines the expectancy and the System Quality Number on R-multiples, the PnL of every trade divided by
         the risk taken on it. A trade list has no stops, so the PnL in currency takes its place: the SQN is the same

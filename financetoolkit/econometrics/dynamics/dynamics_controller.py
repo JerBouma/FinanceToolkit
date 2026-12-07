@@ -243,21 +243,18 @@ class DynamicsEconometrics:
         The formula for the unobserved components model is as follows:
 
         - y_t = mu_t + psi_t + epsilon_t
-        - mu(t+1) = mu_t + eta_t
         - mu(t+1) = mu_t + beta_t + eta_t
-        - mu(t+1) = mu_t + beta_t
         - beta(t+1) = beta_t + zeta_t
         - psi(t+1) = rho * (cos(lambda) * psi_t + sin(lambda) * psi_{star,t}) + kappa_t
         - psi_star(t+1) = rho * (-sin(lambda) * psi_t + cos(lambda) * psi_{star,t}) + kappa_{star,t}
-        - Cycle Period = 2 * pi / lambda
-        - Irregular_t = y_t - mu_t - psi_t
 
-        Where y_t is the series, mu_t the trend, psi_t the cycle and epsilon_t the irregular noise, normal with mean
-        0. The trend is the local level (mu(t+1) = mu_t + eta_t), the local linear trend (mu(t+1) = mu_t + beta_t +
-        eta_t with the slope beta_t, a level and a slope that drift) or the smooth trend (mu(t+1) = mu_t + beta_t with
-        the same slope, an integrated random walk). The cycle is damped (0 < rho < 1) and stochastic, with frequency
-        lambda. The variances, rho and lambda are fitted by Maximum Likelihood with the Kalman filter, and the
-        components are the smoothed estimates given the whole sample.
+        Where y_t is the series, mu_t the trend, psi_t the cycle and epsilon_t the irregular noise, normal with mean 0.
+        The second and third lines are the local linear trend, a level and a slope beta_t that drift; the local level has
+        no slope (mu(t+1) = mu_t + eta_t) and the smooth trend keeps the drifting slope without the noise eta_t
+        (mu(t+1) = mu_t + beta_t, an integrated random walk). The cycle is damped (0 < rho < 1) and stochastic, with
+        frequency lambda and the Cycle Period 2 * pi / lambda, and the Irregular is the series less the trend and the
+        cycle. The variances, rho and lambda are fitted by Maximum Likelihood with the Kalman filter, and the components
+        are the smoothed estimates given the whole sample.
 
         The trend shows where the series is heading and the cycle how far it lies above or below that path. The Trend
         Standard Error is the square root of the smoothed variance of mu_t, so a band of ±1.96 standard errors around

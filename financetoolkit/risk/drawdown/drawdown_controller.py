@@ -63,21 +63,17 @@ class DrawdownRisk:
 
         The formula for the Conditional Drawdown at Risk is as follows:
 
-        - Wealth_t = prod(s=1..t, 1 + Return_s)
-        - Peak_t = max(Peak(t-1), Wealth_t)
-        - Peak_0 = 1
         - Drawdown_t = Wealth_t / Peak_t - 1
         - DaR = Quantile(Drawdown, alpha)
         - CDaR = sum(t=1..n, I_t * Drawdown_t) / sum(t=1..n, I_t)
-        - I_t = 1 if Drawdown_t <= DaR
-        - I_t = 0 if Drawdown_t > DaR
 
-        Where Wealth_t is the value of 1 invested at the start, Peak_t its running high, alpha the share of the periods
-        in the tail (0.05 by default) and n the number of periods, so the CDaR is the average of the drawdowns at or
-        below the DaR. It is negative, a decline as a decimal. By default it runs over all daily returns in the date
-        range; it can also be taken within each period or over a rolling window of the chosen period's returns. Without
-        compounding, the wealth is 1 plus the sum of the returns and the drawdown the absolute decline from its peak,
-        the uncompounded CDaR of the original paper.
+        Where Wealth_t is the value of 1 invested at the start with the returns compounded, Peak_t its running high from
+        Peak_0 = 1, I_t is 1 when Drawdown_t <= DaR and 0 otherwise, alpha the share of the periods in the tail (0.05 by
+        default) and n the number of periods, so the CDaR is the average of the drawdowns at or below the DaR. It is
+        negative, a decline as a decimal. By default it runs over all daily returns in the date range; it can also be
+        taken within each period or over a rolling window of the chosen period's returns. Without compounding, the wealth
+        is 1 plus the sum of the returns and the drawdown the absolute decline from its peak, the uncompounded CDaR of the
+        original paper.
 
         The CDaR sits between two familiar figures: with alpha at 0 it is the Maximum Drawdown, the single worst
         decline, and with alpha at 1 it is the average drawdown over all periods. A CDaR of -0.25 at an alpha of 0.05
@@ -1426,23 +1422,20 @@ class DrawdownRisk:
         - Drawdown_t = Wealth_t / Peak_t - 1
         - Average Drawdown = sum(j=1..d, Depth_j) / d
         - Drawdown Deviation = sqrt(sum(j=1..d, Depth_j^2) / n)
-        - Average To Trough = sum(j=1..d, t_{Trough,j} - t_{Peak,j}) / d
-        - Average To Recovery = sum(j=1..R, t_{Recovery,j} - t_{Trough,j}) / R
-        - Average Length = sum(j=1..R, t_{Recovery,j} - t_{Peak,j}) / R
         - Average Recovery Ratio = sum(j=1..R, (t_{Recovery,j} - t_{Trough,j}) / (t_{Trough,j} - t_{Peak,j})) / R
         - Average Recovery Return = sum(j=1..R, Wealth_{Recovery,j} / Wealth_{Trough,j} - 1) / R
-        - Coverage = N_Below / n
-        - Active Duration = T - t_Peak
-        - Active Recovery Duration = T - t_Trough
         - Active Recovery Return = (1 + Drawdown_T) / (1 + Drawdown_Trough) - 1
         - Active Recovery = 1 - Drawdown_T / Drawdown_Trough
 
-        Where Drawdown_t is the drawdown series, with Wealth_t the value of 1 invested at the start and Peak_t its
-        running high, Depth_j the depth (the lowest Drawdown) of the j-th of the d drawdowns, with t_{Peak,j},
-        t_{Trough,j} and t_{Recovery,j} its periods, and n the number of returns. The sums over j = 1, ..., R run over
-        the R drawdowns that recovered before the end of the window, N_Below is the number of periods with
-        Drawdown_t < 0, T the last period and, for the Active measures, t_Peak the last period at the high and t_Trough
-        the period of the lowest Drawdown since.
+        Where Drawdown_t is the drawdown series, with Wealth_t the value of 1 invested at the start and Peak_t its running
+        high, Depth_j the depth (the lowest Drawdown) of the j-th of the d drawdowns, with t_{Peak,j}, t_{Trough,j} and
+        t_{Recovery,j} its periods, n the number of returns and T the last period. The sums over j = 1, ..., R run over
+        the R drawdowns that recovered before the end of the window, and Drawdown_Trough is the lowest Drawdown since the
+        last period at the high. The Average To Trough is the average number of periods from the Peak to the Trough over
+        all d drawdowns, and the Average To Recovery and the Average Length the average number of periods from the Trough
+        and from the Peak to the Recovery over the R recovered ones. The Coverage counts the periods with Drawdown_t < 0
+        as a share of n, and the Active Duration and the Active Recovery Duration count the periods from the last high and
+        from the lowest Drawdown since to the last period.
 
         The Active Drawdown is the drawdown of the last period, Drawdown_T. The Active Recovery is the share of the
         decline from the peak to the trough that has been made good (0 at the trough, 1 back at the peak).

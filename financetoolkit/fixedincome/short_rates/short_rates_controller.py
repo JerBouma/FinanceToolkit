@@ -479,25 +479,27 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
         every exercise date the value of the swap with the value of waiting. It is worth at least
         the European swaption of the same expiry, tenor and strike.
 
-        The formula for the swaption price is as follows:
+        The formula for the European swaption price is as follows:
 
-        - c_i = K * tau_i
         - sum(i=1..n, c_i * P(T, T_i, x_star)) = 1
-        - X_i = P(T, T_i, x_star)
         - Payer Swaption = sum(c_i * ZBP(T, T_i, X_i))
         - Receiver Swaption = sum(c_i * ZBC(T, T_i, X_i))
+
+        Where T is the expiry, T_i the fixed payment dates every 1 / m years after it, with m the number of fixed payments
+        a year, K the strike, c_i = K / m the coupon on T_i, with 1 added to the last coupon c_n on the date T_n, P(T,
+        T_i, x) the bond price at expiry in state x of the model and ZBP and ZBC the zero-coupon bond puts and calls of
+        the model. x_star is the state x* that solves the first line, and X_i = P(T, T_i, x_star) is the strike of the put
+        or call on the zero-coupon bond of T_i.
+
+        The formula for the Bermudan swaption on the tree is as follows:
+
         - Option = max(E(Option Next) * exp(-r * Delta t), Exercise Value)
         - Payer Exercise Value = 1 - B(T_k)
         - Receiver Exercise Value = B(T_k) - 1
 
-        Where T is the expiry, T_i the fixed payment dates every 1 / m years after it, with m the
-        number of fixed payments a year, tau_i = 1 / m, K the strike, P(T, T_i, x) the bond price at
-        expiry in state x of the model and ZBP and ZBC the zero-coupon bond puts and calls of the
-        model. 1 is added to the last coupon c_n on the date T_n and x_star is the state x* that
-        solves the second line. The last three lines are the Bermudan swaption on the tree: Option
-        Next is the option's value on the next date of the tree, the exercise value counts on the
-        exercise dates T_0 = T, T_1 to T_{n-1}, and B(T_k) is the value on the tree of the coupon
-        bond's payments after T_k. The price is per 1 of notional (0.01 is 1% of the notional).
+        Where Option Next is the option's value on the next date of the tree, the exercise value counts on the exercise
+        dates T_0 = T, T_1 to T_{n-1}, and B(T_k) is the value on the tree of the coupon bond's payments after T_k. The
+        price is per 1 of notional (0.01 is 1% of the notional).
 
         The short rate and the model parameters are continuously compounded. The zero-coupon
         curve is annually compounded, and the strike is a nominal annual rate paid m times a

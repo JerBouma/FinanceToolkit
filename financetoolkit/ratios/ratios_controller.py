@@ -27843,21 +27843,18 @@ class Ratios:
         The formula for the factor analysis is as follows:
 
         - IC_t = Spearman(f_{i,t}, R_{i,t+h})
-        - Demeaned R_{i,t+h} = R_{i,t+h} - sum(j=1..N, R_{j,t+h}) / N
-        - bar(f_t) = sum(j=1..N, f_{j,t}) / N
         - w_{i,t} = (f_{i,t} - bar(f_t)) / sum(j=1..N, abs(f_{j,t} - bar(f_t)))
         - R_{F,t} = sum(i=1..N, w_{i,t} * R_{i,t+h})
-        - R_{U,t} = sum(i=1..N, R_{i,t+h}) / N
         - R_{F,t} = alpha + beta * R_{U,t} + epsilon_t
         - Annualized Alpha = (1 + alpha)^(P / h) - 1
-        - Standard Error = Standard Deviation / sqrt(T)
         - Mean Return Per Period = (1 + Mean Return)^(1 / h) - 1
-        - Standard Error Per Period = Standard Error / sqrt(h)
 
-        The weights w_{i,t} make up the factor-weighted long-short portfolio R_{F,t}. R_{U,t} is the equally
-        weighted return of the tickers, alpha and beta come from a least squares fit over the periods and P is
-        the number of periods in a year. The mean return of a quantile has the standard deviation over the T
-        periods divided by sqrt(T) as its standard error, and both are converted to a single period.
+        Where bar(f_t) is the mean ratio over the N tickers. The weights w_{i,t} make up the factor-weighted long-short
+        portfolio R_{F,t}. R_{U,t} is the equally weighted return of the tickers, alpha and beta come from a least squares
+        fit over the periods and P is the number of periods in a year. The Demeaned R_{i,t+h} is the return less the mean
+        return over the N tickers. The mean return of a quantile has the standard deviation over the T periods divided by
+        sqrt(T) as its standard error, and the Standard Error Per Period divides it by sqrt(h), as the last line converts
+        the mean return to a single period.
 
         When the returns are demeaned, the IC and the quantile returns use the demeaned returns, with the mean
         over the tickers of the ticker's own group when groups are given. The weights are then demeaned and
@@ -28078,25 +28075,26 @@ class Ratios:
 
         The formula for the portfolio sorts is as follows:
 
-        - w_{i,t} = 1 / N_{q,t}
         - w_{i,t} = ME_{i,t-1} / sum(j=1..N_{q,t}, ME_{j,t-1})
         - R_{q,t} = sum(i=1..N_{q,t}, w_{i,t} * R_{i,t})
-        - Top Minus Bottom_t = R_{n,t} - R_{1,t}
+
+        Where the first line is the value weight and the equal weight is 1 / N_{q,t}. The Top Minus Bottom spread is
+        R_{n,t} - R_{1,t}, the return of the highest quantile less that of the lowest.
+
+        The formula for the tests of the spread and the turnover is as follows:
+
         - S = gamma_0 + 2 * sum(l=1..L, (1 - l / (L + 1)) * gamma_l)
         - T Statistic = Mean Return / sqrt(S / T)
-        - Sharpe Ratio = Mean Return / Standard Deviation * sqrt(P)
-        - Delta_k = mean(R_{k+1}) - mean(R_k)
-        - J = min(Delta_k)
+        - J = min(mean(R_{k+1}) - mean(R_k))
         - Drifted Weight_{i,t-1} = w_{i,t-1} * (1 + R_{i,t-1}) / sum(j=1..N, w_{j,t-1} * (1 + R_{j,t-1}))
         - Turnover_{q,t} = sum(i=1..N, abs(w_{i,t} - Drifted Weight_{i,t-1})) / 2
 
-        The first weight is the equal weight and the second the value weight. S is the Newey-West long-run
-        variance of a return series with Bartlett weights over L lags (the Newey and West, 1994, rule), gamma_l
-        its autocovariance at lag l, T the number of periods and P the periods per year. J is the monotonic
-        relation test of Patton and Timmermann: the minimum runs over the neighbouring quantiles k from 1 to
-        n - 1, R_k are the returns of quantile k and the p-value comes from a stationary bootstrap. The turnover
-        compares the weights with the previous weights drifted by the returns, with the sums over the N tickers
-        in quantile q in period t or t - 1.
+        Where S is the Newey-West long-run variance of a return series with Bartlett weights over L lags (the Newey and
+        West, 1994, rule), gamma_l its autocovariance at lag l, T the number of periods and P the periods per year, with
+        which the Sharpe Ratio is the Mean Return over the Standard Deviation times sqrt(P). J is the monotonic relation
+        test of Patton and Timmermann: the minimum runs over the neighbouring quantiles k from 1 to n - 1, R_k are the
+        returns of quantile k and the p-value comes from a stationary bootstrap. The turnover compares the weights with
+        the previous weights drifted by the returns, with the sums over the N tickers in quantile q in period t or t - 1.
 
         The ratios are calculated daily from the closing price where they can be (daily values) and otherwise
         per statement period. Statement figures apply from the day they were filed, whether or not the Toolkit is

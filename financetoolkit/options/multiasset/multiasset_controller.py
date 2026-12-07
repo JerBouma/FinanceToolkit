@@ -142,6 +142,7 @@ class MultiAssetOptions:
         american_option: bool = False,
         exchange_ratio: float = 1.0,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         show_input_info: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
@@ -217,6 +218,9 @@ class MultiAssetOptions:
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             show_input_info (bool, optional): Whether to show the input information. Defaults to False.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -277,7 +281,7 @@ class MultiAssetOptions:
         start_date, second, inputs = self._two_asset_inputs(start_date, second_ticker)
 
         time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            expiration_time_range, days_to_expiration
         )
 
         exchange_option: dict[str, dict[float, float]] = {}
@@ -323,6 +327,7 @@ class MultiAssetOptions:
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         show_input_info: bool = False,
         rounding: int | None = None,
@@ -442,6 +447,9 @@ class MultiAssetOptions:
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
             risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
@@ -541,7 +549,7 @@ class MultiAssetOptions:
         )
 
         time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            expiration_time_range, days_to_expiration
         )
 
         spread_option: dict[str, dict[float, dict[float, float]]] = {}

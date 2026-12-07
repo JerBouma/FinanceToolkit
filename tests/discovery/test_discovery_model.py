@@ -1360,3 +1360,106 @@ def test_the_esg_benchmark_is_indexed_by_year_and_sector(monkeypatch):
     assert "esg-benchmark?year=2023&" in requested[0]
     assert benchmark.loc[(2023, "LUXURY GOODS"), "ESG Score"] == pytest.approx(64.64)
     assert list(benchmark.index.get_level_values(1)) == ["BANKS", "LUXURY GOODS"]
+
+
+def _index_quotes(monkeypatch, index_endpoint="sp500-constituent"):
+    """Canned members of an index and their batch quotes, of which MISS has none."""
+    requested = []
+
+    def fake(url, user_subscription="Free"):  # noqa: ARG001
+        requested.append(url)
+        if index_endpoint in url:
+            return pd.DataFrame(
+                {
+                    "symbol": ["AAA", "BBB", "CCC", "DDD", "MISS"],
+                    "name": ["A", "B", "C", "D", "Missing"],
+                    "sector": ["Technology"] * 5,
+                }
+            )
+        if "batch-quote" in url:
+            return pd.DataFrame(
+                {
+                    "symbol": ["AAA", "BBB", "CCC", "DDD", "XYZ"],
+                    "name": ["A Inc.", "B Inc.", "C Inc.", "D Inc.", "Not a member"],
+                    "price": [10.0, 20.0, 30.0, 40.0, 1.0],
+                    "change": [0.5, -1.0, 0.3, 2.0, 0.5],
+                    "changePercentage": [5.0, -4.7619, 1.0101, 5.2632, 100.0],
+                    "volume": [1_000, 5_000, 3_000, 2_000, 9_000_000],
+                    "exchange": ["NASDAQ", "NYSE", "NYSE", "NASDAQ", "AMEX"],
+                }
+            )
+        return pd.DataFrame()
+
+    monkeypatch.setattr(discovery_model, "get_cached_financial_data", fake)
+
+    return requested
+
+
+@pytest.mark.parametrize(
+    ("function", "order"),
+    [
+        (discovery_model.get_biggest_gainers, ["DDD", "AAA", "CCC", "BBB"]),
+        (discovery_model.get_biggest_losers, ["BBB", "CCC", "AAA", "DDD"]),
+        (discovery_model.get_most_active_stocks, ["BBB", "CCC", "DDD", "AAA"]),
+    ],
+)
+def test_movers_within_an_index_rank_its_members_own_quotes(
+    monkeypatch, caplog, function, order
+):
+    requested = _index_quotes(monkeypatch)
+
+    movers = function(api_key="KEY", index="S&P 500")
+
+    assert list(movers.index) == order
+    # The same columns as the market-wide lists, with the change as a decimal.
+    assert list(movers.columns) == ["Price", "Name", "Change", "Change %", "Exchange"]
+    assert movers.loc["DDD", "Change %"] == pytest.approx(0.052632)
+    assert movers.loc["BBB", "Change %"] == pytest.approx(-0.047619)
+    # The members are quoted in one batch, and the market-wide lists are not asked for.
+    quote_urls = [url for url in requested if "batch-quote" in url]
+    assert len(quote_urls) == 1
+    assert "AAA,BBB,CCC,DDD,MISS" in quote_urls[0]
+    assert not any("biggest-" in url or "most-actives" in url for url in requested)
+    # A member without a quote is left out with a note that names it.
+    assert "MISS" not in movers.index
+    assert (
+        "No quote data is available for 1 members of the S&P 500 (MISS)" in caplog.text
+    )
+
+
+def test_movers_within_an_index_ask_for_quotes_in_batches(monkeypatch):
+    requested = _index_quotes(monkeypatch, index_endpoint="nasdaq-constituent")
+    monkeypatch.setattr(discovery_model, "QUOTE_BATCH_SIZE", 2)
+
+    discovery_model.get_biggest_gainers(api_key="KEY", index="NASDAQ 100")
+
+    assert [url.split("symbols=")[1].split("&")[0] for url in requested[1:]] == [
+        "AAA,BBB",
+        "CCC,DDD",
+        "MISS",
+    ]
+
+
+def test_movers_within_an_unknown_index_are_refused_with_the_valid_names(monkeypatch):
+    requested = _index_quotes(monkeypatch)
+
+    with pytest.raises(InvalidArgumentError, match="S&P 500.*NASDAQ 100.*Dow Jones"):
+        discovery_model.get_biggest_losers(api_key="KEY", index="DAX")
+
+    assert requested == []
+
+
+def test_movers_within_an_index_without_quotes_are_empty_with_a_note(
+    monkeypatch, caplog
+):
+    def fake(url, user_subscription="Free"):  # noqa: ARG001
+        if "dowjones-constituent" in url:
+            return pd.DataFrame({"symbol": ["AAA"], "name": ["A"]})
+        return pd.DataFrame()
+
+    monkeypatch.setattr(discovery_model, "get_cached_financial_data", fake)
+
+    movers = discovery_model.get_most_active_stocks(api_key="KEY", index="Dow Jones")
+
+    assert movers.empty
+    assert "No quote data is available for the members of the Dow Jones" in caplog.text

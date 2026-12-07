@@ -34,7 +34,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         put_option: bool = False,
@@ -118,9 +120,15 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
             risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
@@ -206,7 +214,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             put_option=put_option,
@@ -223,7 +233,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             put_option=put_option,
@@ -236,7 +248,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             show_input_info=show_input_info,
@@ -257,7 +271,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         put_option: bool = False,
@@ -314,9 +330,15 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
             risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
@@ -388,7 +410,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             put_option=put_option,
@@ -401,7 +425,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             put_option=put_option,
@@ -414,7 +440,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             show_input_info=False,
@@ -426,7 +454,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             put_option=put_option,
@@ -439,7 +469,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             put_option=put_option,
@@ -452,7 +484,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             put_option=put_option,
@@ -465,7 +499,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             put_option=put_option,
@@ -493,7 +529,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         put_option: bool = False,
@@ -561,9 +599,15 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
             risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
@@ -633,16 +677,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         delta: dict[str, dict[float, dict[float, float]]] = {}
@@ -705,7 +750,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         put_option: bool = False,
@@ -760,9 +807,15 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
             risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
@@ -837,16 +890,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         dual_delta: dict[str, dict[float, dict[float, float]]] = {}
@@ -909,7 +963,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         show_input_info: bool = False,
@@ -970,9 +1026,15 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
             risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
@@ -1045,16 +1107,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         vega: dict[str, dict[float, dict[float, float]]] = {}
@@ -1116,7 +1179,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         put_option: bool = False,
@@ -1181,9 +1246,15 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
             risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
@@ -1255,16 +1326,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         theta: dict[str, dict[float, dict[float, float]]] = {}
@@ -1327,7 +1399,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         put_option: bool = False,
@@ -1385,9 +1459,15 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
             risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
@@ -1458,16 +1538,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         rho: dict[str, dict[float, dict[float, float]]] = {}
@@ -1530,7 +1611,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         put_option: bool = False,
@@ -1587,9 +1670,15 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
             risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
@@ -1658,16 +1747,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         epsilon: dict[str, dict[float, dict[float, float]]] = {}
@@ -1730,7 +1820,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         put_option: bool = False,
@@ -1793,9 +1885,15 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
             risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
@@ -1865,16 +1963,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         lambda_greek: dict[str, dict[float, dict[float, float]]] = {}
@@ -1938,7 +2037,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         put_option: bool = False,
@@ -1995,9 +2096,15 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
             risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
@@ -2068,7 +2175,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             show_input_info=False,
@@ -2080,7 +2189,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             show_input_info=False,
@@ -2092,7 +2203,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             show_input_info=False,
@@ -2104,7 +2217,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             put_option=put_option,
@@ -2117,7 +2232,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             show_input_info=False,
@@ -2129,7 +2246,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             show_input_info=show_input_info,
@@ -2141,7 +2260,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             show_input_info=show_input_info,
@@ -2153,7 +2274,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             show_input_info=show_input_info,
@@ -2180,7 +2303,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         show_input_info: bool = False,
@@ -2244,9 +2369,15 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
             risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
@@ -2309,16 +2440,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         gamma: dict[str, dict[float, dict[float, float]]] = {}
@@ -2380,7 +2512,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         show_input_info: bool = False,
@@ -2432,9 +2566,15 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
             risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
@@ -2497,16 +2637,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         dual_gamma: dict[str, dict[float, dict[float, float]]] = {}
@@ -2568,7 +2709,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         show_input_info: bool = False,
@@ -2623,9 +2766,15 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
             risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
@@ -2695,16 +2844,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         vanna: dict[str, dict[float, dict[float, float]]] = {}
@@ -2766,7 +2916,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         put_option: bool = False,
@@ -2823,9 +2975,15 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
             risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
@@ -2906,16 +3064,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         charm: dict[str, dict[float, dict[float, float]]] = {}
@@ -2978,7 +3137,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         show_input_info: bool = False,
@@ -3033,9 +3194,15 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
             risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
@@ -3108,16 +3275,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         vomma: dict[str, dict[float, dict[float, float]]] = {}
@@ -3179,7 +3347,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         show_input_info: bool = False,
@@ -3234,9 +3404,15 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
             risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
@@ -3308,16 +3484,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         vera: dict[str, dict[float, dict[float, float]]] = {}
@@ -3379,7 +3556,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         show_input_info: bool = False,
@@ -3432,9 +3611,15 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
             risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
@@ -3509,16 +3694,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         veta: dict[str, dict[float, dict[float, float]]] = {}
@@ -3580,7 +3766,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         show_input_info: bool = False,
@@ -3636,9 +3824,15 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
             risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
@@ -3716,16 +3910,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         partial_derivative: dict[str, dict[float, dict[float, float]]] = {}
@@ -3788,7 +3983,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         show_input_info: bool = False,
@@ -3833,9 +4030,15 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
             risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
@@ -3922,7 +4125,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             show_input_info=False,
@@ -3934,7 +4139,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             show_input_info=False,
@@ -3946,7 +4153,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             show_input_info=False,
@@ -3958,7 +4167,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             show_input_info=show_input_info,
@@ -3985,7 +4196,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         show_input_info: bool = False,
@@ -4039,9 +4252,15 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
             risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
@@ -4101,16 +4320,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         speed: dict[str, dict[float, dict[float, float]]] = {}
@@ -4172,7 +4392,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         show_input_info: bool = False,
@@ -4227,9 +4449,15 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
             risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
@@ -4297,16 +4525,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         zomma: dict[str, dict[float, dict[float, float]]] = {}
@@ -4368,7 +4597,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         show_input_info: bool = False,
@@ -4424,9 +4655,15 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
             risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
@@ -4495,16 +4732,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         color: dict[str, dict[float, dict[float, float]]] = {}
@@ -4566,7 +4804,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         show_input_info: bool = False,
@@ -4621,9 +4861,15 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
             risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
@@ -4689,16 +4935,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         ultima: dict[str, dict[float, dict[float, float]]] = {}

@@ -595,13 +595,16 @@ def get_historical_data(
         # No prices in the range, such as before the listing.
         return pd.DataFrame()
 
-    record_source(policy_model.YAHOO_FINANCE)
-
     if historical_data.loc[start:end].empty:
-        logger.warning(
-            "The given start and end date result in no data found for %s", ticker
-        )
+        # Prices around the range but none in it: the range holds no trading day of the
+        # ticker, such as a holiday and a weekend the cache fills in (31 December 2021 to
+        # 2 January 2022 on Xetra), or lies before its listing. It says nothing about the
+        # ticker, so it is no warning; a ticker without prices in the range it was asked for
+        # is reported by historical_model.get_historical_data.
+        logger.debug("No prices of %s from %s to %s.", ticker, start, end)
         return pd.DataFrame()
+
+    record_source(policy_model.YAHOO_FINANCE)
 
     historical_data.index = pd.to_datetime(historical_data.index)
 

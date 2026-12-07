@@ -2049,6 +2049,10 @@ class ActivityEconomics:
         well. The currency is that of the market a release concerns, not the unit of its value: China's balance of trade
         is in US dollars while its row shows CNY (the yuan figure is the separate "Balance of Trade Yuan").
 
+        Each release is dated by the local date and time of its country, in the time zone of its capital (New York for
+        the United States, Luxembourg for the euro area), as it is announced there: Japan's GDP at 8:50 on a Monday in
+        Tokyo is on that Monday, although it is still Sunday in UTC. The start and end date select those local dates.
+
         As time series, the releases give the actual value of every event by the period it covers, with the consensus
         estimate next to it. The series can be analysed further with the Econometrics class, for example how unusual the
         latest value is (get_level_significance) or how long it has been above or below zero (get_streaks).
@@ -2084,8 +2088,8 @@ class ActivityEconomics:
                 exist the result is returned in full. Defaults to None, which keeps every column.
 
         Returns:
-            pd.DataFrame: The economic data releases, indexed by date, or as time series
-            the values of every event by the period they cover.
+            pd.DataFrame: The economic data releases, indexed by the local date and time of each
+            release, or as time series the values of every event by the period they cover.
 
         Notes:
         - The "Unit" column gives the unit of each release. The "Previous" value is the source's own and can differ

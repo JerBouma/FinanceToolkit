@@ -106,25 +106,65 @@ def _log_server_error(kind: int | str, message: str, *args) -> None:
 UNANSWERED_REQUESTS = {
     "LIMIT REACH": "the API limit of the plan was reached",
     "BANDWIDTH LIMIT REACH": "the bandwidth limit of the plan was reached",
-    "INVALID API KEY": "the API key is invalid",
 }
+
+
+# What a refused API key means for an answer, said once per call rather than per request.
+REFUSED_API_KEY_MESSAGE = (
+    "FinancialModelingPrep refused the API key, so the data only FinancialModelingPrep holds "
+    "is missing from the answer."
+)
+
+
+def report_refused_api_key() -> None:
+    """
+    Reports that FinancialModelingPrep refused the API key, once within
+    log_server_errors_once: a fact about the key rather than about any one request, so it names
+    no endpoint or symbol. Where to get a key follows for users of the package
+    (logger_model.FOR_PACKAGE_USERS), which the MCP server leaves out of its answers.
+    """
+    logged = _server_errors_logged.get()
+
+    if logged is not None:
+        if "INVALID API KEY" in logged:
+            return
+        logged.add("INVALID API KEY")
+
+    logger.error(REFUSED_API_KEY_MESSAGE)
+    logger.error(
+        "Obtain an API key for free or get 15% off the Premium plans by using the following "
+        "affiliate link, which also supports the project: https://www.jeroenbouma.com/fmp",
+        extra=logger_model.FOR_PACKAGE_USERS,
+    )
 
 
 def _unanswered(url: str, error: str) -> pd.DataFrame:
     """
     The error frame of a request that FinancialModelingPrep left without its data (see
     UNANSWERED_REQUESTS), with a warning naming the endpoint and symbol, once per error,
-    endpoint and symbol within log_server_errors_once. It is logged here, where every request
-    passes, so that a dataset built from several requests (the dividends next to the prices)
-    never reads the error as an answer without saying so.
+    endpoint and symbol within log_server_errors_once; a refused key is reported once as a fact
+    about the key (report_refused_api_key), and a probe (error_model.probe_requests) not at all.
+    It is logged here, where every request passes, so that a dataset built from several
+    requests (the dividends next to the prices) never reads the error as an answer without
+    saying so.
 
     Args:
         url (str): The request URL, of which only the endpoint and symbol are named.
-        error (str): The error, a key of UNANSWERED_REQUESTS.
+        error (str): The error, a key of UNANSWERED_REQUESTS or "INVALID API KEY".
 
     Returns:
         pd.DataFrame: An empty frame with the error as its single column.
     """
+    if error_model.is_probing():
+        return pd.DataFrame(columns=[error])
+
+    if error == "INVALID API KEY":
+        # A refused key is a fact about the key rather than about this request: every request
+        # with it is refused, so it is reported once, without an endpoint or symbol.
+        report_refused_api_key()
+        error_model.report_request_failure()
+        return pd.DataFrame(columns=[error])
+
     parts = urlparse(url)
     endpoint = re.sub(r"^/(?:stable|api/v\d+)/", "", parts.path)
     symbol = parse_qs(parts.query).get("symbol", [""])[0]
@@ -525,11 +565,14 @@ def determine_subscription_plan(api_key: str) -> tuple[str, bool]:
         if cached_plan is not None:
             return cached_plan["plan"], cached_plan["invalid_key"]
 
-    determine_plan = get_financial_data(
-        url=f"https://financialmodelingprep.com/stable/income-statement?symbol=AAPL&apikey={api_key}&limit=10",
-        sleep_timer=False,
-        user_subscription="Free",
-    )
+    # A probe rather than a data request: AAPL is no ticker of the user's, so a refusal is
+    # reported by the caller as a fact about the key, not as data missing from an answer.
+    with error_model.probe_requests():
+        determine_plan = get_financial_data(
+            url=f"https://financialmodelingprep.com/stable/income-statement?symbol=AAPL&apikey={api_key}&limit=10",
+            sleep_timer=False,
+            user_subscription="Free",
+        )
 
     plan = "Premium"
     invalid_key = False
@@ -1101,12 +1144,19 @@ def get_intraday_data(
     return_column: str = "Close",
     sleep_timer: bool = True,
     user_subscription: str = "Free",
+    exchange_timezone: str | None = None,
 ):
     """
     Retrieves intraday stock data for the given ticker from Financial Modeling Prep for a specified period.
     If start and/or end date are not provided, it defaults to 5 days from the current date.
 
     Note that when using a Free API key from FinancialModelingPrep it will be limited to 5 days.
+
+    Financial Modeling Prep times each bar of a listing in the local time of its exchange (09:30 for the open in New
+    York, 09:00 in Amsterdam), and the bars of an instrument without an exchange session, such as a cryptocurrency,
+    a currency pair or a commodity, in New York time. With that time zone the bars are put on one clock, UTC, so the
+    bars of different tickers line up by the moment they traded, and the start and end date are UTC days. Each bar is
+    labelled with the minute it starts, also for hourly bars, which start at 09:30 in New York.
 
     Args:
         ticker (str): The ticker symbol to retrieve data for.
@@ -1124,14 +1174,18 @@ def get_intraday_data(
                 Defaults to True.
         user_subscription (str): The subscription type of the user. Defaults to "Free". Used to determine retry logic
             on rate limits.
+        exchange_timezone (str | None, optional): The IANA time zone the bars are timed in, such as
+            "America/New_York" (see historical_model.get_bar_timezone). Defaults to None, which leaves the bars in the
+            exchange's local time.
 
     Raises:
         ValueError: If the start date is after the end date or if the interval is invalid.
 
     Returns:
         pd.DataFrame: A pandas DataFrame object containing the intraday stock data for the given ticker.
-                      The index of the DataFrame is the timestamp of the data (as a Period object) and the columns include
-                      OHLC, Volume, Log Return, and Cumulative Return.
+                      The index of the DataFrame is the minute each bar starts (as a Period object), in UTC when
+                      the exchange's time zone is given, and the columns include OHLC, Volume, Log Return, and
+                      Cumulative Return.
                       Returns an empty DataFrame if data retrieval fails or no data is found for the given parameters.
     """
     # Additional data is collected to ensure return calculations are correct
@@ -1158,8 +1212,9 @@ def get_intraday_data(
 
     historical_data_url = (
         f"https://financialmodelingprep.com/stable/historical-chart/{interval}"
-        f"?symbol={FUTURES_SYMBOLS.get(ticker.upper(), ticker)}&from={start_date_string}"
-        f"&to={end_date_string}&apikey={api_key}"
+        f"?symbol={FUTURES_SYMBOLS.get(ticker.upper(), ticker)}"
+        f"&from={(start_date_value - timedelta(days=1)).strftime('%Y-%m-%d')}"
+        f"&to={(end_date_value + timedelta(days=1)).strftime('%Y-%m-%d')}&apikey={api_key}"
     )
 
     try:
@@ -1183,36 +1238,41 @@ def get_intraday_data(
 
     historical_data = historical_data.sort_index()
 
-    # Compared on the calendar day of each bar: the bars are timestamps such as
-    # "2024-01-02 09:30:00", which a slice up to the date "2024-01-02" leaves out, so the
-    # bars of the end date would not count and a window of a single day would be empty.
-    bar_dates = pd.to_datetime(historical_data.index).normalize()
-
-    if (
-        not historical_data.empty
-        and not (
-            (bar_dates >= pd.Timestamp(start_date_string))
-            & (bar_dates <= pd.Timestamp(end_date_string))
-        ).any()
-    ):
-        logger.warning(
-            "The given start and end date result in no data found for %s", ticker
-        )
-        return pd.DataFrame()
-
-    if interval in ["1min", "5min", "15min", "30min"]:
-        frequency = "min"
-    elif interval in ["1hour", "4hour"]:
-        frequency = "h"
-    else:
+    if interval not in ["1min", "5min", "15min", "30min", "1hour", "4hour"]:
         raise ValueError(
             f"Interval {interval} is not valid. It should be either 1min, 5min, 15min, 30min, 1hour or 4hour."
         )
 
-    historical_data.index = pd.to_datetime(historical_data.index)
-    historical_data.index = pd.DatetimeIndex(historical_data.index).to_period(
-        freq=frequency
+    bar_times = pd.DatetimeIndex(pd.to_datetime(historical_data.index))
+
+    if exchange_timezone:
+        # A local time the clock skips or repeats when daylight saving time starts or ends
+        # has no single instant, so such a bar (outside trading hours but for a coin) is left out.
+        bar_times = bar_times.tz_localize(
+            exchange_timezone, ambiguous="NaT", nonexistent="NaT"
+        )
+        historical_data = historical_data[bar_times.notna()]
+        bar_times = bar_times[bar_times.notna()].tz_convert("UTC").tz_localize(None)
+
+    # The days are asked a day wider on each side, as a UTC day starts and ends on another
+    # day in the exchange's own time, and the bars are kept on the calendar day of their UTC
+    # time: a slice up to the date "2024-01-02" would leave out the bars of that day itself.
+    in_range = (bar_times.normalize() >= pd.Timestamp(start_date_string)) & (
+        bar_times.normalize() <= pd.Timestamp(end_date_string)
     )
+
+    if not in_range.any():
+        if not historical_data.empty:
+            logger.warning(
+                "The given start and end date result in no data found for %s", ticker
+            )
+        return pd.DataFrame()
+
+    historical_data = historical_data[in_range]
+    bar_times = bar_times[in_range]
+
+    # Each bar at the minute it starts: an hour would move New York's 09:30 bar to 09:00.
+    historical_data.index = bar_times.to_period(freq="min")
 
     historical_data = historical_data.rename(
         columns={

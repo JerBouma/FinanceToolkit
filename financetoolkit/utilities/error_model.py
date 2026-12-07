@@ -144,6 +144,10 @@ _call_request_failures: ContextVar[tuple[list[int], ...]] = ContextVar(
     "financetoolkit_call_request_failures", default=()
 )
 
+# Set inside a request that is no data of any answer, such as the probe of the plan of an API
+# key, whose failure is neither counted nor reported per request (see probe_requests).
+_probing: ContextVar[bool] = ContextVar("financetoolkit_probing", default=False)
+
 
 # The single column of the empty frame a source returns instead of an answer.
 ERROR_RESPONSE_COLUMNS = frozenset(
@@ -185,8 +189,11 @@ def is_error_response(response: object) -> bool:
 
 
 def report_request_failure() -> None:
-    """Record that a request failed instead of returning an answer."""
+    """Record that a request failed instead of returning an answer, unless it is a probe."""
     global _request_failures  # noqa: PLW0603
+
+    if _probing.get():
+        return
 
     with _request_failures_lock:
         _request_failures += 1
@@ -220,6 +227,35 @@ def count_request_failures() -> Generator[Callable[[], int]]:
         yield lambda: counter[0]
     finally:
         _call_request_failures.reset(token)
+
+
+@contextmanager
+def probe_requests() -> Generator[None]:
+    """
+    Marks the requests of the block as probes rather than data requests, such as the probe of
+    the plan of an API key, which asks for the statements of a ticker the user may never have
+    asked for. A probe that fails is neither counted as a failed request (see
+    count_request_failures) nor reported as data missing from an answer; its caller reports
+    what the probe found, such as a refused key, in its own words.
+
+    Yields:
+        None: Nothing; the requests of the block are probes until it ends.
+    """
+    token = _probing.set(True)
+    try:
+        yield
+    finally:
+        _probing.reset(token)
+
+
+def is_probing() -> bool:
+    """
+    Whether the running request is a probe (see probe_requests).
+
+    Returns:
+        bool: True inside a probe_requests block.
+    """
+    return _probing.get()
 
 
 def use_strict_errors() -> bool:
@@ -646,12 +682,8 @@ def check_for_error_messages(
             ", ".join(us_stocks_only),
         )
 
-    if invalid_api_key:
-        logger.error(
-            "You have entered an invalid API key from Financial Modeling Prep. Obtain an API key for free "
-            "or get 15% off the Premium plans by using the following affiliate link.\nThis also supports "
-            "the project: https://www.jeroenbouma.com/fmp"
-        )
+    # A refused key was reported where the request was refused (fmp_model.report_refused_api_key),
+    # once for all tickers, as a fact about the key.
 
     if request_failed:
         # The reason (such as "HTTP 500") travels in the attrs of the error frame.

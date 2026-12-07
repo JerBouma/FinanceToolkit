@@ -495,7 +495,8 @@ class ControllerInspector:
             ]
         )
         if self._categories.get("discovery") not in effective:
-            params.append(P("quarterly", POS, default=False, annotation=bool))
+            # Unset by default, so an indicator with a quarterly of its own keeps its default.
+            params.append(P("quarterly", POS, default=None, annotation=bool | None))
 
         if (
             self._categories.get("ticker") in effective

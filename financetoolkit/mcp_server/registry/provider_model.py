@@ -36,10 +36,12 @@ from financetoolkit.mcp_server.registry.diagnostics_model import (
     add_call_input_info,
     call_input_info,
     current_call_messages,
+    current_call_qualifiers,
+    set_call_state_notes,
 )
 from financetoolkit.portfolio.portfolio_controller import Portfolio
 from financetoolkit.toolkit_controller import ANALYST_ESTIMATES_POINT_IN_TIME_DAYS
-from financetoolkit.utilities import validation_model
+from financetoolkit.utilities import error_model, validation_model
 from financetoolkit.utilities.logger_model import get_logger
 from financetoolkit.utilities.sources_model import (
     collect_sources,
@@ -191,6 +193,43 @@ def substitute_benchmark(tickers: list[str]) -> tuple[str | None, str]:
         "A benchmark that is one of the tickers is replaced by the first of "
         f"{', '.join(FALLBACK_BENCHMARKS)} that is not."
     )
+
+
+def request_notes(
+    tickers: list[str], benchmark_ticker: str | None, toolkit_currency: str = ""
+) -> list[str]:
+    """
+    The notes of a ticker request that follow from the request alone: a requested ticker
+    that is the benchmark, and the currency of an investor that an answer is in (it reads
+    like one in the listing currencies, so it says which it is).
+
+    Args:
+        tickers (list[str]): The ticker symbols of the request.
+        benchmark_ticker (str | None): The benchmark ticker of the request.
+        toolkit_currency (str, optional): The currency every amount of money is converted
+            to. Defaults to "", each ticker in its listing currency.
+
+    Returns:
+        list[str]: The notes, empty when there are none.
+    """
+    notes: list[str] = []
+    _, benchmark_note = resolve_benchmark_ticker(tickers, benchmark_ticker)
+
+    if benchmark_note:
+        notes.append(benchmark_note)
+
+    if toolkit_currency:
+        notes.append(
+            f"Amounts of money are converted to {toolkit_currency}: prices and dividends at "
+            "the exchange rate of each day, financial statements at the closing rate "
+            "(balance sheet) and the fiscal-period average rate (income and cash flow), "
+            "quotes and profiles at the latest rate, analyst estimates at the rate of the "
+            "end date; rates, yields and exchange rates (a currency pair such as EURUSD) "
+            "are not, nor the prices of a ticker another note names as left unconverted or "
+            "without an exchange rate."
+        )
+
+    return notes
 
 
 def resolve_benchmark_ticker(
@@ -364,7 +403,7 @@ class ToolkitProvider:
         countries: list[str] | None = None,
         start_date: str = "",
         end_date: str = "",
-        quarterly: bool = False,
+        quarterly: bool | None = False,
         benchmark_ticker: str = "SPY",
         toolkit_risk_free_rate: str = "10y",
         toolkit_basket: bool = False,
@@ -395,7 +434,9 @@ class ToolkitProvider:
                 an empty string which is handled gracefully by the modules.
             end_date (str): ISO-format end date (``YYYY-MM-DD``). Defaults to an
                 empty string.
-            quarterly (bool): Whether to request quarterly granularity. Defaults
+            quarterly (bool | None): Whether to request quarterly granularity, None when
+                the caller did not say: the modules then take False, and an indicator with
+                a quarterly of its own (get_house_prices) keeps its own default. Defaults
                 to ``False`` (annual).
             benchmark_ticker (str): Benchmark symbol used by ticker-category
                 modules. Defaults to ``"SPY"``.
@@ -485,12 +526,19 @@ class ToolkitProvider:
                     ttl=self._cache_ttl,
                 )
                 call_messages = current_call_messages()
-                if cached_messages is not None and call_messages is not None:
-                    kinds = (
-                        cached_messages["Kind"]
-                        if "Kind" in cached_messages.columns
-                        else pd.Series("warning", index=cached_messages.index)
+                kinds = (
+                    cached_messages["Kind"]
+                    if cached_messages is not None and "Kind" in cached_messages.columns
+                    else pd.Series(
+                        "warning",
+                        index=(
+                            cached_messages.index
+                            if cached_messages is not None
+                            else pd.RangeIndex(0)
+                        ),
                     )
+                )
+                if cached_messages is not None and call_messages is not None:
                     call_messages.extend(
                         cached_messages.loc[kinds == "warning", "Message"].astype(str)
                     )
@@ -499,6 +547,13 @@ class ToolkitProvider:
                             cached_messages.loc[kinds == "input", "Message"].astype(str)
                         )
                     )
+                # The notes made from the Toolkit that worked the answer out, which a
+                # Toolkit serving it from the cache (another process) never filled.
+                set_call_state_notes(
+                    list(cached_messages.loc[kinds == "note", "Message"].astype(str))
+                    if cached_messages is not None
+                    else []
+                )
                 # The sources of the call that produced it, as nothing is retrieved now.
                 if cached_messages is not None and "Kind" in cached_messages.columns:
                     for source in cached_messages.loc[
@@ -512,9 +567,15 @@ class ToolkitProvider:
         )
         call_messages = current_call_messages()
         first_message = len(call_messages) if call_messages is not None else 0
+        call_qualifiers = current_call_qualifiers()
+        first_qualifier = len(call_qualifiers) if call_qualifiers is not None else 0
 
-        # The sources the answer's data comes from (see sources_model.track_sources).
-        with collect_sources() as call_sources:
+        # The sources the answer's data comes from (see sources_model.track_sources), and
+        # the requests that failed while it was worked out (see the cache write below).
+        with (
+            collect_sources() as call_sources,
+            error_model.count_request_failures() as failed_requests,
+        ):
             if category == "ticker":
                 # Functionality reached through a sub-module property (ratios, models, options).
                 if not tickers:
@@ -528,7 +589,7 @@ class ToolkitProvider:
                     tickers=tickers,
                     start_date=start_date,
                     end_date=end_date,
-                    quarterly=quarterly,
+                    quarterly=bool(quarterly),
                     benchmark_ticker=benchmark_ticker,
                     toolkit_risk_free_rate=toolkit_risk_free_rate,
                     toolkit_basket=toolkit_basket,
@@ -550,7 +611,7 @@ class ToolkitProvider:
                     tickers=tickers,
                     start_date=start_date,
                     end_date=end_date,
-                    quarterly=quarterly,
+                    quarterly=bool(quarterly),
                     benchmark_ticker=benchmark_ticker,
                     toolkit_risk_free_rate=toolkit_risk_free_rate,
                     toolkit_basket=toolkit_basket,
@@ -629,16 +690,47 @@ class ToolkitProvider:
                     else readable_name(method_name)
                 )
             )
+        # The notes made from the state of the Toolkit that answered (its relabelled fiscal
+        # years, converted statements, tickers without prices, what point_in_time leaves
+        # out), worked out now and kept with
+        # the answer, so a cached answer has them in any process.
+        state_notes = (
+            self.get_transformation_notes(
+                tickers=tickers,
+                start_date=start_date,
+                end_date=end_date,
+                quarterly=bool(quarterly),
+                benchmark_ticker=benchmark_ticker,
+                api_key=effective_key,
+                fred_api_key=effective_fred_key,
+                toolkit_risk_free_rate=toolkit_risk_free_rate,
+                toolkit_basket=toolkit_basket,
+                toolkit_currency=toolkit_currency,
+                point_in_time=point_in_time,
+            )
+            if category in ("ticker", "toolkit") and tickers
+            else []
+        )
+        set_call_state_notes(state_notes)
+
         # An empty result is not cached: it usually means a missing API key or an
         # unreachable source, and a cached copy would keep answering "No data available"
-        # after the key is added or the source is back. Neither is one in which a ticker
-        # was left unconverted or without prices because its currency or exchange rate was
-        # not found: the cached copy would outlive the Toolkit that could not find it.
+        # after the key is added or the source is back. Nor is one worked out while a
+        # request failed (a key the provider refused, a rate limit, which the request layers
+        # count) or while something it should hold went missing (a source that could not be
+        # reached, a stale copy standing in for one: the messages that qualify an answer, see
+        # diagnostics_model.qualifies_answer): what it lacks would be served until the copy
+        # expires, also after the key is put right or the source is back. Nor one in which a
+        # ticker was left unconverted or without prices because its currency or exchange
+        # rate was not found: the cached copy would outlive the Toolkit that could not find
+        # it.
         if (
             self._cache_ttl
             and isinstance(result, pd.DataFrame)
             and not result.empty
             and bool(result.notna().to_numpy().any())
+            and failed_requests() == 0
+            and not (call_qualifiers or [])[first_qualifier:]
             and not any(
                 str(message).startswith(
                     ("No currency found for", "No exchange rate to")
@@ -658,17 +750,31 @@ class ToolkitProvider:
             )
             inputs = call_input_info()
             sources = sorted(call_sources)
-            if warnings or inputs or sources:
+            # Everything the answer's notes are made from, so a cached answer reads as the
+            # one worked out now.
+            stored = {
+                "warning": warnings,
+                "input": inputs,
+                "source": sources,
+                "note": state_notes,
+            }
+            if any(stored.values()):
                 self._cache.set(
                     source=MCP_CACHE_SOURCE,
                     dataset=MCP_CACHE_MESSAGES_DATASET,
                     entity=f"{module_name}.{method_name}",
                     data=pd.DataFrame(
                         {
-                            "Message": [*warnings, *inputs, *sources],
-                            "Kind": ["warning"] * len(warnings)
-                            + ["input"] * len(inputs)
-                            + ["source"] * len(sources),
+                            "Message": [
+                                message
+                                for messages in stored.values()
+                                for message in messages
+                            ],
+                            "Kind": [
+                                kind
+                                for kind, messages in stored.items()
+                                for _ in messages
+                            ],
                         }
                     ),
                     parameters=cache_params,
@@ -815,25 +921,8 @@ class ToolkitProvider:
                 when the Toolkit instance has not yet fetched any financial statements,
                 apart from the benchmark note, which depends on the request alone.
         """
-        notes: list[str] = []
-
         # Derived from the request alone, so it is reported even when the data fetch below fails.
-        _, benchmark_note = resolve_benchmark_ticker(tickers, benchmark_ticker)
-        if benchmark_note:
-            notes.append(benchmark_note)
-
-        # From the request as well: an answer in the currency of an investor reads like one in
-        # the listing currencies, so it says which it is.
-        if toolkit_currency:
-            notes.append(
-                f"Amounts of money are converted to {toolkit_currency}: prices and dividends at "
-                "the exchange rate of each day, financial statements at the closing rate "
-                "(balance sheet) and the fiscal-period average rate (income and cash flow), "
-                "quotes and profiles at the latest rate, analyst estimates at the rate of the "
-                "end date; rates, yields and exchange rates (a currency pair such as EURUSD) "
-                "are not, nor the prices of a ticker another note names as left unconverted or "
-                "without an exchange rate."
-            )
+        notes: list[str] = request_notes(tickers, benchmark_ticker, toolkit_currency)
 
         try:
             effective_key = resolve_api_key() or api_key or self._api_key
@@ -1369,7 +1458,7 @@ class ToolkitProvider:
         method_name: str,
         start_date: str,
         end_date: str,
-        quarterly: bool,
+        quarterly: bool | None,
         countries: list[str] | None = None,
         api_key: str = "",
         fred_api_key: str = "",
@@ -1388,8 +1477,11 @@ class ToolkitProvider:
                 module instances (ignored for discovery).
             end_date (str): ISO formatted end date (YYYY-MM-DD) used when creating
                 module instances (ignored for discovery).
-            quarterly (bool): Whether the module instance should operate on quarterly
-                data (used for Economics and FixedIncome).
+            quarterly (bool | None): Whether the module instance should operate on quarterly
+                data (used for Economics and FixedIncome), None when the caller did not say
+                (False for the instance). A method with a quarterly of its own (the house and
+                rent prices, the household savings rate and debt to income) receives it as
+                well when it is given, and keeps its own default otherwise.
             countries (list[str] | None): Optional list of country identifiers to pass
                 to the called method or to use for post-call column filtering if the
                     method does not accept a 'countries' parameter.
@@ -1410,6 +1502,8 @@ class ToolkitProvider:
         # Keyed by whichever key affects the module, so users and keys never collide.
         effective_key = api_key or self._api_key
         effective_fred_key = fred_api_key or self._fred_api_key
+        requested_quarterly = quarterly
+        quarterly = bool(quarterly)
         if point_in_time and module_name != "economics":
             raise ValueError(
                 f"point_in_time applies to the macroeconomic indicators of FRED only: {method_name} "
@@ -1464,11 +1558,15 @@ class ToolkitProvider:
                 self._standalone_cache.keep(cache_key, instance)
 
         method = getattr(instance, method_name)
+        sig = inspect.signature(method)
+
+        # The instance's quarterly does not reach a method that decides it itself.
+        if requested_quarterly is not None and "quarterly" in sig.parameters:
+            kwargs["quarterly"] = requested_quarterly
 
         # If the method accepts a 'countries' parameter, pass it through.
         countries_handled = False
         if countries:
-            sig = inspect.signature(method)
             if "countries" in sig.parameters:
                 kwargs["countries"] = countries
                 countries_handled = True

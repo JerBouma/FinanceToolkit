@@ -29,6 +29,36 @@ ANSWER_DECIMALS = 4
 ANSWER_SIGNIFICANT_DIGITS = 4
 
 
+def _timestamp_text(timestamp: pd.Timestamp) -> str:
+    """
+    A timestamp as text: the date alone when it is a date (midnight), with the time of day
+    when it has one, such as the time a quote was taken, and with UTC added when it carries
+    a time zone (it is shown on that clock).
+
+    Args:
+        timestamp (pd.Timestamp): The timestamp.
+
+    Returns:
+        str: The date, or the date and time, e.g. "2026-12-04" or "2026-12-04 21:00:01".
+    """
+    zone = ""
+    if timestamp.tzinfo is not None:
+        timestamp = timestamp.tz_convert("UTC").tz_localize(None)
+        zone = " UTC"
+
+    if timestamp == timestamp.normalize():
+        return timestamp.strftime("%Y-%m-%d") + zone
+
+    return (
+        timestamp.strftime(
+            "%Y-%m-%d %H:%M"
+            if timestamp.second == 0 and timestamp.microsecond == 0
+            else "%Y-%m-%d %H:%M:%S"
+        )
+        + zone
+    )
+
+
 def _clean(val: Any) -> int | float | str | bool | None:
     """Convert a single value to a JSON-serializable Python primitive."""
     try:
@@ -39,7 +69,7 @@ def _clean(val: Any) -> int | float | str | bool | None:
     if isinstance(val, pd.Period):
         return str(val)
     if isinstance(val, pd.Timestamp):
-        return val.strftime("%Y-%m-%d")
+        return _timestamp_text(val)
     if isinstance(val, np.integer):
         return int(val)
     if isinstance(val, np.bool_):
@@ -65,7 +95,7 @@ def _clean_key(key: Any) -> str:
     if isinstance(key, pd.Period):
         return str(key)
     if isinstance(key, pd.Timestamp):
-        return key.strftime("%Y-%m-%d")
+        return _timestamp_text(key)
     return str(key)
 
 
@@ -1024,6 +1054,55 @@ def _fit_to_size(
 MAXIMUM_FILLED_DATES = 5
 
 
+def _bar_grid(index: pd.PeriodIndex, traded: np.ndarray) -> tuple[int, set[int]]:
+    """
+    The grid of a ticker's intraday bars: their length, the most common step between the
+    bars it traded, and the minutes within that length they start at. New York's hourly
+    bars start at 30 minutes past the hour in UTC and those of Amsterdam, a coin or a
+    currency at the full hour, so in a table of both each is empty on the other's rows.
+
+    Args:
+        index (pd.PeriodIndex): The minutes of the table's rows.
+        traded (np.ndarray): Whether the ticker traded a bar starting on each row.
+
+    Returns:
+        tuple[int, set[int]]: The bar length in minutes and the minutes (counted from midnight,
+        modulo that length) its bars start at, or (0, set()) with fewer than two bars.
+    """
+    minutes = index[traded].hour * 60 + index[traded].minute
+    steps = np.diff(
+        (index[traded].start_time - pd.Timestamp(0)) // pd.Timedelta(minutes=1)
+    )
+
+    if len(steps) == 0 or (steps <= 0).all():
+        return 0, set()
+
+    length = int(pd.Series(steps[steps > 0]).mode().iloc[0])
+
+    return length, {int(minute) % length for minute in minutes}
+
+
+def _bar_start_text(length: int, offsets: set[int]) -> str:
+    """The start times of a grid of bars in words, as minutes past the hour (":00") for
+    bars of up to an hour and as times of the day ("01:00, 05:00") for longer ones."""
+    if length <= 60 and 60 % length == 0:  # noqa: PLR2004
+        starts = sorted(
+            {minute for offset in offsets for minute in range(offset, 60, length)}
+        )
+        return (
+            "at " + ", ".join(f":{minute:02d}" for minute in starts) + " past the hour"
+        )
+
+    starts = sorted(
+        {minute for offset in offsets for minute in range(offset, 1440, length)}
+    )
+    return (
+        "at "
+        + ", ".join(f"{minute // 60:02d}:{minute % 60:02d}" for minute in starts)
+        + " UTC"
+    )
+
+
 def shows_column(label: Any, show_columns: list[str] | None) -> bool:
     """
     Whether a column stays in the answer with show_columns, which keeps a column when any
@@ -1071,9 +1150,12 @@ def filled_day_notes(
     transform: str | list[str] | None = None,
 ) -> list[str]:
     """
-    Names the days a ticker did not trade, such as an exchange holiday, in daily prices that
-    carry its last price over them (fill_nan). Such a day repeats the last close with a
-    Volume of 0 and no Return, which reads as a flat day on a chart.
+    Names the rows a ticker has no price of its own on in prices that carry its last price
+    over them (fill_nan): in daily prices the days it did not trade, such as an exchange
+    holiday; in intraday bars the times outside its exchange's trading hours, and the times
+    its bars do not start at, as the bars of another exchange, a coin or a currency start
+    at other minutes. Such a row repeats the last close with a Volume of 0 and no Return,
+    which reads as a flat bar on a chart.
 
     Args:
         result (Any): The answer of a tool call, prices with (column, ticker) columns, before
@@ -1084,18 +1166,34 @@ def filled_day_notes(
             named in the notes as it ran over the repeated closes as they are. Defaults to None.
 
     Returns:
-        list[str]: A note per ticker with filled days, empty for any other answer.
+        list[str]: A note per ticker with filled rows, empty for any other answer.
     """
     if not is_price_table(result):
         return []
 
     notes = []
+    # Rows of periods shorter than a day are intraday bars, labelled by the minute each starts.
+    intraday = (
+        isinstance(result.index, pd.PeriodIndex)
+        and len(result.index) > 0
+        and (result.index[0] + 1).start_time - result.index[0].start_time
+        < pd.Timedelta(days=1)
+    )
+    reason = (
+        "outside the trading hours of its exchange"
+        if intraday
+        else "a holiday on its exchange"
+    )
     # The steps of a transform run over the table as it is, repeated closes included, which
     # the transformed values no longer show.
     effect = (
-        f"and transform={transform!r} ran over them as they are"
-        if transform
-        else "so they do not count in returns or volatility"
+        "those rows repeat the last close with a Volume of 0 and no Return, "
+        + (
+            f"and transform={transform!r} ran over them as they are"
+            if transform
+            else "so they do not count in returns or volatility"
+        )
+        + ". fill_nan=false leaves them empty."
     )
 
     for ticker in result["Close"].columns:
@@ -1111,8 +1209,29 @@ def filled_day_notes(
             & close.eq(close.shift())
             & result["Volume"][ticker].eq(0)
             & result["Return"][ticker].isna()
-        )
-        dates = [str(date) for date in result.index[filled.to_numpy()]]
+        ).to_numpy()
+
+        # A row between bars of the ticker's own grid falls outside its trading hours; a row
+        # off that grid is a time no bar of it starts at, whether or not it was trading then.
+        off_grid = np.zeros(len(filled), dtype=bool)
+        if intraday and filled.any():
+            length, offsets = _bar_grid(
+                result.index, (close.notna().to_numpy() & ~filled)
+            )
+            if length:
+                row_minutes = result.index.hour * 60 + result.index.minute
+                off_grid = filled & ~np.isin(
+                    np.asarray(row_minutes) % length, list(offsets)
+                )
+
+                if off_grid.any():
+                    notes.append(
+                        f"{ticker} has no bar starting at {off_grid.sum()} of the times in this "
+                        f"table, as its bars start {_bar_start_text(length, offsets)} and those "
+                        f"of another ticker or the benchmark at other minutes: {effect}"
+                    )
+
+        dates = [str(date) for date in result.index[filled & ~off_grid]]
 
         if dates:
             shown = ", ".join(dates[:MAXIMUM_FILLED_DATES])
@@ -1122,10 +1241,8 @@ def filled_day_notes(
                 else ""
             )
             notes.append(
-                f"{ticker} did not trade on {shown}{more} (a holiday on its exchange, "
-                "while another ticker or the benchmark traded): those rows repeat the last "
-                f"close with a Volume of 0 and no Return, {effect}. fill_nan=false leaves them "
-                "empty."
+                f"{ticker} did not trade on {shown}{more} ({reason}, "
+                f"while another ticker or the benchmark traded): {effect}"
             )
 
     return notes

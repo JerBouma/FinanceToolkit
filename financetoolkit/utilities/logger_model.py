@@ -19,6 +19,16 @@ CREDENTIAL_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
+# Passed as `extra` with a warning that qualifies whatever answer the call gives, such as a
+# cached copy standing in for a source that could not be reached, so the MCP server names it
+# beside the rows (an error always does; see mcp_server/registry/diagnostics_model.py).
+QUALIFIES_ANSWER = {"qualifies_answer": True}
+
+# Passed as `extra` with a message meant for users of the package itself, such as where to
+# get a FinancialModelingPrep key, which the MCP server leaves out of its answers: it says what
+# its own users can do in its own words (see mcp_server/registry/diagnostics_model.py).
+FOR_PACKAGE_USERS = {"for_package_users": True}
+
 # Renders the traceback of a record before it is redacted.
 _TRACEBACK_FORMATTER = logging.Formatter()
 

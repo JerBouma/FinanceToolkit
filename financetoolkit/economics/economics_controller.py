@@ -456,7 +456,12 @@ class EconomicsBase:
         history = prices["United States"].dropna()
         shared = history.index.intersection(recent.dropna().index)
 
-        if measure == "consumer_price_index" and not shared.empty:
+        if measure == "consumer_price_index":
+            if shared.empty:
+                # The BLS index has its own base (1982-84 = 100), which only a month both
+                # have can bring to the BIS's 2010 = 100 of the other countries.
+                return prices
+
             # Rebased to the BIS's 2010 = 100 on the latest month both have.
             recent = (
                 recent * history[shared[-1]] / recent.loc[shared[-1], "United States"]

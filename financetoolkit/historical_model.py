@@ -12,6 +12,8 @@ from financetoolkit import fmp_model, helpers, yfinance_model
 from financetoolkit.cache import frame_model, policy_model
 from financetoolkit.cache.cache_controller import Cache
 from financetoolkit.utilities import error_model, logger_model
+from financetoolkit.utilities.logger_model import QUALIFIES_ANSWER
+from financetoolkit.utilities.sources_model import without_sources
 from financetoolkit.utilities.statistics_model import (
     PERIOD_TRANSLATION,
     apply_rounding,
@@ -23,15 +25,21 @@ from financetoolkit.utilities.statistics_model import (
 logger = logger_model.get_logger()
 
 
+# Intraday bars are labelled with the minute they start, also hourly ones (09:30 in New York).
 INTERVAL_STR = {
     "1min": "min",
     "5min": "min",
     "15min": "min",
     "30min": "min",
-    "1hour": "h",
-    "4hour": "h",
+    "1hour": "min",
+    "4hour": "min",
     "1d": "D",
 }
+
+# The exchanges FinancialModelingPrep quotes instruments without an exchange session on,
+# whose intraday bars it times in its own clock, New York time, rather than an exchange's.
+SESSIONLESS_EXCHANGES = {"CRYPTO", "FOREX", "COMMODITY"}
+FINANCIAL_MODELING_PREP_TIMEZONE = "America/New_York"
 
 # Minimum fraction of the requested span a response must itself span to be treated as "available" rather than a truncated data-plan limitation -- see _covers_requested_range's own docstring.  # noqa: E501
 MIN_COVERAGE_RATIO = 0.5
@@ -323,6 +331,8 @@ def get_historical_data(
         "divide_ohlc_by": divide_ohlc_by,
         # The dividend limit depends on the plan, so a Free frame is not a Premium one.
         "user_subscription": user_subscription,
+        # Intraday bars are stored in UTC, not in the local time of their exchange.
+        **({"clock": "UTC"} if interval not in ("1d", "1wk", "1mo", "1y") else {}),
     }
     # yfinance before 1.6 returned the repaired prices of a listing quoted in pence (GBp, ZAc,
     # ILA) in pounds, rand or shekels, so Yahoo Finance frames stored before it are not used.
@@ -479,6 +489,11 @@ def get_historical_data(
                     return_column=return_column,
                     sleep_timer=sleep_timer,
                     user_subscription=user_subscription,
+                    exchange_timezone=get_bar_timezone(
+                        ticker=ticker,
+                        api_key=api_key,
+                        user_subscription=user_subscription,
+                    ),
                 )
 
                 if not historical_data.empty:
@@ -847,6 +862,61 @@ def get_historical_data(
         return historical_data, no_data
 
     return pd.DataFrame(), no_data
+
+
+def get_bar_timezone(
+    ticker: str, api_key: str, user_subscription: str = "Free"
+) -> str | None:
+    """
+    The time zone FinancialModelingPrep times the intraday bars of a ticker in. A listing
+    on an exchange is timed in the time zone of its exchange, such as "Europe/Amsterdam"
+    for ASML.AS, as Yahoo Finance describes the listing (cached per ticker, as it rarely
+    changes; a detail of the bars rather than data of the answer, so Yahoo Finance is not
+    named as a source of it). An instrument without an exchange session, which
+    FinancialModelingPrep quotes on its CRYPTO, FOREX or COMMODITY exchange, is timed in
+    FinancialModelingPrep's own clock, New York time, whatever time zone another source
+    gives it (Yahoo Finance gives BTC-USD UTC and EURUSD=X London time).
+
+    Args:
+        ticker (str): The ticker.
+        api_key (str): The FinancialModelingPrep API key.
+        user_subscription (str): The FinancialModelingPrep subscription. Defaults to "Free".
+
+    Returns:
+        str | None: The IANA time zone, or None when it is not known, with a warning that
+        the ticker's bars stay in the exchange's own time.
+    """
+    quote, _ = fmp_model.get_quote(
+        tickers=ticker, api_key=api_key, user_subscription=user_subscription
+    )
+
+    exchange = (
+        quote.loc["Exchange"].iloc[0]
+        if not quote.empty and "Exchange" in quote.index
+        else None
+    )
+
+    if isinstance(exchange, str) and exchange.upper() in SESSIONLESS_EXCHANGES:
+        return FINANCIAL_MODELING_PREP_TIMEZONE
+
+    with without_sources():
+        statistics = yfinance_model.get_historical_statistics(ticker)
+
+    timezone = (
+        statistics.get("Exchange Timezone Name") if not statistics.empty else None
+    )
+
+    if isinstance(timezone, str) and timezone:
+        return timezone
+
+    logger.warning(
+        "The time zone of the exchange of %s is not known, so its intraday bars are in the "
+        "exchange's own time rather than in UTC like the others.",
+        ticker,
+        extra=QUALIFIES_ANSWER,
+    )
+
+    return None
 
 
 def fill_non_trading_days(

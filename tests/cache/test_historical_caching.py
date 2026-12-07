@@ -279,6 +279,18 @@ def test_intraday_data_is_cached(cache, monkeypatch):
         )
 
     monkeypatch.setattr(historical_model.fmp_model, "get_intraday_data", fake_intraday)
+    # The exchange of the listing, from FinancialModelingPrep's quote, and its time zone,
+    # which Yahoo Finance's statistics of the listing hold.
+    monkeypatch.setattr(
+        historical_model.fmp_model,
+        "get_financial_data",
+        lambda url, **kwargs: pd.DataFrame([{"symbol": "AAPL", "exchange": "NASDAQ"}]),
+    )
+    monkeypatch.setattr(
+        historical_model.yfinance_model,
+        "get_historical_statistics",
+        lambda ticker: pd.Series({"Exchange Timezone Name": "America/New_York"}),
+    )
 
     def run():
         return historical_model.get_historical_data(

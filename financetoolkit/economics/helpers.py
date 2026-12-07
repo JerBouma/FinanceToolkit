@@ -40,7 +40,7 @@ from financetoolkit.utilities.error_model import (
     check_option,
     join_options,
 )
-from financetoolkit.utilities.logger_model import get_logger
+from financetoolkit.utilities.logger_model import QUALIFIES_ANSWER, get_logger
 from financetoolkit.utilities.sources_model import record_source
 from financetoolkit.utilities.statistics_model import normalize_country_name
 
@@ -87,6 +87,60 @@ COUNTRY_CODES: dict[str, str] = {
     # Aggregates and the codes that differ from ISO 3166 in Eurostat and BIS data.
     "EL": "Greece", "LI": "Liechtenstein", "XM": "Euro Area", "EA": "Euro Area",
     "EU27_2020": "European Union",
+}  # fmt: skip
+
+# The time zone of each country's capital, where its statistics office and central bank
+# publish, so a release is dated by the day it came out there (Japan's 8:50 on Monday is
+# 23:50 UTC on Sunday). A country with several zones takes its capital's (New York for the
+# United States, Sydney for Australia); the euro area that of Eurostat in Luxembourg, which
+# shares the ECB's in Frankfurt; the World UTC. The zones are the IANA time zone database's.
+COUNTRY_TIME_ZONES: dict[str, str] = {
+    "AE": "Asia/Dubai", "AL": "Europe/Tirane", "AM": "Asia/Yerevan",
+    "AO": "Africa/Luanda", "AR": "America/Argentina/Buenos_Aires", "AT": "Europe/Vienna",
+    "AU": "Australia/Sydney", "AZ": "Asia/Baku", "BA": "Europe/Sarajevo",
+    "BD": "Asia/Dhaka", "BE": "Europe/Brussels", "BG": "Europe/Sofia",
+    "BH": "Asia/Bahrain", "BR": "America/Sao_Paulo", "BW": "Africa/Gaborone",
+    "BY": "Europe/Minsk", "CA": "America/Toronto", "CH": "Europe/Zurich",
+    "CL": "America/Santiago", "CN": "Asia/Shanghai", "CO": "America/Bogota",
+    "CR": "America/Costa_Rica", "CV": "Atlantic/Cape_Verde", "CY": "Asia/Nicosia",
+    "CZ": "Europe/Prague", "DE": "Europe/Berlin", "DK": "Europe/Copenhagen",
+    "DO": "America/Santo_Domingo", "EC": "America/Guayaquil", "EE": "Europe/Tallinn",
+    "EG": "Africa/Cairo", "ER": "Africa/Asmara", "ES": "Europe/Madrid",
+    "ET": "Africa/Addis_Ababa", "EU": "Europe/Luxembourg", "FI": "Europe/Helsinki",
+    "FJ": "Pacific/Fiji", "FR": "Europe/Paris", "GB": "Europe/London",
+    "GE": "Asia/Tbilisi", "GH": "Africa/Accra", "GN": "Africa/Conakry",
+    "GR": "Europe/Athens", "GT": "America/Guatemala", "HK": "Asia/Hong_Kong",
+    "HR": "Europe/Zagreb", "HU": "Europe/Budapest", "ID": "Asia/Jakarta",
+    "IE": "Europe/Dublin", "IL": "Asia/Jerusalem", "IN": "Asia/Kolkata",
+    "IQ": "Asia/Baghdad", "IS": "Atlantic/Reykjavik", "IT": "Europe/Rome",
+    "JM": "America/Jamaica", "JO": "Asia/Amman", "JP": "Asia/Tokyo",
+    "KE": "Africa/Nairobi", "KG": "Asia/Bishkek", "KH": "Asia/Phnom_Penh",
+    "KR": "Asia/Seoul", "KW": "Asia/Kuwait", "KZ": "Asia/Almaty", "LB": "Asia/Beirut",
+    "LK": "Asia/Colombo", "LT": "Europe/Vilnius", "LU": "Europe/Luxembourg",
+    "LV": "Europe/Riga", "LY": "Africa/Tripoli", "MA": "Africa/Casablanca",
+    "MD": "Europe/Chisinau", "ME": "Europe/Podgorica", "MK": "Europe/Skopje",
+    "ML": "Africa/Bamako", "MN": "Asia/Ulaanbaatar", "MO": "Asia/Macau",
+    "MT": "Europe/Malta", "MU": "Indian/Mauritius", "MV": "Indian/Maldives",
+    "MW": "Africa/Blantyre", "MX": "America/Mexico_City", "MY": "Asia/Kuala_Lumpur",
+    "MZ": "Africa/Maputo", "NA": "Africa/Windhoek", "NG": "Africa/Lagos",
+    "NL": "Europe/Amsterdam", "NO": "Europe/Oslo", "NP": "Asia/Kathmandu",
+    "NZ": "Pacific/Auckland", "OM": "Asia/Muscat", "PA": "America/Panama",
+    "PE": "America/Lima", "PG": "Pacific/Port_Moresby", "PH": "Asia/Manila",
+    "PK": "Asia/Karachi", "PL": "Europe/Warsaw", "PS": "Asia/Hebron",
+    "PT": "Europe/Lisbon", "PY": "America/Asuncion", "QA": "Asia/Qatar",
+    "RO": "Europe/Bucharest", "RS": "Europe/Belgrade", "RU": "Europe/Moscow",
+    "RW": "Africa/Kigali", "SA": "Asia/Riyadh", "SC": "Indian/Mahe",
+    "SE": "Europe/Stockholm", "SG": "Asia/Singapore", "SI": "Europe/Ljubljana",
+    "SK": "Europe/Bratislava", "SL": "Africa/Freetown", "SN": "Africa/Dakar",
+    "ST": "Africa/Sao_Tome", "SV": "America/El_Salvador", "TH": "Asia/Bangkok",
+    "TJ": "Asia/Dushanbe", "TM": "Asia/Ashgabat", "TN": "Africa/Tunis",
+    "TR": "Europe/Istanbul", "TW": "Asia/Taipei", "TZ": "Africa/Dar_es_Salaam",
+    "UA": "Europe/Kyiv", "UG": "Africa/Kampala", "UK": "Europe/London",
+    "US": "America/New_York", "UY": "America/Montevideo", "UZ": "Asia/Tashkent",
+    "VN": "Asia/Ho_Chi_Minh", "WL": "UTC", "XK": "Europe/Belgrade",
+    "ZA": "Africa/Johannesburg", "ZM": "Africa/Lusaka", "ZW": "Africa/Harare",
+    "EL": "Europe/Athens", "LI": "Europe/Vaduz", "XM": "Europe/Luxembourg",
+    "EA": "Europe/Luxembourg", "EU27_2020": "Europe/Luxembourg",
 }  # fmt: skip
 
 # The periods a high-frequency series can be returned in, with the PeriodIndex frequency
@@ -306,6 +360,7 @@ def collect_cached_data(
                 source,
                 description,
                 error,
+                extra=QUALIFIES_ANSWER,
             )
             return stale_data
 
@@ -346,7 +401,9 @@ def collect_cached_data(
         cache.set(source=source, dataset=dataset, entity=entity, data=data)
 
     if data.empty and not expect_empty:
-        logger.warning("%s returned no %s.", source, description)
+        logger.warning(
+            "%s returned no %s.", source, description, extra=QUALIFIES_ANSWER
+        )
 
     return data
 
@@ -427,6 +484,7 @@ def collect_ranged_data(
                 source,
                 description,
                 error,
+                extra=QUALIFIES_ANSWER,
             )
             return cached_data
 
@@ -455,6 +513,7 @@ def collect_ranged_data(
             fetch_start,
             fetch_end,
             error,
+            extra=QUALIFIES_ANSWER,
         )
         return cached_data
 
@@ -475,6 +534,7 @@ def collect_ranged_data(
             description,
             fetch_start,
             fetch_end,
+            extra=QUALIFIES_ANSWER,
         )
 
     if cached_data is not None and not cached_data.empty:
@@ -1121,7 +1181,9 @@ def extend_with_recent(
     Only observations after the last one in the history are added, and only when both
     publishers agree on every month they share. When they do not, the recent source is
     not the same series after all and the history is returned unchanged, so a change in
-    definition can never introduce a break.
+    definition can never introduce a break. When the history has nothing for the country
+    (the slower publisher could not be reached or has not covered it), the faster
+    publisher's observations are the country's series on their own.
 
     Args:
         history (pd.DataFrame): The full series, one column per country.
@@ -1134,19 +1196,25 @@ def extend_with_recent(
     Returns:
         pd.DataFrame: The history with the newer observations added to that column.
     """
-    if (
-        history.empty
-        or recent.empty
-        or country not in history.columns
-        or country not in recent.columns
-    ):
+    if recent.empty or country not in recent.columns:
         return history
 
-    existing = history[country].dropna()
+    existing = history[country].dropna() if country in history.columns else pd.Series()
     newer = recent[country].dropna()
 
-    if existing.empty:
+    if newer.empty:
         return history
+
+    if existing.empty:
+        # Nothing to agree on or to extend: the same figures from the faster publisher are
+        # all there is for the country, which is better than leaving it out.
+        extended = history.reindex(history.index.union(newer.index))
+        extended[country] = newer
+
+        for source in recent_sources or ():
+            record_source(source)
+
+        return extended
 
     shared = existing.index.intersection(newer.index)
 

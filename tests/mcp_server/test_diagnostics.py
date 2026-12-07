@@ -305,3 +305,66 @@ def test_the_premium_and_market_values_a_cost_of_capital_rests_on_are_notes():
     ]
 
     assert diagnostics_model.missing_data_notes(messages) == messages
+
+
+def test_an_answer_says_what_a_key_or_plan_gives_without_the_offer():
+    """The package's FinancialModelingPrep messages reach an answer without the sign-up offer,
+    through the handler every logged message of a call passes."""
+    from financetoolkit.discovery.discovery_model import (  # noqa: PLC0415
+        ERROR_RESPONSE_MESSAGES,
+    )
+    from financetoolkit.utilities import error_model  # noqa: PLC0415
+
+    logger = get_logger()
+
+    with diagnostics_model.capture_call_messages() as messages:
+        # The plan, limit and Free plan messages of the request layer, as it logs them.
+        error_model.check_for_error_messages(
+            {
+                "AAPL": pd.DataFrame(columns=["EXCLUSIVE ENDPOINT"]),
+                "MSFT": pd.DataFrame(columns=["LIMIT REACH"]),
+                "ASML.AS": pd.DataFrame(columns=["US STOCKS ONLY"]),
+            },
+            user_subscription="Free",
+            delete_tickers=False,
+        )
+        # Discovery's message, which ends with the offer after a semicolon.
+        logger.error(ERROR_RESPONSE_MESSAGES["EXCLUSIVE ENDPOINT"], "stock-screener")
+        # A message whose only word on the key is the sentence with the link.
+        logger.error(
+            "The requested data requires the api_key parameter to be set, consider obtaining "
+            "a key with the following link: https://www.jeroenbouma.com/fmp"
+        )
+        logger.warning("A message without an offer stays as it is.")
+
+    text = " ".join(messages)
+    for offer in ("15%", "affiliate", "jeroenbouma.com/fmp", "supports the project"):
+        assert offer not in text
+
+    # What informs stays: the plan, the limit and the tickers it is about.
+    assert any("not available in the Free plan" in m and "AAPL" in m for m in messages)
+    assert any("limit" in m and "MSFT" in m for m in messages)
+    assert any("US stocks only" in m and "ASML.AS" in m for m in messages)
+    assert any(m.startswith("stock-screener is an endpoint") for m in messages)
+    assert diagnostics_model.FMP_KEY_NOTE in messages
+    assert "A message without an offer stays as it is." in messages
+
+
+def test_a_message_keeps_its_own_plan_or_key_wording_and_gets_a_plain_one_only_if_it_had_none():
+    offer = "You can get 15% off by using the following affiliate link: https://www.jeroenbouma.com/fmp"
+
+    assert (
+        diagnostics_model.without_fmp_offer(
+            f"This needs a Premium subscription. {offer}"
+        )
+        == "This needs a Premium subscription."
+    )
+    assert (
+        diagnostics_model.without_fmp_offer(f"Consider upgrading your plan, {offer}")
+        == diagnostics_model.FMP_PLAN_NOTE
+    )
+    assert (
+        diagnostics_model.without_fmp_offer(f"Obtain a key here: {offer}")
+        == diagnostics_model.FMP_KEY_NOTE
+    )
+    assert diagnostics_model.without_fmp_offer("No offer at all") == "No offer at all"

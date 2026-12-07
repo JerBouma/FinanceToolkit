@@ -412,7 +412,7 @@ h1 { margin: 20px 0 6px; font-size: 1.55rem; letter-spacing: -0.01em; }
   <span class="err"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg></span>
   <h1>The sign-in didn&rsquo;t go through</h1>
   <p class="msg">$message</p>
-  <p class="next">$next If it keeps failing, the <a href="https://www.jeroenbouma.com/projects/financetoolkit/mcp#remote-server">setup guide</a> has the steps per assistant, or <a href="https://github.com/JerBouma/FinanceToolkit/issues">open an issue</a>.</p>
+  <p class="next">$next If it keeps failing, the <a href="https://www.jeroenbouma.com/projects/financetoolkit/mcp#installation">setup guide</a> has the steps per assistant, or <a href="https://github.com/JerBouma/FinanceToolkit/issues">open an issue</a>.</p>
 </div>
 </main>""",
     )

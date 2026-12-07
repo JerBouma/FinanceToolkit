@@ -174,9 +174,12 @@ def to_series_frame(data: pd.DataFrame | pd.Series | dict) -> pd.DataFrame:
     return frame
 
 
-def get_changes(levels: pd.DataFrame, changes: str | None) -> pd.DataFrame:
+def get_changes(
+    levels: pd.DataFrame, changes: str | None, periods: int = 1
+) -> pd.DataFrame:
     """
-    The change of every series from one observation to the next. Every series is taken
+    The change of every series from one observation to the next, or over `periods`
+    observations. Every series is taken
     at its own observations, so a monthly series next to a daily one gets its monthly
     changes, and a series that is not observed on a holiday gets the change over the gap
     rather than none.
@@ -188,6 +191,9 @@ def get_changes(levels: pd.DataFrame, changes: str | None) -> pd.DataFrame:
             zero or negative) or None (the series are changes already). The percentage
             change is (x - previous) / |previous|, so a rise from -10 to -5 is +50%
             rather than -50%; a change from zero is NaN.
+        periods (int, optional): The number of observations the change spans, so 5 on daily
+            data is the change over five observations of the series (overlapping, one per
+            date). Defaults to 1.
 
     Returns:
         pd.DataFrame: The changes at the dates of the levels; the first observation of each
@@ -204,10 +210,12 @@ def get_changes(levels: pd.DataFrame, changes: str | None) -> pd.DataFrame:
         if changes == "percentage":
             # Dividing by the absolute previous value keeps the sign of the change when
             # the base is negative (a loss shrinking from -10 to -5 is an increase).
-            return drop_non_finite(observed.diff() / observed.shift().abs())
+            return drop_non_finite(
+                observed.diff(periods) / observed.shift(periods).abs()
+            )
         if changes == "log":
-            return np.log(observed.where(observed > 0)).diff()
-        return observed.diff()
+            return np.log(observed.where(observed > 0)).diff(periods)
+        return observed.diff(periods)
 
     return levels.apply(change).reindex(levels.index)
 

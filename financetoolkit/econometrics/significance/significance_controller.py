@@ -5,6 +5,7 @@ __docformat__ = "google"
 import numpy as np
 import pandas as pd
 
+from financetoolkit.econometrics import data_model
 from financetoolkit.econometrics.diagnostics import diagnostics_model
 from financetoolkit.econometrics.helpers import get_observations_per_year
 from financetoolkit.helpers import split_values
@@ -302,6 +303,7 @@ class SignificanceEconometrics:
         period: str | None = None,
         window: int | None = None,
         alpha: float = 0.05,
+        horizon: int = 1,
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
@@ -310,7 +312,7 @@ class SignificanceEconometrics:
         Calculate how unusual each move of every series is: the change in units of its trailing
         volatility and of its trailing Value at Risk, its percentile among the earlier moves and
         the date of the last move at least as large in the same direction ("the largest one-day
-        rise since").
+        rise since"), for a move of one period or of several ("the largest five-day fall since").
 
         The significance of a move is how unusual a change of a series is for that series. A return only says how far
         a price moved, not whether that is a lot for the asset: a 3% day can be ordinary for a volatile stock and
@@ -357,6 +359,11 @@ class SignificanceEconometrics:
                 52 for a weekly one.
             alpha (float, optional): The tail probability of the trailing historic Value at Risk
                 the VaR Multiple divides by (0.05 for the 95% VaR). Defaults to 0.05.
+            horizon (int, optional): The number of periods a move spans: 5 with daily data measures
+                the change over the last five observations of each series on every date, against the
+                earlier five-day changes. The change follows the data's own definition (the
+                difference, percentage or log change of the levels, the total return over the
+                periods through the Toolkit). Defaults to 1, the change from one period to the next.
             include_benchmark (bool, optional): Whether to include the benchmark of a Toolkit.
                 Defaults to False.
             rounding (int | None, optional): The number of decimals to round the results to.
@@ -384,6 +391,10 @@ class SignificanceEconometrics:
           when it is included. With Econometrics(data=...) it measures any series, and when the data takes differences
           as its changes a yield, rate or spread moves in points, so a rise of the 2-year Treasury yield from 4.56% to
           4.73% is a move of 0.0017, measured against the earlier daily moves of the same yield.
+        - With a horizon of h periods, Change(t) is the change from t - h to t and the moves overlap, one per
+          date: the volatility, the VaR and the percentile compare it with the earlier h-period changes, and
+          Largest Since names the end date of the last h-period move at least as large. A horizon needs the
+          levels, so data given as changes (changes=None) only take a horizon of 1.
         - w is the window and alpha the quantile of the Value at Risk.
         - Related measures: get_level_significance.
 
@@ -418,10 +429,25 @@ class SignificanceEconometrics:
                 "alpha must be between 0 and 1, e.g. 0.05 for the 95% VaR."
             )
 
-        changes = self._filter_benchmark(
-            self._get_series_column(period, "Return"),
-            include_benchmark=include_benchmark,
-        )
+        validate_window("horizon", horizon, 1)
+        if horizon == 1:
+            changes = self._get_series_column(period, "Return")
+        elif self._changes is None:
+            raise InvalidArgumentError(
+                "A horizon above 1 needs the levels of the series, and the data were given as "
+                "changes (changes=None). Pass the levels with changes='percentage', 'log' or "
+                "'difference', or use horizon=1."
+            )
+        else:
+            # From the levels, so the change over the horizon is defined as a one-period change
+            # is: the difference of a rate over five days rather than the sum of five rounded
+            # differences, and the total return from Adj Close as the Toolkit's returns are.
+            changes = data_model.get_changes(
+                self._get_series_column(period, "Adj Close"),
+                self._changes,
+                periods=horizon,
+            )
+        changes = self._filter_benchmark(changes, include_benchmark=include_benchmark)
 
         def default_window(series_changes: pd.Series) -> int:
             # The "daily" period of data= holds every series at its own dates, so a monthly

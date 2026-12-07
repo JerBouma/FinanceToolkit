@@ -1069,6 +1069,61 @@ def test_get_move_significance_measures_yield_moves_in_points():
     assert latest.loc["2 Year", "Volatility Multiple"] > 3  # noqa: PLR2004
 
 
+def test_get_move_significance_over_a_horizon_measures_the_change_over_those_days():
+    from financetoolkit import Econometrics
+    from financetoolkit.utilities.error_model import InvalidArgumentError
+
+    days = pd.bdate_range("2025-01-01", periods=80)
+    rng = np.random.default_rng(3)
+    yields = pd.DataFrame(
+        {"2 Year": 0.04 + np.cumsum(rng.normal(0, 0.0003, len(days)))}, index=days
+    )
+    # A fall of 0.004 spread over the last five days, no single day of which stands out.
+    yields.iloc[-5:, 0] -= np.linspace(0.0008, 0.004, 5)
+
+    significance = Econometrics(
+        data=yields, changes="difference"
+    ).get_move_significance(window=20, horizon=5, rounding=10)
+
+    # Independently: the five-day differences, scaled by the sample volatility of the 20
+    # five-day differences before each day.
+    five_day = yields["2 Year"].diff(5).dropna()
+    expected_volatility = five_day.rolling(20).std(ddof=1).shift(1)
+    latest = significance.iloc[-1].unstack(level=0)
+    assert latest.loc["2 Year", "Return"] == pytest.approx(five_day.iloc[-1])
+    assert latest.loc["2 Year", "Volatility Multiple"] == pytest.approx(
+        five_day.iloc[-1] / expected_volatility.iloc[-1]
+    )
+    assert latest.loc["2 Year", "Percentile"] == pytest.approx(1.0)
+    assert pd.isna(latest.loc["2 Year", "Largest Since"])
+
+    # Data given as changes have no levels to take a five-day change from.
+    with pytest.raises(InvalidArgumentError, match="levels"):
+        Econometrics(data=yields.diff(), changes=None).get_move_significance(horizon=5)
+    with pytest.raises(InvalidArgumentError):
+        Econometrics(data=yields, changes="difference").get_move_significance(horizon=0)
+
+
+def test_move_significance_of_the_toolkit_over_a_horizon_is_the_total_return(
+    econometrics_module,
+):
+    significance = econometrics_module.get_move_significance(window=20, horizon=5)
+
+    adjusted_close = econometrics_module._historical_data["daily"]["Adj Close"]
+    ticker = adjusted_close.columns[0]
+    prices = adjusted_close[ticker].dropna()
+    expected = (prices / prices.shift(5) - 1).dropna()
+
+    measured = significance[("Return", ticker)].dropna()
+    pd.testing.assert_series_equal(
+        measured,
+        expected.loc[measured.index],
+        check_names=False,
+        check_dtype=False,
+        atol=1e-4,
+    )
+
+
 def _prices_with_a_holiday():
     """
     Three days of a Toolkit price history in which ASML did not trade on the second day

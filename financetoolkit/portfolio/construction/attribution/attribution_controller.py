@@ -285,11 +285,17 @@ class AttributionConstruction:
         ).sum()
 
     def _get_exposures(
-        self, assets: list[str], by: str, alternative: str = ""
+        self,
+        assets: list[str],
+        by: str,
+        alternative: str = "",
+        by_profile: list[str] | None = None,
     ) -> dict[str, pd.Series]:
         """
         The sector, country or holding exposure of every asset; the alternative is named
         when the company profiles the sectors and countries of stocks come from are missing.
+        The assets that have no fund data, and so the sector or country of their company
+        profile as a stock has, are added to by_profile when it is given.
         """
         if self._fund_function is None:
             raise InvalidArgumentError(
@@ -342,6 +348,8 @@ class AttributionConstruction:
                 )
                 for asset, value in classification.dropna().items():
                     exposures[asset] = pd.Series({value: 1.0})
+                if by_profile is not None:
+                    by_profile.extend(classification.dropna().index)
 
         return exposures
 

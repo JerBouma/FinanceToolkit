@@ -3,11 +3,13 @@
 __docformat__ = "google"
 
 import functools
+from contextvars import ContextVar
 from typing import Literal
 
 import numpy as np
 import pandas as pd
 
+from financetoolkit.portfolio.construction.attribution import attribution_model
 from financetoolkit.portfolio.construction.optimization import (
     estimation_model,
     optimization_model,
@@ -53,6 +55,50 @@ DEFAULT_STACKING_METHODS = (
     "hierarchical_risk_parity",
     "minimum_cvar",
 )
+
+# The assets the look-through bounds of the optimizer that is running count by their
+# company profile, per classification (see _get_group_shares); None outside an optimizer.
+_COUNTED_BY_PROFILE: ContextVar[dict[str, list[str]] | None] = ContextVar(
+    "counted_by_profile", default=None
+)
+
+
+def note_profile_fallback(method):
+    """
+    Names, once the optimizer has its weights, the assets its look-through bounds counted
+    by their company profile for want of fund data: a fund whose data is missing is not
+    told from a stock, and its profile holds where it is registered and the sector of its
+    manager, not what it holds. One warning, which says for which of the sector and the
+    country bounds each asset was counted this way (a fund can have the weights of one and
+    not of the other) and which the MCP server shows among its notes; an optimizer that is
+    refused leaves without it, so its answer keeps the reason of the refusal.
+    """
+
+    @functools.wraps(method)
+    def wrapper(self, *args, **kwargs):
+        token = _COUNTED_BY_PROFILE.set({})
+        try:
+            result = method(self, *args, **kwargs)
+            counted = _COUNTED_BY_PROFILE.get()
+        finally:
+            _COUNTED_BY_PROFILE.reset(token)
+        if counted:
+            # The classifications that share their assets are named together.
+            kinds: dict[tuple[str, ...], list[str]] = {}
+            for classification, names in counted.items():
+                kinds.setdefault(tuple(names), []).append(classification.lower())
+            logger.warning(
+                "No fund data is available for %s: the bounds read the company profile "
+                "instead, as for a stock. Of a fund, the profile holds where it is "
+                "registered and the sector of its manager, not what it holds.",
+                " and ".join(
+                    f"the {' and '.join(together)} of {', '.join(names)}"
+                    for names, together in kinds.items()
+                ),
+            )
+        return result
+
+    return wrapper
 
 
 @filter_shown_columns
@@ -184,12 +230,15 @@ class OptimizationConstruction:
         maximum_weight: float | dict[str, float] = 1.0,
         sector_bounds: dict[str, tuple[float, float]] | None = None,
         country_bounds: dict[str, tuple[float, float]] | None = None,
+        look_through: bool = False,
     ) -> dict:
         """
         The weight constraints of the optimizers: the per-asset bounds as given and the
         sector and country bounds with the sector and country of each asset from the
         company profiles, which are only retrieved when a sector or country is bounded.
-        Countries can be named in full or by their two-letter code.
+        Countries can be named in full or by their two-letter code. With look_through the
+        bounds are on what the assets hold: the share of each asset in every sector or
+        country, a fund by its sector or country weights (see _get_group_shares).
         """
         bounds = {
             classification: group_bounds
@@ -200,33 +249,104 @@ class OptimizationConstruction:
             if group_bounds
         }
         groups = None
-        if bounds:
+        alternative = (
+            "bound the assets one by one with minimum_weight and maximum_weight"
+        )
+        if bounds and look_through:
+            groups = pd.concat(
+                {
+                    classification: self._get_group_shares(
+                        assets, classification, alternative
+                    )
+                    for classification in bounds
+                },
+                axis=1,
+            )
+        elif bounds:
             groups = pd.DataFrame(
                 {
                     classification: self._get_classification(
-                        assets,
-                        classification,
-                        "bound the assets one by one with minimum_weight and "
-                        "maximum_weight",
+                        assets, classification, alternative
                     )
                     for classification in bounds
                 }
             )
-            if "Country" in bounds:
-                from financetoolkit.economics.helpers import (  # noqa: PLC0415
-                    COUNTRY_CODES,
-                )
+        if "Country" in bounds:
+            from financetoolkit.economics.helpers import (  # noqa: PLC0415
+                COUNTRY_CODES,
+            )
 
-                bounds["Country"] = {
-                    COUNTRY_CODES.get(country, country): bound
-                    for country, bound in bounds["Country"].items()
-                }
+            bounds["Country"] = {
+                COUNTRY_CODES.get(country, country): bound
+                for country, bound in bounds["Country"].items()
+            }
         return {
             "minimum_weight": minimum_weight,
             "maximum_weight": maximum_weight,
             "groups": groups,
             "group_bounds": bounds or None,
         }
+
+    def _get_group_shares(
+        self, assets: list[str], classification: str, alternative: str
+    ) -> pd.DataFrame:
+        """
+        The share of each asset in every sector or country with the funds looked through,
+        as the look-through exposure spreads its weight (see
+        attribution_model.get_exposure_shares): a fund by its sector or country weights,
+        scaled down when they sum to more than one and with the part they leave out as
+        "Other", a stock fully towards its own, and the benchmark as the fund it is. An
+        asset without them (a fund without such weights, a stock without a profile) is
+        "Unclassified", so the bounds on the sectors or countries cannot be checked for its
+        weight, which a logged warning says. An asset without any fund data counts by its
+        company profile, as a stock does: whether it is a fund cannot be told then, which
+        the optimizer says once it has its weights (see note_profile_fallback).
+        """
+        tickers = {
+            asset: (
+                self._benchmark_name
+                if asset == BENCHMARK_TICKER and self._benchmark_name
+                else asset
+            )
+            for asset in assets
+        }
+        # A fund that is both a holding and the benchmark is retrieved once.
+        by_profile: list[str] = []
+        exposures = self._get_exposures(
+            list(dict.fromkeys(tickers.values())),
+            classification.lower(),
+            alternative,
+            by_profile,
+        )
+        counted = _COUNTED_BY_PROFILE.get()
+        if by_profile and counted is not None:
+            counted[classification] = [
+                asset for asset, ticker in tickers.items() if ticker in by_profile
+            ]
+        unknown = [
+            asset for asset, ticker in tickers.items() if ticker not in exposures
+        ]
+        if unknown:
+            # Worded as the warnings on missing data, which the MCP server shows as notes.
+            logger.warning(
+                "No %s data is available for %s, so the %s bounds cannot be checked for "
+                "them: their weight counts as Unclassified.",
+                classification.lower(),
+                ", ".join(unknown),
+                classification.lower(),
+            )
+        return (
+            pd.DataFrame(
+                {
+                    asset: attribution_model.get_exposure_shares(exposures.get(ticker))
+                    .groupby(level=0)
+                    .sum()
+                    for asset, ticker in tickers.items()
+                }
+            )
+            .T.reindex(assets)
+            .fillna(0.0)
+        )
 
     def _add_hierarchical_risk(
         self,
@@ -256,6 +376,7 @@ class OptimizationConstruction:
         return self._round(table, rounding)
 
     @handle_errors
+    @note_profile_fallback
     def get_minimum_variance_weights(
         self,
         period: str = "daily",
@@ -273,6 +394,8 @@ class OptimizationConstruction:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
         Calculate the weights of the minimum variance portfolio: the fully invested portfolio of
@@ -383,6 +506,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                get_look_through_exposure shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per asset and for the portfolio, the Weight, Expected Return,
@@ -401,7 +529,15 @@ class OptimizationConstruction:
           ratios use the average risk free rate over the same periods.
         - Every optimizer with weight bounds takes the same constraints. Sector and
           country bounds limit the total weight of the assets in a group (an asset
-          without a sector or country, such as the benchmark, is in none). A gross
+          without a sector or country, such as the benchmark, is in none). With
+          look_through=True they limit what the assets hold instead, as
+          get_look_through_exposure shows it: a fund counts towards each sector or
+          country by its share in the fund, Σ_i s_{i,g} w_i (shares that sum to more
+          than one scaled down, the part a fund leaves out as "Other"), the benchmark
+          included when it is a fund, and an asset without such data as "Unclassified",
+          which a logged warning names. An asset without any fund data counts by its
+          profile, as a stock; with the weights a logged warning names those too, as a
+          fund whose data is missing is among them. A gross
           exposure limit is linearized with one extra variable t_i ≥ |w_i| per asset
           (t_i ≥ w_i, t_i ≥ -w_i, Σ t_i ≤ the limit), so the solution stays exact. A
           maximum turnover from the current weights is linearized the same way, with one
@@ -452,6 +588,7 @@ class OptimizationConstruction:
                 maximum_weight,
                 sector_bounds,
                 country_bounds,
+                look_through,
             ),
             net_exposure=net_exposure,
             gross_exposure=gross_exposure,
@@ -465,6 +602,7 @@ class OptimizationConstruction:
         return self._round(self._add_turnover(table, weights, current), rounding)
 
     @handle_errors
+    @note_profile_fallback
     def get_maximum_sharpe_weights(
         self,
         period: str = "daily",
@@ -485,6 +623,8 @@ class OptimizationConstruction:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
         Calculate the weights of the maximum Sharpe ratio portfolio.
@@ -608,6 +748,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                get_look_through_exposure shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per asset and for the portfolio, the Weight, Expected Return,
@@ -675,6 +820,7 @@ class OptimizationConstruction:
                 maximum_weight,
                 sector_bounds,
                 country_bounds,
+                look_through,
             ),
             net_exposure=net_exposure,
             gross_exposure=gross_exposure,
@@ -694,6 +840,7 @@ class OptimizationConstruction:
         )
 
     @handle_errors
+    @note_profile_fallback
     def get_mean_variance_weights(
         self,
         target_return: float | None = None,
@@ -717,6 +864,8 @@ class OptimizationConstruction:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
         Calculate the weights of a mean-variance efficient portfolio.
@@ -854,6 +1003,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                get_look_through_exposure shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per asset and for the portfolio, the Weight, Expected Return,
@@ -925,6 +1079,7 @@ class OptimizationConstruction:
                 maximum_weight,
                 sector_bounds,
                 country_bounds,
+                look_through,
             ),
             net_exposure=net_exposure,
             gross_exposure=gross_exposure,
@@ -945,6 +1100,7 @@ class OptimizationConstruction:
         )
 
     @handle_errors
+    @note_profile_fallback
     def get_efficient_frontier(
         self,
         points: int = 20,
@@ -965,6 +1121,8 @@ class OptimizationConstruction:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
         Calculate the efficient frontier: the portfolios with the lowest volatility for every level of expected
@@ -1112,6 +1270,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                get_look_through_exposure shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per portfolio on the frontier (numbered from the lowest risk), its
@@ -1166,6 +1329,7 @@ class OptimizationConstruction:
                 maximum_weight,
                 sector_bounds,
                 country_bounds,
+                look_through,
             ),
             net_exposure=net_exposure,
             gross_exposure=gross_exposure,
@@ -1176,6 +1340,7 @@ class OptimizationConstruction:
         return self._round(frontier, rounding)
 
     @handle_errors
+    @note_profile_fallback
     def get_risk_parity_weights(
         self,
         risk_budget: dict[str, float] | None = None,
@@ -1191,6 +1356,8 @@ class OptimizationConstruction:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
         Calculate the risk parity weights: the portfolio in which every asset contributes the
@@ -1523,6 +1690,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                get_look_through_exposure shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per asset and for the portfolio, the Weight, Expected Return,
@@ -1592,6 +1764,7 @@ class OptimizationConstruction:
             maximum_weight,
             sector_bounds,
             country_bounds,
+            look_through,
         )
         if risk_measure == "volatility":
             weights = optimization_model.get_risk_parity_weights(
@@ -2239,6 +2412,7 @@ class OptimizationConstruction:
         return self._round(table, rounding)
 
     @handle_errors
+    @note_profile_fallback
     def get_hierarchical_equal_risk_contribution_weights(
         self,
         linkage_method: str = "ward",
@@ -2259,6 +2433,8 @@ class OptimizationConstruction:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
         Calculate the Hierarchical Equal Risk Contribution (HERC) weights, which split the
@@ -2394,6 +2570,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                get_look_through_exposure shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per asset and for the portfolio, the Weight, Expected Return,
@@ -2468,6 +2649,7 @@ class OptimizationConstruction:
                 maximum_weight,
                 sector_bounds,
                 country_bounds,
+                look_through,
             ),
             distance=distance,
             returns=returns,
@@ -2886,6 +3068,7 @@ class OptimizationConstruction:
         )
 
     @handle_errors
+    @note_profile_fallback
     def get_maximum_omega_weights(
         self,
         minimum_acceptable_return: float = 0.0,
@@ -2903,6 +3086,8 @@ class OptimizationConstruction:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
         Calculate the weights of the portfolio with the highest Omega ratio over the historical
@@ -2984,6 +3169,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                get_look_through_exposure shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per asset and for the portfolio, the Weight, Expected Return,
@@ -3045,6 +3235,7 @@ class OptimizationConstruction:
                 maximum_weight,
                 sector_bounds,
                 country_bounds,
+                look_through,
             ),
             net_exposure=net_exposure,
             gross_exposure=gross_exposure,
@@ -3067,6 +3258,7 @@ class OptimizationConstruction:
         return self._round(self._add_turnover(table, weights, current), rounding)
 
     @handle_errors
+    @note_profile_fallback
     def get_mean_risk_weights(
         self,
         risk_measure: Literal[
@@ -3103,6 +3295,8 @@ class OptimizationConstruction:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
         Calculate the weights of a mean-risk portfolio with a risk measure other than the
@@ -3482,6 +3676,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                get_look_through_exposure shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per asset and for the portfolio, the Weight, Expected Return,
@@ -3583,6 +3782,7 @@ class OptimizationConstruction:
                 maximum_weight,
                 sector_bounds,
                 country_bounds,
+                look_through,
             ),
             net_exposure=net_exposure,
             gross_exposure=gross_exposure,
@@ -3773,6 +3973,7 @@ class OptimizationConstruction:
         return self._round(corners, rounding)
 
     @handle_errors
+    @note_profile_fallback
     def get_worst_case_mean_variance_weights(
         self,
         uncertainty: str = "box",
@@ -3796,6 +3997,8 @@ class OptimizationConstruction:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
         Calculate the weights of a worst-case (robust) mean-variance portfolio.
@@ -3932,6 +4135,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                get_look_through_exposure shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per asset and for the portfolio, the Weight, Expected Return,
@@ -4020,6 +4228,7 @@ class OptimizationConstruction:
                 maximum_weight,
                 sector_bounds,
                 country_bounds,
+                look_through,
             ),
             net_exposure=net_exposure,
             gross_exposure=gross_exposure,
@@ -4067,6 +4276,7 @@ class OptimizationConstruction:
         return self._round(self._add_turnover(table, weights, current), rounding)
 
     @handle_errors
+    @note_profile_fallback
     def get_distributionally_robust_cvar_weights(
         self,
         alpha: float = 0.05,
@@ -4084,6 +4294,8 @@ class OptimizationConstruction:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
         Calculate the weights of the distributionally robust mean-CVaR portfolio.
@@ -4173,6 +4385,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                get_look_through_exposure shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per asset and for the portfolio, the Weight, Expected Return,
@@ -4241,6 +4458,7 @@ class OptimizationConstruction:
                 maximum_weight,
                 sector_bounds,
                 country_bounds,
+                look_through,
             ),
             net_exposure=net_exposure,
             gross_exposure=gross_exposure,
@@ -4268,6 +4486,7 @@ class OptimizationConstruction:
         return self._round(self._add_turnover(table, weights, current), rounding)
 
     @handle_errors
+    @note_profile_fallback
     def get_maximum_diversification_weights(
         self,
         period: str = "daily",
@@ -4284,6 +4503,8 @@ class OptimizationConstruction:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
         Calculate the weights of the maximum diversification portfolio.
@@ -4378,6 +4599,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                get_look_through_exposure shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per asset and for the portfolio, the Weight, Expected Return,
@@ -4433,6 +4659,7 @@ class OptimizationConstruction:
                 maximum_weight,
                 sector_bounds,
                 country_bounds,
+                look_through,
             ),
             net_exposure=net_exposure,
             gross_exposure=gross_exposure,
@@ -4449,6 +4676,7 @@ class OptimizationConstruction:
         return self._round(self._add_turnover(table, weights, current), rounding)
 
     @handle_errors
+    @note_profile_fallback
     def get_minimum_tracking_error_weights(
         self,
         objective: str = "tracking_error",
@@ -4467,6 +4695,8 @@ class OptimizationConstruction:
         maximum_turnover: float | None = None,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
         Calculate the weights of the portfolio of the Toolkit's assets that follows the
@@ -4574,6 +4804,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                get_look_through_exposure shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per asset and for the portfolio, the Weight, Expected Return,
@@ -4645,6 +4880,7 @@ class OptimizationConstruction:
                 maximum_weight,
                 sector_bounds,
                 country_bounds,
+                look_through,
             ),
             net_exposure=net_exposure,
             gross_exposure=gross_exposure,
@@ -4682,6 +4918,7 @@ class OptimizationConstruction:
         )
 
     @handle_errors
+    @note_profile_fallback
     def get_growth_optimal_weights(
         self,
         method: str = "exact",
@@ -4700,6 +4937,8 @@ class OptimizationConstruction:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
         Calculate the weights of the growth optimal (Kelly) portfolio.
@@ -4805,6 +5044,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                get_look_through_exposure shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per asset, for the Cash (when the fraction is not one) and for the
@@ -4869,6 +5113,7 @@ class OptimizationConstruction:
                 maximum_weight,
                 sector_bounds,
                 country_bounds,
+                look_through,
             ),
             net_exposure=net_exposure,
             gross_exposure=gross_exposure,
@@ -4894,6 +5139,7 @@ class OptimizationConstruction:
         return self._round(table, rounding)
 
     @handle_errors
+    @note_profile_fallback
     def get_resampled_efficient_weights(
         self,
         objective: str = "maximum_sharpe",
@@ -4917,6 +5163,8 @@ class OptimizationConstruction:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
         Calculate the weights of the resampled efficient portfolio (Michaud resampling).
@@ -5037,6 +5285,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                get_look_through_exposure shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per asset and for the portfolio, the Weight (the average over
@@ -5112,6 +5365,7 @@ class OptimizationConstruction:
                 maximum_weight,
                 sector_bounds,
                 country_bounds,
+                look_through,
             ),
             net_exposure=net_exposure,
             gross_exposure=gross_exposure,
@@ -5134,6 +5388,7 @@ class OptimizationConstruction:
         return self._round(self._add_turnover(table, weights, current), rounding)
 
     @handle_errors
+    @note_profile_fallback
     def get_black_litterman_weights(
         self,
         views: dict[str, float] | None = None,
@@ -5157,6 +5412,8 @@ class OptimizationConstruction:
         gross_exposure: float | None = None,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
         Calculate the Black-Litterman expected returns and the weights they lead to.
@@ -5369,6 +5626,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                get_look_through_exposure shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per asset its Market Weight, Implied Return, Black-Litterman Return
@@ -5487,6 +5749,7 @@ class OptimizationConstruction:
                     maximum_weight,
                     sector_bounds,
                     country_bounds,
+                    look_through,
                 ),
                 net_exposure=net_exposure,
                 gross_exposure=gross_exposure,
@@ -5567,6 +5830,7 @@ class OptimizationConstruction:
                 maximum_weight,
                 sector_bounds,
                 country_bounds,
+                look_through,
             ),
             net_exposure=net_exposure,
             gross_exposure=gross_exposure,

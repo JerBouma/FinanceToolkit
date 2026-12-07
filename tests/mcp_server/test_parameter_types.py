@@ -202,6 +202,22 @@ def test_a_weight_bound_is_a_number_or_one_per_ticker(
     assert captured[-1]["sector_bounds"] == {"Technology": (0, 0.8)}
 
 
+def test_the_sector_and_country_bounds_can_look_through_funds(schemas, captured):
+    assert types_of(schemas["portfolio"]["look_through"]) == {"boolean"}
+    call(
+        "portfolio",
+        {
+            "indicator": "get_minimum_variance_weights",
+            "tickers": "AAPL,MSFT",
+            "country_bounds": {"US": [0, 0.6]},
+            "look_through": True,
+        },
+    )
+
+    assert captured[-1]["look_through"] is True
+    assert captured[-1]["country_bounds"] == {"US": (0, 0.6)}
+
+
 def test_the_tools_with_a_risk_free_rate_take_the_toolkit_setting(schemas):
     # Performance, risk, models and portfolio use the Toolkit's risk free rate; options has a
     # risk_free_rate of its own (the rate as a number), so it keeps that one.

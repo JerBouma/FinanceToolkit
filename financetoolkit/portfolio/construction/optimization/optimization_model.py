@@ -134,13 +134,23 @@ def _group_members(
 ):
     """
     Per bounded group its classification, name, minimum, maximum and which of the assets
-    are in it (1 or 0 per asset), after checking that the bounds can be read.
+    are in it (1 or 0 per asset, or the share of each asset in it when the groups hold
+    those), after checking that the bounds can be read.
     """
     for classification, bounds_per_group in (group_bounds or {}).items():
         if groups is None or classification not in groups.columns:
             raise ValueError(f"The assets have no {classification} to group them by.")
         membership = groups[classification].reindex(assets)
-        known = sorted(membership.dropna().unique().astype(str))
+        # With a column per group the table holds the share of each asset in every group
+        # (a fund counted by what it holds) rather than the one group an asset is in.
+        shares = membership.fillna(0) if isinstance(membership, pd.DataFrame) else None
+        known = sorted(
+            (
+                membership.dropna().unique()
+                if shares is None
+                else shares.columns[(shares != 0).any()]
+            ).astype(str)
+        )
         for group, group_bound in bounds_per_group.items():
             if (
                 not isinstance(group_bound, list | tuple)
@@ -160,9 +170,9 @@ def _group_members(
                 raise ValueError(
                     f"The minimum of {classification} {group!r} is above its maximum."
                 )
-            yield classification, group, low, high, (membership == group).to_numpy(
-                dtype=float
-            )
+            yield classification, group, low, high, (
+                membership == group if shares is None else shares[group]
+            ).to_numpy(dtype=float)
 
 
 def get_weight_constraints(
@@ -185,7 +195,9 @@ def get_weight_constraints(
     - Per asset, minimum_weight ≤ w_i ≤ maximum_weight; a bound given as {asset: bound}
       applies to the assets it names, the others keep 0 (minimum) or 1 (maximum).
     - Per group (e.g. a sector or country), the weights of its assets sum to between the
-      group's minimum and maximum, Σ_{i ∈ g} w_i.
+      group's minimum and maximum, Σ_{i ∈ g} w_i. When the groups hold the share s_{i,g}
+      of each asset in every group (a fund that is looked through to its sector or country
+      weights), the bounds are on Σ_i s_{i,g} w_i instead.
     - The net exposure Σ w_i equals net_exposure (1 for a fully invested portfolio, 0 for
       a market neutral one). A net exposure of 0 or below needs a negative minimum_weight
       for at least one asset.
@@ -208,7 +220,10 @@ def get_weight_constraints(
             asset, or per asset. Defaults to 1.
         groups (pd.DataFrame | None, optional): The group of each asset per
             classification, one row per asset and one column per classification (e.g.
-            "Sector" and "Country"); an asset without a group is in none. Defaults to None.
+            "Sector" and "Country"); an asset without a group is in none. With two column
+            levels, the classification and the group, it holds the share of each asset
+            in every group instead, e.g. 0.9 under ("Country", "United States") for a
+            fund with 90% of its holdings there. Defaults to None.
         group_bounds (dict[str, dict[str, tuple[float, float]]] | None, optional): Per
             classification, the minimum and maximum total weight per group, e.g.
             {"Sector": {"Technology": (0, 0.4)}}. Defaults to None.

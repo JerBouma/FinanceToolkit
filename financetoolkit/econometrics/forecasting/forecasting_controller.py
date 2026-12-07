@@ -1243,35 +1243,34 @@ class ForecastingEconometrics:
         As an example:
 
         ```python
-        from financetoolkit import Economics, Econometrics
+        from financetoolkit import Toolkit
 
-        economics = Economics(start_date="2015-01-01", end_date="2025-12-31")
-
-        consumer_prices = economics.get_consumer_price_index(
-            countries=["Germany"], period="monthly"
+        toolkit = Toolkit(
+            ["XLE", "XLU"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2015-01-01",
+            end_date="2025-12-31",
         )
 
-        econometrics = Econometrics(data=consumer_prices)
-
-        econometrics.get_seasonal_decomposition()["Germany"].tail(12)
+        toolkit.econometrics.get_seasonal_decomposition(period="monthly")["XLE"].tail(12)
         ```
 
         Which returns:
 
-        |            |   Trend |   Seasonal |   Remainder |   Seasonally Adjusted |
-        |:-----------|--------:|-----------:|------------:|----------------------:|
-        | 2025-01-31 | 130.613 |    -0.8784 |      0.1653 |               130.778 |
-        | 2025-02-28 | 130.843 |    -0.4037 |      0.0909 |               130.934 |
-        | 2025-03-31 | 131.077 |    -0.1021 |      0.0354 |               131.112 |
-        | 2025-04-30 | 131.312 |     0.3577 |     -0.0193 |               131.292 |
-        | 2025-05-31 | 131.547 |     0.1905 |      0.0228 |               131.57  |
-        | 2025-06-30 | 131.782 |     0.209  |     -0.1206 |               131.661 |
-        | 2025-07-31 | 132.016 |     0.5188 |     -0.155  |               131.861 |
-        | 2025-08-31 | 132.25  |     0.2493 |     -0.0298 |               132.221 |
-        | 2025-09-30 | 132.485 |     0.3737 |     -0.0884 |               132.396 |
-        | 2025-10-31 | 132.719 |     0.4889 |     -0.0378 |               132.681 |
-        | 2025-11-30 | 132.953 |    -0.4441 |      0.1408 |               133.094 |
-        | 2025-12-31 | 133.188 |    -0.4974 |      0.1093 |               133.297 |
+        | Date    |   Trend |   Seasonal |   Remainder |   Seasonally Adjusted |
+        |:--------|--------:|-----------:|------------:|----------------------:|
+        | 2025-01 | 42.0379 |    -1.189  |      0.7307 |               42.7686 |
+        | 2025-02 | 42.0466 |     0.3014 |      0.8258 |               42.8723 |
+        | 2025-03 | 42.0752 |     2.4826 |      0.1241 |               42.1993 |
+        | 2025-04 | 42.1088 |    -1.4475 |     -2.1713 |               39.9375 |
+        | 2025-05 | 42.1428 |    -3.2566 |      0.0963 |               42.2391 |
+        | 2025-06 | 42.1768 |    -0.805  |     -0.4912 |               41.6856 |
+        | 2025-07 | 42.2108 |     0.8304 |     -1.0037 |               41.207  |
+        | 2025-08 | 42.2454 |     1.4042 |     -0.0793 |               42.1661 |
+        | 2025-09 | 42.2817 |     0.8484 |      0.3015 |               42.5832 |
+        | 2025-10 | 42.3205 |     0.0777 |      0.4453 |               42.7658 |
+        | 2025-11 | 42.3625 |     2.0401 |     -0.4313 |               41.9312 |
+        | 2025-12 | 42.4079 |     0.3568 |      1.0765 |               43.4843 |
         """
         check_option("method", method, ["stl", "mstl", "classical"])
         period = period if period else "daily"

@@ -62,7 +62,9 @@ class _CallMessageHandler(logging.Handler):
     def emit(self, record: logging.LogRecord) -> None:
         messages = _CALL_MESSAGES.get()
 
-        if messages is None:
+        # A message for users of the package (logger_model.FOR_PACKAGE_USERS), such as where to
+        # get a key, is no part of an answer.
+        if messages is None or getattr(record, "for_package_users", False):
             return
 
         # The inputs an option model reports (show_input_info) are logged as information;

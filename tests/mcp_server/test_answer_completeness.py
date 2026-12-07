@@ -469,3 +469,111 @@ def test_a_row_on_the_bar_grid_of_a_ticker_is_outside_its_hours():
         "A did not trade on 2026-12-03 13:00, 2026-12-03 14:00, 2026-12-03 15:00 "
         "(outside the trading hours of its exchange, "
     )
+
+
+# ── A refused API key is one note about the key (#911) ──────────────────────────────────────
+
+
+@pytest.fixture(name="refused_key_server")
+def fixture_refused_key_server(monkeypatch):
+    """A server whose FinancialModelingPrep key is refused on every request, with Yahoo
+    Finance's prices of the tickers asked for and no statements."""
+    import asyncio
+
+    from financetoolkit.mcp_server import mcp_controller
+
+    requested: list[str] = []
+
+    def get_request(url, timeout=60):  # noqa: ARG001
+        requested.append(url)
+        return response(url, '{"Error Message": "Invalid API KEY. Please retry."}', 401)
+
+    def yahoo_prices(ticker, start, end, **kwargs):  # noqa: ARG001
+        index = pd.period_range(start=start, end=end, freq="B")
+        return pd.DataFrame(
+            {
+                "Open": 100.0,
+                "High": 100.0,
+                "Low": 100.0,
+                "Close": 100.0,
+                "Adj Close": 100.0,
+                "Volume": 1000.0,
+            },
+            index=index,
+        )
+
+    monkeypatch.setenv("FINANCIAL_MODELING_PREP_API_KEY", "not-a-key")
+    monkeypatch.setattr(fmp_model, "get_request", get_request)
+    monkeypatch.setattr(fmp_model.time, "sleep", lambda seconds: None)
+    monkeypatch.setattr(yfinance_model, "get_historical_data", yahoo_prices)
+    monkeypatch.setattr(
+        yfinance_model,
+        "get_historical_statistics",
+        lambda ticker: pd.Series({"Currency": "USD"}),
+    )
+    monkeypatch.setattr(
+        yfinance_model, "get_financial_statement", lambda **kwargs: pd.DataFrame()
+    )
+    server = mcp_controller._build_mcp_app("stdio")
+
+    def call(tool, arguments):
+        answer = asyncio.run(server.call_tool(tool, arguments))
+        return (answer[0] if isinstance(answer, tuple) else answer)[0].text
+
+    return call, requested
+
+
+@pytest.mark.parametrize(
+    ("tool", "arguments"),
+    [
+        (
+            "valuation",
+            {"indicator": "get_price_to_earnings_ratio", "start_date": "2023-01-01"},
+        ),
+        (
+            "market_data",
+            {
+                "indicator": "get_historical_data",
+                "start_date": "2025-11-03",
+                "end_date": "2025-11-07",
+                "show_columns": "Close",
+            },
+        ),
+    ],
+)
+def test_a_refused_key_is_one_note_about_the_key(refused_key_server, tool, arguments):
+    call, requested = refused_key_server
+
+    text = call(tool, {**arguments, "tickers": "MSFT,SAP.DE", "end_date": "2025-11-07"})
+
+    # The key was probed and refused, and that is said once, about the key.
+    assert requested
+    assert text.count("FinancialModelingPrep refused the API key") == 1
+    # The probe's ticker is no ticker of the answer, and no request is named.
+    assert "AAPL" not in text
+    assert "income-statement" not in text
+    # Where to get a key is for users of the package, not part of an answer.
+    assert "15%" not in text
+    assert "affiliate" not in text
+
+
+def test_the_probe_of_the_key_is_no_failed_request(monkeypatch, caplog):
+    from financetoolkit.utilities import error_model
+
+    monkeypatch.setattr(
+        fmp_model,
+        "get_request",
+        lambda url, timeout=60: response(  # noqa: ARG005
+            url, '{"Error Message": "Invalid API KEY. Please retry."}', 401
+        ),
+    )
+
+    with (
+        caplog.at_level("WARNING", logger="financetoolkit"),
+        error_model.count_request_failures() as failed_requests,
+    ):
+        plan, invalid_key = fmp_model.determine_subscription_plan("not-a-key")
+
+    assert (plan, invalid_key) == ("Free", True)
+    assert failed_requests() == 0
+    assert caplog.text == ""

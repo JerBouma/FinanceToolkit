@@ -58,6 +58,7 @@ from financetoolkit.fmp_model import (
     get_shares_float as _get_shares_float,
     get_stock_grades as _get_stock_grades,
     get_stock_splits as _get_stock_splits,
+    report_refused_api_key as _report_refused_api_key,
 )
 from financetoolkit.fundamentals_model import collect_financial_statements
 from financetoolkit.helpers import (
@@ -605,11 +606,8 @@ class Toolkit:
 
             if invalid_api_key:
                 self._enforce_source = "YahooFinance"
-                logger.error(
-                    "You have entered an invalid API key from Financial Modeling Prep. Obtain your API key for free "
-                    "and get 15% off the Premium plans by using the following affiliate link.\nThis also supports "
-                    "the project: https://www.jeroenbouma.com/fmp\nUsing Yahoo Finance as data source instead."
-                )
+                _report_refused_api_key()
+                logger.info("Using Yahoo Finance as data source instead.")
         else:
             # Without a key there is no plan to probe, and nothing paid is requested.
             self._fmp_plan = "Free"

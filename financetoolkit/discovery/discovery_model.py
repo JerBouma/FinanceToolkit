@@ -114,10 +114,10 @@ def get_cached_financial_data(
     if error_model.is_error_response(response):
         # The error frame names why there is no answer; it is logged here and an empty
         # frame returned, so the error's name never reaches a result as a column. A failed
-        # request (a server error, an answer other than JSON, a timeout) was logged where it
-        # failed, so it is not logged twice.
+        # request (a server error, an answer other than JSON, a timeout) and a refused key were
+        # logged where they failed, so they are not logged twice.
         reason = str(response.columns[0])
-        if reason != "REQUEST FAILED":
+        if reason not in ("REQUEST FAILED", "INVALID API KEY"):
             # No data for a query is an answer, not a failure.
             log = logger.warning if reason == "NO DATA" else logger.error
             log(
@@ -172,8 +172,6 @@ ERROR_RESPONSE_MESSAGES = {
     "in your plan. " + _UPGRADE,
     "US STOCKS ONLY": "%s covers US stocks only in your plan of Financial Modeling Prep. "
     + _UPGRADE,
-    "INVALID API KEY": "Financial Modeling Prep did not accept the API key for %s. Please "
-    "check it, or obtain one at https://www.jeroenbouma.com/fmp.",
     "NO DATA": "Financial Modeling Prep has no data for %s with these arguments.",
 }
 

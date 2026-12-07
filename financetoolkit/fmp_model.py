@@ -106,25 +106,65 @@ def _log_server_error(kind: int | str, message: str, *args) -> None:
 UNANSWERED_REQUESTS = {
     "LIMIT REACH": "the API limit of the plan was reached",
     "BANDWIDTH LIMIT REACH": "the bandwidth limit of the plan was reached",
-    "INVALID API KEY": "the API key is invalid",
 }
+
+
+# What a refused API key means for an answer, said once per call rather than per request.
+REFUSED_API_KEY_MESSAGE = (
+    "FinancialModelingPrep refused the API key, so the data only FinancialModelingPrep holds "
+    "is missing from the answer."
+)
+
+
+def report_refused_api_key() -> None:
+    """
+    Reports that FinancialModelingPrep refused the API key, once within
+    log_server_errors_once: a fact about the key rather than about any one request, so it names
+    no endpoint or symbol. Where to get a key follows for users of the package
+    (logger_model.FOR_PACKAGE_USERS), which the MCP server leaves out of its answers.
+    """
+    logged = _server_errors_logged.get()
+
+    if logged is not None:
+        if "INVALID API KEY" in logged:
+            return
+        logged.add("INVALID API KEY")
+
+    logger.error(REFUSED_API_KEY_MESSAGE)
+    logger.error(
+        "Obtain an API key for free or get 15% off the Premium plans by using the following "
+        "affiliate link, which also supports the project: https://www.jeroenbouma.com/fmp",
+        extra=logger_model.FOR_PACKAGE_USERS,
+    )
 
 
 def _unanswered(url: str, error: str) -> pd.DataFrame:
     """
     The error frame of a request that FinancialModelingPrep left without its data (see
     UNANSWERED_REQUESTS), with a warning naming the endpoint and symbol, once per error,
-    endpoint and symbol within log_server_errors_once. It is logged here, where every request
-    passes, so that a dataset built from several requests (the dividends next to the prices)
-    never reads the error as an answer without saying so.
+    endpoint and symbol within log_server_errors_once; a refused key is reported once as a fact
+    about the key (report_refused_api_key), and a probe (error_model.probe_requests) not at all.
+    It is logged here, where every request passes, so that a dataset built from several
+    requests (the dividends next to the prices) never reads the error as an answer without
+    saying so.
 
     Args:
         url (str): The request URL, of which only the endpoint and symbol are named.
-        error (str): The error, a key of UNANSWERED_REQUESTS.
+        error (str): The error, a key of UNANSWERED_REQUESTS or "INVALID API KEY".
 
     Returns:
         pd.DataFrame: An empty frame with the error as its single column.
     """
+    if error_model.is_probing():
+        return pd.DataFrame(columns=[error])
+
+    if error == "INVALID API KEY":
+        # A refused key is a fact about the key rather than about this request: every request
+        # with it is refused, so it is reported once, without an endpoint or symbol.
+        report_refused_api_key()
+        error_model.report_request_failure()
+        return pd.DataFrame(columns=[error])
+
     parts = urlparse(url)
     endpoint = re.sub(r"^/(?:stable|api/v\d+)/", "", parts.path)
     symbol = parse_qs(parts.query).get("symbol", [""])[0]
@@ -525,11 +565,14 @@ def determine_subscription_plan(api_key: str) -> tuple[str, bool]:
         if cached_plan is not None:
             return cached_plan["plan"], cached_plan["invalid_key"]
 
-    determine_plan = get_financial_data(
-        url=f"https://financialmodelingprep.com/stable/income-statement?symbol=AAPL&apikey={api_key}&limit=10",
-        sleep_timer=False,
-        user_subscription="Free",
-    )
+    # A probe rather than a data request: AAPL is no ticker of the user's, so a refusal is
+    # reported by the caller as a fact about the key, not as data missing from an answer.
+    with error_model.probe_requests():
+        determine_plan = get_financial_data(
+            url=f"https://financialmodelingprep.com/stable/income-statement?symbol=AAPL&apikey={api_key}&limit=10",
+            sleep_timer=False,
+            user_subscription="Free",
+        )
 
     plan = "Premium"
     invalid_key = False

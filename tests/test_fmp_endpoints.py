@@ -2409,12 +2409,6 @@ def test_the_toolkit_keeps_tickers_without_congressional_trades(
             "historical-price-eod/full request of MSFT: the bandwidth limit",
         ),
         (
-            "https://financialmodelingprep.com/stable/profile?symbol=ASML.AS&apikey=K",
-            401,
-            "Invalid API KEY. Feel free to create a Free API Key.",
-            "profile request of ASML.AS: the API key is invalid",
-        ),
-        (
             "https://financialmodelingprep.com/stable/treasury-rates?from=2024-01-01&apikey=K",
             429,
             "Too Many Requests",
@@ -2451,6 +2445,31 @@ def test_a_request_left_without_its_data_is_a_warning_and_an_mcp_note(
     assert named in warnings[0]
     assert "apikey" not in warnings[0] and "=K" not in warnings[0]
     assert MISSING_DATA_PATTERN.search(warnings[0])
+
+
+def test_a_refused_key_is_reported_once_about_the_key(monkeypatch, caplog):
+    body = json.dumps({"Error Message": "Invalid API KEY. Feel free to create one."})
+    monkeypatch.setattr(
+        fmp_model, "get_request", lambda *_, **__: _JSONResponse(401, body)
+    )
+
+    with caplog.at_level("INFO"), fmp_model.log_server_errors_once():
+        for url in (
+            "https://financialmodelingprep.com/stable/profile?symbol=ASML.AS&apikey=K",
+            "https://financialmodelingprep.com/stable/income-statement?symbol=MSFT&apikey=K",
+        ):
+            assert "INVALID API KEY" in fmp_model.get_financial_data(url)
+
+    # Every request with the key is refused, so it is said once, naming no request.
+    assert [record.getMessage() for record in caplog.records] == [
+        fmp_model.REFUSED_API_KEY_MESSAGE,
+        "Obtain an API key for free or get 15% off the Premium plans by using the "
+        "following affiliate link, which also supports the project: "
+        "https://www.jeroenbouma.com/fmp",
+    ]
+    # Where to get a key is for users of the package, which an MCP answer leaves out.
+    assert not getattr(caplog.records[0], "for_package_users", False)
+    assert caplog.records[1].for_package_users
 
 
 def _serve_prices(monkeypatch, failing, dividends=None):

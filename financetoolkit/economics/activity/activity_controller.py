@@ -2129,13 +2129,13 @@ class ActivityEconomics:
 
         Which returns:
 
-        | Date                | Country       | Event                       |   Previous |   Estimate |   Actual |
-        |:--------------------|:--------------|:----------------------------|-----------:|-----------:|---------:|
-        | 2026-09-01 14:00:00 | United States | ISM Manufacturing PMI (Aug) |     55.6   |     55.2   |   54.6   |
-        | 2026-09-01 14:00:00 | United States | JOLTs Job Openings (Jul)    |      7.182 |      7.3   |    7.271 |
-        | 2026-09-03 14:00:00 | United States | ISM Services PMI (Aug)      |     54.1   |     54.3   |   55.4   |
-        | 2026-09-04 12:30:00 | United States | Non Farm Payrolls (Aug)     |     21     |     56     |  162     |
-        | 2026-09-04 12:30:00 | United States | Unemployment Rate (Aug)     |      0.041 |      0.041 |    0.041 |
+        | Date                | Country       | Event                              |   Previous |   Estimate |   Actual |
+        |:--------------------|:--------------|:-----------------------------------|-----------:|-----------:|---------:|
+        | 2026-09-01 09:45:00 | United States | S&P Global Manufacturing PMI (Aug) |     53.9   |       53.2 |   53.9   |
+        | 2026-09-01 10:00:00 | United States | ISM Manufacturing PMI (Aug)        |     55.6   |       55.2 |   54.6   |
+        | 2026-09-01 10:00:00 | United States | JOLTs Job Openings (Jul)           |      7.182 |        7.3 |    7.271 |
+        | 2026-09-03 09:45:00 | United States | S&P Global Services PMI (Aug)      |     54.6   |       56.8 |   56.5   |
+        | 2026-09-03 10:00:00 | United States | ISM Services PMI (Aug)             |     54.1   |       54.3 |   55.4   |
         """
         helpers.require_api_key(self._api_key, "the economic calendar")
 

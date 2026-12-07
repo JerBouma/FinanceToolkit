@@ -53,15 +53,11 @@ class EnvironmentEconomics:
         the energy a country uses comes from renewable sources rather than fossil fuels or nuclear power, a core measure
         of the energy transition.
 
-        Renewables include the primary energy equivalent of hydro (excluding pumped storage), geothermal, solar, wind,
-        tide and wave sources. Energy from solid biofuels, biogasoline, biodiesels, other liquid biofuels, biogases and
-        the renewable fraction of municipal waste is included as well. Biofuels are fuels derived directly or indirectly
-        from biomass, material obtained from living or recently living organisms: wood, vegetal waste (including wood
-        waste and crops used for energy production), ethanol, animal materials and wastes, and sulphite lyes. Municipal
-        waste is the waste of the residential, commercial and public service sectors that local authorities collect for
-        disposal in a central location to produce heat or power. The OECD publishes the indicator yearly, from the energy
-        balances of the International Energy Agency, as the renewable share of total primary energy supply, a decimal
-        fraction (0.0872 for 8.72%).
+        Renewables cover hydropower (without pumped storage), geothermal, solar, wind, tide and wave energy, and the
+        biofuels: wood and other solid biomass, liquid biofuels such as ethanol and biodiesel, biogas and the renewable
+        part of the municipal waste that is burned for heat or power. The OECD publishes the indicator yearly, from the
+        energy balances of the International Energy Agency, as the renewable share of total primary energy supply, a
+        decimal fraction (0.0872 for 8.72%).
 
         A rising share shows renewables replacing fossil fuels in the energy mix, and it compares with the country's own
         history and with the targets countries set themselves, many of which are defined on other bases. The share depends

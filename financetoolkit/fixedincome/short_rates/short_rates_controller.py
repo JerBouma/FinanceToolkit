@@ -112,7 +112,7 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
         model, equilibrium term structure model.
 
         Args:
-            country (str, optional): The country, see `get_government_bond_yield_curve`.
+            country (str, optional): The country, see the government bond yield curve.
                 Defaults to "United States".
             short_rate (str, optional): The maturity of the yield used as the short rate,
                 such as "1M", "3M" or "6M". Defaults to "3M".
@@ -131,7 +131,7 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
             zero-coupon rates in the Market column.
 
         Notes:
-        - Related measures: get_short_rate_simulation (the Hull-White model), get_swaption_price.
+        - Related measures: the short rate simulation (the Hull-White model), the swaption price.
 
         As an example:
 
@@ -294,7 +294,7 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
         Args:
             model (str, optional): The model. Options are: "hull_white" (Hull-White, fitted to today's curve), "vasicek"
                 (Vasicek), "cir" (Cox-Ingersoll-Ross). Defaults to "hull_white".
-            country (str, optional): The country, see `get_government_bond_yield_curve`.
+            country (str, optional): The country, see the government bond yield curve.
                 Defaults to "United States".
             short_rate (str, optional): The maturity of the yield used as the short rate,
                 such as "1M", "3M" or "6M". Defaults to "3M".
@@ -318,10 +318,11 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
             indexed by the time in years.
 
         Notes:
-        - The speed of mean reversion and the volatility are those of get_short_rate_model, as is the Feller ratio.
+        - The speed of mean reversion and the volatility are calculated as in the short rate model, as is the Feller
+          ratio.
         - The quoted yield of the short rate maturity is converted from its quote convention (for US bills the
           bond-equivalent yield) and the zero-coupon curve of the Hull-White mean from annual compounding.
-        - Related measures: get_short_rate_model.
+        - Related measures: the short rate model.
 
         As an example:
 
@@ -485,11 +486,11 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
         - Payer Swaption = sum(c_i * ZBP(T, T_i, X_i))
         - Receiver Swaption = sum(c_i * ZBC(T, T_i, X_i))
 
-        Where T is the expiry, T_i the fixed payment dates every 1 / m years after it, with m the number of fixed payments
-        a year, K the strike, c_i = K / m the coupon on T_i, with 1 added to the last coupon c_n on the date T_n, P(T,
-        T_i, x) the bond price at expiry in state x of the model and ZBP and ZBC the zero-coupon bond puts and calls of
-        the model. x_star is the state x* that solves the first line, and X_i = P(T, T_i, x_star) is the strike of the put
-        or call on the zero-coupon bond of T_i.
+        Where T is the expiry, T_i the fixed payment dates every 1 / m years after it, with m the number of fixed
+        payments a year, K the strike, c_i = K / m the coupon on T_i, with 1 added to the last coupon c_n on the date
+        T_n, P(T, T_i, x) the bond price at expiry in state x of the model and ZBP and ZBC the zero-coupon bond puts and
+        calls of the model. x_star is the state x* at which the coupon bond prices sum to 1, and X_i = P(T, T_i, x_star)
+        is the strike of the put or call on the zero-coupon bond of T_i.
 
         The formula for the Bermudan swaption on the tree is as follows:
 
@@ -537,7 +538,7 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
             strike (float | None, optional): The fixed rate of the swaps (decimal). Defaults
                 to None, the at-the-money forward swap rate of each expiry and tenor.
             fixed_frequency (int, optional): The fixed payments per year, at least 1. Defaults to 1.
-            country (str, optional): The country, see `get_government_bond_yield_curve`.
+            country (str, optional): The country, see the government bond yield curve.
                 Defaults to "United States".
             short_rate (str, optional): The maturity of the yield used as the short rate,
                 such as "1M", "3M" or "6M". Defaults to "3M".
@@ -560,14 +561,14 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
           expiries and tenors to two parameters; fitted to the history of a short rate it
           need not match the volatilities that swaption markets quote.
         - CIR++ needs a rate above zero throughout the calibration period (see
-          `get_short_rate_model`), and the Feller Ratio there shows whether its process stays
+          the short rate model), and the Feller Ratio there shows whether its process stays
           away from zero.
-        - The at-the-money strike is the forward swap rate of get_swap_rate on the government curve, starting at the
+        - The at-the-money strike is the forward swap rate of the swap rate on the government curve, starting at the
           expiry, and the number of fixed payments a year m is fixed_frequency.
-        - The calibration is that of get_short_rate_model, on the history of the short_rate yield up to the end date
+        - The calibration is that of the short rate model, on the history of the short_rate yield up to the end date
           only, with the yield converted from its quote convention.
         - The zero-coupon curve is that of the end date, bootstrapped from the par yields.
-        - The closed-form prices are those of short_rate_model.get_swaption and get_zero_coupon_bond_option, the
+        - The closed-form prices are those of short_rate_model.get_swaption and the zero coupon bond option, the
           Bermudan swaption that of trinomial_tree_model.get_bermudan_swaption.
 
         As an example:

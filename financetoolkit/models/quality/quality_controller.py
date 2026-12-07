@@ -58,22 +58,22 @@ class QualityModels:
         of change rather than the level of financial strength, and a single strong year after a weak one can
         score highly.
 
-        The nine criteria are categorized into three groups:
+        The nine criteria fall into three groups, each earning a point when the condition holds:
 
         1. Profitability:
-            - Return on Assets (ROA) Criteria: Measures the profitability of the company.
-            - Operating Cash Flow Criteria: Evaluates the company's ability to generate cash from its operations.
-            - Change in ROA Criteria: Assesses the trend in ROA over time.
-            - Accruals Criteria: Examines the quality of earnings.
+            - Return on Assets (ROA) Criteria: a positive net income on the assets at the start of the year.
+            - Operating Cash Flow Criteria: a positive cash flow from operations.
+            - Change in ROA Criteria: a higher return on assets than a year earlier.
+            - Accruals Criteria: an operating cash flow above the net income, so the earnings are backed by cash.
 
-        2. Leverage, Liquidity, and Operating Efficiency:
-            - Change in Leverage Criteria: Analyzes changes in the company's leverage (debt).
-            - Change in Current Ratio Criteria: Evaluates changes in the current ratio.
-            - Number of Shares Criteria: Assesses the issuance of common shares.
+        2. Leverage, Liquidity and Source of Funds:
+            - Change in Leverage Criteria: a lower ratio of long-term debt to assets than a year earlier.
+            - Change in Current Ratio Criteria: a higher current ratio than a year earlier.
+            - Number of Shares Criteria: no new common shares issued in the year.
 
-        3. Operating Efficiency and Asset Utilization:
-            - Gross Margin Criteria: Examines the company's gross margin, a measure of profitability.
-            - Asset Turnover Ratio Criteria: Evaluates the efficiency of asset utilization and sales generation.
+        3. Operating Efficiency:
+            - Gross Margin Criteria: a higher gross margin than a year earlier.
+            - Asset Turnover Ratio Criteria: a higher asset turnover than a year earlier.
 
         Following Piotroski (2000), the Return on Assets (ROA) and the Asset Turnover divide the Net Income and the
         Revenue by the total assets at the beginning of the period, as does the accruals signal with the Operating Cash
@@ -1031,7 +1031,8 @@ class QualityModels:
             - F Score = Probability / 0.0037
 
         Where Delta is the change over the year (for the cash sales, the relative change), Issuance is 1 when
-        the company issued long-term debt or stock and 0 otherwise, and F Score is the F-Score.
+        the company issued long-term debt or stock and 0 otherwise. The F Score divides the probability by 0.0037,
+        the unconditional probability of a misstatement in the sample.
 
         An F-Score of 1 is average risk; above 1 the risk is elevated, above 1.85
         substantial and above 2.45 high.
@@ -1978,9 +1979,8 @@ class QualityModels:
           Investor Protection: An International Comparison." Journal of Financial Economics, 69(3), 505-527.
 
         Also known as:
-        - Francis Earnings Attributes: earnings persistence, earnings predictability, earnings smoothness, earnings
-          quality attributes, Francis LaFond Olsson Schipper
-        - Leuz Earnings Management Measures: earnings management, income smoothing, Leuz earnings management
+        - Francis Earnings Attributes: accounting-based earnings attributes, earnings quality attributes
+        - Leuz Earnings Management Measures: Leuz earnings management measures
 
         Args:
             method (str, optional): The set of attributes. Options are: "francis" (Francis Earnings
@@ -2285,7 +2285,7 @@ class QualityModels:
           Reliability, Earnings Persistence and Stock Prices." Journal of Accounting and
           Economics, 39(3), 437-485.
 
-        Also known as: Sloan ratio, accrual ratio, earnings quality ratio.
+        Also known as: Sloan ratio, accrual ratio.
 
         Args:
             trailing (int | None, optional): Sum the flows over this many periods (e.g. 4
@@ -2387,11 +2387,11 @@ class QualityModels:
             - Discretionary Accruals = Total Accruals - Non Discretionary Accruals
             - Discretionary Accruals to Net Income = Discretionary Accruals * A(t-1) / abs(Net Income)
 
-        Where A(t-1) is the total assets at the start of the year, Delta Revenue and Delta Receivables the
-        changes over the year and PPE the property, plant and equipment at the end of it. The second line is
-        the estimation (Jones, 1991). The coefficients a_1, a_2 and a_3 are estimated with ordinary least
-        squares without an intercept, as in Jones (1991); with an intercept a constant a_0 is added to the
-        estimation and the Non-Discretionary Accruals (Kothari, Leone and Wasley, 2005).
+        Where A(t-1) is the total assets at the start of the year, Delta Revenue and Delta Receivables the changes over
+        the year and PPE the property, plant and equipment at the end of it. The regression of the Total Accruals on the
+        scaled inverse assets, revenue change and PPE is the estimation (Jones, 1991). The coefficients a_1, a_2 and a_3
+        are estimated with ordinary least squares without an intercept, as in Jones (1991); with an intercept a constant
+        a_0 is added to the estimation and the Non-Discretionary Accruals (Kothari, Leone and Wasley, 2005).
 
         Large positive discretionary accruals point at earnings that were managed up.
 

@@ -133,7 +133,7 @@ class PricesEconomics:
     ) -> pd.DataFrame:
         """
         Retrieves the consumer price index, unrounded and for the full history retrieved,
-        from the source the period and oecd_source select (see get_consumer_price_index).
+        from the source the period and oecd_source select.
 
         Args:
             countries (list[str] | str | None): The requested countries, so the sources of
@@ -209,10 +209,7 @@ class PricesEconomics:
         The base year differs between countries, so compare the changes rather than the levels. The cumulative index
         divides every country's index by its value in the first period of the date range: the growth of 1 in prices since
         the start date (1.3460 for prices 34.60% higher), which compares countries regardless of their base year. The
-        purchasing power of money is its inverse (see get_purchasing_power).
-
-        Further information about the Global Macro Database (GMDB) variable can be found
-        within https://www.globalmacrodata.com/documentation.html
+        purchasing power of money is its inverse.
 
         Also known as: CPI, cost of living index, core CPI, CPI components, energy prices,
         food prices, shelter costs.
@@ -468,11 +465,6 @@ class PricesEconomics:
         so it usually runs a few tenths of a percentage point below CPI inflation (U.S. Bureau of Economic Analysis, NIPA
         Handbook, chapter 5, "Personal Consumption Expenditures").
 
-        For more information, see the following source:
-
-        - Federal Open Market Committee, Statement on Longer-Run Goals and Monetary Policy Strategy:
-          https://www.federalreserve.gov/monetarypolicy/files/FOMC_LongerRunGoals.pdf
-
         A horizon annualizes the inflation over fewer months, such as the three and six-month annualized rates of the
         inflation momentum. It needs seasonally adjusted indices: the PCE indices
         and, for all items and the core index, the seasonally adjusted US CPI-U of the BLS (with the full history through
@@ -496,9 +488,12 @@ class PricesEconomics:
         figures are the harmonised index (HICP), which differs from national CPIs, for example in leaving out the costs
         of owner-occupied housing.
 
-        Also known as: CPI-based inflation, price increases, consumer prices, core
-        inflation, energy inflation, food inflation, services inflation, shelter inflation, PCE
-        inflation, core PCE, PCE deflator, three-month annualized inflation, inflation momentum.
+        For more information, see the following source:
+
+        - Federal Open Market Committee, Statement on Longer-Run Goals and Monetary Policy Strategy:
+          https://www.federalreserve.gov/monetarypolicy/files/FOMC_LongerRunGoals.pdf
+
+        Also known as: CPI inflation, headline inflation, core inflation, PCE inflation, core PCE, PCE deflator.
 
         Data source:
         - Eurostat, HICP, monthly data (annual rate of change) (prc_hicp_minr):
@@ -690,15 +685,17 @@ class PricesEconomics:
         measures to track the trend of inflation better than the CPI and core CPI, as single prices with large moves
         (weather, oil, tax changes) no longer drive them.
 
-        Bryan, M. F., & Cecchetti, S. G. (1994). Measuring Core Inflation. In N. G. Mankiw (Ed.), Monetary Policy
-        (pp. 195-219). University of Chicago Press. https://www.nber.org/papers/w4303
-
         The Cleveland Fed publishes each measure as a seasonally adjusted index (December 1982 = 100), from which the
         changes are calculated. The formula for each change of the index I in month t is as follows:
 
         - Year over Year = I(t) / I(t - 12) - 1
         - Monthly = I(t) / I(t - 1) - 1
         - Annualized = (I(t) / I(t - 1))^12 - 1
+
+        For more information, see the following sources:
+
+        - Bryan, M. F., & Cecchetti, S. G. (1994). Measuring Core Inflation. In N. G. Mankiw (Ed.), Monetary Policy (pp.
+          195-219). University of Chicago Press. https://www.nber.org/papers/w4303
 
         Also known as: median CPI, trimmed-mean CPI, Cleveland Fed median CPI, underlying inflation, trend inflation.
 
@@ -816,11 +813,11 @@ class PricesEconomics:
         Purchasing power is what 100 units of a currency at the start of the date range buy in every later period, in the
         prices of the start. It falls as consumer prices rise, so 74.29 means that the money has lost a quarter of its
         value. It is the inverse of the growth in the Consumer Price Index since the first period of the range (see the
-        cumulative get_consumer_price_index), on the same monthly sources by default and on the Global Macro Database's
+        cumulative consumer price index), on the same monthly sources by default and on the Global Macro Database's
         annual averages for yearly data.
 
         Money is rarely held as banknotes alone. Deposited at the overnight rate of its currency, compounded day by day
-        (see the cumulative get_overnight_rate), the 100 earns €STR for the Euro Area and its members, SONIA for the
+        (see the cumulative overnight rate), the 100 earns €STR for the Euro Area and its members, SONIA for the
         United Kingdom, TONA for Japan and SOFR for the United States. The result is the real value of cash, which stays
         above 100 only when the interest outpaced inflation.
 
@@ -1017,7 +1014,7 @@ class PricesEconomics:
 
         China is not included: the National Bureau of Statistics of China publishes its producer prices as changes rather
         than as an index, and its database refuses automated requests. Its monthly year-on-year figure is in
-        get_economic_calendar.
+        the economic calendar.
 
         None of the indices is seasonally adjusted, so changes are best taken year over year (the growth over a lag of 12
         on monthly data), as decimals (0.057 for 5.7%). The base year differs per country, so compare growth rather than
@@ -1177,7 +1174,7 @@ class PricesEconomics:
         - Eurostat, Short-term business statistics (sts), metadata:
           https://ec.europa.eu/eurostat/cache/metadata/en/sts_esms.htm
 
-        Also known as: export prices, XPI, trade prices.
+        Also known as: export prices, XPI.
 
         Data source:
         - Eurostat, Producer prices in industry, non-domestic market, monthly data (sts_inppnd_m):
@@ -1325,7 +1322,7 @@ class PricesEconomics:
         - Eurostat, Short-term business statistics (sts), metadata:
           https://ec.europa.eu/eurostat/cache/metadata/en/sts_esms.htm
 
-        Also known as: import prices, MPI, trade prices.
+        Also known as: import prices, MPI.
 
         Data source:
         - Eurostat, Import prices in industry, monthly data (sts_inpi_m):
@@ -1503,22 +1500,22 @@ class PricesEconomics:
         area loses, as in 2022. The terms of trade move the current account and, for commodity exporters, the exchange
         rate.
 
-        For more information, see the following source:
-
-        - International Monetary Fund (2009). Export and Import Price Index Manual: Theory and Practice. Chapter 18,
-          "Terms of Trade and Real Gross Domestic Income".
-
         The formula is as follows:
 
         - Terms of Trade = Export Price Index / Import Price Index * 100
 
-        The export and import price indices are those of get_export_price_index and get_import_price_index, monthly from
+        The export and import price indices are those of the export price index and the import price index, monthly from
         each country's official publisher. Eurostat covers the euro area, the European Union and around 35 European
         countries (the industrial producer prices on the non-domestic market over the import prices of industrial
         products, both 2021 = 100), the Bureau of Labor Statistics the United States (the export and import price indices
         of all commodities, 2000 = 100) and the Bank of Japan Japan (in yen, 2020 = 100). Both indices of a country have
         the same base year, so the terms of trade are 100 in that year. They cover goods (for Eurostat industrial goods),
         not services.
+
+        For more information, see the following source:
+
+        - International Monetary Fund (2009). Export and Import Price Index Manual: Theory and Practice. Chapter 18,
+          "Terms of Trade and Real Gross Domestic Income".
 
         Also known as: terms of trade index, TOT, export to import price ratio, net barter terms of trade.
 
@@ -2004,7 +2001,7 @@ class PricesEconomics:
         offices, retail, industrial and apartment buildings change.
 
         Commercial real estate prices are the prices of offices, retail, industrial and apartment buildings, as distinct
-        from residential house prices (see get_house_prices, a different asset class and market). Their year-on-year
+        from residential house prices (see the house prices, a different asset class and market). Their year-on-year
         growth shows how this market moves.
 
         The prices come from the commercial property price indices the Bank for International Settlements collects from
@@ -2150,7 +2147,7 @@ class PricesEconomics:
         and cents per sheet for plywood. The Natural gas index is an index (2010=100).
 
         Deflated with a country's prices, the prices are in real terms: in the money of the latest month of that
-        country's consumer price index up to the end date (see get_consumer_price_index), so that the gold price of 1980
+        country's consumer price index up to the end date, so that the gold price of 1980
         can be compared with today's.
 
         The prices can also be in another currency than the US dollar, such as the euro, the pound sterling, the yen, the

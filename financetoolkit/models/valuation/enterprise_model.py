@@ -27,7 +27,8 @@ def get_enterprise_value_breakdown(
     Preferred shares are deliberately excluded here and enter the Enterprise Value as their
     own component below, so that they are counted once rather than twice. - Debt: The sum of
     long-term and short-term debt - Preferred equity: The value of preferred shares -
-    Minority interest: The equity value of a subsidiary with less than 50% ownership. - Cash
+    Minority interest: The share of outside shareholders in the equity of consolidated
+    subsidiaries (usually more than 50% owned). - Cash
     and cash equivalents: The cash and the investments that are readily convertible to cash
     within three months, such as money market funds and Treasury bills. - Short term
     investments: The marketable securities that are not cash equivalents, such as

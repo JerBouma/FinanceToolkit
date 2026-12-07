@@ -1614,7 +1614,7 @@ class GovernmentEconomics:
         States, the general government interest also covers the states and local governments, and the federal net
         interest the Congressional Budget Office reports subtracts the interest the federal government receives.
 
-        For countries outside these statistics, get_government_expenditure_by_function with the Public Debt Transactions
+        For countries outside these statistics, the government expenditure by function with the Public Debt Transactions
         function has the yearly public debt transactions (COFOG 01.7, mostly interest) of around 180 countries.
 
         Data comes from the IMF's Quarterly Government Finance Statistics, further information
@@ -1744,9 +1744,9 @@ class GovernmentEconomics:
 
         Both the interest and the GDP come from the IMF: its Quarterly Government Finance Statistics and its National
         Economic Accounts, for around 40 economies. The interest is on an accrual basis and before interest received is
-        netted, so it is higher than the net interest of a national budget (see get_government_interest_expenditure).
+        netted, so it is higher than the net interest of a national budget (see the government interest expenditure).
         Comparing it with the spending on a function, such as defence with
-        get_government_expenditure_by_function_to_gdp_ratio, uses the same general government and the same GDP.
+        the government expenditure by function to GDP ratio, uses the same general government and the same GDP.
 
         The formula is as follows:
 
@@ -1755,7 +1755,7 @@ class GovernmentEconomics:
         The ratio is a decimal fraction (0.0402 for 4.02% of GDP). On quarterly data the interest and the GDP are both
         summed over the last four quarters, an annual ratio without seasonal swings, and on yearly data over the year.
 
-        Also known as: interest burden, interest to GDP, debt service to GDP.
+        Also known as: interest to GDP, debt service to GDP.
 
         Data source:
         - International Monetary Fund, Quarterly Government Finance Statistics, general government interest (QGFS,
@@ -2045,7 +2045,7 @@ class GovernmentEconomics:
         pensions are Social Protection.
 
         Levels are not comparable across countries with different currencies, but growth rates are, and
-        get_government_expenditure_by_function_to_gdp_ratio gives the shares of GDP.
+        the government expenditure by function to GDP ratio gives the shares of GDP.
 
         Data comes from the IMF's Government Finance Statistics, further information can be
         found within https://data.imf.org/en/datasets/IMF.STA:GFS_COFOG
@@ -2160,15 +2160,15 @@ class GovernmentEconomics:
 
         Government expenditure by function to GDP is the spending of the general government on each function of the
         United Nations' Classification of the Functions of Government (COFOG) as a share of the Gross Domestic Product
-        (GDP). Shares of GDP make the functions comparable across countries and over time, such as against NATO's 2% of
-        GDP guideline for defence. The IMF publishes it yearly for around 180 countries; the most recent year is usually
-        one or two years back.
+        (GDP). Shares of GDP make the functions comparable across countries and over time, such as against NATO's
+        defence spending targets, which are set as a share of GDP. The IMF publishes it yearly for around 180 countries;
+        the most recent year is usually one or two years back.
 
-        The ten divisions, the Public Debt Transactions (group 01.7, mostly interest) and the Total are described in
-        get_government_expenditure_by_function. Defence covers military and civil defence, foreign military aid and
+        The ten divisions, the Public Debt Transactions (group 01.7, mostly interest) and the Total are described with
+        the government expenditure by function. Defence covers military and civil defence, foreign military aid and
         defence research, not military pensions, so it differs from NATO's definition and from a national defence budget.
 
-        For the interest itself, get_government_interest_expenditure_to_gdp_ratio uses the same general government and
+        For the interest itself, the government interest expenditure to GDP ratio uses the same general government and
         the same GDP, so the two together answer whether a government pays more in interest than it spends on defence.
 
         The formula is as follows, with Function Expenditure the expenditure on the function:
@@ -2300,12 +2300,6 @@ class GovernmentEconomics:
         documents for most of US history, debt shrinks relative to GDP without a primary surplus and a primary deficit
         can still keep the ratio stable; when r exceeds g, a primary surplus is needed.
 
-        For more information, see the following sources:
-
-        - Blanchard, O. (2019). "Public Debt and Low Interest Rates." American Economic Review, 109(4), 1197-1229.
-        - International Monetary Fund (2013). "Staff Guidance Note for Public Debt Sustainability Analysis in
-          Market-Access Countries." IMF Policy Paper, 9 May 2013.
-
         The Effective Interest Rate is the interest of the year over the debt at the end of the year before, with Debt to
         GDP(t-1) the ratio of the year before. The formula is as follows:
 
@@ -2320,9 +2314,15 @@ class GovernmentEconomics:
         a positive primary balance a surplus.
 
         The interest is the general government's interest expenditure of the IMF's government finance statistics, as a
-        share of GDP (around 40 economies, see get_government_interest_expenditure_to_gdp_ratio); the debt and budget
+        share of GDP (around 40 economies, see the government interest expenditure to GDP ratio); the debt and budget
         balance to GDP and the nominal GDP come from the Global Macro Database. The interest is gross (before interest
         received), so the effective interest rate is that of the gross debt.
+
+        For more information, see the following sources:
+
+        - Blanchard, O. (2019). "Public Debt and Low Interest Rates." American Economic Review, 109(4), 1197-1229.
+        - International Monetary Fund (2013). "Staff Guidance Note for Public Debt Sustainability Analysis in
+          Market-Access Countries." IMF Policy Paper, 9 May 2013.
 
         Also known as: r - g, r minus g, interest-growth differential, snowball effect, debt-stabilising primary
         balance, fiscal sustainability gap.

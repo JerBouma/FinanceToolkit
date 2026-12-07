@@ -142,14 +142,14 @@ class LoansFixedIncome:
             pd.DataFrame: Per survey date the Rate (a decimal), the Payment, the Total Interest
             over the life of the loan and the First Payment Interest, in the currency of the
             principal, and the Change of the Payment since the first date (a decimal), as the
-            Change of `get_affordable_loan`. The change between two other dates follows from
+            Change of the affordable loan. The change between two other dates follows from
             narrowing start_date to the first of them.
 
         Notes:
         - The rate is that of Economics.get_mortgage_rate_30_year, from FRED when a FRED API key is set and from
           Freddie Mac otherwise.
         - For a rate of your own, use loan_model.get_loan_payment, which takes a number or a series of rates.
-        - Related measures: get_affordable_loan, get_amortization_schedule.
+        - Related measures: the affordable loan, the amortization schedule.
 
         As an example:
 
@@ -263,7 +263,7 @@ class LoansFixedIncome:
         - By default the payment is the one a 400,000 US dollar loan had at the first rate of the range.
         - The rate comes from FRED when a FRED API key is set and from Freddie Mac otherwise.
         - For a rate of your own, use loan_model.get_affordable_loan.
-        - Related measures: get_loan_payment.
+        - Related measures: the loan payment.
 
         As an example:
 
@@ -401,7 +401,7 @@ class LoansFixedIncome:
             decimal), the Payment, the Interest, the Principal repaid and the Balance after it.
 
         Notes:
-        - The payment is that of get_loan_payment.
+        - The payment is calculated as in the loan payment.
         - The rate comes from FRED when a FRED API key is set and from Freddie Mac otherwise.
         - For a rate of your own, use loan_model.get_amortization_schedule.
 

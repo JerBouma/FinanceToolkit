@@ -435,6 +435,10 @@ class JobsEconomics:
         output (Shackleton, 2018). It is published quarterly for the United States only; for any country, the
         Hodrick-Prescott cycle gives the deviation from a statistical trend instead.
 
+        The formula for the unemployment gap is as follows:
+
+        - Unemployment Gap = Unemployment Rate - Natural Rate of Unemployment
+
         For more information, see the following sources:
 
         - Shackleton, R. (2018). "Estimating and Projecting Potential Output Using CBO's Forecasting Growth Model."
@@ -442,10 +446,6 @@ class JobsEconomics:
         - Staiger, D., Stock, J. H., & Watson, M. W. (1997). "The NAIRU, Unemployment and Monetary Policy." Journal
           of Economic Perspectives, 11(1), 33-49.
         - OECD, Unemployment rate: https://www.oecd.org/en/data/indicators/unemployment-rate.html
-
-        The formula for the unemployment gap is as follows:
-
-        - Unemployment Gap = Unemployment Rate - Natural Rate of Unemployment
 
         Also known as: jobless rate, labor market, unemployment level, unemployment gap, labour market slack, NAIRU
         gap.
@@ -673,11 +673,6 @@ class JobsEconomics:
         recessions over that period. The rule was calibrated on the United States; for other countries it is a gauge of
         how fast unemployment rises, and a threshold that fits their labour markets may differ.
 
-        For more information, see the following paper:
-
-        - Sahm, C. (2019). "Direct Stimulus Payments to Individuals." In Recession Ready: Fiscal Policies to
-          Stabilize the American Economy, The Hamilton Project and the Washington Center for Equitable Growth.
-
         The Prior Low is the lowest Three Month Average of the twelve months before (t - 12 to t - 1), and the Recession
         Signal is 1 when the Sahm Rule reaches the threshold and 0 otherwise. The formula is as follows:
 
@@ -690,11 +685,16 @@ class JobsEconomics:
         Min(X, 12) is the lowest value of X over 12 months. The low leaves the current month out, so the indicator turns
         negative when the average falls to a new low.
 
-        The unemployment rate is the monthly one of get_unemployment_rate (the OECD, Eurostat, the ONS, the IBGE and the
+        The unemployment rate is the monthly unemployment rate (from the OECD, Eurostat, the ONS, the IBGE and the
         Bureau of Labor Statistics), as a decimal, so a Sahm Rule of 0.005 is 0.5 percentage points. The figures use the
         unemployment rates as published after revisions, so they equal the Federal Reserve Bank of St. Louis' SAHMCURRENT
         for the United States. Its real-time version (SAHMREALTIME) uses the rates as first published each month, which
         differ from the revised ones by up to a few hundredths of a percentage point.
+
+        For more information, see the following source:
+
+        - Sahm, C. (2019). "Direct Stimulus Payments to Individuals." In Recession Ready: Fiscal Policies to
+          Stabilize the American Economy, The Hamilton Project and the Washington Center for Equitable Growth.
 
         Also known as: Sahm recession indicator, real-time recession signal, unemployment trigger.
 
@@ -1106,13 +1106,6 @@ class JobsEconomics:
         that differ with the labour market institutions of each country. The growth at which the unemployment rate is
         unchanged is an estimate of the potential growth of the economy.
 
-        For more information, see the following papers:
-
-        - Okun, A. M. (1962). "Potential GNP: Its Measurement and Significance." Proceedings of the Business and
-          Economic Statistics Section of the American Statistical Association, 98-104.
-        - Ball, L., Leigh, D., & Loungani, P. (2017). "Okun's Law: Fit at 50?" Journal of Money, Credit and Banking,
-          49(7), 1413-1441.
-
         The formula is as follows, with Unemployment Change the change in the unemployment rate, bar(Unemployment Change)
         its average over the T periods and Error_t the residuals:
 
@@ -1125,9 +1118,16 @@ class JobsEconomics:
         quarter), on yearly data on the year before. The coefficients are the ordinary least squares estimates on the
         periods both series have within the date range.
 
-        Quarterly data comes from the OECD's unemployment rate (see get_unemployment_rate) and the year-over-year growth
-        of real GDP (see get_gross_domestic_product_growth), yearly data from the Global Macro Database (the unemployment
+        Quarterly data comes from the OECD's unemployment rate and the year-over-year growth
+        of real GDP (see the gross domestic product growth), yearly data from the Global Macro Database (the unemployment
         rate and real GDP).
+
+        For more information, see the following sources:
+
+        - Okun, A. M. (1962). "Potential GNP: Its Measurement and Significance." Proceedings of the Business and
+          Economic Statistics Section of the American Statistical Association, 98-104.
+        - Ball, L., Leigh, D., & Loungani, P. (2017). "Okun's Law: Fit at 50?" Journal of Money, Credit and Banking,
+          49(7), 1413-1441.
 
         Also known as: Okun's coefficient, Okun's law, unemployment-output relationship, growth-unemployment
         trade-off.
@@ -1285,25 +1285,25 @@ class JobsEconomics:
         than unemployed persons; Barlevy, Faberman, Hobijn and Şahin (2024) show how the Beveridge curve, vacancies
         against unemployment, shifted in the recovery from the pandemic.
 
-        For more information, see the following sources:
-
-        - Beveridge, W. H. (1944). Full Employment in a Free Society. George Allen & Unwin.
-        - Barlevy, G., Faberman, R. J., Hobijn, B., & Şahin, A. (2024). "The Shifting Reasons for Beveridge Curve
-          Shifts." Journal of Economic Perspectives, 38(2), 83-106.
-
         The formula is as follows:
 
         - Vacancies per Occupied Post = Job Vacancy Rate / (1 - Job Vacancy Rate)
         - Employed per Unemployed = (1 - Unemployment Rate) / Unemployment Rate
         - Labour Market Tightness = Vacancies per Occupied Post * Employed per Unemployed
 
-        The job vacancy rate (see get_job_vacancy_rate: Eurostat's job vacancy statistics and, for the United States, the
+        The job vacancy rate (Eurostat's job vacancy statistics and, for the United States, the
         JOLTS job openings rate) is the vacancies over the occupied posts plus the vacancies, and the unemployment rate
-        (see get_unemployment_rate) the unemployed over the employed plus the unemployed. Their product is therefore the
+        the unemployed over the employed plus the unemployed. Their product is therefore the
         vacancies per unemployed person when the occupied posts equal the employed persons. The occupied posts of the
         surveys leave out parts of the economy (agriculture, and for Eurostat in some countries the public sector), so
         the ratio is somewhat lower than the vacancies over the unemployed counted directly; for the United States the
         two differ by the gap between payroll and household survey employment, a few percent.
+
+        For more information, see the following sources:
+
+        - Beveridge, W. H. (1944). Full Employment in a Free Society. George Allen & Unwin.
+        - Barlevy, G., Faberman, R. J., Hobijn, B., & Şahin, A. (2024). "The Shifting Reasons for Beveridge Curve
+          Shifts." Journal of Economic Perspectives, 38(2), 83-106.
 
         Also known as: V/U ratio, vacancies to unemployment, job openings per unemployed, Beveridge curve, labor
         market tightness.
@@ -1452,7 +1452,7 @@ class JobsEconomics:
         after inflation.
 
         Wage growth is how fast pay rises on the same period a year earlier. Pay rising faster than labour productivity
-        pushes up unit labour costs (see get_unit_labour_costs). Real wage growth, after consumer price inflation, shows
+        pushes up unit labour costs. Real wage growth, after consumer price inflation, shows
         whether households' purchasing power rises.
 
         Two measures cover the countries:
@@ -1465,18 +1465,18 @@ class JobsEconomics:
           index of wages and salaries per hour worked in industry, construction and services (Regulation (EC) No
           450/2003), quarterly, seasonally and calendar adjusted, which keeps the mix of industries fixed.
 
-        For more information, see the following sources:
-
-        - U.S. Bureau of Labor Statistics, Current Employment Statistics - CES (National): https://www.bls.gov/ces/
-        - Eurostat, Labour cost index (lci), metadata: https://ec.europa.eu/eurostat/cache/metadata/en/lci_esms.htm
-
         The formula is as follows, with Wage(t-n) the wage a year earlier (n = 12 months, 4 quarters or 1 year):
 
         - Wage Growth = Wage / Wage(t-n) - 1
         - Real Wage Growth = (1 + Wage Growth) / (1 + Inflation Rate) - 1
 
-        The inflation rate is the change of the consumer price index of get_consumer_price_index over the same year (the
-        harmonised index for the countries of Eurostat). The result is a decimal (0.04 for 4%).
+        The inflation rate is the change of the consumer price index on a year earlier (the harmonised index for the
+        countries of Eurostat). The result is a decimal (0.04 for 4%).
+
+        For more information, see the following sources:
+
+        - U.S. Bureau of Labor Statistics, Current Employment Statistics - CES (National): https://www.bls.gov/ces/
+        - Eurostat, Labour cost index (lci), metadata: https://ec.europa.eu/eurostat/cache/metadata/en/lci_esms.htm
 
         Also known as: wage inflation, earnings growth, pay growth, real wages, average hourly earnings, labour cost
         index, compensation growth.
@@ -1811,11 +1811,6 @@ class JobsEconomics:
         the International Labour Organization (ILO) adds the part of the self-employed's mixed income that pays for their
         work, imputed from the earnings of employees with similar characteristics.
 
-        For more information, see the following source:
-
-        - International Labour Organization (2019). "The Global Labour Income Share and Distribution." ILO Department
-          of Statistics, Methodological description.
-
         The formula is as follows, with Self Employed Labour Income the labour income of the self-employed:
 
         - Labour Income Share = (Compensation of Employees + Self Employed Labour Income) / GDP
@@ -1823,7 +1818,10 @@ class JobsEconomics:
         The data is the ILO's modelled estimates, yearly from 2004 for around 190 countries, with GDP at basic prices
         less taxes on production. The latest years are estimates the ILO revises.
 
-        Source: ILOSTAT, International Labour Organization, https://ilostat.ilo.org (CC BY 4.0).
+        For more information, see the following source:
+
+        - International Labour Organization (2019). "The Global Labour Income Share and Distribution." ILO Department
+          of Statistics, Methodological description.
 
         Also known as: labour share, labor share of income, wage share, factor shares, labour income share.
 
@@ -1859,6 +1857,7 @@ class JobsEconomics:
 
         Notes:
         - The ILOSTAT indicator is LAP_2GDP_NOC_RT_A.
+        - Source: ILOSTAT, International Labour Organization, https://ilostat.ilo.org (CC BY 4.0).
 
         As an example:
 
@@ -2087,7 +2086,7 @@ class JobsEconomics:
 
         - OECD, GDP per hour worked: https://www.oecd.org/en/data/indicators/gdp-per-hour-worked.html
 
-        Also known as: labor productivity, output per worker.
+        Also known as: labor productivity, GDP per hour worked, output per hour.
 
         Data source:
         - OECD, Productivity database, GDP per hour worked (DSD_PDB@DF_PDB, GDPHRS):
@@ -2187,8 +2186,8 @@ class JobsEconomics:
         measure of cost pressure and competitiveness.
 
         Unit labour costs are the average cost of labour per unit of output: what an economy pays its employees for
-        producing one unit of real GDP. They link wages to productivity (see get_labour_productivity): pay rising faster
-        than output per worker raises unit labour costs, which firms either pass on in prices or absorb in their margins.
+        producing one unit of real GDP. They link wages to labour productivity: pay rising faster than output per hour
+        worked raises unit labour costs, which firms either pass on in prices or absorb in their margins.
         That makes them a measure of domestic cost pressure and, compared between countries, of cost competitiveness; the
         European Union's macroeconomic imbalance procedure, for example, watches their growth over three years.
 
@@ -2448,25 +2447,16 @@ class JobsEconomics:
         Get the population statistics of a variety of countries: the number of people who usually live in a country
         and how it grows.
 
-        The population of a country is the number of people who usually live in it: all nationals present in, or
-        temporarily absent from, the country, and aliens permanently settled in it. Its growth is the annual change
-        resulting from births, deaths and net migration during the year.
+        The population of a country is the number of people who usually live in it. Nationals who are abroad only for a
+        while count, as do foreigners who have settled in the country and displaced persons living there; the country's
+        own armed forces, diplomats and merchant seamen abroad count at home, while foreign armed forces, foreign
+        diplomats and foreigners on a short stay do not. Its growth is the yearly change from births, deaths and net
+        migration.
 
-        Total population includes the following:
-
-            - national armed forces stationed abroad; merchant seamen at sea;
-            - diplomatic personnel located abroad;
-            - civilian aliens resident in the country;
-            - displaced persons resident in the country.
-
-        However, it excludes the following:
-
-            - foreign armed forces stationed in the country;
-            - foreign diplomatic personnel located in the country;
-            - civilian aliens temporarily in the country.
-
-        Population projections provide a basis for other statistical projections, helping governments in their decision
-        making.
+        Population is the denominator of every per-person measure, such as GDP per capita, so a fast-growing population
+        needs faster GDP growth for incomes to rise. Its growth and age structure shape the labour force, potential
+        growth and the demand for housing, pensions and health care, and they change slowly, so the series is read over
+        decades rather than years.
 
         The Global Macro Database (GMDB) publishes a single total population series per country, in millions of people.
         The OECD breaks the total down by gender, with a Population, Men and Women series for each country, as a plain
@@ -2476,7 +2466,7 @@ class JobsEconomics:
 
         - OECD, Population: https://www.oecd.org/en/data/indicators/population.html
 
-        Also known as: demographic data, census data.
+        Also known as: total population, resident population.
 
         Data source:
         - Global Macro Database, Population (pop):
@@ -2732,9 +2722,9 @@ class JobsEconomics:
         Get the total nonfarm payroll employment of the United States from the Bureau of Labor Statistics: the number
         of jobs outside farming, the headline jobs figure.
 
-        Nonfarm payrolls are the number of paid jobs in the United States outside farming, in private businesses and in
-        government. They answer how many jobs the economy has and, from one month to the next, how many it adds or loses,
-        the most closely followed figure of the monthly employment report.
+        Nonfarm payrolls are the number of paid jobs in the United States outside farming, in private businesses,
+        non-profit organisations and government. They answer how many jobs the economy has and, from one month to the
+        next, how many it adds or loses, the most closely followed figure of the monthly employment report.
 
         The Bureau of Labor Statistics estimates them in its Current Employment Statistics survey of businesses and
         government agencies, counting everyone on a payroll for any part of the pay period that includes the 12th of the
@@ -2892,7 +2882,7 @@ class JobsEconomics:
         labour force, employed, unemployed and outside the labour force, from 1948. The labour force is the employed plus
         the unemployed, and the unemployment rate is the unemployed divided by the labour force.
 
-        The survey is the source of the unemployment rate, while nonfarm payrolls (see get_nonfarm_payrolls) come from a
+        The survey is the source of the unemployment rate, while nonfarm payrolls come from a
         separate survey of employers, so the two employment counts can move apart in a month. The levels show what lies
         behind a change in the unemployment rate: a fall can come from more people employed or from fewer people looking
         for work, who then count as outside the labour force.
@@ -3125,7 +3115,7 @@ class JobsEconomics:
         - Average Monthly Claims = sum(w=1..N, Claims_w) / N
         - Highest Monthly Claims = max(Claims_w)
 
-        The first line is the average (the default), the second the highest week.
+        The average is the default.
 
         A sustained rise in claims signals that layoffs are spreading, while low and stable claims point to a labour
         market where few people lose their jobs. Initial claims measure inflows into unemployment and continued claims how
@@ -3259,7 +3249,7 @@ class JobsEconomics:
         many people keep receiving unemployment benefits.
 
         Continued claims count the people in the United States who already receive unemployment insurance and claim it
-        for another week: the stock of insured unemployed, where initial claims (see get_initial_jobless_claims) are the
+        for another week: the stock of insured unemployed, where initial claims (see the initial jobless claims) are the
         inflow. Rising continued claims with steady initial claims mean that people who lose their job take longer to
         find a new one. The Department of Labor publishes them weekly, and FRED
         republishes them.
@@ -3276,7 +3266,7 @@ class JobsEconomics:
         - Average Monthly Claims = sum(w=1..N, Claims_w) / N
         - Highest Monthly Claims = max(Claims_w)
 
-        The first line is the average (the default), the second the highest week.
+        The average is the default.
 
         Also known as: continuing claims, continued claims, insured unemployment, ongoing
         jobless claims.
@@ -3386,9 +3376,9 @@ class JobsEconomics:
         Get the weekly insured unemployment rate of the United States from the Department of Labor: the continued
         claims as a share of the employment covered by unemployment insurance.
 
-        The insured unemployment rate is the continued claims (see get_continuing_jobless_claims) as a share of the
+        The insured unemployment rate is the continued claims (see the continuing jobless claims) as a share of the
         employment covered by unemployment insurance in the United States. It is narrower than the unemployment rate (see
-        get_unemployment_rate), as it only counts the unemployed who receive state unemployment insurance, but it is
+        the unemployment rate), as it only counts the unemployed who receive state unemployment insurance, but it is
         published weekly. It is the trigger of the Extended Benefits program, which starts paying in a state once the
         state's insured unemployment rate is high enough.
 

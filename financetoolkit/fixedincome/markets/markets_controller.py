@@ -305,7 +305,8 @@ class MarketsFixedIncome(CurvesFixedIncome):
         - Modified Duration = Macaulay Duration / (1 + y / 2)
         - G Spread = y - Treasury Par Yield(T)
 
-        Where the price is a clean price per 100 of par, the second line is solved for the yield to maturity y, C =
+        Where the price is a clean price per 100 of par, the equation of the Price + Accrued Interest is solved for the
+        yield to maturity y, C =
         100 * Coupon / 2 is the half-yearly coupon and t_i the times of the remaining payments in years. The G Spread
         (G-Spread) is taken over the Treasury par yield at the bond's maturity T on the bond's Price Date.
 
@@ -366,7 +367,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
           day's close, which is the Price Date; FinancialModelingPrep serves only the latest
           holdings, so there is no history. For the Treasuries the funds hold, the yields are
           within about a basis point of the FedInvest prices of the same day (see
-          `get_treasury_securities`).
+          the Treasury securities).
         - Each bond is valued as of its Price Date: the accrued interest, the years to
           maturity and the Treasury par yield of the G-Spread are those of that day, not of a
           later settlement date.
@@ -395,7 +396,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
           Bond ETF (USHY): together about 8,000 investment grade and high yield corporate bonds.
         - A bond held by several funds is listed once, with the funds that hold it, at the median of their prices on
           the latest Price Date among them.
-        - The yield is solved as in get_yield_to_maturity and the Macaulay Duration is that of get_duration.
+        - The yield is solved as in the yield to maturity and the Macaulay Duration is calculated as in the duration.
         - The Treasury par yield at a maturity is interpolated linearly between the maturities of the US Treasury par
           yield curve on the price date (held at the 1-month and 30-year yield beyond them).
 
@@ -698,7 +699,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
                 as a list or comma-separated, e.g. "2,5,10". Defaults to None, which uses 2, 3,
                 5, 7, 10, 20 and 30 years.
             etfs (list[str] | str | None, optional): The bond ETFs to read the bonds from (see
-                `get_bond_universe`). Defaults to None, LQD, IGSB and USHY.
+                the bond universe). Defaults to None, LQD, IGSB and USHY.
             rounding (int | None, optional): The number of decimals to round the results to.
                 Defaults to None, which uses the rounding of the class.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -715,11 +716,11 @@ class MarketsFixedIncome(CurvesFixedIncome):
         - An issuer's bonds of one name can differ in seniority, and the funds list a
           finance subsidiary (such as Ford Motor Credit) under its own name, apart from its
           parent.
-        - The spreads are those of `get_bond_universe`: to maturity, at the funds' evaluated
+        - The spreads come from the bond universe: to maturity, at the funds' evaluated
           prices of the previous business day. A callable bond priced above its call price
           has a lower yield to worst.
         - Requires a FinancialModelingPrep API key for the holdings.
-        - The bonds and their G-Spreads are those of get_bond_universe. Bonds of the same maturity count with their
+        - The bonds and their G-Spreads come from the bond universe. Bonds of the same maturity count with their
           average spread.
 
         As an example:
@@ -796,7 +797,8 @@ class MarketsFixedIncome(CurvesFixedIncome):
         - Modified Duration = Macaulay Duration / (1 + y / 2)
         - FRN Yield = Index Rate + Discount Margin
 
-        Where, for notes and bonds, the first line is solved for the yield to maturity y, with C = 100 *
+        Where, for notes and bonds, the equation of the Price + Accrued Interest is solved for the yield to maturity y,
+        with C = 100 *
         Coupon / 2 the half-yearly coupon and t_i the times of the remaining payments in years. For bills
         the discount yield is restated as the bond-equivalent yield. For floating rate notes the yield to
         maturity is the FRN Yield and the modified duration the index duration.
@@ -861,10 +863,10 @@ class MarketsFixedIncome(CurvesFixedIncome):
         - The price is the end-of-day price. It is published the next business day, so the
           latest day uses the bid (FedInvest's Sell price) until then.
         - One request per day; a day with end-of-day prices is cached for good.
-        - The yield is solved as in get_yield_to_maturity, the bill yield as in get_bond_equivalent_yield and the
-          Macaulay Duration is that of get_duration.
-        - The floating rate notes are priced as in get_treasury_floating_rate_notes; for TIPS, see
-          get_treasury_inflation_protected_securities for the index ratio and breakeven.
+        - The yield is solved as in the yield to maturity, the bill yield as in the bond equivalent yield and the
+          Macaulay Duration is calculated as in the duration.
+        - The floating rate notes are priced as in the Treasury floating rate notes; for TIPS, see
+          the Treasury inflation protected securities for the index ratio and breakeven.
 
         As an example:
 
@@ -1102,9 +1104,8 @@ class MarketsFixedIncome(CurvesFixedIncome):
         - QuantLib, CubicBSplinesFitting (McCulloch Cubic Spline): https://www.quantlib.org/reference/class_quant_lib_1_1_cubic_b_splines_fitting.html
 
         Also known as:
-        - Svensson Model: Nelson-Siegel-Svensson, NSS, Svensson curve on bond prices, fitted yield curve, Treasury
-          curve fitting, rich cheap analysis, bond relative value
-        - Nelson-Siegel Model: Nelson-Siegel curve, NS
+        - Svensson Model: Svensson curve on bond prices, fitted Treasury yield curve
+        - Nelson-Siegel Model: Nelson-Siegel curve on bond prices
         - Vasicek-Fong Exponential Spline: exponential spline, exponential splines fitting
         - McCulloch Cubic Spline: cubic spline, cubic B-spline, spline curve, regression spline
 
@@ -1137,13 +1138,13 @@ class MarketsFixedIncome(CurvesFixedIncome):
             Residual (Yield to Maturity minus Fitted Yield, positive for a bond that is cheap).
 
         Notes:
-        - Where `get_zero_coupon_curve` bootstraps the dozen constant maturity par yields of the Treasury's own
+        - Where the zero coupon curve bootstraps the dozen constant maturity par yields of the Treasury's own
         curve, this takes the notes and bonds themselves. As Gürkaynak, Sack and Wright do, bills, TIPS, floating rate
         notes and notes and bonds within three months of maturity are left out. Each day uses its own prices only.
         - The times t_{i,k} are actual days / 365 from the price date, on each bond's actual coupon dates.
         - The Nelson-Siegel and Svensson fits are a bounded nonlinear least squares from fixed starts (the model
         fitted to the bonds' yields at their durations, and its betas with first decays of 0.5, 1, 2 and 5 years),
-        with the bounds of `get_nelson_siegel_svensson`; a fit whose parameters are not identified (a flat ridge of
+        with the bounds of the Nelson-Siegel-Svensson curve; a fit whose parameters are not identified (a flat ridge of
         equally good fits) raises an error rather than return an arbitrary point on it.
         - The exponential spline searches kappa on a grid and refines it, with the coefficients fitted by weighted
         least squares for every kappa; the cubic spline is linear in its coefficients and fitted exactly, with at
@@ -1292,9 +1293,9 @@ class MarketsFixedIncome(CurvesFixedIncome):
         not matured on the price date.
 
         Args:
-            date (str | None): The day (YYYY-MM-DD), see get_treasury_securities.
+            date (str | None): The day (YYYY-MM-DD), see the Treasury securities.
             security_type (list[str] | str | None): The kinds of security, see
-                get_treasury_securities.
+                the Treasury securities.
             bonds (list[str] | str | None): The CUSIPs or ISINs.
             maturity_start (str | None, optional): The earliest maturity (YYYY-MM-DD).
                 Defaults to None.
@@ -1367,7 +1368,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
     ) -> pd.DataFrame:
         """
         The index rate, accrued interest, discount margin, yield and durations of Treasury
-        floating rate notes on the price date, see get_treasury_floating_rate_notes.
+        floating rate notes on the price date, see the Treasury floating rate notes.
 
         Args:
             notes (pd.DataFrame): The FedInvest prices of the notes (CUSIP, Maturity, Price).
@@ -1714,8 +1715,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
         - TreasuryDirect, Treasury Inflation-Protected Securities (TIPS):
           https://www.treasurydirect.gov/marketable-securities/tips/
 
-        Also known as: TIPS index ratio, inflation-adjusted principal, real yield, TIPS
-        breakeven, inflation compensation, reference CPI.
+        Also known as: TIPS, Treasury inflation-indexed securities, inflation-linked Treasuries.
 
         Referenced against:
         - QuantLib, CPI.laggedFixing: https://github.com/lballabio/QuantLib/blob/v1.44/ql/indexes/inflationindex.hpp#L39
@@ -1757,7 +1757,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
           a date before that needs a FRED API key.
         - The breakeven rate compares with the par yield curve, not with a nominal note of the
           same maturity, and leaves out the inflation risk premium and the liquidity of TIPS.
-        - The real yield is solved as in get_yield_to_maturity.
+        - The real yield is solved as in the yield to maturity.
         - A month the BLS did not report the CPI for (October 2025) takes the index number the Treasury announced in
           its place, from the last twelve-month change.
         - QuantLib's CPI interpolation is linear with three months' lag. The Treasury's own figures are reproduced:
@@ -2038,7 +2038,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
         - The overnight TGCR stands in for the term repo rate; a security in demand trades
           special, at a lower repo rate, which raises its forward price.
         - TIPS and floating rate notes are left out: their coupons are not fixed in dollars.
-        - The Forward Yield is solved as in get_yield_to_maturity, and the implied repo rate of a quoted forward price
+        - The Forward Yield is solved as in the yield to maturity, and the implied repo rate of a quoted forward price
           is that of bond_futures_model.get_implied_repo_rate.
         - QuantLib's BondForward is equal without a coupon in between and within 0.0001 per 100 with one, as QuantLib
           discounts the coupon on the repo curve rather than reinvesting it at simple interest.
@@ -2253,7 +2253,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
           ZF. The short's options on what and when to deliver are left out, so the net basis
           of the cheapest to deliver is the value the market puts on them. Business days are
           weekdays, without the holidays.
-        - The carry is that of get_treasury_forward_prices.
+        - The carry is calculated as in the Treasury forward prices.
         - The months to maturity are rounded down to whole quarters for the 10-year (ZN), Ultra 10-year (TN), bond (ZB)
           and Ultra bond (UB) contracts and to whole months for the 2-year (ZT) and 5-year (ZF) ones.
         - The conversion factors equal those of FinancePy's BondFuture and rateslib's BondFuture (CME conventions)

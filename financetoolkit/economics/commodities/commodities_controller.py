@@ -141,11 +141,6 @@ class CommoditiesEconomics:
         Schwartz-Smith (2000) two-factor commodity price model needs to back out the term structure of the convenience
         yield under the risk-neutral (Q) measure.
 
-        For more information, see the following paper:
-
-        - Schwartz, E. and Smith, J. E. (2000). "Short-Term Variations and Long-Term Dynamics in Commodity Prices."
-          Management Science, 46(7), 893-911.
-
         The curve can be read in two ways. By default each column is a contract listed today, so a past date shows how
         those contracts traded then, not the curve as it stood that day. The generic curve instead takes the positions on
         each day's curve: the front (the nearest contract that has not expired on that day), +1, +2 and so on, rolling to
@@ -156,8 +151,12 @@ class CommoditiesEconomics:
         The growth is the change of each column over the lag in trading days: that of a contract or, on the generic
         curve, that of a position, which compares two contracts across a roll.
 
-        Also known as: futures term structure, forward curve, generic futures, nearby
-        futures.
+        For more information, see the following source:
+
+        - Schwartz, E. and Smith, J. E. (2000). "Short-Term Variations and Long-Term Dynamics in Commodity Prices."
+          Management Science, 46(7), 893-911.
+
+        Also known as: futures term structure, futures curve, generic futures.
 
         Data source:
         - Yahoo Finance, futures contracts on NYMEX, COMEX and CBOT (CL, NG, GC, SI, HG, ZC, ZW, ZS; e.g. CLZ26.NYM):
@@ -311,7 +310,12 @@ class CommoditiesEconomics:
         becomes the front. It is positive in backwardation and negative in contango, and covers the months between the
         front and the next contract (one for crude oil, two or three for corn and the other grains).
 
-        For more information, see the following papers:
+        By default the front of each day is the nearest contract that had not expired on that day (see the generic curve
+        of the commodity forward curve), so the spread is a time series of the curve as it stood each day. Without the
+        generic curve, today's front and far contract are taken on every day (December 2026 against November 2027 for
+        crude oil): a fixed calendar spread with its full history.
+
+        For more information, see the following sources:
 
         - Fama, E. F., and French, K. R. (1987). "Commodity Futures Prices: Some Evidence on
           Forecast Power, Premiums, and the Theory of Storage." Journal of Business, 60(1), 55-73.
@@ -320,12 +324,7 @@ class CommoditiesEconomics:
         - Szymanowska, M., De Roon, F., Nijman, T., and Van den Goorbergh, R. (2014). "An
           Anatomy of Commodity Futures Risk Premia." Journal of Finance, 69(1), 453-482.
 
-        By default the front of each day is the nearest contract that had not expired on that day (see the generic curve
-        of get_commodity_forward_curve), so the spread is a time series of the curve as it stood each day. Without the
-        generic curve, today's front and far contract are taken on every day (December 2026 against November 2027 for
-        crude oil): a fixed calendar spread with its full history.
-
-        Also known as: calendar spread, roll yield, roll return, carry, basis, backwardation, contango.
+        Also known as: calendar spread, roll yield, roll return.
 
         Args:
             commodity (str | list[str] | None, optional): The commodity, or a list of them. Options are: "Crude Oil"

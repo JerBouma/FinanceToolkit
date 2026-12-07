@@ -392,7 +392,7 @@ class ProfitabilityModels:
             window that holds it); the Financial Leverage remains.
             - The Return on Net Operating Assets, the Net Borrowing Cost and the Financial Leverage
             are also available as `Toolkit.ratios.get_return_on_net_operating_assets`,
-            `get_net_borrowing_cost` and `get_financial_leverage`.
+            the net borrowing cost and the financial leverage.
 
         As an example:
 
@@ -543,7 +543,7 @@ class ProfitabilityModels:
             - Total Return = Price Return + Dividend Return
 
         Where the window spans k periods, so Price(t-k) and EPS(t-k) are those at its start, PE Change is the
-        P/E Change and Window Dividends the Dividends per Share paid over the window.
+        change of the P/E ratio and Window Dividends the Dividends per Share paid over the window.
 
         In logarithmic form the parts are log returns that add up.
 
@@ -1070,9 +1070,9 @@ class ProfitabilityModels:
             on Invested Capital, Fundamental Growth Rate and Sales to Capital, rates as decimals.
 
         Notes:
-        - The reinvestment is NOPAT minus the Free Cash Flow to Firm of get_free_cash_flow_to_firm.
+        - The reinvestment is NOPAT minus the free cash flow to firm.
         - The tax rate is the effective tax rate kept within 0 and 1 (0 without a pre-tax profit), as
-        in `get_economic_value_added`, and EBIT the reported Operating Income.
+        in the economic value added, and EBIT the reported Operating Income.
         - The Capital Expenditure is the purchase of property, plant and equipment of the cash flow
         statement; Damodaran also counts acquisitions, which are lumpy and left out here. The Change
         in Working Capital is that of the cash flow statement (an increase is positive here), the
@@ -1082,7 +1082,7 @@ class ProfitabilityModels:
         in place. A non-positive invested capital leaves the return and the ratio NaN, and a
         non-positive NOPAT the reinvestment rate.
         - This is a different measure from the retention ratio of the Ratios module
-        (`get_retention_ratio`, 1 minus the dividend payout), the equity counterpart that the
+        (the retention ratio, 1 minus the dividend payout), the equity counterpart that the
         sustainable growth rate multiplies with the return on equity.
 
         As an example:
@@ -1206,8 +1206,8 @@ class ProfitabilityModels:
         Where Revenue is that of the income statement over a year (the trailing four quarters on quarterly
         data), Revenue(t-1) the revenue a year earlier, Free Cash Flow the Operating Cash Flow minus the Capital
         Expenditure of the cash flow statement, EBITDA the earnings before interest, taxes, depreciation and
-        amortization of the income statement and Score the Rule of 40 Score, which adds either the Free Cash Flow
-        Margin or the EBITDA Margin. Every part is a decimal, so the rule is met from a score of 0.40.
+        amortization of the income statement; the Score adds either the Free Cash Flow Margin or the EBITDA
+        Margin to the growth. Every part is a decimal, so the rule is met from a score of 0.40.
 
         A score above 0.40 says the company balances growth and profitability as the rule asks; how far above
         or below matters more than the crossing, and so does the mix: a score of 0.40 from 40% growth and no

@@ -136,8 +136,8 @@ class LabelingTechnicals:
         - Event_t = 1 if Upper Sum > h_t
 
         Where p_t is the price, y_t = ln(p_t / p(t-1)) its log return, h_t the threshold times sigma_t and sigma_t the
-        AFML daily volatility (an exponentially weighted standard deviation of the returns). A Lower Sum below -h_t comes
-        first and resets to 0, and an Upper Sum above h_t resets likewise.
+        daily volatility of López de Prado (2018), an exponentially weighted standard deviation of the returns. A Lower
+        Sum below -h_t comes first and resets to 0, and an Upper Sum above h_t resets likewise.
 
         The formula for the Z-score filter is as follows:
 
@@ -199,7 +199,7 @@ class LabelingTechnicals:
         - The z-score filter reports prices both above and below the band and takes one window
           for the average and the standard deviation.
         - The volatility of the CUSUM filter is an exponentially weighted standard deviation over the span.
-        - Related measures: get_triple_barrier_labels, which labels the events through its events argument.
+        - Related measures: the triple barrier labels, which labels the events through its events argument.
         - The CUSUM test of `toolkit.econometrics.get_cusum_test` is a different tool: a test of
           a stable mean over the whole sample rather than a filter that marks dates.
 
@@ -336,12 +336,12 @@ class LabelingTechnicals:
             minimum_target (float, optional): The volatility a date needs to exceed to be labeled.
                 Defaults to 0.0.
             events (str | pd.DataFrame | None, optional): The dates to label. Options are: "cusum" (the events
-                of the CUSUM filter of `get_event_filter` with its defaults), "z_score" (the events of its
+                of the CUSUM filter of the event filter with its defaults), "z_score" (the events of its
                 z-score filter with its defaults), or a DataFrame per date and ticker that is non-zero on the
-                dates to label, such as the result of `get_event_filter` with other settings. Defaults to None,
+                dates to label, such as the result of the event filter with other settings. Defaults to None,
                 which labels every date.
             side (str | pd.DataFrame | None, optional): The side of the bets for meta-labels: the
-                name of a signal of `get_signals`, such as "Moving Average Crossover" or "MACD
+                name of a signal of the signals, such as "Moving Average Crossover" or "MACD
                 Crossover", whose crossovers are the bets, or a DataFrame per date and ticker of
                 1 (long), -1 (short) and 0 (no bet). Only the dates with a bet are labeled.
                 Defaults to None, which gives the triple-barrier labels themselves.
@@ -361,7 +361,7 @@ class LabelingTechnicals:
             volatility) per date, with the Side for meta-labels, a column per measure and ticker.
 
         Notes:
-        - Related measures: get_signals for the sides of the bets, get_label_uniqueness for the
+        - Related measures: the signals for the sides of the bets, the label uniqueness for the
           overlap of the labels' spans.
         - The holding period counts each ticker's own trading days. A date whose barriers are not
           reached before the end of the data and whose vertical barrier lies beyond it has no
@@ -513,7 +513,7 @@ class LabelingTechnicals:
             (the horizon) per date, a column per measure and ticker.
 
         Notes:
-        - Related measures: get_triple_barrier_labels.
+        - Related measures: the triple barrier labels.
         - The horizon counts each ticker's own trading days, and the last `horizon` dates have no
           label.
         - A relative label leaves out the Benchmark (and a Portfolio) as tickers; the mean or
@@ -1012,8 +1012,8 @@ class LabelingTechnicals:
 
         Args:
             labels (pd.DataFrame | None, optional): Labels with a Holding Period per date and
-                ticker, such as the result of `get_triple_barrier_labels`,
-                `get_fixed_horizon_labels` or `get_trend_scanning_labels`. Defaults to None, which
+                ticker, such as the result of the triple barrier labels,
+                the fixed horizon labels or the trend scanning labels. Defaults to None, which
                 uses the triple-barrier labels with their defaults.
             period (str, optional): The time period of the labels. Options are: "intraday" (intraday prices),
                 "daily" (daily prices), "weekly" (weekly prices), "monthly" (monthly prices),
@@ -1136,8 +1136,8 @@ class LabelingTechnicals:
             method (str, optional): The weighting. Options are: "return" (return attribution),
                 "time_decay" (time decay). Defaults to "return".
             labels (pd.DataFrame | None, optional): Labels with a Holding Period per date and
-                ticker, such as the result of `get_triple_barrier_labels`,
-                `get_fixed_horizon_labels` or `get_trend_scanning_labels`. Defaults to None, which
+                ticker, such as the result of the triple barrier labels,
+                the fixed horizon labels or the trend scanning labels. Defaults to None, which
                 uses the triple-barrier labels with their defaults.
             decay (float, optional): The weight of the oldest label of "time_decay", in (-1, 1]: 1
                 for no decay, 0 for a decay to zero and a negative value to give the oldest share
@@ -1288,7 +1288,7 @@ class LabelingTechnicals:
             method (str, optional): The bet size. Options are: "budget" (the budget bet size), "reserve" (the
                 reserve bet size), "probability" (the probability bet size). Defaults to "budget".
             labels (pd.DataFrame | None, optional): Meta-labels with a Side, Holding Period and
-                Label per date and ticker, such as the result of `get_triple_barrier_labels` with a
+                Label per date and ticker, such as the result of the triple barrier labels with a
                 side. Defaults to None, which uses the triple-barrier meta-labels of the CUSUM
                 filter's events with the direction of each event as the side (a trend-following
                 primary model) and the other defaults.

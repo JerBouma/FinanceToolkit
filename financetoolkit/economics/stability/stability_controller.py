@@ -853,11 +853,6 @@ class StabilityEconomics:
         credit. Biggs, Mayer and Pick (2009) show that this explains recoveries without credit growth: demand recovers
         once borrowing stops falling, while the stock of credit still shrinks.
 
-        For more information, see the following paper:
-
-        - Biggs, M., Mayer, T., & Pick, A. (2009). "Credit and Economic Recovery." De Nederlandsche Bank Working Paper
-          No. 218.
-
         The new credit is that of the last year, against the GDP of that year, and the impulse compares it with the year
         before, the year-over-year impulse of Biggs. The formula is as follows, with X(t-4) the value four quarters
         earlier:
@@ -866,8 +861,13 @@ class StabilityEconomics:
         - Credit Impulse = New Credit / GDP - New Credit(t-4) / GDP(t-4)
 
         Credit is the Bank for International Settlements' total credit to the non-financial sector (see
-        get_credit_to_gdp_ratio) in national currency, adjusted for breaks, from all lenders, quarterly for around 45
+        the credit to GDP ratio) in national currency, adjusted for breaks, from all lenders, quarterly for around 45
         economies.
+
+        For more information, see the following source:
+
+        - Biggs, M., Mayer, T., & Pick, A. (2009). "Credit and Economic Recovery." De Nederlandsche Bank Working Paper
+          No. 218.
 
         Also known as: credit impulse, change in new credit, credit flow, second derivative of credit, Chinese credit
         impulse.
@@ -1365,13 +1365,13 @@ class StabilityEconomics:
         answers what return an equity investor in a given country should require on top of the risk-free rate, the input
         that turns a beta into a cost of equity.
 
-        It consists of the country risk premium, which compensates for the additional risk of the country itself, and the
-        total equity risk premium, which adds the premium of a mature market. FinancialModelingPrep publishes it per
-        country following the approach of Damodaran (2012): the mature market premium is the equity risk premium of a
-        market with no default risk, and the country risk premium is the country's default spread, from its sovereign
-        rating or credit default swaps, scaled by how much more volatile its equities are than its government bonds. The
-        result is a table with one row per country, the latest estimates rather than a history, with both premiums as
-        decimal fractions (0.0446 for 4.46%).
+        The table gives two premiums per country: the country risk premium, which compensates for the additional risk of
+        the country itself, and the total equity risk premium, which is the premium of a mature market plus that country
+        risk premium. Both follow the approach of Damodaran (2012): the mature market premium is the equity risk premium
+        of a market with no default risk, and the country risk premium is the country's default spread, from its
+        sovereign rating or credit default swaps, scaled by how much more volatile its equities are than its government
+        bonds. The result is a table with one row per country, the latest estimates rather than a history, with both
+        premiums as decimal fractions (0.0446 for 4.46%).
 
         The formula for the total equity risk premium is as follows:
 
@@ -1404,7 +1404,7 @@ class StabilityEconomics:
         - Damodaran, A., Country Default Spreads and Risk Premiums:
           https://pages.stern.nyu.edu/~adamodar/New_Home_Page/datafile/ctryprem.html
 
-        Also known as: equity risk premium, country risk premium, MRP.
+        Also known as: equity risk premium, MRP.
 
         Data source:
         - FinancialModelingPrep, Market Risk Premium (market-risk-premium):
@@ -1421,7 +1421,7 @@ class StabilityEconomics:
             (0.0446 for 4.46%).
 
         Notes:
-        - The same data is available as Toolkit.get_market_risk_premium; both share one cached copy. This requires a
+        - The same data is available from the Toolkit's market risk premium; both share one cached copy. This requires a
           FinancialModelingPrep API key, passed when initializing.
 
         As an example:
@@ -1494,11 +1494,6 @@ class StabilityEconomics:
         moves with the others, measured against its own history. Zero is average stress, a positive value stress above
         average and a negative value stress below it. The index peaked at 29 in October 2008 and at 10 in March 2020.
 
-        Monin, P. J. (2017). The OFR Financial Stress Index. Office of Financial Research Working Paper 17-04.
-
-        Office of Financial Research (2023). The Transition to Alternative Reference Rates in the OFR Financial
-        Stress Index. Office of Financial Research Working Paper.
-
         The index is the sum of the contributions of its five categories, and also of its three regions. The formula is
         as follows:
 
@@ -1509,7 +1504,13 @@ class StabilityEconomics:
         institutions can fund their activities (Funding), the valuations of assets considered stores of value (Safe
         Assets), and implied and realized volatility in equity, credit, currency and commodity markets (Volatility).
 
-        Also known as: OFR FSI, financial stress, market stress, systemic stress.
+        For more information, see the following sources:
+
+        - Monin, P. J. (2017). The OFR Financial Stress Index. Office of Financial Research Working Paper 17-04.
+        - Office of Financial Research (2023). The Transition to Alternative Reference Rates in the OFR Financial
+          Stress Index. Office of Financial Research Working Paper.
+
+        Also known as: OFR FSI, OFR stress index.
 
         Data source:
         - Office of Financial Research, OFR Financial Stress Index (fsi):
@@ -1627,13 +1628,14 @@ class StabilityEconomics:
         (Leverage); the nonfinancial leverage subindex holds the leverage measures of households and nonfinancial
         businesses, an early sign of financial imbalances.
 
-        Brave, S., & Butters, R. A. (2011). Monitoring Financial Stability: A Financial Conditions Index Approach.
-        Economic Perspectives, 35(1), 22-43. Federal Reserve Bank of Chicago.
+        For more information, see the following sources:
 
-        Brave, S., & Butters, R. A. (2012). Diagnosing the Financial System: Financial Conditions and Financial
-        Stress. International Journal of Central Banking, 8(2), 191-239.
+        - Brave, S., & Butters, R. A. (2011). Monitoring Financial Stability: A Financial Conditions Index Approach.
+          Economic Perspectives, 35(1), 22-43. Federal Reserve Bank of Chicago.
+        - Brave, S., & Butters, R. A. (2012). Diagnosing the Financial System: Financial Conditions and Financial Stress.
+          International Journal of Central Banking, 8(2), 191-239.
 
-        Also known as: NFCI, ANFCI, financial conditions, Chicago Fed financial conditions index.
+        Also known as: NFCI, ANFCI, Chicago Fed financial conditions index.
 
         Data source:
         - FRED (Federal Reserve Bank of St. Louis), Chicago Fed National Financial Conditions Index (NFCI):
@@ -1758,11 +1760,6 @@ class StabilityEconomics:
         contain terms about the economy, about policy (such as legislation, deficit, regulation or central bank) and
         about uncertainty.
 
-        Baker, S. R., Bloom, N., & Davis, S. J. (2016). Measuring Economic Policy Uncertainty. The Quarterly Journal
-        of Economics, 131(4), 1593-1636.
-
-        Davis, S. J. (2016). An Index of Global Economic Policy Uncertainty. Macroeconomic Review, October.
-
         Each newspaper's monthly count is divided by its number of articles, scaled to a standard deviation of one,
         averaged over the newspapers and normalized to an average of 100 over a base period (1985 to 2009 for the United
         States). The Share is that of each newspaper and month, with Articles the articles about the economy, policy and
@@ -1778,8 +1775,13 @@ class StabilityEconomics:
         its highest in April 2025, with the tariff increases, above its peak at the start of the COVID-19 pandemic. The
         world index is the GDP-weighted average of the national indices (Davis, 2016), with GDP at market exchange rates.
 
-        Several national indices are built by other authors with the same method, as cited in the data file. The data is
-        licensed under CC BY 4.0.
+        Several national indices are built by other authors with the same method, as cited in the data file.
+
+        For more information, see the following sources:
+
+        - Baker, S. R., Bloom, N., & Davis, S. J. (2016). Measuring Economic Policy Uncertainty. The Quarterly Journal of
+          Economics, 131(4), 1593-1636.
+        - Davis, S. J. (2016). An Index of Global Economic Policy Uncertainty. Macroeconomic Review, October.
 
         Also known as: EPU, policy uncertainty, economic uncertainty, global economic policy uncertainty, GEPU.
 
@@ -1818,6 +1820,7 @@ class StabilityEconomics:
         - The United States is the news-based index of the US data file, which is published a few months before the
           other countries are and holds the latest revision of its recent months; some recent months of other
           countries are imputed by the authors until their newspapers are complete.
+        - The data is licensed under CC BY 4.0.
 
         As an example:
 
@@ -1888,9 +1891,6 @@ class StabilityEconomics:
         acts index the beginning and escalation of wars and terror acts. The share per country counts the articles that
         also mention each of 44 countries or their largest cities.
 
-        Caldara, D., & Iacoviello, M. (2022). Measuring Geopolitical Risk. American Economic Review, 112(4),
-        1194-1225.
-
         The Share is that of each month, with Articles the articles about geopolitical risk, Base Average the average
         share over 1985 to 2019 and Country Articles the articles about geopolitical risk that mention the country. The
         formula is as follows:
@@ -1903,8 +1903,9 @@ class StabilityEconomics:
         after the attacks of 11 September 2001, in the Gulf War of 1991, at the start of the Iraq war in 2003 and at the
         Russian invasion of Ukraine in 2022.
 
-        The data is downloaded from https://www.matteoiacoviello.com/gpr.htm and is open access
-        under the Creative Commons BY license, crediting the authors and the website.
+        For more information, see the following sources:
+
+        - Caldara, D., & Iacoviello, M. (2022). Measuring Geopolitical Risk. American Economic Review, 112(4), 1194-1225.
 
         Also known as: GPR, geopolitical risk, war risk, geopolitical threats, geopolitical acts.
 
@@ -1944,6 +1945,10 @@ class StabilityEconomics:
             pd.DataFrame: The index levels (an average of 100 over the base period) with a
             "World", "World Threats" and "World Acts" column, or the shares of articles as
             decimals with a column per country and a "World" column, indexed by month.
+
+        Notes:
+        - The data is open access under the Creative Commons BY license, crediting the authors and
+          https://www.matteoiacoviello.com/gpr.htm.
 
         As an example:
 

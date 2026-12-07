@@ -71,8 +71,7 @@ class SeasonalityTechnicals:
         - McLean, R.D. and Pontiff, J. (2016). "Does Academic Research Destroy Stock Return Predictability?" The
           Journal of Finance, 71(1), 5-32.
 
-        Also known as: seasonality, monthly seasonality, day of the week effect, January
-        effect, calendar anomalies.
+        Also known as: seasonal returns, monthly seasonality.
 
         Args:
             frequency (str, optional): Options are: "month" (per calendar month), "weekday" (per day of the
@@ -266,7 +265,7 @@ class SeasonalityTechnicals:
         - The pre-holiday effect takes every missing regular trading day as a holiday, so a gap in a ticker's
           data counts as one too. A ticker that trades on weekends, such as a cryptocurrency, has no holidays
           and no pre-holiday effect.
-        - Related measures: get_seasonality, whose plain t-statistics assume independent returns of equal variance.
+        - Related measures: the seasonality, whose plain t-statistics assume independent returns of equal variance.
         - Calendar effects are found by searching many calendars in the same data, so a p-value just below 0.05
           says little; an effect should hold in other periods and markets too.
 

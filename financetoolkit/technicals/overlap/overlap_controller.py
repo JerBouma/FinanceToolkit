@@ -56,7 +56,13 @@ MOVING_AVERAGE_WINDOWS = {
 @track_sources
 class OverlapTechnicals:
     """
-    Overlap indicators drawn over the price: the moving averages (`get_moving_average`, including the Kaufman adaptive moving average, Tillson T3, Arnaud Legoux moving average, volume weighted, elastic volume weighted and volume adjusted moving averages, McGinley Dynamic, variable index dynamic average, fractal adaptive moving average, Holt-Winters moving average, Ehlers' SuperSmoother filter and the Hilbert transform instantaneous trendline), Guppy's multiple moving averages, the Holt-Winters channel, the price transforms and midpoints, TRIX, VWAP, the parabolic SAR, the Gann HiLo Activator, the Zig Zag, pivot points, support and resistance levels and Fibonacci retracement levels.
+    Overlap indicators drawn over the price: the moving averages (the moving average, including the Kaufman adaptive
+    moving average, Tillson T3, Arnaud Legoux moving average, volume weighted, elastic volume weighted and volume
+    adjusted moving averages, McGinley Dynamic, variable index dynamic average, fractal adaptive moving average,
+    Holt-Winters moving average, Ehlers' SuperSmoother filter and the Hilbert transform instantaneous trendline),
+    Guppy's multiple moving averages, the Holt-Winters channel, the price transforms and midpoints, TRIX, VWAP, the
+    parabolic SAR, the Gann HiLo Activator, the Zig Zag, pivot points, support and resistance levels and Fibonacci
+    retracement levels.
     """
 
     @handle_errors
@@ -1074,7 +1080,7 @@ class OverlapTechnicals:
         - Elastic Volume Weighted Moving Average: EVWMA, eVWMA
         - Volume Adjusted Moving Average: VAMA
         - SuperSmoother: SSF, super smoother filter, Ehlers' SuperSmoother
-        - Hilbert Transform Instantaneous Trendline: HT_TRENDLINE, instantaneous trendline, Hilbert trendline
+        - Hilbert Transform Instantaneous Trendline: instantaneous trendline, Hilbert trendline
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -1175,7 +1181,7 @@ class OverlapTechnicals:
           `window` must be even.
         - The Hilbert Transform Instantaneous Trendline keeps the Raw Period of the period before while Im or Re is
           zero.
-        - The MESA Adaptive Moving Average, which returns MAMA and FAMA, is `get_mesa_adaptive_moving_average`.
+        - The MESA Adaptive Moving Average gives MAMA and FAMA.
         - finta's TEMA, SMMA and SSMA start their exponential averages on the first price (with
           pandas' ewm) instead of seeding them with a simple average over the window, so they
           differ during the warm-up and converge afterwards.
@@ -1189,7 +1195,7 @@ class OverlapTechnicals:
           keeps m unrounded: its alma with an offset of 0.85 equals this ALMA with an offset of 0.15 and an
           unrounded peak, so it puts the weight on the older prices.
         - Volume Weighted Moving Average: the VWMA differs from the rolling VWAP
-          (`get_volume_weighted_average_price`) only in the price it averages: the close instead
+          (the volume weighted average price) only in the price it averages: the close instead
           of the typical price (High + Low + Close) / 3. It agrees with TA-Lib's VWMA and
           pandas-ta-classic's vwma. A window without any volume has no average (NaN).
         - McGinley Dynamic: the recursion is seeded with the simple average of the first `window`
@@ -1221,7 +1227,7 @@ class OverlapTechnicals:
           each ticker's first close, as in the MQL5 indicator, so there is no warm-up: the weight
           of the start fades by a factor 1 - Level Smoothing per period, and the first values of
           the price history lean on that close. The channel around it is
-          `get_holt_winters_channel`.
+          the Holt-Winters channel.
         - Elastic Volume Weighted Moving Average: Fries divides by the number of shares outstanding (the
           float); the volume over the window stands in for it, as in finta. The recursion is
           seeded with the simple average of the first `window` closes, as the Toolkit seeds its
@@ -1405,11 +1411,10 @@ class OverlapTechnicals:
         Calculate the TRIX (Triple Exponential Moving Average oscillator): the rate of change of a triple
         exponential moving average, which shows momentum without the noise of the shortest moves.
 
-        The TRIX of Jack Hutson (1983) is a momentum oscillator: the percentage rate of change of a triple
-        exponentially smoothed moving average of the close. Smoothing three times filters out the cycles shorter
-        than the window, so the TRIX shows the underlying momentum without the noise of the shortest moves. It helps
-        identify overbought and oversold conditions in a market. Its signal line, an EMA of the TRIX, gives the
-        crossings Hutson read as signals, and the histogram is the TRIX minus its signal line.
+        The TRIX of Jack Hutson (1983) is a momentum oscillator: the percentage rate of change of a triple exponentially
+        smoothed moving average of the close. Smoothing three times filters out the cycles shorter than the window, so
+        the TRIX shows the underlying momentum without the noise of the shortest moves. Its signal line, an EMA of the
+        TRIX, gives the crossings Hutson read as signals, and the histogram is the TRIX minus its signal line.
 
         The formula for the TRIX is as follows:
 
@@ -1845,7 +1850,7 @@ class OverlapTechnicals:
 
         Notes:
         - The midpoint agrees with TA-Lib's MIDPOINT and the midpoint price its MIDPRICE. The middle
-          line of `get_donchian_channels` ends one period earlier, so it differs whenever the
+          line of the Donchian channels ends one period earlier, so it differs whenever the
           current period sets a new high or low.
 
         As an example:
@@ -2008,7 +2013,7 @@ class OverlapTechnicals:
             pd.DataFrame or pd.Series: The Upper Band, Middle Band and Lower Band.
 
         Notes:
-        - Related measures: get_moving_average, whose Holt-Winters Moving Average is the middle band.
+        - Related measures: the moving average, whose Holt-Winters Moving Average is the middle band.
         - The channel agrees with pandas-ta-classic's hwc. The band of a period uses the variance up
           to the period before, which holds the deviations up to two periods before, as in the
           MQL5 indicator. Since the average starts on the first close, the bands open from the
@@ -3032,7 +3037,7 @@ class OverlapTechnicals:
 
         - Murphy, J.J. (1999). "Technical Analysis of the Financial Markets." New York Institute of Finance.
 
-        Also known as: support levels, resistance levels, pivot points.
+        Also known as: support and resistance zones, floors and ceilings.
 
         Args:
             sensitivity (float, optional): The sensitivity parameter to determine the significance of the peaks
@@ -3402,7 +3407,7 @@ class OverlapTechnicals:
             price units.
 
         Notes:
-        - The averages are the exponential moving averages of `get_moving_average`, seeded with the
+        - The averages are exponential moving averages, seeded with the
           simple average of their first `n` prices, and equal TTR's GMMA. The spreads start once
           every average of their groups has started; TTR's GMMA returns the averages only.
 

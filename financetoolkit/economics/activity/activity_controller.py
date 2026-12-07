@@ -72,11 +72,12 @@ class ActivityEconomics:
         across countries and adjusts their amplitude so that each series oscillates around a long-run average of 100,
         monthly.
 
-        A value above 100 signals a boost in consumers' confidence in the future economic situation: they are less prone
-        to save and more inclined to spend money on major purchases in the next 12 months. A value below 100 points to a
-        pessimistic attitude towards future developments in the economy, which may lead households to save more and
-        consume less. Turning points and the direction say more than the level, and the index compares best with its own
-        history and with consumption, retail sales and the household savings rate of the same country.
+        A value above 100, the long-run average, signals more confidence in the future economic situation than usual:
+        consumers are less prone to save and more inclined to spend money on major purchases in the next 12 months. A
+        value below the long-run average points to a more pessimistic attitude than usual towards future developments in
+        the economy, which may lead households to save more and consume less. Turning points and the direction say more
+        than the level, and the index compares best with its own history and with consumption, retail sales and the
+        household savings rate of the same country.
 
         Confidence and spending do not move one for one. Ludvigson (2004) finds that consumer confidence surveys hold some
         information about future consumer spending, but that much of it is also contained in other economic indicators
@@ -199,12 +200,13 @@ class ActivityEconomics:
         shares of firms reporting a rise and a fall. The OECD harmonises these balances across countries and adjusts their
         amplitude so that each series oscillates around a long-run average of 100, monthly.
 
-        A value above 100 suggests increased confidence in near future business performance, and a value below 100
-        pessimism towards future performance. The direction and the turning points matter more than the level: a fall from
-        well above 100 is a warning even while the index still reads above 100. It is used to monitor output growth and to
-        anticipate turning points in economic activity, so it compares best with industrial production and the composite
-        leading indicator of the same country, and with its own history. Santero and Westerlund (1996) study how such
-        confidence indicators relate to changes in economic activity across OECD countries.
+        A value above 100, the long-run average, suggests more confidence in near future business performance than
+        usual, and a value below it more pessimism than usual. The direction and the turning points matter more than the
+        level: a fall from well above the long-run average is a warning even while the index still reads above it. It is
+        used to monitor output growth and to anticipate turning points in economic activity, so it compares best with
+        industrial production and the composite leading indicator of the same country, and with its own history. Santero
+        and Westerlund (1996) study how such confidence indicators relate to changes in economic activity across OECD
+        countries.
 
         The index covers manufacturing, while services make up most of the output of advanced economies, so it can miss a
         slowdown or recovery that starts elsewhere. Surveys record opinions, which can react to news and politics without
@@ -433,13 +435,10 @@ class ActivityEconomics:
         answers how the stock market of a country has performed in its own currency, in a form that lines up with other
         monthly economic statistics.
 
-        It is calculated from the prices of the common shares of companies traded on national or foreign stock exchanges.
-        The stock exchange usually determines it, from the closing daily values, and the monthly value is normally a
-        simple arithmetic average of the daily data. Occasionally agencies such as central banks compile share indices. A
-        price index measures the change in the market capitalisation of the basket of shares in the index. A return index
-        adds the value of dividend payments, assuming they are reinvested in the same stocks, and so tells investors how
-        much money they would make by investing in that basket. This is a price index, based on 2015 = 100, from the OECD,
-        monthly by default or quarterly and yearly.
+        Each country's index is a broad index of its common shares, usually compiled by its stock exchange from daily
+        closing prices, and the monthly value is the average of the daily values. It is a price index: it follows the
+        market value of the shares in the index and leaves out the dividends a return index would reinvest. The OECD
+        publishes it with 2015 = 100, monthly by default or quarterly and yearly.
 
         Share prices look ahead: they move with expected profits and with the discount rate investors apply, so they often
         turn before the economy does. Fama (1990) finds that the growth of production in the following year explains a
@@ -575,23 +574,23 @@ class ActivityEconomics:
         and restaurants each month. As a monthly measure of consumer spending, it is one of the inputs of real-time
         (nowcast) GDP estimates such as the Federal Reserve Bank of Atlanta's GDPNow (Higgins, 2014).
 
-        For more information, see the following source:
-
-        - Higgins, P. C. (2014). "GDPNow: A Model for GDP 'Nowcasting'." Federal Reserve Bank of Atlanta Working Paper
-          2014-7.
-
         The Census Bureau publishes the advance retail sales of the United States, in millions of US dollars, seasonally
         adjusted, covering retail trade and food services. FRED republishes the same figures.
 
         The series is nominal, so its growth mixes volume and price changes together. Adjusted for inflation, the sales
         are deflated by the US Consumer Price Index for All Urban Consumers, all items, of the same month (see
-        get_consumer_price_index), in the money of its latest month, so their growth is the real change: the change in
+        the consumer price index), in the money of its latest month, so their growth is the real change: the change in
         volume. The growth is taken of the deflated level, so the real growth equals (1 + nominal growth) / (1 + CPI
         growth) - 1 over the same months.
 
         The formula is as follows, with CPI_Latest the index of the latest month:
 
         - Real Retail Sales = Retail Sales * CPI_Latest / CPI
+
+        For more information, see the following source:
+
+        - Higgins, P. C. (2014). "GDPNow: A Model for GDP 'Nowcasting'." Federal Reserve Bank of Atlanta Working Paper
+          2014-7.
 
         Also known as: retail trade, consumer spending (proxy).
 
@@ -879,8 +878,8 @@ class ActivityEconomics:
 
         Capacity utilization is the share of the productive capacity of industry that is in use. Output close to capacity
         means firms have little slack: they raise prices sooner and invest to expand. A high utilization rate therefore
-        points to inflationary pressure and future investment, while a low one points to slack and, with the output gap
-        (see get_output_gap), to an economy producing below its potential. It moves with the business cycle alongside
+        points to inflationary pressure and future investment, while a low one points to slack and, with the output gap,
+        to an economy producing below its potential. It moves with the business cycle alongside
         industrial production.
 
         The two publishers measure it differently, so compare each country with its own history rather than levels
@@ -1488,14 +1487,16 @@ class ActivityEconomics:
         indices; the rest are the delivery times, backlogs and purchased stocks of the manufacturing purchasing managers'
         surveys of the euro area, China, Japan, South Korea, Taiwan, the United Kingdom and the United States.
 
-        Benigno, G., di Giovanni, J., Groen, J. J. J., & Noble, A. I. (2022). The GSCPI: A New
-        Barometer of Global Supply Chain Pressures. Federal Reserve Bank of New York Staff
-        Reports, 1017. https://www.newyorkfed.org/research/staff_reports/sr1017
-
         The index is the first principal component of the series after removing the part explained by demand, measured in
         standard deviations from its average: zero is the average pressure and 1 is one standard deviation above it. It
         is not a rate, so it is not a decimal fraction. The index peaked in December 2021 at more than four standard
         deviations, when the reopening after COVID-19 met congested ports.
+
+        For more information, see the following sources:
+
+        - Benigno, G., di Giovanni, J., Groen, J. J. J., & Noble, A. I. (2022). The GSCPI: A New Barometer of Global
+          Supply Chain Pressures. Federal Reserve Bank of New York Staff Reports, 1017.
+          https://www.newyorkfed.org/research/staff_reports/sr1017
 
         Also known as: GSCPI, supply chain pressure, supply chain index, shipping and delivery
         pressure.
@@ -1595,8 +1596,6 @@ class ActivityEconomics:
         indicator made stationary and standardized, so the index is in standard deviations: zero is growth at the trend
         rate, a positive value growth above trend and a negative value growth below it.
 
-        Stock, J. H., & Watson, M. W. (1999). Forecasting Inflation. Journal of Monetary Economics, 44(2), 293-335.
-
         The formula is as follows, with Weight_i the weight and Indicator_i the standardized value of each of the 85
         indicators, and CFNAI(t-1) the index of the month before:
 
@@ -1612,6 +1611,7 @@ class ActivityEconomics:
 
         - Federal Reserve Bank of Chicago, About the Chicago Fed National Activity Index (CFNAI):
           https://www.chicagofed.org/research/data/cfnai/about
+        - Stock, J. H., & Watson, M. W. (1999). Forecasting Inflation. Journal of Monetary Economics, 44(2), 293-335.
 
         Also known as: CFNAI, CFNAI-MA3, Chicago Fed National Activity Index, national activity.
 
@@ -1728,8 +1728,10 @@ class ActivityEconomics:
         advance estimate; for a quarter the BEA has published, the value is the final nowcast before that estimate. It is
         a model estimate, not an official forecast of the Atlanta Fed.
 
-        Higgins, P. C. (2014). GDPNow: A Model for GDP "Nowcasting". Federal Reserve Bank of Atlanta Working Paper
-        2014-7.
+        For more information, see the following sources:
+
+        - Higgins, P. C. (2014). GDPNow: A Model for GDP "Nowcasting". Federal Reserve Bank of Atlanta Working Paper
+          2014-7.
 
         Also known as: GDPNow, GDP nowcast, Atlanta Fed GDPNow, real-time GDP estimate.
 
@@ -2055,7 +2057,7 @@ class ActivityEconomics:
 
         As time series, the releases give the actual value of every event by the period it covers, with the consensus
         estimate next to it. The series can be analysed further with the Econometrics class, for example how unusual the
-        latest value is (get_level_significance) or how long it has been above or below zero (get_streaks).
+        latest value is or how long it has been above or below zero.
 
         Also known as: economic calendar, macro calendar, economic releases.
 

@@ -640,10 +640,12 @@ class RatesEconomics:
         - M_2 = M_1 + Savings Deposits + Small Time Deposits + Retail Money Market Funds
 
         The broad money, M_3, adds the large time deposits, the institutional money market funds, the short-term
-        repurchase agreements and other larger liquid assets, and M_4 all other financial assets on top:
+        repurchase agreements and other larger liquid assets. M_4, which only some countries publish, adds further
+        liquid deposits such as those at building societies and other non-bank deposit takers; the United Kingdom uses
+        M4 as its measure of broad money:
 
         - M_3 = M_2 + Large Time Deposits + Institutional Money Market Funds + Repurchase Agreements
-        - M_4 = M_3 + Other Financial Assets
+        - M_4 = M_3 + Other Liquid Deposits
 
         The exact definitions differ by country. The level is in national currency, so it compares across countries
         through its growth rather than its size.
@@ -689,7 +691,7 @@ class RatesEconomics:
         Also known as:
         - Money Supply: M0, M1, M2, M3, M4, money stock, monetary aggregate, broad money, narrow money
         - Velocity of Money: income velocity, money velocity, velocity of circulation
-        - Excess Money Growth: excess money, money growth gap, quantity theory of money
+        - Excess Money Growth: excess money, money growth gap
 
         Data source:
         - Global Macro Database, Money supply and nominal GDP (M0, M1, M2, M3, M4, nGDP):
@@ -699,7 +701,7 @@ class RatesEconomics:
             countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
             measure (str | None, optional): Which single aggregate to return. Options are: "M0" (currency and central
                 bank reserves), "M1" (narrow money), "M2" (M1 plus savings, money market and small time deposits),
-                "M3" (broad money), "M4" (M3 plus all other financial assets). Defaults to None, which returns all
+                "M3" (broad money), "M4" (M3 plus other liquid deposits). Defaults to None, which returns all
                 five with the aggregate as the first level of the column index.
             method (str, optional): What to return for each aggregate. Options are: "level" (Money Supply, in
                 millions of national currency), "velocity" (Velocity of Money, nominal GDP over the money supply),
@@ -896,7 +898,7 @@ class RatesEconomics:
         Japan, some back to the 1940s. For the United States it reports the midpoint of the Federal Reserve's target
         range for the federal funds rate (0.03875 for a range of 3.75% to 4.00%). For the euro area it reports the main
         refinancing rate up to 17 September 2024 and the deposit facility rate from 18 September 2024, when the ECB began
-        steering money markets with it; get_european_central_bank_rates has either rate throughout. Yearly data comes
+        steering money markets with it; the European Central Bank rates have either rate throughout. Yearly data comes
         from the Global Macro Database (GMDB) instead, taken at the end of the year rather than averaged over it.
 
         The rate is a decimal fraction per annum (0.05375 for 5.375%), like every other rate in the Finance Toolkit.
@@ -1037,13 +1039,12 @@ class RatesEconomics:
         Get the short-term interest rate of a variety of countries: the 3-month rate at which banks lend to each other
         or governments borrow.
 
-        The short-term interest rate is the rate at which financial institutions lend to each other for a short period, or
-        at which short-term government paper is issued or traded in the market. It answers what money costs over the next
-        few months, which closely follows the central bank's policy rate and the market's expectation of it.
+        The short-term interest rate is the interest rate on money lent for three months: in most countries the
+        three-month interbank offered rate, such as EURIBOR for the euro area, and where a country has none, a
+        three-month money market or Treasury bill rate. It answers what money costs over the next few months, which
+        closely follows the central bank's policy rate and the market's expectation of it.
 
-        It is based on three-month money market rates where available; typical standardised names are "money market rate"
-        and "treasury bill rate". The rates are generally averages of daily rates. The OECD publishes the 3-month
-        interbank offered rate, such as EURIBOR for the euro area, monthly, quarterly or yearly, and the Global Macro
+        The OECD publishes the rates as averages of daily rates, monthly, quarterly or yearly, and the Global Macro
         Database (GMDB) is an alternative source with yearly data. Both give the rate as a decimal fraction per annum
         (0.0513 for 5.13%), so the two are directly interchangeable.
 
@@ -1215,12 +1216,11 @@ class RatesEconomics:
         """
         Get the long-term interest rate of a variety of countries: the yield on 10-year government bonds.
 
-        The long-term interest rate is the yield on government bonds maturing in ten years, bonds whose capital repayment
-        the government guarantees. It is implied by the prices at which the bonds trade on financial markets, not the
-        interest rate at which they were issued, and is mainly determined by the price the lender charges, the risk of
-        the borrower and the fall in capital value. The long-term interest rate is one of the determinants of business
-        investment: low rates encourage investment in new equipment and high rates discourage it, and investment is in
-        turn a major source of economic growth.
+        The long-term interest rate is the yield on government bonds with ten years to maturity, as priced in the market
+        rather than the coupon at which they were issued. It sets the cost of long-term borrowing in a country: it holds
+        the expected path of short-term rates over the decade, a term premium for lending that long and, for some
+        governments, a premium for credit risk. Lower long-term rates make investment in new equipment and buildings
+        cheaper to finance and higher rates make it dearer.
 
         The OECD publishes the rates as averages of daily rates, and the Global Macro Database (GMDB) is an alternative
         source. Both give the rate as a decimal fraction per annum (0.0357 for 3.57%), so the two are directly
@@ -1408,11 +1408,13 @@ class RatesEconomics:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Get the overnight rate of a variety of countries: the rate at which banks borrow from each other for a single
-        day.
+        Get the overnight rate of a variety of countries: the rate at which banks and other institutions borrow money
+        for a single day.
 
-        The overnight rate is the interest rate at which banks borrow from each other for a single day. It is the rate
-        central banks steer with their policy rate.
+        The overnight rate is the interest rate on money borrowed for a single day, the shortest rate of a money market
+        and the rate central banks steer with their policy rate. Three of the benchmarks below are unsecured: they
+        measure what banks pay to borrow overnight from other banks and financial institutions. SOFR is secured instead:
+        it is the cost of borrowing cash overnight against US Treasury securities in the repo market.
 
         Each currency has its own benchmark, published by its central bank:
 
@@ -1437,8 +1439,7 @@ class RatesEconomics:
         that of each money market: 360 for €STR and SOFR (ACT/360) and 365 for SONIA and TONA (ACT/365). The value on a
         day includes the interest up to that day, so the first day is 1.
 
-        Also known as: €STR, ESTR, SONIA, TONA, SOFR, overnight interbank rate, risk-free
-        rate.
+        Also known as: €STR, ESTR, SONIA, TONA, SOFR, overnight risk-free rate.
 
         Data source:
         - European Central Bank, Euro short-term rate (€STR) (EST/B.EU000A2X2A25.WT):
@@ -1622,9 +1623,9 @@ class RatesEconomics:
         year-over-year change in consumer prices. Both are decimal fractions (0.05 for 5%), so the result is one as well
         (-0.0016 for a real rate of -0.16%).
 
-        Monthly, the year-over-year inflation rate of get_inflation_rate (national statistical offices, Eurostat for the
+        Monthly, the year-over-year inflation rate (of national statistical offices, Eurostat for the
         euro area and the BIS) is subtracted from the OECD's monthly long or short-term rate, the monthly average of the
-        daily rates, or from the policy rate at the end of the month (see get_central_bank_policy_rate). For the euro
+        daily rates, or from the policy rate at the end of the month (see the central bank policy rate). For the euro
         area these are the OECD's euro area 10-year yield and 3-month EURIBOR, or the ECB's policy rate (the main
         refinancing rate up to 17 September 2024 and the deposit facility rate from 18 September 2024), minus euro area
         inflation (Eurostat's HICP). Yearly, the annual inflation rate of the Global Macro Database (GMDB) is
@@ -1632,27 +1633,27 @@ class RatesEconomics:
 
         This is the ex post real rate: the nominal rate minus the inflation realised in the same year, not the inflation
         investors expected when the rate was set. It shows how savers and borrowers actually fared; the ex ante real
-        rate subtracts the expected inflation instead, such as the yield on inflation-linked bonds (get_real_yield_curve)
-        or the nominal rate minus survey or breakeven inflation expectations (get_inflation_expectations,
-        get_breakeven_inflation_expectations).
+        rate subtracts the expected inflation instead, such as the yield on inflation-linked bonds (the real yield curve)
+        or the nominal rate minus survey or breakeven inflation expectations (the inflation expectations,
+        the breakeven inflation expectations).
 
         The gap to the natural rate of interest (r-star) shows the stance of monetary policy: a real policy rate above
         the natural rate restrains the economy, one below it stimulates (Holston, Laubach and Williams, 2017). The
-        natural rate is the New York Fed's one-sided Holston-Laubach-Williams estimate (get_natural_rate_of_interest) for
+        natural rate is the New York Fed's one-sided Holston-Laubach-Williams estimate (the natural rate of interest) for
         the United States, Canada and the euro area. Their own real rate is the policy rate minus expected inflation (a
         moving average of past core inflation), where this one subtracts the inflation of the same year, so the two
         differ when inflation turns.
-
-        For more information, see the following paper:
-
-        - Holston, K., Laubach, T., & Williams, J. C. (2017). Measuring the Natural Rate of Interest: International
-          Trends and Determinants. Journal of International Economics, 108, S59-S75.
 
         The formula for the gap to the natural rate is as follows:
 
         - Real Interest Rate Gap = Real Interest Rate - Natural Rate of Interest
 
-        Also known as: real yield, inflation-adjusted interest rate, real rate gap, policy stance, r-star gap.
+        For more information, see the following source:
+
+        - Holston, K., Laubach, T., & Williams, J. C. (2017). Measuring the Natural Rate of Interest: International
+          Trends and Determinants. Journal of International Economics, 108, S59-S75.
+
+        Also known as: inflation-adjusted interest rate, ex post real rate.
 
         Data source:
         - Bank for International Settlements, Central bank policy rates (WS_CBPOL):
@@ -2350,17 +2351,6 @@ class RatesEconomics:
         monthly average spread (Estrella and Trubin, 2006), with an intercept of -0.5333 and a slope of -0.6330 on the
         spread in percentage points, the coefficients that reproduce every probability of its published file.
 
-        For more information, see the following papers:
-
-        - Estrella, A. and Mishkin, F. S. (1996). "The Yield Curve as a Predictor of U.S. Recessions." Current
-          Issues in Economics and Finance, 2(7), Federal Reserve Bank of New York.
-        - Estrella, A. and Mishkin, F. S. (1998). "Predicting U.S. Recessions: Financial Variables as Leading
-          Indicators." Review of Economics and Statistics, 80(1), 45-61.
-        - Estrella, A. and Trubin, M. R. (2006). "The Yield Curve as a Leading Indicator: Some Practical Issues."
-          Current Issues in Economics and Finance, 12(5), Federal Reserve Bank of New York.
-        - Federal Reserve Bank of New York. "The Yield Curve as a Leading Indicator."
-          https://www.newyorkfed.org/research/capital_markets/ycfaq
-
         The 3-month yield is the bond-equivalent yield of the 3-month bill, both yields are monthly averages and the term
         spread is in percentage points. N is the standard normal cumulative distribution function, Bill Yield and Bill
         Discount Rate are those of the 3-month bill and Bond Yield the 10-year yield. The formula is as follows:
@@ -2371,6 +2361,17 @@ class RatesEconomics:
 
         The probability of a month is that of a recession twelve months later (the New York Fed dates it in the month it
         forecasts), between 0 and 1. Yields and the spread are decimals (0.01 for 1%).
+
+        For more information, see the following sources:
+
+        - Estrella, A. and Mishkin, F. S. (1996). "The Yield Curve as a Predictor of U.S. Recessions." Current
+          Issues in Economics and Finance, 2(7), Federal Reserve Bank of New York.
+        - Estrella, A. and Mishkin, F. S. (1998). "Predicting U.S. Recessions: Financial Variables as Leading
+          Indicators." Review of Economics and Statistics, 80(1), 45-61.
+        - Estrella, A. and Trubin, M. R. (2006). "The Yield Curve as a Leading Indicator: Some Practical Issues."
+          Current Issues in Economics and Finance, 12(5), Federal Reserve Bank of New York.
+        - Federal Reserve Bank of New York. "The Yield Curve as a Leading Indicator."
+          https://www.newyorkfed.org/research/capital_markets/ycfaq
 
         Also known as: recession probability, yield curve model, term spread probit, New York Fed recession
         probability.
@@ -2656,23 +2657,16 @@ class RatesEconomics:
         to their average rate.
 
         This is the measure of the mortgage rate "lock-in": a homeowner with a rate well below the rate on a new mortgage
-        (see get_mortgage_rate_30_year) gives that rate up when moving, so the further the outstanding rates lie below
+        (see the 30-year mortgage rate) gives that rate up when moving, so the further the outstanding rates lie below
         the market rate, the fewer existing homes come up for sale. The share of mortgages below 3%, 4%, 5% and 6%
         (cumulative) is to be compared with the rate on a new mortgage.
 
         The Market Rate Gap makes that comparison: the 30-year fixed rate on a new mortgage (the quarterly average of
-        Freddie Mac's weekly Primary Mortgage Market Survey, the rate of get_mortgage_rate_30_year) minus the average
+        Freddie Mac's weekly Primary Mortgage Market Survey, the 30-year mortgage rate) minus the average
         rate of the outstanding mortgages. A positive gap means the average homeowner would pay more on a new mortgage.
         Batzer, Coste, Doerner and Seiler (2024) measure the lock-in of a mortgage as the points by which the market rate
         exceeds its origination rate (each point lowers the probability of a sale by 18.1%); Fonseca and Liu (2024) use
         the same difference with the opposite sign, the mortgage rate delta.
-
-        For more information, see the following papers:
-
-        - Batzer, R.M., Coste, J.R., Doerner, W.M., & Seiler, M.J. (2024). "The Lock-In
-          Effect of Rising Mortgage Rates." FHFA Working Paper 24-03.
-        - Fonseca, J., & Liu, L. (2024). "Mortgage Lock-In, Mobility, and Labor
-          Reallocation." The Journal of Finance, 79(6), 3729-3772.
 
         The cumulative share below X% (4, 5 or 6) adds up the published buckets below it, with Share Below_3 the share
         below 3% and Share_k the share from k% up to (k + 1)%. The Market Rate is the average of the weekly 30-year fixed
@@ -2703,9 +2697,14 @@ class RatesEconomics:
 
         See the data: https://www.fhfa.gov/data/national-mortgage-database-aggregate-statistics
 
-        Also known as: mortgage rate lock-in, outstanding mortgage rate distribution, share
-        of mortgages below 3%, 4%, 5% or 6%, NMDB outstanding residential mortgage
-        statistics.
+        For more information, see the following sources:
+
+        - Batzer, R.M., Coste, J.R., Doerner, W.M., & Seiler, M.J. (2024). "The Lock-In
+          Effect of Rising Mortgage Rates." FHFA Working Paper 24-03.
+        - Fonseca, J., & Liu, L. (2024). "Mortgage Lock-In, Mobility, and Labor
+          Reallocation." The Journal of Finance, 79(6), 3729-3772.
+
+        Also known as: mortgage rate lock-in, outstanding mortgage rate distribution.
 
         Args:
             market (str, optional): The market of the mortgages. Options are: "all" (every mortgage),
@@ -2954,8 +2953,8 @@ class RatesEconomics:
         a return on top of inflation, by maturity.
 
         The real yield curve is the yields of inflation-linked government bonds by maturity: bonds that pay a return on
-        top of inflation. Together with the nominal curve (see fixedincome.get_government_bond_yield_curve) it gives the
-        inflation the bond market expects (see get_breakeven_inflation_expectations).
+        top of inflation. Together with the nominal curve (see the government bond yield curve) it gives the
+        inflation the bond market expects (see the breakeven inflation expectations).
 
         Every curve comes from the official source:
         - United States: the U.S. Department of the Treasury's real par yield curve of
@@ -3101,7 +3100,7 @@ class RatesEconomics:
 
         Breakeven inflation is the inflation at which nominal and inflation-linked government bonds of the same maturity
         earn the same. It is the inflation the bond market implies (under the Q-measure), including an
-        inflation risk premium; see get_inflation_expectations for the expectations of professional forecasters instead.
+        inflation risk premium; see the inflation expectations for the expectations of professional forecasters instead.
 
         Every curve comes from the official source:
         - United States: the U.S. Department of the Treasury's nominal minus real (TIPS) par
@@ -3264,15 +3263,14 @@ class RatesEconomics:
         and the split says which: a 5-year US yield up 0.14 with an unchanged breakeven rose on real rates alone. Next to
         each part comes its change since the previous period.
 
-        The curves are those of get_real_yield_curve and get_breakeven_inflation_expectations, from the official sources:
+        The curves are those of the real yield curve and the breakeven inflation expectations, from the official sources:
         the U.S. Department of the Treasury (par yields, 5 to 30 years), the Bank of England (spot rates, 3 to 40 years)
         and, for Germany, the Bundesbank (constant maturities between 3 and 30 years). Each source's breakeven is its
         nominal yield minus its real yield, so the parts add up to the nominal yield in that source's own compounding. UK
         breakevens are measured against the Retail Prices Index (RPI) and German ones against euro area inflation (HICP
         excluding tobacco).
 
-        Also known as: real yield and breakeven split, nominal yield decomposition,
-        inflation compensation, real rate versus inflation.
+        Also known as: nominal yield decomposition, inflation compensation.
 
         Data source:
         - U.S. Department of the Treasury, Daily Treasury Par Yield Curve Rates (par-yield-curve-rates):
@@ -3429,18 +3427,20 @@ class RatesEconomics:
 
         Model-based inflation expectations are the inflation expected over the next 1 to 30 years as a model of the
         Federal Reserve Bank of Cleveland estimates them, monthly from 1982, from Treasury yields, inflation data,
-        inflation swaps and survey forecasts. Breakeven inflation (see get_breakeven_inflation_expectations) is the gap
+        inflation swaps and survey forecasts. Breakeven inflation (see the breakeven inflation expectations) is the gap
         between nominal and real Treasury yields, which also holds an inflation risk premium and the liquidity premium of
-        TIPS; survey forecasts (see get_inflation_expectations) hold neither but come from a few forecasters a few times
+        TIPS; survey forecasts (see the inflation expectations) hold neither but come from a few forecasters a few times
         a year. The Cleveland Fed's model splits the nominal Treasury yields into the expected inflation, the inflation
         risk premium, the real risk premium and the real interest rate.
 
-        Haubrich, J., Pennacchi, G., & Ritchken, P. (2012). Inflation Expectations, Real Rates, and Risk Premia:
-        Evidence from Inflation Swaps. The Review of Financial Studies, 25(5), 1588-1629.
-        https://doi.org/10.1093/rfs/hhs003
-
         The expected inflation of each horizon is the average yearly CPI inflation over the next 1 to 30 years, a decimal
         fraction (0.0304 for 3.04%).
+
+        For more information, see the following sources:
+
+        - Haubrich, J., Pennacchi, G., & Ritchken, P. (2012). Inflation Expectations, Real Rates, and Risk Premia:
+          Evidence from Inflation Swaps. The Review of Financial Studies, 25(5), 1588-1629.
+          https://doi.org/10.1093/rfs/hhs003
 
         Also known as: Cleveland Fed inflation expectations, model-based inflation expectations, expected inflation
         term structure.
@@ -3570,7 +3570,7 @@ class RatesEconomics:
         Get the inflation professional forecasters expect over the longer term, from surveys.
 
         Survey-based inflation expectations are the inflation professional forecasters expect over the longer term. Where
-        breakeven inflation (see get_breakeven_inflation_expectations) is the bond market's expectation, priced daily and
+        breakeven inflation (see the breakeven inflation expectations) is the bond market's expectation, priced daily and
         including risk premia, these are the forecasters' own expectations, with no inflation risk or liquidity premium
         in them and a longer history.
 
@@ -3764,8 +3764,7 @@ class RatesEconomics:
 
         The levels are in different currencies, so compare countries through their growth.
 
-        Also known as: central bank assets, Fed balance sheet, WALCL, H.4.1, Eurosystem balance sheet, quantitative
-        easing, quantitative tightening.
+        Also known as: central bank assets, Fed balance sheet, WALCL, H.4.1, Eurosystem balance sheet.
 
         Data source:
         - Federal Reserve Board, H.4.1 Factors Affecting Reserve Balances, total assets (RESPPMA_N.WW):
@@ -3953,8 +3952,7 @@ class RatesEconomics:
         - Overnight Reverse Repo: the amount accepted in the New York Fed's overnight reverse repo operations of the
           day, published the same afternoon; zero before the facility opened in 2013.
 
-        Also known as: Fed net liquidity, dollar liquidity, liquidity plumbing, TGA, Treasury General Account, ON RRP,
-        overnight reverse repo, reverse repurchase agreements, WALCL.
+        Also known as: Fed net liquidity, dollar liquidity.
 
         Data source:
         - Federal Reserve Board, H.4.1 Factors Affecting Reserve Balances, total assets (RESPPMA_N.WW):
@@ -4096,7 +4094,7 @@ class RatesEconomics:
 
         The natural rate of interest cannot be observed, so it is estimated from what it does: a real rate above the
         natural rate pushes output below its potential, and output below potential lowers inflation. It is the
-        neutral level of the policy rate, as in the Taylor rule (see get_taylor_rule). The estimates are uncertain
+        neutral level of the policy rate, as in the Taylor rule. The estimates are uncertain
         and are revised as data arrive, so they are better read as a broad trend than as a precise level. The New
         York Fed publishes the one-sided estimates, which use only the data up to each quarter, and re-estimates the
         whole history with every quarter's data, so past values are revised.
@@ -4293,26 +4291,20 @@ class RatesEconomics:
         of the mean of those distributions, with the 25th and 75th percentile across respondents as a measure of
         disagreement; the point prediction is the single number a respondent gives when asked directly.
 
-        Household expectations run above those of professional forecasters (see get_inflation_expectations) and of the
-        bond market (see get_breakeven_inflation_expectations), and react more to the prices households pay often, such
+        Household expectations run above those of professional forecasters (see the inflation expectations) and of the
+        bond market (see the breakeven inflation expectations), and react more to the prices households pay often, such
         as gasoline (Coibion and Gorodnichenko, 2015) and groceries (D'Acunto, Malmendier, Ospina and Weber, 2021).
 
-        Armantier, O., Topa, G., van der Klaauw, W., & Zafar, B. (2017). An Overview of the Survey of Consumer
-        Expectations. Federal Reserve Bank of New York Economic Policy Review, 23(2), 51-72.
+        For more information, see the following sources:
 
-        Coibion, O., & Gorodnichenko, Y. (2015). Is the Phillips Curve Alive and Well after All? Inflation Expectations
-        and the Missing Disinflation. American Economic Journal: Macroeconomics, 7(1), 197-232.
+        - Armantier, O., Topa, G., van der Klaauw, W., & Zafar, B. (2017). "An Overview of the Survey of Consumer
+          Expectations." Federal Reserve Bank of New York Economic Policy Review, 23(2), 51-72.
+        - Coibion, O., & Gorodnichenko, Y. (2015). "Is the Phillips Curve Alive and Well after All? Inflation
+          Expectations and the Missing Disinflation." American Economic Journal: Macroeconomics, 7(1), 197-232.
+        - D'Acunto, F., Malmendier, U., Ospina, J., & Weber, M. (2021). "Exposure to Grocery Prices and Inflation
+          Expectations." Journal of Political Economy, 129(5), 1615-1639.
 
-        D'Acunto, F., Malmendier, U., Ospina, J., & Weber, M. (2021). Exposure to Grocery Prices and Inflation
-        Expectations. Journal of Political Economy, 129(5), 1615-1639.
-
-        Source: Survey of Consumer Expectations, © 2013-2026 Federal Reserve Bank of New York (FRBNY). The SCE data are
-        available without charge at http://www.newyorkfed.org/microeconomics/sce and may be used subject to license
-        terms posted there. FRBNY disclaims any responsibility for this analysis and interpretation of Survey of
-        Consumer Expectations data.
-
-        Also known as: SCE, household inflation expectations, consumer inflation expectations, New York Fed survey,
-        expected inflation one year ahead.
+        Also known as: SCE, household inflation expectations, New York Fed survey.
 
         Data source:
         - Survey of Consumer Expectations, New York Fed, one, three and five-year-ahead inflation expectations
@@ -4349,6 +4341,10 @@ class RatesEconomics:
 
         Notes:
         - Quarterly and yearly periods take the last month of each period.
+        - Source: Survey of Consumer Expectations, © 2013-2026 Federal Reserve Bank of New York (FRBNY). The SCE data
+          are available without charge at http://www.newyorkfed.org/microeconomics/sce and may be used subject to
+          license terms posted there. FRBNY disclaims any responsibility for this analysis and interpretation of
+          Survey of Consumer Expectations data.
 
         As an example:
 

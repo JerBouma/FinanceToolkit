@@ -224,7 +224,7 @@ class DistressModels:
         grey zone: the cut-offs of the Altman Z''-Score plus the constant.
 
         Also known as:
-        - Altman Z-Score: Z-Score, Altman Z-score, bankruptcy prediction score, financial distress score
+        - Altman Z-Score: Z-Score, Altman Z-score, bankruptcy prediction score
         - Altman Z'-Score: Z'-Score, Z prime score, private company Z-Score
         - Altman Z''-Score: Z''-Score, Z double prime score, non-manufacturing Z-Score
         - Altman Emerging Market Score: Z''-EM, EM score, emerging market Z-Score
@@ -544,9 +544,8 @@ class DistressModels:
             - Bankruptcy Probability = 1 / (1 + exp(-O Score))
 
         Where OENEG is 1 when the total liabilities exceed the total assets and 0 otherwise, INTWO is 1 when the
-        net income was negative in both of the last two years and 0 otherwise, Net Income(t-1) is the net income
-        of the year before (on quarterly data that of the same quarter a year earlier) and O Score is the
-        O-Score.
+        net income was negative in both of the last two years and 0 otherwise and Net Income(t-1) is the net income
+        of the year before (on quarterly data that of the same quarter a year earlier).
 
         The Ohlson O-Score can be interpreted as follows:
 
@@ -557,7 +556,7 @@ class DistressModels:
             i.e. approximately -3.23.
             - A higher probability indicates a higher likelihood of bankruptcy.
 
-        Also known as: Ohlson O-Score, bankruptcy prediction, financial distress score.
+        Also known as: Ohlson O-Score, O-Score.
 
         Args:
             rounding (int, optional): The number of decimals to round the results to. Defaults to None.
@@ -812,7 +811,7 @@ class DistressModels:
         retailers and other lease-heavy companies carry more liabilities than the companies of the sample did,
         which raises their score. Banks and insurers, whose liabilities are their business, fall outside it.
 
-        Also known as: Zmijewski Score, ZFC score, bankruptcy prediction, financial distress score.
+        Also known as: Zmijewski Score, ZFC score.
 
         Args:
             rounding (int, optional): The number of decimals to round the results to. Defaults to None.
@@ -1006,7 +1005,7 @@ class DistressModels:
         the total assets and the current lease liabilities lower the working capital, so lease-heavy companies
         score lower than the companies it was estimated on without being closer to failure.
 
-        Also known as: Springate Score, S-Score, bankruptcy prediction, financial distress score.
+        Also known as: Springate Score, S-Score.
 
         Args:
             rounding (int, optional): The number of decimals to round the results to. Defaults to None.
@@ -1201,7 +1200,7 @@ class DistressModels:
         the companies it was estimated on. The score uses no market data, so it reacts only when the accounts are
         published, and it says nothing about how close a company is to its debt maturities or covenants.
 
-        Also known as: Grover Score, G-Score, bankruptcy prediction, financial distress score.
+        Also known as: Grover Score, Grover G-Score.
 
         Args:
             rounding (int, optional): The number of decimals to round the results to. Defaults to None.
@@ -1359,7 +1358,7 @@ class DistressModels:
         - H Score = 5.528 * V_1 + 0.212 * V_2 + 0.073 * V_3 + 1.270 * V_4 - 0.120 * V_5 + 2.335 * V_6 +
           0.575 * V_7 + 1.083 * V_8 + 0.894 * V_9 - 6.075
 
-        Where H Score is the H-Score, Retained Earnings, Total Assets, Total Equity, Total Debt, Total Liabilities,
+        Where Retained Earnings, Total Assets, Total Equity, Total Debt, Total Liabilities,
         Total Current Assets, Total Current Liabilities and Goodwill and Intangible Assets the balances at the end
         of the period, Revenue, Income Before Tax (the earnings before taxes), EBIT (the reported Operating
         Income) and Interest Expense items of the income statement and Operating Cash Flow the cash flow from
@@ -1385,7 +1384,7 @@ class DistressModels:
         than its total assets suggest, and since IFRS 16 and ASC 842 the right-of-use assets and lease
         liabilities of lease-heavy companies move several of the ratios away from those of the sample.
 
-        Also known as: Fulmer H-Score, H factor, bankruptcy prediction, financial distress score.
+        Also known as: Fulmer H-Score, H factor.
 
         Args:
             rounding (int, optional): The number of decimals to round the results to. Defaults to None.
@@ -1626,8 +1625,8 @@ class DistressModels:
 
         Where X_1 is the Profit Before Tax to Current Liabilities, X_2 the Current Assets to Total Liabilities,
         X_3 the Current Liabilities to Total Assets, X_4 the No-Credit Interval in days (how long the quick assets
-        less the current liabilities would pay the operating expenses without new credit), Days the days the
-        flows cover and Taffler Z the Taffler z-score. Income Before Tax, Revenue and Depreciation and
+        less the current liabilities would pay the operating expenses without new credit) and Days the days the
+        flows cover. Income Before Tax, Revenue and Depreciation and
         Amortization come from the income statement, summed over the trailing four quarters on quarterly data,
         and the balances are those of the balance sheet at the end of the period.
 
@@ -1648,7 +1647,7 @@ class DistressModels:
         current liabilities than the companies of the sample did, which lowers X_1 and raises X_3, and both lower
         the score.
 
-        Also known as: Taffler Z-Score, UK z-score, bankruptcy prediction, financial distress score.
+        Also known as: Taffler Z-Score, UK z-score.
 
         Args:
             rounding (int, optional): The number of decimals to round the results to. Defaults to None.
@@ -1974,7 +1973,9 @@ class DistressModels:
         - Survival(t) = N(-A(t) / 2 + ln(d) / A(t)) - d * N(-A(t) / 2 - ln(d) / A(t))
 
         The credit spread is the premium of a credit default swap to the horizon t with a recovery R of 0.5 and r
-        the risk free rate, with H(t) the term of the technical document that values the default payments:
+        the risk free rate. H(t) is the present value of the default payments, from G, the first-passage term of the
+        CreditGrades technical document, and xi, the time shift with which the model spreads the uncertainty of the
+        barrier over the horizon:
 
         - Credit Spread = r * (1 - R) * (1 - Survival(0) + H(t)) / (Survival(0) - Survival(t) * exp(-r * t) - H(t))
         - H(t) = exp(r * xi) * (G(t + xi) - G(xi))
@@ -2200,10 +2201,10 @@ class DistressModels:
         time_horizon: float,
     ) -> pd.Series:
         """
-        One ticker and period of get_merton_distance_to_default with the chosen method.
+        One ticker and period of the Merton distance to default with the chosen method.
 
         Args:
-            method (str): The method, see get_merton_distance_to_default.
+            method (str): The method, see the Merton distance to default.
             ticker (str): The ticker.
             period (pd.Period): The statement period.
             equity_value (pd.DataFrame): The market capitalization per ticker and period.
@@ -2707,7 +2708,7 @@ class DistressModels:
         - The market: Shumway compares with all NYSE and AMEX companies (the value-weighted CRSP
           index and their total market value); this uses the S&P 500, its total return index
           (^SP500TR) and the total market value of its companies (see
-          `get_campbell_hilscher_szilagyi_score`), which holds most of the US market value. As
+          the Campbell-Hilscher-Szilagyi score), which holds most of the US market value. As
           RELSIZE enters with -0.467, a total market value 25% too low moves the score by about
           -0.1. Without an API key that has access to the constituents, RELSIZE and the
           probability are NaN.
@@ -2872,8 +2873,8 @@ class DistressModels:
 
         Where EBIT is the reported Operating Income and Interest Expense the interest expense of the income
         statement of the same period, Rating and Default Spread the row of Damodaran's table whose coverage range
-        holds the ratio, Risk Free Rate the Toolkit's risk free rate of that period and Pre Tax Cost of Debt the
-        Pre-tax Cost of Debt, a yearly rate as a decimal. The table has separate ranges for large companies,
+        holds the ratio and Risk Free Rate the Toolkit's risk free rate of that period; the Pre Tax Cost of Debt is a
+        yearly rate as a decimal. The table has separate ranges for large companies,
         smaller and riskier companies, which need a higher coverage for the same rating, and financial companies.
         By default a company counts as large when its market capitalization at the end of the period is above
         five billion.

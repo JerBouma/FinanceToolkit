@@ -96,7 +96,7 @@ class OutputEconomics:
         - United Nations, European Commission, International Monetary Fund, OECD and World Bank (2009). System of
           National Accounts 2008: https://unstats.un.org/unsd/nationalaccount/docs/SNA2008.pdf
 
-        Also known as: GDP, national income, economic growth, real GDP, real GDP in USD, cross-country comparable GDP.
+        Also known as: GDP, gross domestic product, national output, real GDP.
 
         Data source:
         - Global Macro Database, Nominal and real GDP (nGDP, rGDP, nGDP_USD, rGDP_USD):
@@ -226,12 +226,7 @@ class OutputEconomics:
         The growth of real Gross Domestic Product (GDP) is the measure of how fast an economy grows: the change in the
         volume of everything produced, adjusted for inflation, seasonal patterns and the number of working days. Two
         consecutive quarters of negative growth is a rule of thumb for a recession that the NBER does not use for its
-        recession dates (see get_recession_indicator).
-
-        For more information, see the following source:
-
-        - National Bureau of Economic Research, Business Cycle Dating Procedure: Frequently Asked Questions:
-          https://www.nber.org/research/business-cycle-dating/business-cycle-dating-procedure-frequently-asked-questions
+        recession dates (see the recession indicator).
 
         Every country comes from its most current source: Eurostat for the euro area and the countries it covers
         (including the preliminary flash estimate for the euro area, about thirty days after the quarter ends), the
@@ -242,13 +237,19 @@ class OutputEconomics:
         Statistics report it, or against the same quarter a year earlier. It is not annualized, so a US figure is about a
         quarter of the annualized rate the Bureau of Economic Analysis headlines.
 
-        The formula is as follows, the first line quarter on quarter (the default) and the second year over year:
+        The formula is as follows, quarter on quarter (the default) against Real GDP(t-1) and year over year against
+        Real GDP(t-4):
 
         - GDP Growth = Real GDP / Real GDP(t-1) - 1
         - GDP Growth = Real GDP / Real GDP(t-4) - 1
 
         Where Real GDP is the seasonally and calendar adjusted GDP in chain-linked volumes. The growth is a decimal
         fraction (0.006 for 0.6%).
+
+        For more information, see the following source:
+
+        - National Bureau of Economic Research, Business Cycle Dating Procedure: Frequently Asked Questions:
+          https://www.nber.org/research/business-cycle-dating/business-cycle-dating-procedure-frequently-asked-questions
 
         Also known as: GDP growth, real GDP growth, economic growth, quarter-on-quarter
         growth.
@@ -1320,7 +1321,7 @@ class OutputEconomics:
           Macroeconomic Dataset." NBER Working Paper 33714.
         - Global Macro Database, Documentation: https://www.globalmacrodata.com/documentation.html
 
-        Also known as: investment rate.
+        Also known as: investment share of GDP, gross capital formation to GDP.
 
         Data source:
         - Global Macro Database, Investment to GDP (inv_GDP):
@@ -2910,15 +2911,15 @@ class OutputEconomics:
         sixth edition (BPM6), in millions of US dollars converted at the exchange rate at the end of the period, for
         about 130 economies quarterly and 175 yearly, and the euro area.
 
+        The formula is as follows:
+
+        - Net International Investment Position = External Financial Assets - External Liabilities
+
         For more information, see the following sources:
 
         - International Monetary Fund (2009). Balance of Payments and International Investment Position Manual, Sixth
           Edition (BPM6), chapter 7: https://www.imf.org/external/pubs/ft/bop/2007/pdf/bpm6.pdf
         - IMF International Investment Position dataset: https://data.imf.org
-
-        The formula is as follows:
-
-        - Net International Investment Position = External Financial Assets - External Liabilities
 
         Also known as: NIIP, net foreign assets, net external position, net external assets.
 
@@ -3037,14 +3038,6 @@ class OutputEconomics:
         position below -35% of GDP as its indicative threshold. Large creditors, such as Japan, Germany and the
         Netherlands, earn net investment income on their position.
 
-        For more information, see the following sources:
-
-        - International Monetary Fund (2009). Balance of Payments and International Investment Position Manual, Sixth
-          Edition (BPM6), chapter 7: https://www.imf.org/external/pubs/ft/bop/2007/pdf/bpm6.pdf
-        - European Commission (2016). The Macroeconomic Imbalance Procedure: Rationale, Process, Application: A
-          Compendium. Institutional Paper 039 (scoreboard threshold of -35% of GDP).
-        - Eurostat MIP scoreboard: https://ec.europa.eu/eurostat/databrowser/view/tipsii10/default/table
-
         The IMF publishes the position in US dollars only, converted at the exchange rate at the end of the period. It is
         converted back to national currency at that same IMF end-of-period exchange rate (the euro area's for the euro
         members) and divided by the IMF's nominal GDP in national currency, so the ratio does not move with the gap
@@ -3059,7 +3052,15 @@ class OutputEconomics:
 
         The ratio is a decimal fraction (-0.35 for -35% of GDP).
 
-        Also known as: NIIP to GDP, net foreign assets to GDP, net external position.
+        For more information, see the following sources:
+
+        - International Monetary Fund (2009). Balance of Payments and International Investment Position Manual, Sixth
+          Edition (BPM6), chapter 7: https://www.imf.org/external/pubs/ft/bop/2007/pdf/bpm6.pdf
+        - European Commission (2016). The Macroeconomic Imbalance Procedure: Rationale, Process, Application: A
+          Compendium. Institutional Paper 039 (scoreboard threshold of -35% of GDP).
+        - Eurostat MIP scoreboard: https://ec.europa.eu/eurostat/databrowser/view/tipsii10/default/table
+
+        Also known as: NIIP to GDP, net foreign assets to GDP.
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -3180,20 +3181,20 @@ class OutputEconomics:
 
         Reserves are a country's buffer against a sudden stop of capital inflows: they let a central bank pay for imports
         and service foreign debt, and defend its currency, when foreign financing dries up. Their adequacy is judged
-        against what they may have to cover, such as months of imports (see get_reserves_import_cover) or short-term
+        against what they may have to cover, such as months of imports (see the reserves import cover) or short-term
         external debt (the Greenspan-Guidotti rule asks for reserves at least equal to the external debt falling due
         within a year).
+
+        The World Bank publishes the total reserves including gold, from the IMF's International Financial Statistics, as
+        the end-of-year stock in millions of current US dollars, yearly, with the euro area and the European Union as
+        aggregates. A change therefore includes valuation effects (exchange rates, the gold price) as well as purchases
+        and sales.
 
         For more information, see the following sources:
 
         - International Monetary Fund (2011). "Assessing Reserve Adequacy." IMF Policy Paper.
         - International Monetary Fund (2013). International Reserves and Foreign Currency Liquidity: Guidelines for a
           Data Template.
-
-        The World Bank publishes the total reserves including gold, from the IMF's International Financial Statistics, as
-        the end-of-year stock in millions of current US dollars, yearly, with the euro area and the European Union as
-        aggregates. A change therefore includes valuation effects (exchange rates, the gold price) as well as purchases
-        and sales.
 
         Also known as: international reserves, FX reserves, official reserve assets.
 
@@ -3305,12 +3306,6 @@ class OutputEconomics:
         IMF's reserve adequacy assessments use it next to measures of short-term external debt and broad money for
         countries with open capital accounts (IMF, 2011).
 
-        For more information, see the following sources:
-
-        - International Monetary Fund (2011). "Assessing Reserve Adequacy." IMF Policy Paper.
-        - International Monetary Fund (2013). International Reserves and Foreign Currency Liquidity: Guidelines for a
-          Data Template.
-
         The formula is as follows:
 
         - Reserves Import Cover = Total Reserves / (Imports of Goods and Services / 12)
@@ -3318,6 +3313,12 @@ class OutputEconomics:
         The World Bank publishes it yearly, from the IMF's International Financial Statistics, with the euro area, the
         European Union and the world as aggregates. The cover is a number of months (3.5 means three and a half months of
         imports), not a decimal ratio.
+
+        For more information, see the following sources:
+
+        - International Monetary Fund (2011). "Assessing Reserve Adequacy." IMF Policy Paper.
+        - International Monetary Fund (2013). International Reserves and Foreign Currency Liquidity: Guidelines for a
+          Data Template.
 
         Also known as: import cover, reserves in months of imports, reserve adequacy.
 

@@ -230,7 +230,7 @@ class HistoryEconomics(PricesEconomics):
         indices and exchange rates are as published.
 
         Deflated with a country's prices, every series is in real terms: in the money of the latest year of that
-        country's yearly consumer price index up to the end date (see get_consumer_price_index). The dollar oil price ("$
+        country's yearly consumer price index up to the end date. The dollar oil price ("$
         Oil prices") in 2025 dollars, deflated with the United States, compares the oil price of 1864 with that of 2008.
         Only series in money, such as prices, in the currency of that country should be deflated: rates, indices and
         growth rates are not amounts of money.
@@ -736,7 +736,9 @@ class HistoryEconomics(PricesEconomics):
         payout policy (buybacks instead of dividends) and the composition of the index have changed. The Total Return
         CAPE corrects for the shift in payout policy.
 
-        Shiller, R. J. (2015). Irrational Exuberance (3rd ed.). Princeton University Press.
+        For more information, see the following sources:
+
+        - Shiller, R. J. (2015). Irrational Exuberance (3rd ed.). Princeton University Press.
 
         Also known as: Shiller data, CAPE, Shiller PE, long-run stock returns.
 
@@ -835,7 +837,7 @@ class HistoryEconomics(PricesEconomics):
         every year since 1960.
 
         The formula is as follows, with Index Level the level of the S&P 500 and r the expected return that solves the
-        first line:
+        equation of the Index Level:
 
         - Index Level = sum(t=1..5, Cash Flow * (1 + g)^t / (1 + r)^t) + Cash Flow * (1 + g)^5 *
           (1 + Treasury Bond Rate) / ((r - Treasury Bond Rate) * (1 + r)^5)
@@ -852,10 +854,12 @@ class HistoryEconomics(PricesEconomics):
 
         The premium rises when prices fall for the same cash flows, as in late 2008 (above 6%), and falls in a rally.
 
-        Damodaran, A. (2025). "Equity Risk Premiums (ERP): Determinants, Estimation and Implications." SSRN Working
-        Paper 5168609, updated yearly.
+        For more information, see the following sources:
 
-        Also known as: implied ERP, forward-looking equity risk premium, market risk premium.
+        - Damodaran, A. (2025). "Equity Risk Premiums (ERP): Determinants, Estimation and Implications." SSRN Working
+          Paper 5168609, updated yearly.
+
+        Also known as: implied ERP, forward-looking equity risk premium.
 
         Data source:
         - Aswath Damodaran (NYU Stern), Implied Equity Risk Premiums for the US market (ERPbymonth, histimpl):
@@ -898,7 +902,7 @@ class HistoryEconomics(PricesEconomics):
           in 1961; monthly, the Cash Flow and Expected Growth Rate start in January 2009, the smoothed premium in
           2012, the normalized one in October 2015 and the one with a sustainable payout in 2016.
         - The premium is the one a company in the United States (a mature market) uses in the Capital Asset
-          Pricing Model; get_market_risk_premium adds the country risk premium of other countries.
+          Pricing Model; the market risk premium adds the country risk premium of other countries.
 
         As an example:
 
@@ -968,11 +972,6 @@ class HistoryEconomics(PricesEconomics):
         of interest rates: a high CAPE is less stretched when real bond yields are low. It tracks the subsequent ten
         years of US stock returns over bonds more closely than the CAPE does.
 
-        For more information, see the following source:
-
-        - Shiller, R. J., Black, L. and Jivraj, F. (2020). "CAPE and the COVID-19 Pandemic Effect." Project
-          Syndicate, November 2020.
-
         The real bond yield takes the annualized inflation of the previous ten years as the expected inflation. The
         formula is as follows, with CPI(t-120) the index of 120 months earlier:
 
@@ -981,10 +980,15 @@ class HistoryEconomics(PricesEconomics):
         - Real Bond Yield = Long Interest Rate - Trailing Inflation
         - Excess CAPE Yield = CAPE Yield - Real Bond Yield
 
-        The inputs are those of Robert Shiller's data (see get_shiller_stock_market_data): the CAPE of the S&P Composite,
+        The inputs are those of Robert Shiller's data (see the Shiller stock market data): the CAPE of the S&P Composite,
         the consumer price index and the 10-year Treasury yield, monthly from 1881, when ten years of inflation are
         available. The result equals the Excess CAPE Yield of Shiller's own file. Every value is a decimal (0.03 for 3%),
         and the trailing inflation is annually compounded.
+
+        For more information, see the following source:
+
+        - Shiller, R. J., Black, L. and Jivraj, F. (2020). "CAPE and the COVID-19 Pandemic Effect." Project
+          Syndicate, November 2020.
 
         Also known as: ECY, excess CAPE yield, CAPE yield spread, real equity risk premium.
 

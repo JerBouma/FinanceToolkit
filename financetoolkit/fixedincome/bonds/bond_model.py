@@ -811,16 +811,14 @@ def get_effective_duration(
     The effective duration of a bond measures the sensitivity of the bond's price to changes in the yield to maturity.
     It provides an estimate of the percentage change in the bond's price for a given change in yield.
 
-    Unlike Macaulay's and modified duration, which are analytical yield-duration statistics
-    derived from a fixed schedule of cash flows, effective duration is a curve-duration
-    statistic obtained by actually repricing the bond after shifting the benchmark yield
-    up and down by the same amount. The bond is repriced in **both** directions and the
-    two prices are differenced symmetrically around the starting price: a one-sided shift
-    would inherit the curvature (convexity) of the price-yield relationship and
-    systematically understate the true sensitivity — by roughly 3% for a 5-year bond and
-    by more than 10% for a 30-year bond at a 100 basis point shift.
+    Unlike Macaulay's and modified duration, which are analytical yield-duration statistics derived from a fixed
+    schedule of cash flows, effective duration is obtained by actually repricing the bond after shifting its yield to
+    maturity up and down by the same amount. The bond is repriced in **both** directions and the two prices are
+    differenced symmetrically around the starting price: a one-sided shift would inherit the curvature (convexity) of
+    the price-yield relationship and systematically understate the true sensitivity — by roughly 3% for a 5-year bond
+    and by more than 10% for a 30-year bond at a 100 basis point shift.
 
-    Also known as: curve duration, option-adjusted duration, OAD.
+    Also known as: approximate modified duration.
 
     The formula is as follows:
 

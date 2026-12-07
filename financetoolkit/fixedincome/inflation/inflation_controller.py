@@ -216,10 +216,10 @@ class InflationFixedIncome(MarketsFixedIncome):
         - The index of the swaps is observed with the lag of the bonds (three months for TIPS
           and inflation-linked German federal securities).
         - The nominal zero rates are bootstrapped from the government par yield curve (as in
-          get_zero_coupon_curve), the real ones from the real par yields of the inflation-linked bonds with their
+          the zero coupon curve), the real ones from the real par yields of the inflation-linked bonds with their
           coupons (twice a year for TIPS, once for inflation-linked German federal securities), held at the
           shortest quoted real yield before its maturity.
-        - Related measures: get_zero_coupon_curve, get_forward_inflation_index.
+        - Related measures: the zero coupon curve, the forward inflation index.
 
         As an example:
 
@@ -380,10 +380,10 @@ class InflationFixedIncome(MarketsFixedIncome):
         Notes:
         - Without a FRED API key the seasonality is estimated on the CPI the BLS returns
           (about three years before the base month), which is logged.
-        - The swap rates are breakevens of government bonds, see `get_inflation_swap_rate`.
+        - The swap rates are breakevens of government bonds, see the inflation swap rate.
         - The base month is the third month before the date's month, the CPI the reference CPI of TIPS starts
           from on the first of the month (31 CFR 356), so the breakevens price the inflation from it on.
-        - Related measures: get_inflation_swap_rate.
+        - Related measures: the inflation swap rate.
 
         As an example:
 

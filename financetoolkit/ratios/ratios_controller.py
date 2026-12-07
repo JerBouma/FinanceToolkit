@@ -263,7 +263,7 @@ class Ratios:
             quarterly (bool, optional): Whether to use quarterly data. Defaults to False.
             rounding (int, optional): The number of decimals to round the results to. Defaults to 4.
             api_key (str, optional): FinancialModelingPrep API key, used only by
-                `get_forward_price_earnings_ratio` and `get_forward_price_earnings_growth_ratio` to
+                the forward price earnings ratio and the forward price earnings growth ratio to
                 lazily fetch (and cache) analyst estimates the first time either method is called —
                 not on initialization or on any other ratio. Defaults to "", which means those two
                 methods will report that the data is unavailable (requires a Premium FMP
@@ -293,7 +293,7 @@ class Ratios:
                 that returns a Ratios module on the same data whose period_end_dates are the first
                 day the figures of each statement column were public, as the Toolkit determines
                 it (the filing day, else the period end plus the filing deadline). The factor
-                backtests (get_factor_analysis and get_factor_portfolios) calculate their ratios
+                backtests (the factor analysis and the factor portfolios) calculate their ratios
                 with that module, so that no return uses figures that were not public yet.
                 Defaults to None, which uses this module and its period_end_dates.
             currency_function (Callable[[], pd.Series], optional): A function without arguments
@@ -317,12 +317,12 @@ class Ratios:
             profile (pd.DataFrame | Callable | None, optional): The company profiles, with
                 the tickers as columns and the profile items (such as "Sector" and
                 "Industry") as rows, or a function that retrieves them when first needed,
-                for the groups of get_factor_analysis. Defaults to None, which leaves
+                for the groups of the factor analysis. Defaults to None, which leaves
                 group="sector" and group="industry" unavailable.
             yahoo_balance_function (Callable[[], pd.DataFrame], optional): A function without
                 arguments that returns the Yahoo Finance balance sheet, laid out as `balance`,
                 for the items Financial Modeling Prep statements do not report (the accumulated
-                depreciation and the gross property, plant and equipment of get_fixed_asset_age).
+                depreciation and the gross property, plant and equipment of the fixed asset age).
                 Defaults to None, which leaves those items to `balance` alone.
 
         As an example:
@@ -2852,8 +2852,8 @@ class Ratios:
             pd.DataFrame: Cash Conversion Cycle (CCC) values.
 
         Notes:
-        - Related measures: get_days_of_inventory_outstanding, get_days_of_sales_outstanding and
-          get_days_of_accounts_payable_outstanding.
+        - Related measures: the days of inventory outstanding, the days of sales outstanding and
+          the days of accounts payable outstanding.
 
         As an example:
 
@@ -3008,7 +3008,7 @@ class Ratios:
         expenditures, the income quality ratio compares the operating cash flow with the net income, and the cash
         conversion cycle measures in days how long the operations tie up cash.
 
-        Also known as: CCE, cash conversion ratio, cash efficiency ratio.
+        Also known as: CCE, cash efficiency ratio.
 
         For more information, see the following sources:
 
@@ -3643,7 +3643,7 @@ class Ratios:
         - The averages are those of the opening and closing balance of the period; with trailing, the flows are
           summed over the trailing periods and the balances averaged over the trailing + 1 period ends that open
           and close them.
-        - Related measures: get_working_capital.
+        - Related measures: the working capital.
 
         As an example:
 
@@ -4008,7 +4008,7 @@ class Ratios:
         - The Research and Development to Market Cap, the Research and Development Capital to Assets and
         the Research and Development Surprise are annual measures: with quarterly data the expenses
         (and the revenue of the surprise) are those of the trailing twelve months and the comparisons
-        are with a year (four quarters) earlier. The market cap is the one of get_market_cap at the end
+        are with a year (four quarters) earlier. The market cap is the Toolkit's market capitalization at the end
         of each fiscal period, the total assets those at the end of the period.
         - In the Research and Development Surprise, a ratio with a denominator of zero or less does not
         exceed the threshold.
@@ -4198,8 +4198,8 @@ class Ratios:
         - Not every company reports Selling and Marketing Expenses separately from
         General and Administrative Expenses. For those companies the ratio shows 0,
         which means the split is not reported, not that nothing was spent; use
-        `get_sga_to_revenue_ratio` instead.
-        - Related measures: get_sga_to_revenue_ratio.
+        the SG&A to revenue ratio instead.
+        - Related measures: the SG&A to revenue ratio.
 
         As an example:
 
@@ -4348,9 +4348,9 @@ class Ratios:
         - Not every company reports General and Administrative Expenses separately
         from Selling and Marketing Expenses. For those companies the ratio shows 0,
         or, when the whole SG&A line is reported as general and administrative, the
-        full SG&A ratio; compare with `get_sga_to_revenue_ratio` before reading it as
+        full SG&A ratio; compare with the SG&A to revenue ratio before reading it as
         overhead alone.
-        - Related measures: get_sga_to_revenue_ratio.
+        - Related measures: the SG&A to revenue ratio.
 
         As an example:
 
@@ -4911,7 +4911,7 @@ class Ratios:
         for companies with large acquired intangibles.
         - Capital expenditure is reported as a negative cash outflow, so its magnitude is used. Depreciation and
           amortization of zero or less gives NaN.
-        - Related measures: get_net_capital_expenditure.
+        - Related measures: the net capital expenditure.
 
         As an example:
 
@@ -5057,7 +5057,7 @@ class Ratios:
         sign a source reports the capital expenditure with.
         - Capital expenditure is reported as a negative cash outflow, so its magnitude is used. A cash flow from
           operations of zero or less gives NaN.
-        - Related measures: get_capex_coverage_ratio.
+        - Related measures: the capex coverage ratio.
 
         As an example:
 
@@ -5338,7 +5338,7 @@ class Ratios:
         - FinancialModelingPrep historical employee count and OpenBB's equity profile
         (employees), the inputs of the reference definition.
         - The revenue is compared with a year's headcount, so quarterly data defaults to the trailing twelve
-          months. The employee counts are retrieved with get_employee_count.
+          months. The employee counts are retrieved with the employee count.
 
         As an example:
 
@@ -5472,7 +5472,7 @@ class Ratios:
         - FinancialModelingPrep historical employee count and OpenBB's equity profile
         (employees), the inputs of the reference definition.
         - The net income is compared with a year's headcount, so quarterly data defaults to the trailing twelve
-          months. The employee counts are retrieved with get_employee_count.
+          months. The employee counts are retrieved with the employee count.
 
         As an example:
 
@@ -5594,7 +5594,7 @@ class Ratios:
         which is no wear of the assets that capital expenditure replaces, so the net capital
         expenditure is low for companies with large acquired intangibles.
         - Capital expenditure is reported as a negative cash outflow, so its magnitude is used.
-        - Related measures: get_capex_to_depreciation_ratio.
+        - Related measures: the capex to depreciation ratio.
 
         As an example:
 
@@ -5821,9 +5821,12 @@ class Ratios:
         value even though it is not part of the operations. Scaling by the assets at the start of the period makes a
         company that grew fast during the period show a higher value.
 
-        The return on net operating assets measures the profit on the same operating base, the asset growth and the
-        investment to assets measure how fast it grows, and the percent accruals measures the earnings not backed by cash
-        flow by year.
+        This is the scaled measure of Hirshleifer et al.: a share of the beginning total assets, not an amount. The net
+        operating assets of Nissim and Penman (2001), on which the return on net operating assets is measured, are an
+        amount in currency, the operating assets less the operating liabilities with all financial assets (not only the
+        cash) taken out. The return on net operating assets measures the profit on that operating base, the asset growth
+        and the investment to assets measure how fast it grows, and the percent accruals measures the earnings not
+        backed by cash flow by year.
 
         Also known as: NOA, scaled net operating assets, balance sheet bloat.
 
@@ -6171,7 +6174,7 @@ class Ratios:
         less the depreciation.
         - A company without an inventory row counts its inventory as 0.
         - The change is that over a year, four quarters with quarterly data. The asset growth of
-        get_asset_growth covers every asset.
+        the asset growth covers every asset.
         - The first year has no balance sheet a year earlier and is NaN, so set an earlier start
         date to obtain it.
 
@@ -6326,7 +6329,7 @@ class Ratios:
 
         Notes:
         - Repaying debt is a choice of financing rather than of allocation, so it is not a use here; the net
-        external financing of get_net_external_financing shows it.
+        net external financing shows it.
         - With relative, each of the six uses is returned as its share of their sum; otherwise as an amount.
 
         As an example:
@@ -6986,7 +6989,7 @@ class Ratios:
         change of the revenue per employee.
 
         Also known as: Abarbanell-Bushee signals, Lev-Thiagarajan signals, GrSaleToGrInv,
-        GrSaleToGrReceivables, GrGMToGrSales, GrSaleToGrOverhead, ETR.
+        GrSaleToGrReceivables, GrGMToGrSales, GrSaleToGrOverhead.
 
         For more information, see the following sources:
 
@@ -7027,7 +7030,7 @@ class Ratios:
         start date to obtain them.
         - With quarterly data, X(t-k) is the item 4k quarters earlier. The expectation is the average of the two
           years before, or the year before when only that is known; an expectation of zero or less gives NaN.
-        - Related measures: get_revenue_per_employee.
+        - Related measures: the revenue per employee.
 
         As an example:
 
@@ -7365,7 +7368,7 @@ class Ratios:
             pd.DataFrame: Current ratio values.
 
         Notes:
-        - Related measures: get_quick_ratio.
+        - Related measures: the quick ratio.
 
         As an example:
 
@@ -10138,7 +10141,7 @@ class Ratios:
 
         Notes:
         - A period with zero or negative income before tax has no meaningful tax rate and is NaN.
-        - Related measures: get_cash_tax_rate.
+        - Related measures: the cash tax rate.
 
         As an example:
 
@@ -10668,8 +10671,9 @@ class Ratios:
         The return on equity (ROE) is the net income a company earns on the money its shareholders have put
         in. Shareholders' equity is the residual interest in the assets of a company after deducting its
         liabilities. An income statement reports over the period whereas a balance sheet reports at a point in
-        time, so the net income is set against the average equity over the period; taking the equity at its end
-        would be wrong.
+        time, so the net income is set against the average equity over the period rather than the equity at its end,
+        which matters most when the equity changes a lot within the period, such as after a large buyback or share
+        issue.
 
         The formula for the return on equity is as follows:
 
@@ -10887,7 +10891,7 @@ class Ratios:
         - The averages are those of the opening and closing balance of the period; with trailing, the flows are
           summed over the trailing periods and the balances averaged over the trailing + 1 period ends that open
           and close them.
-        - Related measures: get_return_on_equity.
+        - Related measures: the return on equity.
 
         As an example:
 
@@ -11312,7 +11316,7 @@ class Ratios:
         obligations plus the common equity (the operating assets minus the operating
         liabilities and the minority interest).
 
-        Also known as: NBC, after-tax cost of net debt, effective interest rate, pre-tax interest rate.
+        Also known as: NBC, after-tax cost of net debt.
 
         For more information, see the following sources:
 
@@ -12677,7 +12681,7 @@ class Ratios:
 
         Notes:
         - A year without reported income taxes paid shows a divergence equal to minus the effective tax rate
-          (-0.27 against an effective rate of 0.27), so check get_cash_tax_rate for zeros before reading a large
+          (-0.27 against an effective rate of 0.27), so check the cash tax rate for zeros before reading a large
           negative value as aggressive tax deferral. The divergence is NaN when income before tax is zero or
           negative.
 
@@ -13321,7 +13325,7 @@ class Ratios:
         - The averages are those of the opening and closing balance of the period; with trailing, the flows are
           summed over the trailing periods and the balances averaged over the trailing + 1 period ends that open
           and close them.
-        - Related measures: get_return_on_invested_capital.
+        - Related measures: the return on invested capital.
 
         As an example:
 
@@ -13470,7 +13474,7 @@ class Ratios:
         - The ratio is used in the cash flow analysis of the CFA curriculum (Financial
         Reporting and Analysis) and by the rating agencies (S&P, Moody's).
         - A net income of zero or less gives NaN.
-        - Related measures: get_income_quality_ratio.
+        - Related measures: the income quality ratio.
 
         As an example:
 
@@ -13842,7 +13846,7 @@ class Ratios:
         The effective tax rate, the cash tax rate and the tax rate divergence compare the tax with the pretax income, and
         the tax expense surprise tracks the change in the tax expense.
 
-        Also known as: tax-to-book income ratio, taxable income to book income, Tax.
+        Also known as: tax-to-book income ratio, taxable income to book income.
 
         For more information, see the following sources:
 
@@ -14150,7 +14154,7 @@ class Ratios:
 
         Notes:
         - With quarterly data, the change is over four quarters. A book equity of zero or less gives NaN.
-        - Related measures: get_residual_income.
+        - Related measures: the residual income.
 
         As an example:
 
@@ -14851,7 +14855,7 @@ class Ratios:
             pd.DataFrame: Debt to equity ratio values.
 
         Notes:
-        - Related measures: get_debt_to_capital_ratio, get_net_debt_to_ebitda_ratio.
+        - Related measures: the debt to capital ratio, the net debt to EBITDA ratio.
 
         As an example:
 
@@ -14934,6 +14938,14 @@ class Ratios:
         Lenders and rating agencies use interest coverage to judge how much room a company has before its earnings
         no longer cover its interest bill, and loan covenants can set a minimum. Some covenants use EBITDA
         instead of EBIT, which gives a higher ratio, most of all for capital-intensive companies.
+
+        A ratio of 3 means the operating income could fall by two thirds before it no longer covers the interest; a
+        ratio below 1 means the company does not earn its interest and pays part of it from cash, asset sales or new
+        borrowing. The synthetic credit rating maps the ratio to a credit rating with Damodaran's table, in which a
+        higher coverage gives a higher rating and the ranges are wider for smaller, riskier companies. The ratio is
+        compared with the company's own history and with peers, as a stable business can carry a lower coverage than a
+        cyclical one whose operating income can fall sharply in a downturn. It is not meaningful for banks and insurers,
+        whose interest expense is part of their operations.
 
         Also known as: times interest earned (TIE), EBIT interest coverage.
 
@@ -15748,8 +15760,8 @@ class Ratios:
             pd.DataFrame: Net debt to equity ratio values.
 
         Notes:
-        - The net debt is the same as in get_net_debt_to_ebitda_ratio and the total equity the same as in
-          get_debt_to_equity_ratio. Both are balances at the end of the period.
+        - The net debt is the same as in the net debt to EBITDA ratio and the total equity the same as in
+          the debt to equity ratio. Both are balances at the end of the period.
         - Periods with an equity of zero or less are NaN.
 
         As an example:
@@ -16498,7 +16510,7 @@ class Ratios:
         market cap ratio sets the debt against the market value of the equity alone, the net debt to equity ratio deducts
         the cash, and the debt to enterprise value ratio sets the debt against the value of the whole company.
 
-        Also known as: capitalization ratio, debt weight, D/(D+E), market leverage.
+        Also known as: capitalization ratio, debt weight, D/(D+E).
 
         For more information, see the following sources:
 
@@ -16546,7 +16558,7 @@ class Ratios:
             pd.DataFrame: Debt to capital ratio values.
 
         Notes:
-        - The market capitalization is the one of get_market_cap at the end of each fiscal period (diluted
+        - The market capitalization is the Toolkit's market capitalization at the end of each fiscal period (diluted
           shares).
 
         As an example:
@@ -16811,8 +16823,7 @@ class Ratios:
         uses the book value of the equity, and the debt to enterprise value ratio sets the debt against the value of the
         whole company.
 
-        Also known as: debt to market value of equity, market debt to equity, D/E at market value, market leverage,
-        liabilities to market value of equity.
+        Also known as: debt to market value of equity, market debt to equity, D/E at market value.
 
         For more information, see the following sources:
 
@@ -16859,7 +16870,7 @@ class Ratios:
         (https://site.financialmodelingprep.com/developer/docs).
         - FinancialModelingPrep divides by the basic weighted average shares; the basic shares
         (not diluted) give its definition.
-        - The market capitalization is the one of get_market_cap: the close at the end of each fiscal period (or
+        - The market capitalization is the Toolkit's market capitalization: the close at the end of each fiscal period (or
           of each day with daily values) times the weighted average (diluted) shares.
 
         As an example:
@@ -17451,7 +17462,7 @@ class Ratios:
         (key ratios: EBITDA to interest).
         - A zero interest expense gives NaN, which is often a gap in the reported data rather than an absence of
           debt.
-        - Related measures: get_interest_coverage_ratio, get_ebitda_minus_capex_interest_coverage_ratio.
+        - Related measures: the interest coverage ratio, the EBITDA minus capex interest coverage ratio.
 
         As an example:
 
@@ -17695,6 +17706,12 @@ class Ratios:
           Taxes Paid
         - FFO Cash Interest Coverage = (FFO + Interest Paid) / Interest Paid
 
+        A coverage of 4 means the cash the operations bring in before interest and taxes is four times the interest
+        paid; below 1, the company pays part of its interest from its cash balance or new financing. A cash coverage
+        well below the interest coverage points to earnings that do not turn into cash, such as receivables that build
+        up, and one well above it to large non-cash charges. As with the interest coverage, it is compared with the
+        company's history and with peers in the same industry.
+
         Also known as: cash flow interest coverage, CFO interest coverage, cash coverage ratio, FFO cash
         interest coverage, FFO interest coverage.
 
@@ -17739,7 +17756,7 @@ class Ratios:
         - CFA Institute, "Financial Reporting and Analysis," CFA Program Curriculum
         (cash flow statement analysis: interest coverage).
         - A zero or unreported interest paid gives NaN.
-        - The funds from operations are those of get_funds_from_operations_to_debt_ratio.
+        - The funds from operations are calculated as in the funds from operations to debt ratio.
 
         As an example:
 
@@ -18056,7 +18073,7 @@ class Ratios:
         - The debt is the reported total debt at the end of the period. DCF to debt is an annual measure, so with
           quarterly data the flows are those of the trailing twelve months by default. A total debt of zero or
           less gives NaN.
-        - Related measures: get_funds_from_operations_to_debt_ratio.
+        - Related measures: the funds from operations to debt ratio.
 
         As an example:
 
@@ -18206,7 +18223,7 @@ class Ratios:
         Notes:
         - Capital expenditure is reported as a negative cash outflow, so its magnitude is subtracted. The debt is
           the total debt at the end of the period; a total debt of zero or less gives NaN.
-        - Related measures: get_discretionary_cash_flow_to_debt_ratio.
+        - Related measures: the discretionary cash flow to debt ratio.
 
         As an example:
 
@@ -18488,7 +18505,7 @@ class Ratios:
             pd.DataFrame: (Net) debt to enterprise value values.
 
         Notes:
-        - The enterprise value is the one of get_enterprise_value at the end of each fiscal period. An enterprise
+        - The enterprise value is the Toolkit's enterprise value at the end of each fiscal period. An enterprise
           value of zero or less gives NaN.
 
         As an example:
@@ -18921,7 +18938,7 @@ class Ratios:
         - The values at t-1 are those of the period before with annual data and of a year earlier with quarterly
           data (a quarter against the same quarter a year earlier), so seasonality does not enter.
         - A denominator that does not change gives NaN.
-        - Related measures: get_degree_of_operating_leverage, get_degree_of_financial_leverage.
+        - Related measures: the degree of operating leverage, the degree of financial leverage.
 
         As an example:
 
@@ -19731,7 +19748,7 @@ class Ratios:
             pd.DataFrame: Price earnings ratio (P/E) values.
 
         Notes:
-        - Related measures: get_forward_price_earnings_ratio.
+        - Related measures: the forward price earnings ratio.
 
         As an example:
 
@@ -19882,10 +19899,10 @@ class Ratios:
             pd.DataFrame: Cyclically adjusted price earnings ratio (CAPE) values.
 
         Notes:
-        - It is not part of collect_valuation_ratios, as it retrieves the consumer price index.
+        - It is not part of the valuation ratios, as it retrieves the consumer price index.
         - n is the number of years. Without inflation_adjusted, Real EPS is the EPS itself. The Shiller CAPE of
-          the S&P 500 is available as toolkit.economics.get_shiller_stock_market_data.
-        - The earnings per share are those of the price earnings ratio (get_price_to_earnings_ratio): net income
+          the S&P 500 is available from the Shiller stock market data of the Economics module.
+        - The earnings per share are calculated as in the price to earnings ratio: net income
           (less preferred dividends when they are deducted) over the weighted average (diluted) shares of each
           fiscal year. With quarterly data, each quarter averages the trailing twelve month earnings per share of
           that quarter and of the same quarter in each earlier year, so every quarter of earnings enters once. The
@@ -20092,7 +20109,7 @@ class Ratios:
         - With the EBITDA growth rate chosen, the growth is that of EBITDA instead of the earnings per share.
         - With quarterly data both the P/E and the growth use trailing twelve month figures, and the growth
           compares them with those of four quarters earlier.
-        - Related measures: get_forward_price_earnings_growth_ratio.
+        - Related measures: the forward price earnings growth ratio.
 
         As an example:
 
@@ -20238,8 +20255,8 @@ class Ratios:
 
         Notes:
         - A company without dividends has a dividend yield of 0, so its PEGY ratio equals its PEG ratio.
-        - The EPS growth rate is that of get_price_to_earnings_growth_ratio, with quarterly data of the trailing
-          twelve months on those of four quarters earlier. The dividend yield is that of get_dividend_yield, the
+        - The EPS growth rate is calculated as in the price to earnings growth ratio, with quarterly data of the trailing
+          twelve months on those of four quarters earlier. The dividend yield is calculated as in the dividend yield, the
           dividends per share paid over the year (the trailing four quarters with quarterly data) divided by the
           close at the end of the period.
 
@@ -20320,8 +20337,8 @@ class Ratios:
         """
         Return the cached analyst estimates, fetching them on first use only.
 
-        Used exclusively by `get_forward_price_earnings_ratio` and
-        `get_forward_price_earnings_growth_ratio` — no other ratio touches analyst estimates,
+        Used exclusively by the forward price earnings ratio and
+        the forward price earnings growth ratio — no other ratio touches analyst estimates,
         so initializing or using the rest of the Ratios module never triggers this fetch.
 
         The cache lives in `self._analyst_estimates_cache`, a dict the Toolkit passes in by
@@ -20463,7 +20480,7 @@ class Ratios:
         - This requires an API key set on the Toolkit and a Premium FMP subscription. Analyst estimates are
           fetched once per Toolkit instance and cached across calls to this (or the other forward-looking ratio)
           method, never on initialization or on any other ratio.
-        - Related measures: get_price_to_earnings_ratio.
+        - Related measures: the price to earnings ratio.
 
         As an example:
 
@@ -21097,7 +21114,7 @@ class Ratios:
     ):
         """
         Calculate the interest debt per share, a valuation ratio that measures a company's
-        total debt plus one year of interest expense per outstanding share.
+        total debt plus the interest expense of the period per outstanding share.
 
         The interest debt per share is the debt of a company plus the interest it pays on it in a period, per common
         share. It shows how much of the claims that rank ahead of the shareholders stands behind each share, which can be
@@ -21777,7 +21794,7 @@ class Ratios:
         - The cash and short-term investments are added from their two rows, as for the enterprise value, so a
           missing combined row never leaves the cash out. With trailing, the cash and the shares are averaged over
           the trailing period ends, as for the book value per share.
-        - Related measures: get_interest_debt_per_share.
+        - Related measures: the interest debt per share.
 
         As an example:
 
@@ -21926,7 +21943,7 @@ class Ratios:
         Curriculum (price to book value: adjusting book value for intangible assets).
         - Weighted Average Shares are the diluted weighted average shares with diluted (the default) and the
           basic ones otherwise.
-        - The tangible book value is the one of get_price_to_tangible_book_ratio and a negative value is returned
+        - The tangible book value is the one of the price to tangible book ratio and a negative value is returned
           as it is. With trailing, the balances and the shares are averaged over the trailing period ends, as for
           the book value per share.
 
@@ -22544,7 +22561,7 @@ class Ratios:
         Notes:
         - The dividends per share are those paid in the fiscal year up to each period (the trailing
         twelve months with quarterly data, compared with four quarters earlier), as in
-        get_dividend_yield, adjusted for splits. A special dividend counts too, so the year after one
+        the dividend yield, adjusted for splits. A special dividend counts too, so the year after one
         shows a fall. Dividends of zero or less n years earlier give a NaN growth.
         - The prices, and so the dividends, start a year before the start date: a growth over n years or a
         long streak needs a start date that many years earlier.
@@ -23164,7 +23181,7 @@ class Ratios:
         - With daily values, the price is the close of each day and each day uses the shares of the latest period
           that has ended.
         - When the Toolkit analyses the tickers as a basket, a "Total" row (a column with daily values) adds up
-          their market caps (see get_market_cap_to_gdp); the total of a period adds the market caps at each
+          their market caps (see the market cap to GDP); the total of a period adds the market caps at each
           ticker's own fiscal period end. The total of a period is left empty when a ticker has no market cap in
           it, as the sum of the others would understate the basket. With the share option, each ticker is its
           share of that total (a decimal, the Total is 1). Market caps are summed in the currency the tickers are
@@ -23307,7 +23324,7 @@ class Ratios:
             daily values).
 
         Notes:
-        - The basket market cap is the sum of the market caps of the tickers, as get_market_cap returns it for a
+        - The basket market cap is the sum of the market caps of the tickers, as the market cap returns it for a
           basket Toolkit (the traded close times the weighted average diluted shares), so the tickers must be
           listed in US dollars.
         - The GDP is the nominal GDP in current US dollars of the Global Macro Database. GDP is annual and comes
@@ -23829,7 +23846,7 @@ class Ratios:
 
         Notes:
         - An EBITDA of zero or less gives NaN, as a multiple of it does not measure value.
-        - Related measures: get_ev_to_ebit, get_ev_to_free_cash_flow_ratio.
+        - Related measures: the EV to EBIT, the EV to free cash flow ratio.
 
         As an example:
 
@@ -24251,11 +24268,12 @@ class Ratios:
 
         - Dividend Payout Ratio = abs(Dividends Paid) / Net Income
 
-        Where Dividends Paid are the cash dividends of the period and Net Income the profit of the same period. A
-        ratio above 1 means the dividend is paid partly from reserves or borrowing, which cannot last unless
-        profits were depressed by one-off charges. Because it uses net income, it can be checked against free
-        cash flow, and for real estate investment trusts, whose net income is reduced by depreciation, it is not a
-        useful measure. It loses meaning when the net income is close to zero or negative.
+        Where Dividends Paid are the cash dividends of the period and Net Income the profit of the same period. A ratio
+        above 1 means the dividend is paid partly from reserves or borrowing, which cannot last unless profits were
+        depressed by one-off charges. Because it uses net income, it can be checked against free cash flow. Real estate
+        investment trusts must pay out most of their taxable income and their net income is lowered by the depreciation
+        of their buildings, so their dividend often exceeds the net income and their payout is measured against the
+        funds from operations instead. It loses meaning when the net income is close to zero or negative.
 
         The Total Payout Ratio adds the share repurchases to the dividends, as Grullon and Michaely (2002) show
         that repurchases have overtaken dividends as the main way US companies pay out cash, so the dividend
@@ -24482,8 +24500,8 @@ class Ratios:
             pd.DataFrame: Retention Ratio values.
 
         Notes:
-        - The sustainable growth rate is get_sustainable_growth_rate and Damodaran's reinvestment rate is part of
-          get_fundamental_growth_rate, both in the Models module.
+        - The sustainable growth rate and Damodaran's reinvestment rate is part of
+          the fundamental growth rate are both in the Models module.
 
         As an example:
 
@@ -24930,7 +24948,7 @@ class Ratios:
         - Weighted Average Shares are the diluted weighted average shares with diluted (the default) and the
           basic ones otherwise.
         - The default weights take the lower ends of the ranges, as FinancialModelingPrep's key metrics do;
-          get_net_current_asset_value is the undiscounted total.
+          the net current asset value is the undiscounted total.
         - With trailing, the balances and the shares are averaged over the trailing period ends, as for the book
           value per share.
 
@@ -25103,7 +25121,7 @@ class Ratios:
         Notes:
         - The enterprise value is taken at the end of each period (or on each day with daily values), while EBIT
           is summed over the trailing periods.
-        - Related measures: get_ev_to_ebitda_ratio.
+        - Related measures: the EV to EBITDA ratio.
 
         As an example:
 
@@ -25403,7 +25421,7 @@ class Ratios:
             pd.DataFrame: Buyback yield values.
 
         Notes:
-        - Related measures: get_shareholder_yield.
+        - Related measures: the shareholder yield.
 
         As an example:
 
@@ -25870,7 +25888,7 @@ class Ratios:
         free cash flow to equity).
         - Dividends are reported as a negative cash outflow, so their magnitude is used. A free cash flow of zero
           or less gives NaN.
-        - Related measures: get_dividend_payout_ratio.
+        - Related measures: the dividend payout ratio.
 
         As an example:
 
@@ -26015,10 +26033,10 @@ class Ratios:
         Value of Companies," 7th edition, Wiley, 2020 (invested capital and the
         EV-to-invested-capital multiple).
         - The equity includes minority interest and preferred stock, and the cash and short-term investments are
-          deducted from both the invested capital and the enterprise value (get_enterprise_value). It is a point in
+          deducted from both the invested capital and the enterprise value. It is a point in
           time at the end of each period, as the enterprise value is. An invested capital of zero or less gives
           NaN.
-        - Related measures: get_return_on_invested_capital.
+        - Related measures: the return on invested capital.
 
         As an example:
 
@@ -26186,9 +26204,8 @@ class Ratios:
         Notes:
         - CFA Institute, "Equity Valuation: Applications and Processes," CFA Program
         Curriculum (price to book value: adjusting book value for intangible assets).
-        - The market capitalization uses the same close and shares as the price to book ratio
-          (get_price_to_book_ratio). A tangible book value of zero or less (as after large acquisitions or
-          buybacks) gives NaN.
+        - The market capitalization uses the same close and shares as the price to book ratio. A tangible book value of
+          zero or less (as after large acquisitions or buybacks) gives NaN.
 
         As an example:
 
@@ -26494,7 +26511,7 @@ class Ratios:
         - The prices and statements reach about a year before the start date, so with the
         five-year window the first years are NaN; set an earlier start date to obtain them.
         - The market cap is the close (adjusted for splits only) at the end of each period times the weighted
-          average shares, as in get_market_cap, and the periods follow the calendar.
+          average shares, as in the market cap, and the periods follow the calendar.
         - The window is five years, as in the paper: 5 years with annual data and 20 quarters with quarterly data,
           unless trailing says otherwise.
 
@@ -26663,7 +26680,7 @@ class Ratios:
         before the first value: set an earlier start date to obtain the first years.
         - The window is five years (20 quarters with quarterly data) unless trailing says otherwise. A debt of
           zero or less at either end gives NaN.
-        - Related measures: get_composite_equity_issuance.
+        - Related measures: the composite equity issuance.
 
         As an example:
 
@@ -27002,8 +27019,8 @@ class Ratios:
 
         Notes:
         - The Open Source Asset Pricing replication leaves the long-term debt out of the numerator.
-        - The market cap is the one of get_market_cap at the end of each fiscal period and the balance sheet items
-          are those of the same date. Cash and short-term investments of zero or less give NaN.
+        - The market cap is the Toolkit's market capitalization at the end of each fiscal period and the balance sheet
+          items are those of the same date. Cash and short-term investments of zero or less give NaN.
 
         As an example:
 
@@ -27148,7 +27165,9 @@ class Ratios:
         Where the Total Assets are the book value of the assets and the Market Cap the market value of the equity.
         Fama and French (1992) find that it predicts higher returns, while the assets over the book equity predicts
         lower returns with about the same strength, so their difference, the book-to-market, carries the effect.
-        Unlike the net debt, it counts every liability and the cash.
+        Unlike the net debt, it counts every liability and the cash. A value of 3 means the book assets are three times
+        the market value of the shares: the higher it is, the more of the assets are financed by liabilities or the
+        lower the market values the equity against them, and a value near 1 belongs to a company with few liabilities.
 
         For more information, see the following sources:
 
@@ -27159,9 +27178,9 @@ class Ratios:
           Journal of Finance, 47(2), 427-465.
 
         Also known as:
-        - Enterprise Book-to-Price: EBP, enterprise book-to-price, book-to-price of operations
+        - Enterprise Book-to-Price: book-to-price of operations
         - Leverage Component of Book-to-Price: BPEBM, leverage component, book-to-price leverage component
-        - Net Debt to Price: NetDebtPrice, net debt to market cap, market leverage
+        - Net Debt to Price: NetDebtPrice, net debt to market cap
         - Assets to Market: A/M, assets to market, AM, Fama-French market leverage
 
         Args:
@@ -27194,7 +27213,7 @@ class Ratios:
         Notes:
         - The book equity plus the net debt is the net operating assets. A company without a preferred
         stock row counts it as zero.
-        - The market cap is the one of get_market_cap at the end of each fiscal period. A market cap (or
+        - The market cap is the Toolkit's market capitalization at the end of each fiscal period. A market cap (or
         market cap plus net debt) of zero or less gives NaN.
 
         As an example:
@@ -27853,8 +27872,8 @@ class Ratios:
         portfolio R_{F,t}. R_{U,t} is the equally weighted return of the tickers, alpha and beta come from a least squares
         fit over the periods and P is the number of periods in a year. The Demeaned R_{i,t+h} is the return less the mean
         return over the N tickers. The mean return of a quantile has the standard deviation over the T periods divided by
-        sqrt(T) as its standard error, and the Standard Error Per Period divides it by sqrt(h), as the last line converts
-        the mean return to a single period.
+        sqrt(T) as its standard error, and the Standard Error Per Period divides it by sqrt(h), as the Mean Return Per
+        Period converts the mean return to a single period.
 
         When the returns are demeaned, the IC and the quantile returns use the demeaned returns, with the mean
         over the tickers of the ticker's own group when groups are given. The weights are then demeaned and
@@ -28078,7 +28097,7 @@ class Ratios:
         - w_{i,t} = ME_{i,t-1} / sum(j=1..N_{q,t}, ME_{j,t-1})
         - R_{q,t} = sum(i=1..N_{q,t}, w_{i,t} * R_{i,t})
 
-        Where the first line is the value weight and the equal weight is 1 / N_{q,t}. The Top Minus Bottom spread is
+        Where w_{i,t} is the value weight and the equal weight is 1 / N_{q,t}. The Top Minus Bottom spread is
         R_{n,t} - R_{1,t}, the return of the highest quantile less that of the lowest.
 
         The formula for the tests of the spread and the turnover is as follows:
@@ -28170,7 +28189,7 @@ class Ratios:
             - The breakpoints come from the Toolkit's tickers, where Fama and French use those of the NYSE.
             - The Sharpe ratio of the quantiles is that of their returns, not of their returns over the risk-free
               rate; the spread is an excess return by construction.
-            - get_factor_analysis gives the information coefficient and the forward returns of every period over
+            - The factor analysis gives the information coefficient and the forward returns of every period over
               several horizons; these are the returns of one portfolio per quantile held from one rebalancing to
               the next, as in a backtest.
 

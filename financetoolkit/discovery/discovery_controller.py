@@ -303,7 +303,7 @@ class Discovery:
         An ISIN or CUSIP search returns every listing of the security, most traded first, so the primary listing leads
         (e.g. AAPL before AAPL.MX). The market capitalization of each listing is in the listing's own currency.
 
-        Also known as: find companies, lookup stocks, ticker search, instrument search.
+        Also known as: ticker search, symbol lookup, instrument search.
 
         Args:
             query (str | None, optional): A query to search for, e.g. 'META'. Defaults to None, but a query is required.
@@ -399,7 +399,7 @@ class Discovery:
         matter for the analysis. The largest companies come first, and market capitalizations are compared in US
         dollars, so listings in different currencies are screened and ranked on equal terms.
 
-        Also known as: filter stocks, financial criteria screener.
+        Also known as: stock screener, equity screener.
 
         Data source:
         - FinancialModelingPrep, Stock Screener (company-screener):
@@ -566,7 +566,8 @@ class Discovery:
 
         The stock list holds every stock symbol Financial Modeling Prep covers, over 60,000 of them, each with the
         company name, the latest price and the exchange it trades on. Any of these symbols can be loaded into the
-        Finance Toolkit.
+        Finance Toolkit. Stocks outside the United States carry the suffix of their exchange, such as ASML.AS for
+        Euronext Amsterdam, so the list is also the place to find the symbol of a company on a given exchange.
 
         Data source:
         - FinancialModelingPrep, Company Symbols List (stock-list):
@@ -688,12 +689,13 @@ class Discovery:
         """
         Get the historical performance of every sector, one column per sector.
 
-        Sector performance is the average daily price change of the companies in a sector, which shows which parts of
-        the market lead and which lag over time. Financial Modeling Prep calculates it from the companies listed on an
-        exchange (NASDAQ by default), as a decimal (0.0125 is +1.25%).
+        The sectors performance is the history of every sector side by side, one column per sector: the average daily
+        price change of the companies of each sector listed on one exchange (NASDAQ by default), as a decimal (0.0125
+        is +1.25%). Where the sector performance gives either one date's snapshot of every sector or the history of a
+        single sector, this lines up the histories of all sectors, which shows which parts of the market lead and which
+        lag over time.
 
-        Without a date range, the last year up to today is retrieved, since the source otherwise hands back only the
-        earliest days it holds.
+        Without a date range, the result covers the last year up to today.
 
         Data source:
         - FinancialModelingPrep, Historical Market Sector Performance (historical-sector-performance):
@@ -767,7 +769,10 @@ class Discovery:
 
         The biggest gainers are the stocks whose price rose the most during today's session, as Financial Modeling
         Prep ranks them. Each comes with its symbol, name and price and the change in price, in currency and as a
-        percentage.
+        percentage. The largest moves mostly follow news about the company itself, such as earnings, a takeover bid,
+        a trial result or a change in guidance, and are most often found among small, thinly traded stocks, where a
+        few orders move the price far. A gain on low volume says less than one on heavy trading, so the list is a
+        starting point to look for the reason behind the move rather than a signal.
 
         Data source:
         - FinancialModelingPrep, Biggest Stock Gainers (biggest-gainers):
@@ -839,7 +844,10 @@ class Discovery:
 
         The biggest losers are the stocks whose price fell the most during today's session, as Financial Modeling Prep
         ranks them. Each comes with its symbol, name and price and the change in price, in currency and as a
-        percentage.
+        percentage. The largest falls mostly follow news about the company itself, such as disappointing earnings, a
+        profit warning, a failed trial or an investigation, and are most often found among small, thinly traded
+        stocks. The list is a starting point to look for the reason behind the fall: a fall on news that changes the
+        company's prospects can last, while one driven by a market-wide sell-off or thin trading may reverse.
 
         Data source:
         - FinancialModelingPrep, Biggest Stock Losers (biggest-losers):
@@ -912,6 +920,9 @@ class Discovery:
 
         The most active stocks are the stocks traded the most during today's session, as Financial Modeling Prep ranks
         them. Each comes with its symbol, name and price and the change in price, in currency and as a percentage.
+        Heavy trading shows where the market's attention is: large companies trade the most shares on an ordinary
+        day, while an unknown name on the list points to news or a large price move. Volume confirms a price move, so
+        a stock that moves far on heavy trading tells more than one that moves on few shares.
 
         Data source:
         - FinancialModelingPrep, Top Traded Stocks (most-actives):
@@ -985,7 +996,10 @@ class Discovery:
 
         Delisted stocks are companies whose shares no longer trade on an exchange. Financial Modeling Prep lists them
         with the date they went public and the date they were delisted, which helps to keep the companies that
-        disappeared in an analysis of the past.
+        disappeared in an analysis of the past. Leaving them out gives survivorship bias: a backtest on today's
+        listed companies only includes the ones that survived, and so overstates the returns a strategy would have
+        earned. A delisting can follow a takeover, a move to another exchange or a bankruptcy, and the list does not
+        say which.
 
         Data source:
         - FinancialModelingPrep, Delisted Companies (delisted-companies):
@@ -1051,7 +1065,8 @@ class Discovery:
         Get the complete list of cryptocurrency symbols that can be used in the Finance Toolkit.
 
         The cryptocurrency list holds every cryptocurrency symbol Financial Modeling Prep covers, over 4,000 of them.
-        Any of these symbols can be loaded into the Finance Toolkit.
+        Any of these symbols can be loaded into the Finance Toolkit. Each symbol is the coin quoted in a currency,
+        such as BTCUSD for Bitcoin in US dollars.
 
         Data source:
         - FinancialModelingPrep, Cryptocurrency List (cryptocurrency-list):
@@ -1106,7 +1121,8 @@ class Discovery:
         Get the complete list of currency pair symbols that can be used in the Finance Toolkit.
 
         The forex list holds every currency pair Financial Modeling Prep covers, over 1,000 of them. Any of these
-        symbols can be loaded into the Finance Toolkit.
+        symbols can be loaded into the Finance Toolkit. Each symbol is the base currency followed by the quote
+        currency, so EURUSD is the price of one euro in US dollars and a rise means the euro strengthened.
 
         Data source:
         - FinancialModelingPrep, Forex List (forex-list):
@@ -1161,7 +1177,9 @@ class Discovery:
         Get the complete list of commodity symbols that can be used in the Finance Toolkit.
 
         The commodity list holds every commodity symbol Financial Modeling Prep covers. Any of these symbols can be
-        loaded into the Finance Toolkit.
+        loaded into the Finance Toolkit, such as GCUSD for gold in US dollars. Commodities pay no dividends or
+        interest, so their price change is the whole return of holding them, and they are compared with inflation and
+        with stocks and bonds as a diversifier.
 
         Data source:
         - FinancialModelingPrep, Commodities List (commodities-list):
@@ -1214,7 +1232,8 @@ class Discovery:
         Get the complete list of ETF symbols that can be used in the Finance Toolkit.
 
         The ETF list holds every exchange traded fund symbol Financial Modeling Prep covers. Any of these symbols can
-        be loaded into the Finance Toolkit.
+        be loaded into the Finance Toolkit, and the ETF module gives the holdings, sector and country weights and
+        other details of each fund.
 
         Data source:
         - FinancialModelingPrep, ETF Symbol Search (etf-list):
@@ -1270,7 +1289,9 @@ class Discovery:
         Get the complete list of index symbols that can be used in the Finance Toolkit.
 
         The index list holds every stock market index symbol Financial Modeling Prep covers. Any of these symbols can
-        be loaded into the Finance Toolkit.
+        be loaded into the Finance Toolkit, mostly with a caret in front, such as ^GSPC for the S&P 500. An index
+        is a measure rather than something to buy, so it is used as a benchmark; most indices track the prices alone,
+        without the dividends, which a total return index or a fund that tracks the index includes.
 
         Data source:
         - FinancialModelingPrep, Stock Market Indexes List (index-list):
@@ -1336,11 +1357,10 @@ class Discovery:
         Today's members alone bias any history computed from them: the companies removed from the index since, often
         after falling behind, are left out (survivorship bias), the more so the further back it goes. The members on a
         past date avoid this. They are today's members with every later change undone, from the newest back, using the
-        dated changes of get_index_constituent_changes: a company added since is taken out and a company removed since
+        dated index constituent changes: a company added since is taken out and a company removed since
         is put back, with the date it left the index, so a backtest can hold each company only while it was a member.
 
-        Also known as: index members, index constituents, S&P 500 components,
-        survivorship-free index membership, point-in-time index constituents.
+        Also known as: index members, index components, point-in-time index constituents.
 
         Data source:
         - FinancialModelingPrep, S&P 500 Index (sp500-constituent):
@@ -1437,11 +1457,10 @@ class Discovery:
         reason.
 
         The changes show the turnover of an index and the companies that left it, which today's members leave out
-        (survivorship bias). They are also what get_index_constituents undoes to reconstruct the members on a past
+        (survivorship bias). They are also what the index constituents undo to reconstruct the members on a past
         date.
 
-        Also known as: index additions and deletions, index rebalancing history, S&P 500
-        changes.
+        Also known as: index additions and deletions, index rebalancing history.
 
         Data source:
         - FinancialModelingPrep, Historical S&P 500 (historical-sp500-constituent):
@@ -1529,7 +1548,7 @@ class Discovery:
         Financial Modeling Prep collects the latest articles, each with the ticker it concerns (when there is one),
         the publisher, the title, a short snippet and the link to the article.
 
-        Also known as: stock news feed, market news headlines.
+        Also known as: stock news feed.
 
         Data source:
         - FinancialModelingPrep, Stock News (news/stock-latest):
@@ -1600,7 +1619,7 @@ class Discovery:
         General news is the stream of articles about the economy and the market as a whole rather than about a single
         company, as Financial Modeling Prep collects it.
 
-        Also known as: general market news, macro news feed.
+        Also known as: general market news.
 
         Data source:
         - FinancialModelingPrep, General News (news/general-latest):
@@ -1868,12 +1887,12 @@ class Discovery:
         the ticker it concerns, the publisher, the title, a short snippet and the link to the article, and the search
         can be narrowed to a date range.
 
-        Also known as: ticker news search, company news lookup.
+        Also known as: stock news search.
 
         Args:
             symbols (str | list[str] | None, optional): One or more ticker symbols, e.g. "AAPL" or
                 ["AAPL", "MSFT"]. Defaults to None, which returns the latest articles of every
-                symbol, as `get_stock_news` does.
+                symbol, as the Toolkit's stock news does.
             pages (int, optional): The number of pages to collect, each page is a
                 separate API call, e.g. pages=5 makes 5 calls. Defaults to 1.
             limit (int, optional): The number of articles to return per page. Defaults to 100.
@@ -1948,12 +1967,12 @@ class Discovery:
         merger or another corporate event. The press release search finds the releases of specific companies, as
         Financial Modeling Prep collects them, and can be narrowed to a date range.
 
-        Also known as: press release search, corporate announcement lookup.
+        Also known as: press release search.
 
         Args:
             symbols (str | list[str] | None, optional): One or more ticker symbols, e.g. "AAPL" or
                 ["AAPL", "MSFT"]. Defaults to None, which returns the latest press releases of
-                every company, as `get_press_releases` does.
+                every company, as the Toolkit's press releases do.
             pages (int, optional): The number of pages to collect, each page is a
                 separate API call, e.g. pages=5 makes 5 calls. Defaults to 1.
             limit (int, optional): The number of articles to return per page. Defaults to 100.
@@ -2025,7 +2044,7 @@ class Discovery:
         them, where the latest crypto news covers the digital asset market as a whole. It can be narrowed to a date
         range.
 
-        Also known as: crypto news search, coin news lookup.
+        Also known as: crypto news search.
 
         Args:
             symbols (str | list[str] | None, optional): One or more crypto symbols, e.g. "BTCUSD" or
@@ -2100,7 +2119,7 @@ class Discovery:
         them, where the latest forex news covers the foreign exchange market as a whole. It can be narrowed to a date
         range.
 
-        Also known as: forex news search, currency pair news lookup.
+        Also known as: forex news search.
 
         Args:
             symbols (str | list[str] | None, optional): One or more forex pairs, e.g. "EURUSD" or
@@ -2253,7 +2272,7 @@ class Discovery:
         Financial Modeling Prep lists these filings with the filing date, the date they became effective and the
         company's CIK number, and links to the official SEC documents.
 
-        Also known as: pre-IPO SEC filings, IPO regulatory disclosures.
+        Also known as: pre-IPO SEC filings, IPO disclosures.
 
         Data source:
         - FinancialModelingPrep, IPOs Disclosure (ipos-disclosure):
@@ -2318,7 +2337,7 @@ class Discovery:
         discounts and commissions, and the proceeds before expenses, with links to the official SEC prospectus
         documents.
 
-        Also known as: IPO pricing details, S-1/424B4 filings.
+        Also known as: IPO prospectus, S-1 and 424B4 filings.
 
         Data source:
         - FinancialModelingPrep, IPOs Prospectus (ipos-prospectus):
@@ -2380,7 +2399,7 @@ class Discovery:
         the upcoming and recent splits of all companies with their date and ratio, in the same way as the earnings and
         dividend calendars.
 
-        Also known as: split schedule, upcoming stock splits.
+        Also known as: split calendar, upcoming stock splits.
 
         Data source:
         - FinancialModelingPrep, Stock Splits Calendar (splits-calendar):
@@ -2449,15 +2468,14 @@ class Discovery:
         Get the average daily price change of the companies in each sector of an exchange, as a decimal (0.0125 means
         +1.25%).
 
-        Sector performance is the average daily price change of the companies in a sector, which shows which parts of
-        the market lead and which lag. Financial Modeling Prep calculates it per exchange, as a decimal (0.0125 means
-        +1.25%).
+        Sector performance is the average daily price change of the companies in a sector listed on one exchange, which
+        shows which parts of the market lead and which lag, as a decimal (0.0125 means +1.25%).
 
         It comes as a snapshot of every sector on one date or as the history of one sector over time, not both at
         once. Without a date or a sector, it is the snapshot of the latest business day that has one, looking back up
         to five business days (a market holiday has none).
 
-        Also known as: sector performance snapshot, sector performance history, sector trend.
+        Also known as: sector returns.
 
         Data source:
         - FinancialModelingPrep, Market Sector Performance Snapshot (sector-performance-snapshot):
@@ -2559,7 +2577,7 @@ class Discovery:
         once. Without a date or an industry, it is the snapshot of the latest business day that has one, looking back
         up to five business days (a market holiday has none).
 
-        Also known as: industry performance snapshot, industry performance history, industry trend.
+        Also known as: industry returns.
 
         Data source:
         - FinancialModelingPrep, Industry Performance Snapshot (industry-performance-snapshot):
@@ -2653,12 +2671,17 @@ class Discovery:
 
         The price-to-earnings (P/E) ratio of a sector sets the share prices of its companies against their earnings,
         and so shows how richly the market values that sector. Financial Modeling Prep calculates it per exchange.
+        Sectors differ in growth, risk and payout, so a technology sector trades on a higher P/E than utilities or
+        energy in most years; a sector's P/E says most against its own history, where a P/E far above its usual level
+        means the market expects higher earnings growth or accepts a lower return. Earnings fall in a recession
+        before prices do, so a cyclical sector can show its highest P/E near the bottom of its earnings, and sectors
+        whose companies lose money get a P/E that is very high or not meaningful.
 
         It comes as a snapshot of every sector on one date or as the history of one sector over time, not both at
         once. Without a date or a sector, it is the snapshot of the latest business day that has one, looking back up
         to five business days (a market holiday has none).
 
-        Also known as: sector P/E snapshot, sector P/E history, sector valuation trend.
+        Also known as: sector P/E, sector price-to-earnings ratio.
 
         Data source:
         - FinancialModelingPrep, Sector PE Snapshot (sector-pe-snapshot):
@@ -2754,13 +2777,16 @@ class Discovery:
 
         The price-to-earnings (P/E) ratio of an industry sets the share prices of its companies against their
         earnings, and so shows how richly the market values that industry. Financial Modeling Prep calculates it per
-        exchange.
+        exchange. An industry's P/E is the benchmark for the P/E of the companies in it: a company on a P/E below its
+        industry's is cheaper than its peers, unless it grows more slowly or carries more risk. The P/E says most
+        against the industry's own history, as industries differ in growth and risk, and an industry whose companies
+        lose money or whose earnings are near a cyclical low gets a P/E that is very high or not meaningful.
 
         It comes as a snapshot of every industry on one date or as the history of one industry over time, not both at
         once. Without a date or an industry, it is the snapshot of the latest business day that has one, looking back
         up to five business days (a market holiday has none).
 
-        Also known as: industry P/E snapshot, industry P/E history, industry valuation trend.
+        Also known as: industry P/E, industry price-to-earnings ratio.
 
         Data source:
         - FinancialModelingPrep, Industry PE Snapshot (industry-pe-snapshot):
@@ -2878,9 +2904,14 @@ class Discovery:
         The regions are the United States, Europe, Japan, Australia, New Zealand and Canada, Emerging Markets, China,
         India and Global. Rates, margins and returns are decimals (0.08 is 8%), betas and multiples plain numbers.
 
-        Also known as: Damodaran industry data, industry betas, unlevered beta by
-        industry, bottom-up beta, industry cost of capital, industry WACC, industry
-        margins, industry multiples, sector EV/EBITDA, industry PE.
+        The column names are Damodaran's own. The Unlevered beta is the beta of the business without its debt, the
+        Unlevered beta corrected for cash also takes out the cash, which has a beta of about zero, and Cash/Firm value
+        is the share of the cash in the value of the firm. HiLo Risk measures risk from the spread between the highest
+        and the lowest share price over the year, a check on the betas that needs no market index. The averages are
+        aggregate or simple averages over the companies of an industry, so an industry with few companies or a few
+        very large ones gives a noisy average.
+
+        Also known as: Damodaran industry data, industry averages.
 
         Args:
             dataset (str, optional): The dataset. Options are: "betas" (levered and unlevered betas),
@@ -2961,7 +2992,7 @@ class Discovery:
         Financial Modeling Prep lists the most recently announced deals with the acquirer, the target and a link to the
         underlying SEC filing.
 
-        Also known as: M&A feed, deal announcements.
+        Also known as: M&A announcements, deal announcements.
 
         Data source:
         - FinancialModelingPrep, Latest Mergers & Acquisitions (mergers-acquisitions-latest):
@@ -3041,7 +3072,7 @@ class Discovery:
         reporting currency for some listings and the trading currency for others (Richemont's estimated revenue is in
         euros in Zurich and in US dollars for its depositary receipt), so they are not converted or used for ranking.
 
-        Also known as: earnings season, earnings release dates, upcoming earnings.
+        Also known as: earnings release dates, earnings dates.
 
         Data source:
         - FinancialModelingPrep, Earnings Calendar (earnings-calendar):
@@ -3141,7 +3172,7 @@ class Discovery:
         filings an early signal of company news. Financial Modeling Prep lists the most recent filings across all
         companies.
 
-        Also known as: current reports, material event filings, SEC filings.
+        Also known as: 8-K filings, current reports.
 
         Data source:
         - FinancialModelingPrep, Latest 8-K SEC Filings (sec-filings-8k):
@@ -3215,7 +3246,7 @@ class Discovery:
         insiders have been followed by higher returns (Lakonishok and Lee, 2001), so clusters of buying in particular
         can be worth a closer look.
 
-        Also known as: insider trades, Form 4 filings, insider transactions.
+        Also known as: insider trades, insider transactions, Form 4 filings.
 
         For more information, see the following paper:
 
@@ -3287,9 +3318,9 @@ class Discovery:
         and dependent children disclose under the STOCK Act of 2012: every trade over $1,000, within 45 days. Financial
         Modeling Prep collects the latest disclosures of either chamber: who traded which security, when, which way and
         for how much. The amount is disclosed as a range, such as $1,001 - $15,000. The trades of specific companies
-        over a date range come from the Toolkit's get_congressional_trades.
+        over a date range come from the Toolkit's congressional trades.
 
-        Also known as: congress trades, senate trades, house trades, politician trades, STOCK Act disclosures.
+        Also known as: recent congressional trading disclosures.
 
         Data source:
         - FinancialModelingPrep, Latest Senate Financial Disclosures (senate-latest):
@@ -3366,10 +3397,10 @@ class Discovery:
         Modeling Prep lists the regular opening and closing hours of the exchanges of the world and whether each is open
         right now. The hours are local times with their offset to UTC (such as 09:30 AM -05:00 for New York in winter),
         so the sessions of exchanges in different time zones can be compared, for example to see when Europe and the
-        United States trade at the same time. The holidays and shortened days of an exchange come from
-        get_exchange_holidays.
+        United States trade at the same time. The exchange holidays give the holidays and shortened days of an
+        exchange.
 
-        Also known as: trading hours, market hours, is the market open, exchange sessions.
+        Also known as: trading hours, market hours, exchange sessions.
 
         Data source:
         - FinancialModelingPrep, Global Exchange Market Hours (exchange-market-hours):
@@ -3441,7 +3472,7 @@ class Discovery:
         or closing time. Financial Modeling Prep lists both for each exchange. Knowing them matters for anything that
         counts trading days, such as settlement dates, option expiries and the number of days in a return series.
 
-        Also known as: market holidays, trading holidays, early closes, half days, exchange calendar.
+        Also known as: market holidays, trading holidays, exchange calendar.
 
         Data source:
         - FinancialModelingPrep, Holidays By Exchange (holidays-by-exchange):
@@ -3516,10 +3547,10 @@ class Discovery:
         ESG scores rate a company on environmental, social and governance matters, and they differ widely between
         sectors: the environmental and social risks of an oil producer are not those of a software company. Financial
         Modeling Prep therefore publishes the average Environmental, Social, Governance and ESG scores of each sector.
-        A company's scores (the Toolkit's get_esg_scores) read best against the average of its own sector, as its ESG
-        rating's industry rank (get_esg_ratings) does.
+        A company's scores (the Toolkit's ESG scores) read best against the average of its own sector, as its ESG
+        rating's industry rank does.
 
-        Also known as: ESG sector averages, ESG industry benchmark, average ESG score.
+        Also known as: ESG sector averages, ESG industry benchmark.
 
         Data source:
         - FinancialModelingPrep, ESG Benchmark Comparison (esg-benchmark):

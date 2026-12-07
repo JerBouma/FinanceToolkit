@@ -38,7 +38,12 @@ from financetoolkit.utilities.statistics_model import (
 @track_sources
 class VolatilityTechnicals:
     """
-    Volatility indicators: the Bollinger Bands, %B and BandWidth, the true range, average true range (also normalized, and the average day range), Chaikin's volatility, the relative volatility index, the mass index, the Supertrend and the Profit Maximizer, the Chandelier Exit, the Chande Kroll Stop, the Keltner channels and aberration bands, the Donchian channels, the acceleration bands, the adaptive price zone, the price distance, Elder's market thermometer, the squeeze momentum, the signal-to-noise ratio, the price bands (`get_bollinger_bands(method="price_bands")`), the volatility cone and the standard deviation channel.
+    Volatility indicators: the Bollinger Bands, %B and BandWidth, the true range, average true range (also normalized,
+    and the average day range), Chaikin's volatility, the relative volatility index, the mass index, the Supertrend and
+    the Profit Maximizer, the Chandelier Exit, the Chande Kroll Stop, the Keltner channels and aberration bands, the
+    Donchian channels, the acceleration bands, the adaptive price zone, the price distance, Elder's market thermometer,
+    the squeeze momentum, the signal-to-noise ratio, the price bands, the volatility cone and the standard deviation
+    channel.
     """
 
     @handle_errors
@@ -459,7 +464,7 @@ class VolatilityTechnicals:
         - pandas-ta-classic, bbands (Bollinger Bands): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/volatility/bbands.py#L48
 
         Also known as:
-        - Bollinger Bands: BB, Bollinger Bands indicator, volatility bands, price channels
+        - Bollinger Bands: BB, Bollinger Bands indicator, volatility bands
         - Price Bands: PBands, smoothed Bollinger Bands
         - Moving Average Envelope: moving average envelopes, envelopes, envelope indicator, percentage bands
 
@@ -477,7 +482,7 @@ class VolatilityTechnicals:
                 Defaults to 2.
             moving_average (str, optional): The moving average of the middle band (and, with
                 method="price_bands", of the fast average), one of the window-only methods of
-                `get_moving_average`. Options are: "simple" (Simple Moving Average), "exponential" (Exponential
+                the moving average. Options are: "simple" (Simple Moving Average), "exponential" (Exponential
                 Moving Average), "double_exponential" (Double Exponential Moving Average),
                 "triple_exponential" (Triple Exponential Moving Average), "zero_lag" (Zero Lag Exponential
                 Moving Average), "wilder" (Wilder's Moving Average), "triangular" (Triangular Moving Average),
@@ -703,7 +708,7 @@ class VolatilityTechnicals:
             pd.Series or pd.DataFrame: %B and BandWidth values, both decimals.
 
         Notes:
-        - Related measures: get_bollinger_bands, whose bands these are. The population standard deviation is the
+        - Related measures: the Bollinger bands, whose bands these are. The population standard deviation is the
           one TA-Lib and StockCharts implement. Both results are decimals, where StockCharts multiplies the
           BandWidth by 100.
         - A window of identical prices gives bands without width, which leaves %B missing and
@@ -1011,7 +1016,7 @@ class VolatilityTechnicals:
         - Tulip Indicators, natr (NATR): https://tulipindicators.org/natr
 
         Also known as:
-        - Average True Range: ATR, volatility indicator
+        - Average True Range: ATR
         - Normalized Average True Range: NATR, ATR percent, ATRP
         - Average Day Range: ADR, average daily range, average high-low range
 
@@ -1472,13 +1477,13 @@ class VolatilityTechnicals:
 
         Notes:
         - n is `window` and k `multiplier`; a, the Average True Range of the Profit Maximizer, is
-          `atr_window`. The Average True Range is that of `get_average_true_range`.
+          `atr_window`. The Average True Range is calculated as in the average true range.
         - There is no academic journal citation for Supertrend. Like the Parabolic SAR, it is
           a practitioner-developed trailing-stop/trend indicator rather than one derived from
           a published financial paper.
         - The trend is initialized as an uptrend on the first available period, since there
           is no prior period to determine the starting direction from.
-        - The ATR starts one period before TA-Lib's (see `get_average_true_range`), so the
+        - The ATR starts one period before TA-Lib's (see the average true range), so the
           Supertrend starts one period before TA-Lib's SUPERTREND and differs from it until the two
           converge (within 0.01% after about 40 periods with the defaults). The Trend Direction
           agrees with TA-Lib's `trend` from TA-Lib's first value.
@@ -1702,7 +1707,7 @@ class VolatilityTechnicals:
         - SafeZone: Elder never lowers the stop of a long position (or raises that of a short one) once a trade is
           open. The exits here are the levels per period; a trade carries the best one forward from its entry. A
           window without any penetration has no average (NaN).
-        - The Average True Range is that of `get_average_true_range`: Wilder's smoothing of the True
+        - The Average True Range is calculated as in the average true range: Wilder's smoothing of the True
           Range, with the first True Range High — Low and the first ATR the average of the first
           `window` True Ranges (the StockCharts convention), so the exits start on the `window`-th
           period. The highest high and the lowest low include the current period.
@@ -1938,14 +1943,14 @@ class VolatilityTechnicals:
         Notes:
         - n is `window`, a `atr_window` and k `multiplier`; method="original" gives the Original Keltner
           Channels and method="aberration" the Aberration Bands. The Average True Range is that of
-          `get_average_true_range`.
+          the average true range.
         - The middle line is the EMA of the close, as on StockCharts. TA-Lib's KC takes the EMA of
           the typical price ((High + Low + Close) / 3) and starts its ATR one period later, so the
           channels differ throughout (by about 0.3% on daily data).
         - The original channel uses `window` for both averages (Keltner used 10 days with one
           average range, a multiplier of 1) and no ATR, so `atr_window` does not apply. With
           a multiplier of 1 it agrees with ta's KeltnerChannel in its original version.
-        - Aberration bands: the ATR is that of `get_average_true_range`; pandas-ta-classic seeds its ATR
+        - Aberration bands: the ATR is calculated as in the average true range; pandas-ta-classic seeds its ATR
           one period later and its bands equal these once the seeds have converged.
         - ta's KeltnerChannel defaults to Keltner's original channel.
 
@@ -2599,8 +2604,7 @@ class VolatilityTechnicals:
 
         Notes:
         - n is `window` and s `std_window`. Wilder's moving average is seeded with the simple average of
-          its first `window` values. Not to be confused with the Relative Vigor Index
-          (`get_relative_vigor_index`).
+          its first `window` values. Not to be confused with the Relative Vigor Index.
         - Equals TA-Lib's RVI (method "original") and RVIR (method "refined").
           pandas-ta-classic's rvi smooths with an EMA instead of Wilder's smoothing by default,
           which gives different values.
@@ -2857,8 +2861,8 @@ class VolatilityTechnicals:
         The Chande Kroll Stop of Tushar Chande and Stanley Kroll (1994) is a pair of trailing stops a multiple of the
         Average True Range from the extreme price of the last periods, smoothed a second time by taking the extreme
         of those first stops over a shorter window. The high stop trails below the highs and the low stop above the
-        lows: a close below the high stop exits a long position, a close above the low stop exits a short one, and a
-        close above both lines marks an uptrend.
+        lows: the high stop is the stop long, where a close below it exits a long position, the low stop is the stop
+        short, where a close above it exits a short one, and a close above both lines marks an uptrend.
 
         The formula for the Chande Kroll Stop is as follows:
 
@@ -2894,7 +2898,7 @@ class VolatilityTechnicals:
         Shares similar logic:
         - pandas-ta-classic, cksp: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/trend/cksp.py#L12
 
-        Also known as: CKSP, Chande Kroll stop loss, stop short (the high stop), stop long (the low stop).
+        Also known as: CKSP, Chande Kroll stop loss.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -2933,7 +2937,7 @@ class VolatilityTechnicals:
             pd.Series or pd.DataFrame: High Stop and Low Stop in price units.
 
         Notes:
-        - The ATR is that of `get_average_true_range` (the StockCharts seeding), so the stops start
+        - The ATR is calculated as in the average true range (the StockCharts seeding), so the stops start
           one period before TA-Lib's CKSP and equal it, and pandas-ta-classic's cksp, once the
           seeds have converged (within 1e-8 after about 120 periods with the defaults).
 
@@ -3554,8 +3558,8 @@ class VolatilityTechnicals:
           The Squeeze agrees with TA-Lib's squeeze output, with 0 instead of -1 for no squeeze. It starts
           on the `window`-th period, while TA-Lib reports it from the first Momentum on.
         - The Keltner Channel here is LazyBear's (a simple average of the close and of the True
-          Range), not that of `get_keltner_channels`, and the Bollinger standard deviation is the
-          population one, as in `get_bollinger_bands`.
+          Range), not that of the Keltner channels, and the Bollinger standard deviation is the
+          population one, as in the Bollinger bands.
 
         As an example:
 
@@ -3643,8 +3647,8 @@ class VolatilityTechnicals:
         The Standard Deviation Channel fits a straight trend line through the prices of a period by least squares
         and draws bands a number of standard deviations above and below it. The channel shows the trend of the whole
         period and how far the prices stray from it: a price near an outer band lies far from the trend of the
-        period. It is the thinkorswim study StDevAll, which draws the regression line of all bars (InertiaAll) with
-        bands at 1, 2 and 3 standard deviations.
+        period. In its common form it draws the regression line of all bars with bands at 1, 2 and 3 standard
+        deviations.
 
         The formula for the Standard Deviation Channel is as follows:
 
@@ -3704,7 +3708,7 @@ class VolatilityTechnicals:
         - The channel agrees with pandas-ta-classic's tos_stdevall.
         - The line is fitted over the whole period at once, so every value depends on the later prices of the
           period and the channel is redrawn when the date range changes. It describes a period and is not a
-          signal that was known at the time, which is why `collect_volatility_indicators` leaves it out.
+          signal that was known at the time, which is why the volatility indicators leaves it out.
 
         As an example:
 
@@ -3860,7 +3864,7 @@ class VolatilityTechnicals:
             True Range.
 
         Notes:
-        - The ATR is that of `get_average_true_range`, whose first True Range is High — Low (the
+        - The ATR is calculated as in the average true range, whose first True Range is High — Low (the
           StockCharts convention). TTR's ATR starts one period later, so the ratio equals TTR's
           SNR once the seeds of the averages have converged (within 0.01% after about 100
           periods with the default window).

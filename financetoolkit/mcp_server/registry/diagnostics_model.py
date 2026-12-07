@@ -42,7 +42,7 @@ FMP_KEY_HINT = (
     "A FinancialModelingPrep API key is required for this tool. Local setup: set "
     "FINANCIAL_MODELING_PREP_API_KEY in your environment or .env file. Hosted setup: sign in "
     "on the server's authorization page when your client asks, or pass your key in the "
-    "`X-FMP-API-Key` header. Get a key with 15% off via https://www.jeroenbouma.com/fmp"
+    "`X-FMP-API-Key` header. A free key is available at https://www.jeroenbouma.com/fmp"
 )
 FRED_KEY_HINT = (
     "A FRED API key is required for this indicator. Local setup: set FRED_API_KEY in your "
@@ -50,6 +50,63 @@ FRED_KEY_HINT = (
     "you sign in, or pass it in the `X-FRED-API-Key` header. A key is free at "
     "https://fred.stlouisfed.org/docs/api/api_key.html"
 )
+
+# The package's messages about FinancialModelingPrep end with where to get a key or a higher
+# plan, written for its users: an offer with the sign-up link. An answer of the server says
+# what the key or plan gives access to instead, so the sentences with the link or the offer
+# are left out of it and, where they were the only ones to say so, replaced by a plain one.
+FMP_SIGNUP_LINK = "https://www.jeroenbouma.com/fmp"
+FMP_OFFER_PATTERN = re.compile(
+    rf"{re.escape(FMP_SIGNUP_LINK)}|affiliate link", re.IGNORECASE
+)
+SENTENCE_END_PATTERN = re.compile(r"(?<=[.;!?])\s+|\n+")
+FMP_PLAN_NOTE = "A higher plan of FinancialModelingPrep gives access to this data."
+FMP_KEY_NOTE = "A FinancialModelingPrep API key gives access to this data."
+PLAN_WORDS_PATTERN = re.compile(r"\b(?:plan|subscription|upgrad\w*)\b", re.IGNORECASE)
+KEY_WORDS_PATTERN = re.compile(r"\b(?:api[ _]?key|key)\b", re.IGNORECASE)
+
+
+def without_fmp_offer(message: str) -> str:
+    """
+    A message of the package as an answer of the server gives it: without the sentences that
+    offer a FinancialModelingPrep key or plan with the sign-up link, and with a plain sentence
+    on what a key or a higher plan gives access to when only those sentences said so.
+
+    Args:
+        message (str): The logged message.
+
+    Returns:
+        str: The message for the answer, unchanged when it has no such offer.
+    """
+    if not FMP_OFFER_PATTERN.search(message):
+        return message
+
+    sentences = [
+        part.strip() for part in SENTENCE_END_PATTERN.split(message) if part.strip()
+    ]
+    kept = [
+        sentence for sentence in sentences if not FMP_OFFER_PATTERN.search(sentence)
+    ]
+    left_out = " ".join(
+        sentence for sentence in sentences if FMP_OFFER_PATTERN.search(sentence)
+    )
+    text = " ".join(kept)
+
+    if PLAN_WORDS_PATTERN.search(left_out) and not PLAN_WORDS_PATTERN.search(text):
+        kept.append(FMP_PLAN_NOTE)
+    elif KEY_WORDS_PATTERN.search(left_out) and not KEY_WORDS_PATTERN.search(text):
+        kept.append(FMP_KEY_NOTE)
+
+    # A sentence cut at a semicolon keeps its own end; one that lost its full stop gets it back.
+    return " ".join(
+        (
+            sentence
+            if sentence.endswith((".", "!", "?", ":"))
+            else sentence.rstrip(";,") + "."
+        )
+        for sentence in kept
+    )
+
 
 # The generic message the error handler logs for any failed metric, only worth passing on
 # when nothing more specific was logged.
@@ -78,7 +135,7 @@ class _CallMessageHandler(logging.Handler):
             return
 
         try:
-            message = record.getMessage()
+            message = without_fmp_offer(record.getMessage())
         except Exception:  # noqa: BLE001
             # A message that cannot be formatted is not worth failing a tool call for.
             return

@@ -720,6 +720,69 @@ def test_sector_and_country_bounds_come_from_the_profiles(test_toolkit, method, 
     assert by_sector.loc["Portfolio", "Weight"] == pytest.approx(1)
 
 
+def _construction_with_a_fund(test_toolkit, fund: dict) -> PortfolioConstruction:
+    """AAPL as a US stock and MSFT standing in for a fund registered in Ireland."""
+    construction = _offline_construction(test_toolkit)
+    construction._profile_function = lambda: pd.DataFrame(
+        {
+            "AAPL": {"Sector": "Technology", "Country": "US"},
+            "MSFT": {"Sector": "Financial Services", "Country": "IE"},
+        }
+    )
+    construction._fund_function = lambda kind, tickers: pd.DataFrame(
+        {
+            ticker: fund[ticker][kind]
+            for ticker in tickers
+            if kind in fund.get(ticker, {})
+        }
+    )
+    return construction
+
+
+def test_the_exposure_report_names_a_country_and_other_once(test_toolkit):
+    # A fund and a benchmark that give the same country by its code hold the same: there
+    # is no difference between the "United States" of the one and the "US" of the other.
+    construction = _construction_with_a_fund(
+        test_toolkit,
+        {"MSFT": {"country": {"US": 1.0}}, "SPY": {"country": {"US": 1.0}}},
+    )
+    report = construction.get_look_through_exposure(weights={"MSFT": 1.0}, by="country")
+    assert report.index.tolist() == ["United States"]
+    assert report.loc["United States"].tolist() == [1.0, 1.0, 0.0]
+
+    # Two funds that each name an "Other" and leave a part out: 0.5 * (0.1 + 0.3) and
+    # 0.5 * (0.2 + 0.1) are one "Other" of 35%.
+    construction = _construction_with_a_fund(
+        test_toolkit,
+        {
+            "AAPL": {"country": {"US": 0.6, "Other": 0.1}},
+            "MSFT": {"country": {"US": 0.7, "Other": 0.2}},
+        },
+    )
+    held = {"AAPL": 0.5, "MSFT": 0.5}
+    report = construction.get_look_through_exposure(weights=held, by="country")
+    assert report["Exposure"].to_dict() == pytest.approx(
+        {"United States": 0.65, "Other": 0.35}
+    )
+
+    # A fund against itself as the benchmark has no active exposure: the weights of the
+    # benchmark are spread as those of the fund, the part they leave out as "Other" and
+    # weights above one scaled down.
+    for weightings, expected in (
+        ({"US": 0.6, "Other": 0.1}, {"United States": 0.6, "Other": 0.4}),
+        ({"US": 0.6, "Ireland": 0.6}, {"United States": 0.5, "Ireland": 0.5}),
+    ):
+        construction = _construction_with_a_fund(
+            test_toolkit,
+            {"MSFT": {"country": weightings}, "SPY": {"country": weightings}},
+        )
+        report = construction.get_look_through_exposure(
+            weights={"MSFT": 1.0}, by="country"
+        )
+        assert report["Benchmark Exposure"].to_dict() == pytest.approx(expected)
+        assert (report["Active Exposure"] == 0).all()
+
+
 def test_per_asset_bounds_and_long_short_exposures(test_toolkit):
     construction = _offline_construction(test_toolkit)
     capped = construction.get_maximum_sharpe_weights(

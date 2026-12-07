@@ -313,31 +313,30 @@ class DynamicsEconometrics:
         As an example:
 
         ```python
-        import numpy as np
+        from financetoolkit import Toolkit
 
-        from financetoolkit import Economics, Econometrics
+        toolkit = Toolkit(
+            ["XLE", "XLU"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2000-01-01",
+            end_date="2025-12-31",
+        )
 
-        economics = Economics(start_date="1990-01-01", end_date="2025-12-31")
-
-        production = np.log(economics.get_industrial_production_index())
-
-        econometrics = Econometrics(data=production)
-
-        econometrics.get_unobserved_components(period="quarterly")["United States"].tail(8)
+        toolkit.econometrics.get_unobserved_components(period="quarterly")["XLE"].tail(8)
         ```
 
         Which returns:
 
-        |        |   Trend |   Trend Standard Error |   Cycle |   Irregular |   Cycle Period |
+        | Date   |   Trend |   Trend Standard Error |   Cycle |   Irregular |   Cycle Period |
         |:-------|--------:|-----------------------:|--------:|------------:|---------------:|
-        | 2024Q1 |  4.6134 |                 0.0111 | -0.0037 |           0 |        14.6433 |
-        | 2024Q2 |  4.6154 |                 0.0111 | -0.0013 |           0 |        14.6433 |
-        | 2024Q3 |  4.6126 |                 0.0111 | -0.0094 |           0 |        14.6433 |
-        | 2024Q4 |  4.6143 |                 0.0112 | -0.0058 |           0 |        14.6433 |
-        | 2025Q1 |  4.6162 |                 0.0116 | -0.0007 |           0 |        14.6433 |
-        | 2025Q2 |  4.6173 |                 0.0124 |  0.0025 |           0 |        14.6433 |
-        | 2025Q3 |  4.618  |                 0.0137 |  0.0038 |           0 |        14.6433 |
-        | 2025Q4 |  4.6177 |                 0.0156 |  0.0023 |           0 |        14.6433 |
+        | 2024Q1 | 42.8165 |                 0.9451 |  0.4581 |      0.4295 |        17.1341 |
+        | 2024Q2 | 42.4096 |                 0.9451 |  0.0641 |      0.0601 |        17.1341 |
+        | 2024Q3 | 41.4776 |                 0.9451 | -0.0871 |     -0.0816 |        17.1341 |
+        | 2024Q4 | 41.2586 |                 0.9451 | -0.3192 |     -0.2992 |        17.1341 |
+        | 2025Q1 | 43.6531 |                 0.9451 |  0.531  |      0.4978 |        17.1341 |
+        | 2025Q2 | 41.7002 |                 0.9451 | -0.423  |     -0.3966 |        17.1341 |
+        | 2025Q3 | 43.2109 |                 0.9472 |  0.114  |      0.1068 |        17.1341 |
+        | 2025Q4 | 43.7884 |                 1.021  |  0.0272 |      0.0255 |        17.1341 |
         """
         check_option(
             "trend", trend, list(state_space_model.UNOBSERVED_COMPONENTS_TRENDS)
@@ -462,24 +461,30 @@ class DynamicsEconometrics:
         As an example:
 
         ```python
-        from financetoolkit import Economics, Econometrics
+        from financetoolkit import Toolkit
 
-        economics = Economics(start_date="1960-01-01", end_date="2025-12-31")
+        toolkit = Toolkit(
+            ["XLE", "XLU"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2005-01-01",
+            end_date="2025-12-31",
+        )
 
-        inflation = economics.get_inflation_rate(countries="United States", period="yearly")
-
-        econometrics = Econometrics(data=inflation)
-
-        econometrics.get_structural_breaks(column="Level", max_breaks=3)
+        toolkit.econometrics.get_structural_breaks(period="monthly", column="Adj Close", max_breaks=3)
         ```
 
         Which returns:
 
-        |                      | Start      | End        |   Observations |   Mean |   Standard Deviation |      BIC |
-        |:---------------------|:-----------|:-----------|---------------:|-------:|---------------------:|---------:|
-        | ('United States', 1) | 1960-12-31 | 1972-12-31 |             13 | 0.0282 |               0.0169 | -519.037 |
-        | ('United States', 2) | 1973-12-31 | 1982-12-31 |             10 | 0.0876 |               0.0269 | -519.037 |
-        | ('United States', 3) | 1983-12-31 | 2025-12-31 |             43 | 0.0285 |               0.0143 | -519.037 |
+        |            | Start   | End     |   Observations |    Mean |   Standard Deviation |     BIC |
+        |:-----------|:--------|:--------|---------------:|--------:|---------------------:|--------:|
+        | ('XLE', 1) | 2005-01 | 2010-11 |             71 | 16.2161 |               3.2243 | 641.067 |
+        | ('XLE', 2) | 2010-12 | 2018-11 |             96 | 23.7038 |               2.7388 | 641.067 |
+        | ('XLE', 3) | 2018-12 | 2022-01 |             38 | 19.6069 |               4.0916 | 641.067 |
+        | ('XLE', 4) | 2022-02 | 2025-12 |             47 | 39.4518 |               3.8767 | 641.067 |
+        | ('XLU', 1) | 2005-01 | 2014-02 |            110 |  9.5873 |               1.7161 | 542.323 |
+        | ('XLU', 2) | 2014-03 | 2018-10 |             56 | 17.5122 |               2.2678 | 542.323 |
+        | ('XLU', 3) | 2018-11 | 2021-11 |             37 | 25.2771 |               2.186  | 542.323 |
+        | ('XLU', 4) | 2021-12 | 2025-12 |             49 | 33.5536 |               4.7507 | 542.323 |
         """
         period = period if period else "daily"
         data = self._filter_benchmark(

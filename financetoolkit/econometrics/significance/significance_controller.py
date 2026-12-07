@@ -220,52 +220,44 @@ class SignificanceEconometrics:
         As an example:
 
         ```python
-        from financetoolkit import Economics, Econometrics
+        from financetoolkit import Toolkit
 
-        economics = Economics(start_date='2000-01-01', end_date='2026-10-31', rounding=None)
-
-        long_term_rates = economics.get_long_term_interest_rate(
-            countries=['United States', 'Germany', 'Japan'], period='monthly'
+        toolkit = Toolkit(
+            ["QQQ", "GLD", "TLT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2005-01-01",
+            end_date="2025-12-31",
         )
 
-        econometrics = Econometrics(data=long_term_rates)
-
-        econometrics.get_level_significance(level=0.05).T
+        toolkit.econometrics.get_level_significance().T
         ```
 
         Which returns:
 
-        |                                | United States   | Germany    | Japan      |
-        |:-------------------------------|:----------------|:-----------|:-----------|
-        | Start Date                     | 2000-01-31      | 2000-01-31 | 2000-01-31 |
-        | Start Value                    | 0.0666          | 0.0554     | 0.0169     |
-        | Observations                   | 322             | 322        | 322        |
-        | Latest Date                    | 2026-10-31      | 2026-10-31 | 2026-10-31 |
-        | Latest Value                   | 0.0513          | 0.0342     | 0.0276     |
-        | Change Since Start             | -0.2297         | -0.3834    | 0.6292     |
-        | Multiple Since Start           | 0.7703          | 0.6166     | 1.6292     |
-        | Annualised Change              | -0.0097         | -0.0179    | 0.0184     |
-        | Percentile                     | 0.9377          | 0.6854     | 0.9907     |
-        | Rank                           | 21              | 102        | 4          |
-        | Highest Since                  | 2002-05-31      | 2026-09-30 | 2026-09-30 |
-        | Lowest Since                   | 2026-09-30      | 2026-08-31 | 2026-06-30 |
-        | Highest                        | 0.0666          | 0.0554     | 0.0305     |
-        | Highest Date                   | 2000-01-31      | 2000-01-31 | 2026-09-30 |
-        | Change From Highest            | -0.2297         | -0.3834    | -0.0967    |
-        | Lowest                         | 0.0062          | -0.0065    | -0.0028    |
-        | Lowest Date                    | 2020-07-31      | 2019-08-31 | 2019-08-31 |
-        | Change From Lowest             | 7.2742          | 6.2626     | 10.8393    |
-        | Largest Drawdown               | -0.9069         | -1.1172    | -1.1431    |
-        | Drawdown Peak Date             | 2000-01-31      | 2000-01-31 | 2006-04-30 |
-        | Drawdown Trough Date           | 2020-07-31      | 2019-08-31 | 2019-08-31 |
-        | Recovery Date                  | nan             | nan        | 2025-12-31 |
-        | Level                          | 0.05            | 0.05       | 0.05       |
-        | First Above Level              | 2000-01-31      | 2000-01-31 | nan        |
-        | Above Level Since              | 2026-10-31      | nan        | nan        |
-        | Last Above Level               | 2007-06-30      | 2002-06-30 | nan        |
-        | Last At Or Below Level         | 2026-09-30      | 2026-09-30 | 2026-09-30 |
-        | Observations Above Level       | 28              | 17         | 0          |
-        | Observations At Or Below Level | 294             | 305        | 322        |
+        |                      | QQQ        | GLD        | TLT        |
+        |:---------------------|:-----------|:-----------|:-----------|
+        | Start Date           | 2005-01-03 | 2005-01-03 | 2005-01-03 |
+        | Start Value          | 39.5       | 43.02      | 88.74      |
+        | Observations         | 5283       | 5283       | 5283       |
+        | Latest Date          | 2025-12-31 | 2025-12-31 | 2025-12-31 |
+        | Latest Value         | 614.31     | 396.31     | 87.16      |
+        | Change Since Start   | 14.5522    | 8.2122     | -0.0178    |
+        | Multiple Since Start | 15.5522    | 9.2122     | 0.9822     |
+        | Annualised Change    | 0.1397     | 0.1116     | -0.0009    |
+        | Percentile           | 0.9945     | 0.9979     | 0.051      |
+        | Rank                 | 30         | 12         | 5013       |
+        | Highest Since        | 2025-12-30 | 2025-12-30 | 2025-12-30 |
+        | Lowest Since         | 2025-12-18 | 2025-12-16 | 2025-09-03 |
+        | Highest              | 635.77     | 416.74     | 171.57     |
+        | Highest Date         | 2025-10-29 | 2025-12-26 | 2020-08-04 |
+        | Change From Highest  | -0.0338    | -0.049     | -0.492     |
+        | Lowest               | 25.56      | 41.26      | 82.35      |
+        | Lowest Date          | 2008-11-20 | 2005-02-08 | 2007-06-12 |
+        | Change From Lowest   | 23.034     | 8.6052     | 0.0584     |
+        | Largest Drawdown     | -0.5355    | -0.4556    | -0.5176    |
+        | Drawdown Peak Date   | 2007-10-31 | 2011-08-22 | 2020-08-04 |
+        | Drawdown Trough Date | 2008-11-20 | 2015-12-17 | 2023-10-19 |
+        | Recovery Date        | 2011-01-03 | 2020-07-29 | nan        |
         """
         period = period if period else "daily"
         levels = self._get_spreads(
@@ -401,23 +393,25 @@ class SignificanceEconometrics:
         As an example:
 
         ```python
-        from financetoolkit import Econometrics, FixedIncome
+        from financetoolkit import Toolkit
 
-        fixedincome = FixedIncome(start_date='2025-01-01', end_date='2026-11-10', rounding=None)
+        toolkit = Toolkit(
+            ["QQQ", "IWM", "XLE"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2015-01-01",
+            end_date="2025-12-31",
+        )
 
-        treasury_rates = fixedincome.get_treasury_rates(maturities=['2Y', '10Y'])
-
-        econometrics = Econometrics(data=treasury_rates, changes='difference')
-
-        econometrics.get_move_significance().loc['2026-11-10'].unstack(level=0)
+        toolkit.econometrics.get_move_significance().loc["2025-04-09"].unstack(level=0)
         ```
 
         Which returns:
 
-        |         |   Return |   Volatility Multiple |   VaR Multiple |   Percentile | Largest Since   |
-        |:--------|---------:|----------------------:|---------------:|-------------:|:----------------|
-        | 2 Year  |   0.0017 |                3.5345 |         2.4286 |       0.9935 | 2025-04-09      |
-        | 10 Year |   0.001  |                2.2808 |         1.6667 |       0.9633 | 2026-09-23      |
+        |     |   Return |   Volatility Multiple |   VaR Multiple |   Percentile | Largest Since   |
+        |:----|---------:|----------------------:|---------------:|-------------:|:----------------|
+        | QQQ |   0.12   |                8.9602 |         4.6648 |       1      | nan             |
+        | IWM |   0.085  |                6.143  |         3.9147 |       0.9985 | 2020-03-24      |
+        | XLE |   0.0774 |                5.4919 |         3.1663 |       0.9946 | 2020-11-09      |
         """
         validate_alpha(alpha)
         period = period if period else "daily"
@@ -579,31 +573,38 @@ class SignificanceEconometrics:
         As an example:
 
         ```python
-        from financetoolkit import Economics, Econometrics
+        from financetoolkit import Toolkit
 
-        economics = Economics(start_date='2019-01-01', end_date='2026-10-31')
-
-        consumer_price_index = economics.get_consumer_price_index(
-            countries=['United States', 'Euro Area']
+        toolkit = Toolkit(
+            ["QQQ", "IWM"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2010-01-01",
+            end_date="2025-12-31",
         )
 
-        econometrics = Econometrics(data=consumer_price_index)
-
-        econometrics.get_window_change_by_year(from_month=2, to_month=10)['United States']
+        toolkit.econometrics.get_window_change_by_year(from_month=5, to_month=10)["QQQ"]
         ```
 
         Which returns:
 
-        |   Year |   Start Value |   End Value |   Change | Rank   | Largest Since   |
-        |-------:|--------------:|------------:|---------:|:-------|:----------------|
-        |   2019 |       115.923 |     118.019 |   0.0181 | 5      | <NA>            |
-        |   2020 |       118.629 |     119.414 |   0.0066 | 7      | 2019            |
-        |   2021 |       120.618 |     126.843 |   0.0516 | 1      | <NA>            |
-        |   2022 |       130.112 |     136.668 |   0.0504 | 2      | 2021            |
-        |   2023 |       137.965 |     141.098 |   0.0227 | 4      | 2022            |
-        |   2024 |       142.315 |     144.763 |   0.0172 | 6      | 2023            |
-        |   2025 |       146.331 |     nan     | nan      | <NA>   | <NA>            |
-        |   2026 |       149.863 |     154.782 |   0.0328 | 3      | 2022            |
+        |   Year |   Start Value |   End Value |   Change |   Rank | Largest Since   |
+        |-------:|--------------:|------------:|---------:|-------:|:----------------|
+        |   2010 |         45.6  |       52.18 |   0.1443 |      4 | <NA>            |
+        |   2011 |         58.36 |       57.95 |  -0.007  |     15 | 2010            |
+        |   2012 |         62.06 |       64.95 |   0.0466 |     11 | 2010            |
+        |   2013 |         73.25 |       82.79 |   0.1302 |      6 | 2010            |
+        |   2014 |         91.31 |      101.4  |   0.1105 |      7 | 2013            |
+        |   2015 |        110.05 |      113.33 |   0.0298 |     12 | 2014            |
+        |   2016 |        110.34 |      116.99 |   0.0603 |     10 | 2014            |
+        |   2017 |        141.29 |      152.15 |   0.0769 |      8 | 2014            |
+        |   2018 |        170.07 |      169.82 |  -0.0015 |     14 | 2017            |
+        |   2019 |        173.95 |      197.08 |   0.133  |      5 | 2010            |
+        |   2020 |        233.36 |      269.38 |   0.1544 |      3 | <NA>            |
+        |   2021 |        333.93 |      386.11 |   0.1563 |      2 | <NA>            |
+        |   2022 |        308.28 |      277.95 |  -0.0984 |     16 | 2021            |
+        |   2023 |        347.99 |      350.87 |   0.0083 |     13 | 2021            |
+        |   2024 |        450.71 |      483.85 |   0.0735 |      9 | 2021            |
+        |   2025 |        519.11 |      629.07 |   0.2118 |      1 | <NA>            |
         """
         levels = self._get_spreads(
             self._filter_benchmark(
@@ -750,30 +751,36 @@ class SignificanceEconometrics:
         As an example:
 
         ```python
-        from financetoolkit import Economics, Econometrics
+        from financetoolkit import Toolkit
 
-        economics = Economics(start_date="1997-01-01", end_date="2026-11-30", rounding=None)
+        toolkit = Toolkit(
+            ["QQQ", "GLD", "TLT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2005-01-01",
+            end_date="2025-12-31",
+        )
 
-        inflation = economics.get_inflation_rate(countries="Euro Area")
-
-        econometrics = Econometrics(data=inflation)
-
-        econometrics.get_streaks(level=0.037, runs=True)
+        toolkit.econometrics.get_streaks(column="Return").T
         ```
 
         Which returns:
 
-        |                  | Sign        | Start      | End        |   Length |   Peak | Peak Date   |
-        |:-----------------|:------------|:-----------|:-----------|---------:|-------:|:------------|
-        | ('Euro Area', 1) | Below Level | 1997-01-31 | 2008-04-30 |      136 |  0.007 | 1999-02-28  |
-        | ('Euro Area', 2) | At Level    | 2008-05-31 | 2008-05-31 |        1 |  0.037 | 2008-05-31  |
-        | ('Euro Area', 3) | Above Level | 2008-06-30 | 2008-08-31 |        3 |  0.041 | 2008-07-31  |
-        | ('Euro Area', 4) | At Level    | 2008-09-30 | 2008-09-30 |        1 |  0.037 | 2008-09-30  |
-        | ('Euro Area', 5) | Below Level | 2008-10-31 | 2021-09-30 |      156 | -0.007 | 2009-07-31  |
-        | ('Euro Area', 6) | Above Level | 2021-10-31 | 2023-09-30 |       24 |  0.106 | 2022-10-31  |
-        | ('Euro Area', 7) | Below Level | 2023-10-31 | 2026-08-31 |       35 |  0.017 | 2024-09-30  |
-        | ('Euro Area', 8) | Above Level | 2026-09-30 | 2026-10-31 |        2 |  0.04  | 2026-10-31  |
-        | ('Euro Area', 9) | At Level    | 2026-11-30 | 2026-11-30 |        1 |  0.037 | 2026-11-30  |
+        |                            | QQQ        | GLD        | TLT        |
+        |:---------------------------|:-----------|:-----------|:-----------|
+        | Start Date                 | 2005-01-04 | 2005-01-04 | 2005-01-04 |
+        | Observations               | 5282       | 5282       | 5282       |
+        | Latest Date                | 2025-12-31 | 2025-12-31 | 2025-12-31 |
+        | Latest Value               | -0.0083    | -0.0065    | -0.008     |
+        | Sign                       | Negative   | Negative   | Negative   |
+        | Run Start                  | 2025-12-26 | 2025-12-31 | 2025-12-30 |
+        | Run Length                 | 4          | 1          | 2          |
+        | Previous Sign              | Positive   | Positive   | Positive   |
+        | Previous Run Start         | 2025-12-18 | 2025-12-30 | 2025-12-29 |
+        | Previous Run End           | 2025-12-24 | 2025-12-30 | 2025-12-29 |
+        | Previous Run Length        | 5          | 1          | 1          |
+        | Longest Earlier Run Start  | 2016-10-25 | 2023-09-25 | 2024-03-07 |
+        | Longest Earlier Run End    | 2016-11-04 | 2023-10-05 | 2024-03-18 |
+        | Longest Earlier Run Length | 9          | 9          | 8          |
         """
         period = period if period else "daily"
         if sign is not None:

@@ -110,6 +110,7 @@ class VolatilityOptions:
         show_input_info: bool = False,
         rounding: int | None = None,
         standardize: bool = False,
+        strike_price_range: float | None = None,
         show_columns: str | list[str] | None = None,
     ):
         """
@@ -181,6 +182,8 @@ class VolatilityOptions:
                 the rounding of the Toolkit (4 unless set otherwise).
             standardize (bool, optional): Whether to standardize (Z-Score) the result across the
                 time to expiration columns for each ticker and strike price. Defaults to False.
+            strike_price_range (float | None, optional): Only the strikes within this fraction of each ticker's
+                stock price, e.g. 0.05 for the strikes within 5% of it. Defaults to None, which keeps every strike.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
@@ -269,6 +272,13 @@ class VolatilityOptions:
                 american_option,
             )
         )
+
+        if strike_price_range is not None:
+            # Deep in or out of the money a quote is often stale or one-sided, so the strikes
+            # near each ticker's own price are the ones whose volatility means something.
+            implied_volatility_df = helpers.keep_strikes_near_price(
+                implied_volatility_df, stock_price, strike_price_range
+            )
 
         implied_volatility_df = apply_rounding(
             implied_volatility_df, rounding if rounding is not None else self._rounding

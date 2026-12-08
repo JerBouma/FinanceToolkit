@@ -3066,6 +3066,7 @@ class ToolRegistry:
             # a method it does not know.
             messages = current_call_messages()
             logged = len(messages) if messages is not None else 0
+            qualified = len(current_call_qualifiers() or [])
             # The ratios of statement items have no period but show_daily, which maps every
             # period's figure onto the daily prices; a daily analysis asks for those.
             if period == "daily" and "show_daily" in parameters:
@@ -3084,7 +3085,12 @@ class ToolRegistry:
                     isinstance(result, pd.DataFrame | pd.Series)
                     and not result.notna().to_numpy().any()
                 )
-            ) and (reason := summarize_reasons((messages or [])[logged:])):
+            ) and (
+                reason := summarize_reasons(
+                    (messages or [])[logged:],
+                    (current_call_qualifiers() or [])[qualified:],
+                )
+            ):
                 raise ValueError(
                     f"The series '{reference.text[:80]}' has no values: {reason}"
                 )
@@ -4893,7 +4899,7 @@ class ToolRegistry:
                             f"{benchmark_ticker} is the benchmark, so it is left out as a "
                             "ticker; set benchmark_ticker to another ticker to include it."
                         )
-                reason = summarize_reasons(call_messages)
+                reason = summarize_reasons(call_messages, qualifiers)
                 answer_outcome: list[str] = []
                 formatted = format_result(
                     result,

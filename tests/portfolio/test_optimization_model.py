@@ -851,6 +851,44 @@ def test_gross_exposure_limits_long_short_portfolios_as_skfolio_and_cvxpy_do():
         assert weights.abs().sum() <= (1 if net == 0 else 1.3) + 1e-8
 
 
+def test_group_bounds_take_the_share_of_each_asset_in_a_group():
+    # A fund with 90% of its holdings in the United States and a stock listed there.
+    assets = pd.Index(["FUND", "STOCK"])
+    shares = pd.DataFrame(
+        {("Country", "United States"): [0.9, 1.0], ("Country", "Japan"): [0.1, 0.0]},
+        index=assets,
+    )
+    constraints = optimization_model.get_weight_constraints(
+        assets, groups=shares, group_bounds={"Country": {"United States": (0.2, 0.95)}}
+    )
+    np.testing.assert_allclose(constraints.inequality, [[0.9, 1.0], [-0.9, -1.0]])
+    np.testing.assert_allclose(constraints.upper, [0.95, -0.2])
+
+    # 95% in the fund and 5% in the stock hold 90.5% there, above a cap of 5%.
+    held = {"FUND": 0.95, "STOCK": 0.05}
+    with pytest.raises(ValueError, match="No weights meet all the constraints"):
+        optimization_model.get_weight_constraints(
+            assets,
+            minimum_weight=held,
+            maximum_weight=held,
+            groups=shares,
+            group_bounds={"Country": {"United States": (0, 0.05)}},
+        )
+    # The check of given weights reads the same shares: 85.5 percentage points over.
+    check = optimization_model.get_weight_limit_check(
+        pd.Series(held),
+        groups=shares,
+        group_bounds={"Country": {"United States": (0, 0.05)}},
+    )
+    assert check.loc["Country United States", "Value"] == pytest.approx(0.905)
+    assert check.loc["Country United States", "Difference"] == pytest.approx(0.855)
+    # A group no asset has a share in is named with the groups there are.
+    with pytest.raises(ValueError, match="have Japan, United States"):
+        optimization_model.get_weight_constraints(
+            assets, groups=shares, group_bounds={"Country": {"Ireland": (0, 0.5)}}
+        )
+
+
 def test_the_efficient_frontier_keeps_the_constraints_at_every_point():
     returns = _long_short_returns()
     frontier = optimization_model.get_efficient_frontier(

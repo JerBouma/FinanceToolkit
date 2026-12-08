@@ -923,6 +923,11 @@ def test_profile_and_quote_changes_are_decimals(responses):
     assert profile.loc["Change %", "AAPL"] == pytest.approx(0.0125)
     assert quote.loc["Change %", "AAPL"] == pytest.approx(-0.005)
     assert profile.loc["Company Name", "AAPL"] == "Apple Inc."
+    # What tells a stock from a fund stays, for the look-through bounds of the Portfolio.
+    assert profile.loc[["isEtf", "isFund"], "AAPL"].tolist() == [False, False]
+    assert not {"image", "defaultImage", "isActivelyTrading", "isAdr"} & set(
+        profile.index
+    )
 
 
 def test_quote_change_has_no_float_residue(responses):

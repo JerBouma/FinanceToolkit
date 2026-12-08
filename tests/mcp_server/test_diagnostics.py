@@ -47,6 +47,105 @@ def test_specific_reasons_come_before_the_generic_message_and_credentials_are_re
     assert diagnostics_model.summarize_reasons([]) is None
 
 
+@pytest.mark.parametrize(
+    "words",
+    [
+        "No weights meet all the constraints together: the weight bounds contradict.",
+        "No asset has the Country 'Ireland'; the assets have United States.",
+        "The minimum of Sector 'Technology' is above its maximum.",
+        "The bounds of Country 'United States' must be a (minimum, maximum) pair, not 0.3.",
+        "The minimum and maximum of Country 'United States' must be finite numbers, not (0.0, nan).",
+    ],
+)
+def test_a_refusal_is_the_reason_next_to_warnings(words):
+    refusal = (
+        "get_minimum_variance_weights could not be calculated for CSPX.L, AAPL. "
+        f"ValueError: {words}"
+    )
+    notes = [
+        "No etf country weightings data is available for AAPL.",
+        "No etf information data is available for AAPL.",
+    ]
+    plan = "The plan of the API key could not be determined."
+
+    # The warnings stay what they were, notes of the answer or no part of it, and do not
+    # stand in for the refusal.
+    assert diagnostics_model.summarize_reasons([*notes, plan, refusal]) == refusal
+    assert diagnostics_model.missing_data_notes([*notes, plan]) == notes
+    # An error still comes first (a source that could not be reached), also one with the
+    # words of a note.
+    unreachable = "Could not reach the source (timeout)."
+    assert (
+        diagnostics_model.summarize_reasons(
+            [*notes, unreachable, refusal], [unreachable, refusal]
+        )
+        == unreachable
+    )
+    assert (
+        diagnostics_model.summarize_reasons([notes[0], refusal], [notes[0], refusal])
+        == notes[0]
+    )
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        "get_x could not be calculated for AAPL. ValueError: No objects to concatenate",
+        "get_x could not be calculated for AAPL due to missing data. IndexError: x",
+    ],
+)
+def test_a_failure_for_want_of_data_gives_way_to_the_warning_that_names_it(failure):
+    # Not a refusal: the error is a library's, or says nothing of its own.
+    warning = "No data is available for AAPL."
+
+    assert diagnostics_model.summarize_reasons([warning, failure]) == warning
+    assert diagnostics_model.summarize_reasons([failure]) == failure
+
+
+def test_a_series_reads_the_errors_of_its_own_series(monkeypatch):
+    # The first series has data and logs an error; the second logs the same words as a
+    # warning and is refused. Its reason is the refusal, as when it is asked for alone.
+    import asyncio  # noqa: PLC0415
+
+    from financetoolkit.mcp_server import mcp_controller  # noqa: PLC0415
+    from financetoolkit.mcp_server.registry.provider_model import (  # noqa: PLC0415
+        ToolkitProvider,
+    )
+
+    logger = get_logger()
+    refusal = (
+        "get_beta could not be calculated for AAPL. ValueError: No weights meet all the "
+        "constraints together."
+    )
+
+    def call_method(self, module_name, method_name, category, **kwargs):  # noqa: ARG001
+        if method_name == "get_sharpe_ratio":
+            logger.error("The source answered late.")
+            return pd.DataFrame(
+                {"AAPL": [1.0, 2.0]},
+                index=pd.PeriodIndex(["2024-01-02", "2024-01-03"], freq="D"),
+            )
+        logger.warning("The source answered late.")
+        logger.error(refusal)
+        return pd.Series(dtype=float)
+
+    monkeypatch.setattr(ToolkitProvider, "call_method", call_method)
+
+    with pytest.raises(Exception, match="has no values") as raised:
+        asyncio.run(
+            mcp_controller.mcp.call_tool(
+                "econometrics",
+                {
+                    "indicator": "get_correlation",
+                    "series": "performance:get_sharpe_ratio:AAPL;performance:get_beta:AAPL",
+                    "start_date": "2024-01-01",
+                    "end_date": "2024-01-31",
+                },
+            )
+        )
+    assert str(raised.value).endswith(f"has no values: {refusal}")
+
+
 def test_messages_are_captured_per_call_including_worker_threads():
     logger = get_logger()
 

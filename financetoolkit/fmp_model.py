@@ -1834,14 +1834,14 @@ def get_profile(
                     pd.to_numeric(profile_dataframe.loc["Change %"], errors="coerce")
                     / 100
                 ).round(10)
+            # isEtf and isFund stay: they tell a stock from a fund for the look-through
+            # bounds of the Portfolio module, and the Toolkit leaves them out of get_profile.
             profile_dataframe = profile_dataframe.drop(
                 [
                     "image",
                     "defaultImage",
-                    "isEtf",
                     "isActivelyTrading",
                     "isAdr",
-                    "isFund",
                 ],
                 axis=0,
             )

@@ -81,7 +81,9 @@ class PortfolioConstructionBase:
                 tickers over a date range, for stress tests and sector returns. Defaults
                 to None.
             profile_function (Callable | None, optional): Retrieves the company profiles
-                (sector, country, market capitalization). Defaults to None.
+                (sector, country, market capitalization); with the provider's isEtf and
+                isFund rows the look-through bounds tell a stock from a fund. Defaults
+                to None.
             market_cap_function (Callable | None, optional): Retrieves today's market
                 capitalization of the assets in one currency, with that currency. Defaults
                 to None, which takes them from the profiles as they are.
@@ -546,6 +548,26 @@ class PortfolioConstructionBase:
 
             values = values.map(lambda value: COUNTRY_CODES.get(value, value))
         return values
+
+    def _get_known_stocks(self, assets: list[str]) -> list[str]:
+        """
+        The assets the company profiles tell from a fund: those the provider marks as
+        neither an ETF nor a fund (the `isEtf` and `isFund` rows of the profile). An asset
+        without both marks, or profiles without those rows, cannot be told.
+        """
+        profile = self._get_profile()
+        return [
+            asset
+            for asset in assets
+            if asset in profile.columns
+            and all(
+                mark in profile.index
+                # False as the provider gives it, or as a cache may hand it back.
+                and str(profile.loc[mark, asset]).strip().lower()
+                in ("false", "0", "0.0")
+                for mark in ("isEtf", "isFund")
+            )
+        ]
 
 
 # ruff: noqa: E501

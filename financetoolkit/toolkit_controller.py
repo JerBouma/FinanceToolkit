@@ -1644,7 +1644,9 @@ class Toolkit:
             price_function=lambda tickers, start, end: funds_model.get_prices(
                 tickers, start, end, self._other_toolkit, self._currency
             ),
-            profile_function=self.get_profile if self._api_key else lambda: None,
+            profile_function=(
+                self._get_profile_with_fund_marks if self._api_key else lambda: None
+            ),
             market_cap_function=self._get_market_caps if self._api_key else None,
             fund_function=lambda kind, tickers: funds_model.get_fund_weights(
                 kind,
@@ -2016,7 +2018,15 @@ class Toolkit:
                 if ticker not in self._invalid_tickers
             ]
 
-        return self._profile
+        return self._profile.drop(index=["isEtf", "isFund"], errors="ignore")
+
+    def _get_profile_with_fund_marks(self) -> pd.DataFrame | None:
+        """
+        The profile with the two rows `get_profile` leaves out, `isEtf` and `isFund` as the
+        provider gives them, which tell a stock from a fund for the look-through bounds
+        of the Portfolio module.
+        """
+        return None if self.get_profile() is None else self._profile
 
     def get_quote(self, show_columns: str | list[str] | None = None):
         """

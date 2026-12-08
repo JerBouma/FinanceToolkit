@@ -111,6 +111,9 @@ def without_fmp_offer(message: str) -> str:
 # The generic message the error handler logs for any failed metric, only worth passing on
 # when nothing more specific was logged.
 GENERIC_FAILURE_PATTERN = re.compile(r" could not be calculated\b")
+# The same message for an error that was raised with its own words (a ValueError, such as
+# constraints no weights can meet): a refusal, which says why itself.
+REFUSAL_PATTERN = re.compile(r" could not be calculated(?: for .+?)?\. ValueError: ")
 
 
 class _CallMessageHandler(logging.Handler):
@@ -369,16 +372,24 @@ def missing_data_notes(
     return notes
 
 
-def summarize_reasons(messages: list[str] | None) -> str | None:
+def summarize_reasons(
+    messages: list[str] | None, qualifiers: list[str] | None = None
+) -> str | None:
     """
     Turns the collected messages into a short reason for a response without data.
 
     A missing API key is answered with how to pass one to the MCP server. Otherwise the
     reason is the first line of each distinct message, with any credential redacted, and
     the generic "could not be calculated" message only when nothing specific was logged.
+    A warning on missing data, which is a note of the answer (missing_data_notes), is not
+    specific next to a refusal, an error raised with its own words (REFUSAL_PATTERN): the
+    refusal is the reason then, and the warning stays a note.
 
     Args:
         messages (list[str] | None): The collected messages.
+        qualifiers (list[str] | None): The messages among them that qualify the answer
+            by what they are (an error, such as a source that could not be reached),
+            which stay specific next to a refusal. Defaults to None.
 
     Returns:
         str | None: The reasons joined by " | ", or None when there are none.
@@ -391,12 +402,21 @@ def summarize_reasons(messages: list[str] | None) -> str | None:
     if "FRED API key" in text:
         return FRED_KEY_HINT
 
+    refusals = [message for message in messages if REFUSAL_PATTERN.search(message)]
+    qualifying = set(qualifiers or [])
     specific = [
-        message for message in messages if not GENERIC_FAILURE_PATTERN.search(message)
+        message
+        for message in messages
+        if not GENERIC_FAILURE_PATTERN.search(message)
+        and not (
+            refusals
+            and message not in qualifying
+            and MISSING_DATA_PATTERN.search(message.strip().splitlines()[0])
+        )
     ]
     reasons: list[str] = []
 
-    for message in specific or messages:
+    for message in specific or refusals or messages:
         first_line = redact(message.strip().splitlines()[0])
 
         if len(first_line) > MAXIMUM_REASON_LENGTH:

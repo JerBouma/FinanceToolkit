@@ -47,6 +47,44 @@ def test_specific_reasons_come_before_the_generic_message_and_credentials_are_re
     assert diagnostics_model.summarize_reasons([]) is None
 
 
+def test_a_refusal_is_the_reason_next_to_notes_on_missing_data():
+    refusal = (
+        "get_minimum_variance_weights could not be calculated for CSPX.L, AAPL. "
+        "ValueError: No weights meet all the constraints together."
+    )
+    notes = [
+        "No etf country weightings data is available for AAPL.",
+        "No etf information data is available for AAPL.",
+    ]
+
+    # The warnings stay notes of the answer and do not stand in for the refusal.
+    assert diagnostics_model.summarize_reasons([*notes, refusal]) == refusal
+    assert diagnostics_model.missing_data_notes(notes) == notes
+    # An error still comes first (a source that could not be reached), also one with the
+    # words of a note.
+    unreachable = "Could not reach the source (timeout)."
+    assert (
+        diagnostics_model.summarize_reasons(
+            [*notes, unreachable, refusal], [unreachable, refusal]
+        )
+        == unreachable
+    )
+    assert (
+        diagnostics_model.summarize_reasons([notes[0], refusal], [notes[0], refusal])
+        == notes[0]
+    )
+    # A failure for want of data says nothing of its own: the warning stays the reason.
+    assert (
+        diagnostics_model.summarize_reasons(
+            [
+                notes[0],
+                "get_x could not be calculated for AAPL due to missing data. IndexError: x",
+            ]
+        )
+        == notes[0]
+    )
+
+
 def test_messages_are_captured_per_call_including_worker_threads():
     logger = get_logger()
 

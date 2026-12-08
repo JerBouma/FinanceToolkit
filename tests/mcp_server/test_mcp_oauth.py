@@ -65,7 +65,7 @@ def _signed_jwt(payload: dict, expires_in: int) -> str:
 
 def test_tokens_are_encrypted_typed_and_expire() -> None:
     """The keys can't be read from a token, and a token only works as its own kind."""
-    keys = {"fmp_api_key": "SECRETFMPKEY123", "fred_api_key": "SECRETFRED"}
+    keys = {"fmp_api_key": "SECRETFMPKEY123"}
 
     token = issue_token(keys, "access", 60)
     assert "SECRET" not in token
@@ -256,29 +256,29 @@ def test_oauth_routes_and_flow() -> None:
     assert payload_s256["fmp_api_key"] == "my_s256_fmp_api_key"
 
 
-def test_oauth_flow_with_fred_key() -> None:
-    """FRED API key, when submitted on the authorize form, round-trips through the
-    auth code and into the final access token alongside the FMP key."""
-    mcp = FastMCP("TestOAuthFredServer")
+def test_the_sign_in_asks_for_the_fmp_key_only() -> None:
+    """The server uses its own FRED key, so the sign-in page has no FRED field and a FRED
+    key sent with the form does not end up in the access token."""
+    mcp = FastMCP("TestOAuthFmpOnlyServer")
     register_auth_routes(mcp)
     app = mcp.sse_app()
     app.add_middleware(MCPAuthMiddleware)
     client = TestClient(app, base_url="http://127.0.0.1:8000")
 
     auth_get_resp = client.get(
-        "/oauth/authorize?client_id=client_fred&redirect_uri=http://localhost/callback"
+        "/oauth/authorize?client_id=client_fmp&redirect_uri=http://localhost/callback"
         f"&code_challenge={CHALLENGE}&code_challenge_method=S256&state=xyz"
     )
     assert auth_get_resp.status_code == 200  # noqa
-    assert "fred_api_key" in auth_get_resp.text
-    assert "FRED API key" in auth_get_resp.text
+    assert "fmp_api_key" in auth_get_resp.text
+    assert "fred" not in auth_get_resp.text.lower()
 
     auth_post_resp = client.post(
         "/oauth/authorize",
         data={
             "fmp_api_key": "my_fmp_api_key",
             "fred_api_key": "my_fred_api_key",
-            "client_id": "client_fred",
+            "client_id": "client_fmp",
             "redirect_uri": "http://localhost/callback",
             "code_challenge": CHALLENGE,
             "code_challenge_method": "S256",
@@ -287,63 +287,14 @@ def test_oauth_flow_with_fred_key() -> None:
         follow_redirects=False,
     )
     assert auth_post_resp.status_code == 303  # noqa
-    loc = auth_post_resp.headers["location"]
-    auth_code = next(
-        p.split("=")[1] for p in loc.split("?")[1].split("&") if p.startswith("code=")
-    )
+    auth_code = parse_qs(urlsplit(auth_post_resp.headers["location"]).query)["code"][0]
 
     token_resp = client.post(
         "/oauth/token",
         data={
             "grant_type": "authorization_code",
             "code": auth_code,
-            "client_id": "client_fred",
-            "redirect_uri": "http://localhost/callback",
-            "code_verifier": VERIFIER,
-        },
-    )
-    assert token_resp.status_code == 200  # noqa
-    access_token = token_resp.json()["access_token"]
-
-    payload = read_token(access_token)
-    assert payload is not None
-    assert payload["fmp_api_key"] == "my_fmp_api_key"
-    assert payload["fred_api_key"] == "my_fred_api_key"
-
-
-def test_oauth_flow_without_fred_key_defaults_empty() -> None:
-    """FRED API key is optional — omitting it from the authorize form must not
-    block authorization, and it should resolve to an empty string in the token."""
-    mcp = FastMCP("TestOAuthNoFredServer")
-    register_auth_routes(mcp)
-    app = mcp.sse_app()
-    app.add_middleware(MCPAuthMiddleware)
-    client = TestClient(app, base_url="http://127.0.0.1:8000")
-
-    auth_post_resp = client.post(
-        "/oauth/authorize",
-        data={
-            "fmp_api_key": "my_fmp_api_key",
-            "client_id": "client_no_fred",
-            "redirect_uri": "http://localhost/callback",
-            "code_challenge": CHALLENGE,
-            "code_challenge_method": "S256",
-            "state": "xyz",
-        },
-        follow_redirects=False,
-    )
-    assert auth_post_resp.status_code == 303  # noqa
-    loc = auth_post_resp.headers["location"]
-    auth_code = next(
-        p.split("=")[1] for p in loc.split("?")[1].split("&") if p.startswith("code=")
-    )
-
-    token_resp = client.post(
-        "/oauth/token",
-        data={
-            "grant_type": "authorization_code",
-            "code": auth_code,
-            "client_id": "client_no_fred",
+            "client_id": "client_fmp",
             "redirect_uri": "http://localhost/callback",
             "code_verifier": VERIFIER,
         },
@@ -352,7 +303,7 @@ def test_oauth_flow_without_fred_key_defaults_empty() -> None:
     payload = read_token(token_resp.json()["access_token"])
     assert payload is not None
     assert payload["fmp_api_key"] == "my_fmp_api_key"
-    assert payload["fred_api_key"] == ""
+    assert "fred_api_key" not in payload
 
 
 def test_auth_middleware_protection() -> None:
@@ -491,7 +442,6 @@ def _oauth_client() -> TestClient:
 def _authorize(client: TestClient, redirect_uri: str, **extra: str):
     data = {
         "fmp_api_key": "SECRETFMPKEY123",
-        "fred_api_key": "SECRETFRED",
         "client_id": "client_x",
         "redirect_uri": redirect_uri,
         "code_challenge": CHALLENGE,
@@ -532,7 +482,7 @@ def test_an_authorization_code_is_exchanged_once() -> None:
     second = client.post("/oauth/token", data=exchange)
 
     assert first.status_code == 200  # noqa
-    assert read_token(first.json()["access_token"])["fred_api_key"] == "SECRETFRED"
+    assert read_token(first.json()["access_token"])["fmp_api_key"] == "SECRETFMPKEY123"
     assert second.status_code == 400  # noqa
     assert second.json()["error"] == "invalid_grant"
 

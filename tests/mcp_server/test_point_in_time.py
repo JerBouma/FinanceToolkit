@@ -211,7 +211,9 @@ def test_a_model_and_a_later_indicator_keep_the_note_on_tickers_left_out(
 def test_point_in_time_reaches_economics_through_the_server(monkeypatch):
     urls: list[str] = []
     monkeypatch.setattr(fred_model, "get_request", fake_fred(urls))
-    monkeypatch.setattr(provider_model, "resolve_fred_api_key", lambda: FRED_KEY)
+    # The server's own FRED key, which serves every request, read when the server is built.
+    monkeypatch.setenv("FRED_API_KEY", FRED_KEY)
+    monkeypatch.setattr(mcp_controller, "_servers", {})
     arguments = {
         "indicator": "get_nonfarm_payrolls",
         "countries": "United States",

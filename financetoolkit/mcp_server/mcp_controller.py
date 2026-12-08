@@ -36,7 +36,6 @@ from financetoolkit.mcp_server.auth.auth_model import (
     register_auth_routes,
     resolve_api_key,
     resolve_client_app,
-    resolve_fred_api_key,
 )
 from financetoolkit.mcp_server.inspection.inspection_controller import (
     ControllerInspector,
@@ -439,11 +438,6 @@ def _build_mcp_app(transport: str = "stdio") -> FastMCP:
             report["resolved_present"] = bool(resolved)
             report["resolved_len"] = len(resolved)
             report["resolved_tail"] = resolved[-4:] if resolved else ""
-
-            resolved_fred = resolve_fred_api_key()
-            report["fred_resolved_present"] = bool(resolved_fred)
-            report["fred_resolved_len"] = len(resolved_fred)
-            report["fred_resolved_tail"] = resolved_fred[-4:] if resolved_fred else ""
             return str(report)
 
         mcp.add_tool(

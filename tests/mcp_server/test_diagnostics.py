@@ -24,7 +24,7 @@ def test_a_missing_key_is_answered_with_how_to_pass_one():
     )
 
     assert fmp == diagnostics_model.FMP_KEY_HINT and "X-FMP-API-Key" in fmp
-    assert fred == diagnostics_model.FRED_KEY_HINT and "X-FRED-API-Key" in fred
+    assert fred == diagnostics_model.FRED_KEY_HINT and "FRED_API_KEY" in fred
 
 
 def test_specific_reasons_come_before_the_generic_message_and_credentials_are_redacted():

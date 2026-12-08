@@ -27,10 +27,7 @@ from financetoolkit.discovery.discovery_controller import Discovery
 from financetoolkit.economics.economics_controller import Economics
 from financetoolkit.fixedincome.fixedincome_controller import FixedIncome
 from financetoolkit.mcp_server.analytics.analytics_model import hold_lock
-from financetoolkit.mcp_server.auth.auth_model import (
-    resolve_api_key,
-    resolve_fred_api_key,
-)
+from financetoolkit.mcp_server.auth.auth_model import resolve_api_key
 from financetoolkit.mcp_server.registry.diagnostics_model import (
     FMP_KEY_HINT,
     add_call_input_info,
@@ -54,7 +51,7 @@ logger = get_logger()
 # Used as the Toolkit's default API key when set as an environment variable.
 API_KEY: str = os.environ.get("FINANCIAL_MODELING_PREP_API_KEY", "")
 
-# Optional — only gates the subset of Economics/FixedIncome tools backed by FRED.
+# The server's own FRED key, which serves every request: users sign in with an FMP key only.
 FRED_API_KEY: str = os.environ.get("FRED_API_KEY", "")
 
 # The most Toolkit instances (per tickers, dates and key) and Economics, Fixed Income or
@@ -337,11 +334,11 @@ class ToolkitProvider:
             api_key (str, optional): FinancialModelingPrep API key used to
                 initialize Toolkit and Discovery instances. Defaults to the value
                 of the FINANCIAL_MODELING_PREP_API_KEY environment variable.
-            fred_api_key (str, optional): FRED API key used to unlock the subset
-                of Economics/FixedIncome tools backed by FRED data (e.g. Nonfarm
-                Payrolls, ICE BofA bond indices). Optional — those specific tools
-                simply error informatively when it's absent. Defaults to the
-                value of the FRED_API_KEY environment variable.
+            fred_api_key (str, optional): The server's FRED API key, used for every
+                request by the Economics and Fixed Income indicators backed by FRED data
+                (e.g. Nonfarm Payrolls, ICE BofA bond indices); without one those
+                indicators say a key is needed. Defaults to the value of the FRED_API_KEY
+                environment variable.
             cache_enabled (bool, optional): Whether this server caches anything at
                 all. When False no database is opened and every layer runs
                 uncached, including the source data behind a tool response.
@@ -462,9 +459,10 @@ class ToolkitProvider:
             Any: The raw result from the underlying Finance Toolkit method —
                 typically a ``pd.DataFrame``, ``pd.Series``, scalar, or dict.
         """
-        # Per-request key for hosted HTTP, falling back to the env key on stdio.
+        # Per-request key for hosted HTTP, falling back to the env key on stdio. The FRED
+        # key is the server's own for every request.
         effective_key = resolve_api_key() or self._api_key
-        effective_fred_key = resolve_fred_api_key() or self._fred_api_key
+        effective_fred_key = self._fred_api_key
         current_time = time.time()
 
         if self._cache_ttl and (current_time - self._last_eviction) > self._cache_ttl:
@@ -803,9 +801,7 @@ class ToolkitProvider:
             resolve_api_key() or toolkit_arguments.get("api_key") or self._api_key
         )
         toolkit_arguments["fred_api_key"] = (
-            resolve_fred_api_key()
-            or toolkit_arguments.get("fred_api_key")
-            or self._fred_api_key
+            toolkit_arguments.get("fred_api_key") or self._fred_api_key
         )
         try:
             toolkit = self.get_toolkit_instance(**toolkit_arguments)
@@ -849,9 +845,7 @@ class ToolkitProvider:
             resolve_api_key() or toolkit_arguments.get("api_key") or self._api_key
         )
         toolkit_arguments["fred_api_key"] = (
-            resolve_fred_api_key()
-            or toolkit_arguments.get("fred_api_key")
-            or self._fred_api_key
+            toolkit_arguments.get("fred_api_key") or self._fred_api_key
         )
         try:
             toolkit = self.get_toolkit_instance(**toolkit_arguments)
@@ -904,7 +898,7 @@ class ToolkitProvider:
             benchmark_ticker (str): The benchmark ticker of the request.
             api_key (str, optional): FinancialModelingPrep API key, used when the request carries
                 none. Defaults to "".
-            fred_api_key (str, optional): FRED API key, used when the request carries none.
+            fred_api_key (str, optional): FRED API key, used instead of the server's own.
                 Defaults to "".
             toolkit_risk_free_rate (str, optional): The Treasury yield or euro spot rate used as the risk-free rate
                 ("13w", "5y", "10y" or "30y") or a euro spot rate ("eur_3m" to "eur_30y"). Defaults to "10y".
@@ -926,9 +920,7 @@ class ToolkitProvider:
 
         try:
             effective_key = resolve_api_key() or api_key or self._api_key
-            effective_fred_key = (
-                resolve_fred_api_key() or fred_api_key or self._fred_api_key
-            )
+            effective_fred_key = fred_api_key or self._fred_api_key
             toolkit = self.get_toolkit_instance(
                 tickers=tickers,
                 start_date=start_date,

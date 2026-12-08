@@ -46,9 +46,8 @@ FMP_KEY_HINT = (
 )
 FRED_KEY_HINT = (
     "A FRED API key is required for this indicator. Local setup: set FRED_API_KEY in your "
-    "environment or .env file. Hosted setup: add it on the server's authorization page when "
-    "you sign in, or pass it in the `X-FRED-API-Key` header. A key is free at "
-    "https://fred.stlouisfed.org/docs/api/api_key.html"
+    "environment or .env file; a key is free at https://fred.stlouisfed.org/docs/api/api_key.html. "
+    "On the hosted server it means the server's own key is missing."
 )
 
 # The package's messages about FinancialModelingPrep end with where to get a key or a higher

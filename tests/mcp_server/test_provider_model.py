@@ -38,7 +38,6 @@ def provider(monkeypatch, tmp_path):
     monkeypatch.setattr(provider_model, "Toolkit", RecordingToolkit)
     monkeypatch.setattr(provider_model, "FixedIncome", RecordingFixedIncome)
     monkeypatch.setattr(provider_model, "resolve_api_key", lambda: "")
-    monkeypatch.setattr(provider_model, "resolve_fred_api_key", lambda: "")
     RecordingFixedIncome.instances = []
 
     return ToolkitProvider(
@@ -111,6 +110,26 @@ def test_fixedincome_receives_the_fmp_key(provider):
 
     assert not result.empty
     assert RecordingFixedIncome.instances[0].kwargs["api_key"] == "test-key"
+
+
+def test_every_request_uses_the_servers_fred_key(monkeypatch, provider):
+    """A FRED key a request sends is not read: users sign in with an FMP key only."""
+    import fastmcp.server.dependencies as deps  # noqa: PLC0415
+
+    monkeypatch.setattr(
+        deps, "get_http_headers", lambda include=None: {"x-fred-api-key": "user-key"}
+    )
+    provider._fred_api_key = "server-key"
+    provider.call_standalone_module_functionality(
+        module_name="fixedincome",
+        method_name="get_treasury_rates",
+        start_date="2026-09-01",
+        end_date="2026-09-30",
+        quarterly=False,
+        api_key="test-key",
+    )
+
+    assert RecordingFixedIncome.instances[0].kwargs["fred_api_key"] == "server-key"
 
 
 def test_fixedincome_instances_are_not_shared_between_fmp_keys(provider):

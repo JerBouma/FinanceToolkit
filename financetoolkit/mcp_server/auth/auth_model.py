@@ -1,4 +1,4 @@
-"""Per-request Financial Modeling Prep and FRED API key resolution and OAuth 2.1 authentication for hosted deployments."""
+"""Per-request Financial Modeling Prep API key resolution and OAuth 2.1 authentication for hosted deployments."""
 
 from __future__ import annotations
 
@@ -46,7 +46,6 @@ _MAX_PENDING_CODES_PER_CLIENT = 20
 # a megabyte, and every pending code keeps its fields in memory.
 FIELD_LIMITS = {
     "fmp_api_key": 128,
-    "fred_api_key": 128,
     # A registered client_id carries its redirect URIs (see register_client).
     "client_id": 4096,
     "redirect_uri": 2048,
@@ -105,15 +104,6 @@ _QUERY_NAMES: tuple[str, ...] = (
     "fmp_api_key",
     "api_key",
     "fmp_key",
-)
-
-# Checked in order for the optional FRED key used by Economics/FixedIncome.
-_FRED_HEADER_NAMES: tuple[str, ...] = ("x-fred-api-key",)
-
-# Query-string parameter names checked in order for the FRED API key.
-_FRED_QUERY_NAMES: tuple[str, ...] = (
-    "fred_api_key",
-    "fred_key",
 )
 
 # The pages a browser sees: the server's address and /mcp, the sign-in page of the OAuth flow,
@@ -371,13 +361,8 @@ label span { color: var(--muted); font-weight: 400; }
       <div class="input-wrapper"><input class="key-input" type="password" id="fmp_api_key" name="fmp_api_key" placeholder="Paste your key" required autocomplete="current-password" spellcheck="false"><button type="button" class="toggle-btn" id="toggleBtn" aria-label="Show or hide the key"><svg class="i icon-visible" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><svg class="i icon-hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.9 17.9A10 10 0 0 1 12 20c-7 0-11-8-11-8a18.5 18.5 0 0 1 5-5.9M9.9 4.2A9 9 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2M1 1l22 22"/></svg></button></div>
       <p class="hint">No key yet? <a href="https://www.jeroenbouma.com/fmp" target="_blank" rel="noopener noreferrer">Get one with 15% off</a>; the free plan is enough to try it.</p>
     </div>
-    <div class="field">
-      <label for="fred_api_key">FRED API key <span>(optional)</span></label>
-      <div class="input-wrapper"><input class="key-input" type="password" id="fred_api_key" name="fred_api_key" placeholder="Paste your key" autocomplete="current-password" spellcheck="false"><button type="button" class="toggle-btn" id="toggleBtnFred" aria-label="Show or hide the key"><svg class="i icon-visible" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><svg class="i icon-hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.9 17.9A10 10 0 0 1 12 20c-7 0-11-8-11-8a18.5 18.5 0 0 1 5-5.9M9.9 4.2A9 9 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2M1 1l22 22"/></svg></button></div>
-      <p class="hint">Adds Moody&rsquo;s and ICE BofA corporate bond series and the full US payroll history. <a href="https://fred.stlouisfed.org/docs/api/api_key.html" target="_blank" rel="noopener noreferrer">Free from FRED</a>.</p>
-    </div>
     <div class="trust">
-      <div><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Your keys are encrypted into the token your assistant keeps. The server doesn&rsquo;t store them.</span></div>
+      <div><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Your key is encrypted into the token your assistant keeps. The server doesn&rsquo;t store it.</span></div>
       <div><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span>Open source: <a href="https://github.com/JerBouma/FinanceToolkit">read the code</a> or the <a href="https://www.jeroenbouma.com/privacy">privacy statement</a>.</span></div>
     </div>
     <button type="submit" class="btn btn-authorize">Authorize</button>
@@ -419,7 +404,7 @@ h1 { margin: 20px 0 6px; font-size: 1.55rem; letter-spacing: -0.01em; }
     + "</body>\n</html>\n"
 )
 
-# The authorization page's only script (showing and hiding the typed keys), allowed by its
+# The authorization page's only script (showing and hiding the typed key), allowed by its
 # hash in the page's Content-Security-Policy so that no other script can run there.
 AUTHORIZE_SCRIPT = """
 (function () {
@@ -433,7 +418,6 @@ AUTHORIZE_SCRIPT = """
         });
     }
     wireToggle('toggleBtn', 'fmp_api_key');
-    wireToggle('toggleBtnFred', 'fred_api_key');
 })();
 """
 AUTHORIZE_SCRIPT_HASH = base64.b64encode(
@@ -551,7 +535,7 @@ def issue_token(keys: dict[str, Any], kind: str, lifetime: int) -> str:
     Create an encrypted access or refresh token that holds the user's API keys.
 
     Args:
-        keys (dict[str, Any]): The FMP and FRED keys and the client they were given to.
+        keys (dict[str, Any]): The FMP key and the client it was given to.
         kind (str): "access" or "refresh"; a token only works as its own kind.
         lifetime (int): Seconds until the token expires.
 
@@ -755,7 +739,7 @@ def key_from_credential(credential: str, field: str) -> str:
 
     Args:
         credential (str): The header, bearer or query value.
-        field (str): The key an access token holds it under ("fmp_api_key" or "fred_api_key").
+        field (str): The key an access token holds it under ("fmp_api_key").
 
     Returns:
         str: The key; "" for an access token that doesn't verify or doesn't hold it.
@@ -829,70 +813,6 @@ def resolve_api_key() -> str:
             value = request.query_params.get(name)
             if value:
                 return key_from_credential(value, "fmp_api_key")
-    except RuntimeError:
-        pass
-
-    return ""
-
-
-def get_fred_api_key_from_headers(headers: Any) -> str:
-    """Extract and validate the (optional) FRED API key from request headers."""
-    for name in _FRED_HEADER_NAMES:
-        value = headers.get(name)
-        if value:
-            return key_from_credential(value, "fred_api_key")
-
-    # A signed FMP bearer token carries the FRED key alongside it, if authorized.
-    auth_header = headers.get("authorization", "")
-    if auth_header.lower().startswith("bearer "):
-        token = auth_header[7:].strip()
-        if token:
-            payload = read_token(token)
-            if payload and "fred_api_key" in payload:
-                return str(payload["fred_api_key"])
-
-    return ""
-
-
-def get_fred_api_key_from_request(request: Request) -> str:
-    """Extract and validate the FRED API key from headers, auth header, or query params."""
-    key = get_fred_api_key_from_headers(request.headers)
-    if key:
-        return key
-
-    for name in _FRED_QUERY_NAMES:
-        value = request.query_params.get(name)
-        if value:
-            return key_from_credential(value, "fred_api_key")
-
-    return ""
-
-
-def resolve_fred_api_key() -> str:
-    """Resolve the (optional) FRED API key from the active HTTP request, if any.
-
-    Mirrors `resolve_api_key`, but for the FRED key used by the Economics and
-    FixedIncome modules' US labor/activity/rates indicators. Unlike the FMP key,
-    a missing FRED key does not block access — it only disables the subset of
-    tools that require it.
-
-    Returns:
-        str: The resolved API key, or ``""`` when none is present.
-    """
-    try:
-        headers = deps.get_http_headers(include={"authorization"})
-        key = get_fred_api_key_from_headers(headers)
-        if key:
-            return key
-    except Exception:  # noqa: S110
-        pass
-
-    try:
-        request = deps.get_http_request()
-        for name in _FRED_QUERY_NAMES:
-            value = request.query_params.get(name)
-            if value:
-                return key_from_credential(value, "fred_api_key")
     except RuntimeError:
         pass
 
@@ -1275,7 +1195,6 @@ def _token_response(grant: dict[str, Any]) -> JSONResponse:
     """
     keys = {
         "fmp_api_key": grant.get("fmp_api_key"),
-        "fred_api_key": grant.get("fred_api_key"),
         "client_id": grant.get("client_id"),
     }
 
@@ -1460,7 +1379,6 @@ def register_auth_routes(mcp: Any) -> None:
     async def authorize_post(request: Request) -> HTMLResponse | RedirectResponse:
         form = await request.form()
         fmp_api_key = str(form.get("fmp_api_key", "")).strip()
-        fred_api_key = str(form.get("fred_api_key", "")).strip()
         client_id = str(form.get("client_id", ""))
         redirect_uri = str(form.get("redirect_uri", ""))
         code_challenge = str(form.get("code_challenge", ""))
@@ -1474,7 +1392,6 @@ def register_auth_routes(mcp: Any) -> None:
             client_id=client_id,
             state=state,
             fmp_api_key=fmp_api_key,
-            fred_api_key=fred_api_key,
         )
         if problem:
             return error_page(problem)
@@ -1491,10 +1408,8 @@ def register_auth_routes(mcp: Any) -> None:
             )
             return error_page("An FMP API key is required to sign in.", retry=retry)
 
-        # fred_api_key only unlocks the FRED subset.
         payload = {
             "fmp_api_key": fmp_api_key,
-            "fred_api_key": fred_api_key,
             "client_id": client_id,
             "redirect_uri": redirect_uri,
             "code_challenge": code_challenge,

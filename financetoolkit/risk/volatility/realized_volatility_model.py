@@ -669,10 +669,10 @@ def get_intraday_returns(open_prices: pd.Series, close_prices: pd.Series) -> pd.
     - r_{d,1} = ln(Close_{d,1} / Open_{d,1})
     - r_{d,j} = ln(Close_{d,j} / Close_{d,j-1})
 
-    The first line is the first bar of day d and the second the later bars (j >= 2). The first bar of a day starts from
-    its own Open rather than the previous day's last Close, so the overnight return is left out, as the realized
-    measures integrate the variance of the trading session (Andersen, Bollerslev, Diebold and Labys, 2003). Bars without
-    a price, or with a price of 0 or below, are left out before the returns are taken.
+    The first line is the first bar of day d and the second the later bars ($$j >= 2$$). The first bar of a day starts
+    from its own Open rather than the previous day's last Close, so the overnight return is left out, as the realized
+    measures integrate the variance of the trading session (Andersen, Bollerslev, Diebold and Labys, 2003). Bars without a
+    price, or with a price of 0 or below, are left out before the returns are taken.
 
     For more information, see the following paper:
 
@@ -741,7 +741,7 @@ def get_realized_measures(intraday_returns: pd.Series) -> pd.DataFrame:
     The difference is the jump variation. The tripower quarticity estimates the integrated quarticity that the
     jump test needs (see `get_jump_test`).
 
-    The formula is as follows, with r_j the M intraday log returns of a day (see `get_intraday_returns`):
+    The formula is as follows, with $$r_j$$ the M intraday log returns of a day (see `get_intraday_returns`):
 
     - Realized Variance = sum(j=1..M, r_j^2)
     - Realized Volatility = sqrt(Realized Variance)
@@ -754,10 +754,10 @@ def get_realized_measures(intraday_returns: pd.Series) -> pd.DataFrame:
     - mu_1 = sqrt(2 / pi)
     - mu_q = 2^(2 / 3) * Gamma(7 / 6) / Gamma(1 / 2)
 
-    Where the semivariances sum the squares of the positive and the negative returns, and mu_1 = E|Z| and
-    mu_q = E|Z|^(4/3) of a standard normal Z.
-    The factors M / (M - 1) and M / (M - 2) make up for the products a day of M returns lacks (Huang and Tauchen,
-    2005), which matters for hourly bars with M = 7.
+    Where the semivariances sum the squares of the positive and the negative returns, and $$mu_1 = E(abs(Z))$$ and
+    $$mu_q = E(abs(Z)^(4 / 3))$$ of a standard normal Z.
+    The factors $$M / (M - 1)$$ and $$M / (M - 2)$$ make up for the products a day of M returns lacks (Huang and Tauchen,
+    2005), which matters for hourly bars with $$M = 7$$.
 
     For more information, see the following papers:
 
@@ -886,7 +886,7 @@ def get_jump_test(
     - Significant Jump Variation = max(Realized Variance - Bipower Variation, 0) if Z Statistic > Phi_inv(1 - alpha)
     - Significant Jump Variation = 0 if Z Statistic <= Phi_inv(1 - alpha)
 
-    Where M is the number of intraday returns of the day, Phi the standard normal distribution and Phi_inv its
+    Where M is the number of intraday returns of the day, $$Phi$$ the standard normal distribution and $$Phi_inv$$ its
     quantile; the Z Statistic and P Value are the z-Statistic and p-Value of the result. The measures
     come from `get_realized_measures`.
 
@@ -913,7 +913,7 @@ def get_jump_test(
     Notes:
     - A day without movement (a realized variance of 0) or with fewer than three returns has no statistic.
     - With many days tested at once, about alpha of the days without a jump are flagged by chance; Andersen,
-      Bollerslev and Diebold (2007) use alpha = 0.001 for that reason.
+      Bollerslev and Diebold (2007) use $$alpha = 0.001$$ for that reason.
 
     As an example:
 

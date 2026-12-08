@@ -31,7 +31,7 @@ def get_markov_regime_switching(
     fitted with statsmodels' MarkovRegression, or with an autoregression its MarkovAutoregression:
     with `ar_order` = p > 0 the deviations from the regime mean follow an AR(p) whose
     coefficients all regimes share, yₜ - μ_Sₜ = φ₁·(yₜ₋₁ - μ_Sₜ₋₁) + ... + φₚ·(yₜ₋ₚ - μ_Sₜ₋ₚ) + σ_Sₜ·εₜ,
-    the model of Hamilton (1989) for the growth of GNP (p = 4). With returns, two regimes
+    the model of Hamilton (1989) for the growth of GNP ($$p = 4$$). With returns, two regimes
     typically separate calm markets (a higher mean and a low volatility) from turbulent ones
     (a lower mean and a high volatility).
     The regimes are ordered from the lowest to the highest volatility (or mean, without a
@@ -314,13 +314,13 @@ def get_change_points(
     - beta = (p + 1) * ln(n)
 
     The costs are, in order, the mean cost, the variance cost and the mean and variance cost,
-    with the sums over the dates t of segment s, hat(sigma) the robust standard deviation of
-    the series from its changes, which a shift in the mean hardly moves, and bar(y) the mean
-    of the whole series. F(t) takes the minimum over tau, with C(tau + 1, t) the cost of the
-    segment from tau + 1 to t and every segment at least `minimum_segment` = m observations
-    long (5 by default); once F(tau) + C(tau + 1, t) > F(t), tau is dropped from the
-    candidates from t + m on, which never drops the optimum (K = 0 for these costs; the
-    segment after t needs m observations, so with m = 1 this is the pruning of PELT itself).
+    with the sums over the dates t of segment s, $$hat(sigma)$$ the robust standard deviation of
+    the series from its changes, which a shift in the mean hardly moves, and $$bar(y)$$ the mean
+    of the whole series. $$F(t)$$ takes the minimum over $$tau$$, with $$C(tau + 1, t)$$ the cost of the
+    segment from $$tau + 1$$ to t and every segment at least `minimum_segment` = m observations
+    long (5 by default); once $$F(tau) + C(tau + 1, t) > F(t)$$, $$tau$$ is dropped from the
+    candidates from $$t + m$$ on, which never drops the optimum ($$K = 0$$ for these costs; the
+    segment after t needs m observations, so with $$m = 1$$ this is the pruning of PELT itself).
     beta is the BIC penalty with p the parameters per segment (1 for the mean and the
     variance cost, 2 for the mean and variance cost) plus the change point itself, unless
     `penalty` is given.

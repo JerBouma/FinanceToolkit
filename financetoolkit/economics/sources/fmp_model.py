@@ -74,7 +74,7 @@ def get_economic_calendar(
     the calendar is updated as releases come in. The filters are applied afterwards.
 
     The endpoint times the releases in UTC. Each release is dated by the local date and
-    time of its country, in the time zone of its capital (COUNTRY_TIME_ZONES), so Japan's
+    time of its country, in the time zone of its capital (`COUNTRY_TIME_ZONES`), so Japan's
     GDP at 8:50 on a Monday in Tokyo is on that Monday rather than on the Sunday of its
     UTC time; the dates and the range follow that local date. A country without a known
     time zone keeps the UTC time.
@@ -437,7 +437,7 @@ def get_economic_calendar_series(economic_calendar: pd.DataFrame) -> pd.DataFram
     Arranges the releases of the economic calendar as time series: the Actual value of every event by the period it
     covers, with a column per country and event, and the consensus Estimate next to it ("<event> Estimate").
 
-    The period is read from the event name (see get_reference_period). Several releases
+    The period is read from the event name (see `get_reference_period`). Several releases
     of the same period, such as a flash estimate followed by the final figure, keep the
     latest value that was published; a release still to come has its Estimate and no
     Actual yet.

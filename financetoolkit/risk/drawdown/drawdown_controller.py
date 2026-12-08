@@ -67,13 +67,13 @@ class DrawdownRisk:
         - DaR = Quantile(Drawdown, alpha)
         - CDaR = sum(t=1..n, I_t * Drawdown_t) / sum(t=1..n, I_t)
 
-        Where Wealth_t is the value of 1 invested at the start with the returns compounded, Peak_t its running high from
-        Peak_0 = 1, I_t is 1 when Drawdown_t <= DaR and 0 otherwise, alpha the share of the periods in the tail (0.05 by
-        default) and n the number of periods, so the CDaR is the average of the drawdowns at or below the DaR. It is
-        negative, a decline as a decimal. By default it runs over all daily returns in the date range; it can also be
-        taken within each period or over a rolling window of the chosen period's returns. Without compounding, the wealth
-        is 1 plus the sum of the returns and the drawdown the absolute decline from its peak, the uncompounded CDaR of the
-        original paper.
+        Where $$Wealth_t$$ is the value of 1 invested at the start with the returns compounded, $$Peak_t$$ its running
+        high from $$Peak_0 = 1$$, $$I_t$$ is 1 when $$Drawdown_t <= DaR$$ and 0 otherwise, $$alpha$$ the share of the
+        periods in the tail (0.05 by default) and n the number of periods, so the CDaR is the average of the drawdowns at
+        or below the DaR. It is negative, a decline as a decimal. By default it runs over all daily returns in the date
+        range; it can also be taken within each period or over a rolling window of the chosen period's returns. Without
+        compounding, the wealth is 1 plus the sum of the returns and the drawdown the absolute decline from its peak, the
+        uncompounded CDaR of the original paper.
 
         The CDaR sits between two familiar figures: with alpha at 0 it is the Maximum Drawdown, the single worst
         decline, and with alpha at 1 it is the average drawdown over all periods. A CDaR of -0.25 at an alpha of 0.05
@@ -140,15 +140,15 @@ class DrawdownRisk:
             pd.Series: CDaR values with time as the index.
 
         Notes:
-        - Riskfolio-Lib's CDaR_Rel and CDaR_Abs and skfolio's cdar take the exact tail average of Rockafellar and
+        - Riskfolio-Lib's `CDaR_Rel` and `CDaR_Abs` and skfolio's cdar take the exact tail average of Rockafellar and
         Uryasev (2002), which counts the drawdown at the boundary with a fraction, and report the loss as a
         positive number; the Toolkit averages the drawdowns up to the interpolated quantile, as its historic
         CVaR does, which differs from them by up to 2e-4 on three years of daily returns.
         - Every period counts towards the drawdown distribution, including those at a high (a drawdown of 0), the
         quantile interpolates linearly, and Wealth starts at 1, so a decline from the start of the window counts.
-        - Without compounding the drawdowns are measured on the summed returns instead, as an absolute decline from
-        their peak (Drawdown_t = Sum_t - max(0, max(Sum_s for s <= t)), with Sum_t = Σ Return_s), the uncompounded
-        drawdown of Chekhlov, Uryasev and Zabarankin (2005).
+        - Without compounding the drawdowns are measured on the summed returns instead, as an absolute decline from their
+        peak ($$Drawdown_t = Sum_t - max(0, max(Sum_s))$$, the inner maximum over $$s <= t$$ and $$Sum_t$$ the sum of the
+        returns up to t), the uncompounded drawdown of Chekhlov, Uryasev and Zabarankin (2005).
         - The formula shows the default alpha of 0.05.
 
         As an example:
@@ -270,12 +270,11 @@ class DrawdownRisk:
         - CED = (sum(i=1..k, D_i) + (m * alpha - k) * D_{k+1}) / (m * alpha)
         - k = floor(m * alpha)
 
-        Where MDD_s is the Maximum Drawdown of the path of w returns (the window) that starts at s, with Wealth and Peak
-        at 1 before its first return and the minimum over the t of the path, D_1 <= D_2 <= ... are the m Maximum
-        Drawdowns in ascending order and alpha is the share of the paths in the tail. The paths overlap, one starting at
-        every return, so n returns give m = n - w + 1 paths. The tail average is the exact one of Rockafellar and
-        Uryasev (2002), the average of the deepest m · alpha paths with the one at the boundary counted with its
-        fraction.
+        Where $$MDD_s$$ is the Maximum Drawdown of the path of w returns (the window) that starts at s, with Wealth and
+        Peak at 1 before its first return and the minimum over the t of the path, $$D_1$$ to $$D_m$$ are the m Maximum
+        Drawdowns in ascending order and $$alpha$$ is the share of the paths in the tail. The paths overlap, one starting
+        at every return, so n returns give $$m = n - w + 1$$ paths. The tail average is the exact one of Rockafellar and
+        Uryasev (2002), the average of the deepest m · alpha paths with the one at the boundary counted with its fraction.
 
         For more information, see the following sources:
 
@@ -327,10 +326,10 @@ class DrawdownRisk:
                 date) and ticker.
 
         Notes:
-        - RiskLabAI's conditional_expected_drawdown takes alpha as the confidence level (0.90 for the worst 10%)
+        - RiskLabAI's `conditional_expected_drawdown` takes alpha as the confidence level (0.90 for the worst 10%)
         and reports the drawdown as a positive number; the Toolkit takes the tail probability, as for the
         CDaR, and keeps the sign of a return.
-        - With fewer than 1 / alpha paths the tail holds less than one path and the CED is the deepest
+        - With fewer than $$1 / alpha$$ paths the tail holds less than one path and the CED is the deepest
         Maximum Drawdown of any path.
         - Overlapping paths often share their Maximum Drawdown, so a cut at an interpolated quantile, as the Toolkit's
         CDaR and historic CVaR make, would take or leave such ties on the last digit of the rounding.
@@ -408,7 +407,7 @@ class DrawdownRisk:
     ):
         """
         Calculate the Drawdown at Risk (DaR) of an investment portfolio or asset's returns: how deep below its
-        high the asset is in all but the worst alpha share of the periods.
+        high the asset is in all but the worst $$alpha$$ share of the periods.
 
         The Drawdown at Risk (DaR) is the Value at Risk of the drawdown series: the depth below the running peak that
         the asset was at or beyond in only an alpha share of the periods (5% for the default alpha). Chekhlov, Uryasev
@@ -424,8 +423,8 @@ class DrawdownRisk:
         - Drawdown_t = Wealth_t / Peak_t - 1
         - DaR = Quantile(Drawdown, alpha)
 
-        Where Wealth_t is the value of 1 invested at the start, Peak_t its running high and alpha the share of the
-        periods in the tail.
+        Where $$Wealth_t$$ is the value of 1 invested at the start, $$Peak_t$$ its running high and $$alpha$$ the share of
+        the periods in the tail.
 
         Where the Maximum Drawdown rests on the single worst moment of the sample, the DaR describes how deep the
         drawdowns usually get in bad times, and the Conditional Drawdown at Risk averages the drawdowns beyond it.
@@ -477,15 +476,16 @@ class DrawdownRisk:
             pd.Series | pd.DataFrame: DaR values, per ticker, or per period (or date) and ticker.
 
         Notes:
-        - Riskfolio-Lib's DaR_Rel and DaR_Abs and skfolio's drawdown_at_risk take the order statistic at
-        ceil(alpha * n) of the sorted drawdowns instead of the interpolated quantile and report the drawdown
+        - Riskfolio-Lib's `DaR_Rel` and `DaR_Abs` and skfolio's `drawdown_at_risk` take the order statistic at
+        $$ceil(alpha * n)$$ of the sorted drawdowns instead of the interpolated quantile and report the drawdown
         as a positive number; on three years of daily returns they differ by up to 1e-3.
         - Every period counts towards the drawdown distribution, including those at a high (a drawdown of 0), the
         quantile interpolates linearly, and Wealth starts at 1, so a decline from the start of the window counts.
-        - Without compounding the drawdowns are measured on the summed returns instead, as an absolute decline from
-        their peak (Drawdown_t = Sum_t - max(0, max(Sum_s for s <= t)), with Sum_t = Σ Return_s).
-        - The result is a negative decimal (0 when the asset was at a high in more than 1 - alpha of the periods).
-        - Related measures: get_conditional_drawdown_at_risk, get_maximum_drawdown.
+        - Without compounding the drawdowns are measured on the summed returns instead, as an absolute decline from their
+        peak ($$Drawdown_t = Sum_t - max(0, max(Sum_s))$$, the inner maximum over $$s <= t$$ and $$Sum_t$$ the sum of the
+        returns up to t).
+        - The result is a negative decimal (0 when the asset was at a high in more than $$1 - alpha$$ of the periods).
+        - Related measures: `get_conditional_drawdown_at_risk`, `get_maximum_drawdown`.
 
         As an example:
 
@@ -562,8 +562,8 @@ class DrawdownRisk:
         - Drawdown_t = Wealth_t / Peak_t - 1
         - EDaR = -min(z * ln(mean(exp(-Drawdown_t / z)) / alpha))
 
-        Where Wealth_t is the value of 1 invested at the start, Peak_t its running high, alpha the share of the periods
-        in the tail and the minimum (the infimum) runs over the risk aversion z > 0.
+        Where $$Wealth_t$$ is the value of 1 invested at the start, $$Peak_t$$ its running high, $$alpha$$ the share of
+        the periods in the tail and the minimum (the infimum) runs over the risk aversion $$z > 0$$.
 
         The EDaR is at least as severe as the Drawdown at Risk and the Conditional Drawdown at Risk at the same alpha and
         at most as severe as the Maximum Drawdown. It weighs the deepest drawdowns more than the CDaR does, without
@@ -618,16 +618,17 @@ class DrawdownRisk:
             pd.Series | pd.DataFrame: EDaR values, per ticker, or per period (or date) and ticker.
 
         Notes:
-        - Equals Riskfolio-Lib's EDaR_Rel and EDaR_Abs and skfolio's edar, which report the drawdown as a
+        - Equals Riskfolio-Lib's `EDaR_Rel` and `EDaR_Abs` and skfolio's edar, which report the drawdown as a
         positive number.
         - Every period counts towards the drawdown distribution, including those at a high (a drawdown of 0), and
         Wealth starts at 1, so a decline from the start of the window counts.
-        - The bound is minimized over the risk aversion z numerically (on the logarithm of 1 / z, with scipy's
+        - The bound is minimized over the risk aversion z numerically (on the logarithm of $$1 / z$$, with scipy's
         brentq).
-        - Without compounding the drawdowns are measured on the summed returns instead, as an absolute decline from
-        their peak (Drawdown_t = Sum_t - max(0, max(Sum_s for s <= t)), with Sum_t = Σ Return_s).
+        - Without compounding the drawdowns are measured on the summed returns instead, as an absolute decline from their
+        peak ($$Drawdown_t = Sum_t - max(0, max(Sum_s))$$, the inner maximum over $$s <= t$$ and $$Sum_t$$ the sum of the
+        returns up to t).
         - The result is a negative decimal, and the formula shows the default alpha of 0.05.
-        - Related measures: get_entropic_value_at_risk.
+        - Related measures: `get_entropic_value_at_risk`.
 
         As an example:
 
@@ -704,8 +705,8 @@ class DrawdownRisk:
         - Drawdown_t = Wealth_t / Peak_t - 1
         - Maximum Drawdown = min(Drawdown_t)
 
-        Where Wealth_t is the value of 1 invested at the start and Peak_t its running high, so Drawdown_t is the
-        decline from the highest value so far.
+        Where $$Wealth_t$$ is the value of 1 invested at the start and $$Peak_t$$ its running high, so $$Drawdown_t$$ is
+        the decline from the highest value so far.
 
         The Maximum Drawdown is a single-path statistic: it depends entirely on the window chosen, so a figure over a
         window that includes a market crash and one over a window that starts after it are not comparable. It says how
@@ -770,16 +771,17 @@ class DrawdownRisk:
         yearly period only compares year-end values: it is 0 when every year in the range closed at a
         new high, even if prices fell within a year. Use the daily period for the deepest decline, or
         the within-period version for the deepest decline within each year.
-        - Equals empyrical's max_drawdown and roll_max_drawdown, Riskfolio-Lib's MDD_Rel and MDD_Abs and skfolio's
-        max_drawdown, which report the decline as a positive number.
+        - Equals empyrical's `max_drawdown` and `roll_max_drawdown`, Riskfolio-Lib's `MDD_Rel` and `MDD_Abs` and skfolio's
+        `max_drawdown`, which report the decline as a positive number.
         - Wealth starts at 1, so a decline from the start of the window counts as well, and the result is a negative
         decimal (0 when the value never fell below a previous high).
-        - Without compounding the drawdowns are measured on the summed returns instead, as an absolute decline from
-        their peak (Drawdown_t = Sum_t - max(0, max(Sum_s for s <= t)), with Sum_t = Σ Return_s), which is the Maximum
-        Drawdown of Chekhlov, Uryasev and Zabarankin (2005) and Riskfolio-Lib's MDD_Abs.
+        - Without compounding the drawdowns are measured on the summed returns instead, as an absolute decline from their
+        peak ($$Drawdown_t = Sum_t - max(0, max(Sum_s))$$, the inner maximum over $$s <= t$$ and $$Sum_t$$ the sum of the
+        returns up to t), which is the Maximum Drawdown of Chekhlov, Uryasev and Zabarankin (2005) and Riskfolio-Lib's
+        `MDD_Abs`.
         - With rolling, every window starts from a wealth of 1 at its first return, so it is the deepest decline
         within the trailing window.
-        - Related measures: get_maximum_drawdown_duration, get_maximum_drawdown_recovery_time.
+        - Related measures: `get_maximum_drawdown_duration`, `get_maximum_drawdown_recovery_time`.
 
         As an example:
 
@@ -850,13 +852,13 @@ class DrawdownRisk:
 
         - Maximum Drawdown Duration = t_Trough - t_Peak
 
-        Where t_Trough is the period of the lowest Drawdown, the bottom of the Maximum Drawdown, and t_Peak the last
-        period at or before it in which Wealth stood at the high that drawdown is measured from. When that high is the
-        starting value of 1, t_Peak is the period before the first return. Wealth is the value of 1 invested at the
-        start, compounded with the returns, and the drawdown is its decline from its running high, as defined by
-        Chekhlov, Uryasev and Zabarankin (2005). By default the drawdowns run over all daily returns in the date range,
-        so the duration counts trading days; it can also be taken within each period or over a rolling window of the
-        chosen period's returns.
+        Where $$t_Trough$$ is the period of the lowest Drawdown, the bottom of the Maximum Drawdown, and $$t_Peak$$ the
+        last period at or before it in which Wealth stood at the high that drawdown is measured from. When that high is
+        the starting value of 1, $$t_Peak$$ is the period before the first return. Wealth is the value of 1 invested at
+        the start, compounded with the returns, and the drawdown is its decline from its running high, as defined by
+        Chekhlov, Uryasev and Zabarankin (2005). By default the drawdowns run over all daily returns in the date range, so
+        the duration counts trading days; it can also be taken within each period or over a rolling window of the chosen
+        period's returns.
 
         A short duration with a deep drawdown points to a crash, a long one to a slow bear market or a strategy that
         bleeds. Read it with the Maximum Drawdown Recovery Time, the climb back from the bottom: together they give the
@@ -916,7 +918,7 @@ class DrawdownRisk:
         Notes:
         - With rolling, period sets the frequency of the returns themselves and the duration is computed over a
         rolling window of that many such returns, each window starting from a wealth of 1 at its first return.
-        - Related measures: get_maximum_drawdown, get_maximum_drawdown_recovery_time.
+        - Related measures: `get_maximum_drawdown`, `get_maximum_drawdown_recovery_time`.
 
         As an example:
 
@@ -987,12 +989,12 @@ class DrawdownRisk:
 
         - Maximum Drawdown Recovery Time = t_Recovery - t_Trough
 
-        Where t_Trough is the period of the lowest Drawdown, the bottom of the Maximum Drawdown, and t_Recovery the
-        first period at or after it in which Wealth is back at or above the high that drawdown is measured from. Wealth
-        is the value of 1 invested at the start, compounded with the returns, and the drawdown is its decline from its
-        running high, as defined by Chekhlov, Uryasev and Zabarankin (2005). By default the drawdowns run over all daily
-        returns in the date range, so the recovery time counts trading days; it can also be taken within each period or
-        over a rolling window of the chosen period's returns.
+        Where $$t_Trough$$ is the period of the lowest Drawdown, the bottom of the Maximum Drawdown, and $$t_Recovery$$
+        the first period at or after it in which Wealth is back at or above the high that drawdown is measured from.
+        Wealth is the value of 1 invested at the start, compounded with the returns, and the drawdown is its decline from
+        its running high, as defined by Chekhlov, Uryasev and Zabarankin (2005). By default the drawdowns run over all
+        daily returns in the date range, so the recovery time counts trading days; it can also be taken within each period
+        or over a rolling window of the chosen period's returns.
 
         A long recovery time means the asset took long to make up its largest loss. The arithmetic of losses makes
         recoveries slow: after a fall of 50% the asset has to double to be back at its high, so the deeper the drawdown,
@@ -1055,7 +1057,7 @@ class DrawdownRisk:
         - A drawdown that has not been recovered from within the selected period gives NaN.
         - With rolling, period sets the frequency of the returns themselves and the recovery time is computed over a
         rolling window of that many such returns, each window starting from a wealth of 1 at its first return.
-        - Related measures: get_maximum_drawdown, get_maximum_drawdown_duration.
+        - Related measures: `get_maximum_drawdown`, `get_maximum_drawdown_duration`.
 
         As an example:
 
@@ -1134,9 +1136,9 @@ class DrawdownRisk:
         - Drawdown_t = Wealth_t / Peak_t - 1
         - Recovery Needed_t = Peak_t / Wealth_t - 1
 
-        Where Wealth_t is the value of 1 invested at the start and Peak_t its running high. The Recovery Needed equals
-        -Drawdown_t / (1 + Drawdown_t), and Deepest Since is, for Drawdown_t < 0, the last date s < t with
-        Drawdown_s <= Drawdown_t.
+        Where $$Wealth_t$$ is the value of 1 invested at the start and $$Peak_t$$ its running high. The Recovery Needed
+        equals $$-Drawdown_t / (1 + Drawdown_t)$$, and Deepest Since is, for $$Drawdown_t < 0$$, the last date $$s < t$$
+        with $$Drawdown_s <= Drawdown_t$$.
 
         Also known as: underwater curve, drawdown curve.
 
@@ -1173,13 +1175,13 @@ class DrawdownRisk:
         Notes:
         - Returns are total returns (Adj Close). Wealth starts at 1 at the first close of the window, so a decline
         from the start of the window counts as well.
-        - Related measures: get_maximum_drawdown, get_drawdown_table, get_move_significance.
+        - Related measures: `get_maximum_drawdown`, `get_drawdown_table`, `get_move_significance`.
         - Each ticker keeps its own history: a ticker that listed during the window starts at its first close
         and is NaN before it.
         - A longer period only compares the closes of each period, so a monthly period shows shallower
         drawdowns than a daily one.
         - Deepest Since is NaN at a high and when no earlier period in the data was as deep, which makes
-        the drawdown the deepest since the start_date. Choose an early start_date for a long history.
+        the drawdown the deepest since the `start_date`. Choose an early `start_date` for a long history.
 
         As an example:
 
@@ -1281,10 +1283,10 @@ class DrawdownRisk:
         - Recovery Ratio = To Recovery / To Trough
         - Recovery Return = Wealth_Recovery / Wealth_Trough - 1
 
-        Where Drawdown_t is the drawdown series, with Wealth_t the value of 1 invested at the start and Peak_t its
-        running high. A drawdown runs from the Peak (the last period at a high) to the Recovery (the first period back at
-        that high), with its Trough at the lowest Drawdown in between. To Trough, To Recovery and Length are the number of
-        periods from the Peak to the Trough, from the Trough to the Recovery and from the Peak to the Recovery (trading
+        Where $$Drawdown_t$$ is the drawdown series, with $$Wealth_t$$ the value of 1 invested at the start and $$Peak_t$$
+        its running high. A drawdown runs from the Peak (the last period at a high) to the Recovery (the first period back
+        at that high), with its Trough at the lowest Drawdown in between. To Trough, To Recovery and Length are the number
+        of periods from the Peak to the Trough, from the Trough to the Recovery and from the Peak to the Recovery (trading
         days for daily data). The Days measures count the calendar days between the same dates (the last day of each
         period for weekly or longer periods), and Length Years is Length Days in years of 365.25 days.
 
@@ -1330,8 +1332,8 @@ class DrawdownRisk:
         - To Trough Days, To Recovery Days, Length Days and Length Years are the columns To Trough (Days), To Recovery
         (Days), Length (Days) and Length (Years).
         - Each drawdown is dated by its peak, valley and recovery, so it starts on the peak rather than on the first
-        period below it. The deepest drawdown matches get_maximum_drawdown, get_maximum_drawdown_duration (To Trough)
-        and get_maximum_drawdown_recovery_time (To Recovery).
+        period below it. The deepest drawdown matches `get_maximum_drawdown`, `get_maximum_drawdown_duration` (To Trough)
+        and `get_maximum_drawdown_recovery_time` (To Recovery).
 
         As an example:
 
@@ -1416,17 +1418,17 @@ class DrawdownRisk:
         - Active Recovery Return = (1 + Drawdown_T) / (1 + Drawdown_Trough) - 1
         - Active Recovery = 1 - Drawdown_T / Drawdown_Trough
 
-        Where Drawdown_t is the drawdown series, with Wealth_t the value of 1 invested at the start and Peak_t its running
-        high, Depth_j the depth (the lowest Drawdown) of the j-th of the d drawdowns, with t_{Peak,j}, t_{Trough,j} and
-        t_{Recovery,j} its periods, n the number of returns and T the last period. The sums over j = 1, ..., R run over
-        the R drawdowns that recovered before the end of the window, and Drawdown_Trough is the lowest Drawdown since the
-        last period at the high. The Average To Trough is the average number of periods from the Peak to the Trough over
-        all d drawdowns, and the Average To Recovery and the Average Length the average number of periods from the Trough
-        and from the Peak to the Recovery over the R recovered ones. The Coverage counts the periods with Drawdown_t < 0
-        as a share of n, and the Active Duration and the Active Recovery Duration count the periods from the last high and
-        from the lowest Drawdown since to the last period.
+        Where $$Drawdown_t$$ is the drawdown series, with $$Wealth_t$$ the value of 1 invested at the start and $$Peak_t$$
+        its running high, $$Depth_j$$ the depth (the lowest Drawdown) of the j-th of the d drawdowns, with $$t_{Peak,j}$$,
+        $$t_{Trough,j}$$ and $$t_{Recovery,j}$$ its periods, n the number of returns and T the last period. The sums over
+        $$j = 1$$, ..., R run over the R drawdowns that recovered before the end of the window, and $$Drawdown_Trough$$ is
+        the lowest Drawdown since the last period at the high. The Average To Trough is the average number of periods from
+        the Peak to the Trough over all d drawdowns, and the Average To Recovery and the Average Length the average number
+        of periods from the Trough and from the Peak to the Recovery over the R recovered ones. The Coverage counts the
+        periods with $$Drawdown_t < 0$$ as a share of n, and the Active Duration and the Active Recovery Duration count
+        the periods from the last high and from the lowest Drawdown since to the last period.
 
-        The Active Drawdown is the drawdown of the last period, Drawdown_T. The Active Recovery is the share of the
+        The Active Drawdown is the drawdown of the last period, $$Drawdown_T$$. The Active Recovery is the share of the
         decline from the peak to the trough that has been made good (0 at the trough, 1 back at the peak).
 
         For more information, see the following sources:
@@ -1467,9 +1469,9 @@ class DrawdownRisk:
         - Each ticker keeps its own history: a ticker that listed during the window starts at its first close.
         - The Average Drawdown and Drawdown Deviation agree with PerformanceAnalytics' AverageDrawdown and
         DrawdownDeviation (which report the average as a positive number), and the Average Drawdown equals
-        ffn's avg_drawdown. A drawdown that has not recovered by the end of the window has no recovery, so it
+        ffn's `avg_drawdown`. A drawdown that has not recovered by the end of the window has no recovery, so it
         is left out of the Average To Recovery, Average Length and the recovery averages; PerformanceAnalytics'
-        AverageRecovery and AverageLength count it as recovered one period after the end. ffn's avg_drawdown_days
+        AverageRecovery and AverageLength count it as recovered one period after the end. ffn's `avg_drawdown_days`
         counts calendar days from the first day below the peak, Average Length (Days) from the peak itself.
         - The Coverage, the Active measures and the recovery averages equal vectorbt's Drawdowns measures of the
         same names on the wealth path (the recovery averages over its recovered drawdowns).
@@ -1477,7 +1479,7 @@ class DrawdownRisk:
         Active measures NaN.
         - The lengths count periods (trading days for daily data) and Average Length (Days) the calendar days from
         peak to recovery. Average Drawdown is negative, Drawdown Deviation positive.
-        - Related measures: get_drawdown_table, get_drawdown_series.
+        - Related measures: `get_drawdown_table`, `get_drawdown_series`.
 
         As an example:
 
@@ -1558,8 +1560,8 @@ class DrawdownRisk:
 
         - Ulcer Index = sqrt(sum(t=1..n, ((Wealth_t - Highest High_t) / Highest High_t)^2) / n)
 
-        Where Wealth_t compounds the daily returns within each period from a starting value of 1, Highest High_t is
-        the highest Wealth over the trailing window of observations (the starting value of 1 included while fewer are
+        Where $$Wealth_t$$ compounds the daily returns within each period from a starting value of 1, $$Highest High_t$$
+        is the highest Wealth over the trailing window of observations (the starting value of 1 included while fewer are
         available) and n is the number of daily returns in the period.
 
         The Ulcer Index punishes both the depth and the length of drawdowns, so an asset that falls 10% and stays there
@@ -1622,7 +1624,8 @@ class DrawdownRisk:
         taken over the observations so far, so periods shorter than the window still have a value.
         - The result is a decimal (0.05 is a root mean squared drawdown of 5%), where Martin quotes percentages.
         - Without compounding the drawdowns are the absolute declines of 1 plus the summed returns from their high,
-        (Wealth_t - Highest High_t) with Wealth_t = 1 + Σ Return_s, instead of the relative ones.
+        $$Wealth_t - Highest High_t$$, with $$Wealth_t$$ 1 plus the sum of the returns up to t, instead of the relative
+        ones.
         - With rolling, period sets the frequency of the returns themselves and the index is computed over a rolling
         window of that many such returns, each window starting from a wealth of 1 at its first return. The drawdowns
         are still measured from the high of the last window returns within it.
@@ -1724,9 +1727,9 @@ class DrawdownRisk:
         - Drawdown_t = Wealth_t / Peak_t - 1
         - Pain Index = sum(t=1..n, abs(Drawdown_t)) / n
 
-        Where Wealth_t compounds the daily returns within each period from a starting value of 1, so a loss on the
-        first day of the period is a drawdown as well, Peak_t is the highest wealth since the start of the period and n
-        is the number of daily returns in the period.
+        Where $$Wealth_t$$ compounds the daily returns within each period from a starting value of 1, so a loss on the
+        first day of the period is a drawdown as well, $$Peak_t$$ is the highest wealth since the start of the period and
+        n is the number of daily returns in the period.
 
         Like the Ulcer Index it grows with both the depth and the duration of the drawdowns, so an asset that falls 10%
         and stays there for months scores worse than one that drops 10% and recovers within a week. Where the Ulcer
@@ -1780,7 +1783,7 @@ class DrawdownRisk:
         (a later listing, a delisting) are no observations of it.
         - With rolling, period sets the frequency of the returns themselves and the index is computed over a rolling
         window of that many such returns, each window starting from a wealth of 1 at its first return.
-        - Related measures: get_ulcer_index, toolkit.performance.get_pain_ratio.
+        - Related measures: `get_ulcer_index`, `toolkit.performance.get_pain_ratio`.
 
         As an example:
 
@@ -1882,8 +1885,9 @@ class DrawdownRisk:
         - Drawdown_t = Wealth_t / Peak_t - 1
         - Average Drawdown = sum(j=1..d, Trough_j) / d
 
-        Where Wealth_t is the value of 1 invested at the start, Peak_t its running high and Trough_j the lowest Drawdown
-        of the j-th of the d episodes below a high (one that has not recovered by the end of the window included).
+        Where $$Wealth_t$$ is the value of 1 invested at the start, $$Peak_t$$ its running high and $$Trough_j$$ the
+        lowest Drawdown of the j-th of the d episodes below a high (one that has not recovered by the end of the window
+        included).
 
         The formula for the observation average is as follows:
 
@@ -1949,18 +1953,19 @@ class DrawdownRisk:
             pd.Series | pd.DataFrame: Average Drawdown values, per ticker, or per period (or date) and ticker.
 
         Notes:
-        - The episode average agrees with PerformanceAnalytics' AverageDrawdown and ffn's avg_drawdown, the
-        observation average with Riskfolio-Lib's ADD_Rel and ADD_Abs and skfolio's average_drawdown;
+        - The episode average agrees with PerformanceAnalytics' AverageDrawdown and ffn's `avg_drawdown`, the
+        observation average with Riskfolio-Lib's `ADD_Rel` and `ADD_Abs` and skfolio's `average_drawdown`;
         PerformanceAnalytics and the Python libraries other than ffn report the drawdown as a positive number.
         PerformanceAnalytics' arithmetic version divides the decline of 1 + the summed returns by its peak, where the uncompounded drawdown here
         (and in Riskfolio-Lib and skfolio) takes the absolute decline.
         - The Sterling Ratio of `toolkit.performance` averages the depths of the 3 deepest episodes only (Bacon's
         Average Largest Drawdown); with at least as many as there are episodes it is the episode average.
         - Wealth starts at 1, so a decline from the start of the window counts.
-        - Without compounding the drawdowns are measured on the summed returns instead, as an absolute decline from
-        their peak (Drawdown_t = Sum_t - max(0, max(Sum_s for s <= t)), with Sum_t = Σ Return_s).
+        - Without compounding the drawdowns are measured on the summed returns instead, as an absolute decline from their
+        peak ($$Drawdown_t = Sum_t - max(0, max(Sum_s))$$, the inner maximum over $$s <= t$$ and $$Sum_t$$ the sum of the
+        returns up to t).
         - The result is a negative decimal (0 when the value never fell below a previous high).
-        - Related measures: get_pain_index, get_maximum_drawdown.
+        - Related measures: `get_pain_index`, `get_maximum_drawdown`.
 
         As an example:
 

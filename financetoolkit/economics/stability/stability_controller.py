@@ -854,7 +854,7 @@ class StabilityEconomics:
         once borrowing stops falling, while the stock of credit still shrinks.
 
         The new credit is that of the last year, against the GDP of that year, and the impulse compares it with the year
-        before, the year-over-year impulse of Biggs. The formula is as follows, with X(t-4) the value four quarters
+        before, the year-over-year impulse of Biggs. The formula is as follows, with $$X(t-4)$$ the value four quarters
         earlier:
 
         - New Credit = Credit - Credit(t-4)
@@ -1249,9 +1249,8 @@ class StabilityEconomics:
         scenario, severely adverse scenario.
 
         Data source:
-        - Federal Reserve Board, Supervisory stress test scenarios (Supervisory_Baseline, Supervisory_Severely_Adverse,
-          Historic):
-          https://www.federalreserve.gov/supervisionreg/dfast-archive.htm
+        - Federal Reserve Board, Supervisory stress test scenarios (Supervisory_Baseline,
+          Supervisory_Severely_Adverse, Historic): https://www.federalreserve.gov/supervisionreg/dfast-archive.htm
         - European Systemic Risk Board, EU-wide stress test macro-financial scenario (macrofinancialscenario):
           https://www.esrb.europa.eu/mppa/stress/html/index.en.html
 

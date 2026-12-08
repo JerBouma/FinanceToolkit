@@ -334,7 +334,7 @@ def get_organization_capital(
     Builds up the organization capital of Eisfeldt and Papanikolaou (2013): the selling, general and
     administrative expenses accumulated as a stock of know-how that depreciates.
 
-    SGA_t is the selling, general and administrative expense of period t, P_t the price level
+    $$SGA_t$$ is the selling, general and administrative expense of period t, $$P_t$$ the price level
     and period 0 the first period with expenses.
 
     The formula is as follows, with the expenses deflated by the price level:

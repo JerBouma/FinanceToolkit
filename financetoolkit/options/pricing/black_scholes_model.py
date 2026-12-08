@@ -298,8 +298,8 @@ def get_put_call_parity(
        (ignoring transaction costs).
 
     If neither the call price nor the put price is provided, the function returns the
-    forward-implied differential S * e^(-q * t) - K * e^(-r * t) itself, i.e. the value that
-    C - P should equal under parity.
+    forward-implied differential $$S * e^(-q * t) - K * e^(-r * t)$$ itself, i.e. the value that
+    $$C - P$$ should equal under parity.
 
     Args:
         stock_price (float or pd.Series): The current stock price.
@@ -425,7 +425,7 @@ def get_garman_kohlhagen(
     currency earns the foreign risk-free rate (analogous to a continuous dividend yield
     on a stock), the domestic risk-free rate used for discounting is complemented by a
     foreign risk-free rate that plays the same role as the dividend yield does for equity
-    options. The value is therefore get_black_scholes with the foreign risk-free rate
+    options. The value is therefore `get_black_scholes` with the foreign risk-free rate
     as the dividend yield, and at expiration the exercise value.
 
     The formulas are as follows:
@@ -436,7 +436,7 @@ def get_garman_kohlhagen(
     - Put Option Price = K * exp(-r * t) * N(-d_2) - S * exp(-r_f * t) * N(-d_1)
 
     Where S is the spot exchange rate, K is the strike price, r is the continuously compounded domestic
-    risk-free rate, r_f is the continuously compounded foreign risk-free rate, σ is the volatility, t is the
+    risk-free rate, $$r_f$$ is the continuously compounded foreign risk-free rate, $$sigma$$ is the volatility, t is the
     time to expiration and N is the cumulative standard normal distribution.
 
     Args:
@@ -524,7 +524,7 @@ def get_black_76(
     Where F is the futures or forward price for the option's expiration, K is the strike
     price, r is the continuously compounded risk-free rate, σ is the volatility of the
     futures price, t is the time to expiration in years and N is the standard normal
-    distribution. At expiration the option is worth max(F - K, 0) or max(K - F, 0).
+    distribution. At expiration the option is worth $$max(F - K, 0)$$ or $$max(K - F, 0)$$.
 
     Referenced against:
     - QuantLib, blackFormula: https://www.quantlib.org/reference/namespace_quant_lib.html#adfe71f9b0b157cae6e4bd53faaa676af
@@ -622,8 +622,8 @@ def get_black_76_implied_volatility(
     Also known as: implied volatility of options on futures, Black implied volatility.
 
     The Black-76 price is the Black-Scholes price with a dividend yield equal to the
-    risk-free rate (see get_black_76), so this is the Black-Scholes implied volatility of
-    get_implied_volatility with that yield and the same no-arbitrage bounds:
+    risk-free rate (see `get_black_76`), so this is the Black-Scholes implied volatility of
+    `get_implied_volatility` with that yield and the same no-arbitrage bounds:
     e^(-rt) * max(F - K, 0) < call < e^(-rt) * F and e^(-rt) * max(K - F, 0) < put < e^(-rt) * K.
 
     Shares similar logic:
@@ -946,9 +946,9 @@ def _phi(
     scale_price: float = 1.0,
 ) -> float:
     """
-    Helper function, the "phi" function of the Bjerksund-Stensland approximation: the
-    value of a claim paying S^gamma at time t that is knocked out when the stock price
-    reaches the boundary I before t, and only pays when S_t is below H. The formula is as follows:
+    Helper function, the "$$phi$$" function of the Bjerksund-Stensland approximation: the
+    value of a claim paying $$S^gamma$$ at time t that is knocked out when the stock price
+    reaches the boundary I before t, and only pays when $$S_t$$ is below H. The formula is as follows:
 
     - Phi(S, t, gamma, H, I) = exp(lambda) * S^gamma * (N(d) - (I / S)^kappa * N(d - 2 * ln(I / S) / (sigma * sqrt(t))))
     - d = -(ln(S / H) + (b + (gamma - 0.5) * sigma^2) * t) / (sigma * sqrt(t))
@@ -1016,13 +1016,13 @@ def _psi(
     scale_price: float = 1.0,
 ) -> float:
     """
-    Helper function, the "psi" function of the Bjerksund-Stensland (2002) approximation:
-    the two-period counterpart of phi, for a claim paying S^gamma at expiration T that is
+    Helper function, the "$$psi$$" function of the Bjerksund-Stensland (2002) approximation:
+    the two-period counterpart of $$phi$$, for a claim paying $$S^gamma$$ at expiration T that is
     knocked out when the stock price reaches the boundary I2 = I(T) before t1 or the
-    boundary I1 = I(t1) between t1 and T, and only pays when S_T is below H. The boundary
+    boundary I1 = I(t1) between t1 and T, and only pays when $$S_T$$ is below H. The boundary
     before t1 is the higher one, since the early-exercise boundary of a call falls towards
     the strike as expiration approaches. With M the cumulative bivariate normal distribution and λ and κ
-    as in phi, the formula is as follows:
+    as in $$phi$$, the formula is as follows:
 
     - Psi = exp(lambda * T) * S^gamma * (M(-e_1, -f_1, rho) - (I_2 / S)^kappa * M(-e_2, -f_2, rho) -
       (I_1 / S)^kappa * M(-e_3, -f_3, -rho) + (I_1 / I_2)^kappa * M(-e_4, -f_4, -rho))
@@ -1169,9 +1169,9 @@ def _bjerksund_stensland_bounds(
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
     Helper function that returns the inputs of the Bjerksund-Stensland call approximations
-    as arrays of one shape, the exercise value max(S - K, 0), the generalized Black-Scholes
+    as arrays of one shape, the exercise value $$max(S - K, 0)$$, the generalized Black-Scholes
     price of the European call with the same cost of carry (through the dividend yield
-    q = r - b), and the elements where early exercise can pay: before expiration and with a
+    $$q = r - b$$), and the elements where early exercise can pay: before expiration and with a
     cost of carry below the risk-free rate. Both values are lower bounds of the American
     call, which elsewhere equals the larger of the two (the exercise value at expiration).
     Early exercise is not optimal when the cost of carry is at least the risk-free rate,
@@ -1253,7 +1253,7 @@ def _bjerksund_stensland_call(
     """
     Prices American call options using the Bjerksund-Stensland (2002) closed-form
     approximation with a two-step flat early-exercise boundary. Puts are priced through
-    the put-call transformation applied by get_bjerksund_stensland. The value is floored
+    the put-call transformation applied by `get_bjerksund_stensland`. The value is floored
     at the European price and the exercise value, and a binomial tree takes over where the
     boundary falls to or below the strike. Every input is an array of the same shape, so
     a grid of strikes and expirations is priced at once.
@@ -1392,7 +1392,7 @@ def _bjerksund_stensland_1993_call(
     """
     Prices American call options using the Bjerksund-Stensland (1993) closed-form
     approximation with one flat early-exercise boundary over the option's life. Puts are
-    priced through the put-call transformation applied by get_bjerksund_stensland. The
+    priced through the put-call transformation applied by `get_bjerksund_stensland`. The
     value is floored at the European price and the exercise value, and a binomial tree takes
     over where the boundary falls to or below the strike, as in the 2002 version. Every
     input is an array of the same shape.
@@ -1511,7 +1511,7 @@ def get_bjerksund_stensland(
 
     Unlike European options, American options can be exercised at any time up to and
     including expiration, which means their fair value generally needs to be found
-    numerically (e.g. through a binomial tree, see ``binomial_trees_model.py``). The
+    numerically (e.g. through a binomial tree, see ```binomial_trees_model.py```). The
     Bjerksund-Stensland model instead derives a closed-form approximation by assuming
     the early-exercise boundary is flat in steps: once the stock price rises above (for
     calls) or falls below (for puts) a computed trigger price, immediate exercise is
@@ -1520,9 +1520,9 @@ def get_bjerksund_stensland(
     the price closer to the exact American value than the single flat boundary of the
     1993 version.
 
-    For a call option with cost of carry b = r - q smaller than the risk-free rate r,
-    the boundaries are I_1 = I(t_1) and I_2 = I(T). If S ≥ I_2 the option is exercised immediately and is
-    worth S - K. Otherwise the formula is as follows:
+    For a call option with cost of carry $$b = r - q$$ smaller than the risk-free rate r,
+    the boundaries are $$I_1 = I(t_1)$$ and $$I_2 = I(T)$$. If $$S >= I_2$$ the option is exercised immediately and is
+    worth $$S - K$$. Otherwise the formula is as follows:
 
     - t_1 = 0.5 * (sqrt(5) - 1) * T
     - beta = (0.5 - b / sigma^2) + sqrt((b / sigma^2 - 0.5)^2 + 2 * r / sigma^2)
@@ -1538,7 +1538,7 @@ def get_bjerksund_stensland(
       Psi(S, T, 1, I_1, I_2, I_1, t_1) - Psi(S, T, 1, K, I_2, I_1, t_1) -
       K * Psi(S, T, 0, I_1, I_2, I_1, t_1) + K * Psi(S, T, 0, K, I_2, I_1, t_1)
 
-    Where Phi is a knock-out claim over one period (a univariate normal expression) and Psi
+    Where Phi is a knock-out claim over one period (a univariate normal expression) and $$Psi$$
     its two-period counterpart (a bivariate normal expression), see ``_phi`` and ``_psi``.
 
     The 1993 version keeps one flat boundary over the whole life of the option. The formula for the 1993
@@ -1596,7 +1596,7 @@ def get_bjerksund_stensland(
         as presented in Haug (2007), section 3.1.3. QuantLib's
         BjerksundStenslandApproximationEngine also searches the boundary that maximizes the
         price where the cost of carry is negative and the 1993 boundary falls short, where
-        this version uses the binomial tree instead. For S = K = 100, r = 5%,
+        this version uses the binomial tree instead. For S = K = 100, $$r = 5$$%,
         q = 3%, σ = 25% and T = 1 the 1993 put is 8.8152, against 8.8439 for the 2002
         version.
 
@@ -1604,7 +1604,7 @@ def get_bjerksund_stensland(
         American Options." Working paper, Norwegian School of Economics and Business
         Administration (NHH). As presented in Haug, E. G. (2007). "The Complete Guide to
         Option Pricing Formulas" (2nd ed.), section 3.1.4. Compared with a finite-difference
-        American price, the approximation is slightly low; for S = K = 100, r = 5%,
+        American price, the approximation is slightly low; for S = K = 100, $$r = 5$$%,
         q = 3%, σ = 25% and T = 1 the put is 8.8439 against 8.8823. QuantLib's
         BjerksundStenslandApproximationEngine implements the 1993 model with its single flat
         boundary, so its prices are close to but not a reference for the 2002 version; the
@@ -1613,7 +1613,7 @@ def get_bjerksund_stensland(
         Both versions are derived for a positive risk-free rate and cost of carry. Where either is
         negative the flat boundaries can fall back to the European value while early exercise is
         worth more: for S = K = 100, r = -2%, q = -3%, σ = 1% and T = 1 both give 0.0854 for the
-        put, against 0.1669 for a 10,000-step binomial tree. american_model.get_qd_plus prices
+        put, against 0.1669 for a 10,000-step binomial tree. `american_model.get_qd_plus` prices
         these options accurately.
     """
     validate_numeric_inputs(
@@ -1828,14 +1828,14 @@ def get_black_scholes_cash_dividends(
 
     The escrowed dividend model (Hull, 2022, chapter 17) lets the stock price net of the present value of
     the dividends up to expiration follow the lognormal process, so the Black-Scholes formula applies to
-    S_star with no dividend yield. It is the market convention and exact for that process, but the
-    volatility then applies to S_star rather than S, which lowers the volatility of the stock itself. The
+    $$S_star$$ with no dividend yield. It is the market convention and exact for that process, but the
+    volatility then applies to $$S_star$$ rather than S, which lowers the volatility of the stock itself. The
     formula for the escrowed dividend model is as follows:
 
     - S_star = S - sum(i=1..n, D_i * exp(-r * t_i))
 
     The Haug-Haug-Lewis model (Haug, Haug and Lewis, 2003) lets the stock price itself follow the
-    lognormal process and drop by D_i at t_i (to 0 when the dividend exceeds it). After the last dividend
+    lognormal process and drop by $$D_i$$ at $$t_i$$ (to 0 when the dividend exceeds it). After the last dividend
     the option is a Black-Scholes option; before it, its value at each dividend date is the discounted
     expectation of the value just after the next one. The formula for the Haug-Haug-Lewis model is as
     follows:
@@ -1843,14 +1843,14 @@ def get_black_scholes_cash_dividends(
     - V_i(x) = exp(-r * (t_{i+1} - t_i)) * E_x(V_{i+1}(S(t_{i+1}) - D_{i+1}))
     - V = exp(-r * t_1) * E(V_1(S(t_1) - D_1))
 
-    Where E_x is the expectation given S(t_i) = x.
+    Where $$E_x$$ is the expectation given $$S(t_i) = x$$.
 
     The expectations are one-dimensional integrals over the lognormal distribution, taken
     with a 96 point Gauss-Hermite rule, with the value between dividends kept on a grid of
     401 log prices.
 
     Where S is the stock price, K the strike price, r the continuously compounded risk-free
-    rate, σ the volatility, D_i the cash dividend with ex-date t_i years from now, n the number of
+    rate, $$sigma$$ the volatility, $$D_i$$ the cash dividend with ex-date $$t_i$$ years from now, n the number of
     dividends and T the time to expiration. Dividends after T or not after today are left out.
 
     Referenced against:

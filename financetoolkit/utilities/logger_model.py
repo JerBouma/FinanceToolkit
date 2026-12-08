@@ -156,7 +156,7 @@ def setup_logger(log_level=logging.INFO):
 
 def get_logger():
     """
-    Get the "financetoolkit" logger, set up through setup_logger when it is first asked
+    Get the "financetoolkit" logger, set up through `setup_logger` when it is first asked
     for. Every module that logs gets it here, so its records are redacted whichever module
     is imported first (Economics, Fixed Income or Econometrics on their own included).
 
@@ -177,7 +177,7 @@ _written_messages: ContextVar[set[tuple[int, str]] | None] = ContextVar(
 
 def _first_time(record: logging.LogRecord) -> bool:
     """
-    Lets a record through unless the current log_each_message_once block already wrote it.
+    Lets a record through unless the current `log_each_message_once` block already wrote it.
 
     Args:
         record (logging.LogRecord): The record to write.

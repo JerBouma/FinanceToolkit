@@ -109,9 +109,9 @@ def get_request(
         requests.Response: The HTTP response object.
 
     A request that carries an API key is not retried without verification unless
-    FINANCETOOLKIT_ALLOW_UNVERIFIED_SSL is set to 1, since an intercepted connection would
-    hand over the key; REQUESTS_CA_BUNDLE can point to a corporate proxy's certificate.
-    With FINANCETOOLKIT_ALLOW_UNVERIFIED_SSL set to 0, no request is retried without
+    `FINANCETOOLKIT_ALLOW_UNVERIFIED_SSL` is set to 1, since an intercepted connection would
+    hand over the key; `REQUESTS_CA_BUNDLE` can point to a corporate proxy's certificate.
+    With `FINANCETOOLKIT_ALLOW_UNVERIFIED_SSL` set to 0, no request is retried without
     verification.
 
     Raises:

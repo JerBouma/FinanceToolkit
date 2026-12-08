@@ -108,7 +108,7 @@ def get_diebold_mariano_test(
     - LRV(d_t) = gamma_0 + 2 * SUM_{k=1}^{horizon - 1} gamma_k
     - DM = mean(d_t) / SQRT(LRV(d_t) / n)
 
-    Where gamma_k is the k-th sample autocovariance of `d_t` (divided by n). These are
+    Where $$gamma_k$$ is the k-th sample autocovariance of `d_t` (divided by n). These are
     the equal (rectangular) weights of Diebold & Mariano (1995), for which Harvey,
     Leybourne & Newbold (1997) derive their correction. When this estimate is zero or
     negative, which can happen in a small sample, the Newey-West (Bartlett) weights
@@ -488,8 +488,8 @@ def get_out_of_sample_validation(
     1. Split `series` (chronologically -- no shuffling, this is time series data) into
        the first `train_fraction` of observations (training) and the remaining
        `1 - train_fraction` (holdout).
-    2. Call `forecast_function(train_series, forecast_steps=len(holdout),
-       **forecast_kwargs)` -- designed to accept `time_series_model.get_arima_forecast`
+    2. Call `forecast_function(``train_series``, ``forecast_steps``=len(holdout),
+       **`forecast_kwargs`)` -- designed to accept ``time_series_model`.get_arima_forecast`
        or `time_series_model.get_var_forecast` directly (or any function with a
        compatible signature that returns either a result dict with a `"forecast"`
        key, such as those two return, or a plain `pd.Series`/single-column
@@ -615,13 +615,13 @@ def get_probability_integral_transform(
 
     The density forecasts are:
 
-    - Gaussian: a normal distribution with the mean and standard deviation (ddof=1) of the
+    - Gaussian: a normal distribution with the mean and standard deviation (with $$n - 1$$ in the denominator) of the
       `window_size` returns before t
     - EWMA: a normal distribution with mean zero and the RiskMetrics variance
       σₜ² = λ·σₜ₋₁² + (1 - λ)·rₜ₋₁² (see `risk_model.get_ewma_volatility`)
     - GARCH: the chosen GARCH-family model with a constant mean and the chosen innovation
       distribution, refitted every `refit_every` returns on the `window_size` returns
-      before t, so F_t(r) = F((r - Mu) / Volatility_t) with F the distribution function of the
+      before t, so $$F_t(r) = F((r - Mu) / Volatility_t)$$ with F the distribution function of the
       standardized innovations (see `garch_model.get_garch_family_rolling_forecast` and
       `garch_model.get_standardized_cdf`)
 
@@ -743,7 +743,8 @@ def get_berkowitz_test(
 
     If the density forecasts are correct, the probability integral transforms (PIT, see
     `get_probability_integral_transform`) are independent and uniform, so their normal
-    quantiles z_t = Φ^-1(PIT_t) are independent standard normal. The test fits a Gaussian
+    quantiles $$z_t = Q(PIT_t)$$, with Q the standard normal quantile function, are independent
+    standard normal. The test fits a Gaussian
     AR(1) to z by exact maximum likelihood and compares it with the standard normal, which
     tests the mean, the variance and the independence of the forecasts together:
 
@@ -754,7 +755,7 @@ def get_berkowitz_test(
       freedom
 
     With a tail probability, the tail test of the paper only looks at the forecasts of the tail: every
-    z_t above the cut-off q = Φ^-1(alpha) is censored at q, so a model is judged on the size
+    $$z_t$$ above the cut-off $$q = Q(alpha)$$ is censored at q, so a model is judged on the size
     and frequency of its tail events only, as a Value at Risk at `alpha` is:
 
     - ln L(μ, σ) = Σ_(z_t < q) (ln φ((z_t - μ) / σ) - ln σ) + Σ_(z_t >= q) ln(1 - Φ((q - μ) / σ))
@@ -922,8 +923,9 @@ def _quartic_kernel_mass(b: np.ndarray | float) -> np.ndarray | float:
 @functools.cache
 def _hong_li_constants() -> tuple[float, float, float]:
     """
-    ∫ k^2 du, ∫_0^1 ∫_(-1)^b k_b^2(u) du db with k_b = k / ∫_(-1)^b k and V_0 of Hong and Li
-    (2005) for the quartic kernel.
+    The integral of $$k(u)^2$$ over u from -1 to 1, the integral over b from 0 to 1 of the integral
+    of $$k_b(u)^2$$ over u from -1 to b, with $$k_b$$ the kernel k divided by its integral from -1 to
+    b, and $$V_0$$ of Hong and Li (2005) for the quartic kernel.
     """
     squared = integrate.quad(lambda u: float(_quartic_kernel(u) ** 2), -1, 1)[0]
     boundary = integrate.quad(
@@ -945,7 +947,7 @@ def _hong_li_constants() -> tuple[float, float, float]:
 
 def _boundary_kernel(x: np.ndarray, y: np.ndarray, bandwidth: float) -> np.ndarray:
     """
-    The boundary-modified kernel K_h(x, y) of Hong and Li (2005) for every x (rows) and y
+    The boundary-modified kernel $$K_h(x, y)$$ of Hong and Li (2005) for every x (rows) and y
     (columns): h^-1 k((x - y) / h), divided by ∫_(-x/h)^1 k(u) du for x in [0, h) and by
     ∫_(-1)^((1-x)/h) k(u) du for x in (1 - h, 1], so it integrates to 1 over y in [0, 1].
     """
@@ -964,19 +966,19 @@ def get_hong_li_p_value(statistic: float, observations: int, lags: int = 1) -> f
     Calculate the p-value of a Hong-Li statistic: how likely a value at least this large is
     when the density forecasts are correct.
 
-    The statistic is a Q(j) (one lag) or the portmanteau W over several lags, and its
+    The statistic is a $$Q(j)$$ (one lag) or the portmanteau W over several lags, and its
     distribution under the null is simulated on independent uniform PITs.
 
     Under the null the PITs are independent and uniform, whatever the model, so the
     distribution of the statistics only depends on the number of observations n and of lags
     p. It is far from the standard normal distribution of the asymptotic theory: on
-    1,000 observations every Q(j) has a standard deviation of about 1.2 and a skewness of
-    about 0.4, and two Q(j) are correlated by about 0.45 because they share the kernel
+    1,000 observations every $$Q(j)$$ has a standard deviation of about 1.2 and a skewness of
+    about 0.4, and two $$Q(j)$$ are correlated by about 0.45 because they share the kernel
     estimate of the marginal density of the same PITs, so W has a standard deviation of
-    about 1.8 (p = 4); with the standard normal distribution W rejects at 5% about 17% to
-    20% of the time. The Q(j) are exchangeable (the same distribution for every lag and the
+    about 1.8 ($$p = 4$$); with the standard normal distribution W rejects at 5% about 17% to
+    20% of the time. The $$Q(j)$$ are exchangeable (the same distribution for every lag and the
     same dependence between every pair), so their joint cumulants up to the third, simulated
-    for a grid of n with 10 lags (HONG_LI_NULL_CUMULANTS), give those of W for every p:
+    for a grid of n with 10 lags (`HONG_LI_NULL_CUMULANTS`), give those of W for every p:
 
     - E[W] = √p κ₁
     - Var(W) = κ₂ + (p - 1) κ₁₁
@@ -1034,15 +1036,16 @@ def get_hong_li_test(
 
     If the density forecasts are correct, the probability integral transforms (PIT, see
     `get_probability_integral_transform`) are independent and uniform on (0, 1), so the joint
-    density of every pair (PIT_t, PIT_(t-j)) is 1 on the unit square. The test estimates that
+    density of every pair of $$PIT_t$$ and $$PIT(t-j)$$ is 1 on the unit square. The test estimates that
     density with a kernel and measures its distance from 1, lag by lag: it detects a wrong
     shape of the forecast density and dependence the model misses together, where the
     Berkowitz test only looks at the mean, variance and first autocorrelation of the normal
     quantiles.
 
-    The formula is as follows, with U_t the n PITs, k the quartic kernel 15 / 16 (1 - u^2)^2 on
-    [-1, 1], K_h its boundary-modified version (see the notes) and h = S_U n^(-1/6) the bandwidth,
-    with S_U the standard deviation of U (ddof=1):
+    The formula is as follows, with $$U_t$$ the n PITs, k the quartic kernel $$15 / 16 * (1 - u^2)^2$$
+    for u from -1 to 1, $$K_h$$ its boundary-modified version (see the notes) and
+    $$h = S_U * n^(-1 / 6)$$ the bandwidth, with $$S_U$$ the standard deviation of U (with $$n - 1$$
+    in the denominator):
 
     - g_j(x_1, x_2) = sum(t=j+1..n, K_h(x_1, U_t) * K_h(x_2, U(t-j))) / (n - j)
     - M(j) = Integral((g_j(x_1, x_2) - 1)^2)
@@ -1052,16 +1055,16 @@ def get_hong_li_test(
     - Q(j) = h * ((n - j) * M(j) - A_h) / sqrt(V_0)
     - W = sum(j=1..p, Q(j)) / sqrt(p)
 
-    The Integral of M(j) runs over x_1 and x_2 from 0 to 1. In A_h the first Integral runs
+    The Integral of $$M(j)$$ runs over $$x_1$$ and $$x_2$$ from 0 to 1. In $$A_h$$ the first Integral runs
     over u from -1 to 1 and the second over u from -1 to b and over b from 0 to 1, with the
-    Integral of k_b over v from -1 to b. Both Integrals of V_0 run from -1 to 1, the inner one
-    over v and the outer one over u. Q(j) and the portmanteau statistic W over p = `lags`
+    Integral of $$k_b$$ over v from -1 to b. Both Integrals of $$V_0$$ run from -1 to 1, the inner one
+    over v and the outer one over u. $$Q(j)$$ and the portmanteau statistic W over p = `lags`
     lags are standard normal under the null as n grows.
 
     Only large values reject (the upper tail). The standard normal distribution is reached
     slowly, so the p-values come from the distribution of the statistics simulated under the
     null for the same number of observations and lags (see `get_hong_li_p_value`): on
-    simulated independent uniform PITs W (p = 4) then rejects at 5% about 4.3% of the time at
+    simulated independent uniform PITs W ($$p = 4$$) then rejects at 5% about 4.3% of the time at
     500 observations and 4.4% at 1,000, where the standard normal distribution gives 18% and
     17%.
 
@@ -1087,12 +1090,12 @@ def get_hong_li_test(
         with fewer than 20 observations or PITs without variation.
 
     Notes:
-        The statistic follows rugarch's HLTest as its documentation defines it. (n - j) M(j)
-        has an expected value of about A_h under the null, so A_h enters multiplied by h,
+        The statistic follows rugarch's HLTest as its documentation defines it. ($$n - j$$) $$M(j)$$
+        has an expected value of about $$A_h$$ under the null, so $$A_h$$ enters multiplied by h,
         the scale of the statistic; without it the statistic centres far below zero (around
         -60 on 1,000 independent uniform draws). Simulated independent uniforms give every
-        Q(j) a mean of about 0 and a standard deviation of about 1.2 at 500 to 2,000
-        observations, and W one of about 1.8 (p = 4), which the simulated null distribution
+        $$Q(j)$$ a mean of about 0 and a standard deviation of about 1.2 at 500 to 2,000
+        observations, and W one of about 1.8 ($$p = 4$$), which the simulated null distribution
         of the p-values takes into account. Unlike rugarch's HLTest, which compares the
         statistics with the standard normal distribution, the p-values here come from the
         simulated null distribution. The integral is a Gauss-Legendre rule on panels of a
@@ -1191,10 +1194,10 @@ def get_return_forecast(
     The forecast is the forecast half of the directional accuracy tests in
     `get_directional_accuracy_test`. The methods are:
 
-    - Momentum: the mean of the `window_size` returns up to t - 1, whose sign is the time
+    - Momentum: the mean of the `window_size` returns up to $$t - 1$$, whose sign is the time
       series momentum signal of Moskowitz, Ooi and Pedersen (2012)
     - Autoregressive: a + b·rₜ₋₁, with a and b the least-squares AR(1) of the returns on
-      their previous return over the `window_size` pairs up to t - 1
+      their previous return over the `window_size` pairs up to $$t - 1$$
 
     For more information, see the following paper:
 
@@ -1383,12 +1386,12 @@ def get_model_confidence_set(
     """
     Calculate the Model Confidence Set (MCS) of Hansen, Lunde and Nason: the set of models that
     contains the best model (the one with the lowest expected loss) with a probability of at
-    least 1 - alpha, found by eliminating the worst model until the remaining ones are equally
+    least $$1 - alpha$$, found by eliminating the worst model until the remaining ones are equally
     good.
 
     Where the Diebold-Mariano test compares two forecasts, the MCS compares any number at once
     and keeps every model the data cannot tell apart from the best. Starting from all m models,
-    with L_i,t the loss of model i at t and bars for averages over t:
+    with $$L_{i,t}$$ the loss of model i at t and bars for averages over t:
 
     - d_ij = mean(L_i) - mean(L_j) and d_i = mean(L_i) - (1 / m) Σ_j mean(L_j)
     - t_ij = d_ij / √Var(d_ij) and t_i = d_i / √Var(d_i)
@@ -1399,10 +1402,11 @@ def get_model_confidence_set(
       eliminated and the test is repeated on the remaining models
 
     The variances are the mean squared deviation of the bootstrap averages from the full
-    sample, Var(d_i) = (1 / B) Σ_b (d*_i - d_i)^2, from B resamples of the periods drawn with the
-    stationary bootstrap of Politis and Romano (1994) (blocks of a random length with mean
-    `block_size`, see `estimation_model.get_bootstrap_indices`), which keeps the dependence of the
-    losses over time. The same resamples serve every step. The MCS p-value of a model is the
+    sample, $$var(d_i) = sum(b=1..B, (d_{i,b} - d_i)^2) / B$$ with $$d_{i,b}$$ the $$d_i$$ of resample b,
+    from B resamples of the periods drawn with the stationary bootstrap of Politis and Romano
+    (1994) (blocks of a random length with mean `block_size`, see
+    `estimation_model.get_bootstrap_indices`), which keeps the dependence of the losses over
+    time. The same resamples serve every step. The MCS p-value of a model is the
     largest p-value of the steps up to its elimination, and the last model has an MCS p-value of
     1; the models with an MCS p-value of at least alpha form the confidence set.
 
@@ -1413,12 +1417,12 @@ def get_model_confidence_set(
     - Politis, D.N. and Romano, J.P. (1994). "The Stationary Bootstrap." Journal of the
     American Statistical Association, 89(428), 1303-1313.
 
-    Like arch, the variance of each t_ij of the range statistic is that of the bootstrap
+    Like arch, the variance of each $$t_ij$$ of the range statistic is that of the bootstrap
     averages with 1 added to its zero diagonal.
 
     In samples of a few hundred periods the range statistic eliminates a model too often:
     with four models of equal expected loss over 250 periods (500 resamples) it eliminated at
-    least one about 14% of the time at alpha = 0.1 and 8% at alpha = 0.05, and arch's MCS about
+    least one about 14% of the time at $$alpha = 0.1$$ and 8% at $$alpha = 0.05$$, and arch's MCS about
     12% and 6%, where the max statistic stays close to alpha (8% and 5%). Prefer the max
     statistic for short samples.
 
@@ -1611,7 +1615,7 @@ def get_data_snooping_test(
     - I_b = 0 if V_b <= V
     - P Value = sum(b=1..B, I_b) / B
 
-    with bar(d_k) the average differential of strategy k over the n periods, bar(d_{k,b}) the
+    with $$bar(d_k)$$ the average differential of strategy k over the n periods, $$bar(d_{k,b})$$ the
     average of the b-th bootstrap resample and the maximum over the strategies k.
 
     The formula for the SPA test is as follows:
@@ -1626,18 +1630,18 @@ def get_data_snooping_test(
     - hat(mu_k) = 0 if bar(d_k) < -sqrt(hat(omega_k)^2 / n * 2 * ln(ln(n)))
     - hat(mu_k) = bar(d_k)
 
-    with hat(omega_k)^2 the stationary bootstrap variance of sqrt(n) * bar(d_k) (see
+    with $$hat(omega_k)^2$$ the stationary bootstrap variance of $$sqrt(n) * bar(d_k)$$ (see
     `get_stationary_bootstrap_variance`) and the inner maximum over the strategies k.
-    hat(mu_k) is max(bar(d_k), 0) for the Lower test, the two piecewise lines for the
-    Consistent test and bar(d_k) for the Upper test.
+    $$hat(mu_k)$$ is $$max(bar(d_k), 0)$$ for the Lower test, the two piecewise lines for the
+    Consistent test and $$bar(d_k)$$ for the Upper test.
 
     The formula for the StepM test is as follows:
 
     - t_k = sqrt(n) * bar(d_k) / hat(omega_k)
     - c = Q_{1-alpha}(max(sqrt(n) * (bar(d_{k,b}) - bar(d_k)) / hat(omega_k)))
 
-    with Q_{1-alpha} the 1 - alpha quantile over the B resamples and the maximum over the
-    active strategies; every strategy starts out active. Every active strategy with t_k > c
+    with $$Q_{1-alpha}$$ the $$1 - alpha$$ quantile over the B resamples and the maximum over the
+    active strategies; every strategy starts out active. Every active strategy with $$t_k > c$$
     beats the benchmark and is no longer active; the step is repeated until it finds no
     further strategy.
 
@@ -1810,10 +1814,11 @@ def get_mincer_zarnowitz_test(
     - D = R * hat(beta) - r
     - F = W / 2
 
-    with the regression fitted by least squares, hat(beta) = (a, b)', R the 2 x 2 identity
-    matrix and r = (0, 1)'. F is F-distributed with 2 and n - 2 degrees of freedom.
-    cov(hat(beta)) is the ordinary least squares covariance, or the Newey-West covariance
-    with `lags` lags, which an h-step forecast needs (h - 1 lags) as its errors overlap.
+    with the regression fitted by least squares, $$hat(beta)$$ the vector of the estimated a and b,
+    R the 2 by 2 identity matrix and r the vector of 0 and 1. F is F-distributed with 2 and
+    $$n - 2$$ degrees of freedom.
+    $$cov(hat(beta))$$ is the ordinary least squares covariance, or the Newey-West covariance
+    with `lags` lags, which an h-step forecast needs ($$h - 1$$ lags) as its errors overlap.
 
     For more information, see the following paper:
 
@@ -1907,11 +1912,10 @@ def get_clark_west_test(
     - SE(mean(f)) = s / sqrt(n)
     - P Value = 1 - Phi(CW)
 
-    with model 1 the smaller, restricted model and model 2 the larger one. SE is the standard
-    error of a regression of f_t on a constant, with s the standard deviation of f (ddof = 1),
-    or its Newey-West version with `lags` lags for an h-step forecast (h - 1 lags). The
-    p-value is one-sided, with Phi the standard normal distribution function: a positive CW
-    favours the larger model.
+    with model 1 the smaller, restricted model and model 2 the larger one. SE is the standard error of a regression of
+    $$f_t$$ on a constant, with s the standard deviation of f (with $$n - 1$$ in the denominator), or its Newey-West
+    version with `lags` lags for an h-step forecast ($$h - 1$$ lags). The p-value is one-sided, with $$Phi$$ the standard
+    normal distribution function: a positive CW favours the larger model.
 
     For more information, see the following paper:
 

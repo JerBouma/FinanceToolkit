@@ -155,9 +155,9 @@ def _dcc_correlations(
     residuals: np.ndarray, a: float, b: float, unconditional: np.ndarray
 ) -> np.ndarray:
     """
-    The conditional correlation matrices of the DCC(1,1) model: Q_t is a linear recursion,
-    Q_t = (1 - a - b) Q̄ + a z_{t-1} z_{t-1}' + b Q_{t-1}, computed for every element at once,
-    and R_t is Q_t scaled to a unit diagonal.
+    The conditional correlation matrices of the DCC(1,1) model: $$Q_t$$ is a linear recursion,
+    $$Q_t = (1 - a - b) * bar(Q) + a * z_{t-1} * z_{t-1}' + b * Q_{t-1}$$, computed for every element at once,
+    and $$R_t$$ is $$Q_t$$ scaled to a unit diagonal.
     """
     t, n = residuals.shape
     outer = residuals[:, :, None] * residuals[:, None, :]
@@ -177,8 +177,8 @@ def get_dcc_garch(returns: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, float]
     the correlations between assets change from period to period.
 
     Every series gets its own GARCH(1,1) volatility, and the correlation of the
-    standardized residuals follows Q_t = (1 - a - b) Q̄ + a z_{t-1} z_{t-1}' + b Q_{t-1},
-    with Q̄ their unconditional correlation. Correlations between assets tend to rise in
+    standardized residuals follows $$Q_t = (1 - a - b) * bar(Q) + a * z_{t-1} * z_{t-1}' + b * Q_{t-1}$$,
+    with $$bar(Q)$$ their unconditional correlation. Correlations between assets tend to rise in
     crises, exactly when diversification is needed most; a rolling correlation sees that
     late and depends on its window, the DCC model updates it every period.
 
@@ -292,11 +292,11 @@ def get_unobserved_components(
     - psi_star(t+1) = rho * (-sin(lambda) * psi_t + cos(lambda) * psi_{star,t}) + kappa_{star,t}
     - Cycle Period = 2 * pi / lambda
 
-    with mu_t the trend, psi_t the cycle and epsilon_t the irregular noise, normal with mean 0.
-    The trend is the local level (mu(t+1) = mu_t + eta_t), the local linear trend
-    (mu(t+1) = mu_t + beta_t + eta_t with the slope beta_t) or the smooth trend (the local linear
-    trend without eta_t, an integrated random walk). The cycle is damped (0 < rho < 1) and
-    stochastic, of frequency lambda. The variances, rho and lambda are fitted by Maximum
+    with $$mu_t$$ the trend, $$psi_t$$ the cycle and $$epsilon_t$$ the irregular noise, normal with mean 0.
+    The trend is the local level ($$mu(t+1) = mu_t + eta_t$$), the local linear trend
+    ($$mu(t+1) = mu_t + beta_t + eta_t$$ with the slope $$beta_t$$) or the smooth trend (the local linear
+    trend without $$eta_t$$, an integrated random walk). The cycle is damped (0 < rho < 1) and
+    stochastic, of frequency $$lambda$$. The variances, rho and $$lambda$$ are fitted by Maximum
     Likelihood with the Kalman filter, and the components are the smoothed estimates, which
     use the whole sample (statsmodels UnobservedComponents).
 

@@ -48,8 +48,8 @@ def get_implied_cost_of_capital(
         - r_MPEG = A + sqrt(A^2 + (EPS_2 - EPS_1) / P_0)
         - A = DPS_1 / (2 * P_0)
 
-    Where r_PEG is the PEG rate, r_MPEG the MPEG rate, EPS_1 and EPS_2 are the expected
-    earnings per share of the next two years, P_0 the share price today and DPS_1 the expected
+    Where $$r_PEG$$ is the PEG rate, $$r_MPEG$$ the MPEG rate, $$EPS_1$$ and $$EPS_2$$ are the expected
+    earnings per share of the next two years, $$P_0$$ the share price today and $$DPS_1$$ the expected
     dividends per share of the next year. The MPEG rate is the positive root of Easton's
     valuation equation, whose formula is as follows (the second line is the first simplified):
 
@@ -99,7 +99,7 @@ def get_implied_cost_of_capital(
 
 def _solve_rate(difference, lower: float = LOWEST_RATE) -> float:
     """
-    The rate within (lower, HIGHEST_RATE) at which a valuation equation's value minus the price
+    The rate within (lower, `HIGHEST_RATE`) at which a valuation equation's value minus the price
     is zero, NaN when the difference does not change sign in between.
     """
     try:
@@ -254,8 +254,8 @@ def get_gebhardt_lee_swaminathan_cost_of_capital(
         - FROE_t = FROE_3 + (t - 3) / 9 * (Target ROE - FROE_3) if t >= 4
         - B_t = B(t-1) + FROE_t * B(t-1) * (1 - Payout Ratio)
 
-    Where B_0 is the book value per share today, EPS_t the expected earnings per share of year t,
-    FROE_t the forecast return on equity of year t (t up to 12) and r the implied cost of equity,
+    Where $$B_0$$ is the book value per share today, $$EPS_t$$ the expected earnings per share of year t,
+    $$FROE_t$$ the forecast return on equity of year t (t up to 12) and r the implied cost of equity,
     a yearly rate, annually compounded.
 
     See: Gebhardt, W. R., Lee, C. M. C. and Swaminathan, B. (2001). Toward an Implied Cost of

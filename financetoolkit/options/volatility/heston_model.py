@@ -68,7 +68,7 @@ def get_heston_characteristic_function(
     rho: float,
 ) -> np.ndarray:
     """
-    Calculate the characteristic function of the log return X = ln(S_T / F) in the Heston
+    Calculate the characteristic function of the log return $$X = ln(S_T / F)$$ in the Heston
     (1993) model: the Fourier transform of its distribution, from which the option prices
     follow, in the form of Albrecher, Mayer, Schoutens and Tistaert (2007) ("the little
     Heston trap").
@@ -101,7 +101,7 @@ def get_heston_characteristic_function(
     Returns:
         np.ndarray: E[e^(iuX)] for every u.
 
-    As an example, φ(-i) = E[S_T / F] = 1 (the forward is the expected price) and φ(1):
+    As an example, $$phi(-i) = E(S_T / F)$$, which is 1 (the forward is the expected price), and $$phi(1)$$:
 
     ```python
     import numpy as np
@@ -147,18 +147,18 @@ def get_heston_moment_explosion_time(
     rho: float,
 ) -> float:
     """
-    Calculate the time at which the moment E[S_T^p] of the stock price explodes in the
+    Calculate the time at which the moment $$E(S_T^p)$$ of the stock price explodes in the
     Heston (1993) model, following Andersen and Piterbarg (2007): the expiration from which
     the moment is infinite, while it is finite for every expiration before it.
 
     Moments of an order between 0 and 1 never explode, and neither does a moment of a higher
     order when the variance reverts fast enough against the correlation.
 
-    The moment is E[S_T^p] = F^p * e^(A(T) + B(T) * v0), where B solves the Riccati equation
-    dB / dt = σ²B² / 2 + (ρσp - κ)B + p(p - 1) / 2 from B(0) = 0, and the moment explodes when B
-    does. The time follows from integrating that equation from 0 to infinity.
+    The moment is $$E(S_T^p) = F^p * e^(A(T) + B(T) * v_0)$$, where B solves the Riccati equation
+    $$d B / d t = sigma^2 * B^2 / 2 + (rho * sigma * p - kappa) * B + p * (p - 1) / 2$$ from
+    $$B(0) = 0$$, and the moment explodes when B does. The time follows from integrating that equation from 0 to infinity.
 
-    The explosion time T_star is infinite when p(p - 1) ≤ 0, or when D ≥ 0 and b < 0. Otherwise the
+    The explosion time $$T_star$$ is infinite when $$p * (p - 1) <= 0$$, or when $$D >= 0$$ and $$b < 0$$. Otherwise the
     formula is as follows:
 
     - b = rho * sigma * p - kappa
@@ -166,10 +166,10 @@ def get_heston_moment_explosion_time(
     - T_star = 1 / sqrt(D) * ln((b + sqrt(D)) / (b - sqrt(D))) if D > 0
     - T_star = 2 / sqrt(-D) * (pi / 2 - arctan(b / sqrt(-D))) if D < 0
 
-    Where the first T_star line holds for D > 0 and b ≥ 0, p is the order of the moment, κ is the speed of
-    mean reversion of the variance, σ the volatility of the variance and ρ the correlation between the stock
-    and its variance. The jumps of the Bates model have finite moments of every order, so the same time holds
-    there.
+    Where the first $$T_star$$ line holds for $$D > 0$$ and $$b >= 0$$, p is the order of the moment, $$kappa$$ is the
+    speed of mean reversion of the variance, $$sigma$$ the volatility of the variance and $$rho$$ the correlation
+    between the stock and its variance. The jumps of the Bates model have finite moments of every order, so the same
+    time holds there.
 
     Args:
         order (float): The order p of the moment E[S_T^p].
@@ -181,10 +181,10 @@ def get_heston_moment_explosion_time(
         float: The explosion time T* in years, np.inf if the moment never explodes.
 
     Notes:
-        The Carr-Madan transform (the fast Fourier transform of get_heston_price and
-        get_bates_price) needs
+        The Carr-Madan transform (the fast Fourier transform of `get_heston_price` and
+        `get_bates_price`) needs
         the moment of order α + 1 of the damping α to be finite, and is accurate only with a
-        margin above it (see fourier_model.FFT_MOMENT_ORDER). References: Andersen, L. B. G.
+        margin above it (see `fourier_model.FFT_MOMENT_ORDER`). References: Andersen, L. B. G.
         and Piterbarg, V. V. (2007). "Moment Explosions in Stochastic Volatility Models."
         Finance and Stochastics, 11(1), 29-50. Checked against a numerical integration of the
         Riccati equation, which blows up at the same time to 1e-8.
@@ -247,13 +247,13 @@ def get_heston_price(
     downward sloping skew of equity options, and the volatility of the variance curves the
     smile.
 
-    The model is dS = (r - q)S dt + √v S dW_1 and dv = κ(θ - v) dt + σ√v dW_2, with
-    dW_1 dW_2 = ρ dt. The price follows from the characteristic function in the form of
-    Albrecher et al. (2007) (see get_heston_characteristic_function) with the Fourier pricer
-    of the Toolkit (see fourier_model.get_fourier_price): Lewis' integral by default, or the
+    The model is $$d S = (r - q) * S * d t + sqrt(v) * S * d W_1$$ and
+    $$d v = kappa * (theta - v) * d t + sigma * sqrt(v) * d W_2$$, with $$d W_1 * d W_2 = rho * d t$$. The price follows
+    from the characteristic function in the form of Albrecher et al. (2007) (see `get_heston_characteristic_function`)
+    with the Fourier pricer of the Toolkit (see `fourier_model.get_fourier_price`): Lewis' integral by default, or the
     COS method or the Carr-Madan fast Fourier transform.
 
-    The formula is as follows, with C and D of get_heston_characteristic_function:
+    The formula is as follows, with C and D of `get_heston_characteristic_function`:
 
     - phi(u) = exp(C + D * v_0)
     - Call = S * exp(-q * T) - sqrt(F * K) * exp(-r * T) / pi *
@@ -263,19 +263,19 @@ def get_heston_price(
     Where Re is the real part, i the imaginary unit and Integral(0, Infinity, f) the integral of f over u from
     0 to infinity.
 
-    Where S is the stock price, K is the strike price, F = S * e^((r - q)T) the forward price,
+    Where S is the stock price, K is the strike price, $$F = S * e^((r - q) * T)$$ the forward price,
     r is the continuously compounded risk-free rate, q is the continuous dividend yield, T is
-    the time to expiration in years, v0 is the variance today, κ the speed of mean reversion,
-    θ the long-run variance, σ the volatility of the variance and ρ the correlation. The
-    variance stays above zero when the Feller condition 2κθ ≥ σ² holds; the price is defined
-    either way.
+    the time to expiration in years, $$v_0$$ is the variance today, $$kappa$$ the speed of mean
+    reversion, $$theta$$ the long-run variance, $$sigma$$ the volatility of the variance and $$rho$$ the
+    correlation. The variance stays above zero when the Feller condition
+    $$2 * kappa * theta >= sigma^2$$ holds; the price is defined either way.
 
-    The Carr-Madan transform needs the moment E[S_T^(α + 1)] of its damping α
-    to be finite, and in the Heston model that moment explodes at a finite time when ρσ(α + 1)
-    exceeds κ, or σ is large (see get_heston_moment_explosion_time). Close to the explosion the
-    transform aliases the damped price into errors of 0.1 or more. When the moment of order
-    4 (α + 1 with a margin of 1.5, see fourier_model.FFT_MOMENT_ORDER) is infinite at the
-    expiration, the price is taken with the Lewis method instead and a warning says so.
+    The Carr-Madan transform needs the moment $$E(S_T^(alpha + 1))$$ of its damping $$alpha$$ to be finite, and in the
+    Heston model that moment explodes at a finite time when $$rho * sigma * (alpha + 1)$$ exceeds $$kappa$$, or
+    $$sigma$$ is large (see `get_heston_moment_explosion_time`). Close to the explosion the transform aliases the damped
+    price into errors of 0.1 or more. When the moment of order 4 ($$alpha + 1$$ with a margin of 1.5, see
+    `fourier_model.FFT_MOMENT_ORDER`) is infinite at the expiration, the price is taken with the Lewis method instead
+    and a warning says so.
 
     Referenced against:
     - QuantLib, AnalyticHestonEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_heston_engine.html
@@ -316,7 +316,7 @@ def get_heston_price(
         method agrees within 1e-10, the COS method within 1e-8 for typical parameters and 6e-7
         for a volatile variance with a slow mean reversion (σ = 1.5, κ = 0.5, ρ = -0.9 over
         five years), and the FFT within 1e-6 where it applies.
-        - FinancePy's Heston.value_weber agrees with the Lewis method within 1e-10.
+        - FinancePy's `Heston.value_weber` agrees with the Lewis method within 1e-10.
 
     As an example:
 
@@ -407,8 +407,8 @@ def get_bates_price(
 
     The jumps are independent of the diffusion, so the characteristic function of the log
     return is the product of the Heston one and the compensated jump part of the Merton model
-    (see get_heston_characteristic_function and get_merton_characteristic_function), priced
-    with the Fourier pricer of the Toolkit (see fourier_model.get_fourier_price).
+    (see `get_heston_characteristic_function` and `get_merton_characteristic_function`), priced
+    with the Fourier pricer of the Toolkit (see `fourier_model.get_fourier_price`).
 
     The formula is as follows:
 
@@ -424,12 +424,12 @@ def get_bates_price(
     Where S is the stock price, K is the strike price, F = S * e^((r - q)T) the forward price,
     r is the continuously compounded risk-free rate, q is the continuous dividend yield, T is
     the time to expiration in years, v0, κ, θ, σ and ρ are the Heston parameters (see
-    get_heston_price), λ is the jump intensity (jumps per year) and μ and δ are the mean and
+    `get_heston_price`), λ is the jump intensity (jumps per year) and μ and δ are the mean and
     standard deviation of the log jump size. With λ = 0 it is the Heston price.
 
     The lognormal jumps have finite moments of every order, so the moment condition of the
     Carr-Madan transform is that of the Heston part: when its moment of order 4
-    is infinite at the expiration (see get_heston_price), the price is taken with the Lewis
+    is infinite at the expiration (see `get_heston_price`), the price is taken with the Lewis
     method instead and a warning says so.
 
     Referenced against:
@@ -561,7 +561,7 @@ def get_heston_parameters(
     by its Black-Scholes vega, which to first order is its error in implied volatility and is
     far cheaper than inverting every model price. A soft-l1 loss with a scale of one
     volatility point keeps a few stale or wide quotes from dominating. The search is a
-    bounded trust-region least squares (scipy.optimize.least_squares) from two fixed
+    bounded trust-region least squares (`scipy.optimize.least_squares`) from two fixed
     starting points around the at-the-money variance, keeping the best, and prices each
     expiration with the COS method of 256 terms. That is within 1e-8 of the exact price for
     the typical parameters of equity smiles, but a volatile variance with a slow mean reversion
@@ -579,14 +579,15 @@ def get_heston_parameters(
     - s = 0.01
     - Feller Ratio = 2 * kappa * theta / sigma^2
 
-    With Soft Loss the soft-l1 loss and C_Heston evaluated at the parameters v0, κ, θ, σ and ρ.
+    With Soft Loss the soft-l1 loss and $$C_Heston$$ evaluated at the parameters $$v_0$$, $$kappa$$, $$theta$$,
+    $$sigma$$ and $$rho$$.
 
-    Where K_i, T_i and σ_i are the strike price, time to expiration and market implied
-    volatility of quote i, C_Heston is the Heston call price (see get_heston_price) and C_BS
-    and Vega_BS are the Black-Scholes price and vega. The call and the put of a strike carry
+    Where $$K_i$$, $$T_i$$ and $$sigma_i$$ are the strike price, time to expiration and market implied
+    volatility of quote i, $$C_Heston$$ is the Heston call price (see `get_heston_price`) and $$C_BS$$
+    and $$Vega_BS$$ are the Black-Scholes price and vega. The call and the put of a strike carry
     the same implied volatility error (both models satisfy put-call parity), so calls are
-    fitted throughout. The Feller condition (ratio ≥ 1) is reported, not imposed: fits to
-    equity smiles commonly break it, as the steep short-dated skew asks for a high σ, and
+    fitted throughout. The Feller condition (a ratio of at least 1) is reported, not imposed: fits to
+    equity smiles commonly break it, as the steep short-dated skew asks for a high $$sigma$$, and
     imposing it worsens the fit.
 
     Referenced against:

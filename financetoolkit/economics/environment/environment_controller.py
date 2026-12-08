@@ -243,7 +243,7 @@ class EnvironmentEconomics:
             pd.DataFrame: A DataFrame containing the Carbon Footprint.
 
         Notes:
-        - The data is the OECD dataset DSD_HSL@DF_HSL_FWB, indicator 12_9. The series ends in 2020, so a date range
+        - The data is the OECD dataset `DSD_HSL@DF_HSL_FWB`, indicator 12_9. The series ends in 2020, so a date range
           that starts after 2020 gives an empty DataFrame and later years are absent rather than NaN.
 
         As an example:

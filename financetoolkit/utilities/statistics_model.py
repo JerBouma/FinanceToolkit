@@ -314,7 +314,7 @@ def whole_range_period(cls: ClassType) -> ClassType:
     - The observations are grouped under one label, the end date (see `get_period_labels`), and
       the result is labelled by the first and last date of the data, e.g. "2023-01-03 to
       2025-12-31".
-    - A method with within_period measures the period from the returns within it.
+    - A method with `within_period` measures the period from the returns within it.
     - rolling, growth and transform, which need several periods, raise an InvalidArgumentError
       that says so.
 
@@ -346,7 +346,7 @@ def newey_west_long_run_variance(residuals: np.ndarray, lags: int) -> float:
     already-demeaned series. It corrects the KPSS and Phillips-Perron statistics and the
     Diebold-Mariano loss differential for serial correlation.
 
-    The formula is as follows, with gamma_l the l-th sample autocovariance of `residuals`:
+    The formula is as follows, with $$gamma_l$$ the l-th sample autocovariance of `residuals`:
 
     - lambda^2 = gamma_0 + 2 * sum(l=1..`lags`, (1 - l / (`lags` + 1)) * gamma_l)
 
@@ -921,7 +921,7 @@ def to_period_index(index: pd.Index) -> pd.PeriodIndex:
 
     Historical data is period indexed from the moment it is collected, so this is a
     check rather than a conversion: a frame that lost its PeriodIndex somewhere along
-    the way (for example through a reset_index) would otherwise fail deep inside a
+    the way (for example through a `reset_index`) would otherwise fail deep inside a
     calculation with an unhelpful AttributeError on `asfreq`.
 
     Args:
@@ -1015,7 +1015,7 @@ def by_own_trading_days(
     Pairing each one's own daily return instead would compare, after a holiday on one
     exchange, a two-day move with a one-day move.
 
-    With rolling_only=True, for a measure that is either one value over the whole sample or a
+    With `rolling_only`=True, for a measure that is either one value over the whole sample or a
     rolling series, only a call with a window (a `window` argument other than None) is
     calculated per column: a whole-sample measure skips the missing values itself.
 
@@ -1154,8 +1154,8 @@ def get_returns_between_shared_dates(returns: pd.DataFrame) -> pd.DataFrame:
     exchanges with different holidays) over the same span of time.
 
     The returns of the dates on which only some of the columns traded are compounded into the
-    next date all of them traded, so that no move is lost: Π (1 + r_t) - 1 over the dates
-    since the previous shared one. Pairing each one's own daily return instead would compare,
+    next date all of them traded, so that no move is lost: $$R_u = prod(t=s+1..u, 1 + r_t) - 1$$
+    for a shared date u, with s the previous shared one. Pairing each one's own daily return instead would compare,
     after a weekend, a coin's move since Sunday with a stock's move since Friday. The first
     shared date keeps its own return, as the dates before it lie outside the common sample,
     and the dates after the last shared date are left out.
@@ -1268,7 +1268,7 @@ def bounded_ffill(
     """
     Forward-fills only a single missing observation, and only when a later valid
     observation exists to bound the gap — never past the last real data point, and
-    never across a longer run of missing periods. Used ahead of pct_change so a data
+    never across a longer run of missing periods. Used ahead of `pct_change` so a data
     gap surfaces as a NaN growth/return rather than a fabricated flat one.
 
     Args:
@@ -1448,7 +1448,7 @@ def shift_periods(
     leaves the value after it without a previous value, rather than comparing 2021 with
     2019 as if they were a year apart. Other axes, daily periods among them (markets
     close on weekends and holidays), shift by position, where each ticker of a daily table
-    counts its own trading days (see apply_over_trading_days): the day after a holiday of its
+    counts its own trading days (see `apply_over_trading_days`): the day after a holiday of its
     exchange lines up with its last trading day.
 
     Args:
@@ -1555,7 +1555,7 @@ def calculate_compound_growth(
 ) -> pd.Series | pd.DataFrame:
     """
     Calculates the compound annual growth rate over a number of periods,
-    (Value / Previous Value) ^ (1 / Years) - 1, where both values are positive.
+    (Value / Previous Value) ^ $$(1 / Years) - 1$$, where both values are positive.
 
     Args:
         dataset (pd.Series | pd.DataFrame): the dataset to calculate the growth for.

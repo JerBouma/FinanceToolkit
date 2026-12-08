@@ -27,10 +27,10 @@ def default_max_lag(observations: int) -> int:
     Calculate the largest lag the automatic lag search of a unit root or cointegration test
     may try.
 
-    statsmodels' default, 12 * (n / 100) ** (1 / 4) (Schwert, 1989), leaves a short sample
+    statsmodels' default, $$12 * (n / 100)^(1 / 4)$$ (Schwert, 1989), leaves a short sample
     with more lagged differences than it can estimate: 16 quarterly observations allow 8
     lags, which leaves the test regression nearly without degrees of freedom and can return
-    a statistic of 0 with a p-value near 1. The search is therefore capped at (n - 5) // 3,
+    a statistic of 0 with a p-value near 1. The search is therefore capped at $$floor((n - 5) / 3)$$,
     which leaves 16 observations 3 lags; from about 35 observations on the cap no longer
     binds and statsmodels' default applies.
 
@@ -63,10 +63,11 @@ def get_adf_regression(
     statsmodels fits a regression for every candidate lag 0 to `max_lag` on the common
     sample (the observations left after the largest lag), each through a pseudo-inverse.
     Those regressions use the first columns of one design, ordered as the deterministic
-    terms, the lagged level and the lagged differences 1 to `max_lag`. With X = QR and
-    z = Q'dy, the residual sum of squares of the first p columns is
+    terms, the lagged level and the lagged differences 1 to `max_lag`. With $$X = Q * R$$ for the K
+    columns and $$z = Q' * Delta y$$, the residual sum of squares of the first p columns adds the
+    squares of the remaining elements of z to the residual sum of squares $$RSS_K$$ of all of them:
 
-    - RSS_p = ||dy - Qz||^2 + SUM(z_i^2 for i >= p)
+    - RSS_p = RSS_K + sum(i=p+1..K, z_i^2)
 
     so one decomposition gives all of them, and with them the AIC of every lag:
 
@@ -74,7 +75,7 @@ def get_adf_regression(
 
     The chosen lag (the smallest with the lowest AIC) is refitted on its own, longer
     sample, with the lagged level as the last column, where its t-statistic is
-    z_last x sign(R_last) / sigma, with sigma^2 = RSS / (n - p).
+    $$z_last * sign(R_last) / sigma$$, with $$sigma^2 = RSS / (n - p)$$.
 
     Referenced against:
     - statsmodels, adfuller: https://www.statsmodels.org/stable/generated/statsmodels.tsa.stattools.adfuller.html
@@ -409,19 +410,19 @@ def get_phillips_perron_test(
 
     - y_t = alpha + rho * y_(t-1) + [trend] + u_t
 
-    And computes the "Z_t" statistic, which adjusts the usual t-statistic on `rho` for
+    And computes the "$$Z_t$$" statistic, which adjusts the usual t-statistic on `rho` for
     the long-run-vs-short-run variance ratio of the (possibly autocorrelated,
     heteroskedastic) residuals `u_t`:
 
     - t_rho = (rho_hat - 1) / se(rho_hat)
     - gamma_0 = (1/n) * SUM(u_hat_t^2)      (short-run residual variance)
     - s = sqrt(SUM(u_hat_t^2) / (n - k))    (degrees-of-freedom corrected residual
-    standard error, with `k` the number of estimated coefficients)
+      standard error, with `k` the number of estimated coefficients)
     - lambda^2 = Newey-West long-run variance of u_hat_t, `lags` truncation lag
     - Z_t = sqrt(gamma_0 / lambda^2) * t_rho -
       (lambda^2 - gamma_0) / (2 * sqrt(lambda^2) * s) * (n * se(rho_hat))
 
-    This "Z_t" variant (as opposed to the "Z_rho" variant, which corrects
+    This "$$Z_t$$" variant (as opposed to the "$$Z_rho$$" variant, which corrects
     `n * (rho_hat - 1)` directly rather than the t-statistic) is implemented here because it
     is asymptotically pivotal to the same Dickey-Fuller tau distribution as the ADF
     t-statistic, so the same MacKinnon response surfaces apply: the finite-sample
@@ -441,7 +442,7 @@ def get_phillips_perron_test(
     - MacKinnon, J.G. (2010). "Critical Values for Cointegration Tests." Queen's Economics
     Department Working Paper No. 1227.
 
-    Also known as: PP test, Z_t test.
+    Also known as: PP test, $$Z_t$$ test.
 
     Referenced against:
     - arch, PhillipsPerron: https://bashtage.github.io/arch/unitroot/generated/arch.unitroot.PhillipsPerron.html
@@ -552,17 +553,14 @@ def get_zivot_andrews_test(
     Calculate the Zivot-Andrews test: whether a series has a unit root, allowing for a single
     structural break at an unknown (endogenously estimated) date.
 
-    The test runs statsmodels' zivot_andrews. The (A)DF test above assumes the deterministic component of the series (its
-    constant and/or trend) is stable throughout the sample. If a series instead has
-    a single one-time break -- e.g. a permanent level shift or a change in trend
-    slope -- the ordinary ADF test is biased towards not rejecting the unit root
-    even for a genuinely (trend-)stationary series with a break, since the break
-    inflates the estimated persistence of the series (Perron, 1989). The
-    Zivot-Andrews test addresses this by adding a break dummy to the ADF regression
-    and, rather than assuming a known break date, choosing the break date that is
-    most favorable to the stationary alternative -- the test statistic is the
-    minimum (most negative) t-statistic on the lagged-level coefficient across all
-    candidate break dates within the trimmed range.
+    The test runs statsmodels' `zivot_andrews`. The (A)DF test above assumes the deterministic component of the series
+    (its constant and/or trend) is stable throughout the sample. If a series instead has a single one-time break -- e.g. a
+    permanent level shift or a change in trend slope -- the ordinary ADF test is biased towards not rejecting the unit
+    root even for a genuinely (trend-)stationary series with a break, since the break inflates the estimated persistence
+    of the series (Perron, 1989). The Zivot-Andrews test addresses this by adding a break dummy to the ADF regression and,
+    rather than assuming a known break date, choosing the break date that is most favorable to the stationary alternative
+    -- the test statistic is the minimum (most negative) t-statistic on the lagged-level coefficient across all candidate
+    break dates within the trimmed range.
 
     For more information about the method, see the following papers:
 
@@ -713,7 +711,7 @@ def get_ers_critical_values(
     of Elliott, Rothenberg and Stock (1996) for a sample size.
 
     Table I of the paper gives them for 50, 100, 200 and 500 observations and asymptotically; for
-    other sample sizes they are interpolated linearly in 1 / T, and below 50 observations the
+    other sample sizes they are interpolated linearly in $$1 / T$$, and below 50 observations the
     values for 50 apply.
 
     Args:
@@ -757,11 +755,11 @@ def get_gls_detrended(
     - U = Y_alpha - Z_alpha * hat(delta)
     - y_{d,t} = y_t - z_t' * hat(delta)
 
-    with z_t = 1 (constant) or z_t = (1, t) (constant and trend), t = 1, ..., T, and
-    bar(c) = -7 (constant) or -13.5 (constant and trend). Y_alpha stacks the quasi-differences
-    y_{alpha,t} for t = 1, ..., T, and Z_alpha the quasi-differences of z_t alike. S(bar(alpha))
-    is the residual sum of squares, y_{d,t} the detrended series and S(1) the residual sum of
-    squares of the same regression at bar(alpha) = 1.
+    with $$z_t = 1$$ (constant) or $$z_t$$ holding 1 and t (constant and trend), t from 1 to T, and
+    $$bar(c) = -7$$ (constant) or -13.5 (constant and trend). $$Y_alpha$$ stacks the quasi-differences
+    $$y_{alpha,t}$$ for t from 1 to T, and $$Z_alpha$$ the quasi-differences of $$z_t$$ alike. $$S(bar(alpha))$$
+    is the residual sum of squares, $$y_{d,t}$$ the detrended series and $$S(1)$$ the residual sum of
+    squares of the same regression at $$bar(alpha) = 1$$.
 
     For more information about the method, see the following paper:
 
@@ -812,7 +810,7 @@ def get_autoregressive_fit(
     - Delta y_t = c + beta * t + b_0 * y(t-1) + sum(j=1..k, b_j * Delta y(t-j)) + e_t
     - hat(sigma)^2 = sum(hat(e_t)^2) / (n - m)
 
-    for t = `start` + 1, ..., T, with the constant c and the trend beta * t only when the
+    for t = `start` + 1, ..., T, with the constant c and the trend $$beta * t$$ only when the
     `regression` includes them, k = `lags` and `start` = k by default (the first observation
     with every lag), n the observations and m the coefficients.
 
@@ -866,8 +864,8 @@ def get_dickey_fuller_statistic(values: np.ndarray, lags: int) -> float:
     - SE(hat(gamma))^2 = hat(sigma)^2 * V_{1,1}
     - hat(sigma)^2 = sum(hat(epsilon_t)^2) / (n - p - 1)
 
-    fitted by OLS for t = p + 2, ..., T, with X the matrix of the regressors y(t-1) and
-    Delta y(t-i), V_{1,1} the first diagonal element of (X' * X)^(-1) and n the number of
+    fitted by OLS for $$t = p + 2$$, ..., T, with X the matrix of the regressors $$y(t-1)$$ and
+    Delta y(t-i), $$V_{1,1}$$ the first diagonal element of $$(X' * X)^(-1)$$ and n the number of
     observations of the regression.
 
     Args:
@@ -909,15 +907,15 @@ def get_dfgls_test(
     - Delta y_{d,t} = gamma * y_d(t-1) + sum(i=1..p, delta_i * Delta y_d(t-i)) + epsilon_t
     - DF GLS = hat(gamma) / SE(hat(gamma))
 
-    with y_d the GLS-detrended series at bar(alpha) (see `get_gls_detrended`),
-    bar(c) = -7 (constant) or -13.5 (constant and trend), the regression without
+    with $$y_d$$ the GLS-detrended series at $$bar(alpha)$$ (see `get_gls_detrended`),
+    $$bar(c) = -7$$ (constant) or -13.5 (constant and trend), the regression without
     deterministic terms and p = `lags`, or the number of lags that minimises the AIC up to
     `max_lag`, as in the Augmented Dickey-Fuller test.
 
     With a constant the statistic has the Dickey-Fuller distribution without deterministic
     terms, so its p-value and critical values are MacKinnon's (1994, 2010); with a trend the
     critical values are those of Table I of Elliott, Rothenberg and Stock (1996), interpolated
-    in 1 / T, and no p-value is given.
+    in $$1 / T$$, and no p-value is given.
 
     For more information about the method, see the following paper:
 
@@ -1020,22 +1018,22 @@ def get_ers_point_optimal_test(
     - hat(sigma)^2 = sum(hat(e_t)^2) / (n - m)
     - P_T = (S(bar(alpha)) - bar(alpha) * S(1)) / hat(omega)^2
 
-    with S(bar(alpha)) and S(1) the residual sums of squares of the quasi-differenced series
-    on its quasi-differenced deterministic terms at bar(alpha) and at 1, bar(c) = -7
+    with $$S(bar(alpha))$$ and $$S(1)$$ the residual sums of squares of the quasi-differenced series
+    on its quasi-differenced deterministic terms at $$bar(alpha)$$ and at 1, $$bar(c) = -7$$
     (constant) or -13.5 (constant and trend), see `get_gls_detrended`. The autoregression is
-    fitted by OLS, with the trend beta * t only with a trend and k = `lags` or the number of
-    lags that minimises the AIC up to `max_lag`. hat(omega)^2 is the autoregressive estimate
+    fitted by OLS, with the trend $$beta * t$$ only with a trend and k = `lags` or the number of
+    lags that minimises the AIC up to `max_lag`. $$hat(omega)^2$$ is the autoregressive estimate
     of the spectral density at frequency zero.
 
     Small values reject the unit root. The critical values are those of Table I of Elliott,
-    Rothenberg and Stock (1996), interpolated in 1 / T; the paper gives no p-values.
+    Rothenberg and Stock (1996), interpolated in $$1 / T$$; the paper gives no p-values.
 
     For more information about the method, see the following paper:
 
     - Elliott, G., Rothenberg, T.J. and Stock, J.H. (1996). "Efficient Tests for an
     Autoregressive Unit Root." Econometrica, 64(4), 813-836.
 
-    Also known as: ERS point-optimal test, P_T test, feasible point-optimal test.
+    Also known as: ERS point-optimal test, $$P_T$$ test, feasible point-optimal test.
 
     Args:
         series (pd.Series): A Series of values (e.g. prices, or a spread between two prices).
@@ -1121,10 +1119,10 @@ def get_ng_perron_test(
     - tau(k) = hat(b_0)^2 * sum(y_d(t-1)^2) / hat(sigma_k)^2
     - hat(sigma_k)^2 = sum(hat(e_t)^2) / (T - k_max)
 
-    with y_d the GLS-detrended series at bar(alpha) (see `get_gls_detrended`) and bar(c) = -7
-    (constant) or -13.5 (constant and trend). The first MP_T is with a constant, the second
-    with a trend. k minimises the modified AIC, every k from 0 to k_max = `max_lag` fitted on
-    the same sample (the observations after k_max).
+    with $$y_d$$ the GLS-detrended series at $$bar(alpha)$$ (see `get_gls_detrended`) and $$bar(c) = -7$$
+    (constant) or -13.5 (constant and trend). The first $$MP_T$$ is with a constant, the second
+    with a trend. k minimises the modified AIC, every k from 0 to $$k_max = `max_lag`$$ fitted on
+    the same sample (the observations after $$k_max$$).
 
     All four statistics reject the unit root when they are below their critical value; the
     critical values are the asymptotic ones of Table 1 of Ng and Perron (2001), which gives no

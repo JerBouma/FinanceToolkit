@@ -73,8 +73,8 @@ DEFAULT_MAX_WORKERS = 10
 def determine_max_workers() -> int:
     """
     Determines the number of worker threads used for concurrent API calls, taking the
-    FINANCETOOLKIT_MAX_WORKERS environment variable when it is set to a positive integer
-    and falling back to DEFAULT_MAX_WORKERS otherwise.
+    `FINANCETOOLKIT_MAX_WORKERS` environment variable when it is set to a positive integer
+    and falling back to `DEFAULT_MAX_WORKERS` otherwise.
 
     Returns:
         int: The number of worker threads to use.
@@ -115,11 +115,11 @@ def run_in_parallel(
     kinder to both the data providers' rate limits and the local machine.
 
     A worker that fails on its data, with a KeyError, IndexError, ValueError or
-    ZeroDivisionError (as handle_errors reports them), is logged and left out of the
+    ZeroDivisionError (as `handle_errors` reports them), is logged and left out of the
     result, so one ticker without usable data does not discard the others' results. Any
     other exception, such as an AttributeError or TypeError that points to a defect, is
     re-raised here instead of dying silently inside its thread, as is every exception
-    when FINANCETOOLKIT_STRICT_ERRORS is set.
+    when `FINANCETOOLKIT_STRICT_ERRORS` is set.
 
     Args:
         worker (Callable): The function to execute for each tuple of arguments.
@@ -220,7 +220,7 @@ def convert_period_end_dates_to_calendar_periods(
 
     A fiscal period is a span of time, not a point, and the date a provider reports is
     only its final day. Labelling by that final day alone puts NVIDIA's fiscal year
-    February 2023 - January 2024 in calendar 2024, even though eleven of its twelve
+    February $$2023 - January$$ 2024 in calendar 2024, even though eleven of its twelve
     months are 2023. The convention applied here is therefore the majority rule:
 
         - Yearly: a fiscal year ending in January through May has at least seven of its
@@ -236,14 +236,14 @@ def convert_period_end_dates_to_calendar_periods(
     Both rules are the same rule at two frequencies: NVIDIA's fiscal 2024 is labelled 2023
     and its four quarters are labelled 2023Q1 through 2023Q4. A year ending in November,
     December or January keeps its four quarters within the label of its year. Any other
-    year end splits them over two calendar years: Oracle's fiscal 2024 (June 2023 - May
+    year end splits them over two calendar years: Oracle's fiscal 2024 (June $$2023 - May$$
     2024) is labelled 2023 with quarters 2023Q3 through 2024Q2, and Apple's fiscal 2024
-    (October 2023 - September 2024) is labelled 2024 with quarters 2023Q4 through 2024Q3.
+    (October $$2023 - September$$ 2024) is labelled 2024 with quarters 2023Q4 through 2024Q3.
     A yearly figure is therefore not the sum of the four quarters with the same year label
     for such a company.
 
     A period ending in the first five days of a month is treated as ending in the month
-    before (see determine_period_end_months). Companies with a 52/53-week fiscal year end
+    before (see `determine_period_end_months`). Companies with a 52/53-week fiscal year end
     their periods on a fixed weekday, up to a few days past a month end: Home Depot's
     quarter ending 3 August 2025 covers May to July and Western Digital's fiscal year
     ending 1 July 2022 covers July 2021 to June 2022. Yahoo Finance reports such periods at
@@ -319,7 +319,7 @@ def determine_period_end_dates(
     Determines the last day of the fiscal period behind every statement column per ticker.
 
     Statements are labelled with calendar periods (see
-    convert_period_end_dates_to_calendar_periods), but a fiscal period ends on its own date:
+    `convert_period_end_dates_to_calendar_periods`), but a fiscal period ends on its own date:
     Microsoft's fiscal year labelled 2023 ends on 30 June 2023 and NVIDIA's fiscal year
     labelled 2023 on 28 January 2024. That date is what daily ratios need (the figures of a
     period apply from its end) and what currency translation needs (the closing rate on the
@@ -330,11 +330,11 @@ def determine_period_end_dates(
     supplied to the Toolkit), the end of the last month the period can end in given its label
     is used, so that figures are not applied before the period ended (a 52/53-week period
     ending in the first five days of the next month counts as ending in that month, see
-    convert_period_end_dates_to_calendar_periods):
+    `convert_period_end_dates_to_calendar_periods`):
 
         - A label that was not moved from its fiscal period ends at the end of the labelled
           period (31 December for a year, the last day of the quarter for a quarter).
-        - A label that was moved back (listed in fiscal_year_adjustments) belongs to a fiscal
+        - A label that was moved back (listed in `fiscal_year_adjustments`) belongs to a fiscal
           year ending in January through May of the next year, so it ends at the latest on
           31 May of that year, or to a fiscal quarter ending in the month after the labelled
           quarter, so it ends at the latest on the last day of that month.
@@ -450,7 +450,7 @@ def determine_availability_dates(
     A filing date within a week of the period end is not a real filing date
     (FinancialModelingPrep reports about the period end for companies that do not file with
     the SEC), so such a period has no availability date, as has a period without either date
-    (Yahoo Finance and supplied statements report none). With deadline_months, such a period
+    (Yahoo Finance and supplied statements report none). With `deadline_months`, such a period
     is available from its period end plus that many months instead, the latest day it can have
     been filed by.
 
@@ -526,8 +526,8 @@ def dividend_adjusted_close(close: pd.Series, dividends: pd.Series) -> pd.Series
     by the close of the day before, so the return of an ex-dividend day is Close /
     (Previous Close - Dividend) - 1.
 
-    The formula is as follows, with the product over the E ex-dividend dates after the day, Dividend_e the dividend
-    and Previous Close_e the close of the day before ex-dividend date e:
+    The formula is as follows, with the product over the E ex-dividend dates after the day, $$Dividend_e$$ the dividend
+    and $$Previous Close_e$$ the close of the day before ex-dividend date e:
 
     - Adj Close = Close * prod(e=1..E, 1 - Dividend_e / Previous Close_e)
 
@@ -559,7 +559,7 @@ def enrich_historical_data(
     following columns:
 
         - Return: The return for the given period.
-        - Cumulative Return: The growth of 1 invested at the start, the product of (1 + Return):
+        - Cumulative Return: The growth of 1 invested at the start, the product of ($$1 + Return$$):
           1.0 on the first date and 1.25 after a 25% gain.
 
     The return is calculated as the percentage change in the given return column.
@@ -569,8 +569,8 @@ def enrich_historical_data(
 
     Volatility, Excess Return and Excess Volatility are not calculated here. These are
     available as dedicated, reusable calculations in the Risk module (e.g.
-    risk_model.get_volatility, risk_model.get_excess_volatility) and the Performance module
-    (e.g. performance_model.get_excess_return).
+    `risk_model.get_volatility`, `risk_model.get_excess_volatility`) and the Performance module
+    (e.g. `performance_model.get_excess_return`).
 
     Args:
         historical_data (pd.DataFrame): A pandas DataFrame object containing the historical stock data
@@ -627,7 +627,7 @@ def prepare_supplied_historical_data(
         - A date that occurs more than once keeps its last row, with a warning, as a repeated
           day would otherwise count twice in every average, sum and volatility.
         - Without a Return or Cumulative Return column, both are calculated per ticker from
-          Adj Close, as for retrieved data (see enrich_historical_data). Supplied returns are
+          Adj Close, as for retrieved data (see `enrich_historical_data`). Supplied returns are
           used as given.
 
     The supplied frame itself is not changed.
@@ -1005,7 +1005,7 @@ def match_holdings(holdings: pd.DataFrame) -> pd.Index:
     """
     Labels the holdings of one or more funds so that the same security has the same label in
     every fund. Two holdings are matched on an identifier both give: the ISIN when both have
-    one, else the CUSIP, else their label (see label_holdings). A security keeps the label of
+    one, else the CUSIP, else their label (see `label_holdings`). A security keeps the label of
     its first holding; securities that share a label (bonds of one issuer with the same name
     but another CUSIP) get their ISIN or CUSIP added to it, so they stay apart.
 
@@ -1557,7 +1557,7 @@ def deflate_with_price_index(
     price index such as the consumer price index, so that values from decades apart can be
     compared in real terms ("in September 2026 dollars").
 
-    The formula is as follows, with Price Index_Latest the index of the latest month:
+    The formula is as follows, with $$Price Index_Latest$$ the index of the latest month:
 
     - Real Value = Nominal Value * Price Index_Latest / Price Index
 
@@ -1742,8 +1742,9 @@ def get_non_trading_days(historical_data: pd.DataFrame, column: str) -> pd.DataF
 def delay_embedding(values: np.ndarray, dimension: int, delay: int = 1) -> np.ndarray:
     """
     The delay embedding of a series (Takens, 1981): every row holds `dimension` values of
-    the series, `delay` observations apart, X_i = [x_i, x_(i + delay), ...,
-    x_(i + (dimension - 1) * delay)], for every i the series is long enough for.
+    the series, `delay` observations apart: row $$X_i$$ holds $$x_i$$, $$x_{i+delay}$$ and so on up to the
+    value $$(`dimension` - 1) * `delay`$$ observations after $$x_i$$, for every i the series is long
+    enough for.
 
     Args:
         values (np.ndarray): The series.

@@ -92,7 +92,7 @@ class OptimizationConstruction:
         table: pd.DataFrame, weights: pd.Series, current: pd.Series | None
     ) -> pd.DataFrame:
         """
-        The table with a Turnover column, |w_i - w0_i| per asset and their sum for the
+        The table with a Turnover column, $$abs(w_i - w_{0,i})$$ per asset and their sum for the
         portfolio, when there are current weights.
         """
         if current is None:
@@ -118,7 +118,7 @@ class OptimizationConstruction:
         the rest, 1 - Σw, in a Cash row at the risk free rate (negative when borrowed above
         a net exposure of one), so the portfolio's expected return and Sharpe ratio include
         it. With current weights it adds the Turnover, and with a transaction cost the
-        Transaction Cost, the cost times |w_i - w0_i| per asset, which the portfolio's
+        Transaction Cost, the cost times $$abs(w_i - w_{0,i})$$ per asset, which the portfolio's
         expected return and Sharpe ratio are after, as the optimizers that take it maximize.
         """
         assets = weights
@@ -402,10 +402,10 @@ class OptimizationConstruction:
         - Every optimizer with weight bounds takes the same constraints. Sector and
           country bounds limit the total weight of the assets in a group (an asset
           without a sector or country, such as the benchmark, is in none). A gross
-          exposure limit is linearized with one extra variable t_i ≥ |w_i| per asset
-          (t_i ≥ w_i, t_i ≥ -w_i, Σ t_i ≤ the limit), so the solution stays exact. A
+          exposure limit is linearized with one extra variable $$t_i >= abs(w_i)$$ per asset
+          ($$t_i >= w_i$$, $$t_i >= -w_i$$ and $$sum(i=1..N, t_i)$$ at most the limit), so the solution stays exact. A
           maximum turnover from the current weights is linearized the same way, with one
-          variable d_i ≥ |w_i - w0_i| per asset and Σ d_i ≤ the limit (Lobo, Fazel and
+          variable $$d_i >= abs(w_i - w_{0,i})$$ per asset and $$sum(i=1..N, d_i)$$ at most the limit (Lobo, Fazel and
           Boyd, 2007). A combination of constraints no portfolio can meet raises an
           error before the optimization runs.
 
@@ -493,12 +493,12 @@ class OptimizationConstruction:
         of volatility above the risk free rate. It is the tangency portfolio, where a line from the risk free rate
         touches the efficient frontier.
 
-        The weights maximize (w'μ - r_f) / sqrt(w'Σw) subject to the weights summing to one
-        and lying between the minimum and maximum weight, with μ the annualized expected
-        returns, Σ the annualized covariance matrix and r_f the risk free rate.
+        The weights maximize $$(w' * mu - r_f) / sqrt(w' * Sigma * w)$$ subject to the weights summing to one
+        and lying between the minimum and maximum weight, with $$mu$$ the annualized expected
+        returns, $$Sigma$$ the annualized covariance matrix and $$r_f$$ the risk free rate.
 
-        An L2 regularization γ adds the penalty γ w'w to the variance in the denominator,
-        (w'μ - r_f) / sqrt(w'(Σ + γI)w), which moves the portfolio towards equal weights.
+        An L2 regularization $$gamma$$ adds the penalty $$gamma * w' * w$$ to the variance in the denominator,
+        $$(w' * mu - r_f) / sqrt(w' * (Sigma + gamma * I) * w)$$, which moves the portfolio towards equal weights.
 
         For more information, see the following papers:
 
@@ -981,9 +981,9 @@ class OptimizationConstruction:
         - w^T * mu = Target Return
         - sum(i=1..N, w_i) = 1
 
-        Where w are the weights of the N assets, Sigma their covariance matrix and mu their expected returns, both from
-        the chosen estimators and annualized, and the Target Return runs in evenly spaced steps (20 by default) from the
-        return of the minimum variance portfolio to the highest attainable one. Weight bounds, sector and country
+        Where w are the weights of the N assets, $$Sigma$$ their covariance matrix and $$mu$$ their expected returns, both
+        from the chosen estimators and annualized, and the Target Return runs in evenly spaced steps (20 by default) from
+        the return of the minimum variance portfolio to the highest attainable one. Weight bounds, sector and country
         bounds, net and gross exposure and a maximum turnover from the current weights constrain every portfolio. The
         table shows each portfolio's expected return, volatility, Sharpe ratio and weights. Merton (1972) derives the
         unconstrained frontier in closed form; with bounds it is found numerically.
@@ -1212,9 +1212,9 @@ class OptimizationConstruction:
         Teiletche (2010), whose volatility lies between that of the minimum variance and that of the equally weighted
         portfolio.
 
-        The formula for the Volatility Risk Parity sets the risk contribution RC_i of every asset, with w_i its
-        weight, Sigma the annualized covariance matrix and sigma_p the volatility of the portfolio of the N assets, to
-        its budget b_i times sigma_p:
+        The formula for the Volatility Risk Parity sets the risk contribution $$RC_i$$ of every asset, with $$w_i$$ its
+        weight, $$Sigma$$ the annualized covariance matrix and $$sigma_p$$ the volatility of the portfolio of the N
+        assets, to its budget $$b_i$$ times $$sigma_p$$:
 
         - sigma_p = sqrt(sum(i=1..N, sum(j=1..N, w_i * w_j * Sigma_{i,j})))
         - RC_i = w_i * sum(j=1..N, Sigma_{i,j} * w_j) / sigma_p
@@ -1232,10 +1232,10 @@ class OptimizationConstruction:
         The Mean Absolute Deviation Risk Parity gives every asset the same share, or its budgeted share, of the mean
         absolute deviation of the portfolio returns from their mean (Konno and Yamazaki, 1991).
 
-        The formula for the Mean Absolute Deviation Risk Parity starts from the return X_t of the portfolio in each of
-        the T periods, with w_i the weight and r_{i,t} the return of asset i of the N assets, and mu_p their average,
-        and sets the risk contribution RC_i of every asset, its weight times the derivative of MAD by that weight, to
-        its budget b_i times MAD:
+        The formula for the Mean Absolute Deviation Risk Parity starts from the return $$X_t$$ of the portfolio in each of
+        the T periods, with $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets, and $$mu_p$$ their
+        average, and sets the risk contribution $$RC_i$$ of every asset, its weight times the derivative of MAD by that
+        weight, to its budget $$b_i$$ times MAD:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - MAD = sum(t=1..T, abs(X_t - mu_p)) / T
@@ -1248,9 +1248,10 @@ class OptimizationConstruction:
         deviation of the portfolio below a return of zero (Sortino and Price, 1994), so only the periods in which the
         portfolio loses count.
 
-        The formula for the Semideviation Risk Parity starts from the return X_t of the portfolio in each of the T
-        periods, with w_i the weight and r_{i,t} the return of asset i of the N assets, and sets the risk contribution
-        RC_i of every asset, its weight times the derivative of SD by that weight, to its budget b_i times SD:
+        The formula for the Semideviation Risk Parity starts from the return $$X_t$$ of the portfolio in each of the T
+        periods, with $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets, and sets the risk
+        contribution $$RC_i$$ of every asset, its weight times the derivative of SD by that weight, to its budget $$b_i$$
+        times SD:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - SD = sqrt(sum(t=1..T, min(X_t, 0)^2) / T)
@@ -1262,9 +1263,9 @@ class OptimizationConstruction:
         The Lower Partial Moment Risk Parity gives every asset the same share, or its budgeted share, of the first
         lower partial moment of the portfolio below a return of zero, its average shortfall (Bawa, 1975).
 
-        The formula for the Lower Partial Moment Risk Parity starts from the return X_t of the portfolio in each of
-        the T periods, with w_i the weight and r_{i,t} the return of asset i of the N assets, and sets the risk
-        contribution RC_i of every asset, its weight times the derivative of LPM by that weight, to its budget b_i
+        The formula for the Lower Partial Moment Risk Parity starts from the return $$X_t$$ of the portfolio in each of
+        the T periods, with $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets, and sets the risk
+        contribution $$RC_i$$ of every asset, its weight times the derivative of LPM by that weight, to its budget $$b_i$$
         times LPM:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
@@ -1277,9 +1278,9 @@ class OptimizationConstruction:
         difference of the portfolio, the average absolute difference between its returns in two periods (Yitzhaki,
         1982).
 
-        The formula for the Gini Mean Difference Risk Parity starts from the return X_t of the portfolio in each of
-        the T periods, with w_i the weight and r_{i,t} the return of asset i of the N assets, and sets the risk
-        contribution RC_i of every asset, its weight times the derivative of GMD by that weight, to its budget b_i
+        The formula for the Gini Mean Difference Risk Parity starts from the return $$X_t$$ of the portfolio in each of
+        the T periods, with $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets, and sets the risk
+        contribution $$RC_i$$ of every asset, its weight times the derivative of GMD by that weight, to its budget $$b_i$$
         times GMD:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
@@ -1290,14 +1291,15 @@ class OptimizationConstruction:
         differences.
 
         The Tail Gini Risk Parity gives every asset the same share, or its budgeted share, of the Tail Gini of the
-        portfolio, a loss measure of the worst alpha share of the returns that also counts how far the losses within
+        portfolio, a loss measure of the worst $$alpha$$ share of the returns that also counts how far the losses within
         that tail spread out (Furman, Wang and Zitikis, 2017; Cajas, 2021).
 
-        The formula for the Tail Gini Risk Parity starts from the Conditional Value at Risk CVaR(alpha_j) of the
-        portfolio returns X_t, the sum of the weights w_i times the returns r_{i,t} of the N assets, at m = 100 tail
-        probabilities alpha_1 < ... < alpha_m = alpha spaced evenly from 0.0001, weighed with the coefficients c_j,
-        the middle one for every 1 < j < m, and sets the risk contribution RC_i of every asset, its weight times the
-        derivative of TG by that weight, to its budget b_i times TG:
+        The formula for the Tail Gini Risk Parity starts from the Conditional Value at Risk $$CVaR(alpha_j)$$ of the
+        portfolio returns $$X_t$$, the sum of the weights $$w_i$$ times the returns $$r_{i,t}$$ of the N assets, at
+        $$m = 100$$ tail probabilities $$alpha_1$$ to $$alpha_m = alpha$$ spaced evenly from 0.0001, weighed with the
+        coefficients $$c_j$$, the middle one for every j from 2 to $$m - 1$$, and sets the risk contribution $$RC_i$$ of
+        every asset, its weight times the
+        derivative of TG by that weight, to its budget $$b_i$$ times TG:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - TG = sum(j=1..m, c_j * CVaR(alpha_j))
@@ -1312,12 +1314,12 @@ class OptimizationConstruction:
         Conditional Value at Risk of the losses plus that of the gains of the portfolio, the width of both tails of
         its returns (Cajas, 2021).
 
-        The formula for the Conditional Value at Risk Range Parity starts from the return X_t of the portfolio in each
-        of the T periods, with w_i the weight and r_{i,t} the return of asset i of the N assets, and the tail
-        probabilities p_t of the lowest returns and q_t of the highest: 1 / (alpha * T) for each of the floor(alpha *
-        T) returns furthest in the tail, what is left of a total of 1 for the next one and zero for the others, with
-        alpha the tail probability. It sets the risk contribution RC_i of every asset, its weight times the derivative
-        of the range by that weight, to its budget b_i times the range:
+        The formula for the Conditional Value at Risk Range Parity starts from the return $$X_t$$ of the portfolio in each
+        of the T periods, with $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets, and the tail
+        probabilities $$p_t$$ of the lowest returns and $$q_t$$ of the highest: $$1 / (alpha * T)$$ for each of the
+        $$floor(alpha * T)$$ returns furthest in the tail, what is left of a total of 1 for the next one and zero for the
+        others, with $$alpha$$ the tail probability. It sets the risk contribution $$RC_i$$ of every asset, its weight
+        times the derivative of the range by that weight, to its budget $$b_i$$ times the range:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - CVaR Range = sum(t=1..T, q_t * X_t) - sum(t=1..T, p_t * X_t)
@@ -1329,12 +1331,13 @@ class OptimizationConstruction:
         the losses plus that of the gains of the portfolio, the width of both tails with the most extreme returns
         weighing most (Cajas, 2021).
 
-        The formula for the Tail Gini Range Risk Parity starts from the portfolio returns X_t, the sum of the weights
-        w_i times the returns r_{i,t} of the N assets, and the Conditional Value at Risk of the returns and of the
-        returns with the sign turned at m = 100 tail probabilities alpha_1 < ... < alpha_m = alpha spaced evenly from
-        0.0001, weighed with the coefficients c_j, the middle one for every 1 < j < m, and sets the risk contribution
-        RC_i of every asset, its weight times the derivative of the range by that weight, to its budget b_i times the
-        range:
+        The formula for the Tail Gini Range Risk Parity starts from the portfolio returns $$X_t$$, the sum of the weights
+        $$w_i$$ times the returns $$r_{i,t}$$ of the N assets, and the Conditional Value at Risk of the returns and of the
+        returns with the sign turned at $$m = 100$$ tail probabilities $$alpha_1$$ to $$alpha_m = alpha$$ spaced evenly
+        from 0.0001, weighed with the coefficients $$c_j$$, the middle one for every j from 2 to $$m - 1$$, and sets the
+        risk contribution
+        $$RC_i$$ of every asset, its weight times the derivative of the range by that weight, to its budget $$b_i$$ times
+        the range:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - TG Range = sum(j=1..m, c_j * (CVaR(X, alpha_j) + CVaR(-X, alpha_j)))
@@ -1350,10 +1353,10 @@ class OptimizationConstruction:
         portfolio, the root mean square of the drawdowns of its uncompounded cumulative return (Martin and McCann,
         1989).
 
-        The formula for the Ulcer Index Risk Parity starts from the uncompounded cumulative return Y_t of the
-        portfolio, with w_i the weight and r_{i,s} the return of asset i of the N assets in period s, and its
-        drawdowns D_t below the running peak P_t, the highest Y up to t and at least zero, and sets the risk
-        contribution RC_i of every asset, its weight times the derivative of UI by that weight, to its budget b_i
+        The formula for the Ulcer Index Risk Parity starts from the uncompounded cumulative return $$Y_t$$ of the
+        portfolio, with $$w_i$$ the weight and $$r_{i,s}$$ the return of asset i of the N assets in period s, and its
+        drawdowns $$D_t$$ below the running peak $$P_t$$, the highest Y up to t and at least zero, and sets the risk
+        contribution $$RC_i$$ of every asset, its weight times the derivative of UI by that weight, to its budget $$b_i$$
         times UI:
 
         - Y_t = sum(s=1..t, sum(i=1..N, w_i * r_{i,s}))
@@ -1364,14 +1367,15 @@ class OptimizationConstruction:
         The assets that keep the portfolio under water longest get the smallest weights.
 
         The Conditional Value at Risk Parity gives every asset the same share, or its budgeted share, of the expected
-        shortfall of the portfolio, the average loss in its worst alpha share of the periods (Rockafellar and Uryasev,
+        shortfall of the portfolio, the average loss in its worst $$alpha$$ share of the periods (Rockafellar and Uryasev,
         2000).
 
-        The formula for the Conditional Value at Risk Parity starts from the return X_t of the portfolio in each of
-        the T periods, with w_i the weight and r_{i,t} the return of asset i of the N assets, and the tail
-        probabilities p_t: 1 / (alpha * T) for each of the floor(alpha * T) lowest returns, what is left of a total of
-        1 for the next one and zero for the others, with alpha the tail probability. It sets the risk contribution
-        RC_i of every asset, its weight times its average loss in the tail periods, to its budget b_i times the CVaR:
+        The formula for the Conditional Value at Risk Parity starts from the return $$X_t$$ of the portfolio in each of
+        the T periods, with $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets, and the tail
+        probabilities $$p_t$$: $$1 / (alpha * T)$$ for each of the $$floor(alpha * T)$$ lowest returns, what is left of a
+        total of 1 for the next one and zero for the others, with $$alpha$$ the tail probability. It sets the risk
+        contribution $$RC_i$$ of every asset, its weight times its average loss in the tail periods, to its budget $$b_i$$
+        times the CVaR:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - CVaR = -sum(t=1..T, p_t * X_t)
@@ -1382,15 +1386,16 @@ class OptimizationConstruction:
         Parity gives them; the tail rests on few periods, so the weights move more from one sample to the next.
 
         The Conditional Drawdown at Risk Parity gives every asset the same share, or its budgeted share, of the
-        average of the deepest alpha share of the drawdowns of the uncompounded cumulative return of the portfolio
+        average of the deepest $$alpha$$ share of the drawdowns of the uncompounded cumulative return of the portfolio
         (Chekhlov, Uryasev and Zabarankin, 2005).
 
-        The formula for the Conditional Drawdown at Risk Parity starts from the uncompounded cumulative return Y_t of
-        the portfolio, with w_i the weight and r_{i,s} the return of asset i of the N assets in period s, its
-        drawdowns D_t below the running peak P_t, the highest Y up to t and at least zero, and the tail probabilities
-        p_t: 1 / (alpha * T) for each of the floor(alpha * T) deepest drawdowns, what is left of a total of 1 for the
-        next one and zero for the others, with alpha the tail probability. It sets the risk contribution RC_i of every
-        asset, its weight times the derivative of CDaR by that weight, to its budget b_i times CDaR:
+        The formula for the Conditional Drawdown at Risk Parity starts from the uncompounded cumulative return $$Y_t$$ of
+        the portfolio, with $$w_i$$ the weight and $$r_{i,s}$$ the return of asset i of the N assets in period s, its
+        drawdowns $$D_t$$ below the running peak $$P_t$$, the highest Y up to t and at least zero, and the tail
+        probabilities $$p_t$$: $$1 / (alpha * T)$$ for each of the $$floor(alpha * T)$$ deepest drawdowns, what is left of
+        a total of 1 for the next one and zero for the others, with $$alpha$$ the tail probability. It sets the risk
+        contribution $$RC_i$$ of every asset, its weight times the derivative of CDaR by that weight, to its budget
+        $$b_i$$ times CDaR:
 
         - Y_t = sum(s=1..t, sum(i=1..N, w_i * r_{i,s}))
         - D_t = P_t - Y_t
@@ -1533,12 +1538,13 @@ class OptimizationConstruction:
             (w_i ∂ρ/∂w_i / ρ(w) with central finite differences).
 
         Notes:
-        - The volatility weights minimize 1/2 w'Σw - Σ b_i ln(w_i) and are scaled to sum to one (Spinu, 2013). With
-          another risk measure ρ, the weights solve min ρ(y) subject to Σ b_i ln(y_i) ≥ 0 and y ≥ 0, scaled to
-          w = y / Σy (Roncalli, 2013): the measures that are linear programmes, and the Gini mean difference and
-          Tail Gini measures, exactly with cutting planes (Kelley, 1960), as the concave Σ b_i ln(y_i) lies below
-          each of its tangents, which are added as linear constraints where the linear programme's solution needs
-          them; the semideviation and the Ulcer Index with SLSQP as ρ(y) - Σ b_i ln(y_i).
+        - The volatility weights minimize $$w' * Sigma * w / 2 - sum(i=1..N, b_i * ln(w_i))$$ and are scaled to sum to
+          one (Spinu, 2013). With another risk measure $$rho$$, the weights minimize $$rho(y)$$ subject to
+          $$sum(i=1..N, b_i * ln(y_i)) >= 0$$ and $$y >= 0$$, scaled to $$w = y / sum(i=1..N, y_i)$$ (Roncalli, 2013):
+          the measures that are linear programmes, and the Gini mean difference and Tail Gini measures, exactly with
+          cutting planes (Kelley, 1960), as the concave $$sum(i=1..N, b_i * ln(y_i))$$ lies below each of its tangents,
+          which are added as linear constraints where the linear programme's solution needs them; the semideviation
+          and the Ulcer Index with SLSQP as $$rho(y) - sum(i=1..N, b_i * ln(y_i))$$.
         - The worst realization and the range are not risk parity measures, as their contributions come from a
           single period.
         - Weight, sector and country bounds turn it into constrained risk budgeting
@@ -1863,15 +1869,15 @@ class OptimizationConstruction:
         The formula for the Schur Complementary Allocation of a cluster is as follows:
 
         - A_c = A - gamma * B * D^(-1) * B'
-        - A_tilde = (I - gamma * B * D^(-1) * M')^(-1) * A_c
-        - A_tilde^(-1) * 1 = A_c^(-1) * (1 - gamma * B * D^(-1) * M' * 1)
-        - alpha = 1 - Var_IV(A_tilde) / (Var_IV(A_tilde) + Var_IV(D_tilde))
+        - tilde(A) = (I - gamma * B * D^(-1) * M')^(-1) * A_c
+        - tilde(A)^(-1) * 1 = A_c^(-1) * (1 - gamma * B * D^(-1) * M' * 1)
+        - alpha = 1 - Var_IV(tilde(A)) / (Var_IV(tilde(A)) + Var_IV(tilde(D)))
 
-        Where A and D are the covariance blocks of the two halves of a cluster and B the block between them, M the
-        step-up matrix that spreads the assets of the other half over those of this one (the identity for halves of
-        equal size), 1 a vector of ones and Var_IV the variance of the inverse variance portfolio of a block. A_tilde
-        is made symmetric, and its inverse times a vector of ones gives the minimum variance weights of the half up
-        to a scale. D_tilde is the same for the other half and α is the share of the first half.
+        Where A and D are the covariance blocks of the two halves of a cluster and B the block between them, M the step-up
+        matrix that spreads the assets of the other half over those of this one (the identity for halves of equal size), 1
+        a vector of ones and $$Var_IV$$ the variance of the inverse variance portfolio of a block. $$tilde(A)$$ is made
+        symmetric, and its inverse times a vector of ones gives the minimum variance weights of the half up to a scale.
+        $$tilde(D)$$ is the same for the other half and $$alpha$$ is the share of the first half.
 
         The halves are then split further on Ã and D̃. The assets are clustered and
         ordered as in Hierarchical Risk Parity, so γ = 0 gives its weights.
@@ -2404,7 +2410,7 @@ class OptimizationConstruction:
         Notes:
         - Weight, sector and country bounds are applied after the allocation: when the
           weights fall outside them, they move to the weights within the bounds with the
-          smallest relative change, Σ (w_i / w_HERC,i - 1)².
+          smallest relative change, $$sum(i=1..N, (w_i / w_{HERC,i} - 1)^2)$$.
         - The risk measures of the returns are per period of the chosen frequency and not
           annualized. With the same clusters, the weights equal those of Riskfolio-Lib's
           HCPortfolio and skfolio's HierarchicalEqualRiskContribution with the same risk
@@ -2665,7 +2671,7 @@ class OptimizationConstruction:
           clusters, at least one cluster needs an expected return above it.
         - The paper clusters with k-means and solves both levels without bounds,
           allowing short positions. Here the clustering is hierarchical, as in HERC.
-        - The clusters are found as in get_hierarchical_equal_risk_contribution_weights (correlation distance, Ward
+        - The clusters are found as in `get_hierarchical_equal_risk_contribution_weights` (correlation distance, Ward
           linkage, the number of clusters from the two-order difference of the gap statistic) and the covariance
           matrix is denoised by default, as in the paper.
         - With another risk measure than the variance, the objectives follow Riskfolio-Lib's HCPortfolio.
@@ -2768,7 +2774,7 @@ class OptimizationConstruction:
     ) -> pd.DataFrame:
         """
         Calculate inverse volatility weights: each asset's weight is proportional to one over
-        its volatility, w_i = (1/σ_i) / Σ(1/σ_j).
+        its volatility, $$w_i = (1 / sigma_i) / sum(j=1..N, 1 / sigma_j)$$.
 
         Inverse volatility weighting gives every asset a weight proportional to one over its volatility, so the calmer
         assets get more weight and the volatile ones less. It answers how to spread a portfolio so that no single
@@ -2779,7 +2785,7 @@ class OptimizationConstruction:
 
         - w_i = (1 / sigma_i) / sum(j=1..N, 1 / sigma_j)
 
-        Where sigma_i is the volatility of asset i, the square root of the diagonal of the covariance matrix from the
+        Where $$sigma_i$$ is the volatility of asset i, the square root of the diagonal of the covariance matrix from the
         chosen estimator and frequency, and N the number of assets, so the weights are positive and sum to one. Next to
         each weight the table shows the asset's expected return, volatility, Sharpe ratio and its share of the
         portfolio's risk, and a Portfolio row with the same for the whole portfolio.
@@ -2912,10 +2918,10 @@ class OptimizationConstruction:
         losses below it. It uses the whole return distribution instead of its mean and variance, so it rewards
         positive skew and penalizes fat left tails that a Sharpe ratio overlooks.
 
-        With τ the minimum acceptable return, Ω(w) = 1 + (r̄'w - τ) / E[max(0, τ - r_t'w)].
+        With $$tau$$ the minimum acceptable return, $$Omega(w) = 1 + (bar(r)' * w - tau) / E(max(0, tau - r_t' * w))$$.
         This ratio is maximized exactly as a linear programme with the Charnes-Cooper
-        transformation: with y = κw and κ > 0, maximize r̄'y - τκ subject to
-        Σ max(0, τκ - r_t'y) / T = 1 and the weight constraints, then w = y / κ.
+        transformation: with $$y = kappa * w$$ and $$kappa > 0$$, maximize $$bar(r)' * y - tau * kappa$$ subject to
+        $$sum(t=1..T, max(0, tau * kappa - r_t' * y)) / T = 1$$ and the weight constraints, then $$w = y / kappa$$.
 
         For more information, see the following papers:
 
@@ -3125,8 +3131,9 @@ class OptimizationConstruction:
         measure as the risk of a portfolio model that a linear programme solves, so that large portfolios can be optimized
         as linear programmes, and showed that it gives the mean-variance portfolios when returns are normally distributed.
 
-        The formula for the Mean Absolute Deviation starts from the return X_t of the portfolio in each of the T
-        periods, with w_i the weight and r_{i,t} the return of asset i of the N assets, and mu_p their average:
+        The formula for the Mean Absolute Deviation starts from the return $$X_t$$ of the portfolio in each of the T
+        periods, with $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets, and $$mu_p$$ their
+        average:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - MAD = sum(t=1..T, abs(X_t - mu_p)) / T
@@ -3139,14 +3146,15 @@ class OptimizationConstruction:
         proposed as the semivariance and that Estrada (2008) made practical for portfolio optimization. Returns above the
         threshold do not count, so the portfolio is not penalized for its upside.
 
-        The formula for the Semideviation starts from the return X_t of the portfolio in each of the T periods, with
-        w_i the weight and r_{i,t} the return of asset i of the N assets, and the minimum acceptable return tau:
+        The formula for the Semideviation starts from the return $$X_t$$ of the portfolio in each of the T periods, with
+        $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets, and the minimum acceptable return
+        $$tau$$:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - SD = sqrt(sum(t=1..T, min(X_t - tau, 0)^2) / T)
 
-        With the average return mu_p of the portfolio as the threshold rather than a fixed tau, the Semideviation divides
-        by T - 1:
+        With the average return $$mu_p$$ of the portfolio as the threshold rather than a fixed $$tau$$, the Semideviation
+        divides by $$T - 1$$:
 
         - SD = sqrt(sum(t=1..T, min(X_t - mu_p, 0)^2) / (T - 1))
 
@@ -3158,8 +3166,9 @@ class OptimizationConstruction:
         1975). It counts how much the portfolio falls short of the threshold on average, and nothing for the periods above
         it.
 
-        The formula for the Lower Partial Moment starts from the return X_t of the portfolio in each of the T periods,
-        with w_i the weight and r_{i,t} the return of asset i of the N assets, and the minimum acceptable return tau:
+        The formula for the Lower Partial Moment starts from the return $$X_t$$ of the portfolio in each of the T periods,
+        with $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets, and the minimum acceptable return
+        $$tau$$:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - LPM = sum(t=1..T, max(tau - X_t, 0)) / T
@@ -3171,9 +3180,9 @@ class OptimizationConstruction:
         the largest loss of the portfolio over the sample: the minimax rule of Young (1998), which judges the portfolio by
         its single worst period.
 
-        The formula for the Worst Realization starts from the return X_t of the portfolio in each of the periods, with
-        w_i the weight and r_{i,t} the return of asset i of the N assets, and takes the lowest of them with the sign
-        turned:
+        The formula for the Worst Realization starts from the return $$X_t$$ of the portfolio in each of the periods, with
+        $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets, and takes the lowest of them with the
+        sign turned:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - WR = -min(X_t)
@@ -3186,8 +3195,8 @@ class OptimizationConstruction:
         built a mean-Gini portfolio theory on it, which ranks portfolios consistently with expected utility for a wider
         set of return distributions than the variance does.
 
-        The formula for the Gini Mean Difference starts from the return X_t of the portfolio in each of the T periods,
-        with w_i the weight and r_{i,t} the return of asset i of the N assets:
+        The formula for the Gini Mean Difference starts from the return $$X_t$$ of the portfolio in each of the T periods,
+        with $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - GMD = sum(s=1..T, sum(t=1..T, abs(X_s - X_t))) / (T * (T - 1))
@@ -3196,15 +3205,15 @@ class OptimizationConstruction:
         sensitive to a few extreme periods; gains and losses count alike.
 
         The Mean-Tail Gini Optimization weighs the expected return of a portfolio against its Tail Gini, a loss measure of
-        the worst alpha share of the portfolio returns that, unlike the Conditional Value at Risk, also counts how far the
-        losses within that tail spread out (Furman, Wang and Zitikis, 2017). The Tail Gini is a weighted sum of the
+        the worst $$alpha$$ share of the portfolio returns that, unlike the Conditional Value at Risk, also counts how far
+        the losses within that tail spread out (Furman, Wang and Zitikis, 2017). The Tail Gini is a weighted sum of the
         Conditional Value at Risk at tail probabilities up to alpha, an ordered weighted average of the sorted returns
         (Cajas, 2021).
 
-        The formula for the Tail Gini starts from the Conditional Value at Risk CVaR(alpha_j) of the portfolio returns
-        X_t, the sum of the weights w_i times the returns r_{i,t} of the N assets, at m = 100 tail probabilities
-        alpha_1 < ... < alpha_m = alpha spaced evenly from 0.0001, weighed with the coefficients c_j, the middle one
-        for every 1 < j < m:
+        The formula for the Tail Gini starts from the Conditional Value at Risk $$CVaR(alpha_j)$$ of the portfolio
+        returns $$X_t$$, the sum of the weights $$w_i$$ times the returns $$r_{i,t}$$ of the N assets, at $$m = 100$$
+        tail probabilities $$alpha_1$$ to $$alpha_m = alpha$$ spaced evenly from 0.0001, weighed with the coefficients
+        $$c_j$$, the middle one for every j from 2 to $$m - 1$$:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - TG = sum(j=1..m, c_j * CVaR(alpha_j))
@@ -3218,8 +3227,8 @@ class OptimizationConstruction:
         The Mean-Range Optimization weighs the expected return of a portfolio against its Range, the difference between
         the best and the worst return of the portfolio over the sample, the width of its returns (Cajas, 2021).
 
-        The formula for the Range starts from the return X_t of the portfolio in each of the periods, with w_i the
-        weight and r_{i,t} the return of asset i of the N assets:
+        The formula for the Range starts from the return $$X_t$$ of the portfolio in each of the periods, with $$w_i$$ the
+        weight and $$r_{i,t}$$ the return of asset i of the N assets:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - Range = max(X_t) - min(X_t)
@@ -3228,15 +3237,15 @@ class OptimizationConstruction:
         steady returns rather than a protection against losses.
 
         The Mean-CVaR Range Optimization weighs the expected return of a portfolio against its Conditional Value at Risk
-        Range, the Conditional Value at Risk of the losses plus that of the gains: the average of the worst alpha share of
-        the returns subtracted from the average of the best alpha share, a measure of the width of both tails (Cajas,
-        2021).
+        Range, the Conditional Value at Risk of the losses plus that of the gains: the average of the worst $$alpha$$
+        share of the returns subtracted from the average of the best $$alpha$$ share, a measure of the width of both tails
+        (Cajas, 2021).
 
-        The formula for the Conditional Value at Risk Range starts from the return X_t of the portfolio in each of the
-        T periods, with w_i the weight and r_{i,t} the return of asset i of the N assets, and the tail probabilities
-        p_t of the lowest returns and q_t of the highest: 1 / (alpha * T) for each of the floor(alpha * T) returns
-        furthest in the tail, what is left of a total of 1 for the next one and zero for the others, with alpha the
-        tail probability:
+        The formula for the Conditional Value at Risk Range starts from the return $$X_t$$ of the portfolio in each of the
+        T periods, with $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets, and the tail
+        probabilities $$p_t$$ of the lowest returns and $$q_t$$ of the highest: $$1 / (alpha * T)$$ for each of the
+        $$floor(alpha * T)$$ returns furthest in the tail, what is left of a total of 1 for the next one and zero for the
+        others, with $$alpha$$ the tail probability:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - CVaR Range = sum(t=1..T, q_t * X_t) - sum(t=1..T, p_t * X_t)
@@ -3248,10 +3257,11 @@ class OptimizationConstruction:
         Tail Gini of the losses plus that of the gains, the width of both tails of the portfolio returns with the most
         extreme returns in each weighing most (Cajas, 2021).
 
-        The formula for the Tail Gini Range starts from the Tail Gini of the portfolio returns X_t, the sum of the
-        weights w_i times the returns r_{i,t} of the N assets, and the Tail Gini of the returns with the sign turned,
-        each a weighted sum of the Conditional Value at Risk at m = 100 tail probabilities alpha_1 < ... < alpha_m =
-        alpha spaced evenly from 0.0001, with the coefficients c_j, the middle one for every 1 < j < m:
+        The formula for the Tail Gini Range starts from the Tail Gini of the portfolio returns $$X_t$$, the sum of the
+        weights $$w_i$$ times the returns $$r_{i,t}$$ of the N assets, and the Tail Gini of the returns with the sign
+        turned, each a weighted sum of the Conditional Value at Risk at $$m = 100$$ tail probabilities $$alpha_1$$ to
+        $$alpha_m = alpha$$ spaced evenly from 0.0001, with the coefficients $$c_j$$, the middle one for every j from 2
+        to $$m - 1$$:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - TG Range = sum(j=1..m, c_j * (CVaR(X, alpha_j) + CVaR(-X, alpha_j)))
@@ -3265,9 +3275,9 @@ class OptimizationConstruction:
         square of the drawdowns of the uncompounded cumulative return of the portfolio (Martin and McCann, 1989). Squaring
         the drawdowns penalizes deep and long drawdowns most.
 
-        The formula for the Ulcer Index starts from the uncompounded cumulative return Y_t of the portfolio, with w_i
-        the weight and r_{i,s} the return of asset i of the N assets in period s, and its drawdowns D_t below the
-        running peak P_t, the highest Y up to t and at least zero:
+        The formula for the Ulcer Index starts from the uncompounded cumulative return $$Y_t$$ of the portfolio, with
+        $$w_i$$ the weight and $$r_{i,s}$$ the return of asset i of the N assets in period s, and its drawdowns $$D_t$$
+        below the running peak $$P_t$$, the highest Y up to t and at least zero:
 
         - Y_t = sum(s=1..t, sum(i=1..N, w_i * r_{i,s}))
         - D_t = P_t - Y_t
@@ -3276,40 +3286,41 @@ class OptimizationConstruction:
         A portfolio that recovers quickly from its falls has a low Ulcer Index even with a volatile return.
 
         The Mean-CVaR Optimization weighs the expected return of a portfolio against its Conditional Value at Risk (CVaR),
-        the average loss in the worst alpha share of the periods, also called the expected shortfall. Rockafellar and
+        the average loss in the worst $$alpha$$ share of the periods, also called the expected shortfall. Rockafellar and
         Uryasev (2000) showed that minimizing the CVaR over the weights is a linear programme over the historical returns,
         which accounts for skewed and fat-tailed returns without a model of their distribution. The maximum ratio
         portfolio of the Mean-CVaR Optimization is the maximum STARR (stable tail adjusted return ratio) portfolio of
         Martin, Rachev and Siboulet (2003), the maximum Sharpe ratio portfolio with the tail loss in place of the
         volatility.
 
-        The formula for the Conditional Value at Risk starts from the return X_t of the portfolio in each of the T
-        periods, with w_i the weight and r_{i,t} the return of asset i of the N assets, and takes, with alpha the tail
-        probability, the value of the expression below at the zeta_0 that minimizes it, which is the Value at Risk:
+        The formula for the Conditional Value at Risk starts from the return $$X_t$$ of the portfolio in each of the T
+        periods, with $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets, and takes, with $$alpha$$
+        the tail probability, the value of the expression below at the $$zeta_0$$ that minimizes it, which is the Value at
+        Risk:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - CVaR = zeta_0 + sum(t=1..T, max(0, -X_t - zeta_0)) / (alpha * T)
 
-        The Conditional Value at Risk is a coherent measure of risk (Acerbi and Tasche, 2002): unlike the Value at
-        Risk, the risk of a combination of portfolios is never more than the sum of their risks, so diversification is
-        never penalized. It only looks at the losses in the tail, so with alpha = 0.05 it rests on one period in twenty
-        and the weights move more from one sample to the next than those of the minimum variance portfolio.
+        The Conditional Value at Risk is a coherent measure of risk (Acerbi and Tasche, 2002): unlike the Value at Risk,
+        the risk of a combination of portfolios is never more than the sum of their risks, so diversification is never
+        penalized. It only looks at the losses in the tail, so with $$alpha = 0.05$$ it rests on one period in twenty and
+        the weights move more from one sample to the next than those of the minimum variance portfolio.
 
         The Mean-CDaR Optimization weighs the expected return of a portfolio against its Conditional Drawdown at Risk
-        (CDaR), the average of the worst alpha share of the drawdowns of the uncompounded cumulative return of the
+        (CDaR), the average of the worst $$alpha$$ share of the drawdowns of the uncompounded cumulative return of the
         portfolio (Chekhlov, Uryasev and Zabarankin, 2005): the Conditional Value at Risk applied to the drawdowns rather
-        than to the returns. With alpha close to 0 the CDaR approaches the maximum drawdown, with alpha = 1 the average
-        drawdown.
+        than to the returns. With alpha close to 0 the CDaR approaches the maximum drawdown, with $$alpha = 1$$ the
+        average drawdown.
 
-        The formula for the Conditional Drawdown at Risk starts from the uncompounded cumulative return Y_t of the
-        portfolio, with w_i the weight and r_{i,s} the return of asset i of the N assets in period s, and its
-        drawdowns D_t below the running peak P_t, the highest Y up to t and at least zero:
+        The formula for the Conditional Drawdown at Risk starts from the uncompounded cumulative return $$Y_t$$ of the
+        portfolio, with $$w_i$$ the weight and $$r_{i,s}$$ the return of asset i of the N assets in period s, and its
+        drawdowns $$D_t$$ below the running peak $$P_t$$, the highest Y up to t and at least zero:
 
         - Y_t = sum(s=1..t, sum(i=1..N, w_i * r_{i,s}))
         - D_t = P_t - Y_t
 
-        It takes, with alpha the tail probability, the value of the expression below at the zeta_0 that minimizes it,
-        which is the Drawdown at Risk:
+        It takes, with $$alpha$$ the tail probability, the value of the expression below at the $$zeta_0$$ that minimizes
+        it, which is the Drawdown at Risk:
 
         - CDaR = zeta_0 + sum(t=1..T, max(0, D_t - zeta_0)) / (alpha * T)
 
@@ -3319,9 +3330,9 @@ class OptimizationConstruction:
         The Mean-Maximum Drawdown Optimization weighs the expected return of a portfolio against its Maximum Drawdown, the
         largest fall of the uncompounded cumulative return of the portfolio from a peak over the sample.
 
-        The formula for the Maximum Drawdown starts from the uncompounded cumulative return Y_t of the portfolio, with
-        w_i the weight and r_{i,s} the return of asset i of the N assets in period s, and its drawdowns D_t below the
-        running peak P_t, the highest Y up to t and at least zero:
+        The formula for the Maximum Drawdown starts from the uncompounded cumulative return $$Y_t$$ of the portfolio, with
+        $$w_i$$ the weight and $$r_{i,s}$$ the return of asset i of the N assets in period s, and its drawdowns $$D_t$$
+        below the running peak $$P_t$$, the highest Y up to t and at least zero:
 
         - Y_t = sum(s=1..t, sum(i=1..N, w_i * r_{i,s}))
         - D_t = P_t - Y_t
@@ -3334,9 +3345,9 @@ class OptimizationConstruction:
         average drawdown of the uncompounded cumulative return of the portfolio over all periods (Chekhlov, Uryasev and
         Zabarankin, 2005).
 
-        The formula for the Average Drawdown starts from the uncompounded cumulative return Y_t of the portfolio, with
-        w_i the weight and r_{i,s} the return of asset i of the N assets in period s, and its drawdowns D_t below the
-        running peak P_t, the highest Y up to t and at least zero, averaged over the T periods:
+        The formula for the Average Drawdown starts from the uncompounded cumulative return $$Y_t$$ of the portfolio, with
+        $$w_i$$ the weight and $$r_{i,s}$$ the return of asset i of the N assets in period s, and its drawdowns $$D_t$$
+        below the running peak $$P_t$$, the highest Y up to t and at least zero, averaged over the T periods:
 
         - Y_t = sum(s=1..t, sum(i=1..N, w_i * r_{i,s}))
         - D_t = P_t - Y_t
@@ -3498,8 +3509,8 @@ class OptimizationConstruction:
           stabilized as in Ben-Ameur and Neto (2007): every sorted order of the returns gives a linear lower bound of
           the measure, which is added where the linear programme's solution needs it. The semideviation and the
           Ulcer Index have continuous gradients and are minimized with SLSQP.
-        - The maximum ratio maximizes (μ - r_f)'y subject to ρ(y) ≤ 1 and the weight constraints, with y = κw and
-          κ > 0, then takes w = y / κ (Charnes and Cooper, 1962).
+        - The maximum ratio maximizes $$mu' * y - r_f * sum(y)$$ subject to $$rho(y) <= 1$$ and the weight constraints,
+          with $$y = kappa * w$$ and $$kappa > 0$$, then takes $$w = y / kappa$$ (Charnes and Cooper, 1962).
         - The risk measures are per period of the chosen frequency and not annualized;
           the drawdowns of the Ulcer Index, the CDaR and the maximum and average drawdown
           are those of the uncompounded cumulative return (the sum of the returns, as in
@@ -3513,9 +3524,9 @@ class OptimizationConstruction:
           boundary period when αT is not a whole number (Rockafellar and Uryasev,
           2002), as in the expected shortfall contributions.
         - Riskfolio-Lib's MAD is half of the mean absolute deviation and its lower partial
-          moments divide by T - 1, and skfolio's lower partial moment is below the mean;
+          moments divide by $$T - 1$$, and skfolio's lower partial moment is below the mean;
           those scale the measure but leave the weights the same. The Gini mean
-          difference here is that of the Risk module, Σ_i Σ_j |X_i - X_j| / (T(T - 1)).
+          difference here is that of the Risk module, $$sum(i=1..T, sum(j=1..T, abs(X_i - X_j))) / (T * (T - 1))$$.
         - The risk free rate is the Toolkit's, averaged over the returns and converted to
           a rate per period. For the maximum ratio, some portfolio within the constraints
           needs an average return above it; otherwise the method returns an error that
@@ -3642,7 +3653,7 @@ class OptimizationConstruction:
         - Sigma_FF * w_F + gamma * e = lambda * mu_F - Sigma_FB * w_B
         - e' * w_F = 1 - e' * w_B
 
-        Where e is a vector of ones and gamma the multiplier of the budget constraint. The weights are therefore
+        Where e is a vector of ones and $$gamma$$ the multiplier of the budget constraint. The weights are therefore
         affine in λ until a free asset reaches a bound or the gradient (Σw)_j - λ μ_j + γ of a bound asset changes
         sign, which frees it. That λ is a corner. On the line between two corners the Sharpe ratio has a single
         stationary point, which gives the maximum Sharpe ratio portfolio in closed form.
@@ -3722,7 +3733,7 @@ class OptimizationConstruction:
         Notes:
         - The critical line algorithm takes the weight bounds and the budget only; for
           sector, country, gross exposure or turnover constraints use
-          get_efficient_frontier, which solves each target return numerically.
+          `get_efficient_frontier`, which solves each target return numerically.
         - λ is in the units of the annualized expected returns and covariance. The first
           corner is optimal for every λ at or above its own, and the last one, at λ = 0,
           is the minimum variance portfolio, so it is listed twice.
@@ -3805,7 +3816,7 @@ class OptimizationConstruction:
         noisiest input of a mean-variance optimization, and the worst case penalizes the portfolios whose return rests
         most on them.
 
-        The formula for the worst-case return R(w) is as follows:
+        The formula for the worst-case return $$R(w)$$ is as follows:
 
         - Ellipsoid Return = mu' * w - kappa * sqrt(w' * Sigma_mu * w)
         - Box Return = mu' * w - sum(i=1..n, delta_i * abs(w_i))
@@ -3813,19 +3824,20 @@ class OptimizationConstruction:
         - kappa = sqrt(Chi Sq Inv(alpha, n))
         - delta_i = Phi_inv((1 + alpha) / 2) * sqrt(Sigma_{mu,ii})
 
-        Where μ is the annualized expected returns, Σ the annualized covariance matrix, P the periods per year, Σ_μ
-        the covariance of the annualized average over T periods, α the confidence level and n the number of assets.
-        Chi Sq Inv(α, n) is the α quantile of the chi-squared distribution with n degrees of freedom and Phi_inv the
+        Where $$mu$$ is the annualized expected returns, $$Sigma$$ the annualized covariance matrix, P the periods per
+        year, $$Sigma_mu$$ the covariance of the annualized average over T periods, $$alpha$$ the confidence level and n
+        the number of assets. $$Chi Sq Inv(alpha, n)$$ is the $$alpha$$ quantile of the chi-squared distribution with n
+        degrees of freedom and $$Phi_inv$$ the
         inverse of the standard normal distribution function. The ellipsoid gives the lowest return over the joint
         confidence ellipsoid of the n expected returns (Goldfarb and Iyengar, 2003), the box the lowest return when
         each expected return can lie anywhere in its own confidence interval (Tütüncü and Koenig, 2004).
 
-        The objectives replace the expected return μ'w by R(w):
+        The objectives replace the expected return $$mu' * w$$ by $$R(w)$$:
 
-        - The maximum Sharpe ratio: maximize (R(w) - r_f) / √(w'Σw), solved with the
+        - The maximum Sharpe ratio: maximize $$(R(w) - r_f) / sqrt(w' * Sigma * w)$$, solved with the
           Charnes-Cooper transformation (Charnes and Cooper, 1962).
-        - The utility: maximize R(w) - (λ/2) w'Σw with λ the risk aversion.
-        - The minimum variance: minimize w'Σw subject to R(w) ≥ the target return.
+        - The utility: maximize $$R(w) - (lambda / 2) * w' * Sigma * w$$ with $$lambda$$ the risk aversion.
+        - The minimum variance: minimize $$w' * Sigma * w$$ subject to $$R(w)$$ being at least the target return.
 
         For more information, see the following papers:
 
@@ -3952,11 +3964,11 @@ class OptimizationConstruction:
           the full Σ_μ here equals its full-matrix option.
         - With the ellipsoid, Σ_μ = Σ × (periods per year) / T is proportional to Σ, so
           every Sharpe ratio falls by the same κ √((periods per year) / T) and the
-          maximum Sharpe portfolio equals that of get_maximum_sharpe_weights. The
+          maximum Sharpe portfolio equals that of `get_maximum_sharpe_weights`. The
           ellipsoid changes the weights of the utility and minimum variance objectives,
           and the box changes those of all three.
         - skfolio's EmpiricalMuUncertaintySet shares the ellipsoid κ² = χ²_n(α) and Σ_μ = Σ / T.
-        - R(w) is concave, so every objective is a convex problem, solved with SLSQP.
+        - $$R(w)$$ is concave, so every objective is a convex problem, solved with SLSQP.
 
         As an example:
 
@@ -4094,17 +4106,15 @@ class OptimizationConstruction:
         every distribution that lies within a transport distance ε of it, so the portfolio is protected against
         distributions with heavier losses than the sample happened to show.
 
-        With X = ξ'w the portfolio return, α the tail probability, ρ the risk aversion and
-        ε the radius, the weights minimize
-
-        - sup over Q in the ball of E_Q[-X] + ρ CVaR_α,Q(-X),
-
-        where the distance between two distributions is the least average 1-norm change
+        With $$X = xi' * w$$ the portfolio return, $$alpha$$ the tail probability, $$rho$$ the risk aversion and
+        $$epsilon$$ the radius, the weights minimize the largest value of $$E_Q(-X) + rho * CVaR_{alpha,Q}(-X)$$ over
+        the distributions Q in the ball, where the distance between two distributions is the least average 1-norm change
         in the returns of the assets that turns one into the other (the type-1
         Wasserstein distance), and returns stay at or above -100%. Mohajerin Esfahani
         and Kuhn (2018) show that this worst case is a linear programme: with the CVaR written as
-        min over τ of τ + E[max(-X - τ, 0)] / α the loss is the maximum of two
-        linear pieces, and its worst case is min λε + Σ s_t / T over λ ≥ 0 with s_t bounding
+        the minimum over $$tau$$ of $$tau + E(max(-X - tau, 0)) / alpha$$ the loss is the maximum of two
+        linear pieces, and its worst case is the minimum of $$lambda * epsilon + sum(t=1..T, s_t) / T$$ over
+        $$lambda >= 0$$, with $$s_t$$ bounding
         each piece in period t after the most harmful shift of the returns. Per asset that
         shift is either none or down to -100%, so the worst case is found exactly. At a radius of 0 it is the historical
         mean-CVaR portfolio.
@@ -4183,7 +4193,7 @@ class OptimizationConstruction:
         Notes:
         - The radius is in returns per period, so it depends on the frequency. For a
           long-only portfolio and a small radius the worst case adds
-          ε (1 + ρ / α) max_i w_i to the historical objective: the least
+          $$epsilon * (1 + rho / alpha) * max(w_i)$$ to the historical objective: the least
           favourable distribution moves the asset with the largest weight down in the
           tail periods, which favours spreading the weights. With daily returns a radius
           of about 0.002 or more already gives equal weights, so the default is 0.0005
@@ -4477,10 +4487,12 @@ class OptimizationConstruction:
         instead the portfolio with the highest information ratio, the expected return above the benchmark per unit of
         tracking error, which is what an active manager measured against the benchmark maximizes.
 
-        The tracking error is TE(w) = √Var(R w - r_b) = √(w'Σ_AA w - 2 w'Σ_Ab + σ_b²), with Σ_AA the annualized
-        covariance matrix of the assets, Σ_Ab their covariances with the benchmark and σ_b² the benchmark's variance.
-        The information ratio is (w'μ + (1 - Σw) r_f - μ_b) / TE(w), with μ and μ_b the annualized expected returns
-        and the part not invested at the risk free rate r_f, which leaves the tracking error as it is.
+        The tracking error is $$TE(w) = sqrt(var(R * w - r_b))$$, which equals
+        $$sqrt(w' * Sigma_AA * w - 2 * w' * Sigma_Ab + sigma_b^2)$$, with $$Sigma_AA$$ the annualized covariance matrix
+        of the assets, $$Sigma_Ab$$ their covariances with the benchmark and $$sigma_b^2$$ the benchmark's variance.
+        The information ratio is $$(w' * mu + (1 - sum(w)) * r_f - mu_b) / TE(w)$$, with $$mu$$ and $$mu_b$$ the
+        annualized expected returns
+        and the part not invested at the risk free rate $$r_f$$, which leaves the tracking error as it is.
 
         For more information, see the following papers:
 
@@ -4586,7 +4598,7 @@ class OptimizationConstruction:
           have a return, with the returns of a period in which one market is closed carried,
           compounded, into the next.
         - With the sample covariance the tracking error equals the annualized standard
-          deviation (ddof=1) of the historical active returns R w - r_b.
+          deviation (with $$n - 1$$ in the denominator) of the historical active returns $$R * w - r_b$$.
         - The information ratio needs an asset that expects more than the benchmark;
           otherwise no portfolio has a positive information ratio and an error is raised.
         - The weights sum to the net exposure, one by default, and lie between the minimum and maximum weight.
@@ -4711,8 +4723,8 @@ class OptimizationConstruction:
         Kelly) and keep the rest in cash.
 
         The exact method maximizes the average log return over the historical returns,
-        (1/T) Σ ln(1 + r_t'w). The approximate method maximizes its second-order
-        approximation w'μ - ½ w'Σw, which is a mean-variance portfolio with a risk aversion
+        $$sum(t=1..T, ln(1 + r_t' * w)) / T$$. The approximate method maximizes its second-order
+        approximation $$w' * mu - w' * Sigma * w / 2$$, which is a mean-variance portfolio with a risk aversion
         of one; it uses the expected returns and covariance matrix instead of the returns
         themselves. Both keep the weights summing to one and between the minimum and
         maximum weight. The weights are then multiplied by the fraction and the remainder,
@@ -4817,7 +4829,7 @@ class OptimizationConstruction:
           assets that happened to grow fastest; a fraction below one or a maximum weight
           tempers that. The expected returns only enter the approximate method; the
           exact method uses the returns themselves.
-        - The log growth is the average of ln(1 + r) per period times the number of periods
+        - The log growth is the average of $$ln(1 + r)$$ per period times the number of periods
           in a year, so the growth of daily returns is comparable to that of monthly ones.
         - The weight bounds, sector and country bounds and exposures apply to the full
           Kelly portfolio; the fraction then scales it, so the weights sum to the fraction
@@ -5167,8 +5179,8 @@ class OptimizationConstruction:
 
         Views are absolute ({"AAPL": 0.10}: AAPL returns 10% a year in total, risk free rate included) or relative
         ({"AAPL-MSFT": 0.02}: AAPL beats MSFT by 2% a year). Without a confidence, a view is as uncertain as the
-        variance of the view portfolio scaled by tau, the uncertainty of the implied returns relative to the
-        covariance (He and Litterman, 1999); a confidence c scales that by (1 - c) / c, the method of Idzorek (2005)
+        variance of the view portfolio scaled by $$tau$$, the uncertainty of the implied returns relative to the
+        covariance (He and Litterman, 1999); a confidence c scales that by $$(1 - c) / c$$, the method of Idzorek (2005)
         in the closed form of Walters (2014), so a confidence of 0.5 keeps that uncertainty and one close to 1 moves
         the return all the way to the view. The risk aversion is 2.5 by default, the value He and Litterman (1999) use
         for the world market, or the one the benchmark implies, its annualized average excess return over its
@@ -5182,18 +5194,18 @@ class OptimizationConstruction:
         the market portfolio is the mean-variance optimum. A Bayesian update then blends them with the views, each weighed
         by its uncertainty.
 
-        The formula for the Black-Litterman Model starts from the implied returns Pi, with delta the risk aversion,
-        Sigma the annualized covariance matrix of the assets, w_m the market weights and r_f the risk free rate, which
-        makes them total returns like the absolute views:
+        The formula for the Black-Litterman Model starts from the implied returns Pi, with $$delta$$ the risk aversion,
+        $$Sigma$$ the annualized covariance matrix of the assets, $$w_m$$ the market weights and $$r_f$$ the risk free
+        rate, which makes them total returns like the absolute views:
 
         - Pi = delta * Sigma * w_m + r_f
 
-        Every view k is a row p_k of the matrix P, the weights of its view portfolio, with the view return Q_k and the
-        uncertainty Omega_k from tau and the confidence c_k:
+        Every view k is a row $$p_k$$ of the matrix P, the weights of its view portfolio, with the view return $$Q_k$$ and
+        the uncertainty $$Omega_k$$ from $$tau$$ and the confidence $$c_k$$:
 
         - Omega_k = tau * p_k' * Sigma * p_k * (1 - c_k) / c_k
 
-        The posterior returns mu move the implied returns towards the views, and M is the uncertainty that remains in
+        The posterior returns $$mu$$ move the implied returns towards the views, and M is the uncertainty that remains in
         them:
 
         - mu = Pi + tau * Sigma * P' * (P * tau * Sigma * P' + Omega)^(-1) * (Q - P * Pi)
@@ -5202,7 +5214,7 @@ class OptimizationConstruction:
 
         A view moves not only the assets it names but every asset correlated with them, which is what keeps the
         weights balanced: a view that AAPL will do well also lifts the expected return of correlated stocks such as
-        MSFT. Without views M = tau * Sigma and the weights are the market weights.
+        MSFT. Without views $$M = tau * Sigma$$ and the weights are the market weights.
 
         The Augmented Black-Litterman Model of Cheung (2009) takes views on factors next to, or instead of, views on
         the assets. The assets and the factors, by default the five factors of Fama and French (Mkt-RF, SMB, HML, RMW
@@ -5210,22 +5222,22 @@ class OptimizationConstruction:
         factor ({"HML": 0.03}, value beats growth by 3% a year) moves every asset through its covariance with that
         factor.
 
-        The formula for the Augmented Black-Litterman Model starts from the implied returns Pi of the assets and Pi_f
-        of the factors, the factor premiums the market portfolio implies, with delta the risk aversion, Sigma the
-        annualized covariance matrix of the assets, Sigma_f that of the factors, B the loadings of the assets on the
-        factors, w_m the market weights and r_f the risk free rate:
+        The formula for the Augmented Black-Litterman Model starts from the implied returns Pi of the assets and $$Pi_f$$
+        of the factors, the factor premiums the market portfolio implies, with $$delta$$ the risk aversion, $$Sigma$$ the
+        annualized covariance matrix of the assets, $$Sigma_f$$ that of the factors, B the loadings of the assets on the
+        factors, $$w_m$$ the market weights and $$r_f$$ the risk free rate:
 
         - Pi = delta * Sigma * w_m + r_f
         - Pi_f = delta * Sigma_f * B' * w_m
 
-        It stacks the two into Pi_a, with the covariance Sigma_a that holds Sigma, B * Sigma_f, its transpose and
-        Sigma_f as its four blocks, and the views on assets and factors as the rows of P_a with the view returns Q and
-        the uncertainties Omega_k from tau and the confidence c_k:
+        It stacks the two into $$Pi_a$$, with the covariance $$Sigma_a$$ that holds $$Sigma$$, $$B * Sigma_f$$, its
+        transpose and $$Sigma_f$$ as its four blocks, and the views on assets and factors as the rows of $$P_a$$ with the
+        view returns Q and the uncertainties $$Omega_k$$ from $$tau$$ and the confidence $$c_k$$:
 
         - Omega_k = tau * p_k' * Sigma_a * p_k * (1 - c_k) / c_k
         - mu_a = Pi_a + tau * Sigma_a * P_a' * (P_a * tau * Sigma_a * P_a' + Omega)^(-1) * (Q - P_a * Pi_a)
 
-        The posterior returns of the assets are the asset part of mu_a. Factor views are premiums, without the risk
+        The posterior returns of the assets are the asset part of $$mu_a$$. Factor views are premiums, without the risk
         free rate; without factor views and with the factors left out, it is the Black-Litterman Model itself.
 
         The Bayesian Black-Litterman Model of Kolm and Ritter (2017) puts the views on the factors of a factor model
@@ -5233,22 +5245,22 @@ class OptimizationConstruction:
         the prior factor premiums, the views update those premiums, and the asset returns follow from the model. It
         takes views on the factors only, never on the assets, and needs no market weights.
 
-        The formula for the Bayesian Black-Litterman Model starts from the prior factor premiums mu_f, the historical
-        average factor returns with uncertainty tau * Sigma_f, and the views on the factors as the rows of P with the
-        view returns Q and the uncertainties Omega; the posterior premiums Pi_hat and their uncertainty S_hat are:
+        The formula for the Bayesian Black-Litterman Model starts from the prior factor premiums $$mu_f$$, the historical
+        average factor returns with uncertainty $$tau * Sigma_f$$, and the views on the factors as the rows of P with the
+        view returns Q and the uncertainties Omega; the posterior premiums $$Pi_hat$$ and their uncertainty $$S_hat$$ are:
 
         - S_hat = tau * Sigma_f - tau * Sigma_f * P' * (P * tau * Sigma_f * P' + Omega)^(-1) * P * tau * Sigma_f
         - Pi_hat = mu_f + tau * Sigma_f * P' * (P * tau * Sigma_f * P' + Omega)^(-1) * (Q - P * mu_f)
 
-        The asset returns and their covariance follow from the factor model, with alpha the intercepts, B the loadings
+        The asset returns and their covariance follow from the factor model, with $$alpha$$ the intercepts, B the loadings
         and D the residual variances of the assets:
 
         - mu = alpha + B * Pi_hat
         - Sigma_Post = B * Sigma_f * B' + D + B * S_hat * B'
 
-        Without views the expected return of every asset is its average return, alpha + B * mu_f, and the weights are
-        the mean-variance portfolio of mu and Sigma_Post; a view on a factor moves every asset in proportion to its
-        loading on that factor.
+        Without views the expected return of every asset is its average return, $$alpha + B * mu_f$$, and the weights are
+        the mean-variance portfolio of $$mu$$ and $$Sigma_Post$$; a view on a factor moves every asset in proportion to
+        its loading on that factor.
 
         For more information, see the following papers:
 
@@ -5388,16 +5400,16 @@ class OptimizationConstruction:
           the risk free rate over the period, as that implies no positive risk aversion.
         - The factor models are estimated on the periods in which the assets and the
           factors all have a return.
-        - The augmented model agrees with Riskfolio-Lib's augmented_black_litterman (with τ =
+        - The augmented model agrees with Riskfolio-Lib's `augmented_black_litterman` (with τ =
           1 / T, its choice) when the loadings hold no intercept: Riskfolio-Lib adds the
           intercepts to the posterior returns when they do, which Cheung (2009) does not.
           It does not invert the stacked covariance, which is singular when an asset is
           itself a factor (the benchmark and Mkt-RF), where Riskfolio-Lib's inverse
           loses its accuracy.
         - The Bayesian model takes the prior N(μ_f, τΣ_f); Riskfolio-Lib's
-          black_litterman_bayesian takes N(μ_f, Σ_f) with views of uncertainty
+          `black_litterman_bayesian` takes N(μ_f, Σ_f) with views of uncertainty
           τ p'Σ_f p, τ = 1 / T, which gives the result here with a tau of 1 and a confidence
-          of T / (T + 1) for every view.
+          of $$T / (T + 1)$$ for every view.
 
         As an example:
 
@@ -5610,12 +5622,12 @@ class OptimizationConstruction:
         those held now or those of a proposal, against the same limits. The weights are checked as they are given:
         they are not scaled to sum to one and nothing is optimized. Every limit is read as the optimizers read it:
 
-        - Per asset, the weight w_i against minimum_weight and maximum_weight.
-        - Per sector and country with bounds, the total weight of its assets, Σ_{i ∈ g} w_i.
-        - The net exposure Σ w_i, which the optimizers hold at exactly net_exposure.
-        - The gross exposure Σ |w_i| against gross_exposure, when given.
-        - The turnover Σ |w_i - w0_i| from the current weights w0 against maximum_turnover,
-          when there are current weights.
+        - Per asset, the weight $$w_i$$ against `minimum_weight` and `maximum_weight`.
+        - Per sector and country with bounds, the total weight of its assets, the sum of their $$w_i$$.
+        - The net exposure $$sum(i=1..N, w_i)$$, which the optimizers hold at exactly `net_exposure`.
+        - The gross exposure $$sum(i=1..N, abs(w_i))$$ against `gross_exposure`, when given.
+        - The turnover $$sum(i=1..N, abs(w_i - w_{0,i}))$$ from the current weights $$w_{0,i}$$ against
+          `maximum_turnover`, when there are current weights.
 
         For more information, see the following paper, which the turnover is defined as in:
 

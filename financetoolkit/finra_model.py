@@ -305,7 +305,7 @@ def get_short_volume_ratio_statistics(
 
     The short volume ratio is the short volume (which includes the short exempt volume)
     divided by the total volume reported to FINRA. Its z-score compares each day with the
-    `window` days before it: (ratio − mean) / standard deviation (ddof=1), so a day is
+    `window` days before it: (ratio − mean) / standard deviation (with $$n - 1$$ in the denominator), so a day is
     never part of its own comparison.
 
     Args:

@@ -42,7 +42,7 @@ def collect_first_releases() -> Generator[dict[str, pd.Series]]:
     starts.
 
     FRED's real-time (ALFRED) archive keeps every value an observation had and the days it held
-    it. Inside the block, fetch_single_series returns the first of those values, so data that was
+    it. Inside the block, `fetch_single_series` returns the first of those values, so data that was
     revised after its release shows its value of the day it came out.
 
     Yields:
@@ -60,7 +60,7 @@ def collect_first_releases() -> Generator[dict[str, pd.Series]]:
 
 def collects_first_releases() -> bool:
     """
-    Whether FRED series are retrieved as first published, inside collect_first_releases.
+    Whether FRED series are retrieved as first published, inside `collect_first_releases`.
 
     Returns:
         bool: True inside collect_first_releases.
@@ -164,7 +164,7 @@ def _record_first_releases(
 ) -> pd.DataFrame:
     """
     Moves the publication days of first-released observations into the collection of
-    collect_first_releases, so the series is returned in the layout of its latest values.
+    `collect_first_releases`, so the series is returned in the layout of its latest values.
 
     Args:
         data (pd.DataFrame): The observations, with a Published column for first releases.
@@ -312,7 +312,7 @@ def get_fred_data(
     api_key: str,
 ) -> pd.DataFrame:
     """
-    Retrieves data from the Federal Reserve Economic Data (FRED) API for the specified series ID(s).
+    Retrieves data from the Federal Reserve Economic Data (FRED) API for the specified series $$ID(s)$$.
 
     Uses the FRED API (https://fred.stlouisfed.org/docs/api/fred/series_observations.html).
     Requires a free FRED API key. Register at https://fred.stlouisfed.org/docs/api/api_key.html

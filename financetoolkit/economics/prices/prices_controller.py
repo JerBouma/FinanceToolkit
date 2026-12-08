@@ -133,7 +133,7 @@ class PricesEconomics:
     ) -> pd.DataFrame:
         """
         Retrieves the consumer price index, unrounded and for the full history retrieved,
-        from the source the period and oecd_source select.
+        from the source the period and `oecd_source` select.
 
         Args:
             countries (list[str] | str | None): The requested countries, so the sources of
@@ -215,7 +215,7 @@ class PricesEconomics:
         food prices, shelter costs.
 
         Data source:
-        - Eurostat, HICP, monthly data (index) (prc_hicp_minr):
+        - Eurostat, HICP, monthly data (index) (`prc_hicp_minr`):
           https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/default/table
         - Office for National Statistics, CPI index 00: all items (D7BT):
           https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7bt/mm23
@@ -496,7 +496,7 @@ class PricesEconomics:
         Also known as: CPI inflation, headline inflation, core inflation, PCE inflation, core PCE, PCE deflator.
 
         Data source:
-        - Eurostat, HICP, monthly data (annual rate of change) (prc_hicp_minr):
+        - Eurostat, HICP, monthly data (annual rate of change) (`prc_hicp_minr`):
           https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/default/table
         - Office for National Statistics, CPI annual rate 00: all items (D7G7):
           https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7g7/mm23
@@ -821,7 +821,7 @@ class PricesEconomics:
         United Kingdom, TONA for Japan and SOFR for the United States. The result is the real value of cash, which stays
         above 100 only when the interest outpaced inflation.
 
-        The formula is as follows, with CPI_Start the index in the first period of the date range:
+        The formula is as follows, with $$CPI_Start$$ the index in the first period of the date range:
 
         - Purchasing Power = 100 * CPI_Start / CPI
         - Purchasing Power of Cash = 100 * Overnight Rate Growth * CPI_Start / CPI
@@ -830,7 +830,7 @@ class PricesEconomics:
         on cash, inflation erosion.
 
         Data source:
-        - Eurostat, HICP, monthly data (index) (prc_hicp_minr):
+        - Eurostat, HICP, monthly data (index) (`prc_hicp_minr`):
           https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/default/table
         - Office for National Statistics, CPI index 00: all items (D7BT):
           https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7bt/mm23
@@ -878,7 +878,7 @@ class PricesEconomics:
             pd.DataFrame: The purchasing power of 100 per country.
 
         Notes:
-        - CPI_Start is each country's index in the first period of the date range (its own first period when it
+        - $$CPI_Start$$ is each country's index in the first period of the date range (its own first period when it
           starts later).
         - The cash growth starts at 1 on the first day of the range and every month takes it on the last day of the
           month, next to the index of that same month (the reference month). The index of a month is published some
@@ -1028,7 +1028,7 @@ class PricesEconomics:
         Also known as: PPI, wholesale prices, factory gate prices, upstream inflation.
 
         Data source:
-        - Eurostat, Producer prices in industry, domestic market, monthly data (sts_inppd_m):
+        - Eurostat, Producer prices in industry, domestic market, monthly data (`sts_inppd_m`):
           https://ec.europa.eu/eurostat/databrowser/view/sts_inppd_m/default/table
         - FRED (Federal Reserve Bank of St. Louis), Producer price index, United States (PPIFID):
           https://fred.stlouisfed.org/series/PPIFID
@@ -1177,7 +1177,7 @@ class PricesEconomics:
         Also known as: export prices, XPI.
 
         Data source:
-        - Eurostat, Producer prices in industry, non-domestic market, monthly data (sts_inppnd_m):
+        - Eurostat, Producer prices in industry, non-domestic market, monthly data (`sts_inppnd_m`):
           https://ec.europa.eu/eurostat/databrowser/view/sts_inppnd_m/default/table
         - FRED (Federal Reserve Bank of St. Louis), Export price index, United States (IQ):
           https://fred.stlouisfed.org/series/IQ
@@ -1325,7 +1325,7 @@ class PricesEconomics:
         Also known as: import prices, MPI.
 
         Data source:
-        - Eurostat, Import prices in industry, monthly data (sts_inpi_m):
+        - Eurostat, Import prices in industry, monthly data (`sts_inpi_m`):
           https://ec.europa.eu/eurostat/databrowser/view/sts_inpi_m/default/table
         - FRED (Federal Reserve Bank of St. Louis), Import price index, United States (IR):
           https://fred.stlouisfed.org/series/IR
@@ -1520,7 +1520,7 @@ class PricesEconomics:
         Also known as: terms of trade index, TOT, export to import price ratio, net barter terms of trade.
 
         Data source:
-        - Eurostat, Producer prices in industry, non-domestic market, monthly data (sts_inppnd_m):
+        - Eurostat, Producer prices in industry, non-domestic market, monthly data (`sts_inppnd_m`):
           https://ec.europa.eu/eurostat/databrowser/view/sts_inppnd_m/default/table
         - FRED (Federal Reserve Bank of St. Louis), Export price index, United States (IQ):
           https://fred.stlouisfed.org/series/IQ
@@ -1528,7 +1528,7 @@ class PricesEconomics:
           https://data.bls.gov/timeseries/EIUIQ
         - Bank of Japan, Corporate Goods Price Index, export price index (PR01, PRCG20_2400000000):
           https://www.stat-search.boj.or.jp/index_en.html
-        - Eurostat, Import prices in industry, monthly data (sts_inpi_m):
+        - Eurostat, Import prices in industry, monthly data (`sts_inpi_m`):
           https://ec.europa.eu/eurostat/databrowser/view/sts_inpi_m/default/table
         - FRED (Federal Reserve Bank of St. Louis), Import price index, United States (IR):
           https://fred.stlouisfed.org/series/IR
@@ -1741,7 +1741,7 @@ class PricesEconomics:
           unless the OECD is chosen as the source (also when the Economics class was initialized that way), which
           takes the annual data from the OECD.
         - The ratios are the columns Price-to-Income Ratio and Price-to-Rent Ratio, from the OECD dataflow
-          DSD_AN_HOUSE_PRICES@DF_HOUSE_PRICES.
+          `DSD_AN_HOUSE_PRICES@DF_HOUSE_PRICES`.
 
         As an example:
 
@@ -2161,7 +2161,7 @@ class PricesEconomics:
         the currency is: euros deflated with the Euro Area give prices in euros of the latest month of the euro area
         consumer price index.
 
-        The formula is as follows, with CPI_Latest the index of the latest month:
+        The formula is as follows, with $$CPI_Latest$$ the index of the latest month:
 
         - Price in Currency = Price in US Dollars * Exchange Rate
         - Real Price = Price * CPI_Latest / CPI
@@ -2179,7 +2179,7 @@ class PricesEconomics:
           https://www.worldbank.org/en/research/commodity-markets
         - Bank for International Settlements, US dollar exchange rates, monthly averages (WS_XRU):
           https://data.bis.org/topics/XRU
-        - Eurostat, HICP, monthly data (index) (prc_hicp_minr):
+        - Eurostat, HICP, monthly data (index) (`prc_hicp_minr`):
           https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/default/table
         - Office for National Statistics, CPI index 00: all items (D7BT):
           https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7bt/mm23
@@ -2234,7 +2234,7 @@ class PricesEconomics:
         CC BY 4.0.
         - The prices are monthly averages: a peak within a month, such as gold's $850 London
         fix of 21 January 1980, is higher than the average of its month.
-        - BIS, "Bilateral exchange rates" (WS_XRU), the monthly averages (collection A) in
+        - BIS, "Bilateral exchange rates" (`WS_XRU`), the monthly averages (collection A) in
         units of national currency per US dollar. A price converted at the rate of the end of
         each month, or at the latest rate, differs from it by the move of the currency within
         the month.

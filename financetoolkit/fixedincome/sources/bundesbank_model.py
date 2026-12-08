@@ -485,7 +485,7 @@ def get_period_survey_inflation_expectations(
 ) -> pd.DataFrame:
     """
     Derives the inflation Consensus Economics' survey expects for Germany over 5 and 10
-    years (see get_survey_inflation_expectations) monthly, or quarterly as the last month
+    years (see `get_survey_inflation_expectations`) monthly, or quarterly as the last month
     of each quarter.
 
     Args:

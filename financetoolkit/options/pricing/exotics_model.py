@@ -339,14 +339,14 @@ def get_asian_option(
     variance). The package prices the continuously sampled geometric-average Asian
     option only. The arithmetic-average Asian option has no closed-form solution and
     needs a path simulation that averages the price along each path, which
-    options_model.get_monte_carlo_option_price does not do: it prices European
+    `options_model.get_monte_carlo_option_price` does not do: it prices European
     options from the terminal price. The geometric-average version has an elegant
     closed form instead and, since the geometric mean never exceeds the arithmetic mean,
     is a lower bound for the arithmetic-average call and an upper bound for the
     arithmetic-average put. Since the geometric average
     of a Geometric Brownian Motion is itself lognormally distributed, the Asian option
     can be priced with a Black-Scholes-style formula using an adjusted volatility and
-    an adjusted cost of carry, with b = r - q the cost of carry. The formula is as follows:
+    an adjusted cost of carry, with $$b = r - q$$ the cost of carry. The formula is as follows:
 
     - sigma_A = sigma / sqrt(3)
     - b_A = 0.5 * (b - sigma^2 / 6)

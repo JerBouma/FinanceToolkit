@@ -255,7 +255,7 @@ class OutputEconomics:
         growth.
 
         Data source:
-        - Eurostat, GDP and main components, quarterly, chain linked volumes (namq_10_gdp, B1GQ):
+        - Eurostat, GDP and main components, quarterly, chain linked volumes (`namq_10_gdp`, B1GQ):
           https://ec.europa.eu/eurostat/databrowser/view/namq_10_gdp/default/table
         - Office for National Statistics, GDP quarter on quarter growth, chained volume measures (IHYQ):
           https://www.ons.gov.uk/economy/grossdomesticproductgdp/timeseries/ihyq/qna

@@ -108,11 +108,11 @@ def get_shapiro_wilk_test(values: np.ndarray) -> pd.Series:
     - P Value = 1 - Phi(z) if n >= 4
     - P Value = (6 / pi) * (arctan(sqrt(W / (1 - W))) - pi / 3) if n = 3
 
-    with y_i the i-th smallest value, Phi the standard normal distribution function and
-    Phi_inv its quantile function. a_{n-1} applies from 6 observations; a_i = m_i / sqrt(phi)
-    holds for the other i, with phi taking only the largest term (a_n, m_n) below 6
-    observations. The 3-observation p-value is the exact (6 / pi) * (arcsin(sqrt(W)) -
-    arcsin(sqrt(3 / 4))).
+    with $$y_i$$ the i-th smallest value, $$Phi$$ the standard normal distribution function and
+    $$Phi_inv$$ its quantile function. $$a_{n-1}$$ applies from 6 observations; $$a_i = m_i / sqrt(phi)$$
+    holds for the other i, with $$phi$$ taking only the largest term ($$a_n$$, $$m_n$$) below 6
+    observations. The 3-observation p-value is exact: $$6 / pi$$ times the difference between the
+    arcsines of $$sqrt(W)$$ and $$sqrt(3 / 4)$$, written with arctan in the last line.
 
     For more information, see the following papers:
 
@@ -190,7 +190,7 @@ def get_shapiro_wilk_test(values: np.ndarray) -> pd.Series:
 
 
 def _standardized_sorted(values: np.ndarray) -> np.ndarray | None:
-    """The sorted sample standardised with its mean and standard deviation (ddof = 1)."""
+    """The sorted sample standardised with its mean and standard deviation (with $$n - 1$$ in the denominator)."""
     deviation = values.std(ddof=1)
 
     if not np.isfinite(deviation) or np.ptp(values) == 0:
@@ -219,9 +219,9 @@ def get_anderson_darling_test(values: np.ndarray) -> pd.Series:
     - P Value = exp(1.2937 - 5.709 * A_adj + 0.0186 * A_adj^2) if A_adj <= 153.467
     - P Value = 0 if A_adj > 153.467
 
-    with y_i the i-th smallest value, s the standard deviation (ddof = 1) and Phi the standard
-    normal distribution function. The p-value lines apply in order, the first whose condition
-    holds; the last parabola falls until A_adj = 153.467, its bottom.
+    with $$y_i$$ the i-th smallest value, s the standard deviation (with $$n - 1$$ in the denominator) and $$Phi$$ the
+    standard normal distribution function. The p-value lines apply in order, the first whose condition holds; the last
+    parabola falls until $$A_adj = 153.467$$, its bottom.
 
     For more information, see the following papers:
 
@@ -316,8 +316,8 @@ def get_lilliefors_test(values: np.ndarray) -> pd.Series:
     - P Value = exp(-7.01256 * D_a^2 * (n_a + 2.78019) + 2.99587 * D_a * sqrt(n_a + 2.78019) + C)
     - C = -0.122119 + 0.974598 / sqrt(n_a) + 1.67997 / n_a
 
-    with y_i the i-th smallest value, s the standard deviation (ddof = 1) and Phi the standard
-    normal distribution function. The P Value above is used when it is at most 0.10.
+    with $$y_i$$ the i-th smallest value, s the standard deviation (with $$n - 1$$ in the denominator) and $$Phi$$ the
+    standard normal distribution function. The P Value above is used when it is at most 0.10.
 
     For more information, see the following papers:
 
@@ -408,8 +408,8 @@ def get_dagostino_pearson_test(values: np.ndarray) -> pd.Series:
     - Z_2 = (1 - 2 / (9 * A) - ((1 - 2 / A) / (1 + X * sqrt(2 / (A - 4))))^(1 / 3)) / sqrt(2 / (9 * A))
     - K^2 = Z_1^2 + Z_2^2
 
-    with m_k = sum(i=1..n, (x_i - mean(x))^k) / n the k-th central moment of the n values x_i,
-    Z_1 the transformed skewness, Z_2 the transformed kurtosis and K^2 chi-squared with 2
+    with $$m_k = sum(i=1..n, (x_i - mean(x))^k) / n$$ the k-th central moment of the n values $$x_i$$,
+    $$Z_1$$ the transformed skewness, $$Z_2$$ the transformed kurtosis and $$K^2$$ chi-squared with 2
     degrees of freedom.
 
     For more information, see the following papers:

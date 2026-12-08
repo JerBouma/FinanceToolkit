@@ -175,10 +175,10 @@ class MultiAssetOptions:
         - d_1 = (ln(S_1 / S_2) + (q_2 - q_1 + sigma^2 / 2) * T) / (sigma * sqrt(T))
         - d_2 = d_1 - sigma * sqrt(T)
 
-        Where S_1 is the ticker's price, S_2 the value today of the units of the second asset delivered, sigma_1
-        and sigma_2 the annualized volatilities of the two assets, rho the correlation of their returns, q_1 and
-        q_2 the continuously compounded dividend yields, T the time to expiration in years and N the cumulative
-        standard normal distribution.
+        Where $$S_1$$ is the ticker's price, $$S_2$$ the value today of the units of the second asset delivered,
+        $$sigma_1$$ and $$sigma_2$$ the annualized volatilities of the two assets, $$rho$$ the correlation of their
+        returns, $$q_1$$ and $$q_2$$ the continuously compounded dividend yields, T the time to expiration in years and N
+        the cumulative standard normal distribution.
 
         The less the two assets move together, the more volatile their ratio and the more the option is worth.
 
@@ -238,16 +238,16 @@ class MultiAssetOptions:
             ValueError: If the second asset is not in the historical data.
 
         Notes:
-        - S_1 is the ticker's traded close on the pricing date, sigma_1 and sigma_2 the standard deviations of the
-        daily returns over the trailing 252 trading days times sqrt(252), rho the correlation of the daily returns
-        over the trailing 252 days on which both traded, q_1 and q_2 the dividend yields as ln(1 + dividend yield)
-        and T the days to expiration divided by 365.
+        - $$S_1$$ is the ticker's traded close on the pricing date, $$sigma_1$$ and $$sigma_2$$ the standard deviations of
+        the daily returns over the trailing 252 trading days times $$sqrt(252)$$, $$rho$$ the correlation of the daily
+        returns over the trailing 252 days on which both traded, $$q_1$$ and $$q_2$$ the dividend yields as
+        $$ln(1 + Dividend Yield)$$ and T the days to expiration divided by 365.
         - The American value is checked against a Leisen-Reimer tree of 999 steps on the call it equals
         (QuantLib's AnalyticAmericanMargrabeEngine takes the Bjerksund-Stensland (1993) approximation, a lower
         bound about 1% below it).
         - Options on other two-asset payoffs, and the exchange option on prices and correlations of your own, are
-        priced by the model functions in financetoolkit.options.multiasset.multi_asset_model.
-        - Related measures: get_spread_option.
+        priced by the model functions in `financetoolkit.options.multiasset.multi_asset_model`.
+        - Related measures: `get_spread_option`.
 
         As an example:
 
@@ -350,21 +350,21 @@ class MultiAssetOptions:
         one lognormal asset, which turns the spread option into an option to exchange that asset for the first and
         prices it with Margrabe's formula.
 
-        The formula for the Kirk Approximation starts from the forward prices F_1 and F_2 of the two assets, with S_1
-        and S_2 their prices today, r the continuously compounded risk free rate, q_1 and q_2 their continuously
-        compounded dividend yields and T the time to expiration in years:
+        The formula for the Kirk Approximation starts from the forward prices $$F_1$$ and $$F_2$$ of the two assets, with
+        $$S_1$$ and $$S_2$$ their prices today, r the continuously compounded risk free rate, $$q_1$$ and $$q_2$$ their
+        continuously compounded dividend yields and T the time to expiration in years:
 
         - F_1 = S_1 * exp((r - q_1) * T)
         - F_2 = S_2 * exp((r - q_2) * T)
 
-        The volatility sigma_K of the ratio of F_1 to F_2 + K, with K the strike price, combines the volatilities
-        sigma_1 and sigma_2 of the two assets and the correlation rho of their returns, with the second volatility
-        weighted by the share b of F_2 in F_2 + K:
+        The volatility $$sigma_K$$ of the ratio of $$F_1$$ to $$F_2 + K$$, with K the strike price, combines the
+        volatilities $$sigma_1$$ and $$sigma_2$$ of the two assets and the correlation rho of their returns, with the
+        second volatility weighted by the share b of $$F_2$$ in $$F_2 + K$$:
 
         - b = F_2 / (F_2 + K)
         - sigma_K^2 = sigma_1^2 - 2 * rho * sigma_1 * sigma_2 * b + sigma_2^2 * b^2
 
-        The call is the exchange option of the first asset for F_2 + K, with N the standard normal cumulative
+        The call is the exchange option of the first asset for $$F_2 + K$$, with N the standard normal cumulative
         distribution function, and the put follows from put-call parity:
 
         - d_1 = (ln(F_1 / (F_2 + K)) + sigma_K^2 * T / 2) / (sigma_K * sqrt(T))
@@ -373,7 +373,7 @@ class MultiAssetOptions:
         - Put = Call - exp(-r * T) * (F_1 - F_2 - K)
 
         At a strike of zero b is 1 and the price is Margrabe's exact value. The further the strike lies from zero,
-        the less F_2 + K behaves like a lognormal price and the larger the error, which becomes large as F_2 + K
+        the less $$F_2 + K$$ behaves like a lognormal price and the larger the error, which becomes large as $$F_2 + K$$
         approaches zero (a strike near minus the second asset's forward price): there the put can be worth several
         tenths where the exact value is close to zero.
 
@@ -382,16 +382,16 @@ class MultiAssetOptions:
         forward price, a boundary fitted to the exact exercise region. As that strategy is a feasible one, the price
         is a lower bound of the exact value, and it lies closer to the exact value than the Kirk Approximation.
 
-        The formula for the Bjerksund-Stensland Approximation starts from the forward prices F_1 and F_2 of the two
-        assets, with S_1 and S_2 their prices today, r the continuously compounded risk free rate, q_1 and q_2 their
-        continuously compounded dividend yields and T the time to expiration in years:
+        The formula for the Bjerksund-Stensland Approximation starts from the forward prices $$F_1$$ and $$F_2$$ of the
+        two assets, with $$S_1$$ and $$S_2$$ their prices today, r the continuously compounded risk free rate, $$q_1$$ and
+        $$q_2$$ their continuously compounded dividend yields and T the time to expiration in years:
 
         - F_1 = S_1 * exp((r - q_1) * T)
         - F_2 = S_2 * exp((r - q_2) * T)
 
-        The volatility sigma_K combines the volatilities sigma_1 and sigma_2 of the two assets and the correlation rho
-        of their returns, with the second volatility weighted by the share b of F_2 in F_2 + K, with K the strike
-        price:
+        The volatility $$sigma_K$$ combines the volatilities $$sigma_1$$ and $$sigma_2$$ of the two assets and the
+        correlation rho of their returns, with the second volatility weighted by the share b of $$F_2$$ in $$F_2 + K$$,
+        with K the strike price:
 
         - b = F_2 / (F_2 + K)
         - sigma_K^2 = sigma_1^2 - 2 * rho * sigma_1 * sigma_2 * b + sigma_2^2 * b^2
@@ -408,7 +408,7 @@ class MultiAssetOptions:
         - Call = exp(-r * T) * (F_1 * N(e_1) - F_2 * N(e_2) - K * N(e_3))
         - Put = Call - exp(-r * T) * (F_1 - F_2 - K)
 
-        At a strike of zero the price is Margrabe's exact value. Both approximations take F_2 + K as a lognormal price
+        At a strike of zero the price is Margrabe's exact value. Both approximations take $$F_2 + K$$ as a lognormal price
         and lose accuracy as it approaches zero, but the Bjerksund-Stensland Approximation stays close to the exact
         value there, where the Kirk Approximation can overprice the put by several tenths.
 
@@ -473,19 +473,19 @@ class MultiAssetOptions:
 
         Notes:
         - The option is on one share of the ticker less the units of the second asset worth the same today, so
-        S_2 = S_1, the spread starts at 0 and S_1 - S_2 at expiration is what the ticker gained over the second asset
-        per share. The strikes run from the strike price range below to the strike price range above a spread of 0,
+        $$S_2 = S_1$$, the spread starts at 0 and $$S_1 - S_2$$ at expiration is what the ticker gained over the second
+        asset per share. The strikes run from the strike price range below to the strike price range above a spread of 0,
         as a share of the ticker's price.
-        - S_1 is the ticker's traded close on the pricing date, r the Toolkit's risk free rate converted to continuous
-        compounding, q_1 and q_2 the dividend yields as ln(1 + dividend yield), sigma_1 and sigma_2 the standard
-        deviations of the daily returns over the trailing 252 trading days times sqrt(252), rho the correlation of
-        the daily returns over the trailing 252 days on which both traded and T the days to expiration divided by
-        365.
+        - $$S_1$$ is the ticker's traded close on the pricing date, r the Toolkit's risk free rate converted to continuous
+        compounding, $$q_1$$ and $$q_2$$ the dividend yields as $$ln(1 + Dividend Yield)$$, $$sigma_1$$ and $$sigma_2$$
+        the standard deviations of the daily returns over the trailing 252 trading days times $$sqrt(252)$$, $$rho$$ the
+        correlation of the daily returns over the trailing 252 days on which both traded and T the days to expiration
+        divided by 365.
         - The Bjerksund-Stensland Approximation follows the 2014 article, which was a working paper from 2006 and
         revised in 2011.
         - Spread options on prices, strikes and correlations of your own (such as a crack or a calendar spread of
-        futures) are priced by the model function financetoolkit.options.multiasset.multi_asset_model.get_spread_option.
-        - Related measures: get_exchange_option.
+        futures) are priced by the model function `financetoolkit.options.multiasset.multi_asset_model.get_spread_option`.
+        - Related measures: `get_exchange_option`.
 
         As an example:
 

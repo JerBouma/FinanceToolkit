@@ -255,7 +255,7 @@ def get_treasury_accrued_interest(
     The interest accrued per 100 of par on a semi-annual Treasury note or bond on its actual
     coupon dates, actual/actual: the half coupon times the elapsed share of the days of the
     current coupon period (31 CFR 356, Appendix B, I.D). It is `bond_model.get_accrued_interest`
-    on the years to maturity of get_years_to_maturity.
+    on the years to maturity of `get_years_to_maturity`.
 
     Args:
         coupon (float): The annual coupon rate (decimal).
@@ -344,11 +344,11 @@ def get_bill_price(years_to_maturity: float, yield_to_maturity: float) -> float:
 def get_bill_measures(years_to_maturity: float, yield_to_maturity: float) -> dict:
     """
     The duration and convexity measures of a Treasury bill at its bond-equivalent yield,
-    on the bill's own pricing (see get_bill_price) rather than that of a semi-annual bond.
+    on the bill's own pricing (see `get_bill_price`) rather than that of a semi-annual bond.
 
     A bill pays once, at maturity, so its Macaulay duration is its maturity. Up to half a
     year the bond-equivalent yield is simple interest, so the modified duration is
-    t / (1 + y t) rather than the t / (1 + y / 2) of a semi-annual bond (0.2468 instead of
+    $$t / (1 + y t)$$ rather than the $$t / (1 + y / 2)$$ of a semi-annual bond (0.2468 instead of
     0.2444 for a 91-day bill at 4%).
 
     The formula is as follows:
@@ -361,8 +361,8 @@ def get_bill_measures(years_to_maturity: float, yield_to_maturity: float) -> dic
     - DV_01 = (P(y - 0.0001) - P(y + 0.0001)) / 2
     - Convexity = (P(y + 0.0001) + P(y - 0.0001) - 2 * P) / (P * 0.0001^2)
 
-    where the modified duration is -dP/dy / P, DV_01 is the DV01, P is get_bill_price, y the bond-equivalent yield and
-    t the days to maturity divided by 365.
+    where the modified duration is -dP/dy / P, $$DV_01$$ is the DV01, P is `get_bill_price`, y the bond-equivalent yield
+    and t the days to maturity divided by 365.
 
     Referenced against:
     - QuantLib, ZeroCouponBond: https://www.quantlib.org/reference/class_quant_lib_1_1_zero_coupon_bond.html
@@ -408,7 +408,7 @@ def get_bill_analytics(days_to_maturity: int, price: float) -> tuple[float, floa
 
     The price gives the discount yield, (100 - Price) / 100 * 360 / days, which
     `bond_model.get_bond_equivalent_yield` restates as the Treasury's bond-equivalent yield.
-    The modified duration follows from the same pricing, see get_bill_measures.
+    The modified duration follows from the same pricing, see `get_bill_measures`.
 
     Args:
         days_to_maturity (int): The calendar days until the bill matures.

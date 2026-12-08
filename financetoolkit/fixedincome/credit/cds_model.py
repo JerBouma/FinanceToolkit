@@ -52,9 +52,9 @@ def get_credit_default_swap(
     swap with the ISDA CDS Standard Model (O'Kane, 2008, ch. 6; Markit, 2009): what
     protection against the default of a reference entity costs and is worth.
 
-    The premium leg pays the coupon c on the dates t_k, each accruing tau_k = (t_k - t_{k-1})
-    * 365 / 360, as long as the reference entity survives, and the premium accrued since
-    t_{k-1} when it defaults in between. The protection leg pays (1 - R) at default.
+    The premium leg pays the coupon c on the dates $$t_k$$, each accruing
+    $$tau_k = (t_k - t_{k-1}) * 365 / 360$$, as long as the reference entity survives, and the
+    premium accrued since $$t_{k-1}$$ when it defaults in between. The protection leg pays ($$1 - R$$) at default.
 
     The formula is as follows:
 
@@ -68,11 +68,12 @@ def get_credit_default_swap(
     - Upfront = (Par Spread - c) * RPV_01
     - Mark to Market = Notional * (Protection Leg - c * Full RPV_01)
 
-    where RPV_01 is the risky annuity (RPV01), Integral(a, b, f) the integral of f over t from a
-    to b, lambda(t) the hazard rate, so that lambda(t) * Q(t) * dt = -dQ(t) is the probability of
-    a default in dt, Accrued the premium accrued since the start t_0 ≤ 0 of the current period,
-    P(t) = (1 + r(t))^(-t) is the discount factor of the annually compounded zero rate
-    r(t), Q(t) the survival probability of the piecewise flat hazard rate curve and R the
+    where $$RPV_01$$ is the risky annuity (RPV01), $$Integral(a, b, f)$$ the integral of f over t from a
+    to b, $$lambda(t)$$ the hazard rate, so that $$lambda(t) * Q(t)$$ times a short step dt, the fall
+    in $$Q(t)$$ over dt, is the probability of a default in dt, Accrued the premium accrued since
+    the start $$t_0 <= 0$$ of the current period,
+    $$P(t) = (1 + r(t))^(-t)$$ is the discount factor of the annually compounded zero rate
+    $$r(t)$$, $$Q(t)$$ the survival probability of the piecewise flat hazard rate curve and R the
     recovery rate. The integrals are exact on the joint grid of the curve maturities, the
     hazard rate maturities and the premium dates, the standard model's piecewise exact
     integration with constant forward and hazard rates between grid points.
@@ -185,17 +186,17 @@ def get_cds_implied_hazard_rates(
     swaps (O'Kane, 2008, ch. 7): the default intensity of the reference entity over time
     that the CDS market prices in.
 
-    The hazard rate up to each CDS maturity T_i is solved in maturity order, with the
+    The hazard rate up to each CDS maturity $$T_i$$ is solved in maturity order, with the
     earlier ones fixed, so that the par spread of that CDS (see `get_credit_default_swap`)
     equals its quote. The credit triangle λ ≈ s / (1 - R) is the first-order answer.
 
-    The formula is as follows, solved for lambda_i with lambda_1 to lambda_{i-1} fixed:
+    The formula is as follows, solved for $$lambda_i$$ with $$lambda_1$$ to $$lambda_{i-1}$$ fixed:
 
     - Protection Leg(T_i) / RPV_01(T_i) = s_i
     - Q(t) = exp(-sum(j=1..i, lambda_j * max(min(t, T_j) - T_{j-1}, 0)))
 
-    where s_i is the quoted spread of the CDS of maturity T_i, lambda_j the hazard rate between
-    T_{j-1} and T_j, Q(t) the survival probability and RPV_01 the risky annuity (RPV01).
+    where $$s_i$$ is the quoted spread of the CDS of maturity $$T_i$$, $$lambda_j$$ the hazard rate between
+    $$T_{j-1}$$ and $$T_j$$, $$Q(t)$$ the survival probability and $$RPV_01$$ the risky annuity (RPV01).
 
     For more information, see the following sources:
 
@@ -302,10 +303,10 @@ def get_cds_option(
     survival measure that uses this annuity as numeraire, the forward spread is lognormal and
     the option is priced with Black's formula. A knockout option is cancelled by a default
     before the expiry, as single-name CDS options trade. A payer option that does not knock
-    out also receives the front-end protection: (1 - R) at the expiry when the name defaulted
+    out also receives the front-end protection: ($$1 - R$$) at the expiry when the name defaulted
     before it.
 
-    The sums run over the premium periods from the expiry T_e to the maturity T. The formula
+    The sums run over the premium periods from the expiry $$T_e$$ to the maturity T. The formula
     is as follows:
 
     - Forward Protection = (1 - R) * Integral(T_e, T, P(t) * lambda(t) * Q(t))
@@ -318,14 +319,14 @@ def get_cds_option(
     - d_2 = d_1 - sigma * sqrt(T_e)
     - Front End Protection = Notional * (1 - R) * P(T_e) * (1 - Q(T_e))
 
-    where S_f is the forward spread, Forward RPV_01 the forward risky annuity (RPV01),
-    Integral(a, b, f) the integral of f over t from a to b, lambda(t) the hazard rate (so that
+    where $$S_f$$ is the forward spread, $$Forward RPV_01$$ the forward risky annuity (RPV01),
+    $$Integral(a, b, f)$$ the integral of f over t from a to b, $$lambda(t)$$ the hazard rate (so that
     lambda(t) * Q(t) * dt = -dQ(t)), N the standard normal distribution function and the Front
-    End Protection is added to a payer that does not knock out. P(t) = (1 + r(t))^(-t) is the discount factor of the
-    annually compounded zero rate, Q(t) the survival probability of the piecewise flat hazard rate curve, R the
-    recovery rate, K the strike spread and sigma the lognormal volatility of the forward spread. The premium dates are
+    End Protection is added to a payer that does not knock out. $$P(t) = (1 + r(t))^(-t)$$ is the discount factor of the
+    annually compounded zero rate, $$Q(t)$$ the survival probability of the piecewise flat hazard rate curve, R the
+    recovery rate, K the strike spread and $$sigma$$ the lognormal volatility of the forward spread. The premium dates are
     counted back from the maturity in periods of 1 / frequency years; the first period accrues from the expiry. The
-    premium accrues on ACT/360 (tau_k = (t_k - t_{k-1}) * 365 / 360) and the legs are the exact integrals of
+    premium accrues on ACT/360 ($$tau_k = (t_k - t_{k-1}) * 365 / 360$$) and the legs are the exact integrals of
     `get_credit_default_swap`.
 
     For more information, see the following sources:

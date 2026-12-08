@@ -219,12 +219,12 @@ def get_altman_z_score(
     It is calculated using a combination of four or five weighted business ratios, with the
     coefficients of one of Altman's four models.
 
-    Here X_1 is Working Capital, X_2 Retained Earnings, X_3 Earnings Before Interest and Taxes and X_5 Sales,
-    each divided by Total Assets. X_4 is the market value of equity to total liabilities in the original
-    model (Original Z: public manufacturers, Altman 1968) and the book value of equity to total liabilities
-    in the private model (Private Z: private manufacturers, Altman 1983), the non-manufacturing model (Non
-    Manufacturing Z: non-manufacturers, Altman, Hartzell and Peck 1995, with no sales term) and the emerging
-    market model (Emerging Z: emerging market companies, Altman 2005).
+    Here $$X_1$$ is Working Capital, $$X_2$$ Retained Earnings, $$X_3$$ Earnings Before Interest and Taxes and $$X_5$$
+    Sales, each divided by Total Assets. $$X_4$$ is the market value of equity to total liabilities in the original model
+    (Original Z: public manufacturers, Altman 1968) and the book value of equity to total liabilities in the private model
+    (Private Z: private manufacturers, Altman 1983), the non-manufacturing model (Non Manufacturing Z: non-manufacturers,
+    Altman, Hartzell and Peck 1995, with no sales term) and the emerging market model (Emerging Z: emerging market
+    companies, Altman 2005).
 
     The formulas are as follows:
 

@@ -15,8 +15,8 @@ def get_effective_interest_rate(
     the end of the year before.
 
     Working with ratios to GDP avoids mixing currencies and units: the interest of year t over the debt of year
-    t - 1 equals the interest-to-GDP ratio of year t times the growth of nominal GDP, over the debt-to-GDP ratio of
-    year t - 1.
+    $$t - 1$$ equals the interest-to-GDP ratio of year t times the growth of nominal GDP, over the debt-to-GDP ratio of
+    year $$t - 1$$.
 
     - International Monetary Fund (2013). "Staff Guidance Note for Public Debt Sustainability Analysis in
       Market-Access Countries." IMF Policy Paper, 9 May 2013.
@@ -43,10 +43,10 @@ def get_debt_stabilizing_primary_balance(
 ) -> pd.Series | pd.DataFrame:
     """
     Calculate the debt-stabilizing primary balance: the budget balance before interest that keeps the debt-to-GDP
-    ratio where it was, given the interest-growth differential (r - g).
+    ratio where it was, given the interest-growth differential ($$r - g$$).
 
-    The debt-to-GDP ratio follows d(t) = d(t - 1) x (1 + r) / (1 + g) - pb(t), so it stays at d(t - 1) when the
-    primary balance pb(t) equals the formula below. When the interest rate is below the growth rate (r < g), as
+    The debt-to-GDP ratio follows d(t) = d(t - 1) x (1 + r) / (1 + g) - pb(t), so it stays at $$d(t - 1)$$ when the
+    primary balance pb(t) equals the formula below. When the interest rate is below the growth rate ($$r < g$$), as
     Blanchard (2019) documents for most of US history, a primary deficit can still keep the ratio stable.
 
     - Blanchard, O. (2019). "Public Debt and Low Interest Rates." American Economic Review, 109(4), 1197-1229.

@@ -623,7 +623,7 @@ def get_hausman_test(
     - With the consistent variance: Var(b_RE) * s²_FE / s²_RE in place of Var(b_RE)
 
     Where s²_FE and s²_RE are the residual variances of the two fits. Each model's own
-    variance (the separate variances, the statistic of Hausman 1978) can make Var(b_FE) - Var(b_RE)
+    variance (the separate variances, the statistic of Hausman 1978) can make $$Var(b_FE) - Var(b_RE)$$
     not positive definite in a sample, and H negative. A negative H means that the data do
     not meet the assumptions of the test rather than that the two models agree, so its
     p-value and preference are NaN. Basing both variances on one disturbance variance, that

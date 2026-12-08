@@ -57,10 +57,10 @@ def get_heston_nandi_log_likelihood(
     - h(t+1) = omega + beta * h_t + alpha * (z_t - gamma * sqrt(h_t))^2
     - Log Likelihood = -1 / 2 * sum(t=1..n, ln(2 * pi) + ln(h_t) + z_t^2)
 
-    Where y_t is the log return over the risk-free rate of period t, h_t its conditional
-    variance, z_t the standard normal shock, ω, α and β the GARCH weights, γ the asymmetry
-    (the leverage effect: a positive γ raises the variance more after a fall) and λ the price
-    of risk.
+    Where $$y_t$$ is the log return over the risk-free rate of period t, $$h_t$$ its conditional
+    variance, $$z_t$$ the standard normal shock, $$omega$$, $$alpha$$ and $$beta$$ the GARCH weights, $$gamma$$
+    the asymmetry (the leverage effect: a positive $$gamma$$ raises the variance more after a fall) and
+    $$lambda$$ the price of risk.
 
     Args:
         excess_returns (np.ndarray): The log returns over the risk-free rate, per period.
@@ -123,13 +123,13 @@ def get_heston_nandi_parameters(
     Fit the GARCH(1, 1) model of Heston and Nandi (2000) to a series of log returns by
     maximum likelihood: the variance dynamics, with a leverage effect, that best explain the
     returns and whose European option prices have a closed form (see
-    get_heston_nandi_price).
+    `get_heston_nandi_price`).
 
-    The variance responds to the shock z_t shifted by γ√h_t, so with a positive γ a fall
-    raises the variance more than a rise of the same size (the leverage effect), and the
-    expected excess return λ * h_t is the price of risk of the variance.
+    The variance responds to the shock $$z_t$$ shifted by $$gamma * sqrt(h_t)$$, so with a positive
+    $$gamma$$ a fall raises the variance more than a rise of the same size (the leverage effect), and
+    the expected excess return $$lambda * h_t$$ is the price of risk of the variance.
 
-    The parameters maximize the log likelihood subject to β + αγ² < 1. The formula is as follows:
+    The parameters maximize the log likelihood subject to $$beta + alpha * gamma^2 < 1$$. The formula is as follows:
 
     - y_t = R_t - r / `periods_per_year`
     - y_t = lambda * h_t + sqrt(h_t) * z_t
@@ -137,8 +137,8 @@ def get_heston_nandi_parameters(
     - Log Likelihood = -1 / 2 * sum(t=1..n, ln(2 * pi) + ln(h_t) + z_t^2)
     - Unconditional Variance = (omega + alpha) / (1 - beta - alpha * gamma^2)
 
-    Where R_t is the log return of period t, r the continuously compounded annual risk-free
-    rate, y_t the excess return, h_t its conditional variance, z_t the standard normal shock,
+    Where $$R_t$$ is the log return of period t, r the continuously compounded annual risk-free
+    rate, $$y_t$$ the excess return, $$h_t$$ its conditional variance, $$z_t$$ the standard normal shock,
     ω, α and β the GARCH weights, γ the asymmetry and λ the price of risk. The recursion
     starts from the backcast of the GARCH models of the Toolkit (an exponentially weighted
     average of the first 75 squared excess returns). The fit runs on the parameters scaled by
@@ -294,16 +294,16 @@ def get_heston_nandi_price(
     process with a leverage effect, the GARCH option pricing model with a closed form.
 
     Its parameters can be fitted on the stock's own returns (see
-    get_heston_nandi_parameters), and the price follows from the moment generating function
+    `get_heston_nandi_parameters`), and the price follows from the moment generating function
     of the log price by Fourier inversion.
 
-    Under the risk-neutral measure the price of risk λ becomes -½ and the asymmetry γ becomes
-    γ* = γ + λ + ½. The moment generating function f(φ) = E[S_T^φ] = S^φ * exp(A + B * h)
-    then follows from a backward recursion over the periods to expiration, and the
-    characteristic function of X = ln(S_T / F) is priced with the Fourier pricer of the
-    Toolkit (see fourier_model.get_fourier_price).
+    Under the risk-neutral measure the price of risk $$lambda$$ becomes -1/2 and the asymmetry $$gamma$$ becomes
+    $$gamma_star = gamma + lambda + 1 / 2$$. The moment generating function $$f(phi) = E(S_T^phi)$$, which equals
+    $$S^phi * exp(A + B * h)$$, then follows from a backward recursion over the periods to expiration, and the
+    characteristic function of $$X = ln(S_T / F)$$ is priced with the Fourier pricer of the Toolkit (see
+    `fourier_model.get_fourier_price`).
 
-    The recursion runs backwards from A_T = B_T = 0. The formula is as follows:
+    The recursion runs backwards from $$A_T = 0$$ and $$B_T = 0$$. The formula is as follows:
 
     - A_t = A(t+1) + phi * (r - q) / `periods_per_year` + B(t+1) * omega - 1 / 2 * ln(1 - 2 * alpha * B(t+1))
     - B_t = phi * (lambda_star + gamma_star) - 1 / 2 * gamma_star^2 + beta * B(t+1) +
@@ -314,12 +314,12 @@ def get_heston_nandi_price(
       Integral(0, Infinity, Re(exp(i * u * ln(F / K)) * phi_X(u - i / 2)) / (u^2 + 1 / 4))
 
     Where S is the stock price, K is the strike price, r is the continuously compounded annual
-    risk-free rate, q is the continuous dividend yield, T = periods_to_expiration /
-    periods_per_year, F = S * e^((r - q)T) the forward price, h the variance of the next
-    period, ω, α, β, γ and λ the parameters of get_heston_nandi_parameters (per period) and
+    risk-free rate, q is the continuous dividend yield, T = `periods_to_expiration` /
+    `periods_per_year`, F = S * e^((r - q)T) the forward price, h the variance of the next
+    period, ω, α, β, γ and λ the parameters of `get_heston_nandi_parameters` (per period) and
     φ_X(u) = f(iu) / F^(iu), Re the real part, i the imaginary unit and Integral(0, Infinity, f) the integral
     of f over u from 0 to infinity. With α = 0 and β = 0 the variance is the constant ω, and the
-    price is the Black-Scholes price with volatility √(ω * periods_per_year).
+    price is the Black-Scholes price with volatility √(ω * `periods_per_year`).
 
     Args:
         stock_price (float): The current stock price.

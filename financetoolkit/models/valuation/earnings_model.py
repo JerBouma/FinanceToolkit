@@ -23,7 +23,7 @@ def get_normalized_earnings(
     growth of the company over the cycle. Graham and Dodd (1934) valued shares on the average earnings
     of seven to ten years for the same reason.
 
-    The formula is as follows, with Earnings_t and Scale_t those of the N = `window` periods up to the
+    The formula is as follows, with $$Earnings_t$$ and $$Scale_t$$ those of the N = `window` periods up to the
     current one and Scale the current scale:
 
     - Normalized Earnings = sum(t=1..N, Earnings_t) / N

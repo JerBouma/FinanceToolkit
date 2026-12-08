@@ -148,7 +148,7 @@ class ProfitabilityModels:
             operating profit survives the cost of debt financing. It equals 1 for a company with no
             net interest expense and falls as interest costs rise.
             - The Tax Burden Ratio (Net Income / Income Before Tax) measures how much of pre-tax
-            profit survives taxation, i.e. it equals (1 - Effective Tax Rate).
+            profit survives taxation, i.e. it equals ($$1 - Effective Tax Rate$$).
             - The Operating Profit Margin measures operating performance before financing and tax
             effects.
             - Asset Turnover measures the efficiency of a company's use of its assets to generate sales
@@ -600,7 +600,7 @@ class ProfitabilityModels:
         - Dividends are added as paid, without reinvestment, so the Total Return differs slightly
         from a return on the dividend-adjusted price.
         - The price is the close on the last trading day of each fiscal period (the filing day
-        with point_in_time), the date the earnings reported for it run up to, and the dividends
+        with `point_in_time`), the date the earnings reported for it run up to, and the dividends
         are those paid between two such days. The calendar period's close and dividends are
         used where the daily prices do not reach those days.
 

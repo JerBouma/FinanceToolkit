@@ -103,8 +103,8 @@ class LiquidityRisk:
 
         - Amihud Illiquidity = mean(abs(Return_t) / (Close_t * Volume_t)) * `scale`
 
-        Where Return_t, Close_t and Volume_t are the return, closing price and volume of period t, the mean runs over
-        the periods of the chosen frequency and scale is a constant that makes the small ratios readable.
+        Where $$Return_t$$, $$Close_t$$ and $$Volume_t$$ are the return, closing price and volume of period t, the mean
+        runs over the periods of the chosen frequency and scale is a constant that makes the small ratios readable.
 
         Brennan, Huh and Subrahmanyam (2013) split the ratio into the days the price rose and those it fell, and find
         that only the illiquidity of the down days is priced: investors pay for the ability to sell without moving the
@@ -159,7 +159,7 @@ class LiquidityRisk:
             pd.Series: Amihud Illiquidity values with time as the index.
 
         Notes:
-        - With within_period, the mean runs over the days within each period, and periods without dollar volume are
+        - With `within_period`, the mean runs over the days within each period, and periods without dollar volume are
         skipped. The formula shows the default scale of 1,000,000.
         - With rolling, period sets the frequency of the returns themselves and the ratio is computed over a rolling
         window of that many such returns: the average over the window of each return's size per dollar traded.
@@ -293,20 +293,20 @@ class LiquidityRisk:
         thinner. Their level depends on the size of the asset and the amount it trades, so compare assets of a similar
         size or look at the changes over time.
 
-        The Kyle Lambda is the price impact of the model of Kyle (1985), in which market makers cannot tell informed
-        from uninformed orders and move the price by lambda per share of net order flow, so lambda measures the depth
+        The Kyle Lambda is the price impact of the model of Kyle (1985), in which market makers cannot tell informed from
+        uninformed orders and move the price by $$lambda$$ per share of net order flow, so $$lambda$$ measures the depth
         of the market. López de Prado (2018, section 19.4.1) estimates it from bars, signing the volume with the tick
         rule.
 
-        The formula for the Kyle Lambda starts from the sign b_t of each day t, which the tick rule takes from the
-        change of the close Delta P_t: a rise is buying and a fall selling, and a day without a change keeps the sign
+        The formula for the Kyle Lambda starts from the sign $$b_t$$ of each day t, which the tick rule takes from the
+        change of the close $$Delta P_t$$: a rise is buying and a fall selling, and a day without a change keeps the sign
         of the day before:
 
         - b_t = sign(Delta P_t) if Delta P_t != 0
         - b_t = b(t-1) if Delta P_t = 0
 
-        The price change of a day is regressed without an intercept on its volume V_t signed with b_t, with epsilon_t
-        the error of the day:
+        The price change of a day is regressed without an intercept on its volume $$V_t$$ signed with $$b_t$$, with
+        $$epsilon_t$$ the error of the day:
 
         - Delta P_t = lambda * b_t * V_t + epsilon_t
 
@@ -323,8 +323,8 @@ class LiquidityRisk:
         ratios, the regression weighs the days by their dollar volume, so a quiet day with a large move does not
         dominate it.
 
-        The formula for the Amihud Lambda regresses, without an intercept, the absolute log return abs(r_t) of each
-        day t on its dollar volume DV_t, the close times the volume, with epsilon_t the error of the day:
+        The formula for the Amihud Lambda regresses, without an intercept, the absolute log return $$abs(r_t)$$ of each
+        day t on its dollar volume $$DV_t$$, the close times the volume, with $$epsilon_t$$ the error of the day:
 
         - abs(r_t) = lambda * DV_t + epsilon_t
 
@@ -340,15 +340,15 @@ class LiquidityRisk:
         growing with the square root of the dollar volume, as the impact of an order grows less than proportionally
         with its size. López de Prado (2018, section 19.4.3) estimates it from bars with the tick rule.
 
-        The formula for the Hasbrouck Lambda starts from the sign b_t of each day t, which the tick rule takes from
-        its log return r_t: a rise is buying and a fall selling, and a day without a change keeps the sign of the day
+        The formula for the Hasbrouck Lambda starts from the sign $$b_t$$ of each day t, which the tick rule takes from
+        its log return $$r_t$$: a rise is buying and a fall selling, and a day without a change keeps the sign of the day
         before:
 
         - b_t = sign(r_t) if r_t != 0
         - b_t = b(t-1) if r_t = 0
 
-        The log return of a day is regressed without an intercept on the square root of its dollar volume DV_t (the
-        close times the volume), signed with b_t, with epsilon_t the error of the day:
+        The log return of a day is regressed without an intercept on the square root of its dollar volume $$DV_t$$ (the
+        close times the volume), signed with $$b_t$$, with $$epsilon_t$$ the error of the day:
 
         - r_t = lambda * b_t * sqrt(DV_t) + epsilon_t
 
@@ -364,12 +364,12 @@ class LiquidityRisk:
         much of it trades.
 
         The formula for the Roll Impact starts from the Roll spread, which backs out the spread from the negative
-        autocovariance that the bounce between the bid and the ask causes in the changes of the close Delta P_t, with
-        cov the sample autocovariance (with n - 1 in the denominator) of consecutive changes within the period:
+        autocovariance that the bounce between the bid and the ask causes in the changes of the close $$Delta P_t$$, with
+        cov the sample autocovariance (with $$n - 1$$ in the denominator) of consecutive changes within the period:
 
         - Roll Spread = 2 * sqrt(-cov(Delta P_t, Delta P(t-1)))
 
-        It is then divided by the mean dollar volume DV_t, the close times the volume, of the days within the period:
+        It is then divided by the mean dollar volume $$DV_t$$, the close times the volume, of the days within the period:
 
         - Roll Impact = Roll Spread / mean(DV_t)
 
@@ -381,14 +381,14 @@ class LiquidityRisk:
         falls back, so the next day's return moves against the order flow of the day before. Their market-wide average
         is the liquidity factor of asset pricing.
 
-        The formula for the Pastor-Stambaugh Liquidity starts from the excess return of each day t, the return R_t of
-        the asset over the return R_{m,t} of the market:
+        The formula for the Pastor-Stambaugh Liquidity starts from the excess return of each day t, the return $$R_t$$ of
+        the asset over the return $$R_{m,t}$$ of the market:
 
         - Excess R_t = R_t - R_{m,t}
 
-        The next day's excess return is regressed on the return of the day and on its dollar volume DV_t (the close
-        times the volume), signed with the sign of the excess return, over the pairs of consecutive trading days
-        within the period, with theta the intercept, phi the coefficient of the return and epsilon(t+1) the error:
+        The next day's excess return is regressed on the return of the day and on its dollar volume $$DV_t$$ (the close
+        times the volume), signed with the sign of the excess return, over the pairs of consecutive trading days within
+        the period, with $$theta$$ the intercept, $$phi$$ the coefficient of the return and $$epsilon(t+1)$$ the error:
 
         - Excess R(t+1) = theta + phi * R_t + gamma * sign(Excess R_t) * DV_t + epsilon(t+1)
 
@@ -404,8 +404,8 @@ class LiquidityRisk:
         return, the older relative of the Amihud illiquidity ratio. It measures how much trading an asset absorbs for
         a given price move.
 
-        The formula for the Amivest Liquidity Ratio divides the total dollar volume DV_t (the close times the volume)
-        by the total absolute return abs(R_t) over the n days within the period:
+        The formula for the Amivest Liquidity Ratio divides the total dollar volume $$DV_t$$ (the close times the volume)
+        by the total absolute return $$abs(R_t)$$ over the n days within the period:
 
         - Amivest Liquidity = sum(t=1..n, DV_t) / sum(t=1..n, abs(R_t))
 
@@ -417,8 +417,8 @@ class LiquidityRisk:
         construction, so the Amihud ratio partly measures size; the turnover, the share of the company that trades,
         does not.
 
-        The formula for the Return-to-Turnover Ratio starts from the turnover TO_t of each day t, its volume V_t over
-        the weighted average shares outstanding S_t:
+        The formula for the Return-to-Turnover Ratio starts from the turnover $$TO_t$$ of each day t, its volume $$V_t$$
+        over the weighted average shares outstanding $$S_t$$:
 
         - TO_t = V_t / S_t
 
@@ -433,8 +433,8 @@ class LiquidityRisk:
         Obizhaeva, 2016): the cost of trading grows with the volatility and falls with the dollar volume, in the
         proportion that makes the risk transferred per bet the same in every asset.
 
-        The formula for the Invariance Illiquidity takes the standard deviation sigma of the daily returns of the
-        period (with n - 1 in the denominator) and the mean dollar volume DV_t (the close times the volume) of its
+        The formula for the Invariance Illiquidity takes the standard deviation $$sigma$$ of the daily returns of the
+        period (with $$n - 1$$ in the denominator) and the mean dollar volume $$DV_t$$ (the close times the volume) of its
         days:
 
         - Invariance Illiquidity = (sigma^2 / mean(DV_t))^(1 / 3)
@@ -446,7 +446,7 @@ class LiquidityRisk:
         the moves for the volume, the less liquid the asset.
 
         The formula for the Martin Liquidity Index sums, over the n days within the period, the squared change of the
-        close Delta P_t divided by the volume V_t of the day:
+        close $$Delta P_t$$ divided by the volume $$V_t$$ of the day:
 
         - Martin Index = sum(t=1..n, Delta P_t^2 / V_t)
 
@@ -457,9 +457,9 @@ class LiquidityRisk:
         an illiquid asset swings widely for the shares that change hands. Hui and Heubel measure it over five trading
         days.
 
-        The formula for the Hui-Heubel Liquidity Ratio divides the range of the period, its highest High over its
-        lowest Low, by its turnover: the dollar volume P_t * V_t of the n days, with P_t the close and V_t the volume,
-        relative to the market value from the mean shares outstanding S_t and the mean close:
+        The formula for the Hui-Heubel Liquidity Ratio divides the range of the period, its highest High over its lowest
+        Low, by its turnover: the dollar volume $$P_t * V_t$$ of the n days, with $$P_t$$ the close and $$V_t$$ the
+        volume, relative to the market value from the mean shares outstanding $$S_t$$ and the mean close:
 
         - Hui Heubel Ratio = (max(High_t) / min(Low_t) - 1) / (sum(t=1..n, P_t * V_t) / (mean(S_t) * mean(P_t)))
 
@@ -542,13 +542,13 @@ class LiquidityRisk:
         Notes:
         - The method uses the daily prices of each asset on its own trading days; the price change and log
         return of a day are those since the asset's previous trading day.
-        - Delta P_t is the change of the Close, V_t the Volume, DV_t = Close_t * V_t the dollar volume, r_t the
-        log return of the Adjusted Close (continuously compounded), R_t its simple return, R_{m,t} that of the
-        benchmark and S_t the Weighted Average Shares; the sums, the covariance and the mean run over the days
-        within the period (or the last `rolling` periods).
-        - Every measure is multiplied by `scale` for readability, and for "pastor_stambaugh" the dollar volume
+        - $$Delta P_t$$ is the change of the Close, $$V_t$$ the Volume, $$DV_t = Close_t * V_t$$ the dollar volume,
+        $$r_t$$ the log return of the Adjusted Close (continuously compounded), $$R_t$$ its simple return, $$R_{m,t}$$
+        that of the benchmark and $$S_t$$ the Weighted Average Shares; the sums, the covariance and the mean run over the
+        days within the period (or the last `rolling` periods).
+        - Every measure is multiplied by `scale` for readability, and for `"pastor_stambaugh"` the dollar volume
         is measured in units of `scale` dollars. The defaults make the measures of stocks readable: the Kyle
-        Lambda is the change of the price per million shares of net buying, the Amihud Lambda the absolute log
+        $$Lambda$$ is the change of the price per million shares of net buying, the Amihud Lambda the absolute log
         return per billion dollars traded (as `get_amihud_illiquidity` is shown), the Hasbrouck Lambda the log
         return per square root of a dollar times 1,000,000, the Roll Impact the spread in price units per
         billion dollars traded a day, the Pastor-Stambaugh γ per billion dollars, the Amivest Liquidity Ratio in
@@ -562,7 +562,7 @@ class LiquidityRisk:
         need the shares outstanding, so assets without statements (the benchmark) are NaN.
         - Kyle and Obizhaeva's 1/L multiplies the invariance illiquidity by calibration constants that are the
         same for every asset, so the ranking of assets and periods is theirs.
-        - The lambdas are the regression slopes of the book, not the means of the ratios (ΔP_t / (b_t * V_t)
+        - The lambdas are the regression slopes of the book, not the means of the ratios ($$Delta P_t / (b_t * V_t)$$
         and the like), which would weigh every day equally however little traded on it. For the Roll impact a
         positive autocovariance is NaN, as in `get_roll_spread`, and the spread is divided by the mean dollar
         volume of the period.
@@ -743,7 +743,7 @@ class LiquidityRisk:
         - Relative Roll Spread = Roll Spread / mean(P)
         - Delta P_t = P_t - P(t-1)
 
-        Where P is the Close price and cov the sample autocovariance (with n - 1 in the denominator) of consecutive
+        Where P is the Close price and cov the sample autocovariance (with $$n - 1$$ in the denominator) of consecutive
         price changes. The Relative Roll Spread expresses the spread as a share of the mean price.
 
         The Roll measure needs no quote data, so it suits markets and periods without quotes. Where the spread is
@@ -866,26 +866,27 @@ class LiquidityRisk:
         which repeat the previous Close. It is estimated from all pairs of consecutive trading days of the period at
         once.
 
-        The formula for the Efficient Discrete Generalized Estimator starts from the mid-range eta_t of day t, the
-        average of its log High h_t and log Low l_t:
+        The formula for the Efficient Discrete Generalized Estimator starts from the mid-range $$eta_t$$ of day t, the
+        average of its log High $$h_t$$ and log Low $$l_t$$:
 
         - eta_t = (h_t + l_t) / 2
 
-        Days without trades carry no information about the spread, so two probabilities correct for them. With tau_t
-        equal to 1 when h_t differs from l_t or l_t from the previous log Close c(t-1), and 0 otherwise, P_{oh},
-        P_{ol}, P_{ch} and P_{cl} are the shares of the pairs with tau_t = 1 in which the log Open o_t differs from
-        h_t, o_t from l_t, c(t-1) from h(t-1) and c(t-1) from l(t-1):
+        Days without trades carry no information about the spread, so two probabilities correct for them. With $$tau_t$$
+        equal to 1 when $$h_t$$ differs from $$l_t$$ or $$l_t$$ from the previous log Close $$c(t-1)$$, and 0 otherwise,
+        $$P_{oh}$$, $$P_{ol}$$, $$P_{ch}$$ and $$P_{cl}$$ are the shares of the pairs with $$tau_t = 1$$ in which the log
+        Open $$o_t$$ differs from $$h_t$$, $$o_t$$ from $$l_t$$, $$c(t-1)$$ from $$h(t-1)$$ and $$c(t-1)$$ from
+        $$l(t-1)$$:
 
         - pi_o = -8 / (P_{oh} + P_{ol})
         - pi_c = -8 / (P_{ch} + P_{cl})
 
         Every pair of consecutive trading days t-1 and t gives two estimates of the squared spread, products of the
-        bounces between the mid-ranges, the Open o_t and the previous Close c(t-1):
+        bounces between the mid-ranges, the Open $$o_t$$ and the previous Close $$c(t-1)$$:
 
         - x_1 = pi_o / 2 * (eta_t - o_t) * (o_t - eta(t-1)) + pi_c / 2 * (eta_t - c(t-1)) * (c(t-1) - eta(t-1))
         - x_2 = pi_o / 2 * (eta_t - o_t) * (o_t - c(t-1)) + pi_c / 2 * (o_t - c(t-1)) * (c(t-1) - eta(t-1))
 
-        They are combined with the weights that minimize the variance of the squared spread S^2, with E the mean and
+        They are combined with the weights that minimize the variance of the squared spread $$S^2$$, with E the mean and
         var the variance over the pairs within the period, and a negative squared spread is set to 0 (equation 26 of
         the paper):
 
@@ -905,7 +906,7 @@ class LiquidityRisk:
 
         - beta = ln(H_t / L_t)^2 + ln(H(t+1) / L(t+1))^2
 
-        The squared log range of the two days together, gamma, holds twice the volatility of a day but the same
+        The squared log range of the two days together, $$gamma$$, holds twice the volatility of a day but the same
         spread:
 
         - gamma = ln(max(H_t, H(t+1)) / min(L_t, L(t+1)))^2
@@ -930,12 +931,12 @@ class LiquidityRisk:
         removes the volatility of the efficient price. Unlike the Corwin-Schultz Spread it needs no adjustment for the
         overnight return (a weekend or a gap at the open).
 
-        The formula for the Abdi-Ranaldo Spread starts from the mid-range eta_t of day t, the average of the logs of
-        its High H_t and its Low L_t:
+        The formula for the Abdi-Ranaldo Spread starts from the mid-range $$eta_t$$ of day t, the average of the logs of
+        its High $$H_t$$ and its Low $$L_t$$:
 
         - eta_t = (ln(H_t) + ln(L_t)) / 2
 
-        The product of the distances of the log of the Close C_t to the mid-range of its own day and of the next day
+        The product of the distances of the log of the Close $$C_t$$ to the mid-range of its own day and of the next day
         gives the squared spread of each pair of consecutive trading days t and t+1, with a negative estimate set to 0
         before the square root, and the spread of the period is the mean of the two-day spreads within it:
 
@@ -951,8 +952,8 @@ class LiquidityRisk:
         effective spread across 43 exchanges.
 
         The formula for the Fong-Holden-Trzcinka Spread takes z, the share of the trading days of the period with a
-        return of zero, sigma, the standard deviation of the daily returns of the period (with n - 1 in the
-        denominator), and Phi_inv, the inverse of the standard normal distribution function:
+        return of zero, $$sigma$$, the standard deviation of the daily returns of the period (with $$n - 1$$ in the
+        denominator), and $$Phi_inv$$, the inverse of the standard normal distribution function:
 
         - FHT Spread = 2 * sigma * Phi_inv((1 + z) / 2)
 
@@ -1025,8 +1026,8 @@ class LiquidityRisk:
         (or the previous Close) equals both the High and the Low on every pair with a price change (only
         single-price days), is NaN. The estimate follows the equations of the authors' `bidask` package
         (`edge` on the days of the period, with negative squared spreads set to 0).
-        - For the EDGE spread, the returns eta_t - o_t, eta_t - c(t-1) and o_t - c(t-1) in the first factor of
-        each product are de-meaned over the pairs with tau_t = 1, as in the authors' implementation. Setting
+        - For the EDGE spread, the returns $$eta_t - o_t$$, $$eta_t - c(t-1)$$ and $$o_t - c(t-1)$$ in the first factor of
+        each product are de-meaned over the pairs with $$tau_t = 1$$, as in the authors' implementation. Setting
         the squared spread of the period rather than each two-day estimate to 0 keeps the estimate consistent.
         - The Roll spread, which uses the covariance of the close-to-close price changes, is `get_roll_spread`.
         - For the Abdi-Ranaldo spread, averaging the square roots of the two-day estimates lowers the level
@@ -1201,7 +1202,7 @@ class LiquidityRisk:
         γ of the last pair only, and does not adjust for the overnight return. Here σ is taken per pair and
         averaged per period, as the Corwin-Schultz spread is; per pair the two use the same formula.
         - The trading days per period are 252 / 12 for monthly, or 365 / 12 for a ticker that trades on weekends.
-        - Related measures: get_bid_ask_spread, get_volatility.
+        - Related measures: `get_bid_ask_spread`, `get_volatility`.
 
         As an example:
 
@@ -1289,8 +1290,8 @@ class LiquidityRisk:
         - Daily Turnover_t = Volume_t / Weighted Average Shares_t
         - Share Turnover = sum(t=1..n, Daily Turnover_t)
 
-        Where the sum runs over the n days within the period, Volume_t is the number of shares traded on day t and
-        Weighted Average Shares_t the number of shares of the last fiscal period that ended on or before day t.
+        Where the sum runs over the n days within the period, $$Volume_t$$ is the number of shares traded on day t and
+        $$Weighted Average Shares_t$$ the number of shares of the last fiscal period that ended on or before day t.
 
         A turnover of 0.1 means that 10% of the shares outstanding changed hands; a value above 1 means more shares
         were traded than there are outstanding.
@@ -1301,8 +1302,8 @@ class LiquidityRisk:
         - Turnover Volatility = StdDev(Share Turnover, `window`)
         - Turnover Coefficient of Variation = Turnover Volatility / SMA(Share Turnover, `window`)
 
-        Where StdDev and SMA are the sample standard deviation (ddof = 1) and the average over the last window
-        periods.
+        Where StdDev and SMA are the sample standard deviation (with $$n - 1$$ in the denominator) and the average over
+        the last window periods.
 
         For more information about the method, see the following papers:
 
@@ -1312,7 +1313,7 @@ class LiquidityRisk:
         Stock Returns." Journal of Financial Economics, 59(1), 3-32.
 
         Also known as: turnover ratio, share turnover rate, trading turnover, turnover
-        volatility, variability of trading activity, std_turn.
+        volatility, variability of trading activity, `std_turn`.
 
         Args:
             period (str, optional): The period to sum the daily turnover over. Options are: "weekly", "monthly",
@@ -1523,9 +1524,9 @@ class LiquidityRisk:
         - Excess Return_t = alpha + beta_1 * MKT_t + beta_2 * ME_t + beta_3 * IA_t + beta_4 * ROE_t + epsilon_t
 
         Where Mkt RF is the market factor Mkt-RF, SMB and HML the size and value factors, MKT, ME, IA and ROE the
-        market, size, investment and return on equity factors of the q-factor model and epsilon_t the residual of day
+        market, size, investment and return on equity factors of the q-factor model and $$epsilon_t$$ the residual of day
         t. The regression runs on the daily returns within the period, and std is the sample standard deviation (with
-        n - 1 in the denominator) of the residuals, scaled to the period by the trading days per period.
+        $$n - 1$$ in the denominator) of the residuals, scaled to the period by the trading days per period.
 
         For more information about the method, see the following papers:
 
@@ -1686,10 +1687,10 @@ class LiquidityRisk:
         - Excess Return_t = alpha + beta_1 * MKT_t + beta_2 * ME_t + beta_3 * IA_t + beta_4 * ROE_t + epsilon_t
 
         Where Mkt RF is the market factor Mkt-RF, SMB and HML the size and value factors, MKT, ME, IA and ROE the market,
-        size, investment and return on equity factors of the q-factor model and epsilon_t the residual of day t. The
+        size, investment and return on equity factors of the q-factor model and $$epsilon_t$$ the residual of day t. The
         regression runs on the daily returns within the period, n is the number of days and std the sample standard
-        deviation (with n - 1 in the denominator) of the residuals. The formula is the bias-adjusted sample skewness (G1),
-        which the skewness of the Risk module also uses.
+        deviation (with $$n - 1$$ in the denominator) of the residuals. The formula is the bias-adjusted sample skewness
+        (G1), which the skewness of the Risk module also uses.
 
         For more information about the method, see the following sources:
 
@@ -1843,10 +1844,10 @@ class LiquidityRisk:
         - V_{S,tau} = V - V_{B,tau}
         - VPIN = sum(tau=1..n, abs(V_{S,tau} - V_{B,tau})) / (n * V)
 
-        Where P is the Adjusted Close and V_t the Volume of day t, Z the cumulative distribution function of the
-        standard normal distribution (or of the Student-t distribution), sigma_P the sample standard deviation (with
-        n - 1 in the denominator) of the price changes over a trailing window of days, V_{B,tau} the buy volume of the
-        volume in bucket tau, V the volume of a bucket and n the number of buckets the sum runs over.
+        Where P is the Adjusted Close and $$V_t$$ the Volume of day t, Z the cumulative distribution function of the
+        standard normal distribution (or of the Student-t distribution), $$sigma_P$$ the sample standard deviation (with
+        $$n - 1$$ in the denominator) of the price changes over a trailing window of days, $$V_{B,tau}$$ the buy volume of
+        the volume in bucket $$tau$$, V the volume of a bucket and n the number of buckets the sum runs over.
 
         On daily bars VPIN is a coarse approximation of a measure designed for intraday data. The paper fills 50
         buckets a day from one-minute bars, so its VPIN measures the toxicity within a day. On daily bars the finest
@@ -1903,7 +1904,7 @@ class LiquidityRisk:
         a year before the first date of interest.
         - The days are those the asset traded on; the Adjusted Close keeps a dividend from counting as selling.
         - Every bucket holds the same volume V, so the mean imbalance of the buckets is divided by that volume.
-        - The Student-t distribution is used with degrees_of_freedom, sigma_P is taken over the last window days and
+        - The Student-t distribution is used with `degrees_of_freedom`, $$sigma_P$$ is taken over the last window days and
         n is the number of buckets.
 
         As an example:
@@ -1975,7 +1976,7 @@ class LiquidityRisk:
         Lesmond, Ogden and Trzcinka (1999) estimate the transaction costs of a stock from it: informed traders only
         trade when the value has moved by more than the cost, so on the other days the price stays put.
 
-        The formula for the Zero Return Days counts the number of days N_R with a return R_t of zero among the N
+        The formula for the Zero Return Days counts the number of days $$N_R$$ with a return $$R_t$$ of zero among the N
         trading days of the period:
 
         - Zero Return Days = N_R / N
@@ -1987,7 +1988,7 @@ class LiquidityRisk:
         The Zero Volume Days measure is the share of the trading days of a period on which the asset does not trade at
         all, the count that Liu (2006) builds his liquidity measure on.
 
-        The formula for the Zero Volume Days counts the number of days N_V with a volume V_t of zero among the N
+        The formula for the Zero Volume Days counts the number of days $$N_V$$ with a volume $$V_t$$ of zero among the N
         trading days of the period:
 
         - Zero Volume Days = N_V / N
@@ -2001,12 +2002,12 @@ class LiquidityRisk:
         CAPM with this measure explains the size and value premia; the 12-month version, LM12, is the main measure of
         the paper.
 
-        The formula for the Liu Liquidity Measure starts from the turnover TO_x over x months, the sum of the daily
-        volume V_t over the weighted average shares outstanding S_t across the N trading days of those months:
+        The formula for the Liu Liquidity Measure starts from the turnover $$TO_x$$ over x months, the sum of the daily
+        volume $$V_t$$ over the weighted average shares outstanding $$S_t$$ across the N trading days of those months:
 
         - TO_x = sum(t=1..N, V_t / S_t)
 
-        It adds a small turnover term to the number of zero-volume days N_V, with the Deflator 480,000 for one month
+        It adds a small turnover term to the number of zero-volume days $$N_V$$, with the Deflator 480,000 for one month
         and 11,000 for longer (the values of Liu, which keep the turnover term below one zero-volume day), and scales
         the count to 21 trading days per month:
 
@@ -2062,7 +2063,7 @@ class LiquidityRisk:
         is not counted. A day with a price but no volume is a zero-volume day.
         - N counts the trading days of the period, or of the last `rolling` periods, and x is the number of
         months of the Liu Liquidity Measure: 1, or `rolling` with a monthly period (rolling=12 gives LM12).
-        S_t is the Weighted Average Shares.
+        $$S_t$$ is the Weighted Average Shares.
         - Liu's measure needs the shares outstanding of the statements, so assets without them (the
         benchmark) and periods before the first fiscal period end are NaN.
         - Large caps rarely have a day without a price change, so the measures separate small and
@@ -2159,14 +2160,14 @@ class LiquidityRisk:
         - D_2 = sum(n=1..4, n * delta_n) / (beta + sum(n=1..4, delta_n))
         - D_3 = sum(n=1..4, n * delta_n / SE(delta_n)) / (beta / SE(beta) + sum(n=1..4, delta_n / SE(delta_n)))
 
-        Where the first line is the unrestricted and the second the restricted regression, R_U^2 and R_R^2 their
-        R-squared, r_t the weekly return of the asset, r_{m,t} that of the benchmark, delta_n the coefficient of the
-        benchmark return n weeks before and SE the standard error of a coefficient.
+        Where the first line is the unrestricted and the second the restricted regression, $$R_U^2$$ and $$R_R^2$$ their
+        R-squared, $$r_t$$ the weekly return of the asset, $$r_{m,t}$$ that of the benchmark, $$delta_n$$ the coefficient
+        of the benchmark return n weeks before and SE the standard error of a coefficient.
 
-        D_1 is the share of the explained variation that only the lags explain, from 0 (no delay) to 1; D_2 weighs the
-        lagged coefficients by how late they are, and D_3 does so with the coefficients scaled by their precision. Hou
-        and Moskowitz find that the most delayed firms are small, followed by few analysts and institutions, and earn a
-        large premium that the size, value and liquidity premia do not explain.
+        $$D_1$$ is the share of the explained variation that only the lags explain, from 0 (no delay) to 1; $$D_2$$ weighs
+        the lagged coefficients by how late they are, and $$D_3$$ does so with the coefficients scaled by their precision.
+        Hou and Moskowitz find that the most delayed firms are small, followed by few analysts and institutions, and earn
+        a large premium that the size, value and liquidity premia do not explain.
 
         For more information about the method, see the following paper:
 
@@ -2208,7 +2209,7 @@ class LiquidityRisk:
         the individual estimates are noisy; a single stock's D2 and D3 can be far outside [0, 1] when its
         coefficients nearly cancel.
         - The benchmark has no delay against itself.
-        - D_1, D_2 and D_3 are the D1, D2 and D3 of the result.
+        - $$D_1$$, $$D_2$$ and $$D_3$$ are the D1, D2 and D3 of the result.
 
         As an example:
 

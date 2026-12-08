@@ -125,8 +125,8 @@ def get_taffler_z_score(
 
         - z = 3.20 + 12.18 * X_1 + 2.50 * X_2 - 10.68 * X_3 + 0.029 * X_4
 
-    With X_1 the Profit Before Tax to Current Liabilities Ratio, X_2 the Current Assets to Total Liabilities
-    Ratio, X_3 the Current Liabilities to Total Assets Ratio and X_4 the No-Credit Interval in days.
+    With $$X_1$$ the Profit Before Tax to Current Liabilities Ratio, $$X_2$$ the Current Assets to Total Liabilities
+    Ratio, $$X_3$$ the Current Liabilities to Total Assets Ratio and $$X_4$$ the No-Credit Interval in days.
 
     Args:
         profit_before_tax_to_current_liabilities_ratio (float | pd.Series | pd.DataFrame): X1, the Profit

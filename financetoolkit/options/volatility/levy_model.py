@@ -31,7 +31,7 @@ def get_merton_characteristic_function(
     jump_volatility: float,
 ) -> np.ndarray:
     """
-    Calculate the characteristic function of the log return X = ln(S_T / F) in the jump
+    Calculate the characteristic function of the log return $$X = ln(S_T / F)$$ in the jump
     diffusion of Merton (1976): the Fourier transform of its distribution, a geometric
     Brownian motion with lognormal jumps arriving as a Poisson process, compensated so that
     the forward F is the expected price.
@@ -58,7 +58,8 @@ def get_merton_characteristic_function(
     Returns:
         np.ndarray: E[e^(iuX)] for every u.
 
-    As an example, φ(-i) = E[S_T / F] = 1 (the forward is the expected price) and φ(1):
+    As an example, $$phi(-i) = E(S_T / F)$$, which is 1 (the forward is the expected price), and
+    $$phi(1)$$:
 
     ```python
     import numpy as np
@@ -116,8 +117,8 @@ def get_merton_jump_diffusion_price(
 
     Conditional on n jumps the log return is normal, so the price is a Poisson-weighted sum
     of Black-Scholes prices (the series, the closed form). The other methods price from
-    the characteristic function (see get_merton_characteristic_function) with the Fourier
-    pricer of the Toolkit (see fourier_model.get_fourier_price).
+    the characteristic function (see `get_merton_characteristic_function`) with the Fourier
+    pricer of the Toolkit (see `fourier_model.get_fourier_price`).
 
     The formula is as follows:
 
@@ -262,7 +263,7 @@ def get_variance_gamma_characteristic_function(
     variance_rate: float,
 ) -> np.ndarray:
     """
-    Calculate the characteristic function of the log return X = ln(S_T / F) in the Variance
+    Calculate the characteristic function of the log return $$X = ln(S_T / F)$$ in the Variance
     Gamma model of Madan, Carr and Chang (1998): the Fourier transform of its distribution,
     a Brownian motion with drift θ and volatility σ run on a gamma-distributed clock whose
     variance per year is ν.
@@ -286,7 +287,8 @@ def get_variance_gamma_characteristic_function(
     Returns:
         np.ndarray: E[e^(iuX)] for every u.
 
-    As an example, φ(-i) = E[S_T / F] = 1 (the forward is the expected price) and φ(1):
+    As an example, $$phi(-i) = E(S_T / F)$$, which is 1 (the forward is the expected price), and
+    $$phi(1)$$:
 
     ```python
     import numpy as np
@@ -348,8 +350,8 @@ def get_variance_gamma_price(
     model fits a smile that Black-Scholes cannot, with three parameters.
 
     The price follows from the characteristic function (see
-    get_variance_gamma_characteristic_function) with the Fourier pricer of the Toolkit (see
-    fourier_model.get_fourier_price); the fast Fourier transform is that of Carr and
+    `get_variance_gamma_characteristic_function`) with the Fourier pricer of the Toolkit (see
+    `fourier_model.get_fourier_price`); the fast Fourier transform is that of Carr and
     Madan (1999), the method they introduced with this model.
 
     The formula is as follows:
@@ -401,14 +403,14 @@ def get_variance_gamma_price(
         Madan, D. B. (1999). "Option Valuation Using the Fast Fourier Transform." Journal of
         Computational Finance, 2(4), 61-73. The Lewis method agrees within 1e-13 with an
         independent integration of the conditional Black-Scholes price over the gamma clock,
-        and QuantLib's VarianceGammaEngine within 2e-8, the
-        precision of its own integration. The Carr-Madan transform needs
-        the moment E[S_T^p] to exist, 1 - θνp - σ²νp² / 2 > 0, for p = α + 1 of the damping
-        α = 1.5, and is accurate only with a margin above it, so with p = 4 (see
-        fourier_model.FFT_MOMENT_ORDER). That fails for a large variance rate or volatility,
+        and QuantLib's VarianceGammaEngine within 2e-8, the precision of its own integration.
+        The Carr-Madan transform needs the moment $$E(S_T^p)$$ to exist,
+        $$1 - theta * nu * p - sigma^2 * nu * p^2 / 2 > 0$$, for $$p = alpha + 1$$ of the damping
+        $$alpha = 1.5$$, and is accurate only with a margin above it, so with $$p = 4$$ (see
+        `fourier_model.FFT_MOMENT_ORDER`). That fails for a large variance rate or volatility,
         and the price is then taken with the COS method instead, with a warning: the
-        characteristic function decays only like |u|^(-2T / ν), so the Lewis integral takes
-        seconds where the COS series converges in milliseconds.
+        characteristic function decays only like $$abs(u)^(-2 * T / nu)$$, so the Lewis integral
+        takes seconds where the COS series converges in milliseconds.
 
     As an example:
 

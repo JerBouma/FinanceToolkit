@@ -228,8 +228,8 @@ def is_factor_listed(
     entries: tuple[str | tuple[str, dict], ...], name: str, arguments: dict
 ) -> bool:
     """
-    Returns whether an indicator, called with the given arguments, is one of the entries of FACTOR_PRICE_LINES or
-    FACTOR_PRICE_DIFFERENCES.
+    Returns whether an indicator, called with the given arguments, is one of the entries of `FACTOR_PRICE_LINES` or
+    `FACTOR_PRICE_DIFFERENCES`.
 
     A method name covers every variant, and a method with parameters only the calls whose arguments have those
     values.

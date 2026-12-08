@@ -123,7 +123,7 @@ def get_geometric_average(values: list[pd.DataFrame], decay: float) -> pd.DataFr
         - Average = (1 - `decay`) / (1 - `decay`^n) * sum(k=0..n-1, `decay`^k * X(t-k))
 
     Campbell, Hilscher and Szilagyi (2008) average four quarters of NIMTA with
-    decay = phi^3 and twelve months of EXRET with decay = phi, phi = 2^(-1/3), so the weight
+    decay = phi^3 and twelve months of EXRET with decay = phi, $$phi = 2^(-1/3)$$, so the weight
     halves every quarter. The average is NaN when any of the lags is missing.
 
     Args:
@@ -152,13 +152,13 @@ def get_monthly_log_excess_returns(
 ) -> list[pd.DataFrame]:
     """
     The log excess returns of every month before a set of dates over a market index, with
-    Company Return_k and Index Return_k the returns of the company and the index in month k.
+    $$Company Return_k$$ and $$Index Return_k$$ the returns of the company and the index in month k.
 
     The formula is as follows:
 
         - EXRET_k = ln(1 + Company Return_k) - ln(1 + Index Return_k)
 
-    where month k is the month that ends k months before the date (k = 0 being the month
+    where month k is the month that ends k months before the date ($$k = 0$$ being the month
     that ends on the date itself). A price is the last one on or before a day, at most ten
     days earlier.
 
@@ -211,7 +211,7 @@ def get_sigma(
 
         - SIGMA = sqrt(252 / (N - 1) * sum(i=1..N, r_i^2))
 
-    over the N daily returns r_i of the three months up to the date. With fewer than five
+    over the N daily returns $$r_i$$ of the three months up to the date. With fewer than five
     non-zero returns the volatility is NaN.
 
     Args:

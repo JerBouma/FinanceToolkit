@@ -69,11 +69,11 @@ class DiagnosticsEconometrics:
         - Shape = 3 * (q + 1)^2 * q / (4 * (2 * q^2 + 3 * q + 1))
         - Scale = 2 * (2 * q^2 + 3 * q + 1) / (3 * q * (q + 1))
 
-        Where r_t are the returns, epsilon_t the returns demeaned by their sample mean, q the number of lags, T - q the
-        number of observations in the auxiliary regression and R^2 its R-squared. ARCH-LM is chi-squared with q degrees of
-        freedom, which gives its p-value p_LM. Q_W is the weighted test, with rho_k the autocorrelation of epsilon_t^2 at
-        lag k; its p-value p_W is 1 less the distribution function of the Gamma distribution with this Shape and Scale,
-        which give it the mean and variance of Q_W.
+        Where $$r_t$$ are the returns, $$epsilon_t$$ the returns demeaned by their sample mean, q the number of lags,
+        $$T - q$$ the number of observations in the auxiliary regression and $$R^2$$ its R-squared. ARCH-LM is chi-squared
+        with q degrees of freedom, which gives its p-value $$p_LM$$. $$Q_W$$ is the weighted test, with $$rho_k$$ the
+        autocorrelation of $$epsilon_t^2$$ at lag k; its p-value $$p_W$$ is 1 less the distribution function of the Gamma
+        distribution with this Shape and Scale, which give it the mean and variance of $$Q_W$$.
 
         A significant result (low p-value) indicates that the returns exhibit volatility clustering, and a
         GARCH-family model is an appropriate choice for them. A high p-value only means that the test finds
@@ -194,9 +194,9 @@ class DiagnosticsEconometrics:
         - S = m_3 / m_2^(3 / 2)
         - K = m_4 / m_2^2
 
-        Where n is the number of returns r_t, S their skewness, K their kurtosis and m_k their (biased) k-th central
-        moment, the mean of (r_t - mean(r))^k over the n returns. Under the null hypothesis JB is chi-squared with 2
-        degrees of freedom.
+        Where n is the number of returns $$r_t$$, S their skewness, K their kurtosis and $$m_k$$ their (biased) k-th
+        central moment, the mean of $$(r_t - mean(r))^k$$ over the n returns. Under the null hypothesis JB is chi-squared
+        with 2 degrees of freedom.
 
         A significant result (low p-value) indicates that the returns are not normally distributed. The skewness and
         the kurtosis show which of the two departures drives it.
@@ -230,7 +230,7 @@ class DiagnosticsEconometrics:
             pd.DataFrame: The Jarque-Bera statistic and its p-value per asset.
 
         Notes:
-        - Related measures: get_normality_test.
+        - Related measures: `get_normality_test`.
 
         As an example:
 
@@ -308,16 +308,17 @@ class DiagnosticsEconometrics:
         the same size is expected to have at each rank: it is the share of the variance of the returns that a straight
         line through the normal quantile plot explains. It is built for normality with an unknown mean and variance.
 
-        The formula for the Shapiro-Wilk Test starts from the returns sorted from small to large, y_1 to y_n, and
-        weights a_i that Royston (1992) approximates from the normal quantiles at (i - 3/8) / (n + 1/4). The statistic W
-        divides the square of the weighted sum of the sorted returns by the sum of the squared deviations of the n
-        returns r_i from their mean:
+        The formula for the Shapiro-Wilk Test starts from the returns sorted from small to large, $$y_1$$ to $$y_n$$, and
+        weights $$a_i$$ that Royston (1992) approximates from the normal quantiles at $$(i - 3/8) / (n + 1/4)$$. The
+        statistic W divides the square of the weighted sum of the sorted returns by the sum of the squared deviations of
+        the n returns $$r_i$$ from their mean:
 
         - W = sum(i=1..n, a_i * y_i)^2 / sum(i=1..n, (r_i - mean(r))^2)
 
         W lies between 0 and 1 and is close to 1 for a normal sample. Royston's (1992) normalizing transformation for 12
-        or more observations turns ln(1 - W) into a standard normal variable z, with mu_n and sigma_n his functions of
-        the sample size n, and the p-value is its upper tail, with Phi the standard normal distribution function:
+        or more observations turns $$ln(1 - W)$$ into a standard normal variable z, with $$mu_n$$ and $$sigma_n$$ his
+        functions of the sample size n, and the p-value is its upper tail, with $$Phi$$ the standard normal distribution
+        function:
 
         - z = (ln(1 - W) - mu_n) / sigma_n
         - P Value = 1 - Phi(z)
@@ -330,12 +331,12 @@ class DiagnosticsEconometrics:
         It improves on the Kolmogorov-Smirnov test, which only looks at the largest gap between the two distributions
         and is least sensitive in the tails.
 
-        The formula for the Anderson-Darling Test first standardizes the sorted returns y_1 to y_n with the mean of the
-        returns r and their sample standard deviation s (with n - 1 in the denominator):
+        The formula for the Anderson-Darling Test first standardizes the sorted returns $$y_1$$ to $$y_n$$ with the mean
+        of the returns r and their sample standard deviation s (with $$n - 1$$ in the denominator):
 
         - z_i = (y_i - mean(r)) / s
 
-        The statistic then sums the logarithms of the normal distribution function Phi at the standardized returns,
+        The statistic then sums the logarithms of the normal distribution function $$Phi$$ at the standardized returns,
         pairing the i-th smallest with the i-th largest so that both tails count:
 
         - A^2 = -n - sum(i=1..n, (2 * i - 1) * (ln(Phi(z_i)) + ln(1 - Phi(z_{n+1-i})))) / n
@@ -359,13 +360,13 @@ class DiagnosticsEconometrics:
         too large and it rarely rejects. Lilliefors tabulated the distribution of the statistic for this case by
         simulation.
 
-        The formula for the Lilliefors Test standardizes the sorted returns y_1 to y_n with the mean of the returns r
-        and their sample standard deviation s (with n - 1 in the denominator):
+        The formula for the Lilliefors Test standardizes the sorted returns $$y_1$$ to $$y_n$$ with the mean of the
+        returns r and their sample standard deviation s (with $$n - 1$$ in the denominator):
 
         - z_i = (y_i - mean(r)) / s
 
-        The statistic D is the largest gap between the empirical distribution function, which steps from (i - 1) / n to
-        i / n at the i-th smallest return, and the normal distribution function Phi:
+        The statistic D is the largest gap between the empirical distribution function, which steps from $$(i - 1) / n$$
+        to $$i / n$$ at the i-th smallest return, and the normal distribution function $$Phi$$:
 
         - D = max(max(i / n - Phi(z_i)), max(Phi(z_i) - (i - 1) / n))
 
@@ -379,21 +380,21 @@ class DiagnosticsEconometrics:
         thin-tailed as a normal sample, but it first transforms each moment into a standard normal variable, so it stays
         valid in small samples where the chi-squared approximation of the Jarque-Bera test does not.
 
-        The formula for the D'Agostino-Pearson Test starts from the sample skewness sqrt(b_1) and the sample kurtosis
-        b_2, with m_k the k-th central moment of the returns (with n in the denominator):
+        The formula for the D'Agostino-Pearson Test starts from the sample skewness $$sqrt(b_1)$$ and the sample kurtosis
+        $$b_2$$, with $$m_k$$ the k-th central moment of the returns (with n in the denominator):
 
         - sqrt(b_1) = m_3 / m_2^(3 / 2)
         - b_2 = m_4 / m_2^2
 
-        Each moment is then turned into a standard normal variable under normality: the skewness into Z_1 by the
-        transformation of D'Agostino (1970) and the kurtosis into Z_2 by that of Anscombe and Glynn (1983). The
-        statistic K^2 sums their squares:
+        Each moment is then turned into a standard normal variable under normality: the skewness into $$Z_1$$ by the
+        transformation of D'Agostino (1970) and the kurtosis into $$Z_2$$ by that of Anscombe and Glynn (1983). The
+        statistic $$K^2$$ sums their squares:
 
         - K^2 = Z_1^2 + Z_2^2
 
-        Under normality K^2 is chi-squared with 2 degrees of freedom. A large K^2, with a p-value below the significance
-        level, rejects normality, and Z_1 and Z_2 show whether the skewness or the tails cause it. A distribution with
-        the skewness and kurtosis of the normal but another shape passes the test.
+        Under normality $$K^2$$ is chi-squared with 2 degrees of freedom. A large $$K^2$$, with a p-value below the
+        significance level, rejects normality, and $$Z_1$$ and $$Z_2$$ show whether the skewness or the tails cause it. A
+        distribution with the skewness and kurtosis of the normal but another shape passes the test.
 
         For more information about the methods, see the following papers:
 
@@ -539,8 +540,9 @@ class DiagnosticsEconometrics:
         - Z = (R - E(R)) / sqrt(var(R))
         - P Value = 2 * (1 - Phi(abs(Z)))
 
-        Where n_1 and n_2 are the numbers of returns above and below the cutoff (returns equal to it are left out) and
-        R is the number of runs. Z is standard normal under the null hypothesis, with Phi its distribution function.
+        Where $$n_1$$ and $$n_2$$ are the numbers of returns above and below the cutoff (returns equal to it are left out)
+        and R is the number of runs. Z is standard normal under the null hypothesis, with $$Phi$$ its distribution
+        function.
 
         Fewer runs than expected (a negative Z) mean that returns stay on one side for a while (momentum, trends),
         more runs (a positive Z) that they alternate (mean reversion). A p-value below the chosen significance level
@@ -664,12 +666,13 @@ class DiagnosticsEconometrics:
         - W = sqrt(n_m) * (C_m - C_{1,m}^m) / sigma_m
         - P Value = 2 * (1 - Phi(abs(W)))
 
-        Where r are the n returns and m is the embedding dimension, with n_m = n - m + 1 stretches of m returns. I_{s,t}
-        is 1 when abs(r_s - r_t) < epsilon and 0 otherwise, so it marks two returns closer than the distance epsilon,
-        which is 1.5 times their standard deviation (ddof = 1), the middle of the 0.5 to 2 BDS recommend. The sum of C_m
-        runs over all pairs s < t, and c_t is the number of returns within epsilon of r_t, the sum of I_{s,t} over every s
-        other than t. C_{1,m} is C_m for single returns (m = 1) over the last n_m returns and C is C_1 over all n returns.
-        W is standard normal under independence, with Phi its distribution function.
+        Where r are the n returns and m is the embedding dimension, with $$n_m = n - m + 1$$ stretches of m returns.
+        $$I_{s,t}$$ is 1 when $$abs(r_s - r_t) < epsilon$$ and 0 otherwise, so it marks two returns closer than the
+        distance $$epsilon$$, which is 1.5 times their standard deviation (with $$n - 1$$ in the denominator), the middle
+        of the 0.5 to 2 BDS recommend. The sum of $$C_m$$ runs over all pairs $$s < t$$, and $$c_t$$ is the number of
+        returns within $$epsilon$$ of $$r_t$$, the sum of $$I_{s,t}$$ over every s other than t. $$C_{1,m}$$ is $$C_m$$
+        for single returns ($$m = 1$$) over the last $$n_m$$ returns and C is $$C_1$$ over all n returns. W is standard
+        normal under independence, with $$Phi$$ its distribution function.
 
         A large W (low p-value) rejects independence. Applied to the standardized residuals of a GARCH model, a pass
         means the model captured the dependence.
@@ -795,27 +798,27 @@ class DiagnosticsEconometrics:
         rejects too rarely: scaling each lag brings the distribution of the statistic close to its chi-squared limit in
         moderate samples.
 
-        The formula for the Ljung-Box Test starts from the sample autocorrelation rho_k of the n returns r_t at lag k,
-        the covariance of each return with the one k periods earlier divided by the variance:
+        The formula for the Ljung-Box Test starts from the sample autocorrelation $$rho_k$$ of the n returns $$r_t$$ at
+        lag k, the covariance of each return with the one k periods earlier divided by the variance:
 
         - rho_k = sum(t=k+1..n, (r_t - mean(r)) * (r(t-k) - mean(r))) / sum(t=1..n, (r_t - mean(r))^2)
 
-        The statistic Q sums the squared autocorrelations up to lag h, each scaled by (n + 2) / (n - k):
+        The statistic Q sums the squared autocorrelations up to lag h, each scaled by $$(n + 2) / (n - k)$$:
 
         - Q = n * (n + 2) * sum(k=1..h, rho_k^2 / (n - k))
         - p_Q = 1 - ChiSquaredCDF(Q, h)
 
-        Under the null hypothesis Q is chi-squared with h degrees of freedom, which gives its p-value p_Q. The weighted
-        version of Fisher and Gallagher (2012) gives lag k the weight (h - k + 1) / h, so the first lags count most and
-        a test over many lags is not diluted by the later ones:
+        Under the null hypothesis Q is chi-squared with h degrees of freedom, which gives its p-value $$p_Q$$. The
+        weighted version of Fisher and Gallagher (2012) gives lag k the weight $$(h - k + 1) / h$$, so the first lags
+        count most and a test over many lags is not diluted by the later ones:
 
         - Q_W = n * (n + 2) * sum(k=1..h, ((h - k + 1) / h) * rho_k^2 / (n - k))
         - p_W = 1 - GammaCDF(Q_W, Shape, Scale)
         - Shape = 3 * (h + 1)^2 * h / (4 * (2 * h^2 + 3 * h + 1))
         - Scale = 2 * (2 * h^2 + 3 * h + 1) / (3 * h * (h + 1))
 
-        Where p_W is the p-value of Q_W from the Gamma distribution, whose Shape and Scale give it the mean and the
-        variance of Q_W.
+        Where $$p_W$$ is the p-value of $$Q_W$$ from the Gamma distribution, whose Shape and Scale give it the mean and
+        the variance of $$Q_W$$.
 
         A large Q, with a p-value below the significance level, means the returns are autocorrelated. The result depends
         on h:
@@ -827,29 +830,29 @@ class DiagnosticsEconometrics:
         of ARIMA models: if the model has captured the dependence, the residual autocorrelations are small and their
         squared sum behaves like a chi-squared variable.
 
-        The formula for the Box-Pierce Test starts from the sample autocorrelation rho_k of the n returns r_t at lag k,
-        the covariance of each return with the one k periods earlier divided by the variance:
+        The formula for the Box-Pierce Test starts from the sample autocorrelation $$rho_k$$ of the n returns $$r_t$$ at
+        lag k, the covariance of each return with the one k periods earlier divided by the variance:
 
         - rho_k = sum(t=k+1..n, (r_t - mean(r)) * (r(t-k) - mean(r))) / sum(t=1..n, (r_t - mean(r))^2)
 
-        The statistic Q_BP is n times the sum of the squared autocorrelations up to lag h:
+        The statistic $$Q_BP$$ is n times the sum of the squared autocorrelations up to lag h:
 
         - Q_BP = n * sum(k=1..h, rho_k^2)
         - p_BP = 1 - ChiSquaredCDF(Q_BP, h)
 
-        Under the null hypothesis Q_BP is chi-squared with h degrees of freedom, which gives its p-value p_BP. The
-        weighted version of Fisher and Gallagher (2012) gives lag k the weight (h - k + 1) / h, so the first lags count
-        most:
+        Under the null hypothesis $$Q_BP$$ is chi-squared with h degrees of freedom, which gives its p-value $$p_BP$$. The
+        weighted version of Fisher and Gallagher (2012) gives lag k the weight $$(h - k + 1) / h$$, so the first lags
+        count most:
 
         - Q_{BP,W} = n * sum(k=1..h, ((h - k + 1) / h) * rho_k^2)
         - p_{BP,W} = 1 - GammaCDF(Q_{BP,W}, Shape, Scale)
         - Shape = 3 * (h + 1)^2 * h / (4 * (2 * h^2 + 3 * h + 1))
         - Scale = 2 * (2 * h^2 + 3 * h + 1) / (3 * h * (h + 1))
 
-        Where p_{BP,W} is the p-value of Q_{BP,W} from the Gamma distribution, whose Shape and Scale give it the mean
-        and the variance of Q_{BP,W}.
+        Where $$p_{BP,W}$$ is the p-value of $$Q_{BP,W}$$ from the Gamma distribution, whose Shape and Scale give it the
+        mean and the variance of $$Q_{BP,W}$$.
 
-        A large Q_BP, with a p-value below the significance level, means the returns are autocorrelated. In short
+        A large $$Q_BP$$, with a p-value below the significance level, means the returns are autocorrelated. In short
         samples the statistic is smaller than its chi-squared distribution assumes, so the test rejects too rarely; the
         Ljung-Box Test corrects that and gives nearly the same value in long samples.
 
@@ -987,8 +990,8 @@ class DiagnosticsEconometrics:
         more observations than adding up non-overlapping blocks, and give a statistic that stays valid when volatility
         changes over time, where earlier tests of the random walk assumed a constant variance.
 
-        The formula for the Lo-MacKinlay Variance Ratio Test starts from the variance of the n single-period returns r_t
-        around their mean mu:
+        The formula for the Lo-MacKinlay Variance Ratio Test starts from the variance of the n single-period returns
+        $$r_t$$ around their mean $$mu$$:
 
         - sigma_1^2 = sum(t=1..n, (r_t - mu)^2) / (n - 1)
 
@@ -1002,27 +1005,27 @@ class DiagnosticsEconometrics:
 
         - VR(q) = sigma_q^2 / sigma_1^2
 
-        Under a constant volatility the statistic z(q) divides the distance of the ratio from 1 by its asymptotic
-        standard deviation sqrt(phi(q)):
+        Under a constant volatility the statistic $$z(q)$$ divides the distance of the ratio from 1 by its asymptotic
+        standard deviation $$sqrt(phi(q))$$:
 
         - z(q) = (VR(q) - 1) / sqrt(phi(q))
         - phi(q) = 2 * (2 * q - 1) * (q - 1) / (3 * q * n)
 
-        The heteroskedasticity-robust statistic z*(q), written z_het(q), estimates the variance of each autocorrelation
-        at the lags k below q from the products of squared deviations, delta(k), and weighs them into theta(q), so that
-        it stays valid when volatility clusters:
+        The heteroskedasticity-robust statistic z*(q), written $$z_het(q)$$, estimates the variance of each
+        autocorrelation at the lags k below q from the products of squared deviations, $$delta(k)$$, and weighs them into
+        $$theta(q)$$, so that it stays valid when volatility clusters:
 
         - delta(k) = n * sum(t=k+1..n, (r_t - mu)^2 * (r(t-k) - mu)^2) / sum(t=1..n, (r_t - mu)^2)^2
         - theta(q) = sum(k=1..q-1, 4 * (1 - k / q)^2 * delta(k))
         - z_het(q) = sqrt(n) * (VR(q) - 1) / sqrt(theta(q))
 
-        Both statistics are standard normal under the null hypothesis, and each p-value is two-sided, with Phi the
+        Both statistics are standard normal under the null hypothesis, and each p-value is two-sided, with $$Phi$$ the
         standard normal distribution function and z either statistic:
 
         - P Value = 2 * (1 - Phi(abs(z)))
 
         A ratio above 1 with a p-value below the significance level points to momentum, a ratio below 1 to mean
-        reversion. When returns cluster in volatility, z(q) rejects the random walk too often; the robust
+        reversion. When returns cluster in volatility, $$z(q)$$ rejects the random walk too often; the robust
         z*(q) is the safer reading for returns. The answer depends on q: returns can be close to a random walk at one
         horizon and not at another.
 
@@ -1032,15 +1035,15 @@ class DiagnosticsEconometrics:
         hypothesis is that the variance ratio is 1 at every horizon, its alternative that it differs from 1 at one or
         more of them.
 
-        The formula for the Chow-Denning Test takes the heteroskedasticity-robust Lo-MacKinlay statistic z_het(q) at the
-        horizons q of 2, 4, 8 and 16 periods, where z_het(q) is the distance from 1 of the ratio of the variance of
-        q-period returns to q times the variance of single-period returns, divided by its heteroskedasticity-robust
+        The formula for the Chow-Denning Test takes the heteroskedasticity-robust Lo-MacKinlay statistic $$z_het(q)$$ at
+        the horizons q of 2, 4, 8 and 16 periods, where $$z_het(q)$$ is the distance from 1 of the ratio of the variance
+        of q-period returns to q times the variance of single-period returns, divided by its heteroskedasticity-robust
         standard deviation. The statistic CD is the largest in absolute value:
 
         - CD = max(abs(z_het(2)), abs(z_het(4)), abs(z_het(8)), abs(z_het(16)))
 
         Its p-value is the bound of the studentized maximum modulus distribution with four horizons and infinite degrees
-        of freedom, with Phi the standard normal distribution function:
+        of freedom, with $$Phi$$ the standard normal distribution function:
 
         - P Value = 1 - (2 * Phi(CD) - 1)^4
 
@@ -1054,19 +1057,21 @@ class DiagnosticsEconometrics:
         small samples and with fat tails. Under independence every ordering of the ranks is equally likely, so the
         distribution of the statistic is known exactly in any sample, and a few extreme returns cannot dominate it.
 
-        The formula for the Wright Rank Test first replaces each of the n returns r_t by its rank among them, Rank(r_t),
-        from 1 for the smallest to n for the largest, and standardizes the ranks to a mean of 0 and a variance of 1:
+        The formula for the Wright Rank Test first replaces each of the n returns $$r_t$$ by its rank among them,
+        $$Rank(r_t)$$, from 1 for the smallest to n for the largest, and standardizes the ranks to a mean of 0 and a
+        variance of 1:
 
         - x_t = (Rank(r_t) - (n + 1) / 2) / sqrt((n - 1) * (n + 1) / 12)
 
-        The statistic R_1 is the variance ratio of these standardized ranks: the variance of the sums of q consecutive
-        values over q times the variance of a single value, minus 1 and divided by its standard deviation sqrt(phi(q)):
+        The statistic $$R_1$$ is the variance ratio of these standardized ranks: the variance of the sums of q consecutive
+        values over q times the variance of a single value, minus 1 and divided by its standard deviation
+        $$sqrt(phi(q))$$:
 
         - R_1 = (sum(t=q..n, sum(j=0..q-1, x(t-j))^2) / (n * q) / (sum(t=1..n, x_t^2) / n) - 1) / sqrt(phi(q))
         - phi(q) = 2 * (2 * q - 1) * (q - 1) / (3 * q * n)
 
-        The variance ratio of the ranks is 1 + R_1 * sqrt(phi(q)). The p-value is two-sided and comes from the exact
-        distribution of R_1 under independence, simulated by ordering the ranks at random. A positive statistic with a
+        The variance ratio of the ranks is $$1 + R_1 * sqrt(phi(q))$$. The p-value is two-sided and comes from the exact
+        distribution of $$R_1$$ under independence, simulated by ordering the ranks at random. A positive statistic with a
         p-value below the significance level points to momentum, a negative one to mean reversion. The ranks keep the
         order of the returns but not their size, so the test is exact only for independent returns with a constant
         distribution: volatility clustering on its own can lead it to reject.
@@ -1076,46 +1081,46 @@ class DiagnosticsEconometrics:
         exact distribution in any sample and is robust to extreme returns, and the normal scores make it close to the
         Lo-MacKinlay Variance Ratio Test in power when returns are close to normal.
 
-        The formula for the Wright Rank Score Test first replaces each of the n returns r_t by its rank among them,
-        Rank(r_t), from 1 for the smallest to n for the largest, and maps it to the standard normal quantile at that
+        The formula for the Wright Rank Score Test first replaces each of the n returns $$r_t$$ by its rank among them,
+        $$Rank(r_t)$$, from 1 for the smallest to n for the largest, and maps it to the standard normal quantile at that
         position, with InverseNormal the inverse of the standard normal distribution function:
 
         - x_t = InverseNormal(Rank(r_t) / (n + 1))
 
-        The statistic R_2 is the variance ratio of these scores: the variance of the sums of q consecutive values over q
-        times the variance of a single value, minus 1 and divided by its standard deviation sqrt(phi(q)):
+        The statistic $$R_2$$ is the variance ratio of these scores: the variance of the sums of q consecutive values over
+        q times the variance of a single value, minus 1 and divided by its standard deviation $$sqrt(phi(q))$$:
 
         - R_2 = (sum(t=q..n, sum(j=0..q-1, x(t-j))^2) / (n * q) / (sum(t=1..n, x_t^2) / n) - 1) / sqrt(phi(q))
         - phi(q) = 2 * (2 * q - 1) * (q - 1) / (3 * q * n)
 
-        The variance ratio of the scores is 1 + R_2 * sqrt(phi(q)). The p-value is two-sided and comes from the exact
-        distribution of R_2 under independence, simulated by ordering the scores at random. A positive statistic with a
-        p-value below the significance level points to momentum, a negative one to mean reversion. Like the Wright Rank
-        Test, it assumes independent returns with a constant distribution, so volatility clustering on its own can lead
-        it to reject.
+        The variance ratio of the scores is $$1 + R_2 * sqrt(phi(q))$$. The p-value is two-sided and comes from the exact
+        distribution of $$R_2$$ under independence, simulated by ordering the scores at random. A positive statistic with
+        a p-value below the significance level points to momentum, a negative one to mean reversion. Like the Wright Rank
+        Test, it assumes independent returns with a constant distribution, so volatility clustering on its own can lead it
+        to reject.
 
         The Wright Sign Test (S1) of Wright (2000) is the variance ratio test on the signs of the returns. A sign is +1
         or -1 whatever the size of the return, so the test is exact in any sample and, unlike the rank tests, stays
         valid when volatility clusters: it only needs returns that are as likely to rise as to fall, whatever their
         past.
 
-        The formula for the Wright Sign Test first replaces each return r_t by its sign:
+        The formula for the Wright Sign Test first replaces each return $$r_t$$ by its sign:
 
         - s_t = 1 if r_t > 0
         - s_t = -1 if r_t <= 0
 
-        The statistic S_1 is the variance ratio of the signs over the n periods: the variance of the sums of q
+        The statistic $$S_1$$ is the variance ratio of the signs over the n periods: the variance of the sums of q
         consecutive signs over q times the variance of a single sign, minus 1 and divided by its standard deviation
-        sqrt(phi(q)):
+        $$sqrt(phi(q))$$:
 
         - S_1 = (sum(t=q..n, sum(j=0..q-1, s(t-j))^2) / (n * q) / (sum(t=1..n, s_t^2) / n) - 1) / sqrt(phi(q))
         - phi(q) = 2 * (2 * q - 1) * (q - 1) / (3 * q * n)
 
-        The variance ratio of the signs is 1 + S_1 * sqrt(phi(q)). The p-value is two-sided and comes from the exact
-        distribution of S_1 when every sign is +1 or -1 with equal probability, simulated with random signs. A positive
-        statistic with a p-value below the significance level means rises follow rises and falls follow falls more often
-        than chance. The signs ignore the size of the returns, which costs power, and a strong drift, which makes rises
-        more likely than falls, breaks the assumption of equal probabilities.
+        The variance ratio of the signs is $$1 + S_1 * sqrt(phi(q))$$. The p-value is two-sided and comes from the exact
+        distribution of $$S_1$$ when every sign is +1 or -1 with equal probability, simulated with random signs. A
+        positive statistic with a p-value below the significance level means rises follow rises and falls follow falls
+        more often than chance. The signs ignore the size of the returns, which costs power, and a strong drift, which
+        makes rises more likely than falls, breaks the assumption of equal probabilities.
 
         For more information about the methods, see the following papers:
 
@@ -1262,14 +1267,14 @@ class DiagnosticsEconometrics:
         on recursive residuals; Ploberger and Krämer showed that the ordinary least squares residuals give a valid test
         as well, with the supremum of a Brownian bridge as its limit.
 
-        The formula for the OLS-CUSUM Test starts from the residuals of the n returns r_t around their mean and their
-        standard deviation, with n - 1 in the denominator for the one estimated mean:
+        The formula for the OLS-CUSUM Test starts from the residuals of the n returns $$r_t$$ around their mean and their
+        standard deviation, with $$n - 1$$ in the denominator for the one estimated mean:
 
         - hat(e_t) = r_t - mean(r)
         - hat(sigma)^2 = sum(t=1..n, hat(e_t)^2) / (n - 1)
 
         The statistic is the largest absolute value, over the dates j, of the cumulative sum of the residuals up to j,
-        scaled by hat(sigma) * sqrt(n):
+        scaled by $$hat(sigma) * sqrt(n)$$:
 
         - CUSUM_OLS = max(abs(sum(t=1..j, hat(e_t)))) / (hat(sigma) * sqrt(n))
 
@@ -1290,24 +1295,24 @@ class DiagnosticsEconometrics:
         the errors share a sign and the path drifts out of two lines that widen with time. It reacts to a break late in
         the sample better than the OLS-CUSUM Test, which compares every return with the mean of the whole sample.
 
-        The formula for the Recursive CUSUM Test starts from the recursive residual w_t of every return r_t from the
-        second on: its distance from M(t-1), the mean of the t - 1 returns before it, scaled by the standard error of
-        that forecast:
+        The formula for the Recursive CUSUM Test starts from the recursive residual $$w_t$$ of every return $$r_t$$ from
+        the second on: its distance from $$M(t-1)$$, the mean of the $$t - 1$$ returns before it, scaled by the standard
+        error of that forecast:
 
         - w_t = (r_t - M(t-1)) / sqrt(1 + 1 / (t - 1))
 
-        The path W_j cumulates the residuals up to date j and divides them by their standard deviation hat(sigma_w) over
-        the n - 1 residuals:
+        The path $$W_j$$ cumulates the residuals up to date j and divides them by their standard deviation
+        $$hat(sigma_w)$$ over the $$n - 1$$ residuals:
 
         - hat(sigma_w)^2 = sum(t=2..n, w_t^2) / (n - 1)
         - W_j = sum(t=2..j, w_t) / hat(sigma_w)
 
-        The statistic is the largest multiple of the boundary sqrt(n - 1) + 2 * (j - 1) / sqrt(n - 1), two lines that
+        The statistic is the largest multiple of the boundary $$sqrt(n - 1) + 2 * (j - 1) / sqrt(n - 1)$$, two lines that
         widen with time, that the path reaches:
 
         - CUSUM_Rec = max(abs(W_j) / (sqrt(n - 1) + 2 * (j - 1) / sqrt(n - 1)))
 
-        The p-value is the probability that a Brownian motion crosses the boundary at that multiple, with Phi the
+        The p-value is the probability that a Brownian motion crosses the boundary at that multiple, with $$Phi$$ the
         standard normal distribution function:
 
         - P Value = 2 * (1 - Phi(3 * CUSUM_Rec) + exp(-4 * CUSUM_Rec^2) * Phi(CUSUM_Rec))
@@ -1322,13 +1327,13 @@ class DiagnosticsEconometrics:
         test for a rise such as a breakout or a bubble, and as every date only uses the returns up to it, it can be run
         date by date without look-ahead.
 
-        The formula for the Chu-Stinchcombe-White Test starts from the log price y_t, the cumulative sum of the log
-        returns up to date t, with r_i the returns:
+        The formula for the Chu-Stinchcombe-White Test starts from the log price $$y_t$$, the cumulative sum of the log
+        returns up to date t, with $$r_i$$ the returns:
 
         - y_t = sum(i=1..t, ln(1 + r_i))
 
         It compares the rise of the log price since each earlier date n with the rise a random walk would show over the
-        t - n periods in between, with hat(sigma_t)^2 the mean of the squared changes of y up to t:
+        $$t - n$$ periods in between, with $$hat(sigma_t)^2$$ the mean of the squared changes of y up to t:
 
         - S_{n,t} = (y_t - y_n) / (hat(sigma_t) * sqrt(t - n))
 
@@ -1351,18 +1356,18 @@ class DiagnosticsEconometrics:
         line for normal errors; for fat-tailed returns that version rejects far too often, and the scaling of Sansó,
         Aragó and Carrion (2004) by the variance of the squared residuals keeps it valid.
 
-        The formula for the CUSUM of Squares Test starts from the recursive residual w_t of every return r_t from the
-        second on: its distance from M(t-1), the mean of the t - 1 returns before it, scaled by the standard error of
-        that forecast, which leaves m = n - 1 residuals:
+        The formula for the CUSUM of Squares Test starts from the recursive residual $$w_t$$ of every return $$r_t$$ from
+        the second on: its distance from $$M(t-1)$$, the mean of the $$t - 1$$ returns before it, scaled by the standard
+        error of that forecast, which leaves $$m = n - 1$$ residuals:
 
         - w_t = (r_t - M(t-1)) / sqrt(1 + 1 / (t - 1))
 
-        The variance of the squared residuals, hat(eta)^2, sets the scale:
+        The variance of the squared residuals, $$hat(eta)^2$$, sets the scale:
 
         - hat(eta)^2 = sum(t=2..n, w_t^4) / m - (sum(t=2..n, w_t^2) / m)^2
 
         The statistic is the largest distance between the cumulative sum of the squared residuals up to the j-th
-        residual and the straight line j / m of their total:
+        residual and the straight line $$j / m$$ of their total:
 
         - CUSUM_Sq = max(abs(sum(i=2..j+1, w_i^2) - (j / m) * sum(i=2..n, w_i^2))) / sqrt(m * hat(eta)^2)
 
@@ -1433,7 +1438,7 @@ class DiagnosticsEconometrics:
             asset with fewer than 10 observations has NaN values.
 
         Notes:
-        - Unlike statsmodels' recursive_olsresiduals, which scales the recursive path with the
+        - Unlike statsmodels' `recursive_olsresiduals`, which scales the recursive path with the
         standard deviation of the recursive residuals around their mean, the path here uses the
         residual variance of the full-sample fit, as Brown, Durbin and Evans (1975) do. The Chu-Stinchcombe-White
         statistic divides by the volatility σ̂ₜ and σ̂ₜ² averages the t - 1 squared changes, as in
@@ -1530,11 +1535,11 @@ class DiagnosticsEconometrics:
         - S_pos(t-1) = 1 - S_neg(t-1)
         - Joint Statistic = n * R^2
 
-        Where e_t are the residuals of the mean model, sigma_t the volatility of the GARCH-family model, z_t the
-        standardized residuals, S_neg and S_pos mark a negative and a non-negative shock, and n is the number of
-        observations of the regression, which is fitted by OLS. The Sign Bias, Negative Size Bias and Positive Size
-        Bias are the t-statistics of c_1, c_2 and c_3, with two-sided p-values from the t-distribution with n - 4
-        degrees of freedom. The Joint Statistic is chi-squared with 3 degrees of freedom.
+        Where $$e_t$$ are the residuals of the mean model, $$sigma_t$$ the volatility of the GARCH-family model, $$z_t$$
+        the standardized residuals, $$S_neg$$ and $$S_pos$$ mark a negative and a non-negative shock, and n is the number
+        of observations of the regression, which is fitted by OLS. The Sign Bias, Negative Size Bias and Positive Size
+        Bias are the t-statistics of $$c_1$$, $$c_2$$ and $$c_3$$, with two-sided p-values from the t-distribution with
+        $$n - 4$$ degrees of freedom. The Joint Statistic is chi-squared with 3 degrees of freedom.
 
         A significant sign or negative size bias says the model misses the asymmetry, and an asymmetric model, such as
         GJR-GARCH or APARCH, fits better.
@@ -1587,7 +1592,7 @@ class DiagnosticsEconometrics:
           Engle and Ng (1993).
         - The model is the chosen GARCH-family model (GARCH(1, 1) by default) with the chosen mean model, fitted to
           the returns of the period.
-        - Related measures: toolkit.risk.get_garch.
+        - Related measures: `toolkit.risk.get_garch`.
 
         As an example:
 
@@ -1664,10 +1669,10 @@ class DiagnosticsEconometrics:
         - u_t = F(z_t)
         - Pearson Statistic = sum(i=1..g, (n_i - n / g)^2 / (n / g))
 
-        Where z_t are the standardized residuals, F the distribution function of the fitted standardized innovation
-        distribution (with its fitted Shape and Skew), n the number of residuals, n_i the number of u_t in the bin
-        from (i - 1) / g (included) to i / g (excluded) and g the number of bins. The statistic is chi-squared with g
-        - 1 degrees of freedom.
+        Where $$z_t$$ are the standardized residuals, F the distribution function of the fitted standardized innovation
+        distribution (with its fitted Shape and Skew), n the number of residuals, $$n_i$$ the number of $$u_t$$ in the bin
+        from $$(i - 1) / g$$ (included) to $$i / g$$ (excluded) and g the number of bins. The statistic is chi-squared
+        with $$g - 1$$ degrees of freedom.
 
         A large statistic (low p-value) rejects the assumed distribution. When returns have fatter tails than a GARCH
         model with normal innovations allows, the test rejects the normal distribution; a Student-t or
@@ -1725,7 +1730,7 @@ class DiagnosticsEconometrics:
           sum, every empty bin counts here.
         - The model is the chosen GARCH-family model (GARCH(1, 1) by default) with the chosen distribution and mean
           model, fitted to the returns of the period, and g is the number of bins (20 by default).
-        - Related measures: toolkit.risk.get_garch.
+        - Related measures: `toolkit.risk.get_garch`.
 
         As an example:
 
@@ -1811,10 +1816,11 @@ class DiagnosticsEconometrics:
         - Individual Statistic_j = sum(t=1..T, S_{t,j}^2) / (T * V_{j,j})
         - Joint Statistic = sum(t=1..T, S_t' * V^(-1) * S_t) / T
 
-        Where s_t are the scores of return t, the derivatives of its log-likelihood with respect to the parameters of
-        the model, S_t their running sum and T the number of returns in the likelihood. The p-values come from the
-        limiting distribution, the sum of the integrals of B_j(r)^2 over k independent Brownian bridges, with k = 1
-        for an individual statistic and the number of parameters for the joint statistic, by Imhof's (1961) integral.
+        Where $$s_t$$ are the scores of return t, the derivatives of its log-likelihood with respect to the parameters of
+        the model, $$S_t$$ their running sum and T the number of returns in the likelihood. The p-values come from the
+        limiting distribution, the sum of the integrals of $$B_j(r)^2$$ over k independent Brownian bridges, with
+        $$k = 1$$ for an individual statistic and the number of parameters for the joint statistic, by Imhof's (1961)
+        integral.
 
         The formula for the linear model is as follows:
 
@@ -1823,7 +1829,8 @@ class DiagnosticsEconometrics:
         - Score_{Beta,t} = b_t * e_t
         - Score_{Variance,t} = e_t^2 - sum(e_t^2) / T
 
-        Where r_t are the returns of the asset, b_t the benchmark returns and e_t the residuals of the fit by OLS.
+        Where $$r_t$$ are the returns of the asset, $$b_t$$ the benchmark returns and $$e_t$$ the residuals of the fit by
+        OLS.
 
         Large statistics (small p-values) say the parameter is not stable. A parameter that the fit leaves on a bound
         of its search (such as an Omega or Alpha of 0) has scores that do not sum to zero, which inflates its
@@ -1891,7 +1898,7 @@ class DiagnosticsEconometrics:
         - The realized GARCH needs a realized measure the test does not take, so it is not among
           the models.
         - The GARCH-family model is the chosen one (GARCH(1, 1) by default) with the chosen distribution and mean
-          model, fitted to the returns of the period (see toolkit.risk.get_garch_parameters). With method="ols" the
+          model, fitted to the returns of the period (see `toolkit.risk.get_garch_parameters`). With method="ols" the
           test is Hansen's test of the linear model.
 
         As an example:
@@ -2008,18 +2015,19 @@ class DiagnosticsEconometrics:
         - t Statistic_i = bar(g_i) / sqrt(S_{i,i} / T)
         - Q Statistic = T * bar(g)' * S^(-1) * bar(g)
 
-        Where z_t are the standardized residuals and m_k = E(z^k) the raw moments of the fitted innovation distribution:
-        0, 1, s and kappa for k = 1 to 4, with s and kappa its skewness and kurtosis (not excess). The first line gives
-        the Mean, Variance, Skewness and Kurtosis conditions for k = 1, 2, 3 and 4, and the second the Q2, Q3 and Q4
-        conditions for k = 2, 3 and 4 at the lags j = 1, ..., L. Each condition has expectation 0 under the null. g_t
-        holds the conditions of return t over the T returns after the first L, and bar(g) is their average over those
-        returns. S is their covariance under the null of independent innovations: S_{a,b} between the mean, variance,
-        skewness and kurtosis conditions (powers a and b), E(a_t * c_t)^2 between the products of the centred powers a and
-        c at the same lag, and 0 between different lags and between the moments and the products.
+        Where $$z_t$$ are the standardized residuals and $$m_k = E(z^k)$$ the raw moments of the fitted innovation
+        distribution: 0, 1, s and $$kappa$$ for $$k = 1$$ to 4, with s and $$kappa$$ its skewness and kurtosis (not
+        excess). The first line gives the Mean, Variance, Skewness and Kurtosis conditions for $$k = 1$$, 2, 3 and 4, and
+        the second the Q2, Q3 and Q4 conditions for $$k = 2$$, 3 and 4 at the lags $$j = 1$$, ..., L. Each condition has
+        expectation 0 under the null. $$g_t$$ holds the conditions of return t over the T returns after the first L, and
+        $$bar(g)$$ is their average over those returns. S is their covariance under the null of independent innovations:
+        $$S_{a,b}$$ between the mean, variance, skewness and kurtosis conditions (powers a and b), $$E(a_t * c_t)^2$$
+        between the products of the centred powers a and c at the same lag, and 0 between different lags and between the
+        moments and the products.
 
         The t Statistic has two-sided p-values from the normal distribution. The Q2, Q3 and Q4 Statistics take their L
-        conditions and are chi-squared with L degrees of freedom; the Joint Statistic takes all 4 + 3 * L conditions
-        and is chi-squared with 4 + 3 * L degrees of freedom. A significant moment shows where the residuals depart
+        conditions and are chi-squared with L degrees of freedom; the Joint Statistic takes all $$4 + 3 * L$$ conditions
+        and is chi-squared with $$4 + 3 * L$$ degrees of freedom. A significant moment shows where the residuals depart
         from the assumed distribution, and a significant Q2 shows volatility clustering the model misses.
 
         For more information about the method, see the following paper:
@@ -2085,7 +2093,7 @@ class DiagnosticsEconometrics:
         - A Student-t with a Shape of 4 or less has no kurtosis (3 or less: no skewness); its kurtosis
           and Q4 (Skewness and Q3) conditions are then NaN and left out of the joint statistic.
         - The model is the chosen GARCH-family model (GARCH(1, 1) by default) with the chosen distribution and mean
-          model, fitted to the returns of the period (see toolkit.risk.get_garch), and L is the number of lags (1 by
+          model, fitted to the returns of the period (see `toolkit.risk.get_garch`), and L is the number of lags (1 by
           default).
 
         As an example:
@@ -2198,7 +2206,7 @@ class DiagnosticsEconometrics:
     def _get_returns(self, period: str, within_period: bool) -> pd.DataFrame:
         """
         The Return slice the diagnostic tests run on, memoized per (period,
-        within_period) pair -- see `_data_cache` in `__init__`. Only the dates no
+        `within_period`) pair -- see `_data_cache` in `__init__`. Only the dates no
         series has are dropped: every test runs per series on its own non-missing
         values, so a younger ticker (or a series observed at other dates) does not
         shorten another series' history.

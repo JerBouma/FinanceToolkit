@@ -29,7 +29,7 @@ def get_linear_regression(prices: pd.Series, window: int = 14) -> pd.DataFrame:
     - Time Series Forecast = b_0 + b_1 * `window`
     - Angle = arctan(b_1) * 180 / pi
 
-    with x = 0, ..., `window` - 1, the Slope b_1 and the Intercept b_0, the line at the
+    with $$x = 0$$, ..., `window` - 1, the Slope $$b_1$$ and the Intercept $$b_0$$, the line at the
     oldest period of the window. The Linear Regression is the line at the latest period, the
     Time Series Forecast the line one period ahead and the Angle is in degrees.
 
@@ -44,8 +44,8 @@ def get_linear_regression(prices: pd.Series, window: int = 14) -> pd.DataFrame:
     - pandas-ta-classic, linreg: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/linreg.py#L92
 
     Notes:
-        - Equals TA-Lib's LINEARREG, LINEARREG_SLOPE, LINEARREG_INTERCEPT, LINEARREG_ANGLE
-          and TSF, Tulip Indicators' linreg, linregslope, linregintercept and tsf and
+        - Equals TA-Lib's `LINEARREG`, `LINEARREG_SLOPE`, `LINEARREG_INTERCEPT`, `LINEARREG_ANGLE`
+          and `TSF`, Tulip Indicators' linreg, linregslope, linregintercept and tsf and
           pandas-ta-classic's linreg.
         - The slope is in price per period and the angle depends on the scale of the prices,
           so neither compares across securities with different share prices.
@@ -190,7 +190,7 @@ def get_cross_correlation(
 
     - rho(k) = corr(X_t, Y(t+k))
 
-    the Pearson correlation over the dates where both X_t and Y(t+k) exist.
+    the Pearson correlation over the dates where both $$X_t$$ and $$Y(t+k)$$ exist.
 
     A large ρ(k) at a positive k means X moves first and Y follows k periods later; at a
     negative k, Y leads X.
@@ -235,7 +235,7 @@ def get_percentile(
     - Nearest Rank = y_{k-1}
     - k = ceil(`percentile` * n)
 
-    with y_0 <= ... <= y_(n - 1) the sorted values, positions counted from 0. Linear
+    with $$y_0$$ to $$y_{n-1}$$ the sorted values in ascending order, positions counted from 0. Linear
     interpolates between the two values around the position (Hyndman and Fan's definition 7);
     the 0.5 quantile (the 50th percentile) is the median, the middle value or the mean of the
     two middle values.
@@ -372,7 +372,7 @@ def get_z_score(prices: pd.Series, window: int | None = None) -> pd.Series | flo
 
     - Z Score = (Close - mean(Close)) / std(Close)
 
-    over the window, with the sample standard deviation (ddof=1).
+    over the window, with the sample standard deviation (with $$n - 1$$ in the denominator).
 
     Also known as: z-score, standard score, ZSCORE, normalized price.
 
@@ -383,8 +383,8 @@ def get_z_score(prices: pd.Series, window: int | None = None) -> pd.Series | flo
     - pandas-ta-classic, zscore: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/statistics/zscore.py#L12
 
     Notes:
-        - The rolling Z-Score equals pandas-ta-classic's zscore (window 30, ddof=1). Its
-          cdl_z applies the same score to the open, high, low and close.
+        - The rolling Z-Score equals pandas-ta-classic's zscore (window 30, with $$n - 1$$ in the denominator). Its
+          `cdl_z` applies the same score to the open, high, low and close.
         - A window of flat prices has no standard deviation and is missing, where
           pandas-ta-classic gives 0.
 
@@ -480,7 +480,7 @@ def get_standard_error(
 
     - Standard Error = std(Close) / sqrt(`window`)
 
-    over the window, with the sample standard deviation (ddof=1).
+    over the window, with the sample standard deviation (with $$n - 1$$ in the denominator).
 
     Also known as: STDERR, standard error of the mean, SEM.
 
@@ -494,9 +494,9 @@ def get_standard_error(
     - Tulip Indicators, stderr: https://tulipindicators.org/stderr
 
     Notes:
-        - The rolling standard error equals pandas-ta-classic's stderr (ddof=1). Unlike
-          Tulip Indicators' stderr, which uses the population standard deviation (ddof=0),
-          this is the sample one: Tulip's value is sqrt((window - 1) / window) times this
+        - The rolling standard error equals pandas-ta-classic's stderr (with $$n - 1$$ in the denominator). Unlike
+          Tulip Indicators' stderr, which uses the population standard deviation (with n in the denominator),
+          this is the sample one: Tulip's value is $$sqrt((`window` - 1) / `window`)$$ times this
           value.
 
     Args:

@@ -343,8 +343,8 @@ class ETF:
         """
         The holdings of every fund indexed by fund and label, a holding without a symbol (a
         bond, cash, a future) named by its ISIN or name, so a bond fund's holdings do not all
-        share an empty label; with merge_share_classes, one row per issuer. The Security
-        column is False for the cash, derivative and stub lines (see etf_model.is_security).
+        share an empty label; with `merge_share_classes`, one row per issuer. The Security
+        column is False for the cash, derivative and stub lines (see `etf_model.is_security`).
         """
         if holdings.empty:
             return holdings
@@ -387,7 +387,7 @@ class ETF:
         self, merge_share_classes: bool = False, securities_only: bool = False
     ) -> dict[str, pd.Series]:
         """
-        The weight of every holding per fund, from the holdings; with securities_only, without
+        The weight of every holding per fund, from the holdings; with `securities_only`, without
         the cash, derivative and stub lines.
         """
         holdings = self._fund_data_function("holdings")
@@ -494,7 +494,7 @@ class ETF:
         weigh as much as the largest one.
 
         The formula is as follows, with the N lines of a fund ranked from the largest (1) to the smallest (N) and
-        Smallest Weight_n the weight of the n smallest:
+        $$Smallest Weight_n$$ the weight of the n smallest:
 
         - Cumulative Weight_i = sum(j=1..i, Weight_j)
         - Smallest Weight_n = Total Weight - Cumulative Weight_{N-n}
@@ -537,7 +537,7 @@ class ETF:
             - "Updated At" is the date Financial Modeling Prep updated the holdings, not the date of the positions. A
               holding without a symbol (a bond, cash, a future) is labelled by its ISIN or, without one, its name.
             - Security is False for the lines that are not a security.
-            - With merge_share_classes, a merged issuer moves to the place of its combined weight. Cumulative Weight
+            - With `merge_share_classes`, a merged issuer moves to the place of its combined weight. Cumulative Weight
               runs over all of the fund's lines and before the limit, so it stays the same for a negative limit (the
               smallest holdings).
 
@@ -1303,7 +1303,7 @@ class ETF:
             difference per year (rows).
 
         Notes:
-            - Set benchmark_ticker to a total return index or to another fund of the same index.
+            - Set `benchmark_ticker` to a total return index or to another fund of the same index.
             - Each fund is compared with the Benchmark on the dates both have a close, so a fund whose prices stop
               within a year (after a ticker change, for example) is measured up to its last close.
             - Without an exchange rate the prices are compared as they are, with a logged warning.
@@ -1419,7 +1419,7 @@ class ETF:
         The holdings are the latest Financial Modeling Prep publishes, whatever the Toolkit's dates; the date
         Financial Modeling Prep updated them can be weeks after the positions.
 
-        The formula for the Herfindahl-Hirschman index is as follows, with w_i the weight of each of the N holdings,
+        The formula for the Herfindahl-Hirschman index is as follows, with $$w_i$$ the weight of each of the N holdings,
         scaled to sum to one so that cash and holdings without a weight do not dilute it:
 
         - Herfindahl Hirschman Index = sum(i=1..N, (w_i / sum(j=1..N, w_j))^2)
@@ -1592,8 +1592,8 @@ class ETF:
 
         - Active Share = 1 / 2 * sum(i=1..N, abs(Weight Fund_i - Weight Other Fund_i))
 
-        Where Weight Fund_i and Weight Other Fund_i are the weights of holding i in the two funds, 0 where a fund does
-        not hold it, from today's holdings of each fund. Each fund's weights are scaled to add up to one, so an
+        Where $$Weight Fund_i$$ and $$Weight Other Fund_i$$ are the weights of holding i in the two funds, 0 where a fund
+        does not hold it, from today's holdings of each fund. Each fund's weights are scaled to add up to one, so an
         incomplete list of holdings is compared by its proportions. The result is a table of every fund (rows) against
         every other fund (columns), 0 on the diagonal.
 
@@ -1791,12 +1791,12 @@ class ETF:
         - Dollar Volume to Assets = mean(Dollar Volume_t) / Assets Under Management
         - Price Impact = mean(abs(Return_t) / Dollar Volume_t) * 100000000
 
-        Where the averages run over the last year of trading days of the period, Dollar Volume_t is the close times the
-        volume on day t, in US dollars at that day's exchange rate (in the major unit of the currency, pounds rather
-        than pence), and Return_t the daily total return, so a distribution on its ex-date is not counted as a price
+        Where the averages run over the last year of trading days of the period, $$Dollar Volume_t$$ is the close times
+        the volume on day t, in US dollars at that day's exchange rate (in the major unit of the currency, pounds rather
+        than pence), and $$Return_t$$ the daily total return, so a distribution on its ex-date is not counted as a price
         move. The price impact is the illiquidity measure of Amihud (2002), the average absolute daily return per dollar
-        traded, scaled to trading 100 million dollars in a day. The table also shows the average daily volume in units
-        and in dollars.
+        traded, scaled to trading 100 million dollars in a day. The table also shows the average daily volume in units and
+        in dollars.
 
         A higher dollar volume and a lower price impact mean a more liquid fund. A dollar volume to assets of 0.05 means
         a twentieth of the fund changes hands on an average day. Amihud's measure reads as the price move that goes with
@@ -2120,7 +2120,8 @@ class ETF:
 
         A fund publishes only its current holdings, so the weights are those of the close the holdings were last
         published for, rolled back to the start of the period with every holding's own price change relative to the
-        fund's: w_start = w × (P_start / P_holdings_date) × (F_holdings_date / F_start), with F the fund's price. That
+        fund's: $$w_start = w * (P_start / P_H) * (F_H / F_start)$$, with P the holding's price, F the fund's price and
+        H the holdings date. That
         is exact for a market capitalization weighted index between rebalancings and drifts with every rebalancing,
         share issuance, buyback and index change in between, so the longer (or the further back) the period, the less
         precise the split.

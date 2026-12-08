@@ -118,8 +118,8 @@ def _with_solved_volatility(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """
     The calls and puts of one expiry with the implied volatility solved from their mid
-    prices (see market_metrics_model.get_chain_implied_volatility) in place of the one
-    the source quotes, so the skew and the gamma exposure agree with get_implied_volatility
+    prices (see `market_metrics_model.get_chain_implied_volatility`) in place of the one
+    the source quotes, so the skew and the gamma exposure agree with `get_implied_volatility`
     of the same chain. Each chain is solved once and then used for every delta and price.
     """
     inputs = (stock_price, time_to_expiration, risk_free_rate, dividend_yield)
@@ -199,7 +199,7 @@ class MarketOptions:
     def _warn_if_history_is_stale(self, purpose: str) -> None:
         """
         Warn when the historical data ends more than 5 days before today. The option chains
-        are always live, so history that ends earlier (an end_date in the past) mixes old
+        are always live, so history that ends earlier (an `end_date` in the past) mixes old
         prices, rates and dividends with today's option quotes.
         """
         last_date = to_period_index(self._daily_historical.index)[-1].to_timestamp()
@@ -267,7 +267,7 @@ class MarketOptions:
         """
         Run a calculation on every expiry of every ticker, rows (ticker, expiration). The
         expiries are the same for every ticker, or given per ticker as a dictionary, which
-        then also selects the tickers. With with_ticker the calculation also receives the
+        then also selects the tickers. With `with_ticker` the calculation also receives the
         ticker and the expiration date, before the chain inputs.
         """
         self._warn_if_history_is_stale(_CHAIN_INPUTS_FROM_HISTORY)
@@ -454,11 +454,11 @@ class MarketOptions:
         - Payout(P) = sum(i=1..N_c, OI_i * max(P - K_i, 0)) + sum(j=1..N_p, OI_j * max(K_j - P, 0))
         - Distance to Max Pain = Max Pain / Stock Price - 1
 
-        Where P is an expiry price, K_i and OI_i the strike and open interest of each of the N_c calls and K_j and OI_j
-        those of each of the N_p puts of the expiry, from the option chains Yahoo Finance publishes. The candidate
-        prices are the listed strikes, and the max pain strike is the one with the smallest Payout. The Distance to Max
-        Pain is how far it lies from the current price, as a decimal: -0.03 means the max pain strike is 3% below the
-        price.
+        Where P is an expiry price, $$K_i$$ and $$OI_i$$ the strike and open interest of each of the $$N_c$$ calls and
+        $$K_j$$ and $$OI_j$$ those of each of the $$N_p$$ puts of the expiry, from the option chains Yahoo Finance
+        publishes. The candidate prices are the listed strikes, and the max pain strike is the one with the smallest
+        Payout. The Distance to Max Pain is how far it lies from the current price, as a decimal: -0.03 means the max pain
+        strike is 3% below the price.
 
         Option writers pay out the least there, and some traders expect the price to drift towards it as the expiry
         nears. There is some evidence for a pull towards strikes around expiry: Ni, Pearson and Poteshman (2005) find
@@ -557,7 +557,7 @@ class MarketOptions:
 
             - Gamma Exposure = Gamma * Open Interest * 100 * Price^2 * 0.01
 
-        Where Gamma is the gamma of each option, 100 the number of shares per contract, Price the price of the
+        Where $$Gamma$$ is the gamma of each option, 100 the number of shares per contract, Price the price of the
         underlying and 0.01 the 1% move.
 
         With positive exposure dealers buy dips and sell rallies, which dampens volatility;
@@ -593,15 +593,15 @@ class MarketOptions:
         - The assumption about who holds which side is the main uncertainty: when
           investors sell calls (covered calls) the sign of that part flips.
         - Gamma uses each option's own implied volatility, solved from its mid price with the
-          Black-Scholes formula as get_implied_volatility does, so the exposure agrees with
-          get_implied_volatility of the same chain. Where the price admits no solution (no
+          Black-Scholes formula as `get_implied_volatility` does, so the exposure agrees with
+          `get_implied_volatility` of the same chain. Where the price admits no solution (no
           quote, or a price outside the no-arbitrage bounds) the implied volatility Yahoo
           Finance quotes is used.
         - The stock price is the price of the underlying quoted with the live option chain
           (Yahoo Finance's regular market price), so both come from the same moment; when
           the chain quotes none, the traded Close of the last historical date is used. The
           implied volatilities and the gamma use the risk free rate and the dividend yield of
-          the last historical date (both continuously compounded), so leave end_date at
+          the last historical date (both continuously compounded), so leave `end_date` at
           today: a warning is logged when the history ends more than 5 days before today.
 
         As an example:
@@ -707,8 +707,8 @@ class MarketOptions:
 
         - ATM Volatility = (IV_call(S) + IV_put(S)) / 2
 
-        Where S is the current price of the underlying and IV_call(S) and IV_put(S) the implied volatilities of the
-        calls and of the puts of that expiry, interpolated linearly between the two listed strikes around S, from the
+        Where S is the current price of the underlying and $$IV_call(S)$$ and $$IV_put(S)$$ the implied volatilities of
+        the calls and of the puts of that expiry, interpolated linearly between the two listed strikes around S, from the
         option chains Yahoo Finance publishes. Strikes without a positive implied volatility are left out, and an expiry
         with fewer than two such strikes on a side uses the other side alone. The volatilities are annualized, as
         decimals.
@@ -762,7 +762,7 @@ class MarketOptions:
           (Yahoo Finance's regular market price), so both come from the same moment; when
           the chain quotes none, the traded Close of the last historical date is used. The
           risk free rate and dividend yield come from the historical data as well, so
-          leave end_date at today: a warning is logged when the history ends more than 5
+          leave `end_date` at today: a warning is logged when the history ends more than 5
           days before today.
 
         As an example:
@@ -828,7 +828,7 @@ class MarketOptions:
         - Risk Reversal(Delta) = IV_Call(Delta) - IV_Put(Delta)
         - Butterfly(Delta) = (IV_Call(Delta) + IV_Put(Delta)) / 2 - ATM IV
 
-        Where Delta is the delta of the options (25 for 0.25), IV_Call(Delta) and IV_Put(Delta) the implied
+        Where $$Delta$$ is the delta of the options (25 for 0.25), $$IV_Call(Delta)$$ and $$IV_Put(Delta)$$ the implied
         volatility of the call and the put with that delta and ATM IV the at-the-money volatility.
 
         For equities the risk reversal is usually negative: out-of-the-money puts are dearer than calls. A more negative
@@ -869,14 +869,14 @@ class MarketOptions:
           (Yahoo Finance's regular market price), so both come from the same moment; when
           the chain quotes none, the traded Close of the last historical date is used. The
           implied volatilities and the deltas use the risk free rate and the dividend yield
-          of the last historical date (both continuously compounded), so leave end_date at
+          of the last historical date (both continuously compounded), so leave `end_date` at
           today: a warning is logged when the history ends more than 5 days before today.
         - A delta that the quoted strikes of an expiry do not reach (often 10 delta on the
           nearest expiries, which list few far out-of-the-money strikes) is NaN.
         - Risk Reversal(Delta) and Butterfly(Delta) are the Delta-Delta Risk Reversal and Butterfly columns.
         - The implied volatility of each option is solved from its mid price with the Black-Scholes formula, the
-          continuously compounded risk free rate and dividend yield, as get_implied_volatility does, so the skew
-          agrees with get_implied_volatility of the same chain. Where the price admits no solution (no quote, or a
+          continuously compounded risk free rate and dividend yield, as `get_implied_volatility` does, so the skew
+          agrees with `get_implied_volatility` of the same chain. Where the price admits no solution (no quote, or a
           price outside the no-arbitrage bounds) the implied volatility Yahoo Finance quotes is used. The delta of
           each option is its Black-Scholes spot delta, e^(-qT) N(d1) for a call and -e^(-qT) N(-d1) for a put, from
           that implied volatility, and the volatility at exactly the delta is interpolated linearly in delta between
@@ -993,7 +993,7 @@ class MarketOptions:
           (Yahoo Finance's regular market price), so both come from the same moment; when
           the chain quotes none, the traded Close of the last historical date is used. The
           risk free rate and dividend yield come from the historical data as well, so
-          leave end_date at today: a warning is logged when the history ends more than 5
+          leave `end_date` at today: a warning is logged when the history ends more than 5
           days before today.
         - The Upper and Lower Range are the Expected Range and the Bid Ask Spread is the Bid-Ask Spread column.
 
@@ -1069,7 +1069,7 @@ class MarketOptions:
         """
         The near and next term around `days` that the Cboe VIX and SKEW methodologies
         interpolate between: per term the expiration date, calls, puts, time to expiration
-        and risk free rate. The terms have at least MINIMUM_DAYS to expiration.
+        and risk free rate. The terms have at least `MINIMUM_DAYS` to expiration.
         """
         now = self._current_time()
         usable = [
@@ -1172,9 +1172,9 @@ class MarketOptions:
             - sigma^2 = 2 / T * sum(i=1..n, Delta K_i / K_i^2 * exp(R * T) * Q(K_i)) - 1 / T * (F / K_0 - 1)^2
             - Volatility = sqrt(Variance(`days`))
 
-        Where T is the time to expiration in years, K_i the strike of the i-th out-of-the-money option, Delta K_i
-        the interval between the strikes around it, Q(K_i) the midpoint of its bid and ask, R the continuously
-        compounded risk free rate, F the forward price and K_0 the first strike at or below the forward price. The
+        Where T is the time to expiration in years, $$K_i$$ the strike of the i-th out-of-the-money option, $$Delta K_i$$
+        the interval between the strikes around it, $$Q(K_i)$$ the midpoint of its bid and ask, R the continuously
+        compounded risk free rate, F the forward price and $$K_0$$ the first strike at or below the forward price. The
         variance of the two expiries is interpolated at the target number of days.
 
         Applied to the S&P 500 index options ("^SPX") over 30 days it approximates the VIX,
@@ -1216,7 +1216,7 @@ class MarketOptions:
         - The time to each expiry runs from the current time to 16:00 New York time on the
           expiration date, in minutes over the 525,600 minutes of a year as in the Cboe method, and
           the variance of a term and its weight in the interpolation use that same time.
-        - The risk free rate comes from the historical data, so leave end_date at today: a
+        - The risk free rate comes from the historical data, so leave `end_date` at today: a
           warning is logged when the history ends more than 5 days before today.
         - Variance(days) in the formula is the variance interpolated between the two expiries at the days
           argument.
@@ -1285,7 +1285,7 @@ class MarketOptions:
             - Volatility Risk Premium = Implied Volatility - Realized Volatility
             - Variance Risk Premium = Implied Volatility^2 - Realized Volatility^2
 
-        Where Implied Volatility is the model-free implied volatility and std(Return) the standard deviation of
+        Where Implied Volatility is the model-free implied volatility and $$std(Return)$$ the standard deviation of
         the daily returns over the same number of calendar days in the past.
 
         Both compare the implied figure with the realized one of the past, which is known
@@ -1320,10 +1320,10 @@ class MarketOptions:
         Notes:
         - The realized volatility covers the last `days` calendar days of the historical
           data, while the implied volatility comes from the live option chains. Leave
-          end_date at today so both describe the same moment: a warning is logged when the
+          `end_date` at today so both describe the same moment: a warning is logged when the
           history ends more than 5 days before today.
         - A `days` beyond the longest usable expiry raises a ValueError, see
-          get_model_free_implied_volatility.
+          `get_model_free_implied_volatility`.
         - The realized volatility is the standard deviation of the daily returns over the last days calendar days,
           annualized with the square root of 252.
 
@@ -1416,10 +1416,10 @@ class MarketOptions:
             - Volatility = sqrt((exp(r * T) * V - mu^2) / T)
             - Expected Log Return = mu - ln(F / K_0)
 
-        Where R = ln(S_T / K_0) is the log return, y_i = ln(K_i / K_0), K_i, Q(K_i) and Delta K_i the strikes,
-        prices and intervals of the VIX methodology, F the forward price, K_0 the first strike at or below it, r
-        the continuously compounded risk free rate and T the time to expiration in years. V, W and X are the prices
-        of the quadratic, cubic and quartic contracts and the Expected Log Return is E[ln(S_T / F)].
+        Where $$R = ln(S_T / K_0)$$ is the log return, $$y_i = ln(K_i / K_0)$$, $$K_i$$, $$Q(K_i)$$ and $$Delta K_i$$ the
+        strikes, prices and intervals of the VIX methodology, F the forward price, $$K_0$$ the first strike at or below
+        it, r the continuously compounded risk free rate and T the time to expiration in years. V, W and X are the prices
+        of the quadratic, cubic and quartic contracts and the Expected Log Return is $$E(ln(S_T / F))$$.
 
         A negative skewness means the options price a larger chance of a fall than of a rise of the same size; a
         kurtosis above 3 means fatter tails than a normal distribution.
@@ -1467,14 +1467,14 @@ class MarketOptions:
           when bids are missing, an expiry has no strip and its moments are NaN.
         - The time to each expiry runs from the current time to 16:00 New York time on the
           expiration date, in minutes over the 525,600 minutes of a year. The risk free rate
-          comes from the historical data, so leave end_date at today: a warning is logged
+          comes from the historical data, so leave `end_date` at today: a warning is logged
           when the history ends more than 5 days before today.
-        - The integrals of the paper are discretised as in the Cboe VIX methodology: the forward price F follows
-          from put-call parity at the strike where call and put prices are closest, K_0 is the first strike at or
-          below it, Q(K_i) is the put price below K_0, the call price above and their average at K_0, and Delta K_i
-          is half the distance between the neighbouring strikes (the distance to the one neighbour at the ends).
-          Puts and calls are added away from K_0 while they have a bid, up to two consecutive strikes without one.
-        - The paper expands around the spot price without dividends (F / S = e^(rT)); the expansion around K_0
+        - The integrals of the paper are discretised as in the Cboe VIX methodology: the forward price F follows from
+          put-call parity at the strike where call and put prices are closest, $$K_0$$ is the first strike at or below it,
+          $$Q(K_i)$$ is the put price below $$K_0$$, the call price above and their average at $$K_0$$, and $$Delta K_i$$
+          is half the distance between the neighbouring strikes (the distance to the one neighbour at the ends). Puts and
+          calls are added away from $$K_0$$ while they have a bid, up to two consecutive strikes without one.
+        - The paper expands around the spot price without dividends (F / S = e^(rT)); the expansion around $$K_0$$
           keeps the replication exact and takes in dividends through the forward price, and leaves the skewness and
           kurtosis unchanged.
 
@@ -1578,11 +1578,11 @@ class MarketOptions:
             - epsilon_3 = 3 * ln(K_0 / F_0)^2 * (ln(K_0 / F_0) / 3 - 1 + F_0 / K_0)
             - S = (P_3 - 3 * P_1 * P_2 + 2 * P_1^3) / (P_2 - P_1^2)^(3 / 2)
 
-        Where R = ln(S_T / F_0) is the log return, y_i = ln(K_i / F_0), K_i, Q(K_i) and Delta K_i the strikes,
-        prices and intervals of the VIX methodology, P_1, P_2 and P_3 the prices of R, R^2 and R^3, F_0 the forward
-        price, K_0 the first strike at or below it, r the continuously compounded risk free rate and T the time to
-        expiration in years. The epsilon terms correct for the expansion around the forward price F_0 while the
-        puts and calls are split at K_0.
+        Where $$R = ln(S_T / F_0)$$ is the log return, $$y_i = ln(K_i / F_0)$$, $$K_i$$, $$Q(K_i)$$ and $$Delta K_i$$ the
+        strikes, prices and intervals of the VIX methodology, $$P_1$$, $$P_2$$ and $$P_3$$ the prices of R, $$R^2$$ and
+        $$R^3$$, $$F_0$$ the forward price, $$K_0$$ the first strike at or below it, r the continuously compounded risk
+        free rate and T the time to expiration in years. The epsilon terms correct for the expansion around the forward
+        price $$F_0$$ while the puts and calls are split at $$K_0$$.
 
         The formula over the near and next term around the target number of days is as follows:
 
@@ -1590,10 +1590,10 @@ class MarketOptions:
             - Skewness = w * S_near + (1 - w) * S_next
             - SKEW Index = 100 - 10 * Skewness
 
-        Where T_near and T_next are the times to the near and next expiry and T_days the target time. Unlike the
-        variance of the VIX, the skewness is interpolated linearly in time. Applied to the S&P 500 index options
-        ("^SPX") over 30 days it approximates the Cboe SKEW Index, which uses the Cboe's own quotes and Treasury
-        bill rates per expiry.
+        Where $$T_near$$ and $$T_next$$ are the times to the near and next expiry and $$T_days$$ the target time. Unlike
+        the variance of the VIX, the skewness is interpolated linearly in time. Applied to the S&P 500 index options
+        ("^SPX") over 30 days it approximates the Cboe SKEW Index, which uses the Cboe's own quotes and Treasury bill
+        rates per expiry.
 
         For more information, see the following papers:
 
@@ -1633,12 +1633,12 @@ class MarketOptions:
           ^SPX the terms can be daily expiries with fewer strikes than the Cboe's.
         - The time to each expiry runs from the current time to 16:00 New York time on the
           expiration date, in minutes over the 525,600 minutes of a year. The risk free rate
-          comes from the historical data, so leave end_date at today: a warning is logged
+          comes from the historical data, so leave `end_date` at today: a warning is logged
           when the history ends more than 5 days before today.
-        - The terms, the forward price, K_0 and the strikes used are those of the VIX methodology (see
-          get_model_free_implied_volatility), as the white paper prescribes. epsilon_2 holds the full
-          ln(K_0 / F_0)^2 of the expansion of R^2 around K_0, where the white paper prints half of it (see
-          market_metrics_model.get_cboe_skewness); for index options the difference is negligible.
+        - The terms, the forward price, $$K_0$$ and the strikes used are those of the VIX methodology (see
+          `get_model_free_implied_volatility`), as the white paper prescribes. $$epsilon_2$$ holds the full
+          $$ln(K_0 / F_0)^2$$ of the expansion of $$R^2$$ around $$K_0$$, where the white paper prints half of it (see
+          `market_metrics_model.get_cboe_skewness`); for index options the difference is negligible.
 
         As an example:
 
@@ -1714,10 +1714,10 @@ class MarketOptions:
             - Realized Variance = 252 / m * sum(i=1..m, ln(S_i / S_{i-1})^2)
             - Value = exp(-r * (T - t)) * (t / T * Realized Variance + (T - t) / T * Fair Variance - `strike`^2)
 
-        Where the weight w(K_i) of each strike is the change in the slope of f at K_i, with f linear between the
-        strikes, F the forward price and S_star = K_0 the boundary strike, the highest strike at or below it, both
-        from put-call parity as in the Cboe VIX methodology, P(K_p) the n_p puts below S_star and C(K_c) the n_c
-        calls above it, r the continuously compounded risk free rate, T the time to expiration in years, t the
+        Where the weight $$w(K_i)$$ of each strike is the change in the slope of f at $$K_i$$, with f linear between the
+        strikes, F the forward price and $$S_star = K_0$$ the boundary strike, the highest strike at or below it, both
+        from put-call parity as in the Cboe VIX methodology, $$P(K_p)$$ the $$n_p$$ puts below $$S_star$$ and $$C(K_c)$$
+        the $$n_c$$ calls above it, r the continuously compounded risk free rate, T the time to expiration in years, t the
         time since the trade date, m the number of returns since the trade date and strike the swap's strike.
 
         For more information, see the following papers:
@@ -1764,20 +1764,20 @@ class MarketOptions:
 
         Notes:
         - The value is per unit of variance notional, paying σ² - K² on decimal variances. A
-          vega notional N_vega, the profit per volatility point, is N_vega / (2 Strike) units of
-          variance notional, so Value × 100 / (2 Strike) is the value per unit of vega notional
+          vega notional $$N_vega$$, the profit per volatility point, is $$N_vega / (2 * Strike)$$ units of
+          variance notional, so $$Value * 100 / (2 * Strike)$$ is the value per unit of vega notional
           in volatility points.
         - The fair strike uses the strip of the Cboe methodology: options with a bid, walking
-          away from K_0 until two strikes in a row have none. Outside US market hours Yahoo
+          away from $$K_0$$ until two strikes in a row have none. Outside US market hours Yahoo
           Finance reports a bid of 0, and the fair strike is NaN.
         - The realized variance counts the daily log returns of the Adjusted Close since
-          trade_date, without subtracting their mean, as variance swaps settle. The share t/T
+          `trade_date`, without subtracting their mean, as variance swaps settle. The share t/T
           counts those returns against the returns still to come, the weekdays up to the
           expiry, and the value discounts over the time to expiration with the risk free rate
-          of the historical data (continuously compounded). Leave end_date at today: a warning
+          of the historical data (continuously compounded). Leave `end_date` at today: a warning
           is logged when the history ends more than 5 days before today.
         - The Cboe Variance column is the VIX methodology's variance of the same expiry (see
-          get_model_free_implied_volatility): it discretises the same integral with the midpoint rule, so the two
+          `get_model_free_implied_volatility`): it discretises the same integral with the midpoint rule, so the two
           agree when the strikes are close together and the Fair Variance replicates the payoff at the quoted
           strikes exactly when they are not.
 
@@ -1882,10 +1882,11 @@ class MarketOptions:
               k * abs(Delta_{i+1} - Delta_i) * S_{i+1}
             - Profit and Loss = exp(-r * T) * (Cash_T + Delta_T * S_T - Payoff(S_T))
 
-        Where V_0 is the Black-Scholes value of the option at the volatility sigma on the sale date, Delta_i the
-        delta held in shares, S_i the stock price, k the proportional cost paid on every trade, D_i the dividends
-        received on the shares held, Cash_i the rest kept in cash at the continuously compounded risk free rate r,
-        Delta t the time step, T the time to expiration and Payoff(S_T) what the option pays at expiration.
+        Where $$V_0$$ is the Black-Scholes value of the option at the volatility $$sigma$$ on the sale date, $$Delta_i$$
+        the delta held in shares, $$S_i$$ the stock price, k the proportional cost paid on every trade, $$D_i$$ the
+        dividends received on the shares held, $$Cash_i$$ the rest kept in cash at the continuously compounded risk free
+        rate r, $$Delta t$$ the time step, T the time to expiration and $$Payoff(S_T)$$ what the option pays at
+        expiration.
 
         The seller gains about ½ Γ S² (σ² - σ²_realized) per unit of time (Wilmott, 2006), so a positive result
         means the stock moved less than the option priced, less the costs of hedging (Leland, 1985).
@@ -2108,10 +2109,10 @@ class MarketOptions:
             - Profit and Loss = exp(-r * T) * (Cash_T + Delta_T * S_T - Payoff(S_T))
             - Approximate Standard Deviation = sqrt(pi / 4) * Vega * sigma / sqrt(N)
 
-        Where S(t) is the stock price, r the continuously compounded risk free rate, q the continuously compounded
-        dividend yield, sigma the volatility, Delta t = 1 / 252 the time step, Z a standard normal draw, Cash_T and
-        Delta_T the cash and shares of the hedge at expiration, Payoff(S_T) what the option pays, Vega the option's
-        vega and N the number of rebalances. The profit and loss is that of each path.
+        Where $$S(t)$$ is the stock price, r the continuously compounded risk free rate, q the continuously compounded
+        dividend yield, $$sigma$$ the volatility, $$Delta t = 1 / 252$$ the time step, Z a standard normal draw,
+        $$Cash_T$$ and $$Delta_T$$ the cash and shares of the hedge at expiration, $$Payoff(S_T)$$ what the option pays,
+        Vega the option's vega and N the number of rebalances. The profit and loss is that of each path.
 
         Hedging at discrete times leaves an error whose mean is near zero and whose standard deviation falls with
         the square root of the number of rebalances N, as Boyle and Emanuel (1980) and Derman and Kamal (1999)
@@ -2181,9 +2182,9 @@ class MarketOptions:
           compounded, paid on the shares held; the risk free rate is continuously compounded.
         - The approximate standard deviation holds near the money without costs; the
           simulated one also covers other strikes and costs.
-        - FinancePy's simulate_hedge_paths reports the profit and loss at expiration rather than discounted and
+        - FinancePy's `simulate_hedge_paths` reports the profit and loss at expiration rather than discounted and
           closes the hedge in cash at expiration.
-        - Related measures: get_delta_hedging_backtest.
+        - Related measures: `get_delta_hedging_backtest`.
 
         As an example:
 

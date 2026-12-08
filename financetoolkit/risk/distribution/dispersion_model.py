@@ -33,7 +33,7 @@ def get_owa_gmd_weights(observations: int) -> np.ndarray:
 
     - Weight_i = 2 * (2 * i - 1 - N) / (N * (N - 1))
 
-    Where i = 1, ..., N.
+    Where $$i = 1$$, ..., N.
 
     Shares similar logic:
     - Riskfolio-Lib, owa_gmd: https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/auxiliary.html#OwaWeights.owa_gmd
@@ -102,8 +102,8 @@ def get_owa_tail_gini_weights(
     - c_j = (alpha_{j+1} - alpha_{j-1}) * alpha_j / alpha^2
     - c_m = (alpha_m - alpha_{m-1}) / alpha
 
-    Where the third line holds for 1 < j < m and alpha_1 < ... < alpha_m = alpha are evenly spaced from 0.0001
-    to alpha.
+    Where the third line holds for j between 1 and m (both excluded), and the ascending $$alpha_1$$ to
+    $$alpha_m = alpha$$ are evenly spaced from 0.0001 to alpha.
 
     Shares similar logic:
     - Riskfolio-Lib, owa_tg: https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/auxiliary.html#OwaWeights.owa_tg
@@ -191,11 +191,11 @@ def get_owa_l_moment_crm_weights(
     - Minimum squared differences: the smallest sum of squared differences between
       neighbouring OWA weights.
     - Minimum sum of squares: the smallest sum of squared OWA weights.
-    - Constant relative risk aversion: φ_k proportional to Π (risk_aversion + i - 1) / k!
-      (i = 1 .. k - 1), with the OWA weights made non-decreasing by a running maximum.
+    - Constant relative risk aversion: φ_k proportional to Π (`risk_aversion` + i - 1) / k!
+      ($$i = 1$$ .. $$k - 1$$), with the OWA weights made non-decreasing by a running maximum.
 
     The first two are solved for φ with at most `max_weight` per L-moment, as convex
-    programs over the k - 1 weights (Riskfolio-Lib solves them with cvxpy).
+    programs over the $$k - 1$$ weights (Riskfolio-Lib solves them with cvxpy).
 
     Shares similar logic:
     - Riskfolio-Lib, owa_l_moment_crm: https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/auxiliary.html#OwaWeights.owa_l_moment_crm
@@ -449,8 +449,8 @@ def get_l_moment(
     - tau_k = lambda_k / lambda_2 if k >= 3
     - tau_2 = lambda_2 / lambda_1
 
-    Where lambda_k is the L-moment, tau_k the L-moment ratio (tau_2 the L-CV), Return_i are the returns sorted
-    from low to high and the weights are those of `get_owa_l_moment_weights`.
+    Where $$lambda_k$$ is the L-moment, $$tau_k$$ the L-moment ratio ($$tau_2$$ the L-CV), $$Return_i$$ are the returns
+    sorted from low to high and the weights are those of `get_owa_l_moment_weights`.
 
     Referenced against:
     - Riskfolio-Lib, L_Moment: https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/risk.html#RiskFunctions.L_Moment

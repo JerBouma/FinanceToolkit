@@ -68,8 +68,8 @@ def get_chain_implied_volatility(
 ) -> pd.Series:
     """
     Calculate the implied volatility of every option of one expiry: the volatility at which
-    the Black-Scholes price equals the option's mid price (see get_mid_prices), with the
-    continuously compounded risk free rate and dividend yield, as get_implied_volatility of
+    the Black-Scholes price equals the option's mid price (see `get_mid_prices`), with the
+    continuously compounded risk free rate and dividend yield, as `get_implied_volatility` of
     the Options module solves it. Where the price admits no solution (no quote, or a price
     outside the no-arbitrage bounds), the implied volatility the source quotes is kept.
 
@@ -439,7 +439,7 @@ def get_delta_volatility(
       counts as missing.
     - Linear interpolation in delta is exact when the quotes are dense around the delta;
       between strikes far apart it differs from interpolating a fitted smile (such as
-      get_svi_implied_volatility) by the curvature of the smile between them.
+      `get_svi_implied_volatility`) by the curvature of the smile between them.
 
     As an example:
 
@@ -501,13 +501,14 @@ def get_volatility_skew(
     than for upside protection (the risk reversal) and how much both tails cost relative to
     the centre (the butterfly), measured on the 25-delta and 10-delta options.
 
-    The formula for each delta Δ (25 for 0.25) is as follows, with IV_Call(Δ) and IV_Put(Δ) the implied
-    volatility of the Δ-delta call and put and ATM IV the at-the-money volatility:
+    The formula for each delta $$Delta$$ (25 for 0.25) is as follows, with $$IV_Call(Delta)$$ and
+    $$IV_Put(Delta)$$ the implied volatility of the $$Delta$$-delta call and put and ATM IV the
+    at-the-money volatility:
 
     - Risk Reversal(Delta) = IV_Call(Delta) - IV_Put(Delta)
     - Butterfly(Delta) = (IV_Call(Delta) + IV_Put(Delta)) / 2 - ATM IV
 
-    Risk Reversal(Δ) and Butterfly(Δ) are the Δ-Delta Risk Reversal and Butterfly.
+    $$Risk Reversal(Delta)$$ and $$Butterfly(Delta)$$ are the $$Delta$$-Delta Risk Reversal and Butterfly.
 
     The risk reversal is negative when puts are dearer than calls, the usual case for
     equities as investors pay for crash protection; the butterfly is the curvature of the
@@ -516,11 +517,11 @@ def get_volatility_skew(
     tails, so their risk reversal and butterfly show the crash premium and the cost of
     tail protection that the 25-delta options only partly reflect.
 
-    The volatilities at each delta come from get_delta_volatility: the Black-Scholes spot
+    The volatilities at each delta come from `get_delta_volatility`: the Black-Scholes spot
     delta of each option from its own implied volatility, with the continuously compounded
     risk free rate and dividend yield, interpolated linearly in delta. The at-the-money
     volatility is that of calls and puts interpolated at the stock price and averaged (see
-    get_at_the_money_volatility), not the delta-neutral straddle of the currency market.
+    `get_at_the_money_volatility`), not the delta-neutral straddle of the currency market.
 
     For more information, see the following books:
 
@@ -621,16 +622,17 @@ def get_implied_correlation(
     together (diversification is expected to fail, as in a sell-off); a low one means it
     expects dispersion between them.
 
-    The variance of an index whose members all share one correlation ρ is
-    σ_I² = Σ w_i² σ_i² + 2 ρ Σ_{i<j} w_i w_j σ_i σ_j, which solved for ρ gives the
-    implied correlation, with 2 Σ_{i<j} w_i w_j σ_i σ_j = (Σ w_i σ_i)² - Σ w_i² σ_i².
+    The variance of an index whose members all share one correlation $$rho$$ is
+    $$sigma_I^2 = sum(i=1..n, w_i^2 * sigma_i^2) + 2 * rho * C$$, with C the sum of
+    $$w_i * w_j * sigma_i * sigma_j$$ over the pairs $$i < j$$, which solved for $$rho$$ gives the
+    implied correlation, with $$2 * C = sum(i=1..n, w_i * sigma_i)^2 - sum(i=1..n, w_i^2 * sigma_i^2)$$.
 
     The formula is as follows:
 
     - rho = (sigma_I^2 - sum(i=1..n, w_i^2 * sigma_i^2)) /
       (sum(i=1..n, w_i * sigma_i)^2 - sum(i=1..n, w_i^2 * sigma_i^2))
 
-    with σ_I the implied volatility of the index, σ_i that of member i and w_i its weight,
+    with $$sigma_I$$ the implied volatility of the index, $$sigma_i$$ that of member i and $$w_i$$ its weight,
     normalised to sum to one over the members given (the Cboe uses the 50 largest members
     of the S&P 500, weighted by market capitalisation and normalised the same way).
 
@@ -707,10 +709,10 @@ def get_straddle_quotes(
 ) -> pd.DataFrame:
     """
     Show how the call and the put at one strike are priced: from a two-sided quote, or
-    from their last trade when there is none (see get_mid_prices), with the bid-ask spread
+    from their last trade when there is none (see `get_mid_prices`), with the bid-ask spread
     of a quoted leg and the last trade date and open interest the chain reports.
 
-    Strikes listed more than once are combined as get_implied_move averages their prices:
+    Strikes listed more than once are combined as `get_implied_move` averages their prices:
     a leg is priced from its last trade when any of its priced options at the strike is
     (and then has no spread), otherwise its spread is their average spread; the last trade
     date is the latest and the open interest the sum.
@@ -779,7 +781,7 @@ def get_implied_move(
 
     Notes:
     - The prices are the middle of the bid and ask, or the last traded price of an option
-      without a two-sided quote that is still held or traded (see get_mid_prices).
+      without a two-sided quote that is still held or traded (see `get_mid_prices`).
     - The Bid-Ask Spread shows how firmly the straddle is quoted: both legs' spreads as a
       fraction of the straddle price, NaN when a leg has no two-sided quote. Above 0.5 the
       spread is wider than half the straddle, and the middle can lie far from where it trades.
@@ -840,7 +842,7 @@ def get_model_free_strip(
     model-free measures sum over.
 
     The forward price follows from put-call parity at the strike where call and put prices
-    are closest, F = K + e^(RT) (C - P). K_0 is the first strike at or below the forward;
+    are closest, $$F = K + e^(RT)$$ ($$C - P$$). $$K_0$$ is the first strike at or below the forward;
     from there the puts below and the calls above are added strike by strike while they have
     a bid, stopping after two consecutive strikes without one.
 
@@ -919,13 +921,13 @@ def get_out_of_the_money_prices(
     forward_price: float,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, float]:
     """
-    Calculate the out-of-the-money option prices Q(K_i) and the strike intervals ΔK_i: the
+    Calculate the out-of-the-money option prices $$Q(K_i)$$ and the strike intervals $$Delta K_i$$: the
     terms that discretise the integrals over option prices of the Cboe VIX and SKEW
     methodologies.
 
-    K_0 is the highest strike at or below the forward price, P(K_i) and C(K_i) are the put and call price, and
-    at the lowest and highest strike ΔK_i is the distance to the neighbouring strike. The formula is as
-    follows:
+    $$K_0$$ is the highest strike at or below the forward price, $$P(K_i)$$ and $$C(K_i)$$ are the put
+    and call price, and at the lowest and highest strike $$Delta K_i$$ is the distance to the
+    neighbouring strike. The formula is as follows:
 
         - Q(K_i) = P(K_i) if K_i < K_0
         - Q(K_i) = C(K_i) if K_i > K_0
@@ -990,8 +992,8 @@ def get_model_free_variance(
 
         - sigma^2 = 2 / T * sum(i=1..n, Delta K_i / K_i^2 * exp(R * T) * Q(K_i)) - 1 / T * (F / K_0 - 1)^2
 
-    with the forward price F, K_0 and the strikes from get_model_free_strip, and Q(K_i) and
-    ΔK_i from get_out_of_the_money_prices. R is the continuously compounded risk free rate.
+    with the forward price F, $$K_0$$ and the strikes from `get_model_free_strip`, and $$Q(K_i)$$ and
+    $$Delta K_i$$ from `get_out_of_the_money_prices`. R is the continuously compounded risk free rate.
 
     Args:
         calls (pd.DataFrame): The calls of one expiry, indexed by strike, with Bid and Ask.
@@ -1078,9 +1080,9 @@ def get_risk_neutral_moments(
     expiry: the shape of the return distribution that option prices imply, from the prices
     of the quadratic, cubic and quartic contracts of Bakshi, Kapadia and Madan (2003).
 
-    Each contract is a strip of out-of-the-money options (Carr and Madan, 2001). With R =
-    ln(S_T / K_0), y_i = ln(K_i / K_0) and Q(K_i) and ΔK_i from get_out_of_the_money_prices,
-    the integrals over option prices are summed like the VIX. The formula is as follows:
+    Each contract is a strip of out-of-the-money options (Carr and Madan, 2001). With
+    $$R = ln(S_T / K_0)$$, $$y_i = ln(K_i / K_0)$$ and $$Q(K_i)$$ and $$Delta K_i$$ from
+    `get_out_of_the_money_prices`, the integrals over option prices are summed like the VIX. The formula is as follows:
 
         - V = sum(i=1..n, 2 * (1 - y_i) * Q(K_i) * Delta K_i / K_i^2)
         - W = sum(i=1..n, (6 * y_i - 3 * y_i^2) * Q(K_i) * Delta K_i / K_i^2)
@@ -1091,15 +1093,15 @@ def get_risk_neutral_moments(
           (exp(r * T) * V - mu^2)^2
         - Volatility = sqrt((exp(r * T) * V - mu^2) / T)
 
-    e^(rT) V, e^(rT) W and e^(rT) X are E[R²], E[R³] and E[R⁴] under the risk-neutral
-    measure, and μ = E[R] follows from the expansion of E[e^R] = F / K_0 up to the fourth
-    power, as in the paper. Bakshi, Kapadia and Madan expand around the spot price without
-    dividends, where F / S = e^(rT); expanding around K_0, the strike that separates the
-    puts from the calls, keeps the replication exact and takes in dividends through the
-    forward price. Skewness and kurtosis do not depend on that choice, since moments about
-    the mean are the same for every expansion point, and the expected log return is given
-    relative to the forward price, E[ln(S_T / F)] = μ - ln(F / K_0), which is -σ²T / 2 for
-    a lognormal price.
+    $$exp(r * T) * V$$, $$exp(r * T) * W$$ and $$exp(r * T) * X$$ are $$E(R^2)$$, $$E(R^3)$$ and
+    $$E(R^4)$$ under the risk-neutral measure, and $$mu = E(R)$$ follows from the expansion of
+    $$E(exp(R)) = F / K_0$$ up to the fourth power, as in the paper. Bakshi, Kapadia and Madan
+    expand around the spot price without dividends, where $$F / S = exp(r * T)$$; expanding around
+    $$K_0$$, the strike that separates the puts from the calls, keeps the replication exact and
+    takes in dividends through the forward price. Skewness and kurtosis do not depend on that
+    choice, since moments about the mean are the same for every expansion point, and the
+    expected log return is given relative to the forward price, $$E(ln(S_T / F)) = mu - ln(F / K_0)$$, which is
+    $$-sigma^2 * T / 2$$ for a lognormal price.
 
     For more information, see the following papers:
 
@@ -1211,12 +1213,12 @@ def get_cboe_skewness(
 ) -> float:
     """
     Calculate the price of skewness S of one expiry as in the Cboe SKEW Index white paper
-    (2010): the risk-neutral skewness of the log return R = ln(S_T / F_0), from the prices
-    P_1, P_2 and P_3 of R, R² and R³.
+    (2010): the risk-neutral skewness of the log return $$R = ln(S_T / F_0)$$, from the prices
+    $$P_1$$, $$P_2$$ and $$P_3$$ of R, $$R^2$$ and $$R^3$$.
 
-    Each price is a strip of out-of-the-money options. With y_i = ln(K_i / F_0), Q(K_i) and
-    ΔK_i from get_out_of_the_money_prices and K_0 the first strike at or below the forward
-    price F_0, the formula is as follows:
+    Each price is a strip of out-of-the-money options. With $$y_i = ln(K_i / F_0)$$, $$Q(K_i)$$ and
+    $$Delta K_i$$ from `get_out_of_the_money_prices` and $$K_0$$ the first strike at or below the
+    forward price $$F_0$$, the formula is as follows:
 
         - P_1 = -exp(r * T) * sum(i=1..n, Q(K_i) * Delta K_i / K_i^2) + epsilon_1
         - P_2 = exp(r * T) * sum(i=1..n, 2 * (1 - y_i) * Q(K_i) * Delta K_i / K_i^2) + epsilon_2
@@ -1226,14 +1228,15 @@ def get_cboe_skewness(
         - epsilon_3 = 3 * ln(K_0 / F_0)^2 * (ln(K_0 / F_0) / 3 - 1 + F_0 / K_0)
         - S = (P_3 - 3 * P_1 * P_2 + 2 * P_1^3) / (P_2 - P_1^2)^(3 / 2)
 
-    The ε terms correct for the expansion around F_0 while the puts and calls are split at
-    K_0: ε_n = f(K_0) + f'(K_0) (F_0 - K_0) for the payoff f(S) = ln(S / F_0)^n. The white
-    paper prints ε_2 with ln(K_0 / F_0)² / 2, half of the f(K_0) = ln(K_0 / F_0)² of that
-    expansion; with the full term the skewness does not depend on whether the expansion is
-    centred on F_0 or K_0. The difference is negligible for index options with strikes close
-    together (below 10⁻⁴ of P_2), but reaches several percent of P_2 for a stock whose
-    forward price lies far from the nearest strike. Unlike the mean of Bakshi, Kapadia and
-    Madan (2003), P_1 is the exact price of the log contract, without a truncated expansion.
+    The $$epsilon$$ terms correct for the expansion around $$F_0$$ while the puts and calls are split
+    at $$K_0$$: $$epsilon_n = f(K_0) + g(K_0) * (F_0 - K_0)$$ for the payoff $$f(S) = ln(S / F_0)^n$$,
+    with g the derivative of f. The white paper prints $$epsilon_2$$ with $$ln(K_0 / F_0)^2 / 2$$, half
+    of the $$f(K_0) = ln(K_0 / F_0)^2$$ of that expansion; with the full term the skewness does not
+    depend on whether the expansion is centred on $$F_0$$ or $$K_0$$. The difference is negligible for
+    index options with strikes close together (below 0.0001 of $$P_2$$), but reaches several
+    percent of $$P_2$$ for a stock whose forward price lies far from the nearest strike. Unlike the
+    mean of Bakshi, Kapadia and Madan (2003), $$P_1$$ is the exact price of the log contract,
+    without a truncated expansion.
 
     For more information, see the following papers:
 
@@ -1335,21 +1338,22 @@ def get_variance_swap_weights(
     replicates the log contract of a variance swap, from Demeterfi, Derman, Kamal and Zou
     (1999), appendix A.
 
-    The payoff f(S_T) is zero with a zero slope at the boundary strike S_star, and convex on both sides. Calls
-    at the strikes K_0 = S_star < K_1 < ... < K_n replicate it above S_star, puts at S_star = K_0 > K_1 > ...
-    > K_n below it, piecewise linear between the strikes. The formula is as follows:
+    The payoff $$f(S_T)$$ is zero with a zero slope at the boundary strike $$S_star$$, and convex on
+    both sides. Calls at the strikes rising from $$K_0 = S_star$$ through $$K_1$$ to $$K_n$$ replicate
+    it above $$S_star$$, puts at the strikes falling from $$K_0 = S_star$$ to $$K_n$$ below it,
+    piecewise linear between the strikes. The formula is as follows:
 
         - f(S_T) = 2 / T * ((S_T - S_star) / S_star - ln(S_T / S_star))
         - w(K_0) = (f(K_1) - f(K_0)) / abs(K_1 - K_0)
         - w(K_i) = (f(K_{i+1}) - f(K_i)) / abs(K_{i+1} - K_i) - sum(j=0..i-1, w(K_j))
 
     so each weight is the change in the slope of the payoff at its strike. The weight of the
-    outermost strike K_n uses K_(n+1), one interval of the last width further out (half the
+    outermost strike $$K_n$$ uses $$K_{n+1}$$, one interval of the last width further out (half the
     strike for puts whose interval would reach zero), so that the replicated payoff keeps
     growing beyond the last quoted strike as in the paper's example.
 
-    For finely spaced strikes w(K_i) approaches (2/T) ΔK_i / K_i², the weight of the Cboe VIX
-    methodology (see get_model_free_variance).
+    For finely spaced strikes $$w(K_i)$$ approaches $$2 / T * Delta K_i / K_i^2$$, the weight of the Cboe
+    VIX methodology (see `get_model_free_variance`).
 
     Args:
         strike_prices (np.ndarray): The strikes of one side, starting at the boundary strike
@@ -1398,14 +1402,15 @@ def get_variance_swap_fair_strike(
         - K_var = 2 / T * (ln(F / S_star) - (F / S_star - 1)) +
           exp(r * T) * (sum(p=1..n_p, w(K_p) * P(K_p)) + sum(c=1..n_c, w(K_c) * C(K_c)))
 
-    with the forward price F, the boundary strike S_star, the n_p puts P(K_p) at the strikes up to S_star and the
-    n_c calls C(K_c) from S_star, the weights w from get_variance_swap_weights and r the continuously
-    compounded risk free rate. Without dividends F = S_0
-    e^(rT), and the first term is the paper's (2/T) [rT - (S_0 e^(rT) / S* - 1) - ln(S* / S_0)].
+    with the forward price F, the boundary strike $$S_star$$, the $$n_p$$ puts $$P(K_p)$$ at the strikes
+    up to $$S_star$$ and the $$n_c$$ calls $$C(K_c)$$ from $$S_star$$, the weights w from
+    `get_variance_swap_weights` and r the continuously compounded risk free rate. Without dividends
+    $$F = S_0 * exp(r * T)$$, and the first term is the paper's
+    $$2 / T * (r * T - (S_0 * exp(r * T) / S_star - 1) - ln(S_star / S_0))$$.
 
-    The Cboe VIX methodology (get_model_free_variance) discretises the same log contract with
-    the midpoint rule, weights (2/T) ΔK / K², and approximates the first term by -(1/T)
-    (F / K_0 - 1)². The weights here replicate the payoff exactly at every strike, so the two
+    The Cboe VIX methodology (`get_model_free_variance`) discretises the same log contract with
+    the midpoint rule, weights $$2 / T * Delta K / K^2$$, and approximates the first term by
+    $$-1 / T * (F / K_0 - 1)^2$$. The weights here replicate the payoff exactly at every strike, so the two
     agree for finely spaced strikes and differ by the discretisation error otherwise.
 
     Referenced against:
@@ -1518,13 +1523,14 @@ def get_variance_swap_value(
 
         - Value = N * exp(-r * (T - t)) * (t / T * sigma_Realized^2 + (T - t) / T * K_var(t, T) - K)
 
-    with the variance notional N, the variance strike K, the realized variance σ²_Realized up to t, the
-    fair variance strike K_var(t, T) of the remaining time and r the continuously compounded risk free rate. At
-    the start (t = 0) the value is N e^(-rT) (K_var - K), zero for a swap struck at its fair strike.
+    with the variance notional N, the variance strike K, the realized variance $$sigma_Realized^2$$ up
+    to t, the fair variance strike $$K_var(t, T)$$ of the remaining time and r the continuously
+    compounded risk free rate. At the start ($$t = 0$$) the value is $$N * exp(-r * T) * (K_var - K)$$,
+    zero for a swap struck at its fair strike.
 
-    A variance notional N pays N (σ² - K) on decimal variances. Quotes in vega notional
-    N_vega, the profit of one volatility point (0.01 of decimal volatility) near the strike,
-    translate to N = 100 N_vega / (2 sqrt(K)): a vega notional of 100,000 at a 20% strike is
+    A variance notional N pays $$N * (sigma^2 - K)$$ on decimal variances. Quotes in vega notional
+    $$N_vega$$, the profit of one volatility point (0.01 of decimal volatility) near the strike,
+    translate to $$N = 100 * N_vega / (2 * sqrt(K))$$: a vega notional of 100,000 at a 20% strike is
     a variance notional of 25,000,000, which pays 102,500 when 21% is realized.
 
     Referenced against:

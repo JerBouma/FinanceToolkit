@@ -580,10 +580,10 @@ class ActivityEconomics:
         The series is nominal, so its growth mixes volume and price changes together. Adjusted for inflation, the sales
         are deflated by the US Consumer Price Index for All Urban Consumers, all items, of the same month (see
         the consumer price index), in the money of its latest month, so their growth is the real change: the change in
-        volume. The growth is taken of the deflated level, so the real growth equals (1 + nominal growth) / (1 + CPI
+        volume. The growth is taken of the deflated level, so the real growth equals (1 + nominal growth) / ($$1 + CPI$$
         growth) - 1 over the same months.
 
-        The formula is as follows, with CPI_Latest the index of the latest month:
+        The formula is as follows, with $$CPI_Latest$$ the index of the latest month:
 
         - Real Retail Sales = Retail Sales * CPI_Latest / CPI
 
@@ -1106,7 +1106,7 @@ class ActivityEconomics:
         Data source:
         - FRED (Federal Reserve Bank of St. Louis), New Privately-Owned Housing Units Started: Total Units (HOUST):
           https://fred.stlouisfed.org/series/HOUST
-        - U.S. Census Bureau, New Residential Construction, housing units started (starts_cust):
+        - U.S. Census Bureau, New Residential Construction, housing units started (`starts_cust`):
           https://www.census.gov/construction/nrc/xls/starts_cust.xlsx
 
         Args:
@@ -1385,7 +1385,7 @@ class ActivityEconomics:
         Data source:
         - FRED (Federal Reserve Bank of St. Louis), NBER based Recession Indicators for the United States (USREC):
           https://fred.stlouisfed.org/series/USREC
-        - National Bureau of Economic Research, US Business Cycle Expansions and Contractions (business_cycle_dates):
+        - National Bureau of Economic Research, US Business Cycle Expansions and Contractions (`business_cycle_dates`):
           https://data.nber.org/cycles/business_cycle_dates.json
 
         Args:
@@ -1596,8 +1596,8 @@ class ActivityEconomics:
         indicator made stationary and standardized, so the index is in standard deviations: zero is growth at the trend
         rate, a positive value growth above trend and a negative value growth below it.
 
-        The formula is as follows, with Weight_i the weight and Indicator_i the standardized value of each of the 85
-        indicators, and CFNAI(t-1) the index of the month before:
+        The formula is as follows, with $$Weight_i$$ the weight and $$Indicator_i$$ the standardized value of each of the
+        85 indicators, and CFNAI(t-1) the index of the month before:
 
         - CFNAI = sum(i=1..85, Weight_i * Indicator_i)
         - Three Month Moving Average = (CFNAI + CFNAI(t-1) + CFNAI(t-2)) / 3

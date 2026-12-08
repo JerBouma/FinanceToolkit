@@ -19,7 +19,7 @@ def get_capital_shortfall_data(
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """
     Select the liabilities and the diluted share count SRISK takes from the statements, each
-    with the days its period's figures apply from, as get_market_cap does.
+    with the days its period's figures apply from, as `get_market_cap` does.
 
     Without a currency conversion the liabilities stay in the reported currency while the
     market cap is in the currency the ticker is listed in, so SRISK would mix the two; the

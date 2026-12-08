@@ -129,7 +129,7 @@ def _grid_width(
 def _time_steps(times: np.ndarray, time_steps: int) -> list[tuple[float, int | None]]:
     """
     Divides the time to the longest expiration into steps that end exactly at every
-    expiration asked for, with about time_steps steps in all and at least one between two
+    expiration asked for, with about `time_steps` steps in all and at least one between two
     expirations.
 
     Args:
@@ -164,7 +164,7 @@ def _brennan_schwartz(
     Solves the tridiagonal system with constant coefficients A * V = b subject to V ≥ g by
     the algorithm of Brennan and Schwartz (1977): Gaussian elimination towards the side
     where the option is exercised, then substitution from that side with the projection
-    max(V, g). It is exact when the exercise region is one interval at one end of the grid,
+    $$max(V, g)$$. It is exact when the exercise region is one interval at one end of the grid,
     as for American puts (low prices) and calls (high prices).
 
     Args:
@@ -287,11 +287,11 @@ def _theta_scheme(
     - L * V(i) = (a / Delta x^2 - b / (2 * Delta x)) * V(i-1) - (2 * a / Delta x^2 + r) * V(i) +
       (a / Delta x^2 + b / (2 * Delta x)) * V(i+1)
 
-    With θ = 0 (explicit), 1 (implicit) or 1/2 (Crank-Nicolson). The first rannacher_steps
+    With θ = 0 (explicit), 1 (implicit) or 1/2 (Crank-Nicolson). The first `rannacher_steps`
     Crank-Nicolson steps are each taken as two implicit half steps (Rannacher, 1984), which
     damp the oscillations the kink of the payoff sets off and keep the scheme second order.
     With an obstacle (an exercise value) every step solves V ≥ g by Brennan-Schwartz or PSOR
-    (the explicit scheme projects with max(V, g)).
+    (the explicit scheme projects with $$max(V, g)$$).
 
     Args:
         grid (np.ndarray): The uniform grid of log prices.
@@ -406,7 +406,7 @@ def _theta_scheme(
 
 def _log_grid(lowest: float, highest: float, price_steps: int) -> np.ndarray:
     """
-    A uniform grid of log moneyness ln(S / K) from about lowest to highest in price_steps
+    A uniform grid of log moneyness $$ln(S / K)$$ from about lowest to highest in `price_steps`
     steps, with a grid point at 0 (the strike price), where the payoff has its kink.
 
     Args:
@@ -481,24 +481,24 @@ def get_finite_difference_option_values(
     """
     Calculate the finite difference values of European or American options for several strike
     prices and times to expiration: what each option is worth, from one solve of the
-    Black-Scholes equation (see get_finite_difference_option).
+    Black-Scholes equation (see `get_finite_difference_option`).
 
     The value of a vanilla option is homogeneous in the stock price and the strike price,
-    V(S, K, τ) = K * v(ln(S / K), τ), so the equation is solved once for a strike of 1 on a
+    $$V(S, K, tau) = K * v(ln(S / K), tau)$$, so the equation is solved once for a strike of 1 on a
     grid of log moneyness that covers every strike, and stepping from expiration back to
     today passes every time to expiration on the way. The value of each strike is read off
-    the grid at ln(S / K) with a cubic spline.
+    the grid at $$ln(S / K)$$ with a cubic spline.
 
     A grid sized for the longest expiration is too coarse for one a day away, so the times
     to expiration are solved in groups whose longest is at most four times their shortest,
     each on a grid that reaches five standard deviations of its own longest expiration and
-    with all time_steps. The values of a day to a quarter so stay within about 7e-4 of the
+    with all `time_steps`. The values of a day to a quarter so stay within about 7e-4 of the
     exact European value for a stock price of 100 and a volatility up to 100%, where one
     grid for the whole range is off by up to 2.6e-2 a day from expiration.
 
-    The value is V(S, K, τ) = K * v(ln(S / K), τ), with v solving the equation below and L as in
-    get_finite_difference_option. For an American option every step keeps v at or above its exercise value.
-    The times to expiration are grouped with T_max / T_min ≤ 4, each group solved on its own grid. The
+    The value is $$V(S, K, tau) = K * v(ln(S / K), tau)$$, with v solving the equation below and L as in
+    `get_finite_difference_option`. For an American option every step keeps v at or above its exercise value.
+    The times to expiration are grouped with $$T_max / T_min <= 4$$, each group solved on its own grid. The
     formula is as follows:
 
     - v_tau = a * v_xx + b * v_x - r * v
@@ -507,9 +507,9 @@ def get_finite_difference_option_values(
     - (I - theta * Delta tau * L) * v(tau + Delta tau) = (I + (1 - theta) * Delta tau * L) * v(tau)
     - v(tau + Delta tau) >= phi * (exp(x) - 1)
 
-    Where τ is the time to expiration, x = ln(S / K), r the continuously compounded risk-free
-    rate, q the continuous dividend yield, σ the volatility, φ = 1 for a call and -1 for a
-    put and θ = 0, 1 or 1/2 for the explicit, implicit and Crank-Nicolson schemes. The last line is the
+    Where $$tau$$ is the time to expiration, $$x = ln(S / K)$$, r the continuously compounded risk-free
+    rate, q the continuous dividend yield, $$sigma$$ the volatility, $$phi$$ is 1 for a call and -1 for a
+    put and $$theta$$ is 0, 1 or 1/2 for the explicit, implicit and Crank-Nicolson schemes. The last line is the
     exercise constraint of an American option.
 
     Shares similar logic:
@@ -672,7 +672,7 @@ def get_finite_difference_option(
     Also known as: finite difference method, PDE pricing, Crank-Nicolson, θ-scheme.
 
     The equation is solved backwards from the payoff at expiration on a uniform grid of
-    the log moneyness x = ln(S / K), with central differences in x and the θ-scheme in time.
+    the log moneyness $$x = ln(S / K)$$, with central differences in x and the theta-scheme in time.
 
     The formula is as follows:
 
@@ -886,7 +886,7 @@ def get_finite_difference_barrier_option(
     """
     Calculate the value of a continuously monitored single-barrier option with a rebate by
     solving the Black-Scholes equation with finite differences: what an option is worth that
-    knocks in or out at the barrier (see get_finite_difference_option for the scheme).
+    knocks in or out at the barrier (see `get_finite_difference_option` for the scheme).
 
     A knock-out option is solved on a grid that ends at the barrier, where its value is the
     rebate (paid when the barrier is hit), with grid points at the barrier and the strike
@@ -901,9 +901,9 @@ def get_finite_difference_barrier_option(
     - V(H, tau) = R
     - Knock In = Black Scholes - Knock Out_0 + R * No Touch
 
-    Where H is the barrier, R the rebate, Knock Out_0 the knock-out value with R = 0, No Touch the value of
-    the no-touch claim and a and b as in get_finite_difference_option.
-    The closed forms of Reiner and Rubinstein (1991) are in exotics_model.get_barrier_option.
+    Where H is the barrier, R the rebate, $$Knock Out_0$$ the knock-out value with $$R = 0$$, No Touch the value of
+    the no-touch claim and a and b as in `get_finite_difference_option`.
+    The closed forms of Reiner and Rubinstein (1991) are in `exotics_model.get_barrier_option`.
 
     Shares similar logic:
     - QuantLib, FdBlackScholesBarrierEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_fd_black_scholes_barrier_engine.html
@@ -1079,12 +1079,12 @@ def get_finite_difference_shout_option(
     """
     Calculate the value of a shout option by solving the Black-Scholes equation with
     finite differences: what an option is worth whose holder may once lock in its intrinsic
-    value before expiration and keep the upside (see get_finite_difference_option for the
+    value before expiration and keep the upside (see `get_finite_difference_option` for the
     scheme).
 
-    The holder of a shout option may once, at any time τ before expiration, lock in the
-    intrinsic value S_τ - K (of a call; K - S_τ of a put) and keeps the upside after it: at
-    expiration the call pays max(S_T - K, S_τ - K, 0) with a shout and max(S_T - K, 0)
+    The holder of a shout option may once, at any time $$tau$$ before expiration, lock in the
+    intrinsic value $$S_tau - K$$ (of a call; $$K - S_tau$$ of a put) and keeps the upside after it: at
+    expiration the call pays $$max(S_T - K, S_tau - K, 0)$$ with a shout and $$max(S_T - K, 0)$$
     without. Shouting swaps the option for the locked amount, paid at expiration, plus an
     at-the-money option on the rest of the life, so the shout is an American-style right
     with that as its exercise value (Thomas, 1993).

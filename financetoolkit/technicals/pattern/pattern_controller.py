@@ -285,7 +285,7 @@ class PatternTechnicals:
         - The patterns are TA-Lib's definitions (Mario Fortier, https://ta-lib.org/functions/) of the
           patterns described by Nison and Bulkowski, and match TA-Lib candle for candle, including its
           default candle settings and penetrations (30% for the stars, doji stars and abandoned baby,
-          50% for the dark cloud cover and the mat hold); the inside bar agrees with pandas-ta-classic's cdl_inside.
+          50% for the dark cloud cover and the mat hold); the inside bar agrees with pandas-ta-classic's `cdl_inside`.
         - A pattern is empty until TA-Lib's lookback has passed: the 2 to 14 candles its
           averages and the pattern itself need (1 for the inside bar, which pandas-ta-classic
           sets to 0 on the first candle), counted from the ticker's own first candle.
@@ -405,7 +405,7 @@ class PatternTechnicals:
         - HA Low = min(Low, HA Open, HA Close)
 
         The HA Open is an exponential average of the previous HA Closes with a smoothing factor
-        of 1/2, and starts from (Open + Close) / 2 on the first candle.
+        of 1/2, and starts from $$(Open + Close) / 2$$ on the first candle.
 
         Open, High, Low and Close are the prices of the actual candle of the period and HA Open(t-1) and HA Close(t-1)
         those of the previous Heikin-Ashi candle. With the dividend-adjusted close, the open, high and low are adjusted by
@@ -464,7 +464,7 @@ class PatternTechnicals:
         Notes:
         - The values agree with TA-Lib's HA and pandas-ta-classic's ha on every candle, from the
           ticker's own first candle on.
-        - The first candle's open is the seed (Open + Close) / 2, whose weight halves every
+        - The first candle's open is the seed $$(Open + Close) / 2$$, whose weight halves every
           period, so the candles of the first few periods after the Toolkit's start date depend
           on where the history starts.
         - The Heikin-Ashi prices are averages, not traded prices: an order is filled at the
@@ -550,11 +550,11 @@ class PatternTechnicals:
 
         The formula for the Williams Fractal is as follows:
 
-        - Up Fractal = 1 if High(t-`right_bars`) > Other High
-        - Down Fractal = 1 if Low(t-`right_bars`) < Other Low
+        - Up Fractal = 1 if High(t-Right Bars) > Other High
+        - Down Fractal = 1 if Low(t-Right Bars) < Other Low
 
-        Where Other High and Other Low are the highest high and the lowest low of the other periods from t - l - r
-        to t, besides t - r. Each fractal is 1 when its condition holds, else 0.
+        Where Other High and Other Low are the highest high and the lowest low of the other periods from $$t - l - r$$
+        to t, besides $$t - r$$. Each fractal is 1 when its condition holds, else 0. Here Right Bars is the `right_bars`.
 
         For more information, see the following sources:
 
@@ -593,11 +593,11 @@ class PatternTechnicals:
 
         Notes:
         - The fractals agree with TA-Lib's FRACTAL (swinghigh and swinglow, 100 there), which also marks
-          the confirming bar. finta's WILLIAMS_FRACTAL marks the bar of the high or low itself,
+          the confirming bar. finta's `WILLIAMS_FRACTAL` marks the bar of the high or low itself,
           which uses the prices of the following bars (look-ahead).
         - The comparison is strict, as in TA-Lib: a high equal to one of the other highs is no
           fractal.
-        - The first left_bars + right_bars periods of a ticker are empty.
+        - The first `left_bars` + `right_bars` periods of a ticker are empty.
 
         As an example:
 
@@ -722,12 +722,12 @@ class PatternTechnicals:
         - A new setup in the same direction during a countdown does not restart it: DeMark's
           recycling, which compares the size of the two setups, is left out, as are the
           "perfection" of a setup and the "intersection" filter of the countdown.
-        - pandas-ta-classic's td_seq counts every run of closes beyond the close four bars
+        - pandas-ta-classic's `td_seq` counts every run of closes beyond the close four bars
           earlier, also one without a price flip before it, and continues past 9 up to 13; on the
           bars of a setup that starts on a flip, its counts 1 to 9 are the same as here.
         - The counts carry over from the ticker's own first bar, so the first setups after the
           Toolkit's start date depend on where the history starts; the first four bars are empty.
-        - pandas-ta-classic's td_seq counts the TD Setup only.
+        - pandas-ta-classic's `td_seq` counts the TD Setup only.
         - TD Sequential, TD Setup, TD Countdown and TDST are Tom DeMark's names for his indicator
           and its parts.
 
@@ -804,8 +804,8 @@ class PatternTechnicals:
 
         The formula for the liquidity sweep is as follows:
 
-        - Swing Low = Min(Low(t-1), `window`)
-        - Swing High = Max(High(t-1), `window`)
+        - Swing Low = Min(Low(t-1), n)
+        - Swing High = Max(High(t-1), n)
         - Real Body = abs(Close - Open)
         - Lower Shadow = min(Open, Close) - Low
         - Upper Shadow = High - max(Open, Close)
@@ -814,7 +814,7 @@ class PatternTechnicals:
         from the bottom of the body to the Low and the upper shadow from the top of the body to the High. A Bullish
         Sweep (1) needs Low < Swing Low, Close > Swing Low, Close > Open and a Lower Shadow above m times the Real
         Body; a Bearish Sweep (-1) needs High > Swing High, Close < Swing High, Close < Open and an Upper Shadow
-        above m times the Real Body, with m the wick multiple.
+        above m times the Real Body, with m the wick multiple. Here $$n$$ is the `window`.
 
         The measurable form takes a swing over the previous 15 bars and a wick longer than 1.5 times the body.
 
@@ -846,7 +846,7 @@ class PatternTechnicals:
             pd.DataFrame: The sweeps per date and ticker: 1 (bullish), -1 (bearish) or 0.
 
         Notes:
-        - The values agree with pandas-ta-classic's smc_sweep, also in its first `window` bars, which
+        - The values agree with pandas-ta-classic's `smc_sweep`, also in its first `window` bars, which
           are empty.
         - Smart Money Concepts traders often take the swing low and high from swing points (see
           the Williams fractal) rather than from the extremes of a fixed window.
@@ -1250,9 +1250,9 @@ class PatternTechnicals:
         - Percentile = Count_t / N_t
         - Forward Return_n = Price(t+n) / Price - 1
 
-        Where Count_t, the Rank, is the number of values up to and including date t that are at most the value on t and
-        N_t the number of values up to t, so a Rank of 1 is the lowest value so far and N_t the highest. The Forward
-        Return runs from the close of the crossing to the close n trading periods later, on the dividend and split
+        Where $$Count_t$$, the Rank, is the number of values up to and including date t that are at most the value on t
+        and $$N_t$$ the number of values up to t, so a Rank of 1 is the lowest value so far and $$N_t$$ the highest. The
+        Forward Return runs from the close of the crossing to the close n trading periods later, on the dividend and split
         adjusted close.
 
         A crossing below the lower threshold is the period the indicator falls below the line, entering the zone,

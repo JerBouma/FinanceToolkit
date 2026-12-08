@@ -77,8 +77,8 @@ def get_fund_weights(
     Retrieve the sector, country or holding weights of funds.
 
     The sectors a fund names as an index provider does (Information Technology, Financials)
-    are named as those of a stock's profile and of SECTOR_ETFS (Technology, Financial
-    Services), see SECTOR_NAMES. The data of the caller's own tickers is read from its Toolkit, so it is retrieved once;
+    are named as those of a stock's profile and of `SECTOR_ETFS` (Technology, Financial
+    Services), see `SECTOR_NAMES`. The data of the caller's own tickers is read from its Toolkit, so it is retrieved once;
     other funds (a benchmark) come from a Toolkit of their own.
 
     Args:

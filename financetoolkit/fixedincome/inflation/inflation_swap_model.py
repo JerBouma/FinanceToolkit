@@ -32,7 +32,7 @@ def _index_growth(
     zero_inflation_curve: pd.Series, years: float | np.ndarray
 ) -> np.ndarray:
     """
-    The growth of the forward index from today, I(T) / I(0) = (1 + z(T))^T.
+    The growth of the forward index from today, $$I(T) / I(0) = (1 + z(T))^T$$.
 
     The zero-coupon inflation rates compound annually like the zero-coupon rates of a
     nominal curve, so the growth is the inverse of the "discount factor" of the curve.
@@ -58,10 +58,10 @@ def get_zero_coupon_inflation_swap_rate(
     the realized inflation, its expected inflation.
 
     A zero-coupon inflation swap pays, at its maturity T, the growth of the price index
-    I(T) / I(0) - 1 against the fixed amount (1 + K)^T - 1, both on the notional. Its fair
+    $$I(T) / I(0) - 1$$ against the fixed amount $$(1 + K)^T - 1$$, both on the notional. Its fair
     rate K is the rate at which the two legs are worth the same today. With the real
     zero-coupon curve of inflation-linked bonds, the forward index is
-    I(0) * P_real(T) / P_nominal(T) (Jarrow and Yildirim, 2003), so the fair rate is the
+    $$I(0) * P_real(T) / P_nominal(T)$$ (Jarrow and Yildirim, 2003), so the fair rate is the
     zero-coupon breakeven inflation rate, the Fisher relation of the two zero rates.
 
     The formula is as follows:
@@ -70,10 +70,11 @@ def get_zero_coupon_inflation_swap_rate(
     - (1 + K(T))^T = P_real(T) / P_nominal(T)
     - K(T) = (1 + n(T)) / (1 + r(T)) - 1
 
-    where E_T is the expectation under the T-forward measure, n(T) and r(T) are the annually compounded nominal and
-    real zero rates of maturity T and K(T) is annually compounded as well. The rate is the zero-coupon breakeven of
-    the bonds: swaps trade above it by the inflation swap basis (the liquidity premium of inflation-linked bonds and
-    the funding of the bond that hedges the swap), so a quoted swap curve takes precedence where one is available.
+    where $$E_T$$ is the expectation under the T-forward measure, $$n(T)$$ and $$r(T)$$ are the annually compounded
+    nominal and real zero rates of maturity T and $$K(T)$$ is annually compounded as well. The rate is the zero-coupon
+    breakeven of the bonds: swaps trade above it by the inflation swap basis (the liquidity premium of inflation-linked
+    bonds and the funding of the bond that hedges the swap), so a quoted swap curve takes precedence where one is
+    available.
 
     For more information, see the following sources:
 
@@ -86,7 +87,7 @@ def get_zero_coupon_inflation_swap_rate(
       Springer, 2nd edition, ch. 15.
 
     QuantLib's fair rate is taken on a zero inflation term structure of the forward index
-    ratios P_real(T) / P_nominal(T).
+    ratios $$P_real(T) / P_nominal(T)$$.
 
     Referenced against:
     - QuantLib, ZeroCouponInflationSwap.fairRate: https://www.quantlib.org/reference/class_quant_lib_1_1_zero_coupon_inflation_swap.html
@@ -150,7 +151,7 @@ def get_forward_year_on_year_inflation_rates(
     expects in each coming year.
 
     The year-on-year rate of year i is the growth of the index over that year,
-    I(i) / I(i - 1) - 1. It is fixed only at the end of the year and paid then, so its
+    $$I(i) / I(i - 1) - 1$$. It is fixed only at the end of the year and paid then, so its
     expectation under the payment date's forward measure differs from the ratio of the
     forward indices by a convexity adjustment that depends on the volatilities of the
     real and nominal rates and their correlation (Jarrow and Yildirim, 2003; Mercurio,
@@ -162,9 +163,9 @@ def get_forward_year_on_year_inflation_rates(
 
     - f_i = (1 + z(i))^i / (1 + z(i - 1))^(i - 1) - 1
 
-    for i = 1 to `years`, where z(t) is the annually compounded zero-coupon inflation swap rate of maturity t, so
-    f_1 = z(1) and the f_i compound back to the zero-coupon rates:
-    PRODUCT(1 + f_i) = (1 + z(n))^n.
+    for $$i = 1$$ to `years`, where $$z(t)$$ is the annually compounded zero-coupon inflation swap rate of maturity t, so
+    $$f_1 = z(1)$$ and the $$f_i$$ compound back to the zero-coupon rates:
+    $$prod(1 + f_i) = (1 + z(n))^n$$.
 
     For more information, see the following sources:
 
@@ -222,7 +223,7 @@ def get_year_on_year_inflation_swap_rate(
 ) -> pd.Series:
     """
     Calculate the fair rate of year-on-year inflation swaps: the fixed rate paid every year
-    against that year's inflation, I(i) / I(i - 1) - 1, at which the swap is worth nothing
+    against that year's inflation, $$I(i) / I(i - 1) - 1$$, at which the swap is worth nothing
     today.
 
     The fair rate is the average of the forward year-on-year rates, weighted by the nominal
@@ -237,8 +238,8 @@ def get_year_on_year_inflation_swap_rate(
     - f_i = (1 + z(i))^i / (1 + z(i - 1))^(i - 1) - 1
     - YoY Swap Rate(n) = sum(i=1..n, P(i) * f_i) / sum(i=1..n, P(i))
 
-    where P(i) = (1 + r(i))^(-i) is the discount factor of the annually compounded nominal
-    zero rate r(i) and z(i) the annually compounded zero-coupon inflation swap rate. Both
+    where $$P(i) = (1 + r(i))^(-i)$$ is the discount factor of the annually compounded nominal
+    zero rate $$r(i)$$ and $$z(i)$$ the annually compounded zero-coupon inflation swap rate. Both
     legs pay once a year, so each accrues a full year.
 
     For more information, see the following sources:
@@ -335,10 +336,10 @@ def get_inflation_seasonality(consumer_price_index: pd.Series) -> pd.Series:
     - C_m = sum(k=1..m, s_k)
     - S_m = exp(C_m - sum(k=1..12, C_k) / 12)
 
-    where Mean_m is the mean over the months t of calendar month m, the division by the
-    geometric mean of the twelve exp(C_k) makes the factors multiply to 1, the twelve s_m sum to zero, so a whole year
-    of seasonal factors cancels out and the index keeps the growth of the swap curve at whole years. The level of S_m
-    is the index of month m above (S_m > 1) or below its trend.
+    where $$Mean_m$$ is the mean over the months t of calendar month m, the division by the geometric mean of the twelve
+    $$exp(C_k)$$ makes the factors multiply to 1, the twelve $$s_m$$ sum to zero, so a whole year of seasonal factors
+    cancels out and the index keeps the growth of the swap curve at whole years. The level of $$S_m$$ is the index of
+    month m above ($$S_m > 1$$) or below its trend.
 
     For more information, see the following sources:
 
@@ -442,8 +443,8 @@ def get_forward_inflation_index(
 
     - I(m) = I(0) * (1 + z(m / 12))^(m / 12) * S_M / S_B
 
-    where S_M is the seasonal factor of the calendar month of m, S_B that of the base month,
-    I(0) is the base index, m the months after the base month, z(t) the annually
+    where $$S_M$$ is the seasonal factor of the calendar month of m, $$S_B$$ that of the base month,
+    $$I(0)$$ is the base index, m the months after the base month, $$z(t)$$ the annually
     compounded zero-coupon inflation rate of t years, interpolated linearly between the
     maturities of the curve, and S the seasonal factors (all 1 without seasonality).
 
@@ -557,12 +558,12 @@ def get_inflation_swap_value(
     - Value = Inflation Leg - Fixed Leg
 
     where the first two lines are the legs of a zero-coupon swap and the next four those of a
-    year-on-year swap (the last f_i line for i > 1), the value is that of the inflation
-    receiver (its negative for the fixed rate receiver), N is the notional, P(t) = (1 + r(t))^(-t) is the discount
-    factor of the annually compounded nominal zero rate, z(t) the annually compounded zero-coupon inflation swap rate
+    year-on-year swap (the last $$f_i$$ line for $$i > 1$$), the value is that of the inflation
+    receiver (its negative for the fixed rate receiver), N is the notional, $$P(t) = (1 + r(t))^(-t)$$ is the discount
+    factor of the annually compounded nominal zero rate, $$z(t)$$ the annually compounded zero-coupon inflation swap rate
     from today, T the years to maturity, E the years since the start of the swap and R the index ratio: the index
     today over the base index of the swap (zero-coupon) or of the current year (year-on-year). The year-on-year
-    payments t_i are counted back from maturity in whole years, so a running swap's first payment comes within a year
+    payments $$t_i$$ are counted back from maturity in whole years, so a running swap's first payment comes within a year
     and pays the full year's inflation. The year-on-year rates carry no convexity adjustment (see
     `get_forward_year_on_year_inflation_rates`).
 

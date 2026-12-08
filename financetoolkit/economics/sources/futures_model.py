@@ -49,10 +49,10 @@ def get_last_trading_day(
 
     Calculates the last trading day of a futures contract from the rule in its CME Group contract specification:
 
-    - crude_oil (NYMEX WTI Light Sweet Crude Oil, CL): three business days before the 25th
+    - `crude_oil` (NYMEX WTI Light Sweet Crude Oil, CL): three business days before the 25th
       calendar day of the month before the delivery month, or four business days before
       it when the 25th is not a business day.
-    - natural_gas (NYMEX Henry Hub Natural Gas, NG): the third last business day of the
+    - `natural_gas` (NYMEX Henry Hub Natural Gas, NG): the third last business day of the
       month before the delivery month.
     - metals (COMEX Gold GC, Silver SI and Copper HG): the third last business day of the
       delivery month.

@@ -540,7 +540,7 @@ class Ratios:
         Returns the traded close of the tickers, as used by every price-based ratio.
 
         The period prices are the close on the last trading day on or before the end of each
-        ticker's fiscal period (or the filing day with point_in_time), the same day from which
+        ticker's fiscal period (or the filing day with `point_in_time`), the same day from which
         the daily ratios apply that period's figures, so the daily ratio on a period's end date
         equals the period ratio. The statement columns are calendar periods: a fiscal year
         ending in January through May is labelled with the calendar year before it, so the
@@ -1005,7 +1005,8 @@ class Ratios:
         in steps, and a comparison such as revenue above a threshold gives 1 when it holds and 0 when it does not.
         This makes it possible to calculate a measure the Toolkit does not offer, or a variant of one it does.
 
-        The following characters are read as operators: +, -, *, /, **, %, //, <, >, ==, !=, >=, <=, ( and ).
+        The following characters are read as operators: `+`, `-`, `*`, `/`, `**`, `%`, `//`, `<`, `>`, `==`, `!=`, `>=`,
+        `<=`, `(` and `)`.
         A name that contains any of them results in an error.
 
         Args:
@@ -6108,7 +6109,7 @@ class Ratios:
 
         - Investment to Assets = (Delta PPE + Delta Inventory) / Beginning Total Assets
 
-        Where PPE is the property, plant and equipment, Delta the change over a year and the Beginning Total
+        Where PPE is the property, plant and equipment, $$Delta$$ the change over a year and the Beginning Total
         Assets those a year earlier. A high value marks a company that is expanding fast, which Lyandres, Sun and
         Zhang find earns lower returns afterwards.
 
@@ -6120,7 +6121,7 @@ class Ratios:
 
         - Inventory Investment = Delta Inventory / Average Total Assets
 
-        Where Delta is the change over a year and the Average Total Assets the average of the total assets at the
+        Where $$Delta$$ is the change over a year and the Average Total Assets the average of the total assets at the
         start and the end of that year. A fall in the inventory gives a negative value, which Thomas and Zhang
         find goes with higher returns afterwards.
 
@@ -6281,7 +6282,7 @@ class Ratios:
         - Working Capital = max(-Change in Working Capital, 0)
         - Share_i = Use_i / sum(j=1..6, Use_j)
 
-        Where Use_i is one of the six uses and Share_i its share. The cash flow statement reports the outflows as
+        Where $$Use_i$$ is one of the six uses and $$Share_i$$ its share. The cash flow statement reports the outflows as
         negatives. Research and development is expensed, so it comes from the income statement. Acquisitions are
         net of disposals as reported and the change in working capital is a net figure, so a net inflow (a
         divestiture or a release of working capital) is a source of capital rather than a use and counts as
@@ -6980,7 +6981,7 @@ class Ratios:
         - Effective Tax Rate = ((ETR(t-1) + ETR(t-2) + ETR(t-3)) / 3 - ETR) * (EPS - EPS(t-1)) / Price(t-1)
         - ETR = Income Tax Expense / Income Before Tax
 
-        Where X(t-k) is an item k years earlier, Change X the change of an item X against its expectation and SGA
+        Where $$X(t-k)$$ is an item k years earlier, Change X the change of an item X against its expectation and SGA
         Expenses the selling, general and administrative expenses. The EPS is the net income over the weighted
         average diluted shares and the price the close at the end of the fiscal year before.
 
@@ -7028,7 +7029,7 @@ class Ratios:
         and the comparisons with the same quarters of the years before.
         - The first years need two (three for the tax rate) earlier years of statements, so set an earlier
         start date to obtain them.
-        - With quarterly data, X(t-k) is the item 4k quarters earlier. The expectation is the average of the two
+        - With quarterly data, $$X(t-k)$$ is the item 4k quarters earlier. The expectation is the average of the two
           years before, or the year before when only that is known; an expectation of zero or less gives NaN.
         - Related measures: the revenue per employee.
 
@@ -10733,7 +10734,7 @@ class Ratios:
         - The averages are those of the opening and closing balance of the period; with trailing, the flows are
           summed over the trailing periods and the balances averaged over the trailing + 1 period ends that open
           and close them.
-        - Related measures: Toolkit.models.get_dupont_analysis.
+        - Related measures: `Toolkit.models.get_dupont_analysis`.
 
         As an example:
 
@@ -11022,7 +11023,7 @@ class Ratios:
         - The averages are those of the opening and closing balance of the period; with trailing, the flows are
           summed over the trailing periods and the balances averaged over the trailing + 1 period ends that open
           and close them.
-        - Related measures: Toolkit.models.get_weighted_average_cost_of_capital.
+        - Related measures: `Toolkit.models.get_weighted_average_cost_of_capital`.
 
         As an example:
 
@@ -11212,7 +11213,7 @@ class Ratios:
         - The averages are those of the opening and closing balance of the period; with trailing, the flows are
           summed over the trailing periods and the balances averaged over the trailing + 1 period ends that open
           and close them.
-        - Related measures: Toolkit.models.get_nissim_penman_decomposition.
+        - Related measures: `Toolkit.models.get_nissim_penman_decomposition`.
 
         As an example:
 
@@ -11377,7 +11378,7 @@ class Ratios:
         - The averages are those of the opening and closing balance of the period; with trailing, the flows are
           summed over the trailing periods and the balances averaged over the trailing + 1 period ends that open
           and close them.
-        - Related measures: Toolkit.models.get_nissim_penman_decomposition.
+        - Related measures: `Toolkit.models.get_nissim_penman_decomposition`.
 
         As an example:
 
@@ -11535,7 +11536,7 @@ class Ratios:
         - The averages are those of the opening and closing balance of the period; with trailing, the flows are
           summed over the trailing periods and the balances averaged over the trailing + 1 period ends that open
           and close them.
-        - Related measures: Toolkit.models.get_nissim_penman_decomposition.
+        - Related measures: `Toolkit.models.get_nissim_penman_decomposition`.
 
         As an example:
 
@@ -13093,7 +13094,7 @@ class Ratios:
           Expenses) / Beginning Total Assets
 
         Where SGA Expenses are the selling, general and administrative expenses without research and
-        development, Delta the change of a balance over the year and the Beginning Total Assets those at its
+        development, $$Delta$$ the change of a balance over the year and the Beginning Total Assets those at its
         start. Ball et al. (2016) scale by these lagged total assets, unlike the end-of-year assets of Ball et
         al. (2015) and Novy-Marx (2013); Chen and Zimmermann note this in their replication and Wang (2020)
         defines the measure on lagged total assets as well.
@@ -14114,7 +14115,7 @@ class Ratios:
         - Other Comprehensive Income = Delta Accumulated Other Comprehensive Income / Total Shareholder
           Equity(t-1)
 
-        Where Delta is the change over a year, with the flows of that year, and Total Shareholder Equity(t-1) the
+        Where $$Delta$$ is the change over a year, with the flows of that year, and Total Shareholder Equity(t-1) the
         equity a year earlier.
 
         Also known as: dirty surplus accounting, clean surplus violation, other comprehensive income to
@@ -17602,7 +17603,7 @@ class Ratios:
 
         Notes:
         - Moody's Investors Service, "Automobile Manufacturer Industry," rating methodology,
-        June 2017 ((EBITDA - CapEx) / Interest Expense).
+        June 2017 ($$(EBITDA - CapEx) / Interest Expense$$).
         - Capital expenditure is reported as a negative cash outflow, so its magnitude is deducted. A zero
           interest expense gives NaN.
 
@@ -19486,7 +19487,7 @@ class Ratios:
         Notes:
         - Weighted Average Shares are the diluted weighted average shares with diluted (the default) and the
           basic ones otherwise.
-        - The preferred dividends are only deducted with include_dividends; by default, EPS is net income divided
+        - The preferred dividends are only deducted with `include_dividends`; by default, EPS is net income divided
           by the weighted average (diluted) shares.
 
         As an example:
@@ -19900,7 +19901,7 @@ class Ratios:
 
         Notes:
         - It is not part of the valuation ratios, as it retrieves the consumer price index.
-        - n is the number of years. Without inflation_adjusted, Real EPS is the EPS itself. The Shiller CAPE of
+        - n is the number of years. Without `inflation_adjusted`, Real EPS is the EPS itself. The Shiller CAPE of
           the S&P 500 is available from the Shiller stock market data of the Economics module.
         - The earnings per share are calculated as in the price to earnings ratio: net income
           (less preferred dividends when they are deducted) over the weighted average (diluted) shares of each
@@ -19909,7 +19910,7 @@ class Ratios:
           share price is the traded close at the end of each fiscal period (or the filing day with point-in-time
           data), the same as for the price earnings ratio.
         - The consumer price index is the monthly all items index of the chosen country
-          (toolkit.economics.get_consumer_price_index at a monthly period: the Bank for International
+          (`toolkit.economics.get_consumer_price_index` at a monthly period: the Bank for International
           Settlements, with the latest months of the Bureau of Labor Statistics for the United States, and
           Eurostat, the ONS or the Statistics Bureau of Japan for their countries), taken in the month each fiscal
           period ends (the latest published month for a period that ends after it). The monthly index of Japan
@@ -20472,7 +20473,7 @@ class Ratios:
         Notes:
         - FinancialModelingPrep keeps the latest estimate for every fiscal year, so the periods up
         to the latest reported fiscal year use today's estimates and look ahead: they are not the
-        estimates known before those years were reported. With point_in_time on the Toolkit only
+        estimates known before those years were reported. With `point_in_time` on the Toolkit only
         the fiscal years after the last one filed are kept, and only with an end date within the
         last week; with an earlier end date the result is empty.
         - On quarterly data the estimated EPS of a period is the sum of the estimates of that quarter and the next
@@ -20642,7 +20643,7 @@ class Ratios:
         Notes:
         - FinancialModelingPrep keeps the latest estimate for every fiscal year, so the periods up
         to the latest reported fiscal year use today's estimates and look ahead: they are not the
-        estimates known before those years were reported. With point_in_time on the Toolkit only
+        estimates known before those years were reported. With `point_in_time` on the Toolkit only
         the fiscal years after the last one filed are kept, and only with an end date within the
         last week; with an earlier end date the result is empty.
         - Periods up to the latest reported period, and periods where either EPS is zero or negative, have no
@@ -24781,7 +24782,7 @@ class Ratios:
             pd.DataFrame: Net Current Asset Value values.
 
         Notes:
-        - The Graham Number is available as Toolkit.models.get_graham_number.
+        - The Graham Number is available as `Toolkit.models.get_graham_number`.
 
         As an example:
 
@@ -26468,7 +26469,7 @@ class Ratios:
         independently of the book-to-market ratio: companies that issue equity tend to do so when their shares
         are expensive, and those that return cash when they are cheap.
 
-        Also known as: CEI, iota, composite issuance, composite share issuance.
+        Also known as: CEI, $$iota$$, composite issuance, composite share issuance.
 
         For more information, see the following sources:
 
@@ -27316,14 +27317,14 @@ class Ratios:
         - Revenue Growth Rank = sum(k=0..n-1, (n - k) * Rank(t-k)) / sum(k=1..n, k)
 
         Where Rank(t-k) is the percentile rank of the revenue growth k years earlier among the companies and n the number
-        of years. With n = 5, the default, the weights are 5, 4, 3, 2 and 1 over 15, as in the paper. The percentile ranks
-        run from 1 / N to 1 for N companies with a growth that year. The revenue growth is the change in the revenue from
-        the income statement on a year earlier; on quarterly data the revenue is the trailing twelve months and the growth
-        is taken on the same quarter a year earlier, so each rank compares a full year with the year before. A revenue of
-        zero or less in the earlier year gives no growth.
+        of years. With $$n = 5$$, the default, the weights are 5, 4, 3, 2 and 1 over 15, as in the paper. The percentile
+        ranks run from $$1 / N$$ to 1 for N companies with a growth that year. The revenue growth is the change in the
+        revenue from the income statement on a year earlier; on quarterly data the revenue is the trailing twelve months
+        and the growth is taken on the same quarter a year earlier, so each rank compares a full year with the year
+        before. A revenue of zero or less in the earlier year gives no growth.
 
         A rank close to 1 means the company has grown its sales faster than most others for years, a glamour stock in the
-        terms of the paper; a rank close to 1 / N one that has grown slowest, a value stock. Lakonishok, Shleifer and
+        terms of the paper; a rank close to $$1 / N$$ one that has grown slowest, a value stock. Lakonishok, Shleifer and
         Vishny combine the rank with the price ratios, such as the cash flow to price and the book to market ratio, and
         find that companies with low past growth and low prices earn the highest returns, which they attribute to
         investors expecting past growth to continue rather than to higher risk.
@@ -27855,8 +27856,8 @@ class Ratios:
         from one period to the next. A detailed view shows one part of the analysis per period, quantile or group
         for a single ratio.
 
-        In the formulas, f_{i,t} is the ratio of ticker i at the end of period t, R_{i,t+h} its return over the
-        following h periods (the horizon), N the number of tickers with both and Spearman(x, y) the rank
+        In the formulas, $$f_{i,t}$$ is the ratio of ticker i at the end of period t, $$R_{i,t+h}$$ its return over the
+        following h periods (the horizon), N the number of tickers with both and $$Spearman(x, y)$$ the rank
         correlation over those tickers.
 
         The formula for the factor analysis is as follows:
@@ -27868,12 +27869,12 @@ class Ratios:
         - Annualized Alpha = (1 + alpha)^(P / h) - 1
         - Mean Return Per Period = (1 + Mean Return)^(1 / h) - 1
 
-        Where bar(f_t) is the mean ratio over the N tickers. The weights w_{i,t} make up the factor-weighted long-short
-        portfolio R_{F,t}. R_{U,t} is the equally weighted return of the tickers, alpha and beta come from a least squares
-        fit over the periods and P is the number of periods in a year. The Demeaned R_{i,t+h} is the return less the mean
-        return over the N tickers. The mean return of a quantile has the standard deviation over the T periods divided by
-        sqrt(T) as its standard error, and the Standard Error Per Period divides it by sqrt(h), as the Mean Return Per
-        Period converts the mean return to a single period.
+        Where $$bar(f_t)$$ is the mean ratio over the N tickers. The weights $$w_{i,t}$$ make up the factor-weighted
+        long-short portfolio $$R_{F,t}$$. $$R_{U,t}$$ is the equally weighted return of the tickers, $$alpha$$ and
+        $$beta$$ come from a least squares fit over the periods and P is the number of periods in a year. The Demeaned
+        $$R_{i,t+h}$$ is the return less the mean return over the N tickers. The mean return of a quantile has the
+        standard deviation over the T periods divided by $$sqrt(T)$$ as its standard error, and the Standard Error Per
+        Period divides it by $$sqrt(h)$$, as the Mean Return Per Period converts the mean return to a single period.
 
         When the returns are demeaned, the IC and the quantile returns use the demeaned returns, with the mean
         over the tickers of the ticker's own group when groups are given. The weights are then demeaned and
@@ -28087,18 +28088,18 @@ class Ratios:
         t-statistic) with its Sharpe ratio, whether the returns rise or fall across every quantile (Patton and
         Timmermann's monotonic relation test), the turnover of each quantile and the weights of the tickers.
 
-        On each rebalancing date s, the tickers are sorted into n quantiles at the 1 / n, ..., (n - 1) / n
+        On each rebalancing date s, the tickers are sorted into n quantiles at the $$1 / n$$, ..., $$(n - 1) / n$$
         percentiles of the ratio at the end of period s, and held for the periods t after s up to the next
-        rebalancing. N_{q,t} is the number of tickers i in quantile q with a return R_{i,t} in period t and
-        ME_{i,t-1} the market cap of ticker i at the end of the period before.
+        rebalancing. $$N_{q,t}$$ is the number of tickers i in quantile q with a return $$R_{i,t}$$ in period t and
+        $$ME_{i,t-1}$$ the market cap of ticker i at the end of the period before.
 
         The formula for the portfolio sorts is as follows:
 
         - w_{i,t} = ME_{i,t-1} / sum(j=1..N_{q,t}, ME_{j,t-1})
         - R_{q,t} = sum(i=1..N_{q,t}, w_{i,t} * R_{i,t})
 
-        Where w_{i,t} is the value weight and the equal weight is 1 / N_{q,t}. The Top Minus Bottom spread is
-        R_{n,t} - R_{1,t}, the return of the highest quantile less that of the lowest.
+        Where $$w_{i,t}$$ is the value weight and the equal weight is $$1 / N_{q,t}$$. The Top Minus Bottom spread is
+        $$R_{n,t} - R_{1,t}$$, the return of the highest quantile less that of the lowest.
 
         The formula for the tests of the spread and the turnover is as follows:
 
@@ -28109,11 +28110,12 @@ class Ratios:
         - Turnover_{q,t} = sum(i=1..N, abs(w_{i,t} - Drifted Weight_{i,t-1})) / 2
 
         Where S is the Newey-West long-run variance of a return series with Bartlett weights over L lags (the Newey and
-        West, 1994, rule), gamma_l its autocovariance at lag l, T the number of periods and P the periods per year, with
-        which the Sharpe Ratio is the Mean Return over the Standard Deviation times sqrt(P). J is the monotonic relation
-        test of Patton and Timmermann: the minimum runs over the neighbouring quantiles k from 1 to n - 1, R_k are the
-        returns of quantile k and the p-value comes from a stationary bootstrap. The turnover compares the weights with
-        the previous weights drifted by the returns, with the sums over the N tickers in quantile q in period t or t - 1.
+        West, 1994, rule), $$gamma_l$$ its autocovariance at lag l, T the number of periods and P the periods per year,
+        with which the Sharpe Ratio is the Mean Return over the Standard Deviation times $$sqrt(P)$$. J is the monotonic
+        relation test of Patton and Timmermann: the minimum runs over the neighbouring quantiles k from 1 to $$n - 1$$,
+        $$R_k$$ are the returns of quantile k and the p-value comes from a stationary bootstrap. The turnover compares the
+        weights with the previous weights drifted by the returns, with the sums over the N tickers in quantile q in period
+        t or $$t - 1$$.
 
         The ratios are calculated daily from the closing price where they can be (daily values) and otherwise
         per statement period. Statement figures apply from the day they were filed, whether or not the Toolkit is

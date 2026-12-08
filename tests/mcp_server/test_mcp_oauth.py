@@ -980,3 +980,20 @@ def test_a_sign_in_without_a_key_offers_the_same_sign_in_page_again() -> None:
     assert unusable.status_code == 400  # noqa
     assert "PKCE is required" in unusable.text
     assert "Try again" not in unusable.text
+
+
+def test_the_root_page_has_the_full_steps_of_each_card_itself() -> None:
+    # The full steps behind each assistant's card are on the server's own page, as the setup
+    # guide gives them, so a visitor isn't sent to the website first to add the server.
+    from financetoolkit.mcp_server.auth.setup_steps_model import (  # noqa: PLC0415
+        HOSTED_STEPS,
+    )
+
+    mcp = FastMCP("TestRootPageServer")
+    register_auth_routes(mcp)
+    page = TestClient(mcp.sse_app(), base_url="http://127.0.0.1:8000").get("/").text
+
+    for card in HOSTED_STEPS:
+        assert f'id="{card}-steps"' in page
+    assert "#remote-" not in page
+    assert "$" not in page

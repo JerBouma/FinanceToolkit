@@ -24,6 +24,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
+from financetoolkit.mcp_server.auth.setup_steps_model import render_full_steps
 from financetoolkit.mcp_server.setup.setup_model import get_global_env_path
 from financetoolkit.utilities.logger_model import get_logger
 
@@ -245,8 +246,6 @@ ol li::before { content: counter(s); position: absolute; left: 0; top: 1px; disp
     width: 21px; height: 21px;
                 border-radius: 50%; background: color-mix(in srgb, var(--brand) 16%, transparent); color: var(--brand); font-size: 11.5px; font-weight: 700; }
 .card .btn { background: var(--brand); color: #fff; }
-.alt { align-self: center; color: var(--muted); font-size: 0.82rem; text-decoration: none; }
-.alt:hover { color: var(--brand); text-decoration: underline; }
 code.url { padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--code);
     overflow-wrap: anywhere; user-select: all; }
 .claude { --brand: #d97757; } .chatgpt { --brand: #10a37f; } .gemini { --brand: #3186ff; } .copilot { --brand: #2870ea; }
@@ -256,6 +255,14 @@ code.url { padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px
     padding: 16px 20px; }
 .wide ol li:last-child { margin-bottom: 0; }
 .wide .act { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+details summary { cursor: pointer; font-weight: 600; }
+details p { margin: 10px 0; color: var(--text-2); font-size: 0.92rem; }
+.more summary { color: var(--muted); font-size: 0.85rem; text-align: center; }
+.more summary:hover { color: var(--brand); }
+.more[open] summary { margin-bottom: 4px; }
+.wide .more { grid-column: 1 / -1; }
+ol.steps { margin-top: 10px; }
+ol.steps li { margin-bottom: 10px; }
 .local { margin: 1.4rem 0 0; padding: 14px 16px; border: 1px dashed var(--border); border-radius: 12px;
     color: var(--text-2); font-size: 0.92rem; }
 .links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
@@ -285,13 +292,23 @@ code.url { padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px
 <h2>Add it to your assistant</h2>
 <p class="sub">Nothing to install. The first time your assistant uses it, a page asks for your <a href="https://www.jeroenbouma.com/fmp">FMP API key</a>, once.</p>
 <div class="big">
-<div class="card chatgpt"><div class="head"><span class="plate">$logo_openai</span><div><strong>ChatGPT</strong><span>As a custom plugin</span></div></div><ol><li>Open Plugins, click <b>+</b> and choose <b>Add custom MCP server</b></li><li>Paste <code class="url">$url</code></li><li>Choose <b>OAuth</b> and create it as a plugin</li></ol><a class="btn" href="https://chatgpt.com/plugins">Open ChatGPT plugins <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="alt" href="$guide#remote-chatgpt">Full steps</a></div>
-<div class="card claude"><div class="head"><span class="plate">$logo_claude</span><div><strong>Claude</strong><span>Claude.ai, Desktop and mobile</span></div></div><p>The Finance Toolkit is in Claude&rsquo;s connector directory. Open it, click <b>Connect</b> and enter your FMP API key.</p><a class="btn" href="https://claude.ai/directory/financetoolkit">Connect in Claude <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="alt" href="$guide#remote-claude-desktop">Or add it by hand as a custom connector</a></div>
-<div class="card gemini"><div class="head"><span class="plate">$logo_gemini</span><div><strong>Gemini</strong><span>As a custom MCP server in Developer Mode</span></div></div><ol><li>Open <b>Settings &rarr; Developer Mode</b> and click <b>Create new</b></li><li>Paste <code class="url">$url</code> and click <b>Next</b></li><li>Link your Google account and enter your FMP API key</li></ol><a class="btn" href="https://gemini.google.com">Open Gemini <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="alt" href="$guide#remote-gemini-app">Full steps</a></div>
-<div class="card grok"><div class="head"><span class="plate">$logo_grok</span><div><strong>Grok</strong><span>As a custom connector</span></div></div><ol><li>Open <b>Connectors</b>, click <b>New connector</b> and choose <b>Custom</b></li><li>Paste <code class="url">$url</code></li><li>Save it and sign in with your FMP API key</li></ol><a class="btn" href="https://grok.com/connectors">Open Grok connectors <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="alt" href="$guide#remote-grok">Full steps</a></div>
-<div class="card wide copilot"><div class="head"><span class="plate">$logo_copilot</span><div><strong>Microsoft Copilot</strong><span>Through a Copilot Studio agent</span></div></div><ol><li>In an agent: <b>Add a tool &rarr; Model Context Protocol</b></li><li>Paste <code class="url">$url</code>, choose <b>OAuth 2.0</b></li><li>Sign in with your FMP key and publish the agent</li></ol><div class="act"><a class="btn" href="https://copilotstudio.microsoft.com">Open Copilot Studio <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="alt" href="$guide#remote-copilot">Full steps</a></div></div>
+<div class="card chatgpt"><div class="head"><span class="plate">$logo_openai</span><div><strong>ChatGPT</strong><span>As a custom plugin</span></div></div><ol><li>Open Plugins, click <b>+</b> and choose <b>Add custom MCP server</b></li><li>Paste <code class="url">$url</code></li><li>Choose <b>OAuth</b> and create it as a plugin</li></ol><a class="btn" href="https://chatgpt.com/plugins">Open ChatGPT plugins <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>"""
+        + render_full_steps("chatgpt")
+        + """</div>
+<div class="card claude"><div class="head"><span class="plate">$logo_claude</span><div><strong>Claude</strong><span>Claude.ai, Desktop and mobile</span></div></div><p>The Finance Toolkit is in Claude&rsquo;s connector directory. Open it, click <b>Connect</b> and enter your FMP API key.</p><a class="btn" href="https://claude.ai/directory/financetoolkit">Connect in Claude <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>"""
+        + render_full_steps("claude", "Or add it by hand as a custom connector")
+        + """</div>
+<div class="card gemini"><div class="head"><span class="plate">$logo_gemini</span><div><strong>Gemini</strong><span>As a custom MCP server in Developer Mode</span></div></div><ol><li>Open <b>Settings &rarr; Developer Mode</b> and click <b>Create new</b></li><li>Paste <code class="url">$url</code> and click <b>Next</b></li><li>Link your Google account and enter your FMP API key</li></ol><a class="btn" href="https://gemini.google.com">Open Gemini <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>"""
+        + render_full_steps("gemini")
+        + """</div>
+<div class="card grok"><div class="head"><span class="plate">$logo_grok</span><div><strong>Grok</strong><span>As a custom connector</span></div></div><ol><li>Open <b>Connectors</b>, click <b>New connector</b> and choose <b>Custom</b></li><li>Paste <code class="url">$url</code></li><li>Save it and sign in with your FMP API key</li></ol><a class="btn" href="https://grok.com/connectors">Open Grok connectors <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>"""
+        + render_full_steps("grok")
+        + """</div>
+<div class="card wide copilot"><div class="head"><span class="plate">$logo_copilot</span><div><strong>Microsoft Copilot</strong><span>Through a Copilot Studio agent</span></div></div><ol><li>In an agent: <b>Add a tool &rarr; Model Context Protocol</b></li><li>Paste <code class="url">$url</code>, choose <b>OAuth 2.0</b></li><li>Sign in with your FMP key and publish the agent</li></ol><div class="act"><a class="btn" href="https://copilotstudio.microsoft.com">Open Copilot Studio <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>"""
+        + render_full_steps("copilot")
+        + """</div>
 </div>
-<p class="local">Using Cursor, VS Code, Claude Code or another client, or running it on your own machine? The <a href="$guide#installation">setup guide</a> has the steps for each.</p>
+<p class="local">Using Claude Code, Codex, VS Code, Cursor or another client, or running it on your own machine? The <a href="$guide#installation">setup guide</a> has the steps for each.</p>
 <h2>Learn more</h2>
 <div class="links">
   <a href="$guide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h10a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"/><path d="M4 16a4 4 0 0 1 4-4h10"/></svg><span><b>Setup guide</b><small>Every client, step by step</small></span></a>

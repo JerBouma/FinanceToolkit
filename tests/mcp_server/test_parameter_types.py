@@ -207,12 +207,20 @@ def test_the_tools_with_a_risk_free_rate_take_the_toolkit_setting(schemas):
     # risk_free_rate of its own (the rate as a number), so it keeps that one.
     for tool in ("performance", "risk", "models", "portfolio"):
         assert schemas[tool]["risk_free_rate"]["default"] == "10y"
-        assert schemas[tool]["risk_free_rate"]["enum"] == ["13w", "5y", "10y", "30y"]
+        assert schemas[tool]["risk_free_rate"]["enum"][:4] == [
+            "13w",
+            "5y",
+            "10y",
+            "30y",
+        ]
+        assert "eur_10y" in schemas[tool]["risk_free_rate"]["enum"]
     assert types_of(schemas["options"]["risk_free_rate"]) == {"number"}
     assert "risk_free_rate" not in schemas["momentum"]
 
 
-@pytest.mark.parametrize(("given", "expected"), [(None, "10y"), ("13W", "13w")])
+@pytest.mark.parametrize(
+    ("given", "expected"), [(None, "10y"), ("13W", "13w"), ("EUR_10Y", "eur_10y")]
+)
 def test_the_risk_free_rate_reaches_the_toolkit(captured, given, expected):
     arguments = {"indicator": "get_sharpe_ratio", "tickers": "AAPL"}
     if given:

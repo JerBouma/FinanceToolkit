@@ -165,7 +165,9 @@ _PARAM_DESCRIPTIONS: dict[str, str] = {
         "Left empty, SPY, or ^GSPC when SPY is one of the tickers."
     ),
     "risk_free_rate": (
-        "The US Treasury yield used as the risk-free rate: '13w' (the 13-week bill), '5y', '10y' (default) or '30y'."
+        "The risk-free rate: the US Treasury yield '13w' (the 13-week bill), '5y', '10y' (default) or '30y', or for "
+        "euro assets the ECB's AAA euro area spot rate 'eur_3m', 'eur_6m', 'eur_1y', 'eur_2y', 'eur_3y', 'eur_5y', "
+        "'eur_7y', 'eur_10y', 'eur_15y', 'eur_20y' or 'eur_30y' (from September 2004)."
     ),
     "basket": (
         "Also analyse the tickers as one company, 'Total': its statements are the sums of "

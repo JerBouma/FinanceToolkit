@@ -1,5 +1,6 @@
 # ruff: noqa
 """Toolkit Controller Tests""" ""
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -2414,3 +2415,51 @@ def test_market_caps_in_several_currencies_are_converted_to_one(monkeypatch):
     market_caps, currency = converted._get_market_caps()
     assert currency == "EUR"
     assert market_caps.to_dict() == pytest.approx({"US": 80.0, "EU": 100.0})
+
+
+def test_a_euro_risk_free_rate_is_the_semi_annual_aaa_spot_rate_on_the_trading_days(
+    monkeypatch, caplog
+):
+    """
+    A euro rate comes from the ECB's AAA curve, converted from continuous to semi-annual
+    compounding and carried over the trading days the curve has no quote, with a warning that
+    counts the trading days before the curve starts.
+    """
+    from financetoolkit.economics.sources import ecb_model  # noqa: PLC0415
+
+    trading_days = historical_dataset.index
+    quoted_days = trading_days[10:][::2]
+    continuous_rate = pd.Series(0.03, index=quoted_days)
+    requests = []
+
+    def aaa_curve(start_date, end_date, aaa_only=False):
+        requests.append(aaa_only)
+        return pd.DataFrame({"10Y": continuous_rate, "2Y": continuous_rate / 2})
+
+    monkeypatch.setattr(ecb_model, "get_yield_curve", aaa_curve)
+
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        historical=historical_dataset,
+        start_date=str(trading_days[0]),
+        end_date=str(trading_days[-1]),
+        risk_free_rate="eur_10y",
+        sleep_timer=False,
+    )
+    with caplog.at_level("WARNING"):
+        toolkit.get_historical_data()
+    daily_rate = toolkit._daily_risk_free_rate
+
+    assert requests == [True]
+    semi_annual = 2 * (np.exp(0.03 / 2) - 1)
+    assert daily_rate.columns.tolist() == ["Open", "High", "Low", "Close", "Adj Close"]
+    on_trading_days = daily_rate.reindex(trading_days)["Adj Close"]
+    # The days before the first quote are left empty, as for the Treasury yields; the
+    # calculations give them the first quote.
+    assert on_trading_days.iloc[:10].isna().all()
+    assert np.allclose(on_trading_days.iloc[10:], semi_annual)
+    assert "the 10 trading days before it" in caplog.text
+
+    monthly_rate = toolkit._get_module_risk_free_rate("monthly")["Adj Close"]
+    assert monthly_rate.notna().all()
+    assert monthly_rate.iloc[-1] == pytest.approx(semi_annual)

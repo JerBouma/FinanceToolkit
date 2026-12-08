@@ -440,8 +440,8 @@ class ToolkitProvider:
                 to ``False`` (annual).
             benchmark_ticker (str): Benchmark symbol used by ticker-category
                 modules. Defaults to ``"SPY"``.
-            toolkit_risk_free_rate (str): The Treasury yield the Toolkit uses as the risk-free
-                rate ("13w", "5y", "10y" or "30y"). Defaults to ``"10y"``.
+            toolkit_risk_free_rate (str): The risk-free rate of the Toolkit, a Treasury yield
+                ("13w", "5y", "10y" or "30y") or a euro spot rate ("eur_3m" to "eur_30y"). Defaults to ``"10y"``.
             toolkit_basket (bool): Whether the Toolkit adds up the tickers into a "Total"
                 (Toolkit(basket=True)). Defaults to ``False``.
             toolkit_currency (str): The currency every amount of money of the Toolkit is
@@ -906,8 +906,8 @@ class ToolkitProvider:
                 none. Defaults to "".
             fred_api_key (str, optional): FRED API key, used when the request carries none.
                 Defaults to "".
-            toolkit_risk_free_rate (str, optional): The Treasury yield used as the risk-free rate
-                ("13w", "5y", "10y" or "30y"). Defaults to "10y".
+            toolkit_risk_free_rate (str, optional): The Treasury yield or euro spot rate used as the risk-free rate
+                ("13w", "5y", "10y" or "30y") or a euro spot rate ("eur_3m" to "eur_30y"). Defaults to "10y".
             toolkit_basket (bool, optional): Whether the Toolkit adds up the tickers into a
                 "Total" (Toolkit(basket=True)). Defaults to False.
             toolkit_currency (str, optional): The currency every amount of money of the
@@ -1118,8 +1118,8 @@ class ToolkitProvider:
             api_key (str, optional): FinancialModelingPrep API key. Defaults to "".
             fred_api_key (str, optional): FRED API key, used by the Toolkit's
                 `.economics`/`.fixedincome` properties. Optional. Defaults to "".
-            toolkit_risk_free_rate (str, optional): The Treasury yield used as the risk-free rate
-                ("13w", "5y", "10y" or "30y"). Defaults to "10y".
+            toolkit_risk_free_rate (str, optional): The Treasury yield or euro spot rate used as the risk-free rate
+                ("13w", "5y", "10y" or "30y") or a euro spot rate ("eur_3m" to "eur_30y"). Defaults to "10y".
             toolkit_basket (bool, optional): Whether the Toolkit adds up the tickers into a
                 "Total" (Toolkit(basket=True)). Defaults to False.
             toolkit_currency (str, optional): The currency every amount of money of the
@@ -1213,8 +1213,8 @@ class ToolkitProvider:
             api_key (str, optional): FinancialModelingPrep API key. Defaults to "".
             fred_api_key (str, optional): FRED API key, used by the Toolkit's
                 `.economics`/`.fixedincome` sub-modules. Optional. Defaults to "".
-            toolkit_risk_free_rate (str, optional): The Treasury yield used as the risk-free rate
-                ("13w", "5y", "10y" or "30y"). Defaults to "10y".
+            toolkit_risk_free_rate (str, optional): The Treasury yield or euro spot rate used as the risk-free rate
+                ("13w", "5y", "10y" or "30y") or a euro spot rate ("eur_3m" to "eur_30y"). Defaults to "10y".
             toolkit_basket (bool, optional): Whether the Toolkit adds up the tickers into a
                 "Total" (Toolkit(basket=True)). Defaults to False.
             toolkit_currency (str, optional): The currency every amount of money of the
@@ -1277,8 +1277,8 @@ class ToolkitProvider:
             benchmark_ticker (str): Benchmark ticker symbol used for comparative analyses (e.g., "SPY").
             api_key (str, optional): FinancialModelingPrep API key. Defaults to "".
             fred_api_key (str, optional): FRED API key. Optional. Defaults to "".
-            toolkit_risk_free_rate (str, optional): The Treasury yield used as the risk-free rate
-                ("13w", "5y", "10y" or "30y"). Defaults to "10y".
+            toolkit_risk_free_rate (str, optional): The Treasury yield or euro spot rate used as the risk-free rate
+                ("13w", "5y", "10y" or "30y") or a euro spot rate ("eur_3m" to "eur_30y"). Defaults to "10y".
             toolkit_basket (bool, optional): Whether the Toolkit adds up the tickers into a
                 "Total" (Toolkit(basket=True)). Defaults to False.
             toolkit_currency (str, optional): The currency every amount of money of the

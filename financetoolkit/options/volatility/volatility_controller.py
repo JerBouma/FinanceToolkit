@@ -167,7 +167,7 @@ class VolatilityOptions:
             it will calculate the call option price.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-            risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+            risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
             quote to continuous compounding. A rate passed here is used as given, as a continuously compounded rate.
             dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None, which
             uses the dividend yield on the pricing date (the dividends of the 365 days up to it relative to its close,
@@ -850,7 +850,7 @@ class VolatilityOptions:
                 options. Defaults to False.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
                 uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-                risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+                risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
                 quote to continuous compounding. A rate passed here is used as given, as a continuously compounded
                 rate.
             dividend_yield (float, optional): The dividend yield to use for the
@@ -1125,7 +1125,7 @@ class VolatilityOptions:
                 options instead of the call options. Defaults to False.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
                 uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-                risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+                risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
                 quote to continuous compounding. A rate passed here is used as given, as a continuously compounded
                 rate.
             dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None,
@@ -1331,7 +1331,7 @@ class VolatilityOptions:
                 options. Defaults to False.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
                 uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-                risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+                risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
                 quote to continuous compounding. A rate passed here is used as given, as a continuously compounded
                 rate.
             dividend_yield (float, optional): The dividend yield to use for the
@@ -1645,7 +1645,7 @@ class VolatilityOptions:
                 dates) is fitted; an expiration nearest to several of them is fitted once. Defaults to None, which uses 1, 2, 3, 6, 9, 12 and 18 months.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
                 uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-                risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+                risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
                 quote to continuous compounding. A rate passed here is used as given, as a continuously compounded
                 rate.
             dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None, which
@@ -1966,7 +1966,7 @@ class VolatilityOptions:
             then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the pricing. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-            risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+            risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
             quote to continuous compounding. A rate passed here is used as given, as a continuously compounded
             rate. The excess returns of the fit always use the Toolkit's daily rate.
             dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None,

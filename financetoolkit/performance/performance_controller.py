@@ -2151,8 +2151,8 @@ class Performance:
         how much of the daily excess return the factors explain; a low value leaves most of the return to
         stock-specific news.
 
-        The q-factor model of Hou, Xue and Zhang (2015) replaces the factors with those of investment-based asset
-        pricing, and the q5 model of Hou, Mo, Xue and Zhang (2021) adds expected growth:
+        The q5 Model of Hou, Mo, Xue and Zhang (2021) adds expected growth to the q-factor model of Hou, Xue and Zhang
+        (2015), which replaces the factors with those of investment-based asset pricing:
 
             - Market (MKT): The excess return of the value-weighted market.
             - Size (ME): The return of small companies minus big companies.
@@ -2161,10 +2161,12 @@ class Performance:
             - Expected Growth (EG): The return of companies with high expected investment-to-assets growth
             minus low (q5 only).
 
-        The formula for the q5 model is as follows (the q-factor model leaves out EG):
+        The formula for the q5 Model is as follows:
 
         - Excess Return = Intercept + Beta_1 * MKT + Beta_2 * ME + Beta_3 * IA + Beta_4 * ROE + Beta_5 * EG +
           Residuals
+
+        Where MKT, ME, IA, ROE and EG are the factors above; the q-factor model leaves out EG.
 
         For more information, see the following papers:
 
@@ -2172,10 +2174,10 @@ class Performance:
         Financial Economics, 33(1), 3-56.
         - Fama, E.F. and French, K.R. (2015). "A Five-Factor Asset Pricing Model." Journal of Financial Economics,
         116(1), 1-22.
-        - Hou, K., Xue, C. and Zhang, L. (2015). "Digesting Anomalies: An Investment Approach." Review of
+        - q5 Model: Hou, K., Xue, C. and Zhang, L. (2015). "Digesting Anomalies: An Investment Approach." Review of
         Financial Studies, 28(3), 650-705.
-        - Hou, K., Mo, H., Xue, C. and Zhang, L. (2021). "An Augmented q-Factor Model with Expected Growth."
-        Review of Finance, 25(1), 1-41.
+        - q5 Model: Hou, K., Mo, H., Xue, C. and Zhang, L. (2021). "An Augmented q-Factor Model with Expected
+        Growth." Review of Finance, 25(1), 1-41.
 
         Also known as: Fama-French model, three-factor model, five-factor model, FF3, FF5, q-factor model, q5 model,
         Hou-Xue-Zhang model.
@@ -2206,7 +2208,7 @@ class Performance:
                 otherwise the exchange rate's moves end up in the factor loadings, mostly the market
                 beta. Defaults to "United States".
             model (str, optional): The factors. Options are: "fama_french" (the five factors of Fama and French
-                from Ken French's library), "q" (the q-factors of Hou, Xue and Zhang), "q5" (the q-factors and
+                from Ken French's library), "q" (the q-factors of Hou, Xue and Zhang), "q5" (q5 Model, the q-factors and
                 expected growth). The q-factors are of US stocks only, from global-q.org. Defaults to "fama_french".
             rolling (int | None, optional): The number of trading days of a rolling regression: the multi
                 linear regression is fitted on the last `rolling` daily observations at every date instead of
@@ -3430,11 +3432,11 @@ class Performance:
 
         - Treynor, J.L. (1965). "How to Rate Management of Investment Funds." Harvard Business
         Review, 43(1), 63-75.
-        - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution."
-        2nd edition, John Wiley & Sons, p. 77.
+        - Modified Treynor Ratio: Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and
+        Attribution." 2nd edition, John Wiley & Sons, p. 77.
 
         Referenced against:
-        - PerformanceAnalytics (R), TreynorRatio (modified): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/TreynorRatio.R#L47
+        - PerformanceAnalytics (R), TreynorRatio (Modified Treynor Ratio): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/TreynorRatio.R#L47
 
         Shares similar logic:
         - quantstats, treynor_ratio: https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1469
@@ -4550,22 +4552,25 @@ class Performance:
         by its probability, and the Excess Return is the return minus the risk-free rate, the
         MAR of the Sortino Ratio (whose Downside Deviation this is).
 
-        Farinelli and Tibiletti (2008) generalize the ratio with free orders for the gains (p) and
-        the losses (q), of which the Upside Potential Ratio is the case $$p = 1$$ and $$q = 2$$. A higher p
-        rewards large gains more and a higher q penalizes large losses more, so investors who fear
-        crashes rank assets with a high q.
+        The Farinelli-Tibiletti Ratio of Farinelli and Tibiletti (2008) generalizes the Upside
+        Potential Ratio with free orders for the gains and the losses, of which the Upside Potential
+        Ratio is the case $$p = 1$$ and $$q = 2$$.
 
         The formula for the Farinelli-Tibiletti Ratio is as follows:
 
         - Farinelli-Tibiletti Ratio = ((1 / N) * SUM( MAX(Excess Return, 0)^p ))^(1/p) /
           ((1 / N) * SUM( MAX(-Excess Return, 0)^q ))^(1/q)
 
+        Where p is the order of the gains, q the order of the losses, and N and the Excess Return
+        are those of the Upside Potential Ratio. A higher p rewards large gains more and a higher q
+        penalizes large losses more, so investors who fear crashes rank assets with a high q.
+
         For more information, see the following papers:
 
         - Sortino, F.A., van der Meer, R., & Plantinga, A. (1999). "The Dutch Triangle."
         Journal of Portfolio Management, 26(1), 50-57.
-        - Farinelli, S. and Tibiletti, L. (2008). "Sharpe Thinking in Asset Ranking with One-Sided
-        Measures." European Journal of Operational Research, 185(3), 1542-1547.
+        - Farinelli-Tibiletti Ratio: Farinelli, S. and Tibiletti, L. (2008). "Sharpe Thinking in Asset
+        Ranking with One-Sided Measures." European Journal of Operational Research, 185(3), 1542-1547.
 
         Also known as: UPR, Farinelli-Tibiletti ratio, one-sided variability ratio.
 
@@ -5260,23 +5265,24 @@ class Performance:
         sums one drawdown per episode.
 
         The Modified Burke Ratio of Bacon (2008) divides by the root mean square drawdown instead, so that it does
-        not shrink as the number of observations N grows.
+        not shrink as the number of observations grows.
 
         The formula for the Modified Burke Ratio is as follows:
 
         - Modified Burke Ratio = (Return - Risk Free Rate) / sqrt(sum(d=1..D, Drawdown_d^2) / N)
 
-        It equals the Burke Ratio times $$sqrt(N)$$.
+        Where N is the number of observations the drawdowns are measured over, so the Modified Burke Ratio equals the
+        Burke Ratio times $$sqrt(N)$$.
 
         For more information, see the following sources:
 
         - Burke, G. (1994). "A Sharper Sharpe Ratio." Futures, 23(3), 56.
-        - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution."
+        - Modified Burke Ratio: Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution."
         2nd edition, John Wiley & Sons, pp. 90-91.
 
         Shares similar logic:
         - PerformanceAnalytics (R), Return.excess: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/Return.excess.R#L42
-        - PerformanceAnalytics (R), BurkeRatio (modified): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/BurkeRatio.R#L37
+        - PerformanceAnalytics (R), BurkeRatio (Modified Burke Ratio): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/BurkeRatio.R#L37
 
         Args:
             period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
@@ -5594,6 +5600,7 @@ class Performance:
         needs a benchmark.
 
         The M2 for Sortino of Bacon (2008) matches the downside risk of the benchmark instead of its total risk.
+
         The formula for the M2 for Sortino is as follows:
 
         - M Squared for Sortino = Risk Free Rate + Sortino Ratio * Benchmark Downside Deviation
@@ -5633,8 +5640,8 @@ class Performance:
             rolling (int, optional): The rolling window size to use for the calculation. If set,
             the M2 ratio is calculated over a rolling window of this many periods across the full
             return history instead of per `period`. Only for method="standard". At least 2. Defaults to None.
-            method (str, optional): The risk matched, as described above. Options are: "standard" (the
-                benchmark's total risk), "sortino" (its downside risk). Defaults to "standard".
+            method (str, optional): The risk matched, as described above. Options are: "standard" (M2
+                Ratio, the benchmark's total risk), "sortino" (M2 for Sortino, its downside risk). Defaults to "standard".
             excess (str | None, optional): The M2 excess return over the benchmark. Options are: None (the
                 M2 measure itself), "arithmetic" (the arithmetic excess), "geometric" (the geometric excess).
                 Defaults to None.
@@ -8601,11 +8608,11 @@ class Performance:
         dominates. It ignores the order of the returns: the same losses spread out or in a row give the same ratio,
         while the drawdown an investor lives through is very different.
 
-        The Omega-Sharpe ratio of Kazemi, Schneeweis and Gupta (2004) measures the same against a minimum acceptable
+        The Omega-Sharpe Ratio of Kazemi, Schneeweis and Gupta (2004) measures the same against a minimum acceptable
         return (MAR), and equals the Omega Ratio minus 1: the sum of the returns above the MAR per unit of the
         shortfalls below it.
 
-        The formula for the Omega-Sharpe ratio is as follows:
+        The formula for the Omega-Sharpe Ratio is as follows:
 
         - Omega Sharpe Ratio = sum(i=1..N, Return_i - MAR) / sum(i=1..N, max(MAR - Return_i, 0))
 
@@ -8617,13 +8624,13 @@ class Performance:
         For more information, see the following sources:
 
         - Schwager, J.D. (2012). "Hedge Fund Market Wizards: How Winning Traders Win." John Wiley & Sons.
-        - Kazemi, H., Schneeweis, T., & Gupta, R. (2004). "Omega as a Performance Measure." Journal of Performance
-          Measurement, 8(3), 16-25.
+        - Omega-Sharpe Ratio: Kazemi, H., Schneeweis, T., & Gupta, R. (2004). "Omega as a Performance Measure."
+          Journal of Performance Measurement, 8(3), 16-25.
 
         Also known as: GPR, Schwager's gain to pain ratio.
 
         Referenced against:
-        - PerformanceAnalytics (R), OmegaSharpeRatio: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/OmegaSharpeRatio.R#L37
+        - PerformanceAnalytics (R), OmegaSharpeRatio (Omega-Sharpe Ratio): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/OmegaSharpeRatio.R#L37
         - quantstats, gain_to_pain_ratio: https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1584
 
         Args:

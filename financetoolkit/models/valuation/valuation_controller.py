@@ -4713,18 +4713,6 @@ class ValuationModels:
         holders. That is the cash flow the Weighted Average Cost of Capital discounts into an Enterprise Value,
         from which the debt is then subtracted.
 
-        The Free Cash Flow to Equity is the cash flow left for the shareholders after the debt holders are paid,
-        so it is discounted at the Cost of Equity and gives the Equity Value directly (Damodaran, Investment
-        Valuation, chapter 14).
-
-        The formula for the Free Cash Flow to Equity is as follows, with the FCFE Projections discounted at the
-        Cost of Equity:
-
-            - Terminal Value = FCFE Projection_N * (1 + Perpetual Growth Rate) / (Cost of Equity -
-              Perpetual Growth Rate)
-            - Equity Value = Present Value of FCFE Projections + Present Value of Terminal Value
-            - Intrinsic Value = Equity Value / Weighted Average Shares Diluted
-
         The terminal value can also come from the value driver formula of McKinsey or from an exit
         multiple. The growing perpetuity assumes the cash flow keeps growing with the reinvestment of
         the projection's last year, however much growth that reinvestment buys. The value driver
@@ -4759,6 +4747,20 @@ class ValuationModels:
         therefore better read as a range over several WACC and growth assumptions than as a single number, with
         the perpetual growth rate at or below long-run nominal GDP growth (Koller, Goedhart and Wessels, 2020).
 
+        The Free Cash Flow to Equity Valuation discounts the Free Cash Flow to Equity, the cash flow left for the
+        shareholders after the debt holders are paid, at the Cost of Equity, which gives the Equity Value directly
+        (Damodaran, Investment Valuation, chapter 14).
+
+        The formula for the Free Cash Flow to Equity Valuation is as follows:
+
+            - Terminal Value = FCFE Projection_N * (1 + Perpetual Growth Rate) / (Cost of Equity -
+              Perpetual Growth Rate)
+            - Equity Value = Present Value of FCFE Projections + Present Value of Terminal Value
+            - Intrinsic Value = Equity Value / Weighted Average Shares Diluted
+
+        Where the FCFE Projections are the projected Free Cash Flows to Equity, discounted at the Cost of Equity, and
+        N is the number of projection periods.
+
         For more information, see the following book:
 
         - Damodaran, A. (2012). "Investment Valuation." Wiley, 3rd edition, chapters 12 to 15.
@@ -4791,7 +4793,7 @@ class ValuationModels:
             cash_flow_type (str, optional): The type of cash flow to use for the cash flow projections. Both
                 reported cash flows are after interest, so discounting them at the WACC and subtracting the debt
                 counts the cost of debt twice. Options are: "Free Cash Flow to Firm", "Free Cash Flow to Equity"
-                (see the free cash flow to equity, discounted at the cost of equity into the equity value),
+                (Free Cash Flow to Equity Valuation, discounted at the cost of equity into the equity value),
                 "Free Cash Flow" (as reported on the cash flow statement), "Operating Cash Flow" (as reported
                 on the cash flow statement), "Economic Profit" (the economic profit valuation from the NOPAT
                 and the invested capital, not historically and with its own continuing value). Defaults to

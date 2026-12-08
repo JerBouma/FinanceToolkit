@@ -101,13 +101,13 @@ class PricingOptions:
 
         Dividends are paid in cash on their ex-dividend dates, which the dividend yield q spreads evenly over the
         year. For short options that difference matters: an option that expires just after an ex-date loses the
-        whole dividend, one that expires just before it none of it. The escrowed and the Haug-Haug-Lewis dividend
-        models therefore replace the dividend yield with the projected cash dividends.
+        whole dividend, one that expires just before it none of it. The Escrowed Dividend Model and the
+        Haug-Haug-Lewis Model therefore replace the dividend yield with the projected cash dividends.
 
-        The escrowed model (Hull, 2022, chapter 17) applies the Black-Scholes formula with $$q = 0$$ to the stock price
-        net of the present value of the dividends up to expiration.
+        The Escrowed Dividend Model of Hull (2022, chapter 17) applies the Black-Scholes formula with $$q = 0$$ to the
+        stock price net of the present value of the dividends up to expiration.
 
-        The formula for the escrowed model is as follows:
+        The formula for the Escrowed Dividend Model is as follows:
 
         - S_star = S - sum(i=1..m, D_i * exp(-r * t_i))
         - Escrowed Call = S_star * N(d_1) - K * exp(-r * t) * N(d_2)
@@ -116,20 +116,18 @@ class PricingOptions:
         Where $$d_1$$ and $$d_2$$ are those of the Black-Scholes formula on $$S_star$$ with $$q = 0$$, $$D_i$$ is the cash
         dividend with ex-date $$t_i$$ years after the pricing date and m is the number of dividends up to expiration.
 
-        In the Haug-Haug-Lewis model (Haug, Haug and Lewis, 2003) the stock price drops by $$D_i$$ at $$t_i$$ and the
-        option value is integrated over the lognormal stock price at each ex-date, from the Black-Scholes value after the
-        last dividend backwards.
+        The Haug-Haug-Lewis Model of Haug, Haug and Lewis (2003) lets the stock price drop by $$D_i$$ at $$t_i$$ and
+        integrates the option value over the lognormal stock price at each ex-date, from the Black-Scholes value after
+        the last dividend backwards.
 
-        The formula for the Haug-Haug-Lewis model is as follows:
+        The formula for the Haug-Haug-Lewis Model is as follows:
 
         - V_i(x) = exp(-r * (t_{i+1} - t_i)) * E(V_{i+1}(S(t_{i+1}) - D_{i+1}))
 
         Where $$D_i$$ is the cash dividend with ex-date $$t_i$$ years after the pricing date, r is the continuously
         compounded risk free rate and E is the expectation over the lognormal stock price $$S(t_{i+1})$$ given
-        $$S(t_i) = x$$.
-
-        The escrowed model applies the volatility to $$S_star$$ instead of S, which the Haug-Haug-Lewis method does not,
-        so the latter gives slightly higher prices when the dividends are large.
+        $$S(t_i) = x$$. It applies the volatility to S, where the Escrowed Dividend Model applies it to $$S_star$$, so
+        it gives slightly higher prices when the dividends are large.
 
         For more information, see the following sources:
 
@@ -137,15 +135,16 @@ class PricingOptions:
           Economy, 81(3), 637-654.
         - Merton, R.C. (1973). "Theory of Rational Option Pricing." The Bell Journal of Economics and Management Science,
           4(1), 141-183.
-        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 17.
-        - Haug, E.G., Haug, J. and Lewis, A. (2003). "Back to Basics: A New Approach to the Discrete Dividend Problem."
-          Wilmott Magazine, September, 37-47.
+        - Escrowed Dividend Model: Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition,
+          chapter 17.
+        - Haug-Haug-Lewis Model: Haug, E.G., Haug, J. and Lewis, A. (2003). "Back to Basics: A New Approach to the
+          Discrete Dividend Problem." Wilmott Magazine, September, 37-47.
 
         Also known as: BSM, Black-Scholes-Merton model.
 
         Referenced against:
-        - QuantLib, AnalyticDividendEuropeanEngine (escrowed): https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_dividend_european_engine.html
-        - QuantLib, CashDividendEuropeanEngine (Haug-Haug-Lewis): https://www.quantlib.org/reference/class_quant_lib_1_1_cash_dividend_european_engine.html
+        - QuantLib, AnalyticDividendEuropeanEngine (Escrowed Dividend Model): https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_dividend_european_engine.html
+        - QuantLib, CashDividendEuropeanEngine (Haug-Haug-Lewis Model): https://www.quantlib.org/reference/class_quant_lib_1_1_cash_dividend_european_engine.html
 
         Args:
             start_date (str | None, optional): The date whose price, volatility and rates the values
@@ -176,8 +175,9 @@ class PricingOptions:
             as the continuously compounded ln(1 + q)). A given value is used as a continuous yield. Only used with
             dividends="yield".
             dividends (str, optional): How the dividends enter the price. Options are: "yield" (a continuous
-            dividend yield), "escrowed" (the projected cash dividends, escrowed model), "haug_haug_lewis" (the
-            projected cash dividends, stock price dropping on each ex-date). Defaults to "yield".
+            dividend yield), "escrowed" (Escrowed Dividend Model, the projected cash dividends), "haug_haug_lewis"
+            (Haug-Haug-Lewis Model, the projected cash dividends with the stock price dropping on each ex-date).
+            Defaults to "yield".
             show_input_info (bool, optional): Whether to show the input information. Defaults to False.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -4349,14 +4349,11 @@ class PricingOptions:
         - z = h / (sigma * sqrt(T)) + lambda * sigma * sqrt(T)
         - No Touch = `cash_payout` * exp(-r * T) * (1 - P_Touch)
 
-        The formula for the double barrier is as follows:
-
-        - P_Stay = sum(n=-Infinity..Infinity, exp(2 * n * Z * nu / sigma^2) *
-          (N((u - 2 * n * Z - nu * T) / (sigma * sqrt(T))) - N((l - 2 * n * Z - nu * T) / (sigma * sqrt(T)))) -
-          exp(2 * nu * (l - n * Z) / sigma^2) * (N((u - 2 * l + 2 * n * Z - nu * T) / (sigma * sqrt(T))) -
-          N((-l + 2 * n * Z - nu * T) / (sigma * sqrt(T)))))
-        - Double No Touch = `cash_payout` * exp(-r * T) * P_Stay
-        - Double One Touch = `cash_payout` * exp(-r * T) * (1 - P_Stay)
+        Where S is the stock price, H is the barrier, $$h = ln(H / S)$$, r is the continuously compounded risk-free
+        rate, q is the continuously compounded dividend yield, ν = r - q - σ² / 2, μ = ν / σ², λ = √(μ² + 2r / σ²), η = 1
+        for a barrier below and -1 for one above the stock price, $$sigma$$ is the annualized volatility, T is the time
+        to expiration in years, N is the cumulative standard normal distribution and the cash payout is the amount
+        paid. $$P_Touch$$ is the probability of touching the barrier.
 
         A discretely watched barrier moves away from the stock price (Broadie, Glasserman and Kou, 1997).
 
@@ -4365,20 +4362,30 @@ class PricingOptions:
         - H_Discrete = H * exp(0.5826 * sigma * sqrt(Delta t)) if H > S
         - H_Discrete = H * exp(-0.5826 * sigma * sqrt(Delta t)) if H < S
 
-        Where S is the stock price, H is the barrier, $$h = ln(H / S)$$, $$l = ln(L / S)$$ and $$u = ln(U / S)$$ with L
-        and U the lower and upper barrier, $$Z = u - l$$, r is the continuously compounded risk-free rate, q is the
-        continuously compounded dividend yield, ν = r - q - σ² / 2, μ = ν / σ², λ = √(μ² + 2r / σ²), η = 1 for a barrier
-        below and -1 for one above the stock price, $$sigma$$ is the annualized volatility, T is the time to expiration in
-        years, $$Delta t$$ is 1/252, 1/52 or 1/12 for daily, weekly or monthly monitoring, N is the cumulative standard
-        normal distribution and the cash payout is the amount paid. $$P_Touch$$ is the probability of touching the barrier
-        and $$P_Stay$$ the probability of staying between the barriers from the method of images, summed until its terms
-        are below machine precision; Hui (1996) writes the same probability as a sine series.
+        Where $$Delta t$$ is 1/252, 1/52 or 1/12 for daily, weekly or monthly monitoring.
+
+        The Double Barrier Touch Option prices the double one-touch and the double no-touch from the probability that
+        the stock price stays between the lower and the upper barrier until expiration.
+
+        The formula for the Double Barrier Touch Option is as follows:
+
+        - P_Stay = sum(n=-Infinity..Infinity, exp(2 * n * Z * nu / sigma^2) *
+          (N((u - 2 * n * Z - nu * T) / (sigma * sqrt(T))) - N((l - 2 * n * Z - nu * T) / (sigma * sqrt(T)))) -
+          exp(2 * nu * (l - n * Z) / sigma^2) * (N((u - 2 * l + 2 * n * Z - nu * T) / (sigma * sqrt(T))) -
+          N((-l + 2 * n * Z - nu * T) / (sigma * sqrt(T)))))
+        - Double No Touch = `cash_payout` * exp(-r * T) * P_Stay
+        - Double One Touch = `cash_payout` * exp(-r * T) * (1 - P_Stay)
+
+        Where $$l = ln(L / S)$$ and $$u = ln(U / S)$$ with L and U the lower and upper barrier, $$Z = u - l$$ and the
+        other symbols are those of the single barrier. $$P_Stay$$ is the probability of staying between the barriers
+        from the method of images, summed until its terms are below machine precision; Hui (1996) writes the same
+        probability as a sine series.
 
         For more information, see the following sources:
 
         - Reiner, E. and Rubinstein, M. (1991). "Unscrambling the Binary Code." Risk, 4(9), 75-83.
-        - Hui, C. H. (1996). "One-Touch Double Barrier Binary Option Values." Applied Financial Economics, 6(4),
-          343-346.
+        - Double Barrier Touch Option: Hui, C. H. (1996). "One-Touch Double Barrier Binary Option Values." Applied
+          Financial Economics, 6(4), 343-346.
         - Broadie, M., Glasserman, P. and Kou, S. (1997). "A Continuity Correction for Discrete Barrier Options."
           Mathematical Finance, 7(4), 325-349.
         - Haug, E. G. (2007). "The Complete Guide to Option Pricing Formulas." 2nd edition, McGraw-Hill, section 4.19.

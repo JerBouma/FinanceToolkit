@@ -3066,6 +3066,7 @@ class ToolRegistry:
             # a method it does not know.
             messages = current_call_messages()
             logged = len(messages) if messages is not None else 0
+            qualified = len(current_call_qualifiers() or [])
             # The ratios of statement items have no period but show_daily, which maps every
             # period's figure onto the daily prices; a daily analysis asks for those.
             if period == "daily" and "show_daily" in parameters:
@@ -3086,7 +3087,8 @@ class ToolRegistry:
                 )
             ) and (
                 reason := summarize_reasons(
-                    (messages or [])[logged:], current_call_qualifiers()
+                    (messages or [])[logged:],
+                    (current_call_qualifiers() or [])[qualified:],
                 )
             ):
                 raise ValueError(

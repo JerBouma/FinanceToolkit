@@ -111,9 +111,17 @@ def without_fmp_offer(message: str) -> str:
 # The generic message the error handler logs for any failed metric, only worth passing on
 # when nothing more specific was logged.
 GENERIC_FAILURE_PATTERN = re.compile(r" could not be calculated\b")
-# The same message for an error that was raised with its own words (a ValueError, such as
-# constraints no weights can meet): a refusal, which says why itself.
-REFUSAL_PATTERN = re.compile(r" could not be calculated(?: for .+?)?\. ValueError: ")
+# The same message for a refusal, which says why itself: sector and country bounds, or all
+# limits together, that the weights of an optimizer or of the check of given weights cannot
+# meet or that cannot be read (optimization_model.get_weight_constraints). Named by its words,
+# as the notes are: any other ValueError can be a library's for want of data.
+REFUSAL_PATTERN = re.compile(
+    r" could not be calculated\b.*?\. ValueError: (?:"
+    r"No weights meet all the constraints together\b"
+    r"|No asset has the (?:Sector|Country) "
+    r"|The (?:minimum|bounds|minimum and maximum) of (?:Sector|Country) "
+    r")"
+)
 
 
 class _CallMessageHandler(logging.Handler):
@@ -381,15 +389,15 @@ def summarize_reasons(
     A missing API key is answered with how to pass one to the MCP server. Otherwise the
     reason is the first line of each distinct message, with any credential redacted, and
     the generic "could not be calculated" message only when nothing specific was logged.
-    A warning on missing data, which is a note of the answer (missing_data_notes), is not
-    specific next to a refusal, an error raised with its own words (REFUSAL_PATTERN): the
-    refusal is the reason then, and the warning stays a note.
+    Next to a refusal (`REFUSAL_PATTERN`) only an error is specific, such as a source that
+    could not be reached: the refusal is the reason otherwise, and a warning stays what it
+    was, a note of the answer (`missing_data_notes`) or no part of it.
 
     Args:
         messages (list[str] | None): The collected messages.
         qualifiers (list[str] | None): The messages among them that qualify the answer
-            by what they are (an error, such as a source that could not be reached),
-            which stay specific next to a refusal. Defaults to None.
+            by what they are (an error or a flagged warning, see `qualifies_answer`), which
+            stay specific next to a refusal. Defaults to None.
 
     Returns:
         str | None: The reasons joined by " | ", or None when there are none.
@@ -408,11 +416,7 @@ def summarize_reasons(
         message
         for message in messages
         if not GENERIC_FAILURE_PATTERN.search(message)
-        and not (
-            refusals
-            and message not in qualifying
-            and MISSING_DATA_PATTERN.search(message.strip().splitlines()[0])
-        )
+        and (not refusals or message in qualifying)
     ]
     reasons: list[str] = []
 

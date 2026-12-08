@@ -193,7 +193,7 @@ class OptimizationConstruction:
         company profiles, which are only retrieved when a sector or country is bounded.
         Countries can be named in full or by their two-letter code. With `look_through` the
         bounds are on what the assets hold: the share of each asset in every sector or
-        country, a fund by its sector or country weights (see _get_group_shares).
+        country, a fund by its sector or country weights (see `_get_group_shares`).
         """
         bounds = {
             classification: group_bounds
@@ -473,7 +473,7 @@ class OptimizationConstruction:
                 exist the result is returned in full. Defaults to None, which keeps every column.
             look_through (bool, optional): Whether the sector and country bounds count
                 a fund by what it holds, its sector or country weights as
-                get_look_through_exposure shows them, instead of by its profile, which
+                `get_look_through_exposure` shows them, instead of by its profile, which
                 holds the sector of its manager and the country it is registered in. Passed
                 by name. Defaults to False.
 
@@ -714,7 +714,7 @@ class OptimizationConstruction:
                 exist the result is returned in full. Defaults to None, which keeps every column.
             look_through (bool, optional): Whether the sector and country bounds count
                 a fund by what it holds, its sector or country weights as
-                get_look_through_exposure shows them, instead of by its profile, which
+                `get_look_through_exposure` shows them, instead of by its profile, which
                 holds the sector of its manager and the country it is registered in. Passed
                 by name. Defaults to False.
 
@@ -968,7 +968,7 @@ class OptimizationConstruction:
                 exist the result is returned in full. Defaults to None, which keeps every column.
             look_through (bool, optional): Whether the sector and country bounds count
                 a fund by what it holds, its sector or country weights as
-                get_look_through_exposure shows them, instead of by its profile, which
+                `get_look_through_exposure` shows them, instead of by its profile, which
                 holds the sector of its manager and the country it is registered in. Passed
                 by name. Defaults to False.
 
@@ -1234,7 +1234,7 @@ class OptimizationConstruction:
                 exist the result is returned in full. Defaults to None, which keeps every column.
             look_through (bool, optional): Whether the sector and country bounds count
                 a fund by what it holds, its sector or country weights as
-                get_look_through_exposure shows them, instead of by its profile, which
+                `get_look_through_exposure` shows them, instead of by its profile, which
                 holds the sector of its manager and the country it is registered in. Passed
                 by name. Defaults to False.
 
@@ -1658,7 +1658,7 @@ class OptimizationConstruction:
                 exist the result is returned in full. Defaults to None, which keeps every column.
             look_through (bool, optional): Whether the sector and country bounds count
                 a fund by what it holds, its sector or country weights as
-                get_look_through_exposure shows them, instead of by its profile, which
+                `get_look_through_exposure` shows them, instead of by its profile, which
                 holds the sector of its manager and the country it is registered in. Passed
                 by name. Defaults to False.
 
@@ -2538,7 +2538,7 @@ class OptimizationConstruction:
                 exist the result is returned in full. Defaults to None, which keeps every column.
             look_through (bool, optional): Whether the sector and country bounds count
                 a fund by what it holds, its sector or country weights as
-                get_look_through_exposure shows them, instead of by its profile, which
+                `get_look_through_exposure` shows them, instead of by its profile, which
                 holds the sector of its manager and the country it is registered in. Passed
                 by name. Defaults to False.
 
@@ -3136,7 +3136,7 @@ class OptimizationConstruction:
                 exist the result is returned in full. Defaults to None, which keeps every column.
             look_through (bool, optional): Whether the sector and country bounds count
                 a fund by what it holds, its sector or country weights as
-                get_look_through_exposure shows them, instead of by its profile, which
+                `get_look_through_exposure` shows them, instead of by its profile, which
                 holds the sector of its manager and the country it is registered in. Passed
                 by name. Defaults to False.
 
@@ -3647,7 +3647,7 @@ class OptimizationConstruction:
                 exist the result is returned in full. Defaults to None, which keeps every column.
             look_through (bool, optional): Whether the sector and country bounds count
                 a fund by what it holds, its sector or country weights as
-                get_look_through_exposure shows them, instead of by its profile, which
+                `get_look_through_exposure` shows them, instead of by its profile, which
                 holds the sector of its manager and the country it is registered in. Passed
                 by name. Defaults to False.
 
@@ -4106,7 +4106,7 @@ class OptimizationConstruction:
                 exist the result is returned in full. Defaults to None, which keeps every column.
             look_through (bool, optional): Whether the sector and country bounds count
                 a fund by what it holds, its sector or country weights as
-                get_look_through_exposure shows them, instead of by its profile, which
+                `get_look_through_exposure` shows them, instead of by its profile, which
                 holds the sector of its manager and the country it is registered in. Passed
                 by name. Defaults to False.
 
@@ -4353,7 +4353,7 @@ class OptimizationConstruction:
                 exist the result is returned in full. Defaults to None, which keeps every column.
             look_through (bool, optional): Whether the sector and country bounds count
                 a fund by what it holds, its sector or country weights as
-                get_look_through_exposure shows them, instead of by its profile, which
+                `get_look_through_exposure` shows them, instead of by its profile, which
                 holds the sector of its manager and the country it is registered in. Passed
                 by name. Defaults to False.
 
@@ -4566,7 +4566,7 @@ class OptimizationConstruction:
                 exist the result is returned in full. Defaults to None, which keeps every column.
             look_through (bool, optional): Whether the sector and country bounds count
                 a fund by what it holds, its sector or country weights as
-                get_look_through_exposure shows them, instead of by its profile, which
+                `get_look_through_exposure` shows them, instead of by its profile, which
                 holds the sector of its manager and the country it is registered in. Passed
                 by name. Defaults to False.
 
@@ -4772,7 +4772,7 @@ class OptimizationConstruction:
                 exist the result is returned in full. Defaults to None, which keeps every column.
             look_through (bool, optional): Whether the sector and country bounds count
                 a fund by what it holds, its sector or country weights as
-                get_look_through_exposure shows them, instead of by its profile, which
+                `get_look_through_exposure` shows them, instead of by its profile, which
                 holds the sector of its manager and the country it is registered in. Passed
                 by name. Defaults to False.
 
@@ -5011,7 +5011,7 @@ class OptimizationConstruction:
                 exist the result is returned in full. Defaults to None, which keeps every column.
             look_through (bool, optional): Whether the sector and country bounds count
                 a fund by what it holds, its sector or country weights as
-                get_look_through_exposure shows them, instead of by its profile, which
+                `get_look_through_exposure` shows them, instead of by its profile, which
                 holds the sector of its manager and the country it is registered in. Passed
                 by name. Defaults to False.
 
@@ -5251,7 +5251,7 @@ class OptimizationConstruction:
                 exist the result is returned in full. Defaults to None, which keeps every column.
             look_through (bool, optional): Whether the sector and country bounds count
                 a fund by what it holds, its sector or country weights as
-                get_look_through_exposure shows them, instead of by its profile, which
+                `get_look_through_exposure` shows them, instead of by its profile, which
                 holds the sector of its manager and the country it is registered in. Passed
                 by name. Defaults to False.
 
@@ -5591,7 +5591,7 @@ class OptimizationConstruction:
                 exist the result is returned in full. Defaults to None, which keeps every column.
             look_through (bool, optional): Whether the sector and country bounds count
                 a fund by what it holds, its sector or country weights as
-                get_look_through_exposure shows them, instead of by its profile, which
+                `get_look_through_exposure` shows them, instead of by its profile, which
                 holds the sector of its manager and the country it is registered in. Passed
                 by name. Defaults to False.
 
@@ -5901,7 +5901,7 @@ class OptimizationConstruction:
                 exist the result is returned in full. Defaults to None, which keeps every column.
             look_through (bool, optional): Whether the sector and country bounds count
                 a fund by what it holds, its sector or country weights as
-                get_look_through_exposure shows them, instead of by its profile, which
+                `get_look_through_exposure` shows them, instead of by its profile, which
                 holds the sector of its manager and the country it is registered in. Passed
                 by name. Defaults to False.
 

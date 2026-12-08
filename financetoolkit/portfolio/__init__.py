@@ -22,6 +22,7 @@ _MODULES = {
     ],
     "financetoolkit.portfolio.construction.attribution.attribution_model": [
         "get_brinson_fachler_attribution",
+        "get_exposure_shares",
         "get_factor_attribution",
         "get_linked_brinson_fachler_attribution",
         "get_linking_coefficients",
@@ -253,6 +254,7 @@ __all__ = [
     "get_expected_shortfall_contributions",
     "get_expected_tail_loss",
     "get_exponential_covariance",
+    "get_exposure_shares",
     "get_factor_attribution",
     "get_factor_loadings",
     "get_factor_model",
@@ -374,6 +376,7 @@ if TYPE_CHECKING:
     )
     from financetoolkit.portfolio.construction.attribution.attribution_model import (
         get_brinson_fachler_attribution,
+        get_exposure_shares,
         get_factor_attribution,
         get_linked_brinson_fachler_attribution,
         get_linking_coefficients,

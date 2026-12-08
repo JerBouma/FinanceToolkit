@@ -268,6 +268,22 @@ class AttributionConstruction:
         table[numeric] = table[numeric].astype(float)
         return self._round(table, rounding)
 
+    @staticmethod
+    def _get_fund_exposure(weightings: pd.Series, by: str) -> pd.Series:
+        """
+        The weightings of a fund as numbers, its countries by name, as the countries of
+        the stocks are, so that a country a fund gives by its two-letter code is the same
+        country: for the assets and for the benchmark they are compared with.
+        """
+        from financetoolkit.economics.helpers import COUNTRY_CODES  # noqa: PLC0415
+
+        exposure = pd.to_numeric(weightings, errors="coerce").dropna()
+        if by != "country" or not exposure.index.isin(list(COUNTRY_CODES)).any():
+            return exposure
+        return exposure.groupby(
+            exposure.index.map(lambda name: COUNTRY_CODES.get(name, name)), sort=False
+        ).sum()
+
     def _get_exposures(
         self, assets: list[str], by: str, alternative: str = ""
     ) -> dict[str, pd.Series]:
@@ -288,7 +304,7 @@ class AttributionConstruction:
 
         for asset in assets:
             if funds is not None and asset in funds.columns:
-                exposure = pd.to_numeric(funds[asset], errors="coerce").dropna()
+                exposure = self._get_fund_exposure(funds[asset], by)
                 if not exposure.empty:
                     exposures[asset] = exposure
                     continue
@@ -406,9 +422,10 @@ class AttributionConstruction:
 
         Notes:
         - Fund holdings lists often show only the largest positions; the rest is reported as
-          "Other". Assets without a known classification are "Unclassified", and so is a fund
-          without sector or country weightings (such as a gold fund by country): its profile
-          holds where the fund is registered, not what it holds.
+          "Other", for the benchmark as for the assets, and weights of a fund that sum to more
+          than one are scaled down. Assets without a known classification are "Unclassified",
+          and so is a fund without sector or country weightings (such as a gold fund by
+          country): its profile holds where the fund is registered, not what it holds.
         - The fund weightings and holdings are the latest Financial Modeling Prep publishes,
           whatever the Toolkit's dates. Their "Updated At" (see toolkit.etf.get_holdings) is
           the date Financial Modeling Prep updated them; the positions themselves can be
@@ -463,10 +480,15 @@ class AttributionConstruction:
         if self._benchmark_name and by != "holdings" and self._fund_function:
             benchmark = self._fund_function(by, [self._benchmark_name])
             if benchmark is not None and self._benchmark_name in benchmark.columns:
-                weights_benchmark = pd.to_numeric(
-                    benchmark[self._benchmark_name], errors="coerce"
-                ).dropna()
+                weights_benchmark = self._get_fund_exposure(
+                    benchmark[self._benchmark_name], by
+                )
                 if not weights_benchmark.empty:
+                    # Spread as the weight of a fund that is held, so a fund against
+                    # itself has no active exposure.
+                    weights_benchmark = attribution_model.get_exposure_shares(
+                        weights_benchmark
+                    )
                     exposure["Benchmark Exposure"] = weights_benchmark.reindex(
                         exposure.index
                     ).fillna(0)

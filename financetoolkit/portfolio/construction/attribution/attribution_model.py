@@ -568,6 +568,40 @@ def get_stress_test(
     return pd.DataFrame({"Portfolio Return": portfolio, "Coverage": coverage})
 
 
+def get_exposure_shares(exposure: pd.Series | None) -> pd.Series:
+    """
+    The shares the weight of an asset is spread over when looking through it.
+
+    Args:
+        exposure (pd.Series | None): The exposure weights of the asset (a fund's sector,
+            country or holding weights, or the single sector or country of a stock), None
+            or empty when it has none.
+
+    Returns:
+        pd.Series: The share per sector, country or holding, which sum to one. Weights
+            that sum to more than one are scaled down, a shortfall (e.g. a fund that lists
+            only its largest holdings) is "Other", together with an "Other" the weights
+            already have, and an asset without any is "Unclassified".
+    """
+    if exposure is None or exposure.empty:
+        exposure = pd.Series({"Unclassified": 1.0})
+    exposure = exposure[exposure > 0]
+    covered = exposure.sum()
+    if covered > 1:
+        return exposure / covered
+    if covered < 1 - 1e-3:
+        # Holdings lists often show only the largest positions; the rest is kept apart
+        # rather than spread over the positions shown.
+        other = exposure.index == "Other"
+        return pd.concat(
+            [
+                exposure[~other],
+                pd.Series({"Other": exposure[other].sum() + 1 - covered}),
+            ]
+        )
+    return exposure
+
+
 def get_look_through_exposure(
     weights: pd.Series, exposures: dict[str, pd.Series]
 ) -> pd.Series:
@@ -592,18 +626,9 @@ def get_look_through_exposure(
         # An asset without weight adds nothing, not even an "Unclassified" row of 0.
         if weight == 0:
             continue
-        exposure = exposures.get(str(asset))
-        if exposure is None or exposure.empty:
-            exposure = pd.Series({"Unclassified": 1.0})
-        exposure = exposure[exposure > 0]
-        covered = exposure.sum()
-        if covered > 1:
-            exposure = exposure / covered
-        elif covered < 1 - 1e-3:
-            # Holdings lists often show only the largest positions; the rest is kept apart
-            # rather than spread over the positions shown.
-            exposure = pd.concat([exposure, pd.Series({"Other": 1 - covered})])
-        total = total.add(exposure * weight, fill_value=0)
+        total = total.add(
+            get_exposure_shares(exposures.get(str(asset))) * weight, fill_value=0
+        )
 
     return total.sort_values(ascending=False).rename("Exposure")
 

@@ -66,10 +66,10 @@ def get_wald_statistic(
     - q = Rank(R * cov(hat(beta)) * R')
 
     with q the number of independent restrictions. W is chi-squared(q) distributed
-    asymptotically and W / q is the F(q, n - k) version. The Moore-Penrose inverse Pinv and
+    asymptotically and $$W / q$$ is the $$F(q, n - k)$$ version. The Moore-Penrose inverse Pinv and
     the Rank keep the statistic defined when two
     restrictions are linearly dependent; q then counts them once (the convention of
-    statsmodels' wald_test).
+    statsmodels' `wald_test`).
 
     Referenced against:
     - statsmodels, RegressionResults.wald_test: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.RegressionResults.wald_test.html
@@ -177,11 +177,11 @@ def _get_coefficient_covariance(
 
 def get_pseudo_inverse(x: np.ndarray) -> tuple[np.ndarray, int]:
     """
-    Calculate the Moore-Penrose pseudo-inverse X⁺ of a design matrix and its rank, from the
-    singular value decomposition X = USV': X⁺ = VS⁺U', with S⁺ the reciprocals of the
-    singular values above PSEUDO_INVERSE_CUTOFF times the largest one (and zero for the
-    rest). X⁺y is the least squares solution of y on X; X⁺Y solves every column of Y at once,
-    such as the regressions of many assets on the same factors.
+    Calculate the Moore-Penrose pseudo-inverse $$X_plus$$ of a design matrix and its rank, from the
+    singular value decomposition $$X = U * S * V'$$: $$X_plus = V * S_plus * U'$$, with $$S_plus$$ the
+    reciprocals of the singular values above `PSEUDO_INVERSE_CUTOFF` times the largest one (and zero
+    for the rest). $$X_plus * y$$ is the least squares solution of y on X; $$X_plus * Y$$ solves every
+    column of Y at once, such as the regressions of many assets on the same factors.
 
     Args:
         x (np.ndarray): The design matrix, shape `(n, k)`.
@@ -231,11 +231,11 @@ def fit_least_squares(
     - Adjusted R^2 = 1 - (n - c) / (n - k) * (1 - R^2)
     - ln(L) = -n / 2 * (ln(2 * pi) + ln(SSR / n) + 1) + 0.5 * sum(ln(w_t)) - 0.5 * ln(Det(Omega))
 
-    with X_w and y_w the whitened design and dependent variable (P X and P y, with P the
-    whitening matrix), e_w the whitened residuals and e the residuals. Pinv is the
-    Moore-Penrose pseudo-inverse, which is (X_w' * X_w)^(-1) * X_w' when X_w has full column
-    rank. c = 1 when the design has a constant and 0 when it has none (see `has_constant`),
-    iota is a column of ones and Norm the Euclidean norm. The sum of ln(w_t) only enters for
+    with $$X_w$$ and $$y_w$$ the whitened design and dependent variable (P X and P y, with P the
+    whitening matrix), $$e_w$$ the whitened residuals and e the residuals. Pinv is the
+    Moore-Penrose pseudo-inverse, which is $$(X_w' * X_w)^(-1) * X_w'$$ when $$X_w$$ has full column
+    rank. $$c = 1$$ when the design has a constant and 0 when it has none (see `has_constant`),
+    $$iota$$ is a column of ones and Norm the Euclidean norm. The sum of $$ln(w_t)$$ only enters for
     WLS and the determinant of Omega only for GLS.
 
     The covariance of β̂, with B = (X̃'X̃)⁻¹ and gₜ = x̃ₜẽₜ:
@@ -250,7 +250,7 @@ def fit_least_squares(
       the number of clusters
 
     The t-statistics are β̂ⱼ / SE(β̂ⱼ). Their p-values come from the Student-t distribution
-    with n - k degrees of freedom for the non-robust covariance and from the standard normal
+    with $$n - k$$ degrees of freedom for the non-robust covariance and from the standard normal
     distribution for the robust estimators, which are asymptotic results. These are
     statsmodels' defaults; the sandwich estimators use the whitened data, so a robust WLS
     covariance is robust on the weighted scale.
@@ -410,7 +410,7 @@ def get_lagged_values(values: np.ndarray, lags: int) -> np.ndarray:
     Calculate the lagged values of a series side by side, on the observations that have all
     of them.
 
-    Row t - `lags` holds (x(t-1), ..., x(t-lags)) for t = lags, ..., n - 1.
+    Row t - `lags` holds ($$x(t-1)$$, ..., $$x(t-lags)$$) for t = lags, ..., $$n - 1$$.
 
     Args:
         values (np.ndarray): The series, shape `(n,)`.
@@ -479,7 +479,7 @@ def get_kolmogorov_survival(statistic: float) -> float:
         distribuzione." Giornale dell'Istituto Italiano degli Attuari, 4, 83-91. Ploberger,
         W. and Krämer, W. (1992). "The CUSUM Test with OLS Residuals." Econometrica, 60(2),
         271-285.
-        statsmodels' breaks_cusumolsresid uses the survival function of scipy's kstwobign.
+        statsmodels' `breaks_cusumolsresid` uses the survival function of scipy's kstwobign.
     """
     if statistic <= 0:
         return 1.0

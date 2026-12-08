@@ -88,12 +88,12 @@ def get_change_in_return_on_asset_criteria(
     lag: int = 1,
 ) -> pd.DataFrame:
     """
-    Calculates the change in the return on assets (F_dROA) criteria for the Piotroski F-Score
+    Calculates the change in the return on assets ($$F_dROA$$) criteria for the Piotroski F-Score
     model.
 
     The function calculates the return on assets (ROA) for a company based on its net income
     and beginning-of-period total assets, and returns a boolean value indicating whether ROA in the current period
-    is higher than ROA in the prior period, matching Piotroski's (2000) original F_dROA signal.
+    is higher than ROA in the prior period, matching Piotroski's (2000) original $$F_dROA$$ signal.
 
     Beginning Total Assets are the total assets at the beginning of the period, and the
     criteria is 1 (True) when the condition holds and 0 (False) otherwise.
@@ -132,7 +132,7 @@ def get_accruals_criteria(
     beginning_total_assets: pd.DataFrame,
 ) -> pd.DataFrame:
     """
-    Calculates the accruals criteria (F_ACCRUAL) for the Piotroski F-Score model.
+    Calculates the accruals criteria ($$F_ACCRUAL$$) for the Piotroski F-Score model.
 
     The accruals criteria is a financial metric used to measure a company's earnings quality. It compares
     the cash a company actually generated from operations against the profit it reported, both scaled by
@@ -181,7 +181,7 @@ def get_change_in_leverage_criteria(
     lag: int = 1,
 ) -> pd.DataFrame:
     """
-    Calculate the change in leverage criteria (F_dLEVER) for the Piotroski F-Score model.
+    Calculate the change in leverage criteria ($$F_dLEVER$$) for the Piotroski F-Score model.
 
     Piotroski (2000) defines dLEVER as the change in the ratio of total *long-term* debt to *average*
     total assets, and treats an increase in long-term leverage as a negative signal: a firm raising
@@ -274,7 +274,7 @@ def get_number_of_shares_criteria(
     common_stock_issued: pd.DataFrame,
 ) -> pd.DataFrame:
     """
-    Calculate the equity issuance (EQ_OFFER) criteria for the Piotroski F-Score model.
+    Calculate the equity issuance (`EQ_OFFER`) criteria for the Piotroski F-Score model.
 
     Piotroski (2000) treats raising external equity as an unfavourable signal: a financially
     healthy firm funds itself internally, so a firm tapping the equity market is signalling that

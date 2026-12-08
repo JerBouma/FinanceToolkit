@@ -350,7 +350,7 @@ class ModelsBase:
     def _market_dates(self) -> pd.DataFrame:
         """
         The day the market data of every statement period is taken on, per ticker (rows) and
-        period (columns): the end of the fiscal period (the filing day with point_in_time),
+        period (columns): the end of the fiscal period (the filing day with `point_in_time`),
         and where that is not known the end of the calendar period the column is labelled
         with. A fiscal year ending in January through May is labelled with the calendar year
         before, so the label's end lies before the end of the fiscal year and a market value
@@ -399,7 +399,7 @@ class ModelsBase:
         price paid then, which the dividend-adjusted price understates for past periods.
 
         The price is the close on the last trading day up to the end of the fiscal period
-        (the filing day with point_in_time, see _market_dates), the date of the balance sheet
+        (the filing day with `point_in_time`, see _market_dates), the date of the balance sheet
         it is combined with. A period that ends before a ticker's daily prices start (the
         first period, whose year holds the start date) takes it from the daily data of a year
         before the start date, and is left empty where that does not reach it either, rather
@@ -618,8 +618,8 @@ class Models(
         equally weighted tickers, the mean turnover of the top and bottom quantiles and the mean rank
         autocorrelation of the score from one period to the next.
 
-        In the formulas, f_{i,t} is the factor of ticker i in period t and R_{i,t} its forward return over the
-        horizon h from period t. bar(f_t) and bar(R_t) are the means over the N tickers (over the group of i for
+        In the formulas, $$f_{i,t}$$ is the factor of ticker i in period t and $$R_{i,t}$$ its forward return over the
+        horizon h from period t. $$bar(f_t)$$ and $$bar(R_t)$$ are the means over the N tickers (over the group of i for
         the demeaned return), Spearman is the rank correlation over the tickers, P the number of periods per year
         and T the number of periods.
 
@@ -632,11 +632,11 @@ class Models(
         - Annualized Alpha = (1 + alpha)^(P / h) - 1
         - Per Period Return = (1 + Mean Return)^(1 / h) - 1
 
-        Where w_{i,t} is the weight of the factor portfolio and R_{F,t} its return, regressed on the return
-        R_{U,t} = bar(R_t) of the equally weighted tickers for its alpha and beta, and the Demeaned Return_{i,t} is
-        R_{i,t} - bar(R_t). The Per Period Return turns a mean return over h periods into one period and the Per Period
-        Standard Error divides its standard error by sqrt(h). The standard error of a quantile is the standard deviation
-        of its return over the T periods divided by sqrt(T).
+        Where $$w_{i,t}$$ is the weight of the factor portfolio and $$R_{F,t}$$ its return, regressed on the return
+        $$R_{U,t} = bar(R_t)$$ of the equally weighted tickers for its alpha and beta, and the $$Demeaned Return_{i,t}$$
+        is $$R_{i,t} - bar(R_t)$$. The Per Period Return turns a mean return over h periods into one period and the Per
+        Period Standard Error divides its standard error by $$sqrt(h)$$. The standard error of a quantile is the standard
+        deviation of its return over the T periods divided by $$sqrt(T)$$.
 
         Shares similar logic:
         - alphalens, factor_information_coefficient: https://github.com/stefan-jansen/alphalens-reloaded/blob/v0.4.4/src/alphalens/performance.py#L28

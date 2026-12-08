@@ -103,11 +103,11 @@ def get_default_cache_location() -> Path:
     already uses for its global .env file, so a Toolkit run and a running MCP server warm the
     same cache instead of each maintaining their own copy:
 
-    * Windows: %APPDATA%\\financetoolkit\\financetoolkit_cache.db
-    * macOS / Linux: $XDG_CONFIG_HOME/financetoolkit/financetoolkit_cache.db
+    * Windows: `%APPDATA%\\financetoolkit\\financetoolkit_cache.db`
+    * macOS / Linux: `$XDG_CONFIG_HOME/financetoolkit/financetoolkit_cache.db`
       (falling back to ~/.config/financetoolkit/ when the variable is unset)
 
-    The FINANCE_TOOLKIT_CACHE_DB environment variable overrides the location.
+    The `FINANCE_TOOLKIT_CACHE_DB` environment variable overrides the location.
 
     Returns:
         Path: Absolute path to the cache database file.
@@ -133,7 +133,7 @@ def resolve_cache_location(location: str | Path | None) -> Path:
     Turn a user supplied cache location into a database file path.
 
     A cache location can be given in three ways: as None for the shared default, as a directory,
-    in which the database is placed (what a folder name for use_cached_data means), or as a
+    in which the database is placed (what a folder name for `use_cached_data` means), or as a
     direct path to a .db file.
 
     Args:
@@ -961,9 +961,9 @@ CACHE_ENVIRONMENT_VARIABLE = "FINANCE_TOOLKIT_CACHE_ENABLED"
 
 def is_cached_by_default() -> bool:
     """
-    Return whether external data is cached when use_cached_data is not given.
+    Return whether external data is cached when `use_cached_data` is not given.
 
-    By default external data is cached, unless the FINANCE_TOOLKIT_CACHE_ENABLED environment
+    By default external data is cached, unless the `FINANCE_TOOLKIT_CACHE_ENABLED` environment
     variable turns the default off.
 
     Returns:
@@ -981,10 +981,10 @@ def parse_use_cached_data(
     use_cached_data: bool | str | None = None,
 ) -> tuple[bool, str | None]:
     """
-    Interpret the use_cached_data argument of the Toolkit and the other modules.
+    Interpret the `use_cached_data` argument of the Toolkit and the other modules.
 
-    The use_cached_data argument chooses whether and where data is cached. None, the default,
-    caches in the shared location unless FINANCE_TOOLKIT_CACHE_ENABLED turns the default off,
+    The `use_cached_data` argument chooses whether and where data is cached. None, the default,
+    caches in the shared location unless `FINANCE_TOOLKIT_CACHE_ENABLED` turns the default off,
     True and False switch caching on or off and a string caches in that directory or database
     file.
 
@@ -1008,9 +1008,9 @@ def resolve_cache(
     use_cached_data: "bool | str | Cache | None" = None, cache: "Cache | None" = None
 ) -> "Cache":
     """
-    Return the cache a module uses: the one passed to it, or the one use_cached_data selects.
+    Return the cache a module uses: the one passed to it, or the one `use_cached_data` selects.
 
-    A module either receives a cache to use as is or selects one from its use_cached_data
+    A module either receives a cache to use as is or selects one from its `use_cached_data`
     argument; a cache passed in takes precedence.
 
     Args:

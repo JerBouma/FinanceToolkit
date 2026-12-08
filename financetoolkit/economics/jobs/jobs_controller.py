@@ -55,7 +55,7 @@ class JobsEconomics:
     def _get_oecd_unemployment_rate_with_bls(self) -> pd.DataFrame:
         """
         The OECD's monthly unemployment rates, with the US extended by the months the BLS
-        has published since (see extend_with_recent).
+        has published since (see `extend_with_recent`).
 
         Returns:
             pd.DataFrame: One column per country, indexed by month.
@@ -451,7 +451,7 @@ class JobsEconomics:
         gap.
 
         Data source:
-        - Eurostat, Unemployment by sex and age, monthly data (une_rt_m):
+        - Eurostat, Unemployment by sex and age, monthly data (`une_rt_m`):
           https://ec.europa.eu/eurostat/databrowser/view/une_rt_m/default/table
         - Office for National Statistics, Unemployment rate, aged 16 and over, seasonally adjusted (MGSX):
           https://www.ons.gov.uk/employmentandlabourmarket/peoplenotinwork/unemployment/timeseries/mgsx/lms
@@ -513,7 +513,7 @@ class JobsEconomics:
           share.
         - For the unemployment gap each month takes the natural rate of its quarter and a year the average of its
           quarters. It needs a FRED API key, and other countries, which have no such published estimate, are left out
-          with a warning (transform "hp_cycle" gives the deviation from a statistical trend).
+          with a warning (the `hp_cycle` transform gives the deviation from a statistical trend).
 
         As an example:
 
@@ -673,8 +673,8 @@ class JobsEconomics:
         recessions over that period. The rule was calibrated on the United States; for other countries it is a gauge of
         how fast unemployment rises, and a threshold that fits their labour markets may differ.
 
-        The Prior Low is the lowest Three Month Average of the twelve months before (t - 12 to t - 1), and the Recession
-        Signal is 1 when the Sahm Rule reaches the threshold and 0 otherwise. The formula is as follows:
+        The Prior Low is the lowest Three Month Average of the twelve months before ($$t - 12$$ to $$t - 1$$), and the
+        Recession Signal is 1 when the Sahm Rule reaches the threshold and 0 otherwise. The formula is as follows:
 
         - Three Month Average = (Unemployment Rate + Unemployment Rate(t-1) + Unemployment Rate(t-2)) / 3
         - Prior Low = Min(Three Month Average(t-1), 12)
@@ -682,8 +682,8 @@ class JobsEconomics:
         - Recession Signal = 1 if Sahm Rule >= `threshold`
         - Recession Signal = 0 if Sahm Rule < `threshold`
 
-        Min(X, 12) is the lowest value of X over 12 months. The low leaves the current month out, so the indicator turns
-        negative when the average falls to a new low.
+        $$min(X, 12)$$ is the lowest value of X over 12 months. The low leaves the current month out, so the indicator
+        turns negative when the average falls to a new low.
 
         The unemployment rate is the monthly unemployment rate (from the OECD, Eurostat, the ONS, the IBGE and the
         Bureau of Labor Statistics), as a decimal, so a Sahm Rule of 0.005 is 0.5 percentage points. The figures use the
@@ -699,7 +699,7 @@ class JobsEconomics:
         Also known as: Sahm recession indicator, real-time recession signal, unemployment trigger.
 
         Data source:
-        - Eurostat, Unemployment by sex and age, monthly data (une_rt_m):
+        - Eurostat, Unemployment by sex and age, monthly data (`une_rt_m`):
           https://ec.europa.eu/eurostat/databrowser/view/une_rt_m/default/table
         - Office for National Statistics, Unemployment rate, aged 16 and over, seasonally adjusted (MGSX):
           https://www.ons.gov.uk/employmentandlabourmarket/peoplenotinwork/unemployment/timeseries/mgsx/lms
@@ -953,7 +953,7 @@ class JobsEconomics:
           https://fred.stlouisfed.org/series/JTSJOR
         - U.S. Bureau of Labor Statistics, JOLTS job openings rate, total nonfarm (JTS000000000000000JOR):
           https://data.bls.gov/timeseries/JTS000000000000000JOR
-        - Eurostat, Job vacancy statistics by NACE Rev. 2, quarterly data (jvs_q_r21, JVR):
+        - Eurostat, Job vacancy statistics by NACE Rev. 2, quarterly data (`jvs_q_r21`, JVR):
           https://ec.europa.eu/eurostat/databrowser/view/jvs_q_r21/default/table
 
         Args:
@@ -1106,8 +1106,8 @@ class JobsEconomics:
         that differ with the labour market institutions of each country. The growth at which the unemployment rate is
         unchanged is an estimate of the potential growth of the economy.
 
-        The formula is as follows, with Unemployment Change the change in the unemployment rate, bar(Unemployment Change)
-        its average over the T periods and Error_t the residuals:
+        The formula is as follows, with Unemployment Change the change in the unemployment rate,
+        $$bar(Unemployment Change)$$ its average over the T periods and $$Error_t$$ the residuals:
 
         - Unemployment Change = Intercept + Okun Coefficient * Real GDP Growth + Error
         - Potential Growth = -Intercept / Okun Coefficient
@@ -1135,7 +1135,7 @@ class JobsEconomics:
         Data source:
         - OECD, Infra-annual labour statistics, unemployment rate (DSD_LFS@DF_IALFS_UNE_M, UNE_LF_M):
           https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_LFS%40DF_IALFS_UNE_M&df[ag]=OECD.SDD.TPS
-        - Eurostat, GDP and main components, quarterly, chain linked volumes (namq_10_gdp, B1GQ):
+        - Eurostat, GDP and main components, quarterly, chain linked volumes (`namq_10_gdp`, B1GQ):
           https://ec.europa.eu/eurostat/databrowser/view/namq_10_gdp/default/table
         - Office for National Statistics, GDP quarter on quarter growth, chained volume measures (IHYQ):
           https://www.ons.gov.uk/economy/grossdomesticproductgdp/timeseries/ihyq/qna
@@ -1313,9 +1313,9 @@ class JobsEconomics:
           https://fred.stlouisfed.org/series/JTSJOR
         - U.S. Bureau of Labor Statistics, JOLTS job openings rate, total nonfarm (JTS000000000000000JOR):
           https://data.bls.gov/timeseries/JTS000000000000000JOR
-        - Eurostat, Job vacancy statistics by NACE Rev. 2, quarterly data (jvs_q_r21, JVR):
+        - Eurostat, Job vacancy statistics by NACE Rev. 2, quarterly data (`jvs_q_r21`, JVR):
           https://ec.europa.eu/eurostat/databrowser/view/jvs_q_r21/default/table
-        - Eurostat, Unemployment by sex and age, monthly data (une_rt_m):
+        - Eurostat, Unemployment by sex and age, monthly data (`une_rt_m`):
           https://ec.europa.eu/eurostat/databrowser/view/une_rt_m/default/table
         - Office for National Statistics, Unemployment rate, aged 16 and over, seasonally adjusted (MGSX):
           https://www.ons.gov.uk/employmentandlabourmarket/peoplenotinwork/unemployment/timeseries/mgsx/lms
@@ -1465,7 +1465,7 @@ class JobsEconomics:
           index of wages and salaries per hour worked in industry, construction and services (Regulation (EC) No
           450/2003), quarterly, seasonally and calendar adjusted, which keeps the mix of industries fixed.
 
-        The formula is as follows, with Wage(t-n) the wage a year earlier (n = 12 months, 4 quarters or 1 year):
+        The formula is as follows, with Wage(t-n) the wage a year earlier ($$n = 12$$ months, 4 quarters or 1 year):
 
         - Wage Growth = Wage / Wage(t-n) - 1
         - Real Wage Growth = (1 + Wage Growth) / (1 + Inflation Rate) - 1
@@ -1489,7 +1489,7 @@ class JobsEconomics:
           https://data.bls.gov/timeseries/CES0500000003
         - Eurostat, Labour cost index, wages and salaries, quarterly data (lc_lci_r2_q, D11):
           https://ec.europa.eu/eurostat/databrowser/view/lc_lci_r2_q/default/table
-        - Eurostat, HICP, monthly data (index) (prc_hicp_minr):
+        - Eurostat, HICP, monthly data (index) (`prc_hicp_minr`):
           https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/default/table
         - Bank for International Settlements, Consumer prices (WS_LONG_CPI):
           https://data.bis.org/topics/CPI
@@ -1856,7 +1856,7 @@ class JobsEconomics:
             country.
 
         Notes:
-        - The ILOSTAT indicator is LAP_2GDP_NOC_RT_A.
+        - The ILOSTAT indicator is `LAP_2GDP_NOC_RT_A`.
         - Source: ILOSTAT, International Labour Organization, https://ilostat.ilo.org (CC BY 4.0).
 
         As an example:
@@ -3030,7 +3030,7 @@ class JobsEconomics:
         """
         Retrieves a weekly series of the Department of Labor's claims report, from FRED
         when a FRED API key is set and from the report otherwise, as weeks or combined
-        into months, quarters or years (see aggregate_weekly_series), and applies the
+        into months, quarters or years (see `aggregate_weekly_series`), and applies the
         rolling, trailing, growth and standardize options to that series.
 
         Args:
@@ -3109,8 +3109,8 @@ class JobsEconomics:
         quarterly or yearly data the weeks are combined into that period: by default their average, as FRED converts its
         weekly series, or the highest, lowest or last week of the period.
 
-        The formula for the monthly claims is as follows, with Claims_w the claims of week w of the N weeks ending in the
-        month:
+        The formula for the monthly claims is as follows, with $$Claims_w$$ the claims of week w of the N weeks ending in
+        the month:
 
         - Average Monthly Claims = sum(w=1..N, Claims_w) / N
         - Highest Monthly Claims = max(Claims_w)
@@ -3261,7 +3261,7 @@ class JobsEconomics:
         quarterly or yearly data the weeks are combined into that period as for the initial claims: by default their
         average, or the highest, lowest or last week.
 
-        The formula is as follows, with Claims_w the continued claims of week w of the N weeks ending in the month:
+        The formula is as follows, with $$Claims_w$$ the continued claims of week w of the N weeks ending in the month:
 
         - Average Monthly Claims = sum(w=1..N, Claims_w) / N
         - Highest Monthly Claims = max(Claims_w)
@@ -3512,7 +3512,7 @@ class JobsEconomics:
         Also known as: mortality table, qx table, survival table, actuarial table.
 
         Data source:
-        - Eurostat, Life table by age and sex (demo_mlifetable):
+        - Eurostat, Life table by age and sex (`demo_mlifetable`):
           https://ec.europa.eu/eurostat/databrowser/view/demo_mlifetable/default/table
 
         Args:

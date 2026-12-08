@@ -224,7 +224,7 @@ class Toolkit:
         be able to collect quarterly data. Next to that, you can define the start and end date to specify
         a specific range. Data retrieved from an external source (statements, prices, economic indicators and so on)
         is cached by default, so it is only retrieved again once it may have changed; what the Finance Toolkit
-        calculates itself is never cached. Set use_cached_data to False to switch this off, or to a string, e.g.
+        calculates itself is never cached. Set `use_cached_data` to False to switch this off, or to a string, e.g.
         "datasets", to store the cache in a specific location.
 
         The cache keeps track of what it already holds per ticker and per date range, so changing a parameter
@@ -234,7 +234,7 @@ class Toolkit:
         It is good to note that the Finance Toolkit will always attempt to acquire data from Financial Modeling Prep
         if an API key is set. If this isn't the case, the data comes from Yahoo Finance. In case you have an API key
         set and the current plan doesn't allow for the data to be collected, the Toolkit will automatically switch to
-        Yahoo Finance. You can disable this behaviour by setting the enforce_source variable to "FinancialModelingPrep".
+        Yahoo Finance. You can disable this behaviour by setting the `enforce_source` variable to "FinancialModelingPrep".
 
         For more information on the capabilities of the Finance Toolkit see here: https://www.jeroenbouma.com/projects/financetoolkit
 
@@ -324,10 +324,10 @@ class Toolkit:
               flat and the move of the rate lands in the return of its next trading day; a value at a
               date, such as the start and end of a stress scenario or of an attribution, takes the rate of
               that date.
-            - Financial statements: converted from the currency they are reported in, as convert_currency
+            - Financial statements: converted from the currency they are reported in, as `convert_currency`
               does to the listing currency, at the closing rate of each fiscal period for the balance
               sheet and the average rate of the fiscal period for the income and cash flow statement.
-              A currency always converts the statements, also when convert_currency is False or the FMP
+              A currency always converts the statements, also when `convert_currency` is False or the FMP
               plan is Free.
             - Company profiles, quotes and price targets (prices, market caps, dividends, ranges and
               averages), which are those of today, at the latest exchange rate, and the analyst
@@ -368,7 +368,7 @@ class Toolkit:
             companies and stay empty, and so do the ratios built on them (P/E, EPS growth); ratios built
             on the market cap (EV/EBITDA, free cash flow yield) use the summed market cap of the tickers.
             The figures are only summed when they are in one currency (the currency of the historical
-            data with convert_currency, otherwise the reported currency); for tickers in different
+            data with `convert_currency`, otherwise the reported currency); for tickers in different
             currencies no Total is added and a warning says so.
 
         Fiscal periods and calendar periods:
@@ -407,7 +407,7 @@ class Toolkit:
         Point in time:
 
             A company files its figures weeks after a period ends, so a backtest that uses them from the
-            period end knows them before the market did. With point_in_time=True, a period counts from the
+            period end knows them before the market did. With `point_in_time`=True, a period counts from the
             first day its figures were public, which takes the filing dates FinancialModelingPrep reports:
 
                 - The Accepted Date of the SEC filing: that day, or the next day when the filing was
@@ -422,31 +422,31 @@ class Toolkit:
             used (a filing date within a week of the period end). Of five tickers of which three have
             filing dates, the results hold those three. A ticker with filing dates for some periods only
             keeps those periods; the periods without one are left empty, as are periods filed after
-            end_date. Prices and other data that do not come from the statements keep every ticker.
+            `end_date`. Prices and other data that do not come from the statements keep every ticker.
 
             The statements, and every ratio and model calculated from them, then hold only the periods
-            that were public on end_date, so end_date acts as the "as of" date. Daily ratios (show_daily)
+            that were public on `end_date`, so `end_date` acts as the "as of" date. Daily ratios (`show_daily`)
             apply each period's figures from that first day, so every day only sees what was public on
             it. The figures themselves are the ones the source reports today: a later restatement
             replaces the originally filed figures, as no source in the Toolkit keeps earlier versions.
 
             Analyst estimates have no history either: FinancialModelingPrep gives today's consensus for
-            every fiscal year. With point_in_time=True they only count when end_date lies within the last
+            every fiscal year. With `point_in_time`=True they only count when `end_date` lies within the last
             7 days, and then only for the latest period: the forward ratios keep the fiscal years after
             the last one filed, and the implied cost of capital and the Frankel-Lee value only the last
-            statement period, every earlier period being empty. With an earlier end_date the analyst
+            statement period, every earlier period being empty. With an earlier `end_date` the analyst
             estimates, and everything calculated from them, are empty. The monthly analyst
             recommendations (the analyst recommendations) do have a history and are point in time.
 
             Macroeconomic data is revised for months after it is first published. toolkit.economics gets
-            point_in_time from the Toolkit and then gives the US series that come from FRED as they were
+            `point_in_time` from the Toolkit and then gives the US series that come from FRED as they were
             first published (FRED's real-time archive, ALFRED), indexed by the day each was published;
             every other indicator and country is left out with a warning, as their publishers keep only
             their revised figures. This needs a FRED API key.
 
             The factor backtests (the factor analysis of the ratios and the models, and
             the factor portfolios) apply each period's figures from its filing day whether or not
-            point_in_time is set, and a period without one from the latest common deadline for filing
+            `point_in_time` is set, and a period without one from the latest common deadline for filing
             it: four months after the end of a fiscal year, three months after a quarter.
 
             ```python
@@ -1725,7 +1725,7 @@ class Toolkit:
         The module is also available on its own, with `from financetoolkit import Economics`, without the rest of the
         Toolkit.
 
-        A Toolkit created with point_in_time=True gives an Economics module with point_in_time=True: the US series
+        A Toolkit created with `point_in_time`=True gives an Economics module with `point_in_time`=True: the US series
         from FRED as first published, indexed by the day they were published, and the other methods left out (see the
         Economics class).
 
@@ -1774,7 +1774,7 @@ class Toolkit:
     def _add_basket_total(self, statement: pd.DataFrame) -> pd.DataFrame:
         """
         Adds the "Total" of the tickers to a financial statement when the Toolkit analyses them
-        as a basket, see helpers.add_basket_total.
+        as a basket, see `helpers.add_basket_total`.
 
         The figures are summed in the currency they are in: the currency of the historical data
         when the statements are converted to it, otherwise the reported currency. When the tickers
@@ -2245,7 +2245,7 @@ class Toolkit:
         - FinancialModelingPrep keeps the latest estimate for every fiscal year, so the fiscal
         years already reported show today's estimates and look ahead: they are not the estimates
         known before those years were reported.
-        - With point_in_time, only the fiscal years after each ticker's last period filed by the
+        - With `point_in_time`, only the fiscal years after each ticker's last period filed by the
         end date are kept, and only with an end date within the last 7 days; with an earlier end
         date the estimates are empty (see "Point in time" on the Toolkit).
         - The analyst counts are "Number of Analysts Revenue" and "Number of Analysts EPS". The forward ratios are
@@ -2502,7 +2502,7 @@ class Toolkit:
           to window days after the announcement. Day 0 is the announcement date or, when that isn't a trading day, the
           next one.
         - The Benchmark Reaction is the benchmark's return between the same dates, and the Abnormal Reaction is the
-          Reaction minus the Benchmark Reaction (a market-adjusted return). Both need the Toolkit's benchmark_ticker.
+          Reaction minus the Benchmark Reaction (a market-adjusted return). Both need the Toolkit's `benchmark_ticker`.
         - The Analyst Optimism is (estimate - reported) / P and the Forecast Error |estimate - reported| / P, with P
           the share price at the close before day 0 (Frankel and Lee, 1998). A positive optimism is a consensus that
           was too high; scaled by the price, both compare across companies. P is the close as traded, as the EPS of
@@ -3119,8 +3119,8 @@ class Toolkit:
         collection from Financial Modeling Prep fails.
 
         Volatility, Excess Return and Excess Volatility are dedicated calculations in the Risk module (e.g.
-        toolkit.risk.get_volatility, toolkit.risk.get_excess_volatility) and the Performance module (e.g.
-        toolkit.performance.get_excess_return).
+        `toolkit.risk.get_volatility`, `toolkit.risk.get_excess_volatility`) and the Performance module (e.g.
+        `toolkit.performance.get_excess_return`).
 
         Also known as: OHLCV, price history, open high low close volume.
 
@@ -3173,7 +3173,7 @@ class Toolkit:
         Notes:
             - The columns are: Open (the opening price for the period), High (the highest price), Low (the lowest
               price), Close (the closing price), Adj Close (the adjusted closing price), Volume, Dividends, Return
-              (the return for the period) and Cumulative Return (the product of (1 + Return)).
+              (the return for the period) and Cumulative Return (the product of ($$1 + Return$$)).
 
         As an example:
 
@@ -3392,12 +3392,12 @@ class Toolkit:
         well. A ticker without a bar at a time another ticker has one, as it is outside the trading hours of its
         exchange or its bars start at other minutes (New York's hourly bars at 30 minutes past the hour, those of
         Amsterdam or a cryptocurrency at the full hour), repeats its last close there with a Volume of 0 and no
-        Return (see fill_nan).
+        Return (see `fill_nan`).
 
         The benchmark ticker comes along with the results, SPY (the S&P 500) by default but any ticker can be chosen,
         as models such as CAPM, Alpha and Beta measure a ticker against it.
 
-        Volatility is a dedicated calculation in the Risk module (e.g. toolkit.risk.get_volatility).
+        Volatility is a dedicated calculation in the Risk module (e.g. `toolkit.risk.get_volatility`).
 
         Also known as: tick data, minute data, intraday price history.
 
@@ -3441,7 +3441,7 @@ class Toolkit:
               whose exchange time zone is not known keeps the exchange's own time, with a warning.
             - The columns are: Open (the opening price for the period), High (the highest price), Low (the lowest
               price), Close (the closing price), Volume, Return (the return for the period) and Cumulative Return (the
-              product of (1 + Return)).
+              product of ($$1 + Return$$)).
             - The data is retrieved once per period, return column and NaN filling, so calling again with other values
               retrieves it again.
 
@@ -4249,7 +4249,7 @@ class Toolkit:
         )
 
     def _remove_invalid(self) -> None:
-        """Drops the tickers without data when remove_invalid_tickers is set, as the other getters do."""
+        """Drops the tickers without data when `remove_invalid_tickers` is set, as the other getters do."""
         if self._remove_invalid_tickers:
             self._tickers = [
                 ticker
@@ -6553,7 +6553,7 @@ class Toolkit:
         Also known as: listing details, instrument information, exchange and currency.
 
         Data source:
-        - Yahoo Finance, history metadata (Ticker.get_history_metadata):
+        - Yahoo Finance, history metadata (`Ticker.get_history_metadata`):
           https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.get_history_metadata.html
         - FinancialModelingPrep, Company Profile Data (profile):
           https://site.financialmodelingprep.com/developer/docs/stable/profile-symbol
@@ -7211,7 +7211,7 @@ class Toolkit:
         Data source:
         - FinancialModelingPrep, Balance Sheet Statement (balance-sheet-statement):
           https://site.financialmodelingprep.com/developer/docs/stable/balance-sheet-statement
-        - Yahoo Finance, balance sheet (Ticker.get_balance_sheet):
+        - Yahoo Finance, balance sheet (`Ticker.get_balance_sheet`):
           https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.get_balance_sheet.html
         - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
           https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
@@ -7449,7 +7449,7 @@ class Toolkit:
         Data source:
         - FinancialModelingPrep, Income Statement (income-statement):
           https://site.financialmodelingprep.com/developer/docs/stable/income-statement
-        - Yahoo Finance, income statement (Ticker.get_income_stmt):
+        - Yahoo Finance, income statement (`Ticker.get_income_stmt`):
           https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.get_income_stmt.html
         - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
           https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
@@ -7710,7 +7710,7 @@ class Toolkit:
         Data source:
         - FinancialModelingPrep, Cash Flow Statement (cash-flow-statement):
           https://site.financialmodelingprep.com/developer/docs/stable/cashflow-statement
-        - Yahoo Finance, cash flow statement (Ticker.get_cashflow):
+        - Yahoo Finance, cash flow statement (`Ticker.get_cashflow`):
           https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.get_cashflow.html
         - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
           https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
@@ -7969,11 +7969,11 @@ class Toolkit:
           https://site.financialmodelingprep.com/developer/docs/stable/income-statement
         - FinancialModelingPrep, Cash Flow Statement (cash-flow-statement):
           https://site.financialmodelingprep.com/developer/docs/stable/cashflow-statement
-        - Yahoo Finance, balance sheet (Ticker.get_balance_sheet):
+        - Yahoo Finance, balance sheet (`Ticker.get_balance_sheet`):
           https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.get_balance_sheet.html
-        - Yahoo Finance, income statement (Ticker.get_income_stmt):
+        - Yahoo Finance, income statement (`Ticker.get_income_stmt`):
           https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.get_income_stmt.html
-        - Yahoo Finance, cash flow statement (Ticker.get_cashflow):
+        - Yahoo Finance, cash flow statement (`Ticker.get_cashflow`):
           https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.get_cashflow.html
 
         Args:
@@ -8224,7 +8224,7 @@ class Toolkit:
         Returns the historical data of a period for the modules, retrieved when a calculation
         first asks for that period. The daily data is downloaded once and the weekly, monthly,
         quarterly and yearly data is converted from it; the intraday data is only downloaded
-        when the Toolkit has an intraday_period. Every period covers the start to the end date
+        when the Toolkit has an `intraday_period`. Every period covers the start to the end date
         of the Toolkit, as the historical data returns it, also when the historical data was
         supplied over a longer range.
 
@@ -8528,7 +8528,7 @@ class Toolkit:
         """
         Returns the daily exchange rates that convert these currencies to the currency of the
         Toolkit, or to another currency. They start ten days before the prices the technical
-        indicators look back on (PRICE_LOOKBACK_DAYS before the start date), so the first days
+        indicators look back on (`PRICE_LOOKBACK_DAYS` before the start date), so the first days
         have the last rate before them, and run up to today, so a quote or profile takes the
         latest rate. The rates up to the end date and those of the last month are asked apart,
         as one request from long ago up to today would have more rows than FinancialModelingPrep
@@ -8606,7 +8606,7 @@ class Toolkit:
         """
         Converts daily historical data from the currency each ticker and the Benchmark is
         listed in to the currency of the Toolkit at the exchange rate of each day (see
-        historical_model.convert_historical_data_currency), as it is retrieved.
+        `historical_model.convert_historical_data_currency`), as it is retrieved.
 
         A ticker without a known currency (an index such as ^STOXX50E) is not converted, and
         prices without an exchange rate (from before it starts, or of a rate there is none
@@ -8870,11 +8870,11 @@ class Toolkit:
 
     def _point_in_time_analyst_estimates(self, estimates: pd.DataFrame) -> pd.DataFrame:
         """
-        Keeps the analyst estimates that were known on the end date when point_in_time is set.
+        Keeps the analyst estimates that were known on the end date when `point_in_time` is set.
 
         FinancialModelingPrep has no history of the estimates: it gives today's consensus for
         every fiscal year, including the years already reported. They are therefore only known
-        when the end date lies within ANALYST_ESTIMATES_POINT_IN_TIME_DAYS of today, and then
+        when the end date lies within `ANALYST_ESTIMATES_POINT_IN_TIME_DAYS` of today, and then
         only for the fiscal periods after each ticker's last period filed by the end date: an
         estimate for a period already filed is the one the analysts hold today, not the one
         they held before the filing. A ticker without filed periods (see "Point in time" on the
@@ -8945,7 +8945,7 @@ class Toolkit:
         """
         Converts the analyst estimates from the currency each company reports in to the
         currency of the Toolkit, or without one to the currency of its prices when the
-        financial statements are converted (convert_currency), at the exchange rate of the
+        financial statements are converted (`convert_currency`), at the exchange rate of the
         end date, the rate of the last price of the historical data. A forward P/E then
         divides a price by earnings in the same currency, also for a company listed in
         another currency than it reports in. The numbers of analysts stay as they are.
@@ -8992,7 +8992,7 @@ class Toolkit:
     def _get_lookback_historical_data(self, period: str) -> pd.DataFrame:
         """
         Returns the historical data of a period for the Technicals module and the daily
-        ratios: the prices of the other modules preceded by the PRICE_LOOKBACK_DAYS before the
+        ratios: the prices of the other modules preceded by the `PRICE_LOOKBACK_DAYS` before the
         start date. An indicator smoothed with Wilder's method or an exponential moving
         average (RSI, ATR, ADX, MACD and others) depends on every earlier price and a moving
         average needs its window of prices before it exists, so an indicator calculated from
@@ -9163,7 +9163,7 @@ class Toolkit:
         ratios take, and what the closing and average exchange rates of the statements are taken
         over. They come from the Period End Date statistic
         (FinancialModelingPrep) and otherwise from the latest date the period can end on given
-        its label and _fiscal_year_adjustments (see helpers.determine_period_end_dates).
+        its label and _fiscal_year_adjustments (see `helpers.determine_period_end_dates`).
 
         Args:
             statement (pd.DataFrame | None, optional): The statement whose periods and tickers
@@ -9192,11 +9192,11 @@ class Toolkit:
         """
         Returns the first day the figures of every statement column were public per ticker:
         the filing day FinancialModelingPrep reports, NaT for a period without one (see
-        helpers.determine_availability_dates and "Point in time" on the Toolkit). The Total of a
+        `helpers.determine_availability_dates` and "Point in time" on the Toolkit). The Total of a
         basket is public once every ticker in it has filed, the latest of their days.
 
-        The factor backtests take these days whether or not point_in_time is set, with
-        filing_deadline: a period without a filing date (Yahoo Finance data, supplied statements
+        The factor backtests take these days whether or not `point_in_time` is set, with
+        `filing_deadline`: a period without a filing date (Yahoo Finance data, supplied statements
         and companies that do not file with the SEC) then counts from its period end plus the
         latest common deadline for filing it, four months after a fiscal year and three after a
         quarter, so that none of their returns uses figures that were not public yet.
@@ -9242,7 +9242,7 @@ class Toolkit:
     ) -> pd.DataFrame:
         """
         Returns the day from which daily ratios apply each period's figures: the filing day
-        with point_in_time and otherwise the period end.
+        with `point_in_time` and otherwise the period end.
 
         Args:
             statement (pd.DataFrame | None, optional): The statement whose periods and tickers
@@ -9262,7 +9262,7 @@ class Toolkit:
         statements do not report, such as the accumulated depreciation and the gross property,
         plant and equipment. It goes through the same normalization, cache, currency conversion
         and point-in-time filter as the balance sheet itself, so its rows and periods line up
-        with it. Supplied statements and enforce_source="FinancialModelingPrep" keep it empty.
+        with it. Supplied statements and `enforce_source`="FinancialModelingPrep" keep it empty.
 
         Returns:
             pd.DataFrame: The Yahoo Finance balance sheet, with the tickers and items as index
@@ -9317,7 +9317,7 @@ class Toolkit:
 
     def _remove_unfiled_periods(self, statement: pd.DataFrame) -> pd.DataFrame:
         """
-        Removes the figures that were not yet public on the end date when point_in_time is set:
+        Removes the figures that were not yet public on the end date when `point_in_time` is set:
         each ticker's periods filed after the end date, or without a filing date, become NaN,
         periods no ticker had filed are left out, and tickers without a filing date for any
         period are left out entirely (logged once per ticker).
@@ -9594,7 +9594,7 @@ class Toolkit:
         Show what the cache currently holds, grouped by source and dataset.
 
         The cache stores data per source, per dataset and per entity (a ticker, a country, a series identifier), which
-        makes it possible to remove part of it rather than all of it. Its contents are the counterpart to clear_cache:
+        makes it possible to remove part of it rather than all of it. Its contents are the counterpart to `clear_cache`:
         they show what is there, so that removing something is an informed decision.
 
         The cache is inspected even when this Toolkit was created without cached data, so a cache filled by an earlier

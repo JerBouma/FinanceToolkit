@@ -165,7 +165,7 @@ def _zero_rates(
 ) -> np.ndarray:
     """
     Computes the annually compounded zero rate of a maturity in every scenario and year
-    from the affine term structure of the model: the discount factor is exp(phi + psi x).
+    from the affine term structure of the model: the discount factor is $$exp(phi + psi x)$$.
 
     Args:
         phi (np.ndarray): The phi parameter per maturity (rows) and year (columns).

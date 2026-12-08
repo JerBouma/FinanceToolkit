@@ -36,9 +36,9 @@ def get_risk_neutral_density(
     - f(K) = exp(r * t) * C_KK(K)
     - C_KK(K) = (C(K - h) - 2 * C(K) + C(K + h)) / h^2
 
-    Where C(K) is the Black-Scholes call price at strike K, using the SVI-smoothed
+    Where $$C(K)$$ is the Black-Scholes call price at strike K, using the SVI-smoothed
     implied volatility at that strike (rather than the raw, noisy market quotes),
-    r is the continuously compounded risk-free rate and t is the time to expiration. C_KK is the second
+    r is the continuously compounded risk-free rate and t is the time to expiration. $$C_KK$$ is the second
     derivative of the call price in the strike, approximated numerically by the three-point central difference
     of the where line on a fine, evenly-spaced strike grid with spacing h, since the smile only gives implied
     volatility at a sparse set of traded strikes.

@@ -27,10 +27,10 @@ def get_delta_hedging_profit_and_loss(
     and delta hedging it until expiration: how much the hedged seller gains or loses on one
     or more price paths (Hull, 2022, chapter 19).
 
-    The seller receives the option value V_0, the Black-Scholes value at the volatility σ, buys the delta Δ_i
-    in shares, the Black-Scholes delta at t_i with the hedging volatility (σ unless given), keeps the rest in
-    cash at the risk free rate and rebalances to the new delta every `rebalancing_interval` observations. The
-    formula is as follows:
+    The seller receives the option value $$V_0$$, the Black-Scholes value at the volatility $$sigma$$, buys
+    the delta $$Delta_i$$ in shares, the Black-Scholes delta at $$t_i$$ with the hedging volatility
+    ($$sigma$$ unless given), keeps the rest in cash at the risk free rate and rebalances to the new delta
+    every `rebalancing_interval` observations. The formula is as follows:
 
         - Cash_0 = V_0 - Delta_0 * S_0 - k * abs(Delta_0) * S_0
         - Cash_{i+1} = Cash_i * exp(r * Delta t) + Delta_i * D_{i+1} - (Delta_{i+1} - Delta_i) * S_{i+1} -
@@ -43,11 +43,12 @@ def get_delta_hedging_profit_and_loss(
     one for a put) and none otherwise, as in Hull's example, so that trade costs as well.
 
     With continuous rebalancing and no costs the profit and loss is zero when the stock
-    moves with the volatility σ. Discrete rebalancing leaves a hedging error with a mean
+    moves with the volatility $$sigma$$. Discrete rebalancing leaves a hedging error with a mean
     near zero and a standard deviation that falls with the square root of the number of
-    rebalances (see get_hedging_error_approximation). A realized volatility above σ makes the
-    seller lose about ½ Γ S² (σ²_realized - σ²) per unit of time (Wilmott, 2006), and costs
-    make the seller lose about k sqrt(2 / π) σ S² Γ sqrt(Δt) per rebalance (Leland, 1985).
+    rebalances (see `get_hedging_error_approximation`). A realized volatility above $$sigma$$ makes
+    the seller lose about $$Gamma * S^2 * (sigma_realized^2 - sigma^2) / 2$$ per unit of time
+    (Wilmott, 2006), and costs make the seller lose about
+    $$k * sqrt(2 / pi) * sigma * S^2 * Gamma * sqrt(Delta t)$$ per rebalance (Leland, 1985).
 
     For more information, see the following sources:
 
@@ -184,7 +185,7 @@ def get_delta_hedging_simulation(
     """
     Calculate the distribution of the hedging error of a delta-hedged option: how much
     selling and delta hedging the option gains or loses across simulated Geometric Brownian
-    Motion paths of the stock, each hedged with get_delta_hedging_profit_and_loss.
+    Motion paths of the stock, each hedged with `get_delta_hedging_profit_and_loss`.
 
     The option is sold at the implied volatility and hedged with its delta, while the stock
     moves with the volatility given, with Z a standard normal draw. The formula is as follows:
@@ -194,8 +195,8 @@ def get_delta_hedging_simulation(
     with the drift μ (the risk free rate unless given), observed `steps` times and rebalanced
     every `rebalancing_interval` observations. With the implied volatility equal to the
     volatility and no costs, the mean of the profit and loss is near zero and its standard
-    deviation follows get_hedging_error_approximation; halving the time between rebalances
-    shrinks it by about sqrt(2).
+    deviation follows `get_hedging_error_approximation`; halving the time between rebalances
+    shrinks it by about $$sqrt(2)$$.
 
     Referenced against:
     - FinancePy, simulate_hedge_paths: https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/models/black_scholes_hedging_sim.py#L592

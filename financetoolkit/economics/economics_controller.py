@@ -133,7 +133,7 @@ class EconomicsBase:
                 than answered with revised data. See "Point in time" below. Defaults to False.
 
         Point in time:
-            With point_in_time=True, a method of a FRED series returns each observation's first
+            With `point_in_time`=True, a method of a FRED series returns each observation's first
             published value (FRED's output type "initial release only"), and every row is indexed by
             the day it was published rather than by the period it measures. A month of nonfarm
             payrolls appears on the day of its Employment Situation report with the value of that
@@ -285,9 +285,9 @@ class EconomicsBase:
         countries: list[str] | str | None,
     ) -> pd.DataFrame:
         """
-        Retrieves several sources at the same time and combines them with combine_sources,
+        Retrieves several sources at the same time and combines them with `combine_sources`,
         in the order given. A source that only publishes one country is left out when that
-        country is not requested, since it would contribute nothing else. With point_in_time,
+        country is not requested, since it would contribute nothing else. With `point_in_time`,
         only the US source (FRED) is retrieved, as the others keep no first releases.
 
         Args:
@@ -476,7 +476,7 @@ class EconomicsBase:
         Retrieves the US Consumer Price Index for All Urban Consumers (CPI-U), not
         seasonally adjusted, or its annual rate of change. All items come from the BLS API
         (about the last three years, for the months it publishes before the BIS), or from
-        FRED with point_in_time; the core index and the components from FRED when a FRED API
+        FRED with `point_in_time`; the core index and the components from FRED when a FRED API
         key is set, for the full history, and from the BLS otherwise.
 
         Args:
@@ -604,7 +604,7 @@ class EconomicsBase:
     ) -> pd.DataFrame:
         """
         Retrieves a curve per requested country and combines them with a column per country
-        and maturity, the layout of FixedIncome.get_government_bond_yield_curve.
+        and maturity, the layout of `FixedIncome.get_government_bond_yield_curve`.
 
         Args:
             sources (dict): Per country, a function of the start date that returns its daily

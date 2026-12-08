@@ -340,7 +340,7 @@ def fit_nelson_siegel_svensson(
 ) -> dict[str, float]:
     """
     Fit the Nelson-Siegel-Svensson (or Nelson-Siegel) model to one yield curve, see
-    fit_nelson_siegel_curves.
+    `fit_nelson_siegel_curves`.
 
     Args:
         maturities (np.ndarray): The maturities in years.
@@ -381,7 +381,7 @@ def bill_yields_to_annual(
 
         - Bond-equivalent: the US Treasury's bond-equivalent yield, simple interest up to
           half a year and for a longer bill a half-year compounding step followed by simple
-          interest for the rest, 1 + annual rate = [(1 + y min(m, ½)) (1 + y max(m - ½, 0))]^(1/m)
+          interest for the rest, 1 + annual rate = [(1 + y min(m, ½)) ($$1 + y$$ max(m - ½, 0))]^(1/m)
         - Actual/365: simple interest over the actual days on a 365-day year, as the Government
           of Canada quotes its treasury bills, 1 + annual rate = (1 + y m)^(1/m)
         - Actual/360: simple interest over the actual days on a 360-day year, as the Swedish
@@ -448,11 +448,13 @@ def bootstrap_zero_rates(
     discounted, so that every par bond prices at par.
 
     Maturities up to one year are treated as zero-coupon (bills), so only their compounding
-    changes (see bill_yields_to_annual); longer ones as bonds paying `frequency` coupons a
+    changes (see `bill_yields_to_annual`); longer ones as bonds paying `frequency` coupons a
     year at their par yield. The par yields are interpolated linearly to every coupon date,
-    and each discount factor follows from the earlier ones:
+    and each discount factor follows from the earlier ones. The formula is as follows:
 
-        P(t_n) = (1 - c/f Σ_{i<n} P(t_i)) / (1 + c/f)
+    - P(t_n) = (1 - c / f * sum(i=1..n-1, P(t_i))) / (1 + c / f)
+
+    with c the par yield of maturity $$t_n$$ and f the `frequency`.
 
     The zero rates between two quoted maturities follow from the interpolated par yields, so
     they are not a straight line between the zero rates of those maturities. A bond priced on

@@ -331,14 +331,15 @@ class BreadthTechnicals:
 
         The formula for the McClellan Oscillator is as follows:
 
-        - McClellan Oscillator = EMA(Advance-Decline Signal, `short_ema_window`) - EMA(Advance-Decline Signal,
-          `long_ema_window`)
+        - McClellan Oscillator = EMA(Advance-Decline Signal, n_{EMA,short}) - EMA(Advance-Decline Signal,
+          n_{EMA,long})
 
         Where the Advance-Decline Signal is +1 on a period the ticker closed higher, -1 on one it closed lower and 0
-        otherwise, and EMA(x, n) the exponential moving average of x over n periods, 19 and 39 periods by default. These
-        windows give the smoothing constants of 0.10 and 0.05 of the McClellans' 10% and 5% trends, as 2 / (n + 1). The
-        first close has no previous one and is left out. Above zero the ticker has been rising more persistently of late
-        than over the longer average, below zero falling.
+        otherwise, and $$EMA(x, n)$$ the exponential moving average of x over n periods, 19 and 39 periods by default.
+        These windows give the smoothing constants of 0.10 and 0.05 of the McClellans' 10% and 5% trends, as
+        $$2 / (n + 1)$$. The first close has no previous one and is left out. Above zero the ticker has been rising more
+        persistently of late than over the longer average, below zero falling. Here $$n_{EMA,short}$$ is the
+        `short_ema_window` and $$n_{EMA,long}$$ the `long_ema_window`.
 
         On a single ticker the oscillator measures the persistence of its direction rather than the size of its moves: it
         is bounded by -2 and 2, and a value near 1 means the recent periods were mostly up while the longer average still
@@ -1017,12 +1018,13 @@ class BreadthTechnicals:
 
         The formula for the Chaikin Oscillator is as follows:
 
-        - Chaikin Oscillator = EMA(ADL, `short_window`) - EMA(ADL, `long_window`)
+        - Chaikin Oscillator = EMA(ADL, n_short) - EMA(ADL, n_long)
 
         Where ADL is the Accumulation/Distribution Line, the running total of the volume weighted by where the close sits
-        in the period's range, from +1 at the high to -1 at the low, and EMA(x, n) the exponential moving average of x
+        in the period's range, from +1 at the high to -1 at the low, and $$EMA(x, n)$$ the exponential moving average of x
         over n periods, 3 and 10 by default. With the dividend-adjusted close, the high and the low are adjusted by the
-        same factor. A rise above zero shows accumulation gaining momentum, a fall below zero distribution.
+        same factor. A rise above zero shows accumulation gaining momentum, a fall below zero distribution. Here
+        $$n_short$$ is the `short_window` and $$n_long$$ the `long_window`.
 
         The oscillator is to the Accumulation/Distribution Line what the MACD is to the price: it shows whether the line
         rises faster or slower than it did recently, so it turns before the line does. Its value is in shares, the unit of
@@ -1213,11 +1215,11 @@ class BreadthTechnicals:
         - Twiggs Money Flow Volume = Volume * ((Close - True Low) - (True High - Close)) / (True High - True Low)
 
         The TMF divides Wilder's moving average of that money flow volume over the last n periods by that of the
-        volume, Wilder's moving average being an exponential moving average with a smoothing factor of 1 / n:
+        volume, Wilder's moving average being an exponential moving average with a smoothing factor of $$1 / n$$:
 
         - TMF = Wilder MA(Twiggs Money Flow Volume, n) / Wilder MA(Volume, n)
 
-        Twiggs uses n = 21. Like the Chaikin Money Flow, it runs between -1 and 1, above zero when buying pressure
+        Twiggs uses $$n = 21$$. Like the Chaikin Money Flow, it runs between -1 and 1, above zero when buying pressure
         dominates and below zero when selling pressure does. Twiggs used crossings of zero and divergences from the
         price as signals.
 
@@ -1376,15 +1378,16 @@ class BreadthTechnicals:
         The formula for the Ease of Movement is as follows:
 
         - Distance Moved = (High(t) + Low(t)) / 2 - (High(t-1) + Low(t-1)) / 2
-        - Box Ratio = (Volume / `volume_divisor`) / (High - Low)
+        - Box Ratio = (Volume / Volume Divisor) / (High - Low)
         - Raw EMV = Distance Moved / Box Ratio
-        - EMV = SMA(Raw EMV, `window`)
+        - EMV = SMA(Raw EMV, n)
 
         Where High and Low are the period's high and low, Volume the number of shares traded, the volume divisor
         100,000,000 by default to scale the volume down to the size of the price range, and SMA the simple moving average
         over the window, 14 periods by default. With the dividend-adjusted close, the high and the low are adjusted by the
         same factor. High positive readings mean price is moving up easily on relatively little volume; high negative
-        readings mean price is moving down easily on relatively little volume.
+        readings mean price is moving down easily on relatively little volume. Here Volume Divisor is the `volume_divisor`
+        and $$n$$ the `window`.
 
         Arms built the indicator on the idea behind his Equivolume charts: a move on light volume across a wide range
         shows a market that moves without resistance, while heavy volume in a narrow range shows a market that struggles.
@@ -2056,11 +2059,11 @@ class BreadthTechnicals:
         - CM = CM(t-1) + DM if Trend = Trend(t-1)
         - CM = DM(t-1) + DM if Trend != Trend(t-1)
         - Volume Force = Volume * abs(2 * DM / CM - 1) * Trend * 100
-        - KVO = EMA(Volume Force, `short_window`) - EMA(Volume Force, `long_window`)
+        - KVO = EMA(Volume Force, n_short) - EMA(Volume Force, n_long)
 
         Where HLC is High + Low + Close, the Trend keeps its value of the period before when HLC is unchanged, DM is the
         range of the period, High - Low, and CM the range accumulated since the trend last turned. The Signal Line is an
-        EMA of the KVO over the signal window.
+        EMA of the KVO over the signal window. Here $$n_short$$ is the `short_window` and $$n_long$$ the `long_window`.
 
         Klinger designed it to follow the long-term flow of money while staying sensitive to short-term
         reversals: the KVO crossing its signal line, or diverging from price at a new high or low, is his
@@ -2214,12 +2217,12 @@ class BreadthTechnicals:
 
         The formula for the Market Facilitation Index is as follows:
 
-        - Market Facilitation Index = (High - Low) / (Volume / `volume_divisor`)
+        - Market Facilitation Index = (High - Low) / (Volume / Volume Divisor)
 
         Where High and Low are the period's high and low and Volume the number of shares traded, scaled down by the volume
         divisor, 100,000,000 by default, to the size of the price range. With the dividend-adjusted close, the high and
         the low are adjusted by the same factor. The index depends on the price and the number of shares traded, so it is
-        read against its own history rather than compared across tickers.
+        read against its own history rather than compared across tickers. Here Volume Divisor is the `volume_divisor`.
 
         The index answers how much the price moved for the trading that took place: a high value is a wide range on light
         volume, a market that moves easily, and a low value a narrow range on heavy volume, a market where buyers and
@@ -2585,12 +2588,12 @@ class BreadthTechnicals:
         Notes:
         - The method retrieves the volumes of the specified `period` and calculates the Relative Volume for
           each asset in the Toolkit instance.
-        - n is `window`; method="z_score" gives the volume z-score.
+        - n is `window`; `method="z_score"` gives the volume z-score.
         - It agrees with TA-Lib's RVOL. A ticker without volume, such as an index or a currency pair, has no
           Relative Volume (NaN).
-        - The volume z-score takes the sample standard deviation (ddof=1) of the same earlier periods as the
-          average. pandas-ta's vhm includes the current period and takes the population standard deviation over
-          610 periods by default, so it differs by design. A window without any change in volume is NaN.
+        - The volume z-score takes the sample standard deviation (with $$n - 1$$ in the denominator) of the same earlier
+          periods as the average. pandas-ta's vhm includes the current period and takes the population standard deviation
+          over 610 periods by default, so it differs by design. A window without any change in volume is NaN.
 
         As an example:
 
@@ -2685,17 +2688,18 @@ class BreadthTechnicals:
         The formula for the Volume Flow Indicator is as follows:
 
         - Volatility = StdDev(ln(Typical Price / Typical Price(t-1)), 30)
-        - Cutoff = `coefficient` * Volatility * Close
-        - Capped Volume = min(Volume, `volume_coefficient` * Average Volume)
+        - Cutoff = Coefficient * Volatility * Close
+        - Capped Volume = min(Volume, Volume Coefficient * Average Volume)
         - Signed Volume = Capped Volume if Change > Cutoff
         - Signed Volume = -Capped Volume if Change < -Cutoff
-        - VFI = EMA(Sum(Signed Volume, `window`) / Average Volume, `smooth_window`)
+        - VFI = EMA(Sum(Signed Volume, n) / Average Volume, n_smooth)
 
         Where the Typical Price is the average of the high, low and close and the Change its change from the period
         before, the Volatility is the population standard deviation of the log changes of the Typical Price over 30
         periods and the Average Volume the average volume over the n periods before the current one. The Signed Volume is
         0 when the Change lies within the Cutoff either way, and the two coefficients set the cutoff and the cap on the
-        volume.
+        volume. Here Coefficient is the `coefficient`, Volume Coefficient the `volume_coefficient`, $$n$$ the `window` and
+        $$n_smooth$$ the `smooth_window`.
 
         Katsanos read a VFI above zero as a bullish flow of money and below zero as a bearish one, a crossing of zero
         as a change in trend and a divergence from price as an early warning. The VFI is in units of the average
@@ -2753,11 +2757,10 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: Volume Flow Indicator values, in units of the average volume.
 
         Notes:
-        - The volatility is the population standard deviation (ddof=0), as in Katsanos' MetaStock formula:
-          it only sets the cutoff of the indicator's definition, so it follows the primary source, as the
-          Bollinger Bands do. The VFI agrees with pandas-ta-classic's `vfi` exactly. finta uses the sample
-          deviation (ddof=1), a 1.7% larger cutoff, and differs wherever a move falls between the two
-          cutoffs.
+        - The volatility is the population standard deviation (with n in the denominator), as in Katsanos' MetaStock
+          formula: it only sets the cutoff of the indicator's definition, so it follows the primary source, as the
+          Bollinger Bands do. The VFI agrees with pandas-ta-classic's `vfi` exactly. finta uses the sample deviation (with
+          $$n - 1$$ in the denominator), a 1.7% larger cutoff, and differs wherever a move falls between the two cutoffs.
 
         As an example:
 
@@ -2852,12 +2855,13 @@ class BreadthTechnicals:
 
         - Typical Price = (High + Low + Close) / 3
         - Money Flow = Close - (High + Low) / 2 + Typical Price - Typical Price(t-1)
-        - Signed Volume = Volume if Money Flow > `cutoff` * Close
-        - Signed Volume = -Volume if Money Flow < -`cutoff` * Close
-        - Signed Volume = 0 if abs(Money Flow) <= `cutoff` * Close
-        - FVE = Sum(Signed Volume, `window`) / Sum(Volume, `window`)
+        - Signed Volume = Volume if Money Flow > Cutoff * Close
+        - Signed Volume = -Volume if Money Flow < -Cutoff * Close
+        - Signed Volume = 0 if abs(Money Flow) <= Cutoff * Close
+        - FVE = Sum(Signed Volume, n) / Sum(Volume, n)
 
-        Where the cutoff is the share of the close a move needs to count as flow.
+        Where the cutoff is the share of the close a move needs to count as flow. Here Cutoff is the `cutoff` and $$n$$
+        the `window`.
 
         A rising FVE while price moves sideways points to accumulation ahead of a breakout, a falling one to
         distribution. As a share of volume it lies between -1 and 1 and is comparable across tickers.
@@ -2996,11 +3000,12 @@ class BreadthTechnicals:
         The formula for the Volume Zone Oscillator is as follows:
 
         - Signed Volume = sign(Close - Close(t-1)) * Volume
-        - VZO = EMA(Signed Volume, `window`) / EMA(Volume, `window`)
+        - VZO = EMA(Signed Volume, n) / EMA(Volume, n)
 
         Where Close(t-1) is the previous close, sign the direction of the change (0 when unchanged), Volume the volume of
         the period and EMA the exponential moving average over the window, 14 periods by default. The VZO is a decimal:
-        0.40 means the volume of rising periods exceeded that of falling periods by 40% of the average volume.
+        0.40 means the volume of rising periods exceeded that of falling periods by 40% of the average volume. Here $$n$$
+        is the `window`.
 
         Khalil and Steckler read it in zones: above 0.05 the trend is bullish and above 0.40 overbought (0.60 extremely),
         below -0.05 bearish and below -0.40 oversold (-0.60 extremely), with crossings of zero and of the 0.40 lines as
@@ -3439,9 +3444,11 @@ class BreadthTechnicals:
 
         The formula for the Buying and Selling Pressure is as follows:
 
-        - Relative Volume = Volume / EMA(Volume, `window`)
-        - Buying Pressure = EMA((Close - Low) / EMA(Close - Low, `window`) * Relative Volume, `smooth_window`)
-        - Selling Pressure = EMA((High - Close) / EMA(High - Close, `window`) * Relative Volume, `smooth_window`)
+        - Relative Volume = Volume / EMA(Volume, n)
+        - Buying Pressure = EMA((Close - Low) / EMA(Close - Low, n) * Relative Volume, n_smooth)
+        - Selling Pressure = EMA((High - Close) / EMA(High - Close, n) * Relative Volume, n_smooth)
+
+        Where $$n$$ is the `window` and $$n_smooth$$ the `smooth_window`.
 
         Both lines are ratios around 1 (the usual pressure on the usual volume). Buying pressure above
         selling pressure points to accumulation, and a crossing of the two to a change in who is in control.
@@ -3590,16 +3597,17 @@ class BreadthTechnicals:
         The formula for the Archer On-Balance Volume is as follows:
 
         - OBV = OBV(t-1) + sign(Close - Close(t-1)) * Volume
-        - Fast Average = EMA(OBV, `short_window`)
-        - Slow Average = EMA(OBV, `long_window`)
-        - Minimum = Min(OBV, `extreme_window`)
-        - Maximum = Max(OBV, `extreme_window`)
-        - Fast Change = Fast Average - Fast Average(t-`run_window`)
-        - Slow Change = Slow Average - Slow Average(t-`run_window`)
+        - Fast Average = EMA(OBV, n_short)
+        - Slow Average = EMA(OBV, n_long)
+        - Minimum = Min(OBV, n_extreme)
+        - Maximum = Max(OBV, n_extreme)
+        - Fast Change = Fast Average - Fast Average(t-n_run)
+        - Slow Change = Slow Average - Slow Average(t-n_run)
 
         Where the OBV starts at 0 on the start date. The Long Run is 1 when the Fast Change is positive and the Slow
-        Change is not zero, else 0; the Short Run is 1 when the Fast Change is negative and the Slow Change is not
-        zero, else 0.
+        Change is not zero, else 0; the Short Run is 1 when the Fast Change is negative and the Slow Change is not zero,
+        else 0. Here $$n_short$$ is the `short_window`, $$n_long$$ the `long_window`, $$n_extreme$$ the `extreme_window`
+        and $$n_run$$ the `run_window`.
 
         For more information, see the following sources:
 
@@ -3746,12 +3754,12 @@ class BreadthTechnicals:
 
         The formula for the Volume Profile is as follows:
 
-        - Bin Edge_k = Min(Close) + k * (Max(Close) - Min(Close)) / `bins`
+        - Bin Edge_k = Min(Close) + k * (Max(Close) - Min(Close)) / Bins
 
-        Where the closes are split into B bins between the lowest and highest close, with edges Bin Edge_k for k
-        from 0 to B. Per bin, the Up Volume sums the volume of the periods whose close lies in the bin and rose
-        (Close > Close(t-1)), the Down Volume that of the periods whose close lies in the bin and fell
-        (Close < Close(t-1)), and the Total Volume that of all periods whose close lies in the bin.
+        Where the closes are split into B bins between the lowest and highest close, with edges $$Bin Edge_k$$ for k from
+        0 to B. Per bin, the Up Volume sums the volume of the periods whose close lies in the bin and rose (Close >
+        Close(t-1)), the Down Volume that of the periods whose close lies in the bin and fell (Close < Close(t-1)), and
+        the Total Volume that of all periods whose close lies in the bin. Here Bins is the `bins`.
 
         Bins with a lot of volume are prices at which many positions were opened, which tend to act as
         support or resistance when price returns to them; the bin with the most volume is the point of
@@ -3894,7 +3902,7 @@ class BreadthTechnicals:
         - Percentage Above the short and long moving average: the share of tickers trading
           above their 50 and 200-period average, a gauge of how broad a trend is.
         - New Highs and New Lows: the tickers whose close is above the highest (below the
-          lowest) close of the previous n - 1 periods, so the highest or lowest of the last n
+          lowest) close of the previous $$n - 1$$ periods, so the highest or lowest of the last n
           periods; a close that only equals the previous high is no new high. NaN until at
           least one ticker has a full window.
 
@@ -3934,14 +3942,14 @@ class BreadthTechnicals:
             pd.DataFrame: The breadth measures per date.
 
         Notes:
-        - Related measures: Discovery.get_index_constituents lists the constituents of an index, and its date
+        - Related measures: `Discovery.get_index_constituents` lists the constituents of an index, and its date
           argument gives the members on the first date of the window.
-        - The window of the new highs and lows is high_low_window.
+        - The window of the new highs and lows is `high_low_window`.
         - The Benchmark (and a Portfolio) are left out. A constituent counts on the dates it
           traded, and its changes, moving averages and highs and lows run over its own closes: on
           a date only a cryptocurrency in the Toolkit traded, such as a weekend, only the
           cryptocurrency counts, and the McClellan averages then skip that date (see
-          breadth_model.get_market_breadth).
+          `breadth_model.get_market_breadth`).
 
         As an example:
 
@@ -4027,12 +4035,12 @@ class BreadthTechnicals:
 
         The formula for the Time Segmented Volume is as follows:
 
-        - TSV = Sum((Close(t) - Close(t-1)) * Volume(t), `window`)
-        - Signal Line = SMA(TSV, `signal_window`)
+        - TSV = Sum((Close(t) - Close(t-1)) * Volume(t), n)
+        - Signal Line = SMA(TSV, n_signal)
 
-        Where Close(t) - Close(t-1) is the change of the close, Volume(t) the volume of the period, Sum(x, n) the sum of x
-        over the last n periods, 18 by default, and the signal line a simple moving average of the TSV over its own
-        window, 10 periods by default.
+        Where Close(t) - Close(t-1) is the change of the close, $$Volume(t)$$ the volume of the period, $$Sum(x, n)$$ the
+        sum of x over the last n periods, 18 by default, and the signal line a simple moving average of the TSV over its
+        own window, 10 periods by default. Here $$n$$ is the `window` and $$n_signal$$ the `signal_window`.
 
         The TSV is in currency units times shares: a change of 1 on a million shares adds a million, so it is roughly the
         money that moved with the price over the window. Positive values say the volume came mostly with rising prices,

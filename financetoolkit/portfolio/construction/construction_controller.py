@@ -190,7 +190,7 @@ class PortfolioConstructionBase:
         The returns of the assets between the periods in which every one of them has a
         return. A period in which an asset has no return (its market was closed) is left out,
         and the returns of the other assets in it are carried into the next period that is
-        kept, compounded, so no return is lost: Π (1 + r_t) - 1 over the periods since the
+        kept, compounded, so no return is lost: $$prod(1 + r_t) - 1$$ over the periods since the
         last one kept. The periods before an asset's first return stay out, so a late listing
         shortens the sample of every asset, which a logged warning names.
 
@@ -297,8 +297,8 @@ class PortfolioConstructionBase:
         """
         The number of periods in a year that annualizes returns of the period: 365 for
         daily returns on calendar days, which have returns on Saturdays and Sundays (such
-        as those of cryptocurrencies, see trades_on_weekends), and otherwise that of
-        PERIODS_PER_YEAR, 252 trading days for daily returns, as the risk module counts.
+        as those of cryptocurrencies, see `trades_on_weekends`), and otherwise that of
+        `PERIODS_PER_YEAR`, 252 trading days for daily returns, as the risk module counts.
         """
         if period == "daily" and trades_on_weekends(index):
             return 365
@@ -322,7 +322,7 @@ class PortfolioConstructionBase:
         index (the periods the assets' returns are kept on, see _get_returns), a return of
         the benchmark in a period that is not kept is carried into the next kept period,
         compounded, as the assets' returns are, so no return of the benchmark is lost:
-        Π (1 + r_t) - 1 over the periods since the last one kept. The first kept period has
+        $$prod(1 + r_t) - 1$$ over the periods since the last one kept. The first kept period has
         its own return only, and a kept period without any benchmark return since the last
         one has none.
         """
@@ -347,7 +347,7 @@ class PortfolioConstructionBase:
         """
         The factor returns per period: the given factors, or the Fama and French five
         factors of the region (Ken French's daily file without the risk free rate),
-        compounded within each period, (Π (1 + f_d)) - 1, for the periods other than daily.
+        compounded within each period, $$prod(1 + f_d) - 1$$, for the periods other than daily.
         Given factors keep the periods they share with the returns: their dates are read
         as the period they fall in.
         """

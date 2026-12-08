@@ -276,7 +276,7 @@ class OptionsBase:
     def _pricing_date(self, start_date: str | None) -> pd.Period:
         """
         The date the theoretical option values start from: the last date of the historical
-        data, or the last trading day on or before start_date, so that a weekend or holiday
+        data, or the last trading day on or before `start_date`, so that a weekend or holiday
         uses the close before it rather than being rejected.
 
         Args:
@@ -389,7 +389,7 @@ class OptionsBase:
         """
         The dividend yield of a ticker on a pricing date: the dividends of the 365 days up to
         that date over its close, or the latest annual yield when there are no daily prices,
-        converted to the continuously compounded ln(1 + q) the option formulas discount with.
+        converted to the continuously compounded $$ln(1 + q)$$ the option formulas discount with.
 
         Args:
             ticker (str): The ticker.
@@ -416,9 +416,9 @@ class OptionsBase:
         self, ticker: str, date: pd.Period, horizon_days: int
     ) -> pd.Series:
         """
-        The cash dividends a ticker is expected to pay in the horizon_days after a pricing
+        The cash dividends a ticker is expected to pay in the `horizon_days` after a pricing
         date, projected from the dividends it paid up to that date (see
-        options_model.get_projected_dividends). A price history without dividends projects
+        `options_model.get_projected_dividends`). A price history without dividends projects
         none.
 
         Args:
@@ -453,7 +453,7 @@ class OptionsBase:
         """
         The expiration dates of the tickers together, in date order, so a date one ticker
         lists is valid for the analysis (the tickers without it are left out). With
-        shared_first, only the dates every ticker lists, when they have any in common.
+        `shared_first`, only the dates every ticker lists, when they have any in common.
         """
         dates_per_ticker = [
             dates for dates in self._expiration_dates().values() if dates
@@ -531,7 +531,7 @@ class OptionsBase:
           Percent Change, Volume, Open Interest, Implied Volatility, In The Money and Currency.
         - Without an expiration date each ticker shows its nearest expiry; with one, a ticker that has no options
           expiring on that date is left out with a warning that lists its own expiration dates.
-        - Related measures: get_black_scholes_model, collect_all_greeks.
+        - Related measures: `get_black_scholes_model`, `collect_all_greeks`.
 
         As an example:
 
@@ -659,7 +659,7 @@ class OptionsBase:
         The time the live option chains are valued at, or _valuation_time when it is set.
         While the exchange is open that is the current time in New York; while it is closed,
         the 16:00 close of the latest weekday in the historical data, as the quotes are
-        those of that session (see helpers.get_valuation_time). The time to expiration runs
+        those of that session (see `helpers.get_valuation_time`). The time to expiration runs
         from it to 16:00 New York time on the expiration date.
         """
         if self._valuation_time is not None:

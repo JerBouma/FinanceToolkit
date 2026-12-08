@@ -242,7 +242,7 @@ def get_monthly_average_exchange_rate(
 ) -> pd.Series:
     """
     Retrieves the average of each month of one currency against the US dollar, the BIS exchange rate series of the
-    currency's economy (WS_XRU, collection A).
+    currency's economy (`WS_XRU`, collection A).
 
     The euro is the euro area's series, which starts in June 1974; a currency several economies share, such as the CFA
     franc, has the same rate in each, so the series with the longest history is taken and the others fill its gaps.
@@ -501,8 +501,8 @@ def get_credit_statistics(
     dataflow: str, key: str, start_date: str, end_date: str
 ) -> pd.DataFrame:
     """
-    Retrieves one quarterly series per country from the BIS credit statistics: the credit-to-GDP gaps (WS_CREDIT_GAP),
-    the debt service ratios (WS_DSR) or the total credit to the non-financial sector (WS_TC).
+    Retrieves one quarterly series per country from the BIS credit statistics: the credit-to-GDP gaps (`WS_CREDIT_GAP`),
+    the debt service ratios (`WS_DSR`) or the total credit to the non-financial sector (`WS_TC`).
 
     The key selects the series within the dataflow, such as the borrowing sector and the unit, and leaves the country
     open, so that each country gives exactly one series. Aggregates such as "all reporting economies" have no country

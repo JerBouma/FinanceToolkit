@@ -63,7 +63,7 @@ class CausalEconometrics:
 
         Where Z holds a constant (when one is added), the exogenous variables and the instruments, and X the constant,
         the exogenous variables and the endogenous variables. The first stage fits each endogenous variable on Z,
-        which gives hat(X), and the second regresses y on these fitted values. The covariance is the unadjusted one
+        which gives $$hat(X)$$, and the second regresses y on these fitted values. The covariance is the unadjusted one
         with the small-sample correction, with n observations and k coefficients.
 
         The coefficient on an endogenous variable is its estimated causal effect on the dependent variable. It is only
@@ -137,7 +137,7 @@ class CausalEconometrics:
         Notes:
         - Requires linearmodels (`pip install financetoolkit[econometrics]`).
         - The model is fitted with linearmodels' IV2SLS on the column (Return by default) of every ticker.
-        - The model function causal_inference_model.get_iv_2sls explains the method in more depth, including why plain
+        - The model function `causal_inference_model.get_iv_2sls` explains the method in more depth, including why plain
           OLS on an asset suspected of reverse causality or omitted-confounder bias against another asset is
           unreliable.
 
@@ -238,23 +238,23 @@ class CausalEconometrics:
         - y_{i,t} = beta_0 + beta_1 * Treated_i + beta_2 * Post_t + delta * Treated_i * Post_t + epsilon_{i,t}
         - hat(delta) = (mean(y_{treated,post}) - mean(y_{treated,pre})) - (mean(y_{control,post}) - mean(y_{control,pre}))
 
-        Where y_{i,t} is the return of ticker i on date t, Treated_i is 1 for the treated tickers and 0 for the
-        control tickers, and Post_t is 1 on or after the event date and 0 before it. The coefficient delta of the
+        Where $$y_{i,t}$$ is the return of ticker i on date t, $$Treated_i$$ is 1 for the treated tickers and 0 for the
+        control tickers, and $$Post_t$$ is 1 on or after the event date and 0 before it. The coefficient $$delta$$ of the
         Treated x Post interaction is the treatment effect, equal to the difference of the four group means in the
         second line.
 
-        With returns as the outcome, delta is the change in the average return per period after the event, not the
+        With returns as the outcome, $$delta$$ is the change in the average return per period after the event, not the
         price impact around it, which an event study measures. The estimate rests on parallel trends, so the first
         check is whether both groups moved alike before the event. The panel stacks tickers observed on the same
         dates, whose returns are correlated, while the standard errors treat every observation as independent, so the
         p-value tends to be too low for closely related tickers.
 
-        Card and Krueger (1994) made the design known by comparing fast-food employment in New Jersey, which raised
-        its minimum wage, with neighbouring Pennsylvania, which did not. The logic carries over unchanged. beta_0 is
-        the average of the control tickers before the event, beta_1 the normal gap of the treated tickers, beta_2 the
-        change the control tickers went through, and delta the extra change of the treated tickers beyond it. A
-        positive and significant delta says the treated tickers earned more per period after the event than the
-        control tickers' path implies, a negative one less.
+        Card and Krueger (1994) made the design known by comparing fast-food employment in New Jersey, which raised its
+        minimum wage, with neighbouring Pennsylvania, which did not. The logic carries over unchanged. $$beta_0$$ is the
+        average of the control tickers before the event, $$beta_1$$ the normal gap of the treated tickers, $$beta_2$$ the
+        change the control tickers went through, and $$delta$$ the extra change of the treated tickers beyond it. A
+        positive and significant delta says the treated tickers earned more per period after the event than the control
+        tickers' path implies, a negative one less.
 
         The key assumption, parallel trends, is that without the event the treated tickers would have changed as much
         as the control tickers did. It cannot be tested after the event, only made plausible before it, and it fails
@@ -317,8 +317,8 @@ class CausalEconometrics:
           column (Return by default) of every treated and control ticker. Treated is 1 for every observation of a
           treated ticker regardless of the date, and Post is 1 for every observation on or after the treatment date
           regardless of the ticker.
-        - Related measures: get_event_study.
-        - The model function causal_inference_model.get_difference_in_differences explains the method in more depth,
+        - Related measures: `get_event_study`.
+        - The model function `causal_inference_model.get_difference_in_differences` explains the method in more depth,
           including why the Treated x Post coefficient is the treatment effect.
 
         As an example:
@@ -455,9 +455,9 @@ class CausalEconometrics:
         - SE = sqrt(SE(a_right)^2 + SE(a_left)^2)
         - t = Discontinuity / SE
 
-        Where x_t is the running variable, d_t its distance to the cutoff, h the bandwidth (only the observations with
-        abs(d_t) < h are kept), a and b the intercept and slope of the local regression on one side, a_right and
-        a_left the intercepts right and left of the cutoff, and w_t the weight of the triangular kernel. The
+        Where $$x_t$$ is the running variable, $$d_t$$ its distance to the cutoff, h the bandwidth (only the observations
+        with $$abs(d_t) < h$$ are kept), a and b the intercept and slope of the local regression on one side, $$a_right$$
+        and $$a_left$$ the intercepts right and left of the cutoff, and $$w_t$$ the weight of the triangular kernel. The
         t-statistic follows a Student-t distribution with the two sides' residual degrees of freedom combined.
 
         A significant discontinuity means the dependent return behaves differently once the running variable crosses
@@ -533,11 +533,11 @@ class CausalEconometrics:
             standard error/t-statistic/p-value, and the cutoff/bandwidth/sample sizes used.
 
         Notes:
-        - x_t is the running ticker's column (Return by default), and the bandwidth h defaults to half the range of
-          x_t.
-        - Each side (d_t < 0 and d_t >= 0) is fitted by OLS for the uniform kernel (the default) or by WLS with the
-          weights w_t for the triangular kernel.
-        - The model function causal_inference_model.get_regression_discontinuity explains the method in more depth.
+        - $$x_t$$ is the running ticker's column (Return by default), and the bandwidth h defaults to half the range of
+          $$x_t$$.
+        - Each side ($$d_t < 0$$ and $$d_t >= 0$$) is fitted by OLS for the uniform kernel (the default) or by WLS with
+          the weights $$w_t$$ for the triangular kernel.
+        - The model function `causal_inference_model.get_regression_discontinuity` explains the method in more depth.
 
         As an example:
 
@@ -628,14 +628,14 @@ class CausalEconometrics:
         - ATT = sum(j=1..m, y_{treated,j} - y_{control,j}) / m
         - SE = std(y_treated - y_control) / sqrt(m)
 
-        Where D_t is the treatment indicator, Treatment_t the treatment ticker's return, x_t the covariates plus a
-        constant, e(x_t) the propensity score from a logit of D_t on them, ell_t the logit of that score, std(ell) its
-        standard deviation and m the number of matched pairs. Matching is on ell_t: each treated period, in order,
-        takes the nearest unmatched control period (one-to-one, without replacement) if abs(ell_treated - ell_control)
-        <= caliper.
+        Where $$D_t$$ is the treatment indicator, $$Treatment_t$$ the treatment ticker's return, $$x_t$$ the covariates
+        plus a constant, $$e(x_t)$$ the propensity score from a logit of $$D_t$$ on them, $$ell_t$$ the logit of that
+        score, $$std(ell)$$ its standard deviation and m the number of matched pairs. Matching is on $$ell_t$$: each
+        treated period, in order, takes the nearest unmatched control period (one-to-one, without replacement) if
+        $$abs(ell_treated - ell_control)$$ is at most the caliper.
 
         A positive ATT means the dependent ticker returned more in treated periods than in comparable untreated ones.
-        Its t-statistic follows a Student-t distribution with m - 1 degrees of freedom. Matching only balances the
+        Its t-statistic follows a Student-t distribution with $$m - 1$$ degrees of freedom. Matching only balances the
         covariates it is given, so an influence the covariate tickers do not capture still biases the estimate.
 
         The ATT answers a counterfactual question: in the periods with the move, how much higher or lower was the
@@ -707,12 +707,12 @@ class CausalEconometrics:
 
         Notes:
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).
-        - The treatment indicator is derived the same way get_binary_choice_regression derives its binary outcome: 1
+        - The treatment indicator is derived the same way `get_binary_choice_regression` derives its binary outcome: 1
           when the treatment ticker's column (Return by default) exceeds the treatment threshold (0 by default) and 0
           otherwise.
-        - The standard deviations of the default caliper and of the standard error use ddof=1.
-        - Related measures: get_binary_choice_regression.
-        - The model function causal_inference_model.get_propensity_score_matching explains the method in more depth.
+        - The standard deviations of the default caliper and of the standard error divide by $$n - 1$$.
+        - Related measures: `get_binary_choice_regression`.
+        - The model function `causal_inference_model.get_propensity_score_matching` explains the method in more depth.
 
         As an example:
 
@@ -806,8 +806,8 @@ class CausalEconometrics:
         - Average Treatment Effect = mean(Gap_post)
         - RMSPE Ratio = sqrt(mean(Gap_post^2)) / sqrt(mean(Gap_pre^2))
 
-        Where Treated is the treated series, Donors the donor series, W the donor weights, subject to W >= 0 and
-        sum(W) = 1, "pre" the dates before the event and "post" the dates from it on, and RMSPE the root mean squared
+        Where Treated is the treated series, Donors the donor series, W the donor weights, subject to $$W >= 0$$ and
+        $$sum(W) = 1$$, "pre" the dates before the event and "post" the dates from it on, and RMSPE the root mean squared
         prediction error.
 
         Because there is only one treated unit, the p-value comes from placebo tests: the procedure is rerun with each
@@ -961,10 +961,10 @@ class CausalEconometrics:
         - t = CAR / sqrt(L * hat(sigma)^2)
         - hat(sigma)^2 = sum(hat(epsilon_t)^2) / (N - 2)
 
-        Where R_t is the stock's return, R_{m,t} the market return, alpha and beta the market model's coefficients,
-        AR_t the abnormal return on day t of the event window, L the number of days in the event window, hat(sigma)^2
-        the residual variance of the estimation window and N the number of days in the estimation window. The
-        t-statistic follows a Student-t distribution with N - 2 degrees of freedom.
+        Where $$R_t$$ is the stock's return, $$R_{m,t}$$ the market return, $$alpha$$ and $$beta$$ the market model's
+        coefficients, $$AR_t$$ the abnormal return on day t of the event window, L the number of days in the event window,
+        $$hat(sigma)^2$$ the residual variance of the estimation window and N the number of days in the estimation window.
+        The t-statistic follows a Student-t distribution with $$N - 2$$ degrees of freedom.
 
         A positive CAR means the stock rose more around the event than its relation with the market explains, a
         negative CAR that it fell more. The t-test treats the abnormal returns as independent and uses the residual
@@ -1014,8 +1014,8 @@ class CausalEconometrics:
           quarterly/yearly granularity would not be meaningful here.
         - The market/benchmark return series is the Toolkit instance's `"Benchmark"`
           column.
-        - The market model is fitted by OLS on the daily column (Return by default) of the ticker (R_t) and the
-          Benchmark (R_{m,t}) over the estimation window of 250 trading days that ends 30 trading days before the
+        - The market model is fitted by OLS on the daily column (Return by default) of the ticker ($$R_t$$) and the
+          Benchmark ($$R_{m,t}$$) over the estimation window of 250 trading days that ends 30 trading days before the
           event. The event window runs from 10 trading days before to 10 after the event (21 trading days) by default.
 
         As an example:

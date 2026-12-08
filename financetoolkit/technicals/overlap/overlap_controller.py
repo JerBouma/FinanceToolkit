@@ -539,7 +539,7 @@ class OverlapTechnicals:
         The Exponential Moving Average (EMA) weights the prices with exponentially decaying weights, so the latest
         price weighs the most and older prices fade without ever dropping out abruptly.
 
-        The formula for the Exponential Moving Average first sets the smoothing factor alpha from the number of
+        The formula for the Exponential Moving Average first sets the smoothing factor $$alpha$$ from the number of
         periods n:
 
         - alpha = 2 / (n + 1)
@@ -565,8 +565,8 @@ class OverlapTechnicals:
 
         - DEMA = 2 * EMA_1 - EMA_2
 
-        Where EMA(x, n) is the exponential moving average of x over n periods, with alpha = 2 / (n + 1). The DEMA is
-        not a double smoothing: it stays close to the price and turns earlier than the EMA, but it overshoots the price
+        Where $$EMA(x, n)$$ is the exponential moving average of x over n periods, with $$alpha = 2 / (n + 1)$$. The DEMA
+        is not a double smoothing: it stays close to the price and turns earlier than the EMA, but it overshoots the price
         after a sharp move.
 
         The Triple Exponential Moving Average (TEMA) of Patrick Mulloy (1994) takes the lag reduction of the DEMA one
@@ -582,7 +582,7 @@ class OverlapTechnicals:
 
         - TEMA = 3 * EMA_1 - 3 * EMA_2 + EMA_3
 
-        Where EMA(x, n) is the exponential moving average of x over n periods, with alpha = 2 / (n + 1). The TEMA
+        Where $$EMA(x, n)$$ is the exponential moving average of x over n periods, with $$alpha = 2 / (n + 1)$$. The TEMA
         follows the price even more closely than the DEMA and overshoots it further after a sharp move; it suits
         short-term signals rather than smoothing.
 
@@ -598,21 +598,21 @@ class OverlapTechnicals:
 
         - ZLEMA = EMA(2 * Close - Close(t-Lag), n)
 
-        Where Close(t-Lag) is the close Lag periods ago and EMA(x, n) the exponential moving average of x over n
-        periods, with alpha = 2 / (n + 1). The ZLEMA turns with the price, almost without lag, but the extrapolation
+        Where Close(t-Lag) is the close Lag periods ago and $$EMA(x, n)$$ the exponential moving average of x over n
+        periods, with $$alpha = 2 / (n + 1)$$. The ZLEMA turns with the price, almost without lag, but the extrapolation
         makes it noisier than the EMA.
 
         The Wilder Moving Average (RMA), also called Wilder's smoothing or the smoothed moving average, is the
         average J. Welles Wilder (1978) built his Relative Strength Index, Average True Range and Average Directional
-        Index on: an EMA with a smoothing factor of 1 / n rather than 2 / (n + 1).
+        Index on: an EMA with a smoothing factor of $$1 / n$$ rather than $$2 / (n + 1)$$.
 
         The formula for the Wilder Moving Average is as follows:
 
         - RMA = RMA(t-1) + (Close - RMA(t-1)) / n
 
         Where RMA(t-1) is the average of the period before and n the number of periods. Each period moves the
-        average 1 / n of the way to the close, so it reacts more slowly than an EMA of the same n: a Wilder's average
-        of n periods equals an EMA of 2 * n - 1 periods. Wilder used 14 periods.
+        average $$1 / n$$ of the way to the close, so it reacts more slowly than an EMA of the same n: a Wilder's average
+        of n periods equals an EMA of $$2 * n - 1$$ periods. Wilder used 14 periods.
 
         The Triangular Moving Average (TMA) is a simple moving average of a simple moving average, which gives the
         prices in the middle of the window the largest weight and the oldest and latest prices the smallest.
@@ -621,10 +621,10 @@ class OverlapTechnicals:
 
         - TMA = SMA(SMA(Close, n_1), n_2)
 
-        Where SMA(x, k) is the simple moving average of x over k periods and n_1 and n_2 split the n periods of the
-        window: both (n + 1) / 2 for an odd n, n / 2 and n / 2 + 1 for an even n. The weights rise and fall linearly,
-        1, 2, ..., 2, 1, so the TMA is also called the symmetric weighted moving average. It is smoother than an SMA of
-        the same length, at the cost of more lag.
+        Where $$SMA(x, k)$$ is the simple moving average of x over k periods and $$n_1$$ and $$n_2$$ split the n periods
+        of the window: both $$(n + 1) / 2$$ for an odd n, $$n / 2$$ and $$n / 2 + 1$$ for an even n. The weights rise and
+        fall linearly, 1, 2, ..., 2, 1, so the TMA is also called the symmetric weighted moving average. It is smoother
+        than an SMA of the same length, at the cost of more lag.
 
         The Weighted Moving Average (WMA), also called the linearly weighted moving average, gives each price a weight
         that rises linearly from the oldest to the latest price of the window.
@@ -633,9 +633,9 @@ class OverlapTechnicals:
 
         - WMA = sum(i=1..n, i * Close_i) / sum(i=1..n, i)
 
-        Where Close_i is the i-th closing price of the window of n periods, from i = 1 for the oldest to i = n for the
-        latest. The latest price weighs n times as much as the oldest, so the WMA follows the price more closely than
-        the SMA of the same length, and unlike the EMA it forgets a price completely once it leaves the window.
+        Where $$Close_i$$ is the i-th closing price of the window of n periods, from $$i = 1$$ for the oldest to $$i = n$$
+        for the latest. The latest price weighs n times as much as the oldest, so the WMA follows the price more closely
+        than the SMA of the same length, and unlike the EMA it forgets a price completely once it leaves the window.
 
         The Hull Moving Average (HMA) of Alan Hull (2005) combines weighted moving averages of different lengths to
         remove almost all lag while staying smooth.
@@ -649,19 +649,19 @@ class OverlapTechnicals:
 
         - HMA = WMA(Raw HMA, floor(sqrt(n)))
 
-        Where WMA(x, k) is the weighted moving average of x over k periods. Hull reads the direction of the HMA as the
+        Where $$WMA(x, k)$$ is the weighted moving average of x over k periods. Hull reads the direction of the HMA as the
         trend: a rising HMA an uptrend, a falling HMA a downtrend, with a turn of the HMA as the signal. Like the DEMA
         it overshoots the price after a sharp move.
 
         The Sine Weighted Moving Average (SINWMA) weights the prices of the window with the first half of a sine wave,
         so the prices in the middle of the window weigh the most.
 
-        The formula for the Sine Weighted Moving Average first sets the weight w_i of the i-th price of the window of n
-        periods, from i = 1 for the oldest to i = n for the latest, on the sine wave:
+        The formula for the Sine Weighted Moving Average first sets the weight $$w_i$$ of the i-th price of the window of
+        n periods, from $$i = 1$$ for the oldest to $$i = n$$ for the latest, on the sine wave:
 
         - w_i = sin(i * pi / (n + 1))
 
-        The average weights each closing price Close_i with its own weight:
+        The average weights each closing price $$Close_i$$ with its own weight:
 
         - SINWMA = sum(i=1..n, w_i * Close_i) / sum(i=1..n, w_i)
 
@@ -675,9 +675,9 @@ class OverlapTechnicals:
 
         - FWMA = sum(i=1..n, F_i * Close_i) / sum(i=1..n, F_i)
 
-        Where Close_i is the i-th closing price of the window of n periods, from i = 1 for the oldest to i = n for the
-        latest, and F_i the i-th Fibonacci number: 1, 1, 2, 3, 5, 8, and so on. Since the weights grow geometrically,
-        it behaves much like an EMA, with the latest few prices making up most of the average.
+        Where $$Close_i$$ is the i-th closing price of the window of n periods, from $$i = 1$$ for the oldest to $$i = n$$
+        for the latest, and $$F_i$$ the i-th Fibonacci number: 1, 1, 2, 3, 5, 8, and so on. Since the weights grow
+        geometrically, it behaves much like an EMA, with the latest few prices making up most of the average.
 
         The Pascal Weighted Moving Average (PWMA) weights the prices of the window with a row of Pascal's triangle,
         the binomial coefficients, which form a bell curve that peaks in the middle of the window.
@@ -686,10 +686,10 @@ class OverlapTechnicals:
 
         - PWMA = sum(i=0..n-1, B_i * Close_i) / sum(i=0..n-1, B_i)
 
-        Where Close_i is the i-th closing price of the window of n periods, from i = 0 for the oldest to i = n - 1 for
-        the latest, and B_i the binomial coefficient "n - 1 choose i", the i-th number of row n - 1 of Pascal's
-        triangle. The bell-shaped weights make it the smoothest of the symmetric averages, with the lag of half the
-        window, and close to a Gaussian smoothing for a long window.
+        Where $$Close_i$$ is the i-th closing price of the window of n periods, from $$i = 0$$ for the oldest to
+        $$i = n - 1$$ for the latest, and $$B_i$$ the binomial coefficient "$$n - 1$$ choose i", the i-th number of row
+        $$n - 1$$ of Pascal's triangle. The bell-shaped weights make it the smoothest of the symmetric averages, with the
+        lag of half the window, and close to a Gaussian smoothing for a long window.
 
         The Kaufman Adaptive Moving Average (KAMA) of Perry Kaufman changes its speed with the efficiency of the price
         move: it follows the price closely in a clean trend and barely moves in a choppy, sideways market.
@@ -713,15 +713,15 @@ class OverlapTechnicals:
 
         - KAMA = KAMA(t-1) + SC * (Close - KAMA(t-1))
 
-        Where Close_{t-i} is the close i periods ago. The ER runs from 0, a price that went nowhere, to 1, a price that
-        moved in a straight line. Kaufman's settings are n = 10, f = 2 and s = 30. A KAMA that turns signals a trend;
-        one that flattens, a market without direction.
+        Where $$Close_{t-i}$$ is the close i periods ago. The ER runs from 0, a price that went nowhere, to 1, a price
+        that moved in a straight line. Kaufman's settings are $$n = 10$$, $$f = 2$$ and $$s = 30$$. A KAMA that turns
+        signals a trend; one that flattens, a market without direction.
 
         The Tillson T3 Moving Average (T3) of Tim Tillson (1998) applies a generalized DEMA three times, for an average
         that is both smooth and quick.
 
-        The formula for the Tillson T3 Moving Average applies the EMA over n periods six times in turn, E_1 to E_6,
-        each to the one before, starting from the close:
+        The formula for the Tillson T3 Moving Average applies the EMA over n periods six times in turn, $$E_1$$ to
+        $$E_6$$, each to the one before, starting from the close:
 
         - E_1 = EMA(Close, n)
         - E_k = EMA(E_{k-1}, n)
@@ -738,31 +738,30 @@ class OverlapTechnicals:
 
         - T_3 = c_1 * E_6 + c_2 * E_5 + c_3 * E_4 + c_4 * E_3
 
-        Where EMA(x, n) is the exponential moving average of x over n periods, with alpha = 2 / (n + 1), and k runs
-        from 2 to 6. A volume factor of 0 makes it the EMA applied three times, 1 the DEMA applied three times; Tillson
-        uses 0.7. The T3 is
-        smoother than the DEMA and TEMA and overshoots the price less after a sharp move.
+        Where $$EMA(x, n)$$ is the exponential moving average of x over n periods, with $$alpha = 2 / (n + 1)$$, and k
+        runs from 2 to 6. A volume factor of 0 makes it the EMA applied three times, 1 the DEMA applied three times;
+        Tillson uses 0.7. The T3 is smoother than the DEMA and TEMA and overshoots the price less after a sharp move.
 
         The Arnaud Legoux Moving Average (ALMA) of Arnaud Legoux and Dimitris Kouzis-Loukas (2009) weights the prices of
         the window with a Gaussian curve whose peak can be moved towards the latest price, which balances smoothness
         against lag.
 
         The formula for the Arnaud Legoux Moving Average first places the peak m of the curve at a fraction o of the
-        window of n periods, rounded down to a whole period, and sets the width s of the curve so that sigma widths
+        window of n periods, rounded down to a whole period, and sets the width s of the curve so that $$sigma$$ widths
         fit in the window:
 
         - m = floor(o * (n - 1))
         - s = n / sigma
 
-        Each price of the window gets the weight w_i of the Gaussian curve at its position, and the average weights
-        each closing price Close_i with it:
+        Each price of the window gets the weight $$w_i$$ of the Gaussian curve at its position, and the average weights
+        each closing price $$Close_i$$ with it:
 
         - w_i = exp(-(i - m)^2 / (2 * s^2))
         - ALMA = sum(i=0..n-1, w_i * Close_i) / sum(i=0..n-1, w_i)
 
-        Where i runs from 0 for the oldest to n - 1 for the latest price. An offset o close to 1 puts the weight on
+        Where i runs from 0 for the oldest to $$n - 1$$ for the latest price. An offset o close to 1 puts the weight on
         the latest prices and makes the ALMA quick; close to 0, it puts it on the oldest and makes the ALMA smooth. A
-        larger sigma narrows the curve. The authors' settings are n = 9, o = 0.85 and sigma = 6.
+        larger $$sigma$$ narrows the curve. The authors' settings are $$n = 9$$, $$o = 0.85$$ and $$sigma = 6$$.
 
         The Volume Weighted Moving Average (VWMA) weights each close with the volume traded in its period, so the
         prices at which most shares changed hands count the most.
@@ -785,7 +784,7 @@ class OverlapTechnicals:
 
         Where MD(t-1) is the Dynamic of the period before, n the number of periods and k a constant that scales the
         speed. The fourth power of the ratio of the close to the Dynamic makes it move faster as the price moves
-        away from it, more so downwards than upwards. McGinley suggested k = 0.6 to follow the price more closely.
+        away from it, more so downwards than upwards. McGinley suggested $$k = 0.6$$ to follow the price more closely.
 
         The Variable Index Dynamic Average (VIDYA) of Tushar Chande (1992) is an EMA whose smoothing factor grows with
         the strength of the price move, measured by the absolute Chande Momentum Oscillator.
@@ -798,12 +797,12 @@ class OverlapTechnicals:
         - Losses = sum(i=0..m-1, max(Close_{t-i-1} - Close_{t-i}, 0))
         - Absolute CMO = abs(Gains - Losses) / (Gains + Losses)
 
-        The VIDYA is an EMA of n periods whose smoothing factor alpha is scaled by that oscillator:
+        The VIDYA is an EMA of n periods whose smoothing factor $$alpha$$ is scaled by that oscillator:
 
         - alpha = 2 / (n + 1)
         - VIDYA = alpha * Absolute CMO * Close + (1 - alpha * Absolute CMO) * VIDYA(t-1)
 
-        Where Close_{t-i} is the close i periods ago and VIDYA(t-1) the average of the period before. In a strong
+        Where $$Close_{t-i}$$ is the close i periods ago and VIDYA(t-1) the average of the period before. In a strong
         trend, where the price moves mostly one way, the CMO is close to 1 and the VIDYA follows the price like an EMA;
         in a sideways market the CMO is close to 0 and the VIDYA barely moves.
 
@@ -815,9 +814,9 @@ class OverlapTechnicals:
 
         - Median Price = (High + Low) / 2
 
-        It measures the range of the price over the latest half of the window of n periods (N_1), the half before
-        (N_2) and the whole window (N_3), each per period, with Max(x, k) and Min(x, k) the highest and lowest value of
-        x over the last k periods and h = n / 2:
+        It measures the range of the price over the latest half of the window of n periods ($$N_1$$), the half before
+        ($$N_2$$) and the whole window ($$N_3$$), each per period, with $$max(x, k)$$ and $$min(x, k)$$ the highest and
+        lowest value of x over the last k periods and $$h = n / 2$$:
 
         - N_1 = (Max(High, h) - Min(Low, h)) / h
         - N_2 = N_1(t-h)
@@ -834,7 +833,7 @@ class OverlapTechnicals:
         - FRAMA = alpha * Median Price + (1 - alpha) * FRAMA(t-1)
 
         Where FRAMA(t-1) is the average of the period before. The dimension runs from 1, a price that moves in a
-        straight line, to 2, a price that fills the plane as it moves back and forth, and alpha from 1 to 0.01 with it
+        straight line, to 2, a price that fills the plane as it moves back and forth, and $$alpha$$ from 1 to 0.01 with it
         (Ehlers, 2005): the FRAMA follows a trend closely and flattens in a sideways market.
 
         The Holt-Winters Moving Average (HWMA) applies the exponential smoothing of Holt (1957) and Winters (1960),
@@ -842,11 +841,11 @@ class OverlapTechnicals:
         as a third part, and adds the three up into a forecast of the next price.
 
         The formula for the Holt-Winters Moving Average smooths the level F towards the close, with the smoothing
-        factor alpha, starting from the level the velocity V and acceleration A of the period before project:
+        factor $$alpha$$, starting from the level the velocity V and acceleration A of the period before project:
 
         - F = (1 - alpha) * (F(t-1) + V(t-1) + 0.5 * A(t-1)) + alpha * Close
 
-        It smooths the velocity V towards the change of the level, with the smoothing factor beta, and the
+        It smooths the velocity V towards the change of the level, with the smoothing factor $$beta$$, and the
         acceleration A towards the change of the velocity, with the smoothing factor gamma:
 
         - V = (1 - beta) * (V(t-1) + A(t-1)) + beta * (F - F(t-1))
@@ -856,9 +855,9 @@ class OverlapTechnicals:
 
         - HWMA = F + V + 0.5 * A
 
-        Where alpha, beta and gamma lie between 0 and 1; larger values make each part follow the price more closely.
-        Because it projects the trend forward, the HWMA has little lag in a steady trend, but it overshoots the price
-        when the trend turns.
+        Where $$alpha$$, $$beta$$ and $$gamma$$ lie between 0 and 1; larger values make each part follow the price more
+        closely. Because it projects the trend forward, the HWMA has little lag in a steady trend, but it overshoots the
+        price when the trend turns.
 
         The Elastic Volume Weighted Moving Average (EVWMA) of Christian Fries (2001) moves the average towards each
         close by the share of the volume that traded in that period, so a period of heavy trading moves it much more
@@ -895,10 +894,10 @@ class OverlapTechnicals:
         the higher prices of the window.
 
         The SuperSmoother of John Ehlers is a low-pass filter that removes the cycles shorter than its critical period
-        n with far less lag than a moving average of the same length. Angles are in degrees.
+        n with far less lag than a moving average of the same length.
 
-        The formula for the SuperSmoother, in its two-pole form (Ehlers, 2013), first sets its coefficients a_2 and
-        b_2 from the critical period n:
+        The formula for the SuperSmoother, in its two-pole form (Ehlers, 2013), first sets its coefficients $$a_2$$ and
+        $$b_2$$ from the critical period n:
 
         - a_2 = exp(-sqrt(2) * pi / n)
         - b_2 = 2 * a_2 * cos(sqrt(2) * 180 / n)
@@ -908,7 +907,7 @@ class OverlapTechnicals:
         - Two Pole Filter = (1 - b_2 + a_2^2) * (Price + Price(t-1)) / 2 + b_2 * Two Pole Filter(t-1) - a_2^2 * Two
           Pole Filter(t-2)
 
-        In its three-pole form (Ehlers, 2004), the SuperSmoother sets its coefficients a_3 and b_3 from the same
+        In its three-pole form (Ehlers, 2004), the SuperSmoother sets its coefficients $$a_3$$ and $$b_3$$ from the same
         critical period n:
 
         - a_3 = exp(-pi / n)
@@ -922,19 +921,18 @@ class OverlapTechnicals:
         Where Price is the close and Price(t-1) the close of the period before. Averaging the last two prices removes
         the two-period cycle completely; the three-pole filter is smoother at the cost of more lag. The SuperSmoother
         shows the trend and the longer cycles, and Ehlers uses it as the smoothing step of most of his later
-        indicators.
+        indicators. Angles are in degrees.
 
         The Hilbert Transform Instantaneous Trendline of John Ehlers (2001) averages the price over its dominant cycle,
         measured with the Hilbert transform, so that the average removes exactly that cycle and leaves the trend.
-        Angles are in degrees.
 
         The formula for the Hilbert Transform Instantaneous Trendline first smooths the price with a four-period
         weighted moving average:
 
         - Smooth = (4 * Price + 3 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 10
 
-        It splits the smoothed price into an in-phase component I_1 and a quadrature component Q_1, a quarter cycle
-        apart, with the Hilbert transform H, whose bandwidth follows the Period of the period before:
+        It splits the smoothed price into an in-phase component $$I_1$$ and a quadrature component $$Q_1$$, a quarter
+        cycle apart, with the Hilbert transform H, whose bandwidth follows the Period of the period before:
 
         - H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) * (0.075 * Period(t-1) + 0.54)
         - Detrender = H(Smooth)
@@ -968,9 +966,10 @@ class OverlapTechnicals:
         - Average = sum(i=0..N-1, Price(t-i)) / N
         - Trendline = (4 * Average + 3 * Average(t-1) + 2 * Average(t-2) + Average(t-3)) / 10
 
-        Where Price is the close and x(t-k) the value of x k periods ago. Because it averages over exactly one cycle,
+        Where Price is the close and $$x(t-k)$$ the value of x k periods ago. Because it averages over exactly one cycle,
         the trendline follows the trend without the swings of the cycle. Ehlers compares it with the smoothed price to
-        tell a trend from a cycle: the further the price stays from the trendline, the more the market trends.
+        tell a trend from a cycle: the further the price stays from the trendline, the more the market trends. Angles are
+        in degrees.
 
         For more information, see the following sources:
 
@@ -1196,7 +1195,7 @@ class OverlapTechnicals:
           unrounded peak, so it puts the weight on the older prices.
         - Volume Weighted Moving Average: the VWMA differs from the rolling VWAP
           (the volume weighted average price) only in the price it averages: the close instead
-          of the typical price (High + Low + Close) / 3. It agrees with TA-Lib's VWMA and
+          of the typical price $$(High + Low + Close) / 3$$. It agrees with TA-Lib's VWMA and
           pandas-ta-classic's vwma. A window without any volume has no average (NaN).
         - McGinley Dynamic: the recursion is seeded with the simple average of the first `window`
           prices, as the Toolkit seeds its exponential moving averages. TA-Lib's MCGD and
@@ -1219,13 +1218,13 @@ class OverlapTechnicals:
           prices, on the window-th period, as the Toolkit seeds its exponential moving averages.
           Ehlers and TA-Lib start from the median price of that period, which TA-Lib does not
           show, so TA-Lib's FRAMA starts one period later. The difference fades by a factor
-          1 - Alpha per period: with the default window of 16 the two agree to 0.01% within about
+          $$1 - Alpha$$ per period: with the default window of 16 the two agree to 0.01% within about
           45 periods. A half without a range still gives a dimension, as in TA-Lib: a flat latest
           half next to a moving earlier one is a dimension of 1, so FRAMA moves to the price.
           Without any range in the window, or in both halves, the last dimension is kept.
         - Holt-Winters Moving Average: the HWMA agrees with pandas-ta-classic's hwma. The recursion starts on
           each ticker's first close, as in the MQL5 indicator, so there is no warm-up: the weight
-          of the start fades by a factor 1 - Level Smoothing per period, and the first values of
+          of the start fades by a factor $$1 - Level Smoothing$$ per period, and the first values of
           the price history lean on that close. The channel around it is
           the Holt-Winters channel.
         - Elastic Volume Weighted Moving Average: Fries divides by the number of shares outstanding (the
@@ -1246,7 +1245,8 @@ class OverlapTechnicals:
           average of the last two prices, which differs by up to 2% on daily prices; applied to
           that average the two are equal. √2, √3 and π are exact, where Ehlers' listings write
           1.414 and 3.14159.
-        - Hilbert Transform Instantaneous Trendline: equals TA-Lib's HT_TRENDLINE and pandas-ta-classic's ht_trendline.
+        - Hilbert Transform Instantaneous Trendline: equals TA-Lib's `HT_TRENDLINE` and pandas-ta-classic's
+          `ht_trendline`.
           The recursion starts from zero on the 37th period of each ticker's own history, as in
           TA-Lib, and the first 63 periods (TA-Lib's lookback) are NaN. Ehlers compares the
           trendline with the smoothed price (or MAMA) to tell a trend from a cycle.
@@ -1418,17 +1418,17 @@ class OverlapTechnicals:
 
         The formula for the TRIX is as follows:
 
-        - EMA_1 = EMA(Close, `window`)
-        - EMA_2 = EMA(EMA_1, `window`)
-        - EMA_3 = EMA(EMA_2, `window`)
+        - EMA_1 = EMA(Close, n)
+        - EMA_2 = EMA(EMA_1, n)
+        - EMA_3 = EMA(EMA_2, n)
         - TRIX = (EMA_3 - EMA_3(t-1)) / EMA_3(t-1)
-        - Signal Line = EMA(TRIX, `signal_window`)
+        - Signal Line = EMA(TRIX, n_signal)
         - Histogram = TRIX - Signal Line
 
-        Where EMA(x, n) is the exponential moving average of x over n periods, the three EMAs share one window, 15 by
+        Where $$EMA(x, n)$$ is the exponential moving average of x over n periods, the three EMAs share one window, 15 by
         default, and the signal line, added when its window is given, has a window of its own. The TRIX is a decimal:
         0.001 means the triple-smoothed average rose by 0.1% in the period. A TRIX above zero shows rising momentum and
-        below zero falling momentum.
+        below zero falling momentum. Here $$n$$ is the `window` and $$n_signal$$ the `signal_window`.
 
         The triple smoothing makes the TRIX a slow, smooth line: one-period jumps barely move it, and its zero crossings
         mark the turns of the smoothed trend, the points where the triple average stops rising or falling. Hutson (1983)
@@ -1489,7 +1489,7 @@ class OverlapTechnicals:
             and Histogram.
 
         Notes:
-        - The signal line and the histogram are added when signal_window is given.
+        - The signal line and the histogram are added when `signal_window` is given.
         - TRIX is a decimal and agrees with TA-Lib's TRIX divided by 100, since TA-Lib's TRIX is in
           percent.
         - The signal line is an EMA seeded with the simple average of its first values, as every
@@ -1783,9 +1783,9 @@ class OverlapTechnicals:
 
         - Midpoint = (Max(Close, n) + Min(Close, n)) / 2
 
-        Where Max(Close, n) and Min(Close, n) are the highest and lowest close of the last n periods. A close above the
-        Midpoint lies in the upper half of the recent range and a close below it in the lower half; a rising Midpoint
-        shows that the range moves up.
+        Where $$max(Close, n)$$ and $$min(Close, n)$$ are the highest and lowest close of the last n periods. A close
+        above the Midpoint lies in the upper half of the recent range and a close below it in the lower half; a rising
+        Midpoint shows that the range moves up.
 
         The Midpoint Price is the middle of the highest high and the lowest low over the last n periods, including the
         current one: the middle line of a Donchian Channel.
@@ -1794,8 +1794,8 @@ class OverlapTechnicals:
 
         - Midpoint Price = (Max(High, n) + Min(Low, n)) / 2
 
-        Where Max(High, n) is the highest high and Min(Low, n) the lowest low of the last n periods. Since it takes
-        the highs and lows rather than the closes, it covers the full range the price traded in, intraday spikes
+        Where $$max(High, n)$$ is the highest high and $$min(Low, n)$$ the lowest low of the last n periods. Since it
+        takes the highs and lows rather than the closes, it covers the full range the price traded in, intraday spikes
         included. It is read like the Midpoint.
 
         For more information, see the following sources:
@@ -1941,14 +1941,14 @@ class OverlapTechnicals:
 
         The formula for the Holt-Winters Channel is as follows:
 
-        - Var = (1 - `deviation_smoothing`) * Var(t-1) + `deviation_smoothing` * (Close(t-1) - HWMA(t-1))^2
-        - Upper Band = HWMA + `multiplier` * sqrt(Var(t-1))
-        - Lower Band = HWMA - `multiplier` * sqrt(Var(t-1))
+        - Var = (1 - Deviation Smoothing) * Var(t-1) + Deviation Smoothing * (Close(t-1) - HWMA(t-1))^2
+        - Upper Band = HWMA + Multiplier * sqrt(Var(t-1))
+        - Lower Band = HWMA - Multiplier * sqrt(Var(t-1))
 
         Where the Middle Band is the Holt-Winters Moving Average (HWMA), a level, velocity and acceleration smoothed with
         factors of 0.2, 0.1 and 0.1 by default, Close(t-1) the previous close, the variance Var starts at 0 and is
         smoothed with its own factor, 0.1 by default, and the bands lie a multiple of its square root from the middle
-        band, 1 by default.
+        band, 1 by default. Here Deviation Smoothing is the `deviation_smoothing` and Multiplier the `multiplier`.
 
         The middle band follows the method of Holt (1957) and Winters (1960), who smoothed the level and the trend of a
         series separately so that an exponential average does not lag behind a trend; the velocity and acceleration terms
@@ -2109,14 +2109,15 @@ class OverlapTechnicals:
 
         The formula for the Gann HiLo Activator is as follows:
 
-        - High Average = SMA(High, `high_window`)
-        - Low Average = SMA(Low, `low_window`)
+        - High Average = SMA(High, n_high)
+        - Low Average = SMA(Low, n_low)
         - Trend = 1 if Close > High Average(t-1)
         - Trend = -1 if Close < Low Average(t-1)
 
-        Where SMA(x, n) is the simple moving average of x over n periods, each average with its own window. The
-        Trend keeps its value of the period before while the close stays between Low Average(t-1) and High
-        Average(t-1). The HiLo Activator is the Low Average while the Trend is 1 and the High Average while it is -1.
+        Where $$SMA(x, n)$$ is the simple moving average of x over n periods, each average with its own window. The Trend
+        keeps its value of the period before while the close stays between Low Average(t-1) and High Average(t-1). The
+        HiLo Activator is the Low Average while the Trend is 1 and the High Average while it is -1. Here $$n_high$$ is the
+        `high_window` and $$n_low$$ the `low_window`.
 
         For more information, see the following sources:
 
@@ -2259,15 +2260,15 @@ class OverlapTechnicals:
 
         The formula for the Zig Zag is as follows:
 
-        - Down Threshold = Extreme * (1 - `sensitivity`)
-        - Up Threshold = Extreme * (1 + `sensitivity`)
+        - Down Threshold = Extreme * (1 - Sensitivity)
+        - Up Threshold = Extreme * (1 + Sensitivity)
         - Rising Extreme = max(Extreme(t-1), High)
         - Falling Extreme = min(Extreme(t-1), Low)
 
         Where Extreme is the extreme price of the current leg. In a rising leg the trend turns down when the Low falls
         to the Down Threshold or below, and otherwise the Extreme follows the highs; in a falling leg the trend turns
         up when the High rises to the Up Threshold or above, and otherwise the Extreme follows the lows. A leg only
-        turns once a minimum number of periods has passed since its extreme.
+        turns once a minimum number of periods has passed since its extreme. Here Sensitivity is is the `sensitivity`.
 
         For more information, see the following sources:
 
@@ -2314,7 +2315,7 @@ class OverlapTechnicals:
             Direction (1 rising, -1 falling) and the Periods Since Pivot (since that extreme).
 
         Notes:
-        - The minimum number of periods before a leg turns is minimum_trend_length.
+        - The minimum number of periods before a leg turns is `minimum_trend_length`.
         - Every period shows what is known at its close: the extreme of the current leg, its
           direction and how many periods ago it was set. This agrees with TA-Lib's ZIGZAG (with the
           sensitivity in percent there and the pivot as a position instead of the periods since
@@ -2416,11 +2417,12 @@ class OverlapTechnicals:
         The formula for the Volume Weighted Average Price is as follows:
 
         - Typical Price = (High + Low + Close) / 3
-        - VWAP = Sum(Typical Price * Volume, `window`) / Sum(Volume, `window`)
+        - VWAP = Sum(Typical Price * Volume, n) / Sum(Volume, n)
         - Anchored VWAP = Cumulative Sum(Typical Price * Volume) / Cumulative Sum(Volume)
 
-        Where Sum(x, n) is the sum of x over the last n periods and the cumulative sums run from the anchor on. A
-        price above the VWAP trades above the average price paid over the window, a price below it beneath it.
+        Where $$Sum(x, n)$$ is the sum of x over the last n periods and the cumulative sums run from the anchor on. A
+        price above the VWAP trades above the average price paid over the window, a price below it beneath it. Here $$n$$
+        is the `window`.
 
         For more information, see the following sources:
 
@@ -2648,9 +2650,9 @@ class OverlapTechnicals:
             Parabolic SAR values.
 
         Notes:
-        - AF starts at af_start and rises by af_increment up to af_max, with af_start_short,
-          af_increment_short and af_max_short for short trades; on a reversal the SAR is moved away from the
-          price by offset_on_reverse. These extended parameters (separate acceleration factors for short trades,
+        - AF starts at `af_start` and rises by `af_increment` up to `af_max`, with `af_start_short`,
+          `af_increment_short` and `af_max_short` for short trades; on a reversal the SAR is moved away from the
+          price by `offset_on_reverse`. These extended parameters (separate acceleration factors for short trades,
           a start value and an offset on reverse) are those of TA-Lib's SAREXT; the defaults give Wilder's SAR.
         - The Parabolic SAR agrees with TA-Lib's SAR, which takes `af_increment` equal to `af_start`, and
           its SAREXT for any acceleration factors, start value and offset on reverse. TA-Lib's
@@ -2775,7 +2777,7 @@ class OverlapTechnicals:
         - R_1 = 2 * P - L
         - S_1 = 2 * P - H
 
-        The second levels lie the previous period's range H - L away from the pivot:
+        The second levels lie the previous period's range $$H - L$$ away from the pivot:
 
         - R_2 = P + (H - L)
         - S_2 = P - (H - L)
@@ -2798,8 +2800,8 @@ class OverlapTechnicals:
 
         - P = (H + L + C) / 3
 
-        The levels lie the fraction Ratio_n of the previous period's range H - L above and below it, where Ratio_n is
-        0.382, 0.618 and 1.0 for n = 1, 2 and 3:
+        The levels lie the fraction $$Ratio_n$$ of the previous period's range $$H - L$$ above and below it, where
+        $$Ratio_n$$ is 0.382, 0.618 and 1.0 for $$n = 1$$, 2 and 3:
 
         - Fibonacci R_n = P + Ratio_n * (H - L)
         - Fibonacci S_n = P - Ratio_n * (H - L)
@@ -2816,8 +2818,8 @@ class OverlapTechnicals:
 
         - P = (H + L + C) / 3
 
-        The levels lie 1.1 times the previous period's range H - L, divided by Divisor_n, above and below the previous
-        close C, where Divisor_n is 12, 6, 4 and 2 for n = 1, 2, 3 and 4:
+        The levels lie 1.1 times the previous period's range $$H - L$$, divided by $$Divisor_n$$, above and below the
+        previous close C, where $$Divisor_n$$ is 12, 6, 4 and 2 for $$n = 1$$, 2, 3 and 4:
 
         - Camarilla R_n = C + (H - L) * 1.1 / Divisor_n
         - Camarilla S_n = C - (H - L) * 1.1 / Divisor_n
@@ -2860,8 +2862,8 @@ class OverlapTechnicals:
         - DeMark R_1 = DeMark X / 2 - L
         - DeMark S_1 = DeMark X / 2 - H
 
-        DeMark reads R_1 and S_1 as the projected high and low of the period: a period that moves beyond them breaks
-        out of the range its predecessor implied.
+        DeMark reads $$R_1$$ and $$S_1$$ as the projected high and low of the period: a period that moves beyond them
+        breaks out of the range its predecessor implied.
 
         For more information, see the following sources:
 
@@ -2926,7 +2928,7 @@ class OverlapTechnicals:
         - Every level comes from the previous period, so it is known at the open of the period.
         - The classic, Fibonacci, Camarilla and Woodie pivots and the central pivot range equal
           pandas-ta-classic's cpr; the classic and Fibonacci pivots also agree with finta's PIVOT and
-          PIVOT_FIB, which add a fourth level. The Woodie pivot weights the previous close twice,
+          `PIVOT_FIB`, which add a fourth level. The Woodie pivot weights the previous close twice,
           as in pandas-ta-classic; some charting packages take the current open instead.
 
         As an example:
@@ -3024,14 +3026,14 @@ class OverlapTechnicals:
         - Peak = Close if Close > max(Close(t-i), Close(t+i))
         - Valley = Close if Close < min(Close(t-i), Close(t+i))
         - Distance = abs(Extreme - Existing Level) / abs(Existing Level)
-        - Level = (Existing Level + Extreme) / 2 if Distance < `sensitivity`
-        - Level = Extreme if Distance >= `sensitivity`
+        - Level = (Existing Level + Extreme) / 2 if Distance < Sensitivity
+        - Level = Extreme if Distance >= Sensitivity
 
         Where a Peak is a close above every close within n periods before and after it, and a Valley a close below
         every one of them; the max and min run over i from 1 to n. Extreme is the Peak or Valley. An Extreme within
-        the sensitivity of an Existing Level merges into it, otherwise it starts a new Level. Resistance(t) is the
-        most recent level from the peaks published up to t, and Support(t) the same for the valleys, with each level
-        published n periods after its peak or valley, when it is confirmed.
+        the sensitivity of an Existing Level merges into it, otherwise it starts a new Level. $$Resistance(t)$$ is the
+        most recent level from the peaks published up to t, and $$Support(t)$$ the same for the valleys, with each level
+        published n periods after its peak or valley, when it is confirmed. Here Sensitivity is the `sensitivity`.
 
         For more information, see the following sources:
 
@@ -3079,7 +3081,7 @@ class OverlapTechnicals:
             ValueError: If the specified `period` is not one of the valid options.
 
         Notes:
-        - Close is the close_column, the Adj Close by default (the Close for intraday data).
+        - Close is the `close_column`, the Adj Close by default (the Close for intraday data).
         - A level is only identified on the handful of dates where a new local maximum or minimum
           is confirmed. The result is forward-filled so every date shows the most recently
           confirmed level (NaN before the first level is confirmed for that asset).
@@ -3353,7 +3355,7 @@ class OverlapTechnicals:
         - Long Group Spread = max(Long EMA_n) - min(Long EMA_n)
         - Group Spread = mean(Short EMA_n) - mean(Long EMA_n)
 
-        Where Short EMA_n runs for n in 3, 5, 8, 10, 12 and 15 and Long EMA_n for n in 30, 35, 40, 45, 50 and 60;
+        Where $$Short EMA_n$$ runs for n in 3, 5, 8, 10, 12 and 15 and $$Long EMA_n$$ for n in 30, 35, 40, 45, 50 and 60;
         the max, min and mean run over the six EMAs of a group.
 
         Guppy reads the spread within each group as the conviction of that group: a long group
@@ -3520,14 +3522,15 @@ class OverlapTechnicals:
         The formula for the Alligator is as follows:
 
         - Median Price = (High + Low) / 2
-        - Jaw = SMMA(Median Price, `jaw_window`)
-        - Teeth = SMMA(Median Price, `teeth_window`)
-        - Lips = SMMA(Median Price, `lips_window`)
+        - Jaw = SMMA(Median Price, n_jaw)
+        - Teeth = SMMA(Median Price, n_teeth)
+        - Lips = SMMA(Median Price, n_lips)
         - Gator Upper = abs(Jaw - Teeth)
         - Gator Lower = -abs(Teeth - Lips)
 
-        Where SMMA is Wilder's smoothed moving average, and the Jaw, Teeth and Lips are then each shifted forward by
-        their own number of periods.
+        Where SMMA is Wilder's smoothed moving average, and the Jaw, Teeth and Lips are then each shifted forward by their
+        own number of periods. Here $$n_jaw$$ is the `jaw_window`, $$n_teeth$$ the `teeth_window` and $$n_lips$$ the
+        `lips_window`.
 
         For more information, see the following sources:
 

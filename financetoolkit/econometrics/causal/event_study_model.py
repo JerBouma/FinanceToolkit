@@ -49,8 +49,8 @@ def get_event_study(
     - t = CAR / sqrt(var(CAR))
 
     The market model is fitted over the estimation window and the CAR sums the abnormal
-    returns over the event window. L_2 is the number of days in the event window and
-    sigma_e^2 the market model's estimation-window residual variance. The t-statistic is
+    returns over the event window. $$L_2$$ is the number of days in the event window and
+    $$sigma_e^2$$ the market model's estimation-window residual variance. The t-statistic is
     tested against a Student-t distribution with the estimation window's residual degrees
     of freedom.
 

@@ -66,13 +66,13 @@ class VolatilityOptions:
 
     def _warn_if_spot_is_stale(self) -> None:
         """
-        Logs a warning when the last historical date lies more than MAXIMUM_SPOT_AGE_DAYS
+        Logs a warning when the last historical date lies more than `MAXIMUM_SPOT_AGE_DAYS`
         calendar days before today. The methods that work with the live option chains
         (implied volatility, the volatility surface and the risk-neutral density) take the
         quotes, the price of the underlying quoted with them and the time to expiration
         from the current time, but the risk free rate, the dividend yield and, when a chain quotes no
         price of the underlying, the stock price from the last historical date, so an
-        end_date in the past or an outdated price history pairs today's option prices with
+        `end_date` in the past or an outdated price history pairs today's option prices with
         old inputs. The history of an instance does not change, so the warning is shown once
         per instance rather than once for every expiration date a surface walks through.
         """
@@ -130,19 +130,19 @@ class VolatilityOptions:
         - Put Option Price = K * exp(-r * t) * N(-d_2) - S * exp(-q * t) * N(-d_1)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, sigma is the volatility, t is the time to expiration in years and N is the
+        continuous dividend yield, $$sigma$$ is the volatility, t is the time to expiration in years and N is the
         cumulative standard normal distribution.
 
         The formula for the Implied Volatility is as follows:
 
         - Black Scholes Price(Implied Volatility) - Actual Option Price = 0
 
-        The equation is solved for the Implied Volatility, the sigma at which the theoretical price equals the actual
-        price, the middle of the option's bid and ask. Since that price rises strictly with sigma, there is one such
+        The equation is solved for the Implied Volatility, the $$sigma$$ at which the theoretical price equals the actual
+        price, the middle of the option's bid and ask. Since that price rises strictly with $$sigma$$, there is one such
         volatility for every price within the no-arbitrage bounds; prices outside them have none.
 
         Listed options on single stocks are American and can be exercised before expiration, which the Black Scholes
-        price leaves out. For American options the implied volatility is the sigma at which the American price of
+        price leaves out. For American options the implied volatility is the $$sigma$$ at which the American price of
         the QD+ method (Li, 2010; Andersen, Lake and Offengenden, 2016) equals the mid price. The European
         volatility attributes the value of exercising early to a higher volatility, so in-the-money puts and calls
         on stocks with a high dividend yield show a lower American implied volatility; for out-of-the-money options
@@ -209,8 +209,8 @@ class VolatilityOptions:
         - The quotes, the underlying price quoted with them and the time to expiration are live, while the risk free
           rate and the dividend yield come from the last historical date, as does the stock price when a chain
           quotes no price of the underlying. When that date lies more than five days before today (for example with
-          an end_date in the past), a warning is logged.
-        - Related measures: get_american_option, get_volatility_surface.
+          an `end_date` in the past), a warning is logged.
+        - Related measures: `get_american_option`, `get_volatility_surface`.
 
         As an example:
 
@@ -752,40 +752,40 @@ class VolatilityOptions:
         an arbitrage-free smile allows (Lee, 2004). Gatheral devised it at Merrill Lynch in 1999.
 
         The formula for the Stochastic Volatility Inspired Parametrization gives the total implied variance w, the
-        implied volatility squared times the time to expiration t in years, at the log-moneyness k = ln(K / F), with K
-        the strike price and F the forward price, F = S * exp((r - q) * t) with S the price of the underlying, r the
+        implied volatility squared times the time to expiration t in years, at the log-moneyness $$k = ln(K / F)$$, with K
+        the strike price and F the forward price, $$F = S * exp((r - q) * t)$$ with S the price of the underlying, r the
         continuously compounded risk free rate and q the continuously compounded dividend yield:
 
         - w(k) = a + b * (rho * (k - m) + sqrt((k - m)^2 + sigma^2))
         - Implied Volatility = sqrt(w(k) / t)
 
-        Where a sets the overall level of the variance, b the slope of the wings, rho between -1 and 1 their
+        Where a sets the overall level of the variance, b the slope of the wings, $$rho$$ between -1 and 1 their
         asymmetry (a negative rho, the usual equity skew, makes the left wing steeper), m shifts the smile along the
-        log-moneyness and sigma sets how rounded the smile is at its minimum. Each expiry is fitted on its own, which
+        log-moneyness and $$sigma$$ sets how rounded the smile is at its minimum. Each expiry is fitted on its own, which
         lets the smile follow the quotes closely, but a single slice can carry butterfly arbitrage and two slices can
         cross, which is calendar-spread arbitrage. The fit keeps the total variance non-negative through Gatheral's
-        condition a + b * sigma * sqrt(1 - rho^2) >= 0.
+        condition $$a + b * sigma * sqrt(1 - rho^2) >= 0$$.
 
         The Surface SVI Parametrization (SSVI) of Gatheral and Jacquier (2014) describes all expiries at once: every
         slice is an SVI smile whose shape depends only on the at-the-money total variance of its expiry, so three
         parameters fit the whole surface. Gatheral and Jacquier give conditions on those parameters under which the
         surface is free of static arbitrage.
 
-        The formula for the Surface SVI Parametrization gives the total implied variance w, the implied volatility
-        squared times the time to expiration t in years, at the log-moneyness k = ln(K / F) of an expiry with
-        at-the-money total variance theta_t, with K the strike price and F the forward price, F = S * exp((r - q) * t)
-        with S the price of the underlying, r the continuously compounded risk free rate and q the continuously
-        compounded dividend yield. The curvature function phi(theta) is the power law of Gatheral and Jacquier:
+        The formula for the Surface SVI Parametrization gives the total implied variance w, the implied volatility squared
+        times the time to expiration t in years, at the log-moneyness $$k = ln(K / F)$$ of an expiry with at-the-money
+        total variance $$theta_t$$, with K the strike price and F the forward price, $$F = S * exp((r - q) * t)$$ with S
+        the price of the underlying, r the continuously compounded risk free rate and q the continuously compounded
+        dividend yield. The curvature function $$phi(theta)$$ is the power law of Gatheral and Jacquier:
 
         - phi(theta) = eta / (theta^gamma * (1 + theta)^(1 - gamma))
         - w(k, theta_t) = theta_t / 2 * (1 + rho * phi(theta_t) * k + sqrt((phi(theta_t) * k + rho)^2 + 1 - rho^2))
         - Implied Volatility = sqrt(w(k, theta_t) / t)
 
-        Where rho between -1 and 1 sets the skew of every slice, eta the curvature of the smile and gamma how that
-        curvature falls as the at-the-money variance grows with the expiry. The fit takes theta_t from each expiry's
-        at-the-money total variance and keeps eta * (1 + abs(rho)) <= 2 with 0 < gamma <= 1/2, which keeps every
-        slice free of butterfly arbitrage and the surface free of calendar-spread arbitrage when theta_t rises with
-        the expiry. With three parameters for the whole surface it follows each smile less closely than the
+        Where $$rho$$ between -1 and 1 sets the skew of every slice, $$eta$$ the curvature of the smile and $$gamma$$ how
+        that curvature falls as the at-the-money variance grows with the expiry. The fit takes $$theta_t$$ from each
+        expiry's at-the-money total variance and keeps $$eta * (1 + abs(rho)) <= 2$$ with 0 < gamma <= 1/2, which keeps
+        every slice free of butterfly arbitrage and the surface free of calendar-spread arbitrage when $$theta_t$$ rises
+        with the expiry. With three parameters for the whole surface it follows each smile less closely than the
         Stochastic Volatility Inspired Parametrization.
 
         The SABR Model (Hagan, Kumar, Lesniewski and Woodward, 2002), short for stochastic alpha, beta, rho, lets the
@@ -793,8 +793,8 @@ class VolatilityOptions:
         the implied volatility of a European option in the time to expiration, which gives a closed formula for the
         smile of one expiry. Unlike local volatility it moves the smile in the same direction as the forward.
 
-        The formula for the SABR Model gives the implied volatility sigma(K) at the strike price K from the forward
-        price F, F = S * exp((r - q) * T) with S the price of the underlying, r the continuously compounded risk free
+        The formula for the SABR Model gives the implied volatility $$sigma(K)$$ at the strike price K from the forward
+        price F, $$F = S * exp((r - q) * T)$$ with S the price of the underlying, r the continuously compounded risk free
         rate, q the continuously compounded dividend yield and T the time to expiration in years:
 
         - D = 1 + (1 - beta)^2 / 24 * ln(F / K)^2 + (1 - beta)^4 / 1920 * ln(F / K)^4
@@ -804,12 +804,12 @@ class VolatilityOptions:
           rho * beta * nu * alpha / (4 * (F * K)^((1 - beta) / 2)) + (2 - 3 * rho^2) / 24 * nu^2
         - sigma(K) = alpha / ((F * K)^((1 - beta) / 2) * D) * (z / x(z)) * (1 + I * T)
 
-        Where alpha is the initial volatility of the forward, beta between 0 and 1 the elasticity that sets the
-        backbone (how the at-the-money volatility moves with the forward, 1 for a lognormal forward), rho the
-        correlation between the forward and its volatility, which sets the skew, and nu the volatility of the
-        volatility, which sets the curvature of the wings. At the money z / x(z) equals 1. The fit fixes beta, sets
-        alpha so that the smile passes through the at-the-money volatility (West, 2005) and fits rho and nu per
-        expiry. The expansion is accurate near the money and for short expirations; far in the wings and for long
+        Where $$alpha$$ is the initial volatility of the forward, $$beta$$ between 0 and 1 the elasticity that sets the
+        backbone (how the at-the-money volatility moves with the forward, 1 for a lognormal forward), $$rho$$ the
+        correlation between the forward and its volatility, which sets the skew, and $$nu$$ the volatility of the
+        volatility, which sets the curvature of the wings. At the money $$z / x(z)$$ equals 1. The fit fixes beta, sets
+        $$alpha$$ so that the smile passes through the at-the-money volatility (West, 2005) and fits $$rho$$ and $$nu$$
+        per expiry. The expansion is accurate near the money and for short expirations; far in the wings and for long
         expirations it can imply a negative density, which is butterfly arbitrage.
 
         For more information, see the following sources:
@@ -888,7 +888,7 @@ class VolatilityOptions:
             indexed by (ticker, expiration date).
 
         Notes:
-        - Before fitting, strikes whose market-implied volatility (see get_implied_volatility) is a statistical
+        - Before fitting, strikes whose market-implied volatility (see `get_implied_volatility`) is a statistical
         outlier relative to its neighbors, a common symptom of a stale or illiquid quote, are dropped with a
         median-absolute-deviation filter, since a single bad quote can otherwise dominate the least-squares fit of
         that expiry. Every fit is bounded and runs from a fixed grid of starting points, so the same quotes always give
@@ -896,18 +896,18 @@ class VolatilityOptions:
         - The option chains, the price of the underlying quoted with them and the time to expiration (to 16:00 New
         York time on the expiration date) are live, while the risk free rate and the dividend yield come from the
         last historical date; a warning is logged when that date lies more than five days before today. The risk free
-        rate is converted to continuous compounding and the dividend yield is ln(1 + dividend yield).
+        rate is converted to continuous compounding and the dividend yield is $$ln(1 + Dividend Yield)$$.
         - The Surface SVI Parametrization needs the at-the-money total variance of each expiry, so an expiry whose
         quotes do not straddle the forward price is left out.
-        - The SABR Model uses the expansion of Hagan et al. with beta set by sabr_beta and alpha the smallest positive
-        root of the cubic of West (2005), see sabr_model.get_sabr_alpha. D, z, x(z) and I are as in
-        sabr_model.get_sabr_volatility.
+        - The SABR Model uses the expansion of Hagan et al. with beta set by `sabr_beta` and $$alpha$$ the smallest
+        positive root of the cubic of West (2005), see `sabr_model.get_sabr_alpha`. D, z, $$x(z)$$ and I are as in
+        `sabr_model.get_sabr_volatility`.
         - For the Stochastic Volatility Inspired and Surface SVI Parametrizations a warning is logged (not raised) if
         the fitted surface has calendar-spread arbitrage, total implied variance decreasing with time to expiration at
-        some log-moneyness, or butterfly arbitrage, g(k) < 0 for some slice (see svi_model.check_butterfly_arbitrage).
-        These reflect inconsistent market quotes or a slice the Stochastic Volatility Inspired Parametrization cannot
-        fit without arbitrage, and are only checked, not corrected; the Surface SVI Parametrization avoids the
-        butterfly arbitrage by construction.
+        some log-moneyness, or butterfly arbitrage, $$g(k) < 0$$ for some slice (see
+        `svi_model.check_butterfly_arbitrage`). These reflect inconsistent market quotes or a slice the Stochastic
+        Volatility Inspired Parametrization cannot fit without arbitrage, and are only checked, not corrected; the Surface
+        SVI Parametrization avoids the butterfly arbitrage by construction.
 
         As an example:
 
@@ -1084,20 +1084,20 @@ class VolatilityOptions:
         Parametrization, fitted per expiry, or the Surface SVI Parametrization, fitted to all expiries at once; the
         formula is the same for both.
 
-        The formula for the Dupire Local Volatility writes the Dupire equation in the total implied variance w(k, T),
-        the implied volatility squared times the time to expiration T in years, at the log-moneyness k = ln(K / F_T),
-        with F_T the forward price of the expiry, F_T = S * exp((r - q) * T) with S the price of the underlying, r
-        the continuously compounded risk free rate and q the continuously compounded dividend yield. With w_k and
-        w_kk the first and second derivative of w in k, the function g(k) measures how convex the option prices are
-        in the strike:
+        The formula for the Dupire Local Volatility writes the Dupire equation in the total implied variance $$w(k, T)$$,
+        the implied volatility squared times the time to expiration T in years, at the log-moneyness $$k = ln(K / F_T)$$,
+        with $$F_T$$ the forward price of the expiry, $$F_T = S * exp((r - q) * T)$$ with S the price of the underlying, r
+        the continuously compounded risk free rate and q the continuously compounded dividend yield. With $$w_k$$ and
+        $$w_kk$$ the first and second derivative of w in k, the function $$g(k)$$ measures how convex the option prices
+        are in the strike:
 
         - g(k) = 1 - k / w * w_k + 1 / 4 * (-1 / 4 - 1 / w + k^2 / w^2) * w_k^2 + 1 / 2 * w_kk
 
-        The local variance is the derivative w_T of the total variance in T, at a fixed log-moneyness, divided by g:
+        The local variance is the derivative $$w_T$$ of the total variance in T, at a fixed log-moneyness, divided by g:
 
         - sigma_Loc(k, T)^2 = w_T(k, T) / g(k)
 
-        The local volatility exists where g(k) > 0, no butterfly arbitrage, and w_T >= 0, no calendar-spread
+        The local volatility exists where $$g(k) > 0$$, no butterfly arbitrage, and $$w_T >= 0$$, no calendar-spread
         arbitrage. A local volatility that falls as the strike rises is the skew of the implied volatility in local
         form. As the local volatility depends on derivatives of the fitted surface, it is sensitive to the fit, and the
         more so in the wings and between expiries far apart.
@@ -1156,16 +1156,16 @@ class VolatilityOptions:
             column per expiration date; NaN where the fitted surface has arbitrage.
 
         Notes:
-        - The implied volatility surface is fitted as in get_volatility_surface. The derivatives in k are analytic per
-        slice and w_T is taken at fixed k by finite differences between the expiries (three-point for unequal spacing
+        - The implied volatility surface is fitted as in `get_volatility_surface`. The derivatives in k are analytic per
+        slice and $$w_T$$ is taken at fixed k by finite differences between the expiries (three-point for unequal spacing
         at the inner expiries, one-sided at the first and the last), so the surface needs at least two expiries.
-        - The local volatility is NaN where g(k) <= 0 or w_T < 0, which the Surface SVI Parametrization avoids by
+        - The local volatility is NaN where $$g(k) <= 0$$ or $$w_T < 0$$, which the Surface SVI Parametrization avoids by
         construction where the at-the-money variance rises with the expiry.
         - The strikes are an evenly spaced grid around the price of the underlying quoted with the chains, from
-        (1 - strike_price_range) to (1 + strike_price_range) times it, the same for every expiry, and every expiry
+        (1 - `strike_price_range`) to (1 + `strike_price_range`) times it, the same for every expiry, and every expiry
         has its own forward price, so the same strike is another log-moneyness at each expiry.
-        - The risk free rate is converted to continuous compounding and the dividend yield is ln(1 + dividend yield).
-        - Related measures: get_volatility_surface.
+        - The risk free rate is converted to continuous compounding and the dividend yield is $$ln(1 + Dividend Yield)$$.
+        - Related measures: `get_volatility_surface`.
 
         As an example:
 
@@ -1300,8 +1300,8 @@ class VolatilityOptions:
         - f(K) = exp(r * t) * C_KK(K)
         - C_KK(K) = (C(K - h) - 2 * C(K) + C(K + h)) / h^2
 
-        Where C(K) is the Black-Scholes call price at strike K, using the SVI-smoothed implied volatility at that
-        strike, r is the continuously compounded risk-free rate and t is the time to expiration in years. C_KK is
+        Where $$C(K)$$ is the Black-Scholes call price at strike K, using the SVI-smoothed implied volatility at that
+        strike, r is the continuously compounded risk-free rate and t is the time to expiration in years. $$C_KK$$ is
         the second derivative of the call price in the strike, approximated numerically by the three-point central
         difference on a fine, evenly-spaced strike grid with spacing h, since the smile only gives implied
         volatility at a sparse set of traded strikes.
@@ -1369,7 +1369,7 @@ class VolatilityOptions:
           York time on the expiration date) are live, while the risk free rate and the dividend yield come from the
           last historical date; a warning is logged when that date lies more than five days before today.
         - A warning is logged (not raised) for any ticker whose density goes negative at some strike.
-        - Related measures: get_implied_volatility, get_volatility_surface, get_partial_derivative.
+        - Related measures: `get_implied_volatility`, `get_volatility_surface`, `get_partial_derivative`.
 
         As an example:
 
@@ -1581,14 +1581,17 @@ class VolatilityOptions:
         once.
 
         The Heston (1993) model is a stochastic volatility model: the variance of the stock follows a
-        mean-reverting square-root process correlated with the stock, dS = (r - q)S dt + √v S dW_1 and
-        dv = κ(θ - v) dt + σ√v dW_2 with dW_1 dW_2 = ρ dt. With one set of parameters it produces both the smile
+        mean-reverting square-root process correlated with the stock. The stock S drifts at $$r - q$$ with the
+        volatility $$sqrt(v)$$, and its variance v reverts to $$theta$$ at the speed $$kappa$$ with the volatility
+        $$sigma * sqrt(v)$$, the two driven by Brownian motions with the correlation $$rho$$. With one set of
+        parameters it produces both the smile
         and the term structure of implied volatility, and calibrating it means finding the parameters at which its
         prices match the market's.
 
-        Its five parameters read directly: √v0 is today's volatility, √θ the volatility the market expects in the
-        long run, κ how fast it gets there (a half-life of ln(2) / κ years), σ the volatility of the variance (the
-        curvature of the smile) and ρ the correlation of the stock with its variance (the skew: negative when the
+        Its five parameters read directly: $$sqrt(v_0)$$ is today's volatility, $$sqrt(theta)$$ the volatility the
+        market expects in the long run, $$kappa$$ how fast it gets there (a half-life of $$ln(2) / kappa$$ years),
+        $$sigma$$ the volatility of the variance (the curvature of the smile) and $$rho$$ the correlation of the stock
+        with its variance (the skew: negative when the
         variance rises as the stock falls).
 
         The fit uses expirations far apart, so that κ and θ, which describe how the variance moves across the term
@@ -1607,11 +1610,11 @@ class VolatilityOptions:
           Vega_BS(K_i, T_i, sigma_i)))
         - Feller Ratio = 2 * kappa * theta / sigma^2
 
-        Where phi(u) is the characteristic function of ln(S_T / F) in the form of Albrecher et al. (2007), Re the
+        Where $$phi(u)$$ is the characteristic function of $$ln(S_T / F)$$ in the form of Albrecher et al. (2007), Re the
         real part, i the imaginary unit, Integral(0, Infinity, f) the integral of f over u from 0 to infinity and
         Soft Loss the soft-l1 loss. S is the price of the underlying, K the strike, F the forward price, r the
         continuously compounded risk-free rate, q the continuously compounded dividend yield, T the time to
-        expiration in years and sigma_i the market implied volatility of quote i (a put and a call of the same
+        expiration in years and $$sigma_i$$ the market implied volatility of quote i (a put and a call of the same
         strike have the same implied volatility error, as both models satisfy put-call parity).
 
         A Feller ratio of 1 or more keeps the variance above zero. It is reported rather than imposed: a steep skew
@@ -1685,13 +1688,13 @@ class VolatilityOptions:
           give a quite different κ. The long-run level θ, the Feller ratio and the at-the-money term structure are
           far better determined than κ and σ separately.
         - Listed options on single stocks are American; the fit treats their implied volatility as European, as
-          get_volatility_surface does. The Heston prices themselves are available as heston_model.get_heston_price.
+          `get_volatility_surface` does. The Heston prices themselves are available as `heston_model.get_heston_price`.
         - By default the fit uses the listed expiration nearest to each of 1, 2, 3, 6, 9, 12 and 18 months
-          (expiration_months), leaving out those less than 14 calendar days away. The implied volatility of each
-          side (see get_implied_volatility) is cleaned of outliers with the same median-absolute-deviation filter as
-          get_volatility_surface.
+          (`expiration_months`), leaving out those less than 14 calendar days away. The implied volatility of each
+          side (see `get_implied_volatility`) is cleaned of outliers with the same median-absolute-deviation filter as
+          `get_volatility_surface`.
         - Quotes whose vega is below 5% of the at-the-money vega of their expiration are left out. The fit is a
-          bounded least squares from two fixed starting points (see heston_model.get_heston_parameters), with every
+          bounded least squares from two fixed starting points (see `heston_model.get_heston_parameters`), with every
           expiration priced by the COS method of Fang and Oosterlee (2008) with as many terms as the fitted
           parameters need, so the same quotes always give the same parameters.
         - S is the price of the underlying quoted with the nearest chain and T runs to 16:00 New York time on the
@@ -1927,13 +1930,13 @@ class VolatilityOptions:
         - Call = S * exp(-q * T) - sqrt(F * K) * exp(-r * T) / pi *
           Integral(0, Infinity, Re(exp(i * u * ln(F / K)) * phi_X(u - i / 2)) / (u^2 + 1 / 4))
 
-        Where R_t is the daily log return, r_t the risk-free rate of that day, h_t the conditional variance, z_t
-        the standard normal shock, omega, alpha, beta, gamma and lambda the fitted parameters, S the price on the
-        pricing date, K the strike, h the variance forecast for the next trading day, r the continuously
-        compounded risk-free rate, q the continuously compounded dividend yield, T the time to expiration in
-        years, A and B the result of a backward recursion over the trading days, phi_X the characteristic function
-        of ln(S_T / F) with F the forward price, Re the real part, i the imaginary unit and Integral(0, Infinity, f)
-        the integral of f over u from 0 to infinity.
+        Where $$R_t$$ is the daily log return, $$r_t$$ the risk-free rate of that day, $$h_t$$ the conditional variance,
+        $$z_t$$ the standard normal shock, $$omega$$, $$alpha$$, $$beta$$, $$gamma$$ and $$lambda$$ the fitted parameters,
+        S the price on the pricing date, K the strike, h the variance forecast for the next trading day, r the
+        continuously compounded risk-free rate, q the continuously compounded dividend yield, T the time to expiration in
+        years, A and B the result of a backward recursion over the trading days, $$phi_X$$ the characteristic function of
+        $$ln(S_T / F)$$ with F the forward price, Re the real part, i the imaginary unit and Integral(0, Infinity, f) the
+        integral of f over u from 0 to infinity.
 
         Also known as: HN-GARCH, Heston-Nandi GARCH model.
 
@@ -1991,8 +1994,8 @@ class VolatilityOptions:
 
         Notes:
         - The parameters are fitted on the daily log returns of the Adj Close over the risk-free rate of the
-          historical data up to the pricing date (see garch_option_model.get_heston_nandi_parameters).
-        - S is the traded close on the pricing date, q is ln(1 + dividend yield) and T is the number of trading days
+          historical data up to the pricing date (see `garch_option_model.get_heston_nandi_parameters`).
+        - S is the traded close on the pricing date, q is $$ln(1 + Dividend Yield)$$ and T is the number of trading days
           to expiration over 252. The trading days to an expiration are the weekdays after the pricing date up to and
           including it, so an expiration on a weekend has the value of the Friday before it and one on the next
           weekday is one GARCH step away.

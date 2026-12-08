@@ -371,11 +371,11 @@ def get_industrial_price_index(
     Retrieves a monthly industrial price index for the euro area, the European Union and the countries Eurostat
     covers, not seasonally adjusted, with 2021 = 100:
 
-    - "producer": the producer prices of industry on the domestic market (sts_inppd_m),
+    - "producer": the producer prices of industry on the domestic market (`sts_inppd_m`),
       the industrial producer price index Eurostat headlines.
     - "export": the producer prices of industry on the non-domestic market
-      (sts_inppnd_m), the prices received for sales abroad.
-    - "import": the import prices of industrial products (sts_inpi_m).
+      (`sts_inppnd_m`), the prices received for sales abroad.
+    - "import": the import prices of industrial products (`sts_inpi_m`).
 
     Args:
         measure (str): The price index. Options are: "producer" (producer price index), "export" (export price index),
@@ -588,9 +588,9 @@ OPEN_ENDED_85 = "Y_GE85"
 
 def _age_label(code: str) -> int | str:
     """
-    Converts an age code of the Eurostat life tables into the age in years: "Y_LT1" is 0,
-    "Y45" is 45 and "Y_GE95", the open-ended last age group, is 95. "Y_GE85", the last age
-    group of older tables, keeps its code so get_life_table can tell it from age 85.
+    Converts an age code of the Eurostat life tables into the age in years: `"Y_LT1"` is 0,
+    "Y45" is 45 and `"Y_GE95"`, the open-ended last age group, is 95. `"Y_GE85"`, the last age
+    group of older tables, keeps its code so `get_life_table` can tell it from age 85.
 
     Args:
         code (str): The age code.

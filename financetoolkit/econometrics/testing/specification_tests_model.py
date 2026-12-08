@@ -241,7 +241,9 @@ def get_durbin_watson_test(result: dict) -> pd.Series:
 
     Also known as: DW statistic.
 
-    - DW = SUM_{t=2}^{n}((e_t - e_(t-1))^2) / SUM_{t=1}^{n}(e_t^2)
+    The formula is as follows:
+
+    - DW = sum(t=2..n, (e_t - e_{t-1})^2) / sum(t=1..n, e_t^2)
 
     The statistic ranges from 0 to 4. A value near 2 indicates no first-order
     autocorrelation; values below 2 indicate positive autocorrelation
@@ -357,7 +359,7 @@ def get_vif(x: pd.DataFrame) -> pd.Series:
     variance has no variance to inflate, so its VIF is undefined -- drop such a column
     before reading the result. A regressor that is an exact linear combination of the
     others has `R^2_i = 1` and a VIF of infinity.
-    - Equals statsmodels' variance_inflation_factor on the design with a constant
+    - Equals statsmodels' `variance_inflation_factor` on the design with a constant
     prepended.
     """
     if not isinstance(x, pd.DataFrame):
@@ -401,7 +403,7 @@ def get_ramsey_reset_test(result: dict, power: int = 3) -> pd.Series:
     squares, `q` is the number of added power terms (`power - 1`), `n` is the
     number of observations and `k_u` is the number of parameters in the
     unrestricted model. Under the null hypothesis that the linear form is
-    correctly specified, `F` is F(q, n - k_u) distributed.
+    correctly specified, `F` is $$F(q, n - k_u)$$ distributed.
 
     A significant result (low p-value) suggests the linear functional form is
     misspecified -- e.g. a squared or interaction term, or a transformation
@@ -447,7 +449,7 @@ def get_ramsey_reset_test(result: dict, power: int = 3) -> pd.Series:
     matrix and the powers of the OLS fitted values, so for a `get_wls`/`get_gls` fit
     this is the RESET test of the OLS fit of the same `y` on the same `X`, not of a
     weighted one.
-    - Equals statsmodels' linear_reset on the powers of the fitted values, in its F form.
+    - Equals statsmodels' `linear_reset` on the powers of the fitted values, in its F form.
     """
     if power < MINIMUM_RESET_POWER:
         raise ValueError(
@@ -638,10 +640,10 @@ def get_breusch_godfrey_test(result: dict, lags: int = 1) -> pd.Series:
     - F = ((SSR_0 - SSR) / p) / (SSR / (n - k - p))
 
     The first line is the auxiliary regression of the OLS residuals on the regressors and
-    p = `lags` lagged residuals, with the residuals before the sample set to 0; R^2 is that
+    p = `lags` lagged residuals, with the residuals before the sample set to 0; $$R^2$$ is that
     of the auxiliary regression (with a constant) and LM is chi-squared with p degrees of
-    freedom. SSR_0 is the fit without the lags (the sum of e_t^2 when the regression has a
-    constant) and k the number of regressors; F is F(p, n - k - p) distributed.
+    freedom. $$SSR_0$$ is the fit without the lags (the sum of $$e_t^2$$ when the regression has a
+    constant) and k the number of regressors; F is $$F(p, n - k - p)$$ distributed.
 
     For more information about the method, see the following papers:
 
@@ -714,8 +716,8 @@ def get_goldfeld_quandt_test(result: dict) -> pd.Series:
     - n_2 = n - n_1
     - F = (SSR_2 / (n_2 - k)) / (SSR_1 / (n_1 - k))
 
-    The regression is fitted again on the first n_1 and on the last n_2 observations, in
-    time order. F is F-distributed with n_2 - k and n_1 - k degrees of freedom. The p-value is
+    The regression is fitted again on the first $$n_1$$ and on the last $$n_2$$ observations, in
+    time order. F is F-distributed with $$n_2 - k$$ and $$n_1 - k$$ degrees of freedom. The p-value is
     two-sided: twice the smaller tail probability, as a variance can rise or fall.
 
     For more information about the method, see the following paper:
@@ -780,9 +782,9 @@ def get_rainbow_test(result: dict, fraction: float = 0.5) -> pd.Series:
     - n_c = floor(n * `fraction`)
     - F = ((SSR - SSR_c) / (n - n_c)) / (SSR_c / (n_c - k))
 
-    with the central subsample the n_c observations from Start on, in time order, and SSR_c
-    the residual sum of squares of the central fit. F is F-distributed with n - n_c and
-    n_c - k degrees of freedom.
+    with the central subsample the $$n_c$$ observations from Start on, in time order, and $$SSR_c$$
+    the residual sum of squares of the central fit. F is F-distributed with $$n - n_c$$ and
+    $$n_c - k$$ degrees of freedom.
 
     For more information about the method, see the following paper:
 
@@ -839,7 +841,7 @@ def get_recursive_residuals(target: np.ndarray, design: np.ndarray) -> np.ndarra
 
     - w_t = (y_t - x_t' * hat(b(t-1))) / sqrt(1 + x_t' * (X(t-1)' * X(t-1))^(-1) * x_t)
 
-    for t = k + 1, ..., n, with hat(b(t-1)) the OLS fit on the first t - 1 observations X(t-1).
+    for $$t = k + 1$$, ..., n, with $$hat(b(t-1))$$ the OLS fit on the first $$t - 1$$ observations $$X(t-1)$$.
 
     Args:
         target (np.ndarray): The dependent variable, shape `(n,)`.
@@ -872,15 +874,15 @@ def get_harvey_collier_test(result: dict) -> pd.Series:
     - t = sqrt(m) * bar(w) / s_w
     - m = n - k
 
-    with w_t the m recursive residuals (see `get_recursive_residuals`) and s_w their standard
-    deviation (ddof = 1); t is Student-t with m - 1 degrees of freedom.
+    with $$w_t$$ the m recursive residuals (see `get_recursive_residuals`) and $$s_w$$ their standard
+    deviation (with $$n - 1$$ in the denominator); t is Student-t with $$m - 1$$ degrees of freedom.
 
     For more information about the method, see the following paper:
 
     - Harvey, A.C. and Collier, P. (1977). "Testing for Functional Misspecification in
     Regression Analysis." Journal of Econometrics, 6(1), 103-119.
 
-    Also known as: Harvey-Collier test, psi test, recursive residual linearity test.
+    Also known as: Harvey-Collier test, $$psi$$ test, recursive residual linearity test.
 
     Referenced against:
     - statsmodels, linear_harvey_collier: https://www.statsmodels.org/stable/generated/statsmodels.stats.diagnostic.linear_harvey_collier.html
@@ -958,8 +960,8 @@ def get_quandt_andrews_test(
     - Sup F = max(F(tau))
     - c = k * Sup F
 
-    with F(tau) the Chow F-statistic with the break at tau (see `get_chow_test`), for every tau
-    with tau / n from `trim` to 1 - `trim`, and the date of the maximum the estimated break. The
+    with $$F(tau)$$ the Chow F-statistic with the break at $$tau$$ (see `get_chow_test`), for every $$tau$$
+    with $$tau / n$$ from `trim` to 1 - `trim`, and the date of the maximum the estimated break. The
     p-value is the asymptotic one of the sup-Wald statistic c (Andrews, 1993), see
     `get_quandt_andrews_p_value`, with k the number of coefficients.
 
@@ -1037,15 +1039,15 @@ def get_non_nested_test(
     - y = X_A * a + delta * hat(y_B) + u
     - t = hat(delta) / SE(hat(delta))
 
-    fitted by OLS, with hat(y_B) the fitted values of model B; model A is rejected when
-    hat(y_B) adds to it.
+    fitted by OLS, with $$hat(y_B)$$ the fitted values of model B; model A is rejected when
+    $$hat(y_B)$$ adds to it.
 
     The formula for the encompassing test is as follows:
 
     - y = X_A * a + Z_B * b + u
     - F = ((SSR_A - SSR) / q) / (SSR / (n - k))
 
-    fitted by OLS, with Z_B the columns of model B not in model A and q the columns of Z_B;
+    fitted by OLS, with $$Z_B$$ the columns of model B not in model A and q the columns of $$Z_B$$;
     model A is rejected when model B's own regressors add to it.
 
     The formula for the Cox test is as follows:

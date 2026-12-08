@@ -129,19 +129,19 @@ class AnalysisConstruction:
         equals the volatility of the asset times its correlation with the portfolio, so every contribution reads as
         exposure times volatility times correlation.
 
-        The formula for the Volatility Contribution starts from the annualized volatility sigma_p of the portfolio,
-        with w_i the weight of asset i of the N assets and Sigma the annualized covariance matrix:
+        The formula for the Volatility Contribution starts from the annualized volatility $$sigma_p$$ of the portfolio,
+        with $$w_i$$ the weight of asset i of the N assets and $$Sigma$$ the annualized covariance matrix:
 
         - sigma_p = sqrt(sum(i=1..N, sum(j=1..N, w_i * w_j * Sigma_{i,j})))
 
-        The marginal contribution MC_i is the derivative of sigma_p by the weight of asset i, which equals the
-        volatility sigma_i of the asset times its correlation rho_{i,p} with the portfolio:
+        The marginal contribution $$MC_i$$ is the derivative of $$sigma_p$$ by the weight of asset i, which equals the
+        volatility $$sigma_i$$ of the asset times its correlation $$rho_{i,p}$$ with the portfolio:
 
         - MC_i = sum(j=1..N, Sigma_{i,j} * w_j) / sigma_p
         - MC_i = sigma_i * rho_{i,p}
 
-        The risk contribution RC_i is the weight times the marginal contribution, and the contributions add up to
-        sigma_p:
+        The risk contribution $$RC_i$$ is the weight times the marginal contribution, and the contributions add up to
+        $$sigma_p$$:
 
         - RC_i = w_i * MC_i
 
@@ -155,19 +155,19 @@ class AnalysisConstruction:
         derivative by the weight of an asset is the average loss of that asset in the worst periods of the portfolio
         (Tasche, 2000; Scaillet, 2004), so the contributions show which assets lose when the portfolio does.
 
-        The formula for the Conditional Value at Risk Contribution starts from the returns X_t of the portfolio in
-        each of the T periods, with w_i the weight and r_{i,t} the return of asset i of the N assets:
+        The formula for the Conditional Value at Risk Contribution starts from the returns $$X_t$$ of the portfolio in
+        each of the T periods, with $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
 
-        It weighs the periods by the tail probabilities p_t of Rockafellar and Uryasev (2002): 1 / (alpha * T) for
-        each of the floor(alpha * T) lowest returns of the portfolio, what is left of a total of 1 for the next one
-        and zero for the others, with alpha the tail probability:
+        It weighs the periods by the tail probabilities $$p_t$$ of Rockafellar and Uryasev (2002): $$1 / (alpha * T)$$ for
+        each of the $$floor(alpha * T)$$ lowest returns of the portfolio, what is left of a total of 1 for the next one
+        and zero for the others, with $$alpha$$ the tail probability:
 
         - CVaR = -sum(t=1..T, p_t * X_t)
 
-        The marginal contribution MC_i is the same average of the returns of asset i, and the risk contribution RC_i
-        the weight times it:
+        The marginal contribution $$MC_i$$ is the same average of the returns of asset i, and the risk contribution
+        $$RC_i$$ the weight times it:
 
         - MC_i = -sum(t=1..T, p_t * r_{i,t})
         - RC_i = w_i * MC_i
@@ -181,14 +181,15 @@ class AnalysisConstruction:
         and Price, 1994) among the assets. Only the periods in which the portfolio loses count, and an asset
         contributes by losing in those periods.
 
-        The formula for the Semideviation Contribution starts from the returns X_t of the portfolio in each of the T
-        periods, with w_i the weight and r_{i,t} the return of asset i of the N assets, and their semideviation SD:
+        The formula for the Semideviation Contribution starts from the returns $$X_t$$ of the portfolio in each of the T
+        periods, with $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets, and their semideviation
+        SD:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - SD = sqrt(sum(t=1..T, min(X_t, 0)^2) / T)
 
-        The marginal contribution MC_i is the derivative of SD by the weight of asset i, and the risk contribution
-        RC_i the weight times it:
+        The marginal contribution $$MC_i$$ is the derivative of SD by the weight of asset i, and the risk contribution
+        $$RC_i$$ the weight times it:
 
         - MC_i = sum(t=1..T, min(X_t, 0) * r_{i,t}) / (T * SD)
         - RC_i = w_i * MC_i
@@ -200,15 +201,15 @@ class AnalysisConstruction:
         their average (Konno and Yamazaki, 1991) among the assets. An asset contributes by moving with the deviations
         of the portfolio from its mean.
 
-        The formula for the Mean Absolute Deviation Contribution starts from the returns X_t of the portfolio in each
-        of the T periods, with w_i the weight and r_{i,t} the return of asset i of the N assets, and their mean
-        absolute deviation MAD around their average mu_p:
+        The formula for the Mean Absolute Deviation Contribution starts from the returns $$X_t$$ of the portfolio in each
+        of the T periods, with $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets, and their mean
+        absolute deviation MAD around their average $$mu_p$$:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - MAD = sum(t=1..T, abs(X_t - mu_p)) / T
 
-        The marginal contribution MC_i weighs the deviations of asset i from its average mu_i by the sign of the
-        deviation of the portfolio, and the risk contribution RC_i is the weight times it:
+        The marginal contribution $$MC_i$$ weighs the deviations of asset i from its average $$mu_i$$ by the sign of the
+        deviation of the portfolio, and the risk contribution $$RC_i$$ is the weight times it:
 
         - MC_i = sum(t=1..T, sign(X_t - mu_p) * (r_{i,t} - mu_i)) / T
         - RC_i = w_i * MC_i
@@ -223,21 +224,22 @@ class AnalysisConstruction:
         (Goldberg and Mahmoud, 2017).
 
         The formula for the Conditional Drawdown at Risk Contribution starts from the uncompounded cumulative returns
-        C_{i,t} of every asset and Y_t of the portfolio, with w_i the weight and r_{i,s} the return of asset i of the
-        N assets in period s, both zero before the first period:
+        $$C_{i,t}$$ of every asset and $$Y_t$$ of the portfolio, with $$w_i$$ the weight and $$r_{i,s}$$ the return of
+        asset i of the N assets in period s, both zero before the first period:
 
         - C_{i,t} = sum(s=1..t, r_{i,s})
         - Y_t = sum(i=1..N, w_i * C_{i,t})
 
-        The drawdown D_t of the portfolio is its distance below its peak, with k the latest period up to t in which
-        the portfolio stood at its highest, and d_{i,t} is the part of asset i, its own fall since that peak:
+        The drawdown $$D_t$$ of the portfolio is its distance below its peak, with k the latest period up to t in which
+        the portfolio stood at its highest, and $$d_{i,t}$$ is the part of asset i, its own fall since that peak:
 
         - D_t = Y_k - Y_t
         - d_{i,t} = C_{i,k} - C_{i,t}
 
-        With the tail probabilities p_t of Rockafellar and Uryasev (2002), 1 / (alpha * T) for each of the floor(alpha
-        * T) deepest of the T drawdowns, what is left of a total of 1 for the next one and zero for the others, with
-        alpha the tail probability, the CDaR, the marginal contribution MC_i and the risk contribution RC_i are:
+        With the tail probabilities $$p_t$$ of Rockafellar and Uryasev (2002), $$1 / (alpha * T)$$ for each of the
+        $$floor(alpha * T)$$ deepest of the T drawdowns, what is left of a total of 1 for the next one and zero for the
+        others, with $$alpha$$ the tail probability, the CDaR, the marginal contribution $$MC_i$$ and the risk
+        contribution $$RC_i$$ are:
 
         - CDaR = sum(t=1..T, p_t * D_t)
         - MC_i = sum(t=1..T, p_t * d_{i,t})
@@ -248,17 +250,17 @@ class AnalysisConstruction:
         the deepest drawdowns often belong to a single episode, so they rest on few independent observations.
 
         The Value at Risk Contribution splits the historical Value at Risk of the portfolio, the loss that only the
-        worst alpha share of the periods exceed, among the assets.
+        worst $$alpha$$ share of the periods exceed, among the assets.
 
-        The formula for the Value at Risk Contribution starts from the returns X_t of the portfolio, with w_i the
-        weight and r_{i,t} the return of asset i of the N assets, and their alpha quantile Q(X, alpha) with the sign
-        turned, with alpha the tail probability:
+        The formula for the Value at Risk Contribution starts from the returns $$X_t$$ of the portfolio, with $$w_i$$ the
+        weight and $$r_{i,t}$$ the return of asset i of the N assets, and their alpha quantile $$Q(X, alpha)$$ with the
+        sign turned, with $$alpha$$ the tail probability:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - VaR = -Q(X, alpha)
 
-        The marginal contribution MC_i follows from central differences of VaR(w) at the weights w, with e_i the
-        vector with 1 for asset i and 0 elsewhere and h a small step, and the risk contribution RC_i is the weight
+        The marginal contribution $$MC_i$$ follows from central differences of $$VaR(w)$$ at the weights w, with $$e_i$$
+        the vector with 1 for asset i and 0 elsewhere and h a small step, and the risk contribution $$RC_i$$ is the weight
         times it:
 
         - MC_i = (VaR(w + h * e_i) - VaR(w - h * e_i)) / (2 * h)
@@ -273,15 +275,15 @@ class AnalysisConstruction:
         Chernoff inequality gives from the moment generating function of the losses; it lies between the Conditional
         Value at Risk and the largest loss.
 
-        The formula for the Entropic Value at Risk Contribution starts from the returns X_t of the portfolio, with w_i
-        the weight and r_{i,t} the return of asset i of the N assets, and their EVaR, with E the average over the
-        periods, alpha the tail probability and z_0 the value of z > 0 at which the bound is lowest:
+        The formula for the Entropic Value at Risk Contribution starts from the returns $$X_t$$ of the portfolio, with
+        $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets, and their EVaR, with E the average over
+        the periods, $$alpha$$ the tail probability and $$z_0$$ the value of $$z > 0$$ at which the bound is lowest:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - EVaR = z_0 * ln(E(exp(-X_t / z_0)) / alpha)
 
-        The marginal contribution MC_i follows from central differences of EVaR(w) at the weights w, with e_i the
-        vector with 1 for asset i and 0 elsewhere and h a small step, and the risk contribution RC_i is the weight
+        The marginal contribution $$MC_i$$ follows from central differences of $$EVaR(w)$$ at the weights w, with $$e_i$$
+        the vector with 1 for asset i and 0 elsewhere and h a small step, and the risk contribution $$RC_i$$ is the weight
         times it:
 
         - MC_i = (EVaR(w + h * e_i) - EVaR(w - h * e_i)) / (2 * h)
@@ -293,14 +295,15 @@ class AnalysisConstruction:
         The Worst Realization Contribution splits the largest loss of the portfolio over the sample, its lowest return
         with the sign turned (Young, 1998), among the assets.
 
-        The formula for the Worst Realization Contribution starts from the returns X_t of the portfolio, with w_i the
-        weight and r_{i,t} the return of asset i of the N assets, and the lowest of them over the periods:
+        The formula for the Worst Realization Contribution starts from the returns $$X_t$$ of the portfolio, with $$w_i$$
+        the weight and $$r_{i,t}$$ the return of asset i of the N assets, and the lowest of them over the periods:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - WR = -min(X_t)
 
-        The marginal contribution MC_i follows from central differences of WR(w) at the weights w, with e_i the vector
-        with 1 for asset i and 0 elsewhere and h a small step, and the risk contribution RC_i is the weight times it:
+        The marginal contribution $$MC_i$$ follows from central differences of $$WR(w)$$ at the weights w, with $$e_i$$
+        the vector with 1 for asset i and 0 elsewhere and h a small step, and the risk contribution $$RC_i$$ is the weight
+        times it:
 
         - MC_i = (WR(w + h * e_i) - WR(w - h * e_i)) / (2 * h)
         - RC_i = w_i * MC_i
@@ -313,15 +316,15 @@ class AnalysisConstruction:
         difference between its returns in two periods (Yitzhaki, 1982), among the assets. It measures the dispersion
         of the returns like the volatility, with absolute rather than squared differences.
 
-        The formula for the Gini Mean Difference Contribution starts from the returns X_t of the portfolio in each of
-        the T periods, with w_i the weight and r_{i,t} the return of asset i of the N assets, and their Gini mean
+        The formula for the Gini Mean Difference Contribution starts from the returns $$X_t$$ of the portfolio in each of
+        the T periods, with $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets, and their Gini mean
         difference GMD:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - GMD = sum(s=1..T, sum(t=1..T, abs(X_s - X_t))) / (T * (T - 1))
 
-        The marginal contribution MC_i follows from central differences of GMD(w) at the weights w, with e_i the
-        vector with 1 for asset i and 0 elsewhere and h a small step, and the risk contribution RC_i is the weight
+        The marginal contribution $$MC_i$$ follows from central differences of $$GMD(w)$$ at the weights w, with $$e_i$$
+        the vector with 1 for asset i and 0 elsewhere and h a small step, and the risk contribution $$RC_i$$ is the weight
         times it:
 
         - MC_i = (GMD(w + h * e_i) - GMD(w - h * e_i)) / (2 * h)
@@ -331,14 +334,14 @@ class AnalysisConstruction:
         the dispersion of the portfolio rather than its losses.
 
         The Tail Gini Contribution splits the Tail Gini of the portfolio among the assets. The Tail Gini of Furman,
-        Wang and Zitikis (2017) measures the losses in the worst alpha share of the returns and, unlike the
+        Wang and Zitikis (2017) measures the losses in the worst $$alpha$$ share of the returns and, unlike the
         Conditional Value at Risk, also how far those losses spread out; it is a weighted sum of the Conditional Value
         at Risk at tail probabilities up to alpha (Cajas, 2021).
 
-        The formula for the Tail Gini Contribution starts from the Conditional Value at Risk CVaR(alpha_j) of the
-        portfolio returns X_t, the sum of the weights w_i times the returns r_{i,t} of the N assets, at m = 100 tail
-        probabilities alpha_1 < ... < alpha_m = alpha spaced evenly from 0.0001, weighed with the coefficients c_j,
-        the middle one for every 1 < j < m:
+        The formula for the Tail Gini Contribution starts from the Conditional Value at Risk $$CVaR(alpha_j)$$ of the
+        portfolio returns $$X_t$$, the sum of the weights $$w_i$$ times the returns $$r_{i,t}$$ of the N assets, at
+        $$m = 100$$ tail probabilities $$alpha_1$$ to $$alpha_m = alpha$$ spaced evenly from 0.0001, weighed with the
+        coefficients $$c_j$$, the middle one for every j from 2 to $$m - 1$$:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - TG = sum(j=1..m, c_j * CVaR(alpha_j))
@@ -346,8 +349,9 @@ class AnalysisConstruction:
         - c_j = (alpha_{j+1} - alpha_{j-1}) * alpha_j / alpha^2
         - c_m = (alpha_m - alpha_{m-1}) / alpha
 
-        The marginal contribution MC_i follows from central differences of TG(w) at the weights w, with e_i the vector
-        with 1 for asset i and 0 elsewhere and h a small step, and the risk contribution RC_i is the weight times it:
+        The marginal contribution $$MC_i$$ follows from central differences of $$TG(w)$$ at the weights w, with $$e_i$$
+        the vector with 1 for asset i and 0 elsewhere and h a small step, and the risk contribution $$RC_i$$ is the weight
+        times it:
 
         - MC_i = (TG(w + h * e_i) - TG(w - h * e_i)) / (2 * h)
         - RC_i = w_i * MC_i
@@ -358,15 +362,15 @@ class AnalysisConstruction:
         The Lower Partial Moment Contribution splits the first lower partial moment of the portfolio below a return of
         zero, the average shortfall below zero (Bawa, 1975), among the assets.
 
-        The formula for the Lower Partial Moment Contribution starts from the returns X_t of the portfolio in each of
-        the T periods, with w_i the weight and r_{i,t} the return of asset i of the N assets, and their first lower
-        partial moment LPM:
+        The formula for the Lower Partial Moment Contribution starts from the returns $$X_t$$ of the portfolio in each of
+        the T periods, with $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets, and their first
+        lower partial moment LPM:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - LPM = sum(t=1..T, max(-X_t, 0)) / T
 
-        The marginal contribution MC_i follows from central differences of LPM(w) at the weights w, with e_i the
-        vector with 1 for asset i and 0 elsewhere and h a small step, and the risk contribution RC_i is the weight
+        The marginal contribution $$MC_i$$ follows from central differences of $$LPM(w)$$ at the weights w, with $$e_i$$
+        the vector with 1 for asset i and 0 elsewhere and h a small step, and the risk contribution $$RC_i$$ is the weight
         times it:
 
         - MC_i = (LPM(w + h * e_i) - LPM(w - h * e_i)) / (2 * h)
@@ -379,16 +383,16 @@ class AnalysisConstruction:
         moment of its returns, among the assets. The fourth power weighs the largest deviations from the mean far more
         than the variance does, so the measure reacts to fat tails.
 
-        The formula for the Kurtosis Contribution starts from the returns X_t of the portfolio in each of the T
-        periods, with w_i the weight and r_{i,t} the return of asset i of the N assets, their average mu_p and the
-        kurtosis measure K:
+        The formula for the Kurtosis Contribution starts from the returns $$X_t$$ of the portfolio in each of the T
+        periods, with $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets, their average $$mu_p$$ and
+        the kurtosis measure K:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - K = sqrt(sum(t=1..T, (X_t - mu_p)^4) / T)
 
-        The marginal contribution MC_i follows from central differences of K(w) at the weights w, with e_i the vector
-        with 1 for asset i and 0 elsewhere and h a small step. Doubling every weight multiplies K by four, so half of
-        the weight times the marginal contribution gives the risk contribution RC_i:
+        The marginal contribution $$MC_i$$ follows from central differences of $$K(w)$$ at the weights w, with $$e_i$$ the
+        vector with 1 for asset i and 0 elsewhere and h a small step. Doubling every weight multiplies K by four, so half
+        of the weight times the marginal contribution gives the risk contribution $$RC_i$$:
 
         - MC_i = (K(w + h * e_i) - K(w - h * e_i)) / (2 * h)
         - RC_i = w_i * MC_i / 2
@@ -399,16 +403,17 @@ class AnalysisConstruction:
         The Maximum Drawdown Contribution splits the maximum drawdown of the uncompounded cumulative return of the
         portfolio, its largest fall from a peak, among the assets.
 
-        The formula for the Maximum Drawdown Contribution starts from the uncompounded cumulative return Y_t of the
-        portfolio, with w_i the weight and r_{i,s} the return of asset i of the N assets in period s, its drawdowns
-        D_t below the running peak P_t (the highest Y up to t, and at least zero) and the largest of them:
+        The formula for the Maximum Drawdown Contribution starts from the uncompounded cumulative return $$Y_t$$ of the
+        portfolio, with $$w_i$$ the weight and $$r_{i,s}$$ the return of asset i of the N assets in period s, its
+        drawdowns $$D_t$$ below the running peak $$P_t$$ (the highest Y up to t, and at least zero) and the largest of
+        them:
 
         - Y_t = sum(s=1..t, sum(i=1..N, w_i * r_{i,s}))
         - D_t = P_t - Y_t
         - MDD = max(D_t)
 
-        The marginal contribution MC_i follows from central differences of MDD(w) at the weights w, with e_i the
-        vector with 1 for asset i and 0 elsewhere and h a small step, and the risk contribution RC_i is the weight
+        The marginal contribution $$MC_i$$ follows from central differences of $$MDD(w)$$ at the weights w, with $$e_i$$
+        the vector with 1 for asset i and 0 elsewhere and h a small step, and the risk contribution $$RC_i$$ is the weight
         times it:
 
         - MC_i = (MDD(w + h * e_i) - MDD(w - h * e_i)) / (2 * h)
@@ -420,17 +425,17 @@ class AnalysisConstruction:
         The Average Drawdown Contribution splits the average drawdown of the uncompounded cumulative return of the
         portfolio over all periods among the assets.
 
-        The formula for the Average Drawdown Contribution starts from the uncompounded cumulative return Y_t of the
-        portfolio, with w_i the weight and r_{i,s} the return of asset i of the N assets in period s, its drawdowns
-        D_t below the running peak P_t (the highest Y up to t, and at least zero) and their average over the T
-        periods:
+        The formula for the Average Drawdown Contribution starts from the uncompounded cumulative return $$Y_t$$ of the
+        portfolio, with $$w_i$$ the weight and $$r_{i,s}$$ the return of asset i of the N assets in period s, its
+        drawdowns $$D_t$$ below the running peak $$P_t$$ (the highest Y up to t, and at least zero) and their average over
+        the T periods:
 
         - Y_t = sum(s=1..t, sum(i=1..N, w_i * r_{i,s}))
         - D_t = P_t - Y_t
         - ADD = sum(t=1..T, D_t) / T
 
-        The marginal contribution MC_i follows from central differences of ADD(w) at the weights w, with e_i the
-        vector with 1 for asset i and 0 elsewhere and h a small step, and the risk contribution RC_i is the weight
+        The marginal contribution $$MC_i$$ follows from central differences of $$ADD(w)$$ at the weights w, with $$e_i$$
+        the vector with 1 for asset i and 0 elsewhere and h a small step, and the risk contribution $$RC_i$$ is the weight
         times it:
 
         - MC_i = (ADD(w + h * e_i) - ADD(w - h * e_i)) / (2 * h)
@@ -440,20 +445,20 @@ class AnalysisConstruction:
         drawdowns weigh as much as short and deep ones of the same area.
 
         The Drawdown at Risk Contribution splits the Drawdown at Risk (DaR) of the portfolio, the drawdown of the
-        uncompounded cumulative return that only the deepest alpha share of the drawdowns exceed (Chekhlov, Uryasev
+        uncompounded cumulative return that only the deepest $$alpha$$ share of the drawdowns exceed (Chekhlov, Uryasev
         and Zabarankin, 2005), among the assets.
 
-        The formula for the Drawdown at Risk Contribution starts from the uncompounded cumulative return Y_t of the
-        portfolio, with w_i the weight and r_{i,s} the return of asset i of the N assets in period s, its drawdowns
-        D_t below the running peak P_t (the highest Y up to t, and at least zero) and their 1 - alpha quantile Q(D, 1
-        - alpha), with alpha the tail probability:
+        The formula for the Drawdown at Risk Contribution starts from the uncompounded cumulative return $$Y_t$$ of the
+        portfolio, with $$w_i$$ the weight and $$r_{i,s}$$ the return of asset i of the N assets in period s, its
+        drawdowns $$D_t$$ below the running peak $$P_t$$ (the highest Y up to t, and at least zero) and their
+        $$1 - alpha$$ quantile $$Q(D, 1 - alpha)$$, with $$alpha$$ the tail probability:
 
         - Y_t = sum(s=1..t, sum(i=1..N, w_i * r_{i,s}))
         - D_t = P_t - Y_t
         - DaR = Q(D, 1 - alpha)
 
-        The marginal contribution MC_i follows from central differences of DaR(w) at the weights w, with e_i the
-        vector with 1 for asset i and 0 elsewhere and h a small step, and the risk contribution RC_i is the weight
+        The marginal contribution $$MC_i$$ follows from central differences of $$DaR(w)$$ at the weights w, with $$e_i$$
+        the vector with 1 for asset i and 0 elsewhere and h a small step, and the risk contribution $$RC_i$$ is the weight
         times it:
 
         - MC_i = (DaR(w + h * e_i) - DaR(w - h * e_i)) / (2 * h)
@@ -466,18 +471,18 @@ class AnalysisConstruction:
         Entropic Value at Risk of Ahmadi-Javid (2012) applied to the drawdowns of the uncompounded cumulative return,
         among the assets. It lies between the Conditional Drawdown at Risk and the maximum drawdown.
 
-        The formula for the Entropic Drawdown at Risk Contribution starts from the uncompounded cumulative return Y_t
-        of the portfolio, with w_i the weight and r_{i,s} the return of asset i of the N assets in period s, its
-        drawdowns D_t below the running peak P_t (the highest Y up to t, and at least zero) and their entropic bound,
-        with E the average over the periods, alpha the tail probability and z_0 the value of z > 0 at which the bound
-        is lowest:
+        The formula for the Entropic Drawdown at Risk Contribution starts from the uncompounded cumulative return $$Y_t$$
+        of the portfolio, with $$w_i$$ the weight and $$r_{i,s}$$ the return of asset i of the N assets in period s, its
+        drawdowns $$D_t$$ below the running peak $$P_t$$ (the highest Y up to t, and at least zero) and their entropic
+        bound, with E the average over the periods, $$alpha$$ the tail probability and $$z_0$$ the value of $$z > 0$$ at
+        which the bound is lowest:
 
         - Y_t = sum(s=1..t, sum(i=1..N, w_i * r_{i,s}))
         - D_t = P_t - Y_t
         - EDaR = z_0 * ln(E(exp(D_t / z_0)) / alpha)
 
-        The marginal contribution MC_i follows from central differences of EDaR(w) at the weights w, with e_i the
-        vector with 1 for asset i and 0 elsewhere and h a small step, and the risk contribution RC_i is the weight
+        The marginal contribution $$MC_i$$ follows from central differences of $$EDaR(w)$$ at the weights w, with $$e_i$$
+        the vector with 1 for asset i and 0 elsewhere and h a small step, and the risk contribution $$RC_i$$ is the weight
         times it:
 
         - MC_i = (EDaR(w + h * e_i) - EDaR(w - h * e_i)) / (2 * h)
@@ -490,17 +495,18 @@ class AnalysisConstruction:
         its uncompounded cumulative return (Martin and McCann, 1989), among the assets. Squaring the drawdowns
         penalizes deep and long drawdowns most.
 
-        The formula for the Ulcer Index Contribution starts from the uncompounded cumulative return Y_t of the
-        portfolio, with w_i the weight and r_{i,s} the return of asset i of the N assets in period s, its drawdowns
-        D_t below the running peak P_t (the highest Y up to t, and at least zero) and their root mean square over the
-        T periods:
+        The formula for the Ulcer Index Contribution starts from the uncompounded cumulative return $$Y_t$$ of the
+        portfolio, with $$w_i$$ the weight and $$r_{i,s}$$ the return of asset i of the N assets in period s, its
+        drawdowns $$D_t$$ below the running peak $$P_t$$ (the highest Y up to t, and at least zero) and their root mean
+        square over the T periods:
 
         - Y_t = sum(s=1..t, sum(i=1..N, w_i * r_{i,s}))
         - D_t = P_t - Y_t
         - UI = sqrt(sum(t=1..T, D_t^2) / T)
 
-        The marginal contribution MC_i follows from central differences of UI(w) at the weights w, with e_i the vector
-        with 1 for asset i and 0 elsewhere and h a small step, and the risk contribution RC_i is the weight times it:
+        The marginal contribution $$MC_i$$ follows from central differences of $$UI(w)$$ at the weights w, with $$e_i$$
+        the vector with 1 for asset i and 0 elsewhere and h a small step, and the risk contribution $$RC_i$$ is the weight
+        times it:
 
         - MC_i = (UI(w + h * e_i) - UI(w - h * e_i)) / (2 * h)
         - RC_i = w_i * MC_i
@@ -787,16 +793,16 @@ class AnalysisConstruction:
 
         The four measures are the following:
 
-        - Herfindahl-Hirschman Index: Σ w_i², from 1/N for equal weights to 1 for a single
+        - Herfindahl-Hirschman Index: $$sum(i=1..N, w_i^2)$$, from $$1 / N$$ for equal weights to 1 for a single
           asset.
-        - Effective Number of Assets: 1 / Σ w_i², the number of equally weighted assets
+        - Effective Number of Assets: $$1 / sum(i=1..N, w_i^2)$$, the number of equally weighted assets
           that would be as concentrated.
         - Diversification Ratio: the weighted average volatility of the assets over the
-          portfolio's volatility, w'σ / √(w'Σw); one for a single asset, higher as the
+          portfolio's volatility, $$w' * sigma / sqrt(w' * Sigma * w)$$; one for a single asset, higher as the
           assets move less together (Choueifaty and Coignard, 2008).
         - Effective Number of Bets: the covariance matrix is split into uncorrelated
-          principal components, p_k is the share of the portfolio's variance from
-          component k, and the number of bets is exp(-Σ p_k ln p_k): 1 when all risk comes
+          principal components, $$p_k$$ is the share of the portfolio's variance from
+          component k, and the number of bets is $$exp(-sum(k=1..N, p_k * ln(p_k)))$$: 1 when all risk comes
           from one source and N when it spreads evenly over all of them (Meucci, 2009).
           Equal weights in assets that all follow the market are many assets but close
           to one bet.
@@ -920,7 +926,8 @@ class AnalysisConstruction:
         ratios, the deepest fall and the losses in the worst periods of a set of weights, next to the benchmark: they
         summarise what holding those weights would have meant over the date range. They are the quick check of a
         portfolio from an optimizer or of a set of weights chosen by hand. The portfolio's return in each period is the
-        weighted return of its assets, r_p,t = Σ w_i r_i,t, which holds the weights constant by rebalancing to them
+        weighted return of its assets, $$r_{p,t} = sum(i=1..N, w_i * r_{i,t})$$, which holds the weights constant by
+        rebalancing to them
         every period, and the measures use the formulas of the Performance and Risk modules.
 
         The formula for the return and risk metrics is as follows:
@@ -932,11 +939,11 @@ class AnalysisConstruction:
         - Maximum Drawdown = min(Wealth_t / Peak_t - 1)
         - Conditional Value at Risk = sum(t=1..T, I_t * r_t) / sum(t=1..T, I_t)
 
-        Where r_t is the portfolio return of each of the T periods, P the periods per year, Excess_t = r_t - Risk Free
-        Rate / P, Wealth_t the compounded value of 1 invested at the start and Peak_t its running high, from Peak_0 = 1.
-        The Maximum Drawdown is the largest fall of the compounded value from its peak, the minimum over every period. The
-        Value at Risk is the historical alpha quantile of the returns per period and I_t is 1 when r_t <= Value at Risk
-        and 0 otherwise.
+        Where $$r_t$$ is the portfolio return of each of the T periods, P the periods per year,
+        $$Excess_t = r_t - Risk Free Rate / P$$, $$Wealth_t$$ the compounded value of 1 invested at the start and
+        $$Peak_t$$ its running high, from $$Peak_0 = 1$$. The Maximum Drawdown is the largest fall of the compounded value
+        from its peak, the minimum over every period. The Value at Risk is the historical $$alpha$$ quantile of the
+        returns per period and $$I_t$$ is 1 when $$r_t <= Value at Risk$$ and 0 otherwise.
 
         Losses, drawdowns, the Value at Risk and the Conditional Value at Risk are
         negative returns, as in the Risk module.
@@ -982,8 +989,8 @@ class AnalysisConstruction:
             that is kept, compounded, so no return is lost.
 
         Notes:
-        - The standard deviations take ddof=1 (Sharpe, 1966; Sortino and Price, 1994) and the Sortino ratio's
-          downside deviation is that below zero. Q_alpha uses linear interpolation.
+        - The standard deviations divide by $$n - 1$$ (Sharpe, 1966; Sortino and Price, 1994) and the Sortino ratio's
+          downside deviation is that below zero. $$Q_alpha$$ uses linear interpolation.
 
         As an example:
 
@@ -1051,13 +1058,14 @@ class AnalysisConstruction:
 
         Discrete allocation turns target weights into the number of whole shares to buy. Weights rarely come out in
         whole shares, so some cash is left over and the weights held differ a little from the targets; the smaller the
-        portfolio value compared to the share prices, the larger the difference. With t_i = w_i V the target amount of
-        asset i and p_i its price, there are two ways to choose the shares:
+        portfolio value compared to the share prices, the larger the difference. With $$t_i = w_i * V$$ the target
+        amount of
+        asset i and $$p_i$$ its price, there are two ways to choose the shares:
 
-        - The integer programme: the number of shares n_i that minimizes the absolute
+        - The integer programme: the number of shares $$n_i$$ that minimizes the absolute
           deviation from the target amounts with the leftover cash c counted as a
-          holding with a target of zero, min Σ |t_i - n_i p_i| + c with
-          Σ n_i p_i + c = V and c ≥ 0, solved as an integer programme (Cornuejols, Peña
+          holding with a target of zero, which minimizes $$sum(i=1..N, abs(t_i - n_i * p_i)) + c$$
+          subject to $$sum(i=1..N, n_i * p_i) + c = V$$ and $$c >= 0$$, solved as an integer programme (Cornuejols, Peña
           and Tütüncü, 2018).
         - The greedy allocation: every position is first rounded down to whole shares and the
           leftover cash then buys one more share at a time of the asset furthest below
@@ -1209,7 +1217,7 @@ class AnalysisConstruction:
         benchmark is bought and held.
 
         Each rebalancing trades from the drifted weights to the new ones. Its turnover is
-        Σ |w_i,new - w_i,drifted| and its cost the transaction cost times the turnover,
+        $$sum(i=1..N, abs(w_{i,new} - w_{i,drifted}))$$ and its cost the transaction cost times the turnover,
         taken from the portfolio's value, so the returns shown are after costs
         (DeMiguel, Garlappi and Uppal, 2009). With a maximum turnover, a portfolio trades
         towards its new weights only as far as the limit allows. DeMiguel et al. found
@@ -1342,7 +1350,7 @@ class AnalysisConstruction:
         - The In-Sample Return is the average over the rebalancing dates of w · mu, the
           annualized return the weights set on a date expected from the estimates of
           their own window (with the chosen expected return and covariance estimators),
-          and the In-Sample Sharpe Ratio the average of (w · mu - rf) / sqrt(w' Sigma w).
+          and the In-Sample Sharpe Ratio the average of $$(w' * mu - r_f) / sqrt(w' * Sigma * w)$$.
           This is the promise an optimizer makes, on the same dates as the realised
           return next to it, so the gap between the two is the estimation error that
           DeMiguel et al. describe. The in-sample return is arithmetic, the realised
@@ -1543,7 +1551,7 @@ class AnalysisConstruction:
 
         - mu_i = P * sum(t=1..T, r_{i,t}) / T
 
-        Where r_{i,t} is the return of asset i in period t of the T periods and P the number of periods in a year (252
+        Where $$r_{i,t}$$ is the return of asset i in period t of the T periods and P the number of periods in a year (252
         for daily returns). It is the expected return for a single period scaled to a year, without compounding, which
         is the input mean-variance analysis assumes; a few extreme periods move it as much as many ordinary ones.
 
@@ -1554,7 +1562,7 @@ class AnalysisConstruction:
 
         - mu_i = prod(t=1..T, 1 + r_{i,t})^(P / T) - 1
 
-        Where r_{i,t} is the return of asset i in period t of the T periods and P the number of periods in a year. It
+        Where $$r_{i,t}$$ is the return of asset i in period t of the T periods and P the number of periods in a year. It
         lies below the arithmetic average by about half the variance of the returns, so volatile assets look less
         attractive than with the Historical Mean; it describes the growth of wealth that was achieved rather than the
         expected return of a single period.
@@ -1562,13 +1570,13 @@ class AnalysisConstruction:
         The Exponentially Weighted Mean is the average return with weights that fall geometrically with the age of a
         period, so recent periods count most and the estimate follows changes in the trend.
 
-        The formula for the Exponentially Weighted Mean starts from the smoothing factor alpha of the span n, the
+        The formula for the Exponentially Weighted Mean starts from the smoothing factor $$alpha$$ of the span n, the
         number of periods over which the weights spread:
 
         - alpha = 2 / (n + 1)
 
-        It averages the returns r_{i,t} of asset i over the T periods with weights (1 - alpha)^(T - t) and scales the
-        average m_i to a year with P, the number of periods in a year:
+        It averages the returns $$r_{i,t}$$ of asset i over the T periods with weights $$(1 - alpha)^(T - t)$$ and scales
+        the average $$m_i$$ to a year with P, the number of periods in a year:
 
         - m_i = sum(t=1..T, (1 - alpha)^(T - t) * r_{i,t}) / sum(t=1..T, (1 - alpha)^(T - t))
         - mu_i = P * m_i
@@ -1579,13 +1587,13 @@ class AnalysisConstruction:
         The Exponentially Weighted Geometric Mean compounds the Exponentially Weighted Mean over a year, the yearly
         growth that the recent average return per period implies.
 
-        The formula for the Exponentially Weighted Geometric Mean starts from the smoothing factor alpha of the span
+        The formula for the Exponentially Weighted Geometric Mean starts from the smoothing factor $$alpha$$ of the span
         n, the number of periods over which the weights spread:
 
         - alpha = 2 / (n + 1)
 
-        It averages the returns r_{i,t} of asset i over the T periods with weights (1 - alpha)^(T - t) and compounds
-        the average m_i over P, the number of periods in a year:
+        It averages the returns $$r_{i,t}$$ of asset i over the T periods with weights $$(1 - alpha)^(T - t)$$ and
+        compounds the average $$m_i$$ over P, the number of periods in a year:
 
         - m_i = sum(t=1..T, (1 - alpha)^(T - t) * r_{i,t}) / sum(t=1..T, (1 - alpha)^(T - t))
         - mu_i = (1 + m_i)^P - 1
@@ -1598,13 +1606,13 @@ class AnalysisConstruction:
         benchmark as the market. It replaces the noisy average of each asset by one average, that of the market, and a
         beta, which is estimated far more precisely.
 
-        The formula for the CAPM Expected Return starts from the beta of asset i, the covariance of its returns r_i
-        with the benchmark returns r_m over the variance of the benchmark returns:
+        The formula for the CAPM Expected Return starts from the beta of asset i, the covariance of its returns $$r_i$$
+        with the benchmark returns $$r_m$$ over the variance of the benchmark returns:
 
         - beta_i = cov(r_i, r_m) / var(r_m)
 
-        It adds beta_i times the annualized excess return of the benchmark to the annualized risk free rate r_f, with
-        P the number of periods in a year:
+        It adds $$beta_i$$ times the annualized excess return of the benchmark to the annualized risk free rate $$r_f$$,
+        with P the number of periods in a year:
 
         - mu_i = r_f + beta_i * (P * mean(r_m) - r_f)
 
@@ -1617,39 +1625,39 @@ class AnalysisConstruction:
         (1986) derived it as a Bayesian estimator with a prior centred on that common return, which removes much of
         the estimation error of the averages.
 
-        The formula for the Bayes-Stein Shrinkage starts from the sample covariance S (ddof=1) of the T periods of the
-        N assets, rescaled as Jorion proposed, and the average return mu_0 of the minimum variance portfolio of the
-        averages m, with u a vector of ones:
+        The formula for the Bayes-Stein Shrinkage starts from the sample covariance S (with $$n - 1$$ in the denominator)
+        of the T periods of the N assets, rescaled as Jorion proposed, and the average return $$mu_0$$ of the minimum
+        variance portfolio of the averages m, with u a vector of ones:
 
         - Sigma = S * (T - 1) / (T - N - 2)
         - mu_0 = u' * Sigma^(-1) * m / (u' * Sigma^(-1) * u)
 
-        The shrinkage intensity phi follows from the distance d between the averages and the common return, measured
+        The shrinkage intensity $$phi$$ follows from the distance d between the averages and the common return, measured
         in the units of the covariance:
 
         - d = m - mu_0 * u
         - phi = (N + 2) / ((N + 2) + T * d' * Sigma^(-1) * d)
 
-        The estimate moves every average that share of the way towards mu_0, scaled to a year with P, the number of
+        The estimate moves every average that share of the way towards $$mu_0$$, scaled to a year with P, the number of
         periods in a year:
 
         - mu = P * ((1 - phi) * m + phi * mu_0 * u)
 
-        A phi close to 1 means the history cannot tell the assets apart, and the estimate gives them almost the same
+        A $$phi$$ close to 1 means the history cannot tell the assets apart, and the estimate gives them almost the same
         expected return; the minimum variance portfolio then becomes the natural choice.
 
         The James-Stein Shrinkage pulls every average return towards their grand mean, the average of the average
         returns. James and Stein (1961) showed that for three or more means, this shrinkage lowers the total squared
         error of the estimates compared to the averages themselves, whatever the true means are.
 
-        The formula for the James-Stein Shrinkage starts from the averages m_i of the N assets over the T periods and
+        The formula for the James-Stein Shrinkage starts from the averages $$m_i$$ of the N assets over the T periods and
         their grand mean g:
 
         - g = sum(i=1..N, m_i) / N
 
-        The intensity beta compares the noise in the averages, from the eigenvalues lambda_k of the sample covariance
-        (ddof=1), with their spread around the grand mean, and is kept between 0 and 1 (the positive-part estimator in
-        the form of Meucci, 2005, for an unknown covariance):
+        The intensity beta compares the noise in the averages, from the eigenvalues $$lambda_k$$ of the sample covariance
+        (with $$n - 1$$ in the denominator), with their spread around the grand mean, and is kept between 0 and 1 (the
+        positive-part estimator in the form of Meucci, 2005, for an unknown covariance):
 
         - beta = (sum(k=1..N, lambda_k) - 2 * max(lambda_k)) / (T * sum(i=1..N, (m_i - g)^2))
 
@@ -1667,7 +1675,7 @@ class AnalysisConstruction:
 
         The formula for the Bodnar-Okhrin-Parolya Shrinkage starts from the averages m of the N assets over the T
         periods, the target b, a vector that holds their grand mean, and three quadratic forms with the inverse of the
-        sample covariance S (ddof=1):
+        sample covariance S (with $$n - 1$$ in the denominator):
 
         - Q_1 = m' * S^(-1) * m
         - Q_2 = m' * S^(-1) * b
@@ -1690,18 +1698,19 @@ class AnalysisConstruction:
         return vectors that respect the ordering, the best estimate given only that ordering, so a view, an analyst
         ranking or the scores of any metric of the Toolkit can drive the weights without a figure for every return.
 
-        The formula for the Centroid Expected Return starts from the expected value c_j of the j-th largest of N
+        The formula for the Centroid Expected Return starts from the expected value $$c_j$$ of the j-th largest of N
         standard normal draws, with InverseNormal the inverse of the standard normal distribution function and a a
         constant of the approximation:
 
         - a = 0.4424 - 0.1185 * N^(-0.21)
         - c_j = InverseNormal((N + 1 - j - a) / (N - 2 * a + 1))
 
-        The expected return of asset i, ranked j-th, scales c_j by its annualized volatility sigma_i (ddof=1):
+        The expected return of asset i, ranked j-th, scales $$c_j$$ by its annualized volatility $$sigma_i$$ (with
+        $$n - 1$$ in the denominator):
 
         - mu_i = c_j * sigma_i
 
-        Assets ranked together share the average c_j of the positions they occupy. Every asset's expected return over
+        Assets ranked together share the average $$c_j$$ of the positions they occupy. Every asset's expected return over
         its volatility is its centroid value, so the ordering sets the Sharpe ratios and the size of the past returns
         plays no part, which removes their estimation error from the weights.
 
@@ -1733,7 +1742,7 @@ class AnalysisConstruction:
         - Exponentially Weighted Geometric Mean: compounded EWMA return
         - CAPM Expected Return: CAPM return, equilibrium return, beta-implied return
         - Bayes-Stein Shrinkage: Bayes-Stein mean, Jorion estimator, shrunk mu
-        - James-Stein Shrinkage: James-Stein mean, shrunk mu, shrinkage expected returns
+        - James-Stein Shrinkage: James-Stein mean, shrunk $$mu$$, shrinkage expected returns
         - Bodnar-Okhrin-Parolya Shrinkage: BOP estimator, optimal shrinkage mean
         - Centroid Expected Return: centroid returns, ranking returns, returns from an ordering
 
@@ -1898,8 +1907,8 @@ class AnalysisConstruction:
 
         - S_{i,j} = sum(t=1..T, (r_{i,t} - m_i) * (r_{j,t} - m_j)) / (T - 1)
 
-        Where r_{i,t} is the return of asset i in period t of the T periods and m_i its average. It is unbiased and
-        suits a history with many more periods than assets; with few periods per asset it understates the risk of the
+        Where $$r_{i,t}$$ is the return of asset i in period t of the T periods and $$m_i$$ its average. It is unbiased
+        and suits a history with many more periods than assets; with few periods per asset it understates the risk of the
         portfolios an optimizer picks, and with fewer periods than assets it cannot be inverted at all.
 
         The Ledoit-Wolf Shrinkage pulls the sample covariance towards the identity matrix scaled by the average
@@ -1907,16 +1916,16 @@ class AnalysisConstruction:
         covariance matrix (Ledoit and Wolf, 2004). The target has no estimation error and the sample covariance no
         bias, and the mix keeps the matrix well-conditioned.
 
-        The formula for the Ledoit-Wolf Shrinkage starts from the sample covariance S of the demeaned returns y_{i,t}
+        The formula for the Ledoit-Wolf Shrinkage starts from the sample covariance S of the demeaned returns $$y_{i,t}$$
         of the N assets over the T periods, divided by T, and the target F, the identity matrix I times the average
-        variance nu:
+        variance $$nu$$:
 
         - S_{i,j} = sum(t=1..T, y_{i,t} * y_{j,t}) / T
         - nu = sum(i=1..N, S_{i,i}) / N
         - F = nu * I
 
-        The intensity delta compares the variance of the entries of S, b^2, with their squared distance from the
-        target, d^2:
+        The intensity delta compares the variance of the entries of S, $$b^2$$, with their squared distance from the
+        target, $$d^2$$:
 
         - b^2 = sum(t=1..T, sum(i=1..N, sum(j=1..N, (y_{i,t} * y_{j,t} - S_{i,j})^2))) / (N * T^2)
         - d^2 = sum(i=1..N, sum(j=1..N, (S_{i,j} - F_{i,j})^2)) / N
@@ -1935,9 +1944,9 @@ class AnalysisConstruction:
         Shrunk the Sample Covariance Matrix"). The target keeps each asset's own variance and the general level of
         co-movement, so only the differences between the correlations, which are mostly noise, are shrunk.
 
-        The formula for the Ledoit-Wolf Constant Correlation Shrinkage starts from the sample covariance S of the
-        demeaned returns y_{i,t} of the N assets over the T periods, divided by T, its correlations R_{i,j} and their
-        average r_avg off the diagonal:
+        The formula for the Ledoit-Wolf Constant Correlation Shrinkage starts from the sample covariance S of the demeaned
+        returns $$y_{i,t}$$ of the N assets over the T periods, divided by T, its correlations $$R_{i,j}$$ and their
+        average $$r_avg$$ off the diagonal:
 
         - S_{i,j} = sum(t=1..T, y_{i,t} * y_{j,t}) / T
         - r_avg = (sum(i=1..N, sum(j=1..N, R_{i,j})) - N) / (N * (N - 1))
@@ -1947,9 +1956,9 @@ class AnalysisConstruction:
         - F_{i,i} = S_{i,i}
         - F_{i,j} = r_avg * sqrt(S_{i,i} * S_{j,j}) if i != j
 
-        The intensity follows from the variances pi_{i,j} of the entries of S, their covariances theta_{i,j} with the
-        sample variances, the covariance rho of the target with S, and the squared distance gamma between the target
-        and S:
+        The intensity follows from the variances $$pi_{i,j}$$ of the entries of S, their covariances $$theta_{i,j}$$ with
+        the sample variances, the covariance rho of the target with S, and the squared distance $$gamma$$ between the
+        target and S:
 
         - pi_{i,j} = sum(t=1..T, (y_{i,t} * y_{j,t} - S_{i,j})^2) / T
         - theta_{i,j} = sum(t=1..T, (y_{i,t}^2 - S_{i,i}) * (y_{i,t} * y_{j,t} - S_{i,j})) / T if i != j
@@ -1971,20 +1980,20 @@ class AnalysisConstruction:
         estimated precisely, while the sample covariance adds what the factor leaves out.
 
         The formula for the Ledoit-Wolf Single Factor Shrinkage starts from the sample covariance S of the demeaned
-        returns y_{i,t} of the N assets over the T periods, divided by T, the covariances S_{i,m} of the assets with
-        the benchmark and the variance S_{m,m} of the benchmark:
+        returns $$y_{i,t}$$ of the N assets over the T periods, divided by T, the covariances $$S_{i,m}$$ of the assets
+        with the benchmark and the variance $$S_{m,m}$$ of the benchmark:
 
         - S_{i,j} = sum(t=1..T, y_{i,t} * y_{j,t}) / T
 
-        The target F keeps the variances and takes the covariances the market model implies, beta_i * beta_j times the
+        The target F keeps the variances and takes the covariances the market model implies, $$beta_i * beta_j$$ times the
         variance of the market:
 
         - F_{i,i} = S_{i,i}
         - F_{i,j} = S_{i,m} * S_{j,m} / S_{m,m} if i != j
 
-        The intensity follows from the variances pi_{i,j} of the entries of S, the covariance rho of the target with S
+        The intensity follows from the variances $$pi_{i,j}$$ of the entries of S, the covariance rho of the target with S
         (the sum of the estimated covariances between the entries of F and those of S, as derived by Ledoit and Wolf,
-        2003), and the squared distance gamma between the target and S:
+        2003), and the squared distance $$gamma$$ between the target and S:
 
         - pi_{i,j} = sum(t=1..T, (y_{i,t} * y_{j,t} - S_{i,j})^2) / T
         - gamma = sum(i=1..N, sum(j=1..N, (F_{i,j} - S_{i,j})^2))
@@ -2003,7 +2012,7 @@ class AnalysisConstruction:
         shrinks more when there are few periods.
 
         The formula for the Oracle Approximating Shrinkage starts from the sample covariance S of the demeaned returns
-        y_{i,t} of the N assets over the T periods, divided by T, the average variance nu and the average squared
+        $$y_{i,t}$$ of the N assets over the T periods, divided by T, the average variance $$nu$$ and the average squared
         entry A:
 
         - S_{i,j} = sum(t=1..T, y_{i,t} * y_{j,t}) / T
@@ -2025,9 +2034,10 @@ class AnalysisConstruction:
 
         - Sigma = (1 - delta) * S + delta * nu * I
 
-        Where S is the sample covariance (ddof=1), nu the average of its diagonal, the average variance, I the
-        identity matrix and delta the intensity between 0 (the sample covariance) and 1 (the scaled identity). It
-        gives a predictable amount of shrinkage for every sample, where the estimated intensities change with it.
+        Where S is the sample covariance (with $$n - 1$$ in the denominator), $$nu$$ the average of its diagonal, the
+        average variance, I the identity matrix and $$delta$$ the intensity between 0 (the sample covariance) and 1 (the
+        scaled identity). It gives a predictable amount of shrinkage for every sample, where the estimated intensities
+        change with it.
 
         The Semicovariance measures how the assets move together below a return of zero, each return above it counting
         as zero, for an investor who minds only losses (Estrada, 2008). Markowitz (1959) proposed the semivariance as
@@ -2037,7 +2047,7 @@ class AnalysisConstruction:
 
         - Sigma_{i,j} = sum(t=1..T, min(r_{i,t}, 0) * min(r_{j,t}, 0)) / T
 
-        Where r_{i,t} is the return of asset i in period t of the T periods. Assets that gain when others lose have
+        Where $$r_{i,t}$$ is the return of asset i in period t of the T periods. Assets that gain when others lose have
         small semicovariances with them. The semivariance of a portfolio depends on which periods it loses in, which
         change with the weights, so the matrix is the heuristic approximation of Estrada (2008) rather than the exact
         downside risk of every portfolio.
@@ -2046,38 +2056,39 @@ class AnalysisConstruction:
         that fall geometrically with the age of a period, so recent periods count most and the matrix follows changes
         in volatility and correlation, the weighting of RiskMetrics (J.P. Morgan/Reuters, 1996).
 
-        The formula for the Exponentially Weighted Covariance starts from the smoothing factor alpha of the span n,
-        the number of periods over which the weights spread, and the weights w_t of the T periods:
+        The formula for the Exponentially Weighted Covariance starts from the smoothing factor $$alpha$$ of the span n,
+        the number of periods over which the weights spread, and the weights $$w_t$$ of the T periods:
 
         - alpha = 2 / (n + 1)
         - w_t = (1 - alpha)^(T - t) / sum(s=1..T, (1 - alpha)^(T - s))
 
-        It weighs the products of the deviations of the returns r_{i,t} of every pair of assets from their averages
-        m_i:
+        It weighs the products of the deviations of the returns $$r_{i,t}$$ of every pair of assets from their averages
+        $$m_i$$:
 
         - Sigma_{i,j} = sum(t=1..T, w_t * (r_{i,t} - m_i) * (r_{j,t} - m_j))
 
-        A short span reacts quickly to a change in market conditions and is noisier; RiskMetrics uses a decay factor 1
-        - alpha of 0.94 for daily returns, a span of about 32 periods.
+        A short span reacts quickly to a change in market conditions and is noisier; RiskMetrics uses a decay factor
+        $$1 - alpha$$ of 0.94 for daily returns, a span of about 32 periods.
 
         The Denoised Covariance replaces the eigenvalues of the correlation matrix that random returns alone could
         produce by their average (Laloux, Cizeau, Potters and Bouchaud, 2000; López de Prado, 2020). Random matrix
         theory gives the range in which the eigenvalues of the correlation matrix of T periods of N unrelated returns
         fall; the eigenvalues within it carry noise, and those above it the structure of the market.
 
-        The formula for the Denoised Covariance starts from the eigenvalues lambda_k and eigenvectors v_k of the
-        sample correlation matrix (ddof=1) and the upper edge lambda_plus of the Marcenko-Pastur distribution, with
-        sigma^2 the variance of the noise, fitted so that the Marcenko-Pastur density matches the eigenvalues:
+        The formula for the Denoised Covariance starts from the eigenvalues $$lambda_k$$ and eigenvectors $$v_k$$ of the
+        sample correlation matrix (with $$n - 1$$ in the denominator) and the upper edge $$lambda_plus$$ of the
+        Marcenko-Pastur distribution, with $$sigma^2$$ the variance of the noise, fitted so that the Marcenko-Pastur
+        density matches the eigenvalues:
 
         - lambda_plus = sigma^2 * (1 + sqrt(N / T))^2
 
-        The eigenvalues below the edge are replaced by their average l_avg, which keeps the trace, the total variance:
+        The eigenvalues below the edge are replaced by their average $$l_avg$$, which keeps the trace, the total variance:
 
         - l_k = l_avg if lambda_k < lambda_plus
         - l_k = lambda_k if lambda_k >= lambda_plus
 
         The correlation matrix G is rebuilt from them and rescaled to a unit diagonal with the sample standard
-        deviations s_i:
+        deviations $$s_i$$:
 
         - G = sum(k=1..N, l_k * v_k * v_k')
         - Sigma_{i,j} = G_{i,j} * s_i * s_j / sqrt(G_{i,i} * G_{j,j})
@@ -2088,9 +2099,10 @@ class AnalysisConstruction:
         The Spectral Denoised Covariance sets the eigenvalues of the correlation matrix that random returns alone
         could produce to zero, so only the signal remains (López de Prado, 2020).
 
-        The formula for the Spectral Denoised Covariance starts from the eigenvalues lambda_k and eigenvectors v_k of
-        the sample correlation matrix (ddof=1) and the upper edge lambda_plus of the Marcenko-Pastur distribution,
-        with sigma^2 the variance of the noise, fitted so that the Marcenko-Pastur density matches the eigenvalues:
+        The formula for the Spectral Denoised Covariance starts from the eigenvalues $$lambda_k$$ and eigenvectors $$v_k$$
+        of the sample correlation matrix (with $$n - 1$$ in the denominator) and the upper edge $$lambda_plus$$ of the
+        Marcenko-Pastur distribution, with $$sigma^2$$ the variance of the noise, fitted so that the Marcenko-Pastur
+        density matches the eigenvalues:
 
         - lambda_plus = sigma^2 * (1 + sqrt(N / T))^2
 
@@ -2100,7 +2112,7 @@ class AnalysisConstruction:
         - l_k = lambda_k if lambda_k >= lambda_plus
 
         The correlation matrix G is rebuilt from them and rescaled to a unit diagonal with the sample standard
-        deviations s_i:
+        deviations $$s_i$$:
 
         - G = sum(k=1..N, l_k * v_k * v_k')
         - Sigma_{i,j} = G_{i,j} * s_i * s_j / sqrt(G_{i,i} * G_{j,j})
@@ -2111,25 +2123,26 @@ class AnalysisConstruction:
         The Targeted Shrinkage Covariance shrinks the part of the correlation matrix that random returns alone could
         produce towards its own diagonal, and leaves the signal part as it is (López de Prado, 2020).
 
-        The formula for the Targeted Shrinkage Covariance starts from the eigenvalues lambda_k and eigenvectors v_k of
-        the sample correlation matrix (ddof=1) and the upper edge lambda_plus of the Marcenko-Pastur distribution,
-        with sigma^2 the variance of the noise, fitted so that the Marcenko-Pastur density matches the eigenvalues:
+        The formula for the Targeted Shrinkage Covariance starts from the eigenvalues $$lambda_k$$ and eigenvectors
+        $$v_k$$ of the sample correlation matrix (with $$n - 1$$ in the denominator) and the upper edge $$lambda_plus$$ of
+        the Marcenko-Pastur distribution, with $$sigma^2$$ the variance of the noise, fitted so that the Marcenko-Pastur
+        density matches the eigenvalues:
 
         - lambda_plus = sigma^2 * (1 + sqrt(N / T))^2
 
-        It splits the correlation matrix into the signal part C_s of the K eigenvalues above the edge and the noise
-        part C_n of the rest:
+        It splits the correlation matrix into the signal part $$C_s$$ of the K eigenvalues above the edge and the noise
+        part $$C_n$$ of the rest:
 
         - C_s = sum(k=1..K, lambda_k * v_k * v_k')
         - C_n = sum(k=K+1..N, lambda_k * v_k * v_k')
 
-        It keeps a share a of the noise part and replaces the rest by its diagonal, Diag(C_n), then rescales to a unit
-        diagonal with the sample standard deviations s_i:
+        It keeps a share a of the noise part and replaces the rest by its diagonal, $$Diag(C_n)$$, then rescales to a unit
+        diagonal with the sample standard deviations $$s_i$$:
 
         - G = C_s + a * C_n + (1 - a) * Diag(C_n)
         - Sigma_{i,j} = G_{i,j} * s_i * s_j / sqrt(G_{i,i} * G_{j,j})
 
-        With a = 0 the noise keeps only its contribution to the variances, with a = 1 the estimate is the sample
+        With $$a = 0$$ the noise keeps only its contribution to the variances, with $$a = 1$$ the estimate is the sample
         covariance itself.
 
         The Gerber Covariance replaces the correlation by the Gerber statistic, which counts only the periods in which
@@ -2137,18 +2150,18 @@ class AnalysisConstruction:
         are mostly noise, do not count, and neither does the size of large ones, so a few extreme returns do not
         dominate it.
 
-        The formula for the Gerber Covariance starts from the indicators U_{t,i} of an up move, a return r_{t,i} of at
-        least c times the standard deviation s_i (ddof=1), and D_{t,i} of a down move, at most -c times it, with c the
-        threshold, and counts per pair of assets the periods of concordant moves n_c, of discordant moves n_d and of
-        neither moving n_n:
+        The formula for the Gerber Covariance starts from the indicators $$U_{t,i}$$ of an up move, a return $$r_{t,i}$$
+        of at least c times the standard deviation $$s_i$$ (with $$n - 1$$ in the denominator), and $$D_{t,i}$$ of a down
+        move, at most -c times it, with c the threshold, and counts per pair of assets the periods of concordant moves
+        $$n_c$$, of discordant moves $$n_d$$ and of neither moving $$n_n$$:
 
         - n_c = sum(t=1..T, U_{t,i} * U_{t,j} + D_{t,i} * D_{t,j})
         - n_d = sum(t=1..T, U_{t,i} * D_{t,j} + D_{t,i} * U_{t,j})
         - n_n = sum(t=1..T, (1 - U_{t,i} - D_{t,i}) * (1 - U_{t,j} - D_{t,j}))
 
-        The Gerber statistic g_{i,j} takes the concordant minus the discordant moves over the periods in which at
+        The Gerber statistic $$g_{i,j}$$ takes the concordant minus the discordant moves over the periods in which at
         least one of the two moved (the default statistic), over those in which both moved (the original statistic),
-        or, with H_{i,j} = n_c - n_d, over the square root of its diagonal (the matrix form):
+        or, with $$H_{i,j} = n_c - n_d$$, over the square root of its diagonal (the matrix form):
 
         - g_{i,j} = (n_c - n_d) / (T - n_n)
         - g_{i,j} = (n_c - n_d) / (n_c + n_d)
@@ -2166,16 +2179,16 @@ class AnalysisConstruction:
         rescales the rest to a unit diagonal (López de Prado, 2020). The market component makes all assets look alike;
         without it, the groups of assets that move together for other reasons stand out.
 
-        The formula for the Detoned Covariance starts from the eigenvalues lambda_k and eigenvectors v_k of the sample
-        correlation matrix C (ddof=1), largest first, and removes the first m of them:
+        The formula for the Detoned Covariance starts from the eigenvalues $$lambda_k$$ and eigenvectors $$v_k$$ of the
+        sample correlation matrix C (with $$n - 1$$ in the denominator), largest first, and removes the first m of them:
 
         - G = C - sum(k=1..m, lambda_k * v_k * v_k')
 
-        It rescales the result to a unit diagonal with the sample standard deviations s_i:
+        It rescales the result to a unit diagonal with the sample standard deviations $$s_i$$:
 
         - Sigma_{i,j} = G_{i,j} * s_i * s_j / sqrt(G_{i,i} * G_{j,j})
 
-        The matrix has rank N - m, so it is singular: it suits clustering, as the detoned codependence, but an
+        The matrix has rank $$N - m$$, so it is singular: it suits clustering, as the detoned codependence, but an
         optimizer cannot invert it.
 
         The Factor Model Covariance is the covariance that a time series factor model implies: every return is a
@@ -2183,13 +2196,13 @@ class AnalysisConstruction:
         1993; Connor, 1995). A model with K factors needs far fewer numbers than the N (N + 1) / 2 of the sample
         covariance, so it is estimated more precisely when there are many assets.
 
-        The formula for the Factor Model Covariance starts from the regression of the return r_{i,t} of every asset on
-        the factor returns f_{k,t}, with intercept a_i, loadings B_{i,k} and residual e_{i,t}:
+        The formula for the Factor Model Covariance starts from the regression of the return $$r_{i,t}$$ of every asset on
+        the factor returns $$f_{k,t}$$, with intercept $$a_i$$, loadings $$B_{i,k}$$ and residual $$e_{i,t}$$:
 
         - r_{i,t} = a_i + sum(k=1..K, B_{i,k} * f_{k,t}) + e_{i,t}
 
-        The covariance combines the loadings B with the covariance matrix Sigma_f of the factors and the diagonal
-        matrix D of the residual variances, all with ddof=1:
+        The covariance combines the loadings B with the covariance matrix $$Sigma_f$$ of the factors and the diagonal
+        matrix D of the residual variances, all with $$n - 1$$ in the denominator:
 
         - Sigma = B * Sigma_f * B' + D
 
@@ -2205,16 +2218,16 @@ class AnalysisConstruction:
 
         - h = ceil((T + N + 1) / 2)
 
-        The raw estimate, the average m_0 and the covariance Sigma_0 of the h periods with the smallest covariance
+        The raw estimate, the average $$m_0$$ and the covariance $$Sigma_0$$ of the h periods with the smallest covariance
         determinant, made consistent at the normal distribution, gives every period its squared Mahalanobis distance,
-        with y_t = r_t - m_0 the deviation of its returns:
+        with $$y_t = r_t - m_0$$ the deviation of its returns:
 
         - d_t^2 = y_t' * Sigma_0^(-1) * y_t
 
-        The periods with d_t^2 at most Q_N(0.975), the 0.975 quantile of the chi-squared distribution with N degrees
-        of freedom, are kept, and their covariance S_1 (divided by their number) is scaled by the consistency factor c
-        of Croux and Haesbroeck (1999), with F_{N+2} the chi-squared distribution function with N + 2 degrees of
-        freedom:
+        The periods with $$d_t^2$$ at most $$Q_N(0.975)$$, the 0.975 quantile of the chi-squared distribution with N
+        degrees of freedom, are kept, and their covariance $$S_1$$ (divided by their number) is scaled by the consistency
+        factor c of Croux and Haesbroeck (1999), with $$F_{N+2}$$ the chi-squared distribution function with $$N + 2$$
+        degrees of freedom:
 
         - c = 0.975 / F_{N+2}(Q_N(0.975))
         - Sigma = c * S_1
@@ -2222,13 +2235,13 @@ class AnalysisConstruction:
         It shows the co-movement of ordinary periods; the periods it leaves out are those a stress test would look at.
 
         The j-LoGo Covariance is the inverse of a sparse precision matrix built on the Triangulated Maximally Filtered
-        Graph (TMFG) of the correlations, a planar graph of 3 (N - 2) links that keeps the strongest co-movements
+        Graph (TMFG) of the correlations, a planar graph of 3 ($$N - 2$$) links that keeps the strongest co-movements
         (Massara, Di Matteo and Aste, 2017; Barfuss, Massara, Di Matteo and Aste, 2016). Every asset is linked only to
         its closest neighbours, so the matrix holds far fewer parameters than the sample covariance.
 
-        The formula for the j-LoGo Covariance starts from the K four-asset cliques and the M three-asset separators of
-        the TMFG built on the similarities (1 + rho_{i,j}) / 2 of the correlations rho_{i,j}, and adds the inverses of
-        the sample covariances of the cliques and subtracts those of the separators, with Inv(S_c) the inverse of the
+        The formula for the j-LoGo Covariance starts from the K four-asset cliques and the M three-asset separators of the
+        TMFG built on the similarities $$(1 + rho_{i,j}) / 2$$ of the correlations $$rho_{i,j}$$, and adds the inverses of
+        the sample covariances of the cliques and subtracts those of the separators, with $$Inv(S_c)$$ the inverse of the
         sample covariance of the assets of c placed at their rows and columns and zero elsewhere:
 
         - J = sum(c=1..K, Inv(S_c)) - sum(c=1..M, Inv(S_c))
@@ -2244,14 +2257,14 @@ class AnalysisConstruction:
         along the geodesic of the positive definite matrices, the shortest path between the two in their natural
         geometry, rather than along a straight line (Bhatia, 2007; Musolas, Smith and Marzouk, 2021).
 
-        The formula for the Geodesic Shrinkage starts from the sample covariance S (ddof=1) of the N assets and the
-        target F, the identity matrix I times the average variance nu:
+        The formula for the Geodesic Shrinkage starts from the sample covariance S (with $$n - 1$$ in the denominator) of
+        the N assets and the target F, the identity matrix I times the average variance $$nu$$:
 
         - nu = sum(i=1..N, S_{i,i}) / N
         - F = nu * I
 
-        It takes the point at the share delta of the way along the geodesic, which keeps the eigenvectors v_k of S and
-        interpolates its eigenvalues lambda_k geometrically:
+        It takes the point at the share delta of the way along the geodesic, which keeps the eigenvectors $$v_k$$ of S and
+        interpolates its eigenvalues $$lambda_k$$ geometrically:
 
         - Sigma = S^(1/2) * (S^(-1/2) * F * S^(-1/2))^delta * S^(1/2)
         - Sigma = sum(k=1..N, lambda_k^(1 - delta) * nu^delta * v_k * v_k')
@@ -2265,38 +2278,38 @@ class AnalysisConstruction:
         (Paleologo, 2025).
 
         The formula for the Regime Adjusted Exponentially Weighted Covariance starts from the exponentially weighted
-        covariance S_t after t periods, with lambda the decay of the half-life H in periods, the returns r_t taken
-        around zero and the recursion started at zero, corrected for that start in P_t:
+        covariance $$S_t$$ after t periods, with $$lambda$$ the decay of the half-life H in periods, the returns $$r_t$$
+        taken around zero and the recursion started at zero, corrected for that start in $$P_t$$:
 
         - lambda = 2^(-1 / H)
         - S_t = lambda * S_{t-1} + (1 - lambda) * r_t * r_t'
         - P_t = S_t / (1 - lambda^t)
 
-        Every period compares the absolute return of the inverse volatility portfolio w_t with its predicted
+        Every period compares the absolute return of the inverse volatility portfolio $$w_t$$ with its predicted
         volatility, scaled so that it averages 1 when the risk is predicted well, with pi the circle constant:
 
         - z_t = abs(w_t' * r_t) / sqrt(w_t' * P_{t-1} * w_t) / sqrt(2 / pi)
 
-        The multiplier phi, the exponential average of z_t with half-life H / 2, kept between 0.7 and 1.6, scales the
-        covariance after the last period T:
+        The multiplier $$phi$$, the exponential average of $$z_t$$ with half-life $$H / 2$$, kept between 0.7 and 1.6,
+        scales the covariance after the last period T:
 
         - Sigma = phi^2 * P_T
 
-        A phi above 1 means recent returns were larger than predicted, and the estimate raises every variance and
+        A $$phi$$ above 1 means recent returns were larger than predicted, and the estimate raises every variance and
         covariance by the same factor.
 
         The Denoised and Detoned Covariance first denoises the correlation matrix, replacing the eigenvalues that
         random returns alone could produce by their average, and then removes its first principal components, the
         market, in the order of López de Prado (2020, section 2.6).
 
-        The formula for the Denoised and Detoned Covariance starts from the denoised correlation matrix C_d, the
-        sample correlation matrix (ddof=1) with its eigenvalues below the Marcenko-Pastur upper edge averaged and
-        rescaled to a unit diagonal, and its eigenvalues mu_k and eigenvectors u_k, largest first, and removes the
-        first m of them:
+        The formula for the Denoised and Detoned Covariance starts from the denoised correlation matrix $$C_d$$, the
+        sample correlation matrix (with $$n - 1$$ in the denominator) with its eigenvalues below the Marcenko-Pastur upper
+        edge averaged and rescaled to a unit diagonal, and its eigenvalues $$mu_k$$ and eigenvectors $$u_k$$, largest
+        first, and removes the first m of them:
 
         - G = C_d - sum(k=1..m, mu_k * u_k * u_k')
 
-        It rescales the result to a unit diagonal with the sample standard deviations s_i:
+        It rescales the result to a unit diagonal with the sample standard deviations $$s_i$$:
 
         - Sigma_{i,j} = G_{i,j} * s_i * s_j / sqrt(G_{i,i} * G_{j,j})
 
@@ -2309,13 +2322,13 @@ class AnalysisConstruction:
         largest eigenvalues and understates its smallest because both come from the same periods.
 
         The formula for the Nonparametric Eigenvalue-Regularized Covariance Matrix Estimator splits the periods, in a
-        random order, into a first part of m periods with sample covariance S_1 and eigenvectors P_1 and the rest with
-        sample covariance S_2 (both ddof=1), and keeps the eigenvectors of the first part with the variances the
-        second shows along them, with Diag the diagonal of a matrix:
+        random order, into a first part of m periods with sample covariance $$S_1$$ and eigenvectors $$P_1$$ and the rest
+        with sample covariance $$S_2$$ (both with $$n - 1$$ in the denominator), and keeps the eigenvectors of the first
+        part with the variances the second shows along them, with Diag the diagonal of a matrix:
 
         - Sigma_s = P_1 * Diag(P_1' * S_2 * P_1) * P_1'
 
-        It averages that estimate over M = 50 random splits:
+        It averages that estimate over $$M = 50$$ random splits:
 
         - Sigma = sum(s=1..M, Sigma_s) / M
 
@@ -2326,13 +2339,13 @@ class AnalysisConstruction:
         GARCH(1, 1) volatility per asset and a constant correlation between their standardized returns (Bollerslev,
         1990). It follows the current level of volatility rather than its average over the history.
 
-        The formula for the Constant Conditional Correlation GARCH Covariance starts from the GARCH(1, 1) forecast of
-        the variance of every asset for the next period T + 1, with e_{i,T} the last deviation of its return from its
-        average and omega_i, alpha_i and beta_i its fitted parameters:
+        The formula for the Constant Conditional Correlation GARCH Covariance starts from the GARCH(1, 1) forecast of the
+        variance of every asset for the next period $$T + 1$$, with $$e_{i,T}$$ the last deviation of its return from its
+        average and $$omega_i$$, $$alpha_i$$ and $$beta_i$$ its fitted parameters:
 
         - sigma_{i,T+1}^2 = omega_i + alpha_i * e_{i,T}^2 + beta_i * sigma_{i,T}^2
 
-        The correlations R_{i,j} are those of the standardized residuals z_{i,t} over the history:
+        The correlations $$R_{i,j}$$ are those of the standardized residuals $$z_{i,t}$$ over the history:
 
         - z_{i,t} = e_{i,t} / sigma_{i,t}
         - R_{i,j} = corr(z_i, z_j)
@@ -2351,7 +2364,7 @@ class AnalysisConstruction:
         2019).
 
         The formula for the MM-Estimator starts from Tukey's bisquare function rho of the Mahalanobis distance d with
-        constant c, and the squared distance of every period for a location m and scatter V, with y_t = r_t - m:
+        constant c, and the squared distance of every period for a location m and scatter V, with $$y_t = r_t - m$$:
 
         - rho(d) = 1 - (1 - (d / c)^2)^3 if d <= c
         - rho(d) = 1 if d > c
@@ -2371,18 +2384,18 @@ class AnalysisConstruction:
         (Rocke, 1996): the translated biweight of Rocke (1996) only counts squared distances near their typical value
         (Maronna, Martin, Yohai and Salibián-Barrera, 2019).
 
-        The formula for the Rocke S-Estimator starts from the width gamma of the translated biweight, with Q_N(0.995)
+        The formula for the Rocke S-Estimator starts from the width gamma of the translated biweight, with $$Q_N(0.995)$$
         the 0.995 quantile of the chi-squared distribution with N degrees of freedom:
 
         - gamma = min(Q_N(0.995) / N - 1, 1)
 
         The function rho weighs the squared distance x of a period, scaled so that its median matches that of the
-        normal distribution, by how far it lies from 1, and is 0 below 1 - gamma and 1 above 1 + gamma:
+        normal distribution, by how far it lies from 1, and is 0 below $$1 - gamma$$ and 1 above $$1 + gamma$$:
 
         - rho(x) = ((x - 1) / (4 * gamma)) * (3 - ((x - 1) / gamma)^2) + 1 / 2 if abs(x - 1) <= gamma
 
         The scatter with the smallest scale for that function is the estimate. It suits ten or more assets; with
-        fewer, gamma is 1 and many ordinary periods get low weights, so the MM-Estimator is the more efficient there.
+        fewer, $$gamma$$ is 1 and many ordinary periods get low weights, so the MM-Estimator is the more efficient there.
 
         For more information, see the following papers:
 
@@ -2583,37 +2596,37 @@ class AnalysisConstruction:
             periods in which every asset has a return.
 
         Notes:
-        - The three Ledoit-Wolf estimators and the Oracle Approximating Shrinkage shrink the sample covariance
-          divided by T, as in their papers; the fixed and geodesic shrinkage start from the one with ddof=1.
+        - The three Ledoit-Wolf estimators and the Oracle Approximating Shrinkage shrink the sample covariance divided by
+          T, as in their papers; the fixed and geodesic shrinkage start from the one with $$n - 1$$ in the denominator.
         - The variance of the noise of the denoised estimates is the one whose Marčenko-Pastur density is closest to
           a Gaussian kernel density of the eigenvalues (bandwidth 0.01) at 1,000 points between the edges, found
           for a variance between 0.00001 and 0.99999 from 0.5 (López de Prado, 2020, section 2.4).
         - The factor estimate takes its loadings from OLS on every factor, a stepwise selection or a principal
-          components regression (see get_factor_loadings), on the periods both the assets and the factors have.
+          components regression (see `get_factor_loadings`), on the periods both the assets and the factors have.
         - The Minimum Covariance Determinant finds its periods with the C-steps of FAST-MCD from random subsets
           drawn with the seed.
         - NERCOME chooses the size of the first part from 2√T, 0.2T, 0.4T, 0.6T, 0.8T, T - 2.5√T and T - 1.5√T
           by the smallest squared Frobenius distance between the average estimate and the second parts' sample
           covariances (Lam, 2016, section 4), and draws its splits with the seed.
-        - The Gerber thresholds and D use standard deviations with ddof=1, where skfolio
-          and Riskfolio-Lib use ddof=0; their result equals this one with the threshold
+        - The Gerber thresholds and D use standard deviations with $$n - 1$$ in the denominator, where skfolio
+          and Riskfolio-Lib divide by n; their result equals this one with the threshold
           multiplied by √(T / (T - 1)) and the covariance by T / (T - 1).
-        - The fixed shrinkage shrinks the sample covariance with ddof=1 (as PyPortfolioOpt);
+        - The fixed shrinkage shrinks the sample covariance with $$n - 1$$ in the denominator (as PyPortfolioOpt);
           skfolio, scikit-learn and Riskfolio-Lib shrink the one divided by T.
-        - The Minimum Covariance Determinant divides by the number of periods kept (ddof=0),
+        - The Minimum Covariance Determinant divides by the number of periods kept (with n in the denominator),
           as in scikit-learn, since the consistency factors assume it. Its random subsets
           differ from scikit-learn's, so the two can end in different local minima of the
           determinant, a few percent apart on small samples. PyPortfolioOpt's
-          min_cov_determinant returns the raw estimate (scikit-learn's fast_mcd), without
+          `min_cov_determinant` returns the raw estimate (scikit-learn's `fast_mcd`), without
           the consistency factor and the reweighting.
         - The regime adjusted estimate takes the returns around zero, as skfolio does by
           default, and uses the whole history, where the exponential estimate takes a span of
           180 periods.
         - NERCOME estimates the covariance itself, as Lam (2016) does; RiskLabAI's
-          nercome_denoised_covariance splits at 2T / 3 and estimates the correlation of the
+          `nercome_denoised_covariance` splits at 2T / 3 and estimates the correlation of the
           standardized returns, so its variances are the sample ones.
         - CCC-GARCH fits every GARCH(1, 1) by Gaussian likelihood from the arch package's
-          backcast (see get_garch); PortfolioAnalytics' CCCgarch.MM uses fGarch and a
+          backcast (see `get_garch`); PortfolioAnalytics' CCCgarch.MM uses fGarch and a
           constant volatility for an asset whose α is below 0.01. A GARCH fit takes a few
           seconds per asset on daily returns.
         - The MM and Rocke estimators start from the minimum covariance determinant (with the
@@ -2719,10 +2732,10 @@ class AnalysisConstruction:
         - lambda_minus = sigma^2 * (1 - sqrt(1 / q))^2
         - Fit Error = sum(j=1..1000, (f(x_j) - k(x_j))^2)
 
-        Where q = T / N, x_j are the 1,000 points between lambda_minus and lambda_plus and k is a Gaussian kernel
-        density of the eigenvalues. The density holds between the edges lambda_minus and lambda_plus. The noise variance
-        sigma^2 minimizes the Fit Error (López de Prado, 2020, section 2.4), and the signal eigenvalues are those above
-        lambda_plus.
+        Where $$q = T / N$$, $$x_j$$ are the 1,000 points between $$lambda_minus$$ and $$lambda_plus$$ and k is a Gaussian
+        kernel density of the eigenvalues. The density holds between the edges $$lambda_minus$$ and $$lambda_plus$$. The
+        noise variance $$sigma^2$$ minimizes the Fit Error (López de Prado, 2020, section 2.4), and the signal eigenvalues
+        are those above $$lambda_plus$$.
 
         For more information, see the following sources:
 
@@ -2762,7 +2775,7 @@ class AnalysisConstruction:
             periods in which every asset has a return.
 
         Notes:
-        - The fit is the one the denoised covariance estimators use. RiskLabAI's find_max_eval
+        - The fit is the one the denoised covariance estimators use. RiskLabAI's `find_max_eval`
           fits the same density with scikit-learn's KernelDensity at as many points as there are
           eigenvalues rather than the book's 1,000, which moves σ² by a few percent for 30
           assets. With few assets the eigenvalues are too few to pin the density down, so σ² is
@@ -2874,7 +2887,7 @@ class AnalysisConstruction:
         The Pearson Correlation is the linear correlation of two assets from the covariance estimate, so a shrinkage
         or denoised covariance estimator also shapes the clusters.
 
-        The formula for the Pearson Correlation and its distance d_{i,j} (Mantegna, 1999) is as follows:
+        The formula for the Pearson Correlation and its distance $$d_{i,j}$$ (Mantegna, 1999) is as follows:
 
         - rho_{i,j} = Sigma_{i,j} / sqrt(Sigma_{i,i} * Sigma_{j,j})
         - d_{i,j} = sqrt((1 - rho_{i,j}) / 2)
@@ -2887,9 +2900,9 @@ class AnalysisConstruction:
         captures any co-movement in which one asset rises when the other does, linear or not, and the size of an
         extreme return does not matter beyond its rank.
 
-        The formula for the Spearman Rank Correlation is the correlation of the ranks R_{i,t} of the returns of the
+        The formula for the Spearman Rank Correlation is the correlation of the ranks $$R_{i,t}$$ of the returns of the
         two assets over the T periods, which without ties equals the form with the differences of the ranks; the
-        distance d_{i,j} is the correlation distance:
+        distance $$d_{i,j}$$ is the correlation distance:
 
         - rho_{i,j} = corr(R_i, R_j)
         - rho_{i,j} = 1 - 6 * sum(t=1..T, (R_{i,t} - R_{j,t})^2) / (T * (T^2 - 1))
@@ -2902,9 +2915,9 @@ class AnalysisConstruction:
         (concordant) against those in which they move in opposite orders (discordant), the tau-b of Kendall (1938),
         corrected for ties.
 
-        The formula for the Kendall Rank Correlation starts from the number n_0 of pairs of the T periods, with n_c
-        the concordant and n_d the discordant pairs and n_1 and n_2 the pairs tied in the first and second asset; the
-        distance d_{i,j} is the correlation distance:
+        The formula for the Kendall Rank Correlation starts from the number $$n_0$$ of pairs of the T periods, with
+        $$n_c$$ the concordant and $$n_d$$ the discordant pairs and $$n_1$$ and $$n_2$$ the pairs tied in the first and
+        second asset; the distance $$d_{i,j}$$ is the correlation distance:
 
         - n_0 = T * (T - 1) / 2
         - tau_{i,j} = (n_c - n_d) / sqrt((n_0 - n_1) * (n_0 - n_2))
@@ -2919,18 +2932,18 @@ class AnalysisConstruction:
         Javid and Sargen, 2022). Small moves, which are mostly noise, do not count, and neither does the size of large
         ones.
 
-        The formula for the Gerber Statistic starts from the indicators U_{t,i} of an up move, a return of at least c
-        times the standard deviation s_i of asset i (ddof=1), and D_{t,i} of a down move, at most -c times it, with c
-        the threshold, and counts per pair the concordant moves n_c, the discordant moves n_d and the periods n_n in
-        which neither moved:
+        The formula for the Gerber Statistic starts from the indicators $$U_{t,i}$$ of an up move, a return of at least c
+        times the standard deviation $$s_i$$ of asset i (with $$n - 1$$ in the denominator), and $$D_{t,i}$$ of a down
+        move, at most -c times it, with c the threshold, and counts per pair the concordant moves $$n_c$$, the discordant
+        moves $$n_d$$ and the periods $$n_n$$ in which neither moved:
 
         - n_c = sum(t=1..T, U_{t,i} * U_{t,j} + D_{t,i} * D_{t,j})
         - n_d = sum(t=1..T, U_{t,i} * D_{t,j} + D_{t,i} * U_{t,j})
         - n_n = sum(t=1..T, (1 - U_{t,i} - D_{t,i}) * (1 - U_{t,j} - D_{t,j}))
 
-        The statistic g_{i,j} takes the concordant minus the discordant moves over the periods in which at least one
+        The statistic $$g_{i,j}$$ takes the concordant minus the discordant moves over the periods in which at least one
         of the two moved (the default statistic), over those in which both moved (the original statistic), or, with
-        H_{i,j} = n_c - n_d, over the square root of its diagonal (the matrix form); the distance d_{i,j} is the
+        $$H_{i,j} = n_c - n_d$$, over the square root of its diagonal (the matrix form); the distance $$d_{i,j}$$ is the
         correlation distance:
 
         - g_{i,j} = (n_c - n_d) / (T - n_n)
@@ -2945,9 +2958,9 @@ class AnalysisConstruction:
         to a unit diagonal (López de Prado, 2020). The market component makes all assets look alike; without it, the
         clusters of assets that move together for other reasons stand out.
 
-        The formula for the Detoned Correlation starts from the eigenvalues lambda_k and eigenvectors v_k of the
-        sample correlation matrix C (ddof=1), largest first, removes the first m of them and rescales the result G to
-        a unit diagonal; the distance d_{i,j} is the correlation distance:
+        The formula for the Detoned Correlation starts from the eigenvalues $$lambda_k$$ and eigenvectors $$v_k$$ of the
+        sample correlation matrix C (with $$n - 1$$ in the denominator), largest first, removes the first m of them and
+        rescales the result G to a unit diagonal; the distance $$d_{i,j}$$ is the correlation distance:
 
         - G = C - sum(k=1..m, lambda_k * v_k * v_k')
         - rho_{i,j} = G_{i,j} / sqrt(G_{i,i} * G_{j,j})
@@ -2960,14 +2973,14 @@ class AnalysisConstruction:
         when their returns are independent (Székely, Rizzo and Bakirov, 2007), so it also captures the co-movement the
         Pearson Correlation misses.
 
-        The formula for the Distance Correlation starts from the doubly centred distances A_{s,t} between the returns
-        of one asset in the periods s and t, the distances a_{s,t} = abs(x_s - x_t) minus their row and column
-        averages plus their overall average, and B_{s,t} for the other asset:
+        The formula for the Distance Correlation starts from the doubly centred distances $$A_{s,t}$$ between the returns
+        of one asset in the periods s and t, the distances $$a_{s,t} = abs(x_s - x_t)$$ minus their row and column
+        averages plus their overall average, and $$B_{s,t}$$ for the other asset:
 
         - V_{x,y} = sum(s=1..T, sum(t=1..T, A_{s,t} * B_{s,t})) / T^2
 
-        The distance correlation R_{x,y} scales the squared distance covariance V_{x,y} by those of each asset with
-        itself, and the distance d_{x,y} follows from it:
+        The distance correlation $$R_{x,y}$$ scales the squared distance covariance $$V_{x,y}$$ by those of each asset
+        with itself, and the distance $$d_{x,y}$$ follows from it:
 
         - R_{x,y} = sqrt(V_{x,y} / sqrt(V_{x,x} * V_{y,y}))
         - d_{x,y} = sqrt(1 - R_{x,y})
@@ -2980,14 +2993,14 @@ class AnalysisConstruction:
         the two do not share (Meilă, 2007; López de Prado, 2020).
 
         The formula for the Mutual Information starts from the entropy H of each asset and the mutual information I of
-        a pair, with p_{a,b} the share of the periods in bin a of X and bin b of Y of the joint histogram of A by B
-        bins and p_a, p_b its margins:
+        a pair, with $$p_{a,b}$$ the share of the periods in bin a of X and bin b of Y of the joint histogram of A by B
+        bins and $$p_a$$, $$p_b$$ its margins:
 
         - H(X) = -sum(a=1..A, p_a * ln(p_a))
         - I(X, Y) = sum(a=1..A, sum(b=1..B, p_{a,b} * ln(p_{a,b} / (p_a * p_b))))
 
         The codependence normalizes the mutual information by the smaller entropy, and the distance d is the variation
-        of information over the joint entropy H(X, Y):
+        of information over the joint entropy $$H(X, Y)$$:
 
         - Normalized I(X, Y) = I(X, Y) / min(H(X), H(Y))
         - H(X, Y) = H(X) + H(Y) - I(X, Y)
@@ -2998,13 +3011,13 @@ class AnalysisConstruction:
         dependence.
 
         The Lower Tail Dependence measures how often two assets fall into their lowest returns together: the share of
-        the periods in which one asset fell into its lowest alpha share of returns in which the other did too
+        the periods in which one asset fell into its lowest $$alpha$$ share of returns in which the other did too
         (Embrechts, McNeil and Straumann, 2002). It shows whether assets crash together, which the correlation, an
         average over all periods, does not.
 
-        The formula for the Lower Tail Dependence starts from the indicators L_{i,t} of a return of asset i at or
-        below its alpha quantile in period t, with alpha the tail probability, and takes the share of the tail periods
-        of asset i in which asset j is in its tail too, with the distance d_{i,j} its negative logarithm:
+        The formula for the Lower Tail Dependence starts from the indicators $$L_{i,t}$$ of a return of asset i at or
+        below its alpha quantile in period t, with $$alpha$$ the tail probability, and takes the share of the tail periods
+        of asset i in which asset j is in its tail too, with the distance $$d_{i,j}$$ its negative logarithm:
 
         - lambda_{i,j} = sum(t=1..T, L_{i,t} * L_{j,t}) / sum(t=1..T, L_{i,t})
         - d_{i,j} = -ln(lambda_{i,j})
@@ -3015,24 +3028,24 @@ class AnalysisConstruction:
         The Absolute Angular Codependence treats a negative correlation as just as close as a positive one of the same
         size: the absolute value of the Pearson correlation of the covariance estimate (López de Prado, 2020, chapter 3).
 
-        The formula for the Absolute Angular Codependence and its distance d_{i,j} is as follows:
+        The formula for the Absolute Angular Codependence and its distance $$d_{i,j}$$ is as follows:
 
         - c_{i,j} = abs(rho_{i,j})
         - d_{i,j} = sqrt(1 - abs(rho_{i,j}))
 
-        Where rho_{i,j} is the Pearson correlation of the covariance estimate. Assets that move strongly against each
+        Where $$rho_{i,j}$$ is the Pearson correlation of the covariance estimate. Assets that move strongly against each
         other end up close together, as hedges of one another, so a cluster can hold both sides of a hedge.
 
         The Squared Angular Codependence is the squared Pearson correlation of the covariance estimate, the share of
         the variance of one asset that the other explains, the same construction as the Absolute Angular Codependence
         on the squared correlation (López de Prado, 2020, chapter 3).
 
-        The formula for the Squared Angular Codependence and its distance d_{i,j} is as follows:
+        The formula for the Squared Angular Codependence and its distance $$d_{i,j}$$ is as follows:
 
         - c_{i,j} = rho_{i,j}^2
         - d_{i,j} = sqrt(1 - rho_{i,j}^2)
 
-        Where rho_{i,j} is the Pearson correlation of the covariance estimate. Like the Absolute Angular Codependence
+        Where $$rho_{i,j}$$ is the Pearson correlation of the covariance estimate. Like the Absolute Angular Codependence
         it puts strongly negatively correlated assets close together, and it pushes weakly correlated assets further
         apart.
 
@@ -3040,21 +3053,21 @@ class AnalysisConstruction:
         ranks of their returns, with how much their return distributions differ (Marti, Andler, Nielsen and Donnat,
         2016). Two assets are close when they move together and their returns are distributed alike.
 
-        The formula for the Generic Non-Parametric Representation Codependence starts from the rank distance d_1^2 of
-        the ranks R_{i,t} of the returns over the T periods, equal to (1 - rho_S) / 2 with rho_S the Spearman
-        correlation when there are no ties, and the squared Hellinger distance d_0^2 between the histograms g_{i,b} of
-        the returns of the two assets over their bins b:
+        The formula for the Generic Non-Parametric Representation Codependence starts from the rank distance $$d_1^2$$ of
+        the ranks $$R_{i,t}$$ of the returns over the T periods, equal to $$(1 - rho_S) / 2$$ with $$rho_S$$ the Spearman
+        correlation when there are no ties, and the squared Hellinger distance $$d_0^2$$ between the histograms
+        $$g_{i,b}$$ of the returns of the two assets over their bins b:
 
         - d_1^2 = 3 * sum(t=1..T, (R_{i,t} - R_{j,t})^2) / (T * (T^2 - 1))
         - d_0^2 = sum(b=1..B, (sqrt(g_{i,b}) - sqrt(g_{j,b}))^2) / 2
 
-        The squared distance d^2 weighs the two with theta, and the codependence c_{i,j} is one minus it:
+        The squared distance $$d^2$$ weighs the two with $$theta$$, and the codependence $$c_{i,j}$$ is one minus it:
 
         - d^2 = theta * d_1^2 + (1 - theta) * d_0^2
         - c_{i,j} = 1 - d^2
 
         A theta of 1 compares only how the assets move together, 0 only how their returns are distributed. Two assets
-        with the same ranks but a different volatility are close at theta = 1 and apart at theta = 0.
+        with the same ranks but a different volatility are close at $$theta = 1$$ and apart at $$theta = 0$$.
 
         For more information, see the following papers:
 
@@ -3168,7 +3181,7 @@ class AnalysisConstruction:
         - The absolute and squared angular distances take the whole of 1 - |ρ| and 1 - ρ²;
           half of them, as the correlation distance takes of 1 - ρ, gives a distance √2 times
           smaller with the same clusters.
-        - The codependence is the one the hierarchical optimizers and get_asset_clusters take, or the distance they
+        - The codependence is the one the hierarchical optimizers and `get_asset_clusters` take, or the distance they
           cluster on.
 
         As an example:
@@ -3256,9 +3269,9 @@ class AnalysisConstruction:
         of the within-cluster dispersion, the two-order difference of the gap statistic (Yue, Wang and Wei, 2008), or at
         the highest standardized silhouette (López de Prado, 2020).
 
-        The formula for the Hierarchical Clustering choice of the number of clusters starts from the pooled
-        within-cluster dispersion W_k of the cut into k clusters (Tibshirani, Walther and Hastie, 2001), with D_r the
-        sum of the squared distances between the n_r assets of cluster r:
+        The formula for the Hierarchical Clustering choice of the number of clusters starts from the pooled within-cluster
+        dispersion $$W_k$$ of the cut into k clusters (Tibshirani, Walther and Hastie, 2001), with $$D_r$$ the sum of the
+        squared distances between the $$n_r$$ assets of cluster r:
 
         - W_k = sum(r=1..k, D_r / (2 * n_r))
 
@@ -3277,27 +3290,27 @@ class AnalysisConstruction:
         forms a cluster with the remaining assets above the threshold with H, and then L with those above it with L.
         This repeats until every asset belongs to a cluster.
 
-        The formula for the Fast Threshold Clustering Algorithm starts from the average codependence A_i of every
-        asset i with the n assets not yet clustered, with C_{i,j} the codependence:
+        The formula for the Fast Threshold Clustering Algorithm starts from the average codependence $$A_i$$ of every
+        asset i with the n assets not yet clustered, with $$C_{i,j}$$ the codependence:
 
         - A_i = sum(j=1..n, C_{i,j}) / n
 
         When H and L are codependent above the threshold c, an asset a joins their cluster when its average
         codependence with the two exceeds c:
 
-        - (C_{a,H} + C_{a,L}) / 2 > c
+        - $$(C_{a,H} + C_{a,L}) / 2 > c$$
 
         A high threshold gives many small clusters, a low one a few large ones. It is fast and transparent, but
         greedy: an asset can end up in the cluster of the first anchor it passes rather than the one it fits best.
 
         The Optimal Number of Clusters (ONC) algorithm of López de Prado and Lewis (2019) finds the number of clusters
         itself. Every asset is the point given by its row of the distance matrix; for every number of clusters from 2
-        to N - 1, k-means runs ten times from k-means++ starts, and the clustering with the highest quality is kept.
+        to $$N - 1$$, k-means runs ten times from k-means++ starts, and the clustering with the highest quality is kept.
         The clusters of below-average quality are then clustered again on their own, and their new clusters kept when
         they raise the average quality (López de Prado, 2020, snippets 4.1 and 4.2).
 
-        The formula for the Optimal Number of Clusters starts from the silhouette S_i of every asset, with a_i its
-        average distance to the assets of its own cluster and b_i that to the assets of the nearest other cluster:
+        The formula for the Optimal Number of Clusters starts from the silhouette $$S_i$$ of every asset, with $$a_i$$ its
+        average distance to the assets of its own cluster and $$b_i$$ that to the assets of the nearest other cluster:
 
         - S_i = (b_i - a_i) / max(a_i, b_i)
 
@@ -3397,7 +3410,7 @@ class AnalysisConstruction:
           all equal (one asset alone) has no quality and is left as it is. Across seeds the
           clusters of well-separated groups agree; where groups overlap, a k-means start can
           settle elsewhere, which the seed fixes.
-        - The codependence and its distance are those of get_codependence_matrix.
+        - The codependence and its distance are those of `get_codependence_matrix`.
 
         As an example:
 
@@ -3496,10 +3509,10 @@ class AnalysisConstruction:
         - w_t = lambda^(T - t) / sum(s=1..T, lambda^(T - s))
         - lambda = 1 - 2 / (`span` + 1)
 
-        Where r_{t,i} is the return of asset i in each of the T periods, mu_i its average return, w_t the weight of
-        period t and span the span of the exponential weights. The first weights are those of the sample, semi and
-        CCC-GARCH estimators and the second those of the exponential one. The semi estimator counts only the deviations
-        below the average and sets the others to zero. The CCC-GARCH estimator uses as returns the standardized
+        Where $$r_{t,i}$$ is the return of asset i in each of the T periods, $$mu_i$$ its average return, $$w_t$$ the
+        weight of period t and span the span of the exponential weights. The first weights are those of the sample, semi
+        and CCC-GARCH estimators and the second those of the exponential one. The semi estimator counts only the
+        deviations below the average and sets the others to zero. The CCC-GARCH estimator uses as returns the standardized
         residuals of the CCC-GARCH(1, 1) model, rescaled to unit variance and multiplied by each asset's volatility for
         the next period (Bollerslev, 1990), which gives the coskewness the model expects for the next period.
 
@@ -3549,7 +3562,7 @@ class AnalysisConstruction:
           follows the same formula as M3.ewma on the demeaned returns.
         - Unstandardized co-moments of daily returns are of the order of 1e-6, below the
           default rounding of 4 decimals; a higher rounding shows them.
-        - The CCC-GARCH residuals are those of the CCC-GARCH covariance estimator of get_covariance_estimate.
+        - The CCC-GARCH residuals are those of the CCC-GARCH covariance estimator of `get_covariance_estimate`.
 
         As an example:
 
@@ -3612,12 +3625,13 @@ class AnalysisConstruction:
         - w_t = lambda^(T - t) / sum(s=1..T, lambda^(T - s))
         - lambda = 1 - 2 / (`span` + 1)
 
-        Where r_{t,i} is the return of asset i in each of the T periods, mu_i its average return, w_t the weight of
-        period t and span the span of the exponential weights. The first weights are those of the sample, semi and
-        CCC-GARCH estimators and the second those of the exponential one. The semi estimator puts min(r_{t,i} - mu_i,
-        0) in place of every deviation, the lower semi cokurtosis. The CCC-GARCH estimator takes the standardized
-        residuals of the CCC-GARCH(1, 1) model at the next-period volatilities as the returns, the next-period
-        cokurtosis of the model.
+        Where $$r_{t,i}$$ is the return of asset i in each of the T periods, $$mu_i$$ its average return, $$w_t$$ the
+        weight of period t and span the span of the exponential weights. The first weights are those of the sample, semi
+        and CCC-GARCH estimators and the second those of the exponential one. The semi estimator puts
+        $$min(r_{t,i} - mu_i, 0)$$ in place of every deviation, the lower semi cokurtosis. The CCC-GARCH estimator takes
+        the standardized
+        residuals of the CCC-GARCH(1, 1) model at the next-period volatilities as the returns, the next-period cokurtosis
+        of the model.
 
         For more information, see the following papers:
 
@@ -3660,7 +3674,7 @@ class AnalysisConstruction:
 
         Notes:
         - The unstandardized sample matrix follows the same formula as PerformanceAnalytics'
-          M4.MM; Riskfolio-Lib's cokurt_matrix holds the sample and semi cokurtosis as an
+          M4.MM; Riskfolio-Lib's `cokurt_matrix` holds the sample and semi cokurtosis as an
           N² × N² matrix. The exponential estimate follows the same formula as M4.ewma on the
           demeaned returns.
         - The CCC-GARCH residuals are those of the coskewness matrix and the CCC-GARCH covariance estimator.
@@ -3845,8 +3859,9 @@ class AnalysisConstruction:
         Estimate the loadings of a time series factor model.
 
         A time series factor model explains the returns of every asset by its exposure to a few common factors, by
-        default the five factors of Fama and French (market, size, value, profitability and investment): r_i,t = α_i +
-        Σ_f β_i,f F_f,t + ε_i,t. The loadings β are what the factor covariance, the factor risk contributions, the
+        default the five factors of Fama and French (market, size, value, profitability and investment):
+        $$r_{i,t} = alpha_i + sum(f=1..K, beta_{i,f} * F_{f,t}) + epsilon_{i,t}$$, with K the number of factors. The
+        loadings $$beta$$ are what the factor covariance, the factor risk contributions, the
         factor attribution and the augmented and Bayesian Black-Litterman models build on.
 
         The loadings can be estimated in the following ways:
@@ -3866,7 +3881,7 @@ class AnalysisConstruction:
 
         The Alpha is the annualized intercept, α times the number of periods in a year.
         The R Squared is the share of an asset's variance the factors explain and the
-        Residual Volatility (ddof=1, annualized) what they leave, the idiosyncratic risk
+        Residual Volatility (with $$n - 1$$ in the denominator, annualized) what they leave, the idiosyncratic risk
         the factor covariance keeps on the diagonal.
 
         For more information, see the following sources:
@@ -3928,7 +3943,7 @@ class AnalysisConstruction:
         - The Fama and French factors are excess returns while the asset returns are
           total returns, so the Alpha holds the risk free rate. Ken French publishes the
           factors with a delay, so the latest weeks are left out.
-        - OLS gives the loadings of Riskfolio-Lib's loadings_matrix as a backward selection at a
+        - OLS gives the loadings of Riskfolio-Lib's `loadings_matrix` as a backward selection at a
           threshold of 1; the AIC and BIC are defined as statsmodels defines them
           (Riskfolio-Lib's AIC and SIC).
 
@@ -4101,11 +4116,11 @@ class AnalysisConstruction:
             which the assets held and the factors all have a return.
 
         Notes:
-        - Riskfolio-Lib's Factors_Risk_Contribution uses the same inputs with OLS loadings: the
-          volatility uses the sample covariance (ddof=1) of the asset returns, annualized,
+        - Riskfolio-Lib's `Factors_Risk_Contribution` uses the same inputs with OLS loadings: the
+          volatility uses the sample covariance (with $$n - 1$$ in the denominator) of the asset returns, annualized,
           and the other measures their historical returns.
-        - The loadings come from get_factor_loadings and the marginal risk of the assets from
-          get_risk_contributions.
+        - The loadings come from `get_factor_loadings` and the marginal risk of the assets from
+          `get_risk_contributions`.
 
         As an example:
 
@@ -4273,12 +4288,12 @@ class AnalysisConstruction:
             equal ones) and the number of Scenarios.
 
         Notes:
-        - The posterior covariance is the probability-weighted covariance Σ p_t (r_t - μ)
-          (r_t - μ)' with μ = Σ p_t r_t, without a small-sample correction, the basis on
-          which the views are imposed, so a volatility view comes back exactly. skfolio
-          applies numpy's correction for weights, 1 / (1 - Σ p_t²), on top, which raises
-          the variance by about 1 / T (0.1% for daily data, 3% for 36 monthly returns).
-        - The prior volatility is the sample standard deviation of the returns (ddof=1),
+        - The posterior covariance is the probability-weighted covariance, the sum over the periods of $$p_t$$ times the
+          outer product of $$r_t - mu$$ with itself, with $$mu = sum(t=1..T, p_t * r_t)$$, without a small-sample
+          correction, the basis on which the views are imposed, so a volatility view comes back exactly. skfolio
+          applies numpy's correction for weights, $$1 / (1 - sum(t=1..T, p_t^2))$$, on top, which raises
+          the variance by about $$1 / T$$ (0.1% for daily data, 3% for 36 monthly returns).
+        - The prior volatility is the sample standard deviation of the returns (with $$n - 1$$ in the denominator),
           as elsewhere in the Finance Toolkit. With equal probabilities the posterior's
           basis gives a volatility √((T - 1) / T) times the prior's, so without views
           the two columns differ by that factor.
@@ -4289,7 +4304,7 @@ class AnalysisConstruction:
           PortfolioAnalytics' meucci.ranking imposes, which takes the order from the lowest
           expected return to the highest. A ranking the history already follows leaves the
           probabilities equal.
-        - The views take the same form as those of get_black_litterman_weights. They are applied in the order
+        - The views take the same form as those of `get_black_litterman_weights`. They are applied in the order
           skfolio's EntropyPooling takes them, and the problem is solved through its dual with SciPy's L-BFGS-B.
 
         As an example:
@@ -4426,14 +4441,14 @@ class AnalysisConstruction:
         - R_t = sum(i=1..N, c_{i,t})
         - C_i = sum(t=1..T, c_{i,t} * prod(s=1..t-1, 1 + R_s))
 
-        Where w_{i,t-1} is the weight of asset i at the start of day t, r_{i,t} its daily return, R_t the portfolio's
-        daily return, N the number of assets and T the number of days in the period. Over a longer period the daily
-        contributions are carried by the growth of the portfolio since the period began, so C_i is the contribution in
-        money divided by the value at the start of the period, and the contributions add up to the compounded return of
-        the portfolio (Bacon, 2008), the Portfolio column. Weights that sum to less than one hold the rest as cash at
-        the risk free rate, and weights above one borrow the difference at it, which shows as a Cash column. With fixed
-        weights (those given, or equal weights) the sample starts on the first day every asset held has a return;
-        without weights, the weights of the Portfolio the Toolkit came from move from day to day as they did.
+        Where $$w_{i,t-1}$$ is the weight of asset i at the start of day t, $$r_{i,t}$$ its daily return, $$R_t$$ the
+        portfolio's daily return, N the number of assets and T the number of days in the period. Over a longer period the
+        daily contributions are carried by the growth of the portfolio since the period began, so $$C_i$$ is the
+        contribution in money divided by the value at the start of the period, and the contributions add up to the
+        compounded return of the portfolio (Bacon, 2008), the Portfolio column. Weights that sum to less than one hold the
+        rest as cash at the risk free rate, and weights above one borrow the difference at it, which shows as a Cash
+        column. With fixed weights (those given, or equal weights) the sample starts on the first day every asset held has
+        a return; without weights, the weights of the Portfolio the Toolkit came from move from day to day as they did.
 
         A large positive contribution marks an asset that drove the period's return, through its weight, its return or
         both, and a negative one an asset that held it back. Summing an asset's contributions over the periods does not
@@ -4489,7 +4504,7 @@ class AnalysisConstruction:
           contributions; with given weights these are rebalanced every day, not left to drift.
         - With fixed weights (given, or equal ones) the periods start on the first day on
           which every asset held has a return, so an asset that was not listed yet does not
-          count as a return of 0, as in get_portfolio_risk_metrics. Within the sample a day
+          count as a return of 0, as in `get_portfolio_risk_metrics`. Within the sample a day
           on which an asset has no return (it did not trade) is a contribution of 0.
         - The weights are the latest weights of the Portfolio the Toolkit came from, as they moved from day to day,
           or, when weights are given (or there is no Portfolio), those weights restored every day.

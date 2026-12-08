@@ -32,7 +32,7 @@ def count_template_matches(
     The count runs over the first `number` templates of `length` consecutive values.
 
     Two templates are within r when every pair of their values is, so the comparison of the
-    single values, abs(x_i - x_j) <= r, is made once and the templates follow from it along
+    single values, $$abs(x_i - x_j) <= r$$, is made once and the templates follow from it along
     the diagonals. The comparisons are made block by block, so the memory stays bounded for
     long series.
 
@@ -83,11 +83,10 @@ def get_sample_entropy(
     - D_m(i, j) = max(abs(x(i + k) - x(j + k)))
     - SampEn = -ln(A / B)
 
-    with the templates x_i, ..., x_(i + m - 1) of length m for i = 1, ..., N - m, std the
-    sample standard deviation (ddof=1) and D_m(i, j) the largest distance over k = 0, ...,
-    m - 1. B is the number of pairs (i, j), i != j, with D_m(i, j) <= r, and A the same for
-    the templates of length m + 1. Both counts run over the same N - m templates, so A and B
-    compare the same stretches.
+    with the templates of length m, the values $$x_i$$ to $$x_{i+m-1}$$, for i from 1 to $$N - m$$, std the sample
+    standard deviation (with $$n - 1$$ in the denominator) and $$D_m(i, j)$$ the largest distance over k from 0 to
+    $$m - 1$$. B is the number of pairs (i, j), $$i != j$$, with $$D_m(i, j) <= r$$, and A the same for the templates of
+    length $$m + 1$$. Both counts run over the same $$N - m$$ templates, so A and B compare the same stretches.
 
     Also known as: SampEn.
 
@@ -100,11 +99,11 @@ def get_sample_entropy(
     - antropy, sample_entropy: https://github.com/raphaelvallat/antropy/blob/v0.2.3/src/antropy/entropy.py#L740
 
     Notes:
-        - The tolerance uses the sample standard deviation (ddof=1) and the matches include a
+        - The tolerance uses the sample standard deviation (with $$n - 1$$ in the denominator) and the matches include a
           distance of exactly r, as in Richman and Moorman. Unlike this, nolds' default
           tolerance is corrected for the order and counts distances strictly below r unless
-          asked to include them, and antropy uses the population standard deviation (ddof=0).
-        - Without a match of length m + 1 (or m) the entropy is undefined and NaN, where nolds
+          asked to include them, and antropy uses the population standard deviation (with n in the denominator).
+        - Without a match of length $$m + 1$$ (or m) the entropy is undefined and NaN, where nolds
           and antropy give infinity.
 
     Args:
@@ -153,9 +152,9 @@ def get_approximate_entropy(
     - Phi(m) = mean(ln(C_i(m)))
     - ApEn = Phi(m) - Phi(m + 1)
 
-    with the templates x_i, ..., x_(i + m - 1) of length m for i = 1, ..., N - m + 1, std the
-    sample standard deviation (ddof=1), D_m(i, j) the largest distance over k = 0, ..., m - 1
-    and C_i(m) the share of templates j with D_m(i, j) <= r, j = i included.
+    with the templates of length m, the values $$x_i$$ to $$x_{i+m-1}$$, for i from 1 to $$N - m + 1$$, std the sample
+    standard deviation (with $$n - 1$$ in the denominator), $$D_m(i, j)$$ the largest distance over k from 0 to
+    $$m - 1$$ and $$C_i(m)$$ the share of templates j with $$D_m(i, j) <= r$$, $$j = i$$ included.
 
     Also known as: ApEn.
 
@@ -166,8 +165,8 @@ def get_approximate_entropy(
     - antropy, app_entropy: https://github.com/raphaelvallat/antropy/blob/v0.2.3/src/antropy/entropy.py#L638
 
     Notes:
-        - The tolerance uses the sample standard deviation (ddof=1); antropy uses the population
-          standard deviation (ddof=0), which gives the same value for the same r.
+        - The tolerance uses the sample standard deviation (with $$n - 1$$ in the denominator); antropy uses the
+          population standard deviation (with n in the denominator), which gives the same value for the same r.
 
     Args:
         data (pd.Series | np.ndarray): The series, e.g. returns.
@@ -200,7 +199,7 @@ def get_rolling_pair_counts(
     Count the matching template pairs of every trailing window of a series: the pairs of
     templates within a Chebyshev distance of that window's radius.
 
-    The pairs i < j run over the first `number` templates of `length` consecutive values:
+    The pairs $$i < j$$ run over the first `number` templates of `length` consecutive values:
     the totals of `count_template_matches` without the matches of a template with itself,
     halved.
 
@@ -209,7 +208,7 @@ def get_rolling_pair_counts(
     event over a range of windows and a range of radii, and the counts of all windows follow
     from one two-dimensional cumulative sum over the windows and the ranks of their radii,
     rather than from comparing the templates of every window again. The distances are taken
-    gap by gap (j - i), as the largest abs(x_(i+k) - x_(j+k)) over k, in blocks that keep
+    gap by gap ($$j - i$$), as the largest $$abs(x_{i+k} - x_{j+k})$$ over k, in blocks that keep
     the memory bounded.
 
     Args:
@@ -283,9 +282,9 @@ def get_rolling_template_matches(
     The distance of two templates i and j depends on the values only, not on the window,
     so the distances of all pairs are taken once for a block of windows and every window
     counts the pairs of its own templates against its own radius. The distance of the
-    templates starting at i and j is the largest of abs(x_(i+k) - x_(j+k)), which follows
+    templates starting at i and j is the largest of $$abs(x_{i+k} - x_{j+k})$$, which follows
     from the differences of the single values along the diagonals; a pair is counted with
-    i < j only (the distance is symmetric), the matches of a template with itself added
+    $$i < j$$ only (the distance is symmetric), the matches of a template with itself added
     back where needed.
 
     Args:
@@ -485,8 +484,8 @@ def get_permutation_entropy(
     - H = -sum(p(pi) * log_2(p(pi)))
     - Normalized H = H / log_2(prod(j=1..n, j))
 
-    with n the order, tau the delay and p(pi) the share of the N - (n - 1) * tau stretches
-    x_i, x_(i + tau), ..., x_(i + (n - 1) * tau) with the ordinal pattern pi.
+    with n the order, $$tau$$ the delay and $$p(pi)$$ the share of the $$N - (n - 1) * tau$$ stretches
+    the values $$x_i$$ and every $$tau$$-th value after it, n values in all, with the ordinal pattern $$pi$$.
 
     Reference: Bandt, C. & Pompe, B. (2002). "Permutation entropy: a natural complexity
     measure for time series." Physical Review Letters, 88(17), 174102.
@@ -536,10 +535,10 @@ def get_spectral_entropy(
     - H = -sum(p(f) * log_2(p(f)))
     - Normalized H = H / log_2(K)
 
-    with P(f) the one-sided power spectral density of the demeaned series at frequency f and
+    with $$P(f)$$ the one-sided power spectral density of the demeaned series at frequency f and
     K the number of frequencies.
 
-    The density is the periodogram, abs(FFT)^2, or Welch's average of the periodograms of
+    The density is the periodogram, $$abs(FFT)^2$$, or Welch's average of the periodograms of
     overlapping segments of 256 observations with a Hann window.
 
     Reference: Inouye, T., Shinosaki, K., Sakamoto, H. et al. (1991). "Quantification of EEG
@@ -604,8 +603,8 @@ def get_svd_entropy(
     - H = -sum(k=1..n, s_k * log_2(s_k))
     - Normalized H = H / log_2(n)
 
-    with sigma_k, k = 1, ..., n, the singular values of the delay embedding Y, whose rows
-    are x_i, x_(i + tau), ..., x_(i + (n - 1) * tau).
+    with $$sigma_k$$, for k from 1 to n, the singular values of the delay embedding Y, whose rows
+    are the values $$x_i$$ and every $$tau$$-th value after it, n values in all.
 
     Reference: Roberts, S.J., Penny, W. & Rezek, I. (1999). "Temporal and spatial complexity
     measures for electroencephalogram based brain-computer interfacing." Medical & Biological
@@ -656,7 +655,7 @@ def encode_series(
       out, as they carry no direction.
     - Quantile: the quantile of the series the return falls in, 0 to bins - 1, so every
       symbol is about equally frequent.
-    - Sigma: the bucket of one standard deviation (ddof=1) the return falls in, counted from
+    - Sigma: the bucket of one standard deviation (with $$n - 1$$ in the denominator) the return falls in, counted from
       the lowest return, so the symbols keep the size of the moves.
 
     Args:
@@ -706,7 +705,7 @@ def get_shannon_entropy(symbols: np.ndarray, word_length: int = 1) -> float:
 
     - H = -sum(p(w) * log_2(p(w))) / L
 
-    with p(w) the share of the N - L + 1 overlapping words of L symbols that equal w.
+    with $$p(w)$$ the share of the $$N - L + 1$$ overlapping words of L symbols that equal w.
 
     Reference: López de Prado, M. (2018). "Advances in Financial Machine Learning." Wiley,
     chapter 18.3 (Snippet 18.1). Shannon, C.E. (1948). "A Mathematical Theory of
@@ -747,7 +746,7 @@ def get_lempel_ziv_entropy(symbols: np.ndarray) -> float:
 
     - H = N_phrases / N
 
-    with N_phrases the number of phrases: from the start, each phrase is the shortest
+    with $$N_phrases$$ the number of phrases: from the start, each phrase is the shortest
     substring that is not yet a phrase.
 
     Reference: López de Prado, M. (2018). "Advances in Financial Machine Learning." Wiley,
@@ -794,8 +793,8 @@ def get_kontoyiannis_entropy(symbols: np.ndarray) -> float:
 
     - H = mean(log_2(i + 1) / L_i)
 
-    with L_i one plus the longest l <= i such that the l symbols from position i also start at
-    a position j < i, for i = 1, ..., N / 2 (positions counted from 0).
+    with $$L_i$$ one plus the longest $$l <= i$$ such that the l symbols from position i also start at
+    a position $$j < i$$, for $$i = 1$$, ..., $$N / 2$$ (positions counted from 0).
 
     Every position i is compared with the i symbols before it and looks i symbols ahead, so
     the estimate runs over the first half of the message.
@@ -851,7 +850,7 @@ def get_lempel_ziv_complexity(
 
     - Normalized c(N) = c(N) * log_k(N) / N
 
-    with c(N) the number of phrases and k the number of distinct symbols.
+    with $$c(N)$$ the number of phrases and k the number of distinct symbols.
 
     Reference: Lempel, A. & Ziv, J. (1976). "On the complexity of finite sequences." IEEE
     Transactions on Information Theory, 22(1), 75-81. Kaspar, F. & Schuster, H.G. (1987).
@@ -915,9 +914,9 @@ def get_hjorth_parameters(data: pd.Series | np.ndarray) -> pd.Series:
     - Mobility = sqrt(var(D_1) / var(x))
     - Complexity = sqrt(var(D_2) / var(D_1)) / Mobility
 
-    with D_1 the first and D_2 the second differences of x and var the sample variance
-    (ddof=1). The Complexity is the Mobility of D_1 over that of x. The Zero Crossings are the
-    number of sign changes of x, values of exactly 0 skipped.
+    with $$D_1$$ the first and $$D_2$$ the second differences of x and var the sample variance (with $$n - 1$$ in the
+    denominator). The Complexity is the Mobility of $$D_1$$ over that of x. The Zero Crossings are the number of sign
+    changes of x, values of exactly 0 skipped.
 
     Reference: Hjorth, B. (1970). "EEG analysis based on time domain properties."
     Electroencephalography and Clinical Neurophysiology, 29(3), 306-310.
@@ -927,7 +926,7 @@ def get_hjorth_parameters(data: pd.Series | np.ndarray) -> pd.Series:
     - antropy, num_zerocross: https://github.com/raphaelvallat/antropy/blob/v0.2.3/src/antropy/entropy.py#L1033
 
     Notes:
-        - Unlike this, antropy uses the population variance (ddof=0), so its Mobility and
+        - Unlike this, antropy uses the population variance (with n in the denominator), so its Mobility and
         Complexity differ from these by the ratio of the numbers of observations of x, dx
         and d2x (less than 0.1% for 1,000 observations).
         - antropy counts a value of 0 as positive, so a return of 0 between two negative ones
@@ -973,7 +972,7 @@ def get_share_entropy(
     of their sum, which is highest when the values are equal and falls as they spread out.
 
     For prices, a lower entropy points to a larger move within the window. The entropy is at
-    its maximum, log(n), when all n values are equal; in base 2 it is measured in bits.
+    its maximum, $$log(n)$$, when all n values are equal; in base 2 it is measured in bits.
 
     The formula is as follows:
 

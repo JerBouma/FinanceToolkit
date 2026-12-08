@@ -160,7 +160,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
         indirect bidders, Treasury issuance.
 
         Data source:
-        - U.S. Department of the Treasury, Fiscal Data, Treasury Securities Auctions Data (auctions_query):
+        - U.S. Department of the Treasury, Fiscal Data, Treasury Securities Auctions Data (`auctions_query`):
           https://fiscaldata.treasury.gov/datasets/treasury-securities-auctions-data/
 
         Args:
@@ -307,7 +307,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
 
         Where the price is a clean price per 100 of par, the equation of the Price + Accrued Interest is solved for the
         yield to maturity y, C =
-        100 * Coupon / 2 is the half-yearly coupon and t_i the times of the remaining payments in years. The G Spread
+        100 * Coupon / 2 is the half-yearly coupon and $$t_i$$ the times of the remaining payments in years. The G Spread
         (G-Spread) is taken over the Treasury par yield at the bond's maturity T on the bond's Price Date.
 
         Coupons are semi-annual, the US convention for corporate bonds, and the yield is a nominal annual rate
@@ -799,7 +799,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
 
         Where, for notes and bonds, the equation of the Price + Accrued Interest is solved for the yield to maturity y,
         with C = 100 *
-        Coupon / 2 the half-yearly coupon and t_i the times of the remaining payments in years. For bills
+        Coupon / 2 the half-yearly coupon and $$t_i$$ the times of the remaining payments in years. For bills
         the discount yield is restated as the bond-equivalent yield. For floating rate notes the yield to
         maturity is the FRN Yield and the modified duration the index duration.
 
@@ -974,7 +974,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
         The fitted bond curve is the term structure that the roughly 330 Treasury notes and bonds themselves imply, at
         every maturity, where a constant maturity curve is quoted at a dozen maturities. Fitting the curve to the bonds
         also measures each bond against it: a bond priced above the curve is rich, one priced below it cheap. The curve
-        is a discount function d(t), the value today of 1 paid t years from now, and the methods differ in the shape
+        is a discount function $$d(t)$$, the value today of 1 paid t years from now, and the methods differ in the shape
         they give it, from a parametric curve with a handful of parameters to a spline that follows the prices more
         closely.
 
@@ -990,63 +990,63 @@ class MarketsFixedIncome(CurvesFixedIncome):
         - Objective = sum(i=1..N, w_i * (Model Price_i - P_i)^2)
         - w_i = 1 / D_i
 
-        Where P_i is the market price plus the accrued interest of bond i, CF_{i,k} its coupons and principal at times
-        t_{i,k} in years, D_i its modified duration and N the number of bonds. A price error is about the duration
-        times the price times the yield error, so the weights reduce the weight of the long bonds' larger price errors,
-        while still giving a basis point of a long bond more weight than one of a short bond (equal weight in yield
-        would need weights of 1 / D_i^2). The zero rates of the fitted curve are given annually compounded, while the
-        parametric models are fitted on continuously compounded rates, so their parameters compare with the Federal
-        Reserve's; the instantaneous forward rate is continuously compounded, and the yields of the bonds are
+        Where $$P_i$$ is the market price plus the accrued interest of bond i, $$CF_{i,k}$$ its coupons and principal at
+        times $$t_{i,k}$$ in years, $$D_i$$ its modified duration and N the number of bonds. A price error is about the
+        duration times the price times the yield error, so the weights reduce the weight of the long bonds' larger price
+        errors, while still giving a basis point of a long bond more weight than one of a short bond (equal weight in
+        yield would need weights of $$1 / D_i^2$$). The zero rates of the fitted curve are given annually compounded,
+        while the parametric models are fitted on continuously compounded rates, so their parameters compare with the
+        Federal Reserve's; the instantaneous forward rate is continuously compounded, and the yields of the bonds are
         bond-equivalent, compounded twice a year, as the Treasury quotes them. A residual is the gap between a bond's
         market price or yield and that on the curve: a positive price residual (a negative yield residual) marks a rich
-        bond, a negative price residual a cheap one. Residuals reflect more than mispricing, such as the liquidity of
-        the most recently issued bonds and the demand for particular bonds in the repo market.
+        bond, a negative price residual a cheap one. Residuals reflect more than mispricing, such as the liquidity of the
+        most recently issued bonds and the demand for particular bonds in the repo market.
 
         The Svensson Model is the Nelson-Siegel-Svensson zero rate of Svensson (1994): a level, a slope and two humps,
         with six parameters. It is the model of the Federal Reserve's Treasury curve (Gürkaynak, Sack and Wright,
         2007), fitted here to the bonds' prices rather than to a set of yields.
 
         The formula for the Svensson Model builds the continuously compounded zero rate at a maturity of t years from
-        the loadings of its factors. The slope loading L_1 is 1 at the shortest maturity and decays to 0 at a speed
-        set by the first decay tau_1, and the two curvature loadings are 0 at both ends and peak in between, the first
-        with the decay tau_1 and the second with its own decay tau_2:
+        the loadings of its factors. The slope loading $$L_1$$ is 1 at the shortest maturity and decays to 0 at a speed
+        set by the first decay $$tau_1$$, and the two curvature loadings are 0 at both ends and peak in between, the first
+        with the decay $$tau_1$$ and the second with its own decay $$tau_2$$:
 
         - L_1 = (1 - exp(-t / tau_1)) / (t / tau_1)
         - C_1 = L_1 - exp(-t / tau_1)
         - C_2 = (1 - exp(-t / tau_2)) / (t / tau_2) - exp(-t / tau_2)
 
-        The zero rate y(t) is the level plus each factor times its loading, and the discount function discounts at it
+        The zero rate $$y(t)$$ is the level plus each factor times its loading, and the discount function discounts at it
         continuously:
 
         - y(t) = beta_0 + beta_1 * L_1 + beta_2 * C_1 + beta_3 * C_2
         - d(t) = exp(-y(t) * t)
 
-        Where beta_0 is the level, the zero rate at an infinite maturity, beta_1 the slope, so that the shortest rate
-        is beta_0 + beta_1, and beta_2 and beta_3 the two curvatures. The second hump lets it fit the long end, where
-        the Nelson-Siegel Model often misses, but its six parameters are weakly identified: the level and the second
-        curvature can offset each other, so the curve is more reliable than its parameters. As a smooth curve it
-        leaves the bond-specific deviations in the residuals, which suits rich and cheap analysis.
+        Where $$beta_0$$ is the level, the zero rate at an infinite maturity, $$beta_1$$ the slope, so that the shortest
+        rate is $$beta_0 + beta_1$$, and $$beta_2$$ and $$beta_3$$ the two curvatures. The second hump lets it fit the
+        long end, where the Nelson-Siegel Model often misses, but its six parameters are weakly identified: the level and
+        the second curvature can offset each other, so the curve is more reliable than its parameters. As a smooth curve
+        it leaves the bond-specific deviations in the residuals, which suits rich and cheap analysis.
 
         The Nelson-Siegel Model is the three-factor zero rate of Nelson and Siegel (1987): a level, a slope and one
         hump, with four parameters, a parsimonious form that fits the usual shapes of the yield curve.
 
         The formula for the Nelson-Siegel Model builds the continuously compounded zero rate at a maturity of t years
-        from the loadings of its factors. The slope loading L_1 is 1 at the shortest maturity and decays to 0 at a
-        speed set by the decay tau_1, and the curvature loading C_1 is 0 at both ends and peaks in between:
+        from the loadings of its factors. The slope loading $$L_1$$ is 1 at the shortest maturity and decays to 0 at a
+        speed set by the decay $$tau_1$$, and the curvature loading $$C_1$$ is 0 at both ends and peaks in between:
 
         - L_1 = (1 - exp(-t / tau_1)) / (t / tau_1)
         - C_1 = L_1 - exp(-t / tau_1)
 
-        The zero rate y(t) is the level plus each factor times its loading, and the discount function discounts at it
+        The zero rate $$y(t)$$ is the level plus each factor times its loading, and the discount function discounts at it
         continuously:
 
         - y(t) = beta_0 + beta_1 * L_1 + beta_2 * C_1
         - d(t) = exp(-y(t) * t)
 
-        Where beta_0 is the level, the zero rate at an infinite maturity, beta_1 the slope, so that the shortest rate
-        is beta_0 + beta_1, and beta_2 the curvature, a hump that peaks at about 1.8 times tau_1 years. It is the
-        stiffest of the curves, with the fewest parameters, but a single hump can miss the shape of the long end, which
-        then shows up as a pattern in the residuals of the long bonds.
+        Where $$beta_0$$ is the level, the zero rate at an infinite maturity, $$beta_1$$ the slope, so that the shortest
+        rate is $$beta_0 + beta_1$$, and $$beta_2$$ the curvature, a hump that peaks at about 1.8 times $$tau_1$$ years.
+        It is the stiffest of the curves, with the fewest parameters, but a single hump can miss the shape of the long
+        end, which then shows up as a pattern in the residuals of the long bonds.
 
         The Vasicek-Fong Exponential Spline writes the discount function as a sum of exponentials. Vasicek and Fong
         (1982) observed that a discount function decays roughly exponentially with maturity, so polynomial splines in
@@ -1058,11 +1058,11 @@ class MarketsFixedIncome(CurvesFixedIncome):
         - d(t) = sum(k=1..9, a_k * exp(-k * kappa * t))
         - sum(k=1..9, a_k) = 1
 
-        Where t is the maturity in years, kappa the decay rate, fitted with the coefficients, and a_k the coefficients
-        of the nine exponentials, which add up to 1 so that d(0) = 1. The slowest exponential governs the long end, so
-        the forward rates tend to kappa at long maturities rather than swing. With nine free parameters it follows the
-        prices more closely than the parametric models and leaves smaller residuals, but some of the bond-specific
-        deviations then end up in the curve.
+        Where t is the maturity in years, $$kappa$$ the decay rate, fitted with the coefficients, and $$a_k$$ the
+        coefficients of the nine exponentials, which add up to 1 so that $$d(0) = 1$$. The slowest exponential governs the
+        long end, so the forward rates tend to $$kappa$$ at long maturities rather than swing. With nine free parameters
+        it follows the prices more closely than the parametric models and leaves smaller residuals, but some of the
+        bond-specific deviations then end up in the curve.
 
         The McCulloch Cubic Spline fits the discount function with a cubic spline, a smooth curve made of cubic pieces
         joined at knots. McCulloch (1971, 1975) introduced the spline estimate of the term structure: the discount
@@ -1073,8 +1073,8 @@ class MarketsFixedIncome(CurvesFixedIncome):
 
         - d(t) = sum(j=1..J, c_j * B_j(t))
 
-        Where t is the maturity in years, B_j(t) the cubic B-spline basis functions on the knots, c_j their
-        coefficients and J the number of basis functions, about the square root of the number of bonds, with d(0) = 1.
+        Where t is the maturity in years, $$B_j(t)$$ the cubic B-spline basis functions on the knots, $$c_j$$ their
+        coefficients and J the number of basis functions, about the square root of the number of bonds, with $$d(0) = 1$$.
         The knots lie at quantiles of the maturities, so that as many bonds mature between every two knots, as
         McCulloch places them. It is the most flexible of the curves and fits the prices closest, but its forward
         rates can swing between knots and beyond the longest bond, so its residuals understate how rich or cheap a
@@ -1141,13 +1141,13 @@ class MarketsFixedIncome(CurvesFixedIncome):
         - Where the zero coupon curve bootstraps the dozen constant maturity par yields of the Treasury's own
         curve, this takes the notes and bonds themselves. As Gürkaynak, Sack and Wright do, bills, TIPS, floating rate
         notes and notes and bonds within three months of maturity are left out. Each day uses its own prices only.
-        - The times t_{i,k} are actual days / 365 from the price date, on each bond's actual coupon dates.
+        - The times $$t_{i,k}$$ are actual days / 365 from the price date, on each bond's actual coupon dates.
         - The Nelson-Siegel and Svensson fits are a bounded nonlinear least squares from fixed starts (the model
         fitted to the bonds' yields at their durations, and its betas with first decays of 0.5, 1, 2 and 5 years),
         with the bounds of the Nelson-Siegel-Svensson curve; a fit whose parameters are not identified (a flat ridge of
         equally good fits) raises an error rather than return an arbitrary point on it.
-        - The exponential spline searches kappa on a grid and refines it, with the coefficients fitted by weighted
-        least squares for every kappa; the cubic spline is linear in its coefficients and fitted exactly, with at
+        - The exponential spline searches $$kappa$$ on a grid and refines it, with the coefficients fitted by weighted
+        least squares for every $$kappa$$; the cubic spline is linear in its coefficients and fitted exactly, with at
         least 5 basis functions.
         - For prices of your own, use `fitted_curve_model.fit_bond_curve`.
 
@@ -1506,9 +1506,9 @@ class MarketsFixedIncome(CurvesFixedIncome):
         - Spread Duration = (P(m - 0.0001) - P(m + 0.0001)) / (2 * P * 0.0001)
 
         Where d is the high rate of the 13-week bill auction of t days, s the spread, r the index rate that
-        applies to the price date (held for every later day), T_i the quarterly interest payment dates and
+        applies to the price date (held for every later day), $$T_i$$ the quarterly interest payment dates and
         P the price plus accrued interest. The accrued interest sums over the days since the last interest
-        payment, each at the index rate r_j of its day, and is added to the first payment A_1, with 100
+        payment, each at the index rate $$r_j$$ of its day, and is added to the first payment $$A_1$$, with 100
         added to the last. The discount margin m is the margin that solves the price line, and the yield is
         simple interest on actual/360, compounded at each payment.
 
@@ -1557,7 +1557,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
         - The spreads and the 13-week bill rates come from TreasuryDirect's auction data. The
           business days of the lockout are weekdays, without the holidays.
         - The Treasury pays a minimum daily interest of zero; the formula keeps that floor.
-        - The index rate is that of frn_model.get_index_rate.
+        - The index rate is that of `frn_model.get_index_rate`.
         - Each day accrues at the index rate of the most recent 13-week bill auction held before it, except that an
           auction held in the two business days before an issue or interest payment date applies from the day after
           that date (the lockout, which 31 CFR 356 applies only to those dates, so not to a price date between them).
@@ -1700,7 +1700,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
         - Breakeven Inflation Rate = Nominal Yield - Real Yield
 
         Where the date is day t of month M with D days, the fifth line is solved for the Real Yield y with C
-        the real half-yearly coupon and t_i the times of the remaining payments in years, and the Nominal
+        the real half-yearly coupon and $$t_i$$ the times of the remaining payments in years, and the Nominal
         Yield is the Treasury par yield (bond-equivalent, compounded semi-annually) at the security's
         maturity on the price date, interpolated linearly between the curve's maturities. Yields are
         compounded semi-annually; the time in the current coupon period is counted in actual days
@@ -1981,9 +1981,9 @@ class MarketsFixedIncome(CurvesFixedIncome):
         - Forward Price = (P + AI_0) * (1 + r * d / 360) - sum(c_k * (1 + r * (d - d_k) / 360)) - AI_T
         - Carry = P - Forward Price
 
-        Where P is the clean price, AI_0 and AI_T the accrued interest (actual/actual) on the price date and
+        Where P is the clean price, $$AI_0$$ and $$AI_T$$ the accrued interest (actual/actual) on the price date and
         the forward date, r the repo rate (simple interest, actual/360), d the days to the forward date and
-        c_k the coupons paid d_k days from the price date, which earn the repo rate until the forward date.
+        $$c_k$$ the coupons paid $$d_k$$ days from the price date, which earn the repo rate until the forward date.
         The Forward Yield is the yield to maturity, compounded semi-annually, at the forward price on the
         forward date (for a bill its bond-equivalent yield).
 
@@ -2039,7 +2039,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
           special, at a lower repo rate, which raises its forward price.
         - TIPS and floating rate notes are left out: their coupons are not fixed in dollars.
         - The Forward Yield is solved as in the yield to maturity, and the implied repo rate of a quoted forward price
-          is that of bond_futures_model.get_implied_repo_rate.
+          is that of `bond_futures_model.get_implied_repo_rate`.
         - QuantLib's BondForward is equal without a coupon in between and within 0.0001 per 100 with one, as QuantLib
           discounts the coupon on the repo curve rather than reinvesting it at simple interest.
 
@@ -2177,13 +2177,13 @@ class MarketsFixedIncome(CurvesFixedIncome):
         Where the conversion factor CF is the price per 1 of par at a 6% yield, compounded twice a year, on the first day
         of the delivery month (CME Group, "Calculating U.S. Treasury Futures Conversion Factors"), rounded to four
         decimals, with n and z the whole years and months to maturity and v equal to z, less 6 when z is 7 or more. Here c
-        is the coupon, P the clean price (FedInvest), F the futures price, AI_0 and AI_T the accrued interest on the price
-        date and the delivery date, Days the days to the delivery date and c_k the coupons paid before it, d_k days from
-        the price date. Rates are simple interest on actual/360.
+        is the coupon, P the clean price (FedInvest), F the futures price, $$AI_0$$ and $$AI_T$$ the accrued interest on
+        the price date and the delivery date, Days the days to the delivery date and $$c_k$$ the coupons paid before it,
+        $$d_k$$ days from the price date. Rates are simple interest on actual/360.
 
-        The Invoice Price is the futures price times the conversion factor plus AI_T, and the Gross Basis the clean price
-        less the futures price times the conversion factor. The Net Basis is the Gross Basis less the carry, the clean
-        price less the forward price, which is the coupon income less the repo cost to delivery.
+        The Invoice Price is the futures price times the conversion factor plus $$AI_T$$, and the Gross Basis the clean
+        price less the futures price times the conversion factor. The Net Basis is the Gross Basis less the carry, the
+        clean price less the forward price, which is the coupon income less the repo cost to delivery.
 
         The cheapest to deliver has the highest implied repo rate and the lowest net basis.
 

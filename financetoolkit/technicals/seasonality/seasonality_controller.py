@@ -192,9 +192,10 @@ class SeasonalityTechnicals:
         - Return_t = sum(d=1..5, b_d * D_{d,t}) + e_t
         - Equal Means = W / q
 
-        Where D_{d,t} is 1 on weekday d (Monday to Friday) and 0 otherwise, so b_d is the Average Return of weekday
-        d. W is the Wald statistic of b_Monday = ... = b_Friday under the Newey-West covariance and q the number of
-        restrictions, and Equal Means is tested against the F(q, n - k) distribution.
+        Where $$D_{d,t}$$ is 1 on weekday d (Monday to Friday) and 0 otherwise, so $$b_d$$ is the Average Return of
+        weekday d. W is the Wald statistic of the hypothesis that $$b_Monday$$ to $$b_Friday$$ are equal, under the
+        Newey-West covariance, and q the number
+        of restrictions, and Equal Means is tested against the $$F(q, n - k)$$ distribution.
 
         The formula for the turn-of-the-month and the pre-holiday effect is as follows:
 
@@ -203,12 +204,12 @@ class SeasonalityTechnicals:
         - Marked Days = a + b
         - Difference = b
 
-        Where D_t is 1 on the turn-of-the-month (or pre-holiday) days and 0 on the others, and the Marked Days row
+        Where $$D_t$$ is 1 on the turn-of-the-month (or pre-holiday) days and 0 on the others, and the Marked Days row
         is the Turn of Month (or Pre-Holiday) row.
 
         Every Test Statistic is the estimate over its Newey-West standard error with a two-sided p-value from the
         standard normal, apart from the F-statistic of the Equal Means row. The Newey-West covariance uses
-        Bartlett weights over L lags, by default floor(4 * (n / 100)^(2/9)) for n returns (Newey and West, 1994).
+        Bartlett weights over L lags, by default $$floor(4 * (n / 100)^(2/9))$$ for n returns (Newey and West, 1994).
         A significant Difference means the marked days return more (or less) than the other days, and a
         significant Equal Means test that the weekdays do not share one average.
 
@@ -418,7 +419,7 @@ class SeasonalityTechnicals:
 
         Notes:
         - The moving average of the Mansfield Relative Strength covers window periods, a year by default.
-        - Related measures: Discovery.get_index_constituents gives the constituents of an index, and its date
+        - Related measures: `Discovery.get_index_constituents` gives the constituents of an index, and its date
           argument the members on a past date; today's members leave out the companies removed from the index
           since.
 

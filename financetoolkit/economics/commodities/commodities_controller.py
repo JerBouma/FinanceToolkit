@@ -35,7 +35,7 @@ class CommoditiesEconomics:
         """
         Collects the forward curve of each commodity with the contract behind every price:
         the listed contracts as columns, or, with generic, the positions on the curve of
-        each day (see futures_model.get_generic_curve).
+        each day (see `futures_model.get_generic_curve`).
 
         Yahoo Finance drops a contract once it expires, so every expired month of the
         commodity's listing cycle (for gold and silver the active cycle, which the generic

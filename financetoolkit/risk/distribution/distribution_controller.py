@@ -65,11 +65,11 @@ class DistributionRisk:
 
         - Tail Ratio = abs(Quantile(Returns, 1 - alpha)) / abs(Quantile(Returns, alpha))
 
-        Where alpha is the share of returns in each tail, 0.05 by default, so Quantile(Returns, 1 - alpha) is the return
-        that the best alpha share of the returns lies above (the 95th percentile) and Quantile(Returns, alpha) the one
-        that the worst alpha share lies below (the 5th percentile). The quantiles interpolate linearly between the two
-        nearest returns. By default the ratio runs over all daily returns in the date range; it can also be taken within
-        each period or over a rolling window of the chosen period's returns.
+        Where $$alpha$$ is the share of returns in each tail, 0.05 by default, so Quantile(Returns, $$1 - alpha$$) is the
+        return that the best $$alpha$$ share of the returns lies above (the 95th percentile) and
+        $$Quantile(Returns, alpha)$$ the one that the worst $$alpha$$ share lies below (the 5th percentile). The quantiles
+        interpolate linearly between the two nearest returns. By default the ratio runs over all daily returns in the date
+        range; it can also be taken within each period or over a rolling window of the chosen period's returns.
 
         A Tail Ratio above 1 indicates that best-case gains outsize worst-case losses, below 1 that the losses in the
         tail are the larger. Cont (2001) lists a gain/loss asymmetry among the stylized facts of stock prices and
@@ -234,7 +234,7 @@ class DistributionRisk:
 
         - Skewness = n / ((n - 1) * (n - 2)) * sum(t=1..n, ((Return_t - Mean) / Std)^3)
 
-        Where n is the number of returns, Mean their average and Std the sample standard deviation (with n - 1 in the
+        Where n is the number of returns, Mean their average and Std the sample standard deviation (with $$n - 1$$ in the
         denominator). This is the bias-adjusted sample skewness (G1), one of the three
         estimators Joanes and Gill (1998) compare. By default it runs over all daily returns in the date range; it can
         also be taken within each period or over a rolling window of the chosen period's returns (at least 3).
@@ -414,7 +414,7 @@ class DistributionRisk:
           * (n - 3))
         - z_t = (Return_t - Mean) / Std
 
-        Where n is the number of returns, Mean their average and Std the sample standard deviation (with n - 1 in the
+        Where n is the number of returns, Mean their average and Std the sample standard deviation (with $$n - 1$$ in the
         denominator). This is the bias-adjusted sample excess kurtosis (G2).
 
         Within a single year one exceptional day (an earnings shock, a market-wide gap) can push the kurtosis of daily
@@ -556,8 +556,8 @@ class DistributionRisk:
         fat tails: crashes and spikes occur far more often than the normal distribution allows, and the sample skewness
         and kurtosis say little about how fat, as a handful of observations dominate them and the population values need
         not even exist. Extreme value theory describes the tail with a power law instead, in which the probability of a
-        loss larger than x falls as x to the power minus alpha, the tail index. Its reciprocal xi = 1 / alpha is the shape
-        of the tail, the extreme value index: a positive shape is a heavy, power-law tail (as in the Student-t
+        loss larger than x falls as x to the power minus alpha, the tail index. Its reciprocal $$xi = 1 / alpha$$ is the
+        shape of the tail, the extreme value index: a positive shape is a heavy, power-law tail (as in the Student-t
         distribution), a shape of 0 a thin tail that falls exponentially (as in the normal distribution) and a negative
         shape a tail with an end point. The estimators use only the k largest losses, the order statistics of the tail, so
         they describe the tail without assuming a distribution for the rest of the returns.
@@ -575,7 +575,7 @@ class DistributionRisk:
         when all returns are shifted by a constant.
 
         The formula for the Hill Estimator starts from the shape of the tail, the average log ratio of the k largest
-        losses X_1 >= X_2 >= ... >= X_k to the threshold X_{k+1}, the next largest loss:
+        losses $$X_1$$ to $$X_k$$, from the largest down, to the threshold $$X_{k+1}$$, the next largest loss:
 
         - Hill Shape = sum(i=1..k, ln(X_i) - ln(X_{k+1})) / k
 
@@ -585,7 +585,7 @@ class DistributionRisk:
         - Hill Tail Index = 1 / Hill Shape
         - Standard Error = Hill Tail Index / sqrt(k)
 
-        Where X_i is the i-th largest strictly positive loss (the negated return, or the return itself for the right
+        Where $$X_i$$ is the i-th largest strictly positive loss (the negated return, or the return itself for the right
         tail). A lower Hill Tail Index than that of another asset means more frequent extreme losses for the same k.
         For a tail that is not a power law (a shape of 0 or below) the Hill Estimator still reports a positive shape,
         which the Moment Estimator avoids.
@@ -596,12 +596,12 @@ class DistributionRisk:
         losses are shifted or rescaled.
 
         The formula for the Pickands Estimator compares the gap between the k-th and the 2k-th largest loss with the
-        gap between the 2k-th and the 4k-th largest, with X_i the i-th largest strictly positive loss (the negated
+        gap between the 2k-th and the 4k-th largest, with $$X_i$$ the i-th largest strictly positive loss (the negated
         return, or the return itself for the right tail):
 
         - Pickands Shape = ln((X_k - X_{2k}) / (X_{2k} - X_{4k})) / ln(2)
 
-        For a positive shape xi the tail index is its reciprocal, and the large-sample standard error of the shape
+        For a positive shape $$xi$$ the tail index is its reciprocal, and the large-sample standard error of the shape
         falls with the square root of k:
 
         - Tail Index = 1 / xi if xi > 0
@@ -615,18 +615,19 @@ class DistributionRisk:
         of the same log ratios, which corrects it for tails that are not heavy: it holds for every sign of the shape
         while keeping much of the precision of the Hill Estimator.
 
-        The formula for the Moment Estimator starts from the first two moments M_j (j = 1, 2) of the log ratios of the
-        k largest losses X_1 >= X_2 >= ... >= X_k to the threshold X_{k+1}, the next largest loss, with the losses the
-        strictly positive negated returns (or the returns themselves for the right tail):
+        The formula for the Moment Estimator starts from the first two moments $$M_j$$ ($$j = 1$$, 2) of the log ratios of
+        the k largest losses $$X_1$$ to $$X_k$$, from the largest down, to the threshold $$X_{k+1}$$, the next largest
+        loss, with the losses
+        the strictly positive negated returns (or the returns themselves for the right tail):
 
         - M_j = sum(i=1..k, (ln(X_i) - ln(X_{k+1}))^j) / k
 
-        The first moment M_1 is the Hill shape, and the second term corrects it with the ratio of the squared first
+        The first moment $$M_1$$ is the Hill shape, and the second term corrects it with the ratio of the squared first
         moment to the second:
 
         - Moment Shape = M_1 + 1 - 0.5 / (1 - M_1^2 / M_2)
 
-        For a positive shape xi the tail index is its reciprocal, and the large-sample standard error of the shape
+        For a positive shape $$xi$$ the tail index is its reciprocal, and the large-sample standard error of the shape
         falls with the square root of k:
 
         - Tail Index = 1 / xi if xi > 0
@@ -884,10 +885,10 @@ class DistributionRisk:
 
         - Variance = var(Daily Return) * Trading Days per Period
 
-        Where var is the sample variance (with n - 1 in the denominator) of the daily returns within the period, scaled
-        to the length of the period by the number of trading days per period. So the yearly variance is the variance of
-        the daily returns within the year times the number of trading days in it. With a rolling window it is the
-        variance of the last returns of the chosen period instead, such as the last twelve monthly returns, without
+        Where var is the sample variance (with $$n - 1$$ in the denominator) of the daily returns within the period,
+        scaled to the length of the period by the number of trading days per period. So the yearly variance is the
+        variance of the daily returns within the year times the number of trading days in it. With a rolling window it is
+        the variance of the last returns of the chosen period instead, such as the last twelve monthly returns, without
         scaling.
 
         A higher variance indicates more variability in the returns, a lower variance returns closer to the mean. The
@@ -1024,8 +1025,8 @@ class DistributionRisk:
 
         - Mean Absolute Deviation = sum(t=1..n, abs(Return_t - Mean)) / n
 
-        Where Return_t are the n daily returns within the period (each year or quarter, or each week or month) and Mean
-        their average. The figure is per daily return and not scaled to the length of the period, unlike the variance
+        Where $$Return_t$$ are the n daily returns within the period (each year or quarter, or each week or month) and
+        Mean their average. The figure is per daily return and not scaled to the length of the period, unlike the variance
         and the volatility of the same module. With a rolling window it runs over the last returns of the chosen period
         instead, such as the last twelve monthly returns.
 
@@ -1174,7 +1175,7 @@ class DistributionRisk:
 
         - Coefficient of Variation = Std(Daily Returns) / Mean(Daily Returns)
 
-        Where Std is the sample standard deviation (with n - 1 in the denominator) and Mean the average, both of the
+        Where Std is the sample standard deviation (with $$n - 1$$ in the denominator) and Mean the average, both of the
         daily returns within each period.
 
         The Coefficient of Variation is only meaningful when the mean return is clearly positive. In a period with an
@@ -1305,10 +1306,10 @@ class DistributionRisk:
 
         - ACF(k) = sum(t=1..n-k, (r_t - Mean) * (r(t+k) - Mean)) / sum(t=1..n, (r_t - Mean)^2)
 
-        Where r_t are the n daily returns over the date range, Mean their average and k the lag, from 1 up to the number
-        of lags (10 by default). The numerator runs over t = 1, ..., n - k and the denominator over all n returns, the
-        estimator of Box and Jenkins (1970), which keeps the values between -1 and 1 and shrinks the higher lags
-        slightly towards zero.
+        Where $$r_t$$ are the n daily returns over the date range, Mean their average and k the lag, from 1 up to the
+        number of lags (10 by default). The numerator runs over $$t = 1$$, ..., $$n - k$$ and the denominator over all n
+        returns, the estimator of Box and Jenkins (1970), which keeps the values between -1 and 1 and shrinks the higher
+        lags slightly towards zero.
 
         An autocorrelation near zero at every lag is what a random walk implies. Under that hypothesis the
         autocorrelations of n returns are approximately normal with a standard error of one over the square root of n,
@@ -1434,37 +1435,37 @@ class DistributionRisk:
         use to compare assets with each other or a rolling estimate over time.
 
         The Generalized Hurst Exponent of Di Matteo, Aste and Dacorogna (2005) measures how the q-th moment of the price
-        changes grows with the horizon over which they are measured. With q = 2 it is the scaling of the standard
+        changes grows with the horizon over which they are measured. With $$q = 2$$ it is the scaling of the standard
         deviation of the changes, the classic Hurst exponent; other orders show whether small and large moves scale alike.
         It uses every overlapping change, so it needs less data than a method that splits the returns into windows.
 
-        The formula for the Generalized Hurst Exponent starts from the change d_t of the log prices X = ln(P) over tau
-        periods, taken at every period t:
+        The formula for the Generalized Hurst Exponent starts from the change $$d_t$$ of the log prices $$X = ln(P)$$ over
+        $$tau$$ periods, taken at every period t:
 
         - d_t = X(t+tau) - X_t
 
         The q-th absolute moment of these changes around their mean measures how far the price typically travels in
-        tau periods:
+        $$tau$$ periods:
 
         - K_q(tau) = mean(abs(d_t - mean(d_t))^q)
 
-        The exponent H(q) is the rate at which that moment grows with the horizon: the slope of a least squares line
-        through the logarithms over tau = 2, ..., m, with c the intercept and m the largest lag:
+        The exponent $$H(q)$$ is the rate at which that moment grows with the horizon: the slope of a least squares line
+        through the logarithms over $$tau = 2$$, ..., m, with c the intercept and m the largest lag:
 
         - ln(K_q(tau)) = c + q * H(q) * ln(tau)
 
-        For a random walk the changes spread with the square root of the horizon, which gives H(q) = 0.5; H(2) above 0.5
-        is a trending and below 0.5 a mean-reverting price. For fat-tailed returns H(1) above H(2) points to
-        multifractality: small and large moves scale differently (Di Matteo, 2007).
+        For a random walk the changes spread with the square root of the horizon, which gives $$H(q) = 0.5$$; $$H(2)$$
+        above 0.5 is a trending and below 0.5 a mean-reverting price. For fat-tailed returns $$H(1)$$ above $$H(2)$$
+        points to multifractality: small and large moves scale differently (Di Matteo, 2007).
 
         The Rescaled Range Analysis (R/S analysis) is the original method of Hurst (1951), studied further by Mandelbrot
         and Wallis (1969) and applied to prices by Peters (1994). It measures how far the cumulative sum of the returns
         wanders from its trend within a window, in units of the standard deviation of the window, and how that range grows
         with the length of the window: for returns without memory it grows with the square root of the window length,
-        which gives H = 0.5.
+        which gives $$H = 0.5$$.
 
         The formula for the Rescaled Range Analysis starts from the profile of a window of n log returns x: the
-        cumulative sum of their deviations from the window mean, for k = 1, ..., n:
+        cumulative sum of their deviations from the window mean, for $$k = 1$$, ..., n:
 
         - Y_k = sum(i=1..k, x_i - mean(x))
 
@@ -1473,15 +1474,15 @@ class DistributionRisk:
 
         - RS = (max(Y) - min(Y)) / S
 
-        Average RS(n) is the average of RS over the floor(N / n) windows of n returns that fit in the N returns. The
-        exponent H is the slope of its logarithm on that of the window length, with Slope(y, x) the least squares
+        Average $$RS(n)$$ is the average of RS over the $$floor(N / n)$$ windows of n returns that fit in the N returns.
+        The exponent H is the slope of its logarithm on that of the window length, with $$Slope(y, x)$$ the least squares
         slope of y on x over the window lengths n:
 
         - H = Slope(ln(Average RS(n)), ln(n))
 
         In short windows the rescaled range of independent returns grows faster than the square root of n, which
         pushes H above 0.5. The correction of Anis and Lloyd (1976), as modified by Peters (1994), subtracts the
-        expected rescaled range of independent normal returns and adds 0.5, with Gamma the gamma function and pi the
+        expected rescaled range of independent normal returns and adds 0.5, with $$Gamma$$ the gamma function and pi the
         circle constant:
 
         - Expected RS(n) = ((n - 0.5) / n) * Gamma((n - 1) / 2) / (sqrt(pi) * Gamma(n / 2)) * sum(i=1..n-1, sqrt((n - i)
@@ -1497,22 +1498,22 @@ class DistributionRisk:
         passing for long memory.
 
         The formula for the Detrended Fluctuation Analysis starts from the profile of the N log returns x, the
-        cumulative sum of their deviations from the mean, for k = 1, ..., N:
+        cumulative sum of their deviations from the mean, for $$k = 1$$, ..., N:
 
         - Y_k = sum(i=1..k, x_i - mean(x))
 
-        The profile is cut into windows of n periods, and in every window a polynomial trend Y_n(k) (a straight line
-        by default) is fitted by least squares. The fluctuation F(n) is the root mean square of the profile around
+        The profile is cut into windows of n periods, and in every window a polynomial trend $$Y_n(k)$$ (a straight line
+        by default) is fitted by least squares. The fluctuation $$F(n)$$ is the root mean square of the profile around
         those trends, the mean running over the points of all windows:
 
         - F(n) = sqrt(mean((Y_k - Y_n(k))^2))
 
         The exponent H, the scaling exponent alpha of the paper, is the slope of the logarithm of the fluctuation on
-        that of the window length, with Slope(y, x) the least squares slope of y on x over the window lengths n:
+        that of the window length, with $$Slope(y, x)$$ the least squares slope of y on x over the window lengths n:
 
         - H = Slope(ln(F(n)), ln(n))
 
-        For returns without memory the fluctuation grows with the square root of n (H = 0.5); a higher H is a trending
+        For returns without memory the fluctuation grows with the square root of n ($$H = 0.5$$); a higher H is a trending
         and a lower H a mean-reverting price.
 
         For more information, see the following sources:
@@ -1583,9 +1584,9 @@ class DistributionRisk:
         - The generalized method works on the log prices: their lagged differences are log returns
           over the lag, whose dispersion does not depend on the price level. The rescaled range
           and the detrended fluctuation work on the log returns, the differences of the log prices.
-        - The rescaled range equals nolds' hurst_rs without its unbiased standard deviation and with a polynomial fit,
+        - The rescaled range equals nolds' `hurst_rs` without its unbiased standard deviation and with a polynomial fit,
           and the detrended fluctuation nolds' dfa without overlapping windows and with a polynomial fit, for the same
-          window sizes. nolds' mfhurst_dm samples the differences without overlap, detrends the series and averages
+          window sizes. nolds' `mfhurst_dm` samples the differences without overlap, detrends the series and averages
           over the largest lags 5 to 19, so it differs by about 0.01 to 0.03.
         - The largest lag m of the Generalized Hurst Exponent is `max_lag` and its order q is `q`. The
           Rescaled Range Analysis applies the Anis-Lloyd-Peters correction with `corrected` (the default), and
@@ -1714,7 +1715,7 @@ class DistributionRisk:
 
         The fractal dimension measures how rough a path is: how much of the plane it fills rather than how far it
         travels. A straight line has a dimension of 1 and a path so jagged that it fills the plane a dimension of 2; a
-        price path lies in between. For a self-affine path the dimension is 2 - H, with H the Hurst exponent, so a
+        price path lies in between. For a self-affine path the dimension is $$2 - H$$, with H the Hurst exponent, so a
         random walk has a dimension of 1.5, a trending path a lower and a mean-reverting path a higher one. The
         measures come from the analysis of irregular time series and waveforms (Katz and Petrosian from EEG and other
         physiological signals) and work on the log prices of N periods. The dimensions are mostly of use to compare
@@ -1723,21 +1724,21 @@ class DistributionRisk:
         The Higuchi Fractal Dimension (HFD), introduced by Tomoyuki Higuchi in 1988 for irregular time series,
         measures how the length of the path grows as it is measured with a finer step. Halving the step leaves the
         length of a straight line unchanged, while a rough path reveals more wiggles with every finer step: the faster
-        its length grows, the higher the dimension. Of the three dimensions it is the one that estimates the 2 - H of
+        its length grows, the higher the dimension. Of the three dimensions it is the one that estimates the $$2 - H$$ of
         a self-affine path; the Katz and Petrosian dimensions measure the same roughness on scales of their own.
 
-        The formula for the Higuchi Fractal Dimension starts from the length L_m(k) of the path of the N log prices x
+        The formula for the Higuchi Fractal Dimension starts from the length $$L_m(k)$$ of the path of the N log prices x
         measured with a step of k periods from the starting point m, normalised for the number of steps that fit, with
-        floor rounding down and x_{m+ik} the log price of period m + i * k:
+        floor rounding down and $$x_{m+ik}$$ the log price of period $$m + i * k$$:
 
         - L_m(k) = sum(i=1..floor((N - m) / k), abs(x_{m+ik} - x_{m+ik-k})) * (N - 1) / (floor((N - m) / k) * k) / k
 
-        The length at step k averages these over the starting points m = 1, ..., k:
+        The length at step k averages these over the starting points $$m = 1$$, ..., k:
 
         - L(k) = mean(L_m(k))
 
-        The length of a fractal path grows as k to the power minus its dimension, so the dimension is minus the slope
-        of the log length on the log step, with Slope(y, x) the least squares slope of y on x over the steps k = 1,
+        The length of a fractal path grows as k to the power minus its dimension, so the dimension is minus the slope of
+        the log length on the log step, with $$Slope(y, x)$$ the least squares slope of y on x over the steps $$k = 1$$,
         ..., K:
 
         - FD = -Slope(ln(L(k)), ln(k))
@@ -1759,11 +1760,11 @@ class DistributionRisk:
         - d = max(abs(x_i - x_1))
         - n = N - 1
 
-        The dimension relates the extent to the length, both measured in steps of the average size L / n:
+        The dimension relates the extent to the length, both measured in steps of the average size $$L / n$$:
 
         - FD = log(n) / (log(n) + log(d / L))
 
-        A straight path gives 1 (d = L), and the dimension rises as the path folds back on itself. It is quick to
+        A straight path gives 1 ($$d = L$$), and the dimension rises as the path folds back on itself. It is quick to
         calculate, but it depends on the number of observations as well as on the roughness, so compare it only
         between series of the same length.
 
@@ -1772,7 +1773,7 @@ class DistributionRisk:
         often the sign flips.
 
         The formula for the Petrosian Fractal Dimension takes the number of log prices N and the number of sign
-        changes N_delta of the returns, the changes between consecutive log prices:
+        changes $$N_delta$$ of the returns, the changes between consecutive log prices:
 
         - FD = log(N) / (log(N) + log(N / (N + 0.4 * N_delta)))
 
@@ -1820,7 +1821,7 @@ class DistributionRisk:
             (a column per asset).
 
         Notes:
-        - The dimensions equal antropy's higuchi_fd, katz_fd and petrosian_fd of the log prices.
+        - The dimensions equal antropy's `higuchi_fd`, `katz_fd` and `petrosian_fd` of the log prices.
         - The largest step K of the Higuchi Fractal Dimension is `kmax`. A return of 0 interrupts a pair of
           the Petrosian Fractal Dimension, so it counts no sign change. The logarithms of the Katz and Petrosian
           Fractal Dimensions have base 10 in the sources, which cancels out in the ratios.
@@ -1901,10 +1902,12 @@ class DistributionRisk:
         - C(r) = 2 * N_r / (M * (M - 1))
         - D_2 = Slope(ln(C(r)), ln(r))
 
-        Where X_i = (x_i, x_{i+tau}, ..., x_{i+(m-1)tau}) are the M vectors of the delay embedding of the log
-        returns x, with m the embedding dimension and tau the delay, N_r the number of pairs i < j with
-        Norm(X_i - X_j) < r, so C(r) is the share of the M * (M - 1) / 2 pairs of vectors closer than r, Norm the
-        Euclidean norm and Slope(y, x) the least squares slope of y on x over the radii.
+        Where $$X_i$$, with the elements $$x_i$$, $$x(i + tau)$$ up to $$x(i + (m - 1) * tau)$$, are the M vectors of
+        the delay embedding of the log
+        returns x, with m the embedding dimension and $$tau$$ the delay, $$N_r$$ the number of pairs $$i < j$$ with
+        $$Norm(X_i - X_j) < r$$, so $$C(r)$$ is the share of the $$M * (M - 1) / 2$$ pairs of vectors closer than r, Norm
+        the
+        Euclidean norm and $$Slope(y, x)$$ the least squares slope of y on x over the radii.
 
         A value well below the embedding dimension points to a low-dimensional process, and comparing several
         embedding dimensions shows whether the dimension levels off.
@@ -1939,11 +1942,11 @@ class DistributionRisk:
             pd.Series: The correlation dimension per asset.
 
         Notes:
-        - By default the slope runs over radii 3% apart at which C(r) lies between 0.0001 and 0.01.
+        - By default the slope runs over radii 3% apart at which $$C(r)$$ lies between 0.0001 and 0.01.
         - Every pair of vectors is compared, so the time grows with the square of the number of
           returns: about 0.6 seconds for ten years of daily returns.
         - With the radii given, it equals a direct count of the pairs closer than every radius. nolds'
-          corr_dim also counts every vector as a pair with itself, which pulls its slope towards
+          `corr_dim` also counts every vector as a pair with itself, which pulls its slope towards
           0 where few pairs are close (0 for ten daily returns at its default radii of 0.1 to 0.5
           standard deviations, at which there are hardly any pairs).
 
@@ -2018,21 +2021,22 @@ class DistributionRisk:
         drift apart. It was designed for short and noisy series, for which earlier methods needed far more data.
 
         The formula for the Rosenstein Lyapunov Exponent starts from the delay embedding of the log returns x: every
-        vector X_i holds E returns spaced tau periods apart, starting at x_i, and its nearest neighbour X_J is the
-        closest vector by Euclidean distance that lies at least w periods away, so that the pair is not two
-        neighbouring points of the same stretch of the path. The average log distance y(k) of the pairs k periods
+        vector $$X_i$$ holds E returns spaced $$tau$$ periods apart, starting at $$x_i$$, and its nearest neighbour
+        $$X_J$$ is the closest vector by Euclidean distance that lies at least w periods away, so that the pair is not two
+        neighbouring points of the same stretch of the path. The average log distance $$y(k)$$ of the pairs k periods
         later, with Norm the Euclidean norm and the mean over all pairs, is:
 
         - y(k) = mean(ln(Norm(X_{i+k} - X_{J+k})))
 
-        Nearby paths of a chaotic process diverge exponentially, so this log distance grows linearly with k at the
-        rate of the largest exponent lambda_1, the least squares slope Slope(y, x) of y on x over k = 0, ..., K - 1:
+        Nearby paths of a chaotic process diverge exponentially, so this log distance grows linearly with k at the rate of
+        the largest exponent $$lambda_1$$, the least squares slope $$Slope(y, x)$$ of y on x over $$k = 0$$, ...,
+        $$K - 1$$:
 
         - lambda_1 = Slope(y(k), k)
 
-        A positive Rosenstein Lyapunov Exponent means that nearby paths move apart at about lambda_1 per period, so a
-        small difference grows by a factor exp(lambda_1) every period. The estimate depends on the embedding dimension
-        E, the delay tau and the number of periods K the pairs are followed.
+        A positive Rosenstein Lyapunov Exponent means that nearby paths move apart at about $$lambda_1$$ per period, so a
+        small difference grows by a factor $$exp(lambda_1)$$ every period. The estimate depends on the embedding dimension
+        E, the delay $$tau$$ and the number of periods K the pairs are followed.
 
         The Eckmann Lyapunov Exponent, from the method of Eckmann, Kamphorst, Ruelle and Ciliberto (1986), estimates
         the whole spectrum of exponents rather than only the largest: it approximates the dynamics around every point
@@ -2044,15 +2048,16 @@ class DistributionRisk:
 
         - m = (E - 1) / (d - 1)
 
-        Every vector X_i holds the d log returns x_i, x_{i+m}, ... spaced m periods apart. A linear map T_i that takes
-        X_i to X_{i+m} is fitted by least squares on the nearest neighbours of X_i by the Chebyshev distance (the
-        largest difference of any coordinate). The maps are multiplied along the path with a QR decomposition into an
-        orthogonal matrix Q_i and an upper triangular matrix R_i, starting from the Q of the step before:
+        Every vector $$X_i$$ holds the d log returns $$x_i$$, $$x_{i+m}$$, ... spaced m periods apart. A linear map
+        $$T_i$$ that takes $$X_i$$ to $$X_{i+m}$$ is fitted by least squares on the nearest neighbours of $$X_i$$ by the
+        Chebyshev distance (the largest difference of any coordinate). The maps are multiplied along the path with a QR
+        decomposition into an orthogonal matrix $$Q_i$$ and an upper triangular matrix $$R_i$$, starting from the Q of the
+        step before:
 
         - T_i * Q_{i-m} = Q_i * R_i
 
-        The diagonal of R_i holds the stretching in each direction, so the k-th exponent lambda_k is the average log
-        of the k-th diagonal element R_{i,kk} along the path, per period:
+        The diagonal of $$R_i$$ holds the stretching in each direction, so the k-th exponent $$lambda_k$$ is the average
+        log of the k-th diagonal element $$R_{i,kk}$$ along the path, per period:
 
         - lambda_k = mean(ln(abs(R_{i,kk}))) / m
 
@@ -2110,17 +2115,17 @@ class DistributionRisk:
             exponents "Exponent 1" to "Exponent d" per asset (a row per asset), per period.
 
         Notes:
-        - The embedding dimension E is `embedding`, the delay tau `delay`, the minimum separation w
+        - The embedding dimension E is `embedding`, the delay $$tau$$ `delay`, the minimum separation w
           `min_separation`, the number of periods K `trajectory_length`, the number of exponents d
           `matrix_dimension` and the number of neighbours of the Eckmann Lyapunov Exponent `min_neighbors`.
         - Every vector is compared with every other one, so the time grows with the square of the
           number of returns: about 1 second for the Rosenstein and 2 seconds for the Eckmann
           method on ten years of daily returns.
-        - The Rosenstein method equals nolds' lyap_r with the same delay and minimum separation and a
+        - The Rosenstein method equals nolds' `lyap_r` with the same delay and minimum separation and a
           polynomial fit.
-          The Eckmann method multiplies the maps along each path i, i + m, i + 2m, ..., where
-          nolds' lyap_e multiplies the maps of consecutive vectors; with m = 1 both are equal, and
-          on the Hénon map (largest exponent 0.42) the paths here give 0.42 for m = 2 and 3, where
+          The Eckmann method multiplies the maps along each path i, $$i + m$$, $$i + 2 * m$$ and so on, where
+          nolds' `lyap_e` multiplies the maps of consecutive vectors; with $$m = 1$$ both are equal, and
+          on the Hénon map (largest exponent 0.42) the paths here give 0.42 for $$m = 2$$ and 3, where
           nolds gives 0.45 and 0.47.
 
         As an example:
@@ -2291,11 +2296,11 @@ class DistributionRisk:
         - The lower partial moment of order 1 agrees with PerformanceAnalytics' DownsidePotential and
         Riskfolio-Lib's LPM of order 1, order 0 equals DownsideFrequency (UpsideFrequency on the upper side)
         and the upper side of order 1 and 2 equals the potential and the variance of UpsideRisk.
-        - With the mean as the MAR, order 1 and 4 agree with skfolio's first_lower_partial_moment and
-        fourth_lower_partial_moment. Riskfolio-Lib's LPM of order 2 divides by n - 1 instead of n and
+        - With the mean as the MAR, order 1 and 4 agree with skfolio's `first_lower_partial_moment` and
+        `fourth_lower_partial_moment`. Riskfolio-Lib's LPM of order 2 divides by $$n - 1$$ instead of n and
         takes the root, and PerformanceAnalytics' lpm divides by the number of returns below the
         threshold. Riskfolio-Lib's SemiKurtosis is the square of the root of order 4 around the mean, and
-        its EvenSemiMoment of p the (order 2p) moment to the power 1 / p.
+        its EvenSemiMoment of p the (order 2p) moment to the power $$1 / p$$.
 
         As an example:
 
@@ -2448,7 +2453,7 @@ class DistributionRisk:
             pd.Series | pd.DataFrame: Central Moment values, per ticker, or per period (or date) and ticker.
 
         Notes:
-        - Order 3 and 4 agree with skfolio's third_central_moment and fourth_central_moment and
+        - Order 3 and 4 agree with skfolio's `third_central_moment` and `fourth_central_moment` and
         PerformanceAnalytics' centeredmoment. Riskfolio-Lib's kurtosis is the square root of order 4 and
         its EvenMoment of p the (order 2p) moment to the power 1 / p.
         - The moments of daily returns are small numbers (order 4 of a stock is about 1e-7), so use the
@@ -2524,7 +2529,7 @@ class DistributionRisk:
 
         - Worst Realization = min(Return_t)
 
-        Where Return_t are the returns of the sample, by default all daily returns in the date range; it can also be
+        Where $$Return_t$$ are the returns of the sample, by default all daily returns in the date range; it can also be
         taken within each period or over a rolling window of the chosen period's returns. It is a return, negative for a
         loss, so a Worst Realization of -0.12 is a loss of 12% on the worst day.
 
@@ -2587,7 +2592,7 @@ class DistributionRisk:
             pd.Series | pd.DataFrame: Worst Realization values, per ticker, or per period (or date) and ticker.
 
         Notes:
-        - Riskfolio-Lib's WR and skfolio's worst_realization report the loss as a positive number
+        - Riskfolio-Lib's WR and skfolio's `worst_realization` report the loss as a positive number
         (-min(Return)); the Toolkit keeps the sign of the return.
         - The result is a return, negative for a loss, as the Value at Risk and Conditional Value at Risk of the
         Toolkit are.
@@ -2714,7 +2719,7 @@ class DistributionRisk:
             pd.Series | pd.DataFrame: Gini Mean Difference values, per ticker, or per period (or date) and ticker.
 
         Notes:
-        - The result agrees with Riskfolio-Lib's GMD and skfolio's gini_mean_difference.
+        - The result agrees with Riskfolio-Lib's GMD and skfolio's `gini_mean_difference`.
 
         As an example:
 
@@ -2790,9 +2795,10 @@ class DistributionRisk:
         - c_j = (alpha_{j+1} - alpha_{j-1}) * alpha_j / alpha^2
         - c_m = (alpha_m - alpha_{m-1}) / alpha
 
-        Where c_j is the weight of the j-th tail probability, the middle one for j = 2, ..., m - 1, alpha_1 < ... <
-        alpha_m = alpha are m evenly spaced tail probabilities from 0.0001 to alpha (the number of points) and
-        CVaR(alpha_j) is the average of the alpha_j share of the lowest returns, the return at the boundary counting
+        Where $$c_j$$ is the weight of the j-th tail probability, the middle one for $$j = 2$$ to $$m - 1$$,
+        $$alpha_1$$ to $$alpha_m = alpha$$ are m evenly spaced tail probabilities from 0.0001 to alpha (the number of
+        points) and $$CVaR(alpha_j)$$ is the average of the $$alpha_j$$ share of the lowest returns, the return at the
+        boundary counting
         with its fraction (the ordered weighted average of Cajas 2021).
 
         For more information, see the following sources:
@@ -2918,11 +2924,11 @@ class DistributionRisk:
         Calculate a Range measure: how far the gain tail of the returns of an investment portfolio or
         asset lies from its loss tail.
 
-        The Range is the distance between the best and the worst return. Cajas (2021) generalizes it to the tails: the
-        VaR Range is the distance between the 1 - beta and the alpha quantile, the CVaR Range between the average return
-        in the best beta share and in the worst alpha share of the returns and the Tail Gini Range between the Tail Gini
-        of the gains and of the losses. The EVaR Range does the same with the historic Entropic Value at Risk, the most
-        severe of these tail measures.
+        The Range is the distance between the best and the worst return. Cajas (2021) generalizes it to the tails: the VaR
+        Range is the distance between the $$1 - beta$$ and the alpha quantile, the CVaR Range between the average return
+        in the best $$beta$$ share and in the worst $$alpha$$ share of the returns and the Tail Gini Range between the
+        Tail Gini of the gains and of the losses. The EVaR Range does the same with the historic Entropic Value at Risk,
+        the most severe of these tail measures.
 
         These ranges measure the width of the distribution where it matters most, without the assumption of symmetry
         behind the standard deviation, and with beta different from alpha they weigh the gains and the losses
@@ -2936,12 +2942,12 @@ class DistributionRisk:
         - Tail Gini Range = -Tail Gini(-Return, beta) - Tail Gini(Return, alpha)
         - EVaR Range = -EVaR(-Return, beta) - EVaR(Return, alpha)
 
-        Where alpha is the share of the returns in the loss tail and beta that in the gain tail, the quantiles are
+        Where $$alpha$$ is the share of the returns in the loss tail and beta that in the gain tail, the quantiles are
         interpolated linearly and the CVaR is the average of the returns beyond the quantile (the returns at or below
-        Quantile(Return, alpha) for the losses and at or above Quantile(Return, 1 - beta) for the gains), as in the
-        historic Value at Risk and Conditional Value at Risk. The Tail Gini is the Tail Gini of the losses and the EVaR
-        the historic Entropic Value at Risk, each a return, negative for a loss, and measured on the negated returns for
-        the gains.
+        $$Quantile(Return, alpha)$$ for the losses and at or above $$Quantile(Return, 1 - beta)$$ for the gains), as in
+        the historic Value at Risk and Conditional Value at Risk. The Tail Gini is the Tail Gini of the losses and the
+        EVaR the historic Entropic Value at Risk, each a return, negative for a loss, and measured on the negated returns
+        for the gains.
 
         For more information, see the following sources:
 
@@ -3002,12 +3008,13 @@ class DistributionRisk:
 
         Notes:
         - The Range, the Tail Gini Range and the EVaR Range agree with Riskfolio-Lib's RG, TGRG and EVRG.
-        Riskfolio-Lib's VRG and CVRG take the order statistic at ceil(alpha * n) instead of the interpolated quantile and the exact
-        Conditional Value at Risk of Rockafellar and Uryasev (2002), so the VaR Range and CVaR Range differ
-        slightly from them and equal the difference of the Toolkit's own historic Value at Risk and
-        Conditional Value at Risk of the gains and the losses instead.
+        Riskfolio-Lib's VRG and CVRG take the order statistic at $$ceil(alpha * n)$$ instead of the interpolated quantile
+        and the exact Conditional Value at Risk of Rockafellar and Uryasev (2002), so the VaR Range and CVaR Range differ
+        slightly from them and equal the difference of the Toolkit's own historic Value at Risk and Conditional Value at
+        Risk of the gains and the losses instead.
         - The result is a positive decimal.
-        - Related measures: get_value_at_risk, get_conditional_value_at_risk, get_tail_gini, get_entropic_value_at_risk.
+        - Related measures: `get_value_at_risk`, `get_conditional_value_at_risk`, `get_tail_gini`,
+          `get_entropic_value_at_risk`.
 
         As an example:
 
@@ -3093,9 +3100,9 @@ class DistributionRisk:
         - tau_k = lambda_k / lambda_2 if k >= 3
         - tau_2 = lambda_2 / lambda_1
 
-        Where lambda_k is the L-moment, tau_k the L-moment ratio (tau_2 the L-CV), Return_i the i-th lowest of the n
-        returns, k the order and C the binomial coefficient. These are Hosking's unbiased sample L-moments, written as
-        an ordered weighted average as in Cajas (2021).
+        Where $$lambda_k$$ is the L-moment, $$tau_k$$ the L-moment ratio ($$tau_2$$ the L-CV), $$Return_i$$ the i-th
+        lowest of the n returns, k the order and C the binomial coefficient. These are Hosking's unbiased sample
+        L-moments, written as an ordered weighted average as in Cajas (2021).
 
         For more information, see the following sources:
 
@@ -3151,7 +3158,7 @@ class DistributionRisk:
             pd.Series | pd.DataFrame: L-moment values, per ticker, or per period (or date) and ticker.
 
         Notes:
-        - The L-moments agree with Riskfolio-Lib's L_Moment and scipy's lmoment, and the ratios with the
+        - The L-moments agree with Riskfolio-Lib's `L_Moment` and scipy's lmoment, and the ratios with the
         standardized L-moments of scipy's lmoment.
         - A sample needs at least `order` returns, fewer give NaN.
 
@@ -3236,12 +3243,12 @@ class DistributionRisk:
         - phi_k <= `max_weight`
         - phi_k >= phi_{k+1}
 
-        Where lambda_k is the L-moment of order k, order the highest order included and max_weight the largest weight
-        of a single order. The weights phi_k sum to one, are not negative, stay below the largest weight and do not
-        rise with the order, and follow from the method: the minimum squared differences method minimizes the squared
+        Where $$lambda_k$$ is the L-moment of order k, order the highest order included and `max_weight` the largest
+        weight of a single order. The weights $$phi_k$$ sum to one, are not negative, stay below the largest weight and do
+        not rise with the order, and follow from the method: the minimum squared differences method minimizes the squared
         differences between the neighbouring weights of the ordered weighted average, the minimum sum of squares method
-        the sum of its squared weights, and the constant relative risk aversion method sets each weight in proportion
-        to a product that grows with the risk aversion of the investor, after which the ordered weights are made
+        the sum of its squared weights, and the constant relative risk aversion method sets each weight in proportion to a
+        product that grows with the risk aversion of the investor, after which the ordered weights are made
         non-decreasing.
 
         For more information, see the following sources:
@@ -3301,8 +3308,8 @@ class DistributionRisk:
 
         Notes:
         - The result is a positive decimal.
-        - Related measures: get_l_moment.
-        - With constant relative risk aversion the result agrees with Riskfolio-Lib's L_Moment_CRM. For the
+        - Related measures: `get_l_moment`.
+        - With constant relative risk aversion the result agrees with Riskfolio-Lib's `L_Moment_CRM`. For the
         minimum squared differences and minimum sum of squares methods the weights
         solve a small convex program over the order - 1 weights with scipy (SLSQP) where Riskfolio-Lib uses
         cvxpy with the Clarabel solver; the Toolkit's weights meet the constraints exactly and match a
@@ -3457,7 +3464,7 @@ class DistributionRisk:
         population kurtosis; the Toolkit uses its bias-adjusted sample estimates of both, as in
         `get_skewness` and `get_kurtosis`, which differ by about 0.4% of the ratio for three years of daily
         returns and more for short samples.
-        - Related measures: get_skewness, get_kurtosis.
+        - Related measures: `get_skewness`, `get_kurtosis`.
 
         As an example:
 

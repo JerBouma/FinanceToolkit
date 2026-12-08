@@ -65,34 +65,35 @@ def get_convertible_bond_value(
     - D = exp(-(r + Credit Spread) * Delta t) * (p_up * D_up + p_middle * D_middle + p_down * D_down) + Coupons
     - Convertible Value = E + D
 
-    E_T and D_T are the equity and debt components at maturity, and E and D those of holding the
+    $$E_T$$ and $$D_T$$ are the equity and debt components at maturity, and E and D those of holding the
     bond over a step, with Coupons the coupons paid within the step. At every earlier node the
-    tree then calls, puts and converts, in that order: after `call_start`, when E + D > Call
-    Price, the bond is called (E = 0, D = Call Price); on a put date, when E + D < Put Price, it
-    is put (E = 0, D = Put Price); and when kappa * S > E + D it is converted (E = kappa * S,
-    D = 0). A put on the maturity date applies to E_T and D_T in the same way.
+    tree then calls, puts and converts, in that order: after `call_start`, when
+    $$E + D > Call Price$$, the bond is called ($$E = 0$$, $$D = Call Price$$); on a put date, when
+    $$E + D < Put Price$$, it is put ($$E = 0$$, $$D = Put Price$$); and when $$kappa * S > E + D$$ it is
+    converted ($$E = kappa * S$$, $$D = 0$$). A put on the maturity date applies to $$E_T$$ and $$D_T$$ in
+    the same way.
 
-    Here S is the stock price at the node (S_j the node j steps of Delta x away), kappa the
-    conversion ratio, sigma the volatility, r the risk-free rate, q the dividend yield, Credit
-    Spread the credit spread, Delta t = T / steps and the Redemption the par value plus the
-    last coupon. The probabilities match the mean and
-    variance of ln S over a step. λ is √(3/2) without a call. A call caps the value at
-    max(Call Price, κ * S), a kink at the stock price Call Price / κ: between two nodes it
+    Here S is the stock price at the node ($$S_j$$ the node j steps of $$Delta x$$ away), $$kappa$$ the
+    conversion ratio, $$sigma$$ the volatility, r the risk-free rate, q the dividend yield, Credit
+    Spread the credit spread, $$Delta t = T / `steps`$$ and the Redemption the par value plus the
+    last coupon. The probabilities match the mean and variance of $$ln(S)$$ over a step.
+    $$lambda$$ is $$sqrt(3 / 2)$$ without a call. A call caps the value at
+    $$max(Call Price, kappa * S)$$, a kink at the stock price $$Call Price / kappa$$: between two nodes it
     makes the value swing with the number of steps, by up to 0.8 per 100 between 200 and
-    1,000 steps on a binomial tree, as the barrier of a barrier option does. With a call, λ
+    1,000 steps on a binomial tree, as the barrier of a barrier option does. With a call, $$lambda$$
     is therefore the smallest value of at least 1 that puts that stock price on a node, with
-    ln(Call Price / (κ * S)) a whole number of Δx (Ritchken, 1995), after which the value
+    $$ln(Call Price / (kappa * S))$$ a whole number of $$Delta x$$ (Ritchken, 1995), after which the value
     moves by a few hundredths per 100 at most between 200 and 4,000 steps. The rates, the dividend yield and the
     credit spread are continuously compounded. A coupon paid within a step is discounted at
-    r + cs to the start of that step and belongs to the holder who holds the bond over it, so
+    $$r + Credit Spread$$ to the start of that step and belongs to the holder who holds the bond over it, so
     converting gives up the coupons still to come, the last one included. Calls and puts are
     decided on the full value, so the call and put prices are the amounts paid, accrued
     coupon included, and a put date falls on the nearest step of the tree.
 
     The value is the full (dirty) value per bond. The Delta and Gamma are those of the three
     nodes of the tree's first step, per unit of the stock price. The Bond Floor is the straight bond, every
-    coupon and the par value discounted at r + cs, and the Conversion Premium the value over
-    the conversion value κ * S, minus one.
+    coupon and the par value discounted at $$r + Credit Spread$$, and the Conversion Premium the value
+    over the conversion value $$kappa * S$$, minus one.
 
     For more information, see Tsiveriotis and Fernandes (1998), "Valuing convertible bonds
     with credit risk", The Journal of Fixed Income 8(2), 95-102, Kamrad and Ritchken (1991),
@@ -107,8 +108,9 @@ def get_convertible_bond_value(
     every step approaches this tree's value as its steps grow (104.71 at 24,000 steps
     against 104.71 at 500). With a spread QuantLib's engine applies it in another way and
     its values differ by about 1% in the cases checked. With a spread the split is checked
-    against its closed form for a zero-coupon convertible held to maturity, κ * S * N(d1) +
-    Par Value * exp(-(r + cs) * T) * N(-d2) with the strike Par Value / κ.
+    against its closed form for a zero-coupon convertible held to maturity,
+    $$kappa * S * N(d_1) + Par Value * exp(-(r + Credit Spread) * T) * N(-d_2)$$ with the strike
+    $$Par Value / kappa$$.
 
     Referenced against:
     - QuantLib, ConvertibleFixedCouponBond: https://www.quantlib.org/reference/class_quant_lib_1_1_convertible_fixed_coupon_bond.html

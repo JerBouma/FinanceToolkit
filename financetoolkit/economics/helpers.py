@@ -205,7 +205,7 @@ def stop_at_unreachable_sources() -> Generator[None]:
 
 def is_unreachable(source: str) -> bool:
     """
-    Whether a source could not be reached earlier in the current stop_at_unreachable_sources
+    Whether a source could not be reached earlier in the current `stop_at_unreachable_sources`
     block, for a caller that reports the parts it could not retrieve in one line.
 
     Args:
@@ -1043,11 +1043,11 @@ def keep_quarter_end_of_repeated_quarters(data: pd.DataFrame) -> pd.DataFrame:
     quarterly to monthly publication keeps its monthly months while its earlier quarters
     are thinned out. A complete quarter counts as repeated when its three months hold a
     single value, and repeated quarters are thinned out only in runs of at least
-    MINIMUM_REPEATED_QUARTERS consecutive quarters, since a monthly series repeats a
+    `MINIMUM_REPEATED_QUARTERS` consecutive quarters, since a monthly series repeats a
     value over a single quarter now and then. A quarter cut off by the start or end of
     the range (two months with a single value) is thinned out as well when it adjoins
     such a run, keeping its last month in the range. A range that holds fewer complete
-    repeated quarters in a row than MINIMUM_REPEATED_QUARTERS, such as a range of a few
+    repeated quarters in a row than `MINIMUM_REPEATED_QUARTERS`, such as a range of a few
     months, cannot be told apart from a monthly series and is returned unchanged.
 
     Args:
@@ -1104,7 +1104,7 @@ def keep_quarter_end_of_repeated_quarters(data: pd.DataFrame) -> pd.DataFrame:
 def choose_sources(sources: list[pd.DataFrame]) -> dict[str, int]:
     """
     Per country, the position of the source with the most recent observation and, when
-    sources are equally recent, the first in the list (see combine_sources).
+    sources are equally recent, the first in the list (see `combine_sources`).
 
     Args:
         sources (list[pd.DataFrame]): The sources, most preferred first, each indexed by
@@ -1420,12 +1420,12 @@ def index_by_publication_date(
 
 def run_point_in_time(method: Callable, self, /, *args, **kwargs):
     """
-    Runs an Economics method point in time when its instance has point_in_time=True: the
-    methods of POINT_IN_TIME_METHODS return their data as first published, indexed by the day
+    Runs an Economics method point in time when its instance has `point_in_time`=True: the
+    methods of `POINT_IN_TIME_METHODS` return their data as first published, indexed by the day
     it was published, and the others, or arguments whose data has no first releases, nothing.
 
     The method and the instance are positional-only, as an Economics method may take an
-    argument named method itself (get_taylor_rule).
+    argument named method itself (`get_taylor_rule`).
 
     Args:
         method (Callable): The unwrapped method.
@@ -1532,9 +1532,9 @@ def run_point_in_time(method: Callable, self, /, *args, **kwargs):
 
 def _serve_point_in_time(method: Callable) -> Callable:
     """
-    Wraps an Economics method so that with point_in_time=True it returns its data as first
+    Wraps an Economics method so that with `point_in_time`=True it returns its data as first
     published, indexed by the day it was published, or nothing when its data has no first
-    releases (see run_point_in_time).
+    releases (see `run_point_in_time`).
 
     Args:
         method (Callable): The method.
@@ -1553,7 +1553,7 @@ def _serve_point_in_time(method: Callable) -> Callable:
 def serve_point_in_time(cls: ServedClass) -> ServedClass:
     """
     Class decorator that serves the public methods of Economics point in time when the class
-    is created with point_in_time=True: the methods of POINT_IN_TIME_METHODS return each FRED
+    is created with `point_in_time`=True: the methods of `POINT_IN_TIME_METHODS` return each FRED
     observation as first published, indexed by the day it was published, and the others
     return nothing, with a warning.
 

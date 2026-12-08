@@ -31,7 +31,7 @@ logger = logger_model.get_logger()
 
 def _benchmark_treasuries(treasuries: pd.DataFrame) -> pd.DataFrame:
     """
-    The benchmark Treasuries: per maturity of TREASURY_BENCHMARKS the note (up to ten years)
+    The benchmark Treasuries: per maturity of `TREASURY_BENCHMARKS` the note (up to ten years)
     or bond maturing closest to that many years after the price date.
 
     The latest auction of each maturity sells the issue maturing closest to that date; until
@@ -80,7 +80,7 @@ def _yield_measures(bond: pd.Series, terms: dict, yield_to_maturity: float) -> d
     """
     The duration and convexity measures of a bond at a yield to maturity. A bill is priced
     on its bond-equivalent yield, simple interest up to half a year, rather than as a
-    semi-annual bond (see bond_data_model.get_bill_measures).
+    semi-annual bond (see `bond_data_model.get_bill_measures`).
 
     Args:
         bond (pd.Series): A bond, see FixedIncome._select_bonds.
@@ -104,7 +104,7 @@ def _yield_measures(bond: pd.Series, terms: dict, yield_to_maturity: float) -> d
 def _taylor_price_change(bond: pd.Series, yield_change: float) -> float:
     """
     The percentage price change of a bond for a change in its yield to maturity, from its
-    modified duration and convexity (see bond_model.get_taylor_price_change).
+    modified duration and convexity (see `bond_model.get_taylor_price_change`).
 
     Args:
         bond (pd.Series): A bond, see FixedIncome._select_bonds.
@@ -312,7 +312,7 @@ class BondsFixedIncome(MarketsFixedIncome):
         Treasuries (a CUSIP starting with 912, or its US912 ISIN) come from
         the Treasury securities, every other bond from the bond universe, which an issuer
         or a set of bond ETFs selects as well. Without any of these the benchmark Treasuries
-        are used: per maturity of TREASURY_BENCHMARKS the note (up to ten years) or bond
+        are used: per maturity of `TREASURY_BENCHMARKS` the note (up to ten years) or bond
         maturing closest to that many years after the price date, the issue the latest
         auction of that maturity sold or one that matures a few months earlier. With only a
         maturity range every fixed-coupon Treasury (bills, notes and bonds) maturing within
@@ -532,7 +532,7 @@ class BondsFixedIncome(MarketsFixedIncome):
             - Z-Spread: the spread over that zero-coupon curve that prices the bond at its
                 market price.
 
-        The sums run over the remaining payment times t in years, with coupons of 100 * Coupon / 2
+        The sums run over the remaining payment times t in years, with coupons of $$100 * Coupon / 2$$
         and the principal repaid with the last coupon. The formula for the bond statistics is as follows:
 
         - PV(t) = Cash Flow(t) / (1 + YTM / 2)^(2 * t)
@@ -543,16 +543,16 @@ class BondsFixedIncome(MarketsFixedIncome):
         - Convexity = (Dirty Price(YTM + 0.0001) + Dirty Price(YTM - 0.0001) - 2 * Dirty Price) / (Dirty Price * 0.0001^2)
         - Price = sum(Cash Flow(t) / (1 + (Spot Rate(t) + Z Spread) / 2)^(2 * t)) - Accrued Interest
 
-        Where the Dirty Price is the Price plus the Accrued Interest, the Z Spread is the spread that solves the
-        equation of the Price and DV_01 is the DV01. The Present Value is the right-hand side of that equation with a Z
-        Spread of 0, and the Current Yield, Modified Duration and Dollar Duration are those of the fields above. Spot
-        Rate(t) is the Treasury zero-coupon rate, restated from annual to semi-annual compounding, interpolated linearly
-        between the bills and the half-yearly coupon dates of the bootstrap, on which every par bond of the par yield
-        curve prices at par.
+        Where the Dirty Price is the Price plus the Accrued Interest, the Z Spread is the spread that solves the equation
+        of the Price and $$DV_01$$ is the DV01. The Present Value is the right-hand side of that equation with a Z Spread
+        of 0, and the Current Yield, Modified Duration and Dollar Duration are those of the fields above. Spot $$Rate(t)$$
+        is the Treasury zero-coupon rate, restated from annual to semi-annual compounding, interpolated linearly between
+        the bills and the half-yearly coupon dates of the bootstrap, on which every par bond of the par yield curve prices
+        at par.
 
         Bills pay no coupon and their yield is the bond-equivalent yield, simple interest up to half a year, so their
-        durations and convexity follow from that pricing: a modified duration of t / (1 + YTM * t) up to half a year
-        rather than t / (1 + YTM / 2). TIPS are priced on their inflation-adjusted principal, so their yield is a real
+        durations and convexity follow from that pricing: a modified duration of $$t / (1 + YTM * t)$$ up to half a year
+        rather than $$t / (1 + YTM / 2)$$. TIPS are priced on their inflation-adjusted principal, so their yield is a real
         yield and they have no present value or Z-spread on the nominal curve.
 
         Also known as: bond data, fixed income statistics, bond analytics.
@@ -595,10 +595,10 @@ class BondsFixedIncome(MarketsFixedIncome):
         - Treasuries come from the Treasury's daily FedInvest prices (as in the Treasury securities), corporate bonds
           from the holdings of bond ETFs (as in the bond universe). With only a maturity range the statistics are
           those of every bill, note and bond maturing within it. Floating rate notes are left out.
-        - Spot Rate(t) is the zero-coupon rate of the zero coupon curve and the bill yield that of
+        - Spot $$Rate(t)$$ is the zero-coupon rate of the zero coupon curve and the bill yield that of
           the bond equivalent yield.
         - For a bond described by its coupon, maturity and yield or price, the bond analytics gives these statistics
-          (apart from the curve measures, which bond_model.get_bond_price_from_curve and bond_model.get_z_spread
+          (apart from the curve measures, which `bond_model.get_bond_price_from_curve` and `bond_model.get_z_spread`
           give).
 
         As an example:
@@ -692,8 +692,8 @@ class BondsFixedIncome(MarketsFixedIncome):
         - Present Value = Dirty Price - Accrued Interest
 
         Where C is the half-yearly coupon (100 * coupon / 2), F the face value of 100, n the number of remaining
-        coupons, t_i the time of the i-th payment in years on the bond's coupon dates, a the elapsed fraction of the
-        current coupon period (0 on a coupon date) and s(t) the zero-coupon rate at t years from the zero coupon curve
+        coupons, $$t_i$$ the time of the i-th payment in years on the bond's coupon dates, a the elapsed fraction of the
+        current coupon period (0 on a coupon date) and $$s(t)$$ the zero-coupon rate at t years from the zero coupon curve
         on the price date, on semi-annual compounding.
 
         The zero-coupon rates are restated from annual to semi-annual compounding and interpolated linearly between the
@@ -759,8 +759,8 @@ class BondsFixedIncome(MarketsFixedIncome):
         Notes:
         - The bonds are selected as in the bond statistics: Treasuries by CUSIP from FedInvest, other bonds from
           the bond ETF holdings and, without bonds or an issuer, the benchmark Treasuries.
-        - To price terms of your own, use bond_model.get_bond_price (at one yield) or
-          bond_model.get_bond_price_from_curve (on a curve).
+        - To price terms of your own, use `bond_model.get_bond_price` (at one yield) or
+          `bond_model.get_bond_price_from_curve` (on a curve).
         - Related measures: the Z-spread.
 
         As an example:
@@ -835,7 +835,7 @@ class BondsFixedIncome(MarketsFixedIncome):
         present value as a share of the price. Macaulay (1938) introduced it to compare the length of bonds with
         different coupons, as the maturity alone ignores that a high coupon returns much of the money early.
 
-        The formula for the Macaulay Duration starts by discounting every remaining cash flow CF_t, paid t years from
+        The formula for the Macaulay Duration starts by discounting every remaining cash flow $$CF_t$$, paid t years from
         today, at the yield to maturity YTM, compounded twice a year:
 
         - PV_t = CF_t / (1 + YTM / 2)^(2 * t)
@@ -848,12 +848,12 @@ class BondsFixedIncome(MarketsFixedIncome):
 
         - Macaulay Duration = sum(t * PV_t) / Dirty Price
 
-        Where the cash flows CF_t are the coupons, 100 times the annual coupon rate divided by 2 per half year, and the
-        principal of 100 repaid with the last coupon, on the bond's actual coupon dates. It is measured in years and
-        never exceeds the maturity: a zero-coupon bond's Macaulay Duration equals its maturity, and the higher the
-        coupon, the shorter the duration. It is also the holding period over which a parallel shift in yields leaves
-        the bond's return about unchanged, as the price change and the reinvestment of the coupons offset each other,
-        which is why it is the target of immunisation.
+        Where the cash flows $$CF_t$$ are the coupons, 100 times the annual coupon rate divided by 2 per half year, and
+        the principal of 100 repaid with the last coupon, on the bond's actual coupon dates. It is measured in years and
+        never exceeds the maturity: a zero-coupon bond's Macaulay Duration equals its maturity, and the higher the coupon,
+        the shorter the duration. It is also the holding period over which a parallel shift in yields leaves the bond's
+        return about unchanged, as the price change and the reinvestment of the coupons offset each other, which is why it
+        is the target of immunisation.
 
         The Modified Duration is the percentage change in the bond's price for a change in its yield. Hicks (1939)
         showed that the elasticity of the price with respect to one plus the yield equals the Macaulay Duration;
@@ -954,7 +954,7 @@ class BondsFixedIncome(MarketsFixedIncome):
         actual coupon dates.
         - A Treasury bill pays once, at maturity, and is priced on its bond-equivalent yield, simple interest up to
         half a year, rather than as a semi-annual bond: its Macaulay Duration is its maturity t (days to maturity
-        divided by 365) and its Modified Duration t / (1 + YTM * t) up to half a year.
+        divided by 365) and its Modified Duration $$t / (1 + YTM * t)$$ up to half a year.
         - The Macaulay Duration is returned in the column "Macaulay's Duration".
         - The Effective Duration shifts the yield to maturity by 0.01 down and up. It reprices the fixed cash flows,
         so for a callable bond it does not include the embedded option, which needs a model that values the option.
@@ -1036,12 +1036,12 @@ class BondsFixedIncome(MarketsFixedIncome):
 
         Where Dirty Price is the market price plus the accrued interest per 100 of face value and Dirty Price(YTM +
         0.0001) and Dirty Price(YTM - 0.0001) the dirty prices with the yield to maturity YTM raised and lowered by
-        one basis point. It is the second term of the Taylor estimate of the price change for a change Delta y in
+        one basis point. It is the second term of the Taylor estimate of the price change for a change $$Delta y$$ in
         the yield:
 
         - Price Change = -Modified Duration * Delta y + 0.5 * Convexity * Delta y^2
 
-        A Convexity of 80 adds 0.5 * 80 * 0.01^2 = 0.4% to the price change of a one percentage point move in either
+        A Convexity of 80 adds $$0.5 * 80 * 0.01^2 = 0.4$$% to the price change of a one percentage point move in either
         direction, on top of what the Modified Duration gives.
 
         For more information, see the following sources:
@@ -1083,7 +1083,7 @@ class BondsFixedIncome(MarketsFixedIncome):
         - The bonds are selected as in the bond statistics, and the yield to maturity is that of
         the yield to maturity, compounded twice a year.
         - A Treasury bill pays once, at maturity, and is priced on its bond-equivalent yield, simple interest up to
-        half a year, so its convexity follows from that pricing: 2 * t^2 / (1 + YTM * t)^2 up to half a year.
+        half a year, so its convexity follows from that pricing: $$2 * t^2 / (1 + YTM * t)^2$$ up to half a year.
         - The convexity agrees with QuantLib's analytical BondFunctions.convexity to within about 1e-5 of its value;
         the difference is that of the one basis point repricing.
         - Related measures: the duration, the Taylor price change. For a bond described by its coupon, maturity and
@@ -1155,10 +1155,10 @@ class BondsFixedIncome(MarketsFixedIncome):
 
         - Price + C * a = sum(i=1..n, C / (1 + YTM / 2)^(2 * t_i)) + F / (1 + YTM / 2)^(2 * t_n)
 
-        Where C is the half-yearly coupon (100 * coupon / 2), F the face value of 100, n the number of remaining
-        coupons, t_i the time of the i-th payment in years on the bond's coupon dates and a the elapsed fraction of the
-        current coupon period (0 on a coupon date). The elapsed fraction is counted in actual days for Treasuries
-        (actual/actual) and on the 30/360 Bond Basis for corporate bonds.
+        Where C is the half-yearly coupon (100 * coupon / 2), F the face value of 100, n the number of remaining coupons,
+        $$t_i$$ the time of the i-th payment in years on the bond's coupon dates and a the elapsed fraction of the current
+        coupon period (0 on a coupon date). The elapsed fraction is counted in actual days for Treasuries (actual/actual)
+        and on the 30/360 Bond Basis for corporate bonds.
 
         The yield to maturity puts bonds of different prices and coupons on one rate, but it is one average rate for
         all cash flows: bonds with the same maturity but different coupons have different yields even when both are
@@ -1211,7 +1211,7 @@ class BondsFixedIncome(MarketsFixedIncome):
           (as in the bond equivalent yield), for TIPS the real yield.
         - The bonds are selected as in the bond statistics. For a bond described by its terms, use
           the bond analytics with a price, and for the yield to worst of a call schedule
-          bond_model.get_yield_to_worst.
+          `bond_model.get_yield_to_worst`.
         - Related measures: the Z-spread.
 
         As an example:
@@ -1276,8 +1276,8 @@ class BondsFixedIncome(MarketsFixedIncome):
 
         - Price = sum(Cash Flow(t) / (1 + (Spot Rate(t) + Z Spread) / 2)^(2 * t)) - Accrued Interest
 
-        Where each coupon is 100 * Coupon / 2, the principal is repaid with the last coupon, t is
-        each remaining payment time in years on the bond's actual coupon dates and Spot Rate(t) is
+        Where each coupon is $$100 * Coupon / 2$$, the principal is repaid with the last coupon, t is
+        each remaining payment time in years on the bond's actual coupon dates and Spot $$Rate(t)$$ is
         the Treasury zero-coupon rate of the price date, restated from annual to semi-annual
         compounding, interpolated linearly between the bills and the half-yearly coupon dates of the
         bootstrap and held flat beyond its first and last maturity.
@@ -1315,10 +1315,10 @@ class BondsFixedIncome(MarketsFixedIncome):
             Price, Price Date and Z-Spread (decimal, compounded twice a year).
 
         Notes:
-        - The G-spread is part of the bond universe and Spot Rate(t) the zero-coupon rate of the zero coupon curve.
-        - The bonds are selected as in the bond statistics. For terms of your own, use bond_model.get_z_spread.
+        - The G-spread is part of the bond universe and Spot $$Rate(t)$$ the zero-coupon rate of the zero coupon curve.
+        - The bonds are selected as in the bond statistics. For terms of your own, use `bond_model.get_z_spread`.
         - The ICE BofA option-adjusted spreads of bond indices are in the ICE BofA option-adjusted spread, and
-          short_rate_model.get_option_adjusted_spread calculates one for a call schedule of your own.
+          `short_rate_model.get_option_adjusted_spread` calculates one for a call schedule of your own.
 
         As an example:
 
@@ -1402,10 +1402,10 @@ class BondsFixedIncome(MarketsFixedIncome):
         - Key Rate Duration = -(Dirty Price(Key Rate + Delta y) - Dirty Price(Key Rate - Delta y)) / (2 * Dirty Price
           * Delta y)
 
-        Where each coupon is 100 * Coupon / 2, the principal is repaid with the last coupon, t is each
-        remaining payment time in years on the bond's actual coupon dates, Spot Rate(t) is the Treasury
+        Where each coupon is $$100 * Coupon / 2$$, the principal is repaid with the last coupon, t is each
+        remaining payment time in years on the bond's actual coupon dates, Spot $$Rate(t)$$ is the Treasury
         zero-coupon rate of the price date, restated from annual to semi-annual compounding and
-        interpolated linearly between the maturities the Treasury quotes (the key rates), and Delta y is
+        interpolated linearly between the maturities the Treasury quotes (the key rates), and $$Delta y$$ is
         the shock applied to the key rate only.
 
         Summing the key rate durations across every maturity of the curve approximately reproduces the
@@ -1462,10 +1462,10 @@ class BondsFixedIncome(MarketsFixedIncome):
             Price, Price Date and a key rate duration per key rate maturity (in years).
 
         Notes:
-        - The shock Delta y is 1 basis point by default, and Spot Rate(t) is the zero-coupon rate of
+        - The shock $$Delta y$$ is 1 basis point by default, and Spot $$Rate(t)$$ is the zero-coupon rate of
           the zero coupon curve.
         - The bonds are selected as in the bond statistics; TIPS have no key rate durations on the nominal curve.
-          For terms or a curve of your own, use bond_model.get_key_rate_duration.
+          For terms or a curve of your own, use `bond_model.get_key_rate_duration`.
         - Related measures: the duration (the effective duration), the bucketed delta.
 
         As an example:
@@ -1564,16 +1564,16 @@ class BondsFixedIncome(MarketsFixedIncome):
         - PV = SUM(CF(t) * (1 + Zero Rate(t))^(-t))
         - Par Rate Delta(i) = SUM_j(dPV / dZero Rate(j) * dZero Rate(j) / dPar Yield(i)) * 0.0001
 
-        For the forward-rate delta the continuously compounded instantaneous
+        For the forward-rate $$delta$$ the continuously compounded instantaneous
         forward rate between two neighbouring quoted maturities rises by a basis point, which moves
         every discount factor beyond it as well:
 
         - Forward Rate Delta(i) = SUM(CF(t) * (1 + Zero Rate(t))^(-t) * -Overlap(t, i)) * 0.0001
 
-        Where CF(t) are the bond's coupons (100 * Coupon / 2) and principal on its actual coupon
-        dates, Zero Rate(t) is the Treasury zero-coupon curve of the price date (annually
+        Where $$CF(t)$$ are the bond's coupons ($$100 * Coupon / 2$$) and principal on its actual coupon
+        dates, Zero $$Rate(t)$$ is the Treasury zero-coupon curve of the price date (annually
         compounded, bootstrapped from the par yields with the zero rate of every coupon date and
-        interpolated linearly), and Overlap(t, i) is the part of the bucket of maturity i (from the
+        interpolated linearly), and $$Overlap(t, i)$$ is the part of the bucket of maturity i (from the
         previous quoted maturity to i, the first from today and the last without an end) before t.
         The par yields are bond-equivalent yields, compounded twice a year beyond a year.
 
@@ -1619,9 +1619,9 @@ class BondsFixedIncome(MarketsFixedIncome):
         Notes:
         - The bump of the differences is 1 basis point by default; the deltas are always per +1 basis point.
         - The zero-coupon curve is calculated as in the zero coupon curve. The par-rate delta is that of
-          curve_risk_model.get_par_rate_delta, the forward-rate delta that of curve_risk_model.get_forward_rate_delta.
+          `curve_risk_model.get_par_rate_delta`, the forward-rate delta that of `curve_risk_model.get_forward_rate_delta`.
         - The bonds are discounted on the Treasury curve without a spread and selected as in the bond statistics;
-          TIPS have no delta on the nominal curve. For cash flows or a curve of your own, use curve_risk_model.
+          TIPS have no delta on the nominal curve. For cash flows or a curve of your own, use `curve_risk_model`.
         - Related measures: the key rate duration.
 
         As an example:
@@ -1723,8 +1723,8 @@ class BondsFixedIncome(MarketsFixedIncome):
         - Delta = (PV(h) - PV(-h)) / (2 * h)
         - Gamma = (PV(h) - 2 * PV(0) + PV(-h)) / h^2
 
-        Where CF(t) are the bond's coupons (100 * Coupon / 2) and principal on its actual coupon
-        dates, Zero Rate(t) is the Treasury zero-coupon curve of the price date (annually compounded,
+        Where $$CF(t)$$ are the bond's coupons ($$100 * Coupon / 2$$) and principal on its actual coupon
+        dates, Zero $$Rate(t)$$ is the Treasury zero-coupon curve of the price date (annually compounded,
         interpolated linearly), so Shift moves annually compounded zero rates, PL(Shift) is the profit
         and loss and h is 1 basis point.
 
@@ -1769,7 +1769,7 @@ class BondsFixedIncome(MarketsFixedIncome):
         - The zero-coupon curve is calculated as in the zero coupon curve.
         - The bonds are discounted on the Treasury curve without a spread and selected as in the bond statistics;
           TIPS have no ladder on the nominal curve. For cash flows or a curve of your own, and the delta and gamma
-          at every shift, use curve_risk_model.get_parallel_shift_ladder.
+          at every shift, use `curve_risk_model.get_parallel_shift_ladder`.
 
         As an example:
 
@@ -1934,17 +1934,17 @@ class BondsFixedIncome(MarketsFixedIncome):
             and Realised Price Change, all decimals.
 
         Notes:
-        - With a from_date, each benchmark Treasury gets its own yield change between the two days,
+        - With a `from_date`, each benchmark Treasury gets its own yield change between the two days,
         and the Realised Price Change next to the estimated Price Change shows how well the Taylor
         expansion tracked the actual move.
-        - The modified duration is calculated as in the duration and the YTM as in the yield to maturity. Delta y is
+        - The modified duration is calculated as in the duration and the YTM as in the yield to maturity. $$Delta y$$ is
           0.01 by default.
-        - With a from_date, the yield change is each bond's own change in yield from that day to the price date. The
-          Treasuries are selected on from_date (so the benchmark Treasuries are those that already traded then) and
+        - With a `from_date`, the yield change is each bond's own change in yield from that day to the price date. The
+          Treasuries are selected on `from_date` (so the benchmark Treasuries are those that already traded then) and
           priced again on the price date (date). Only Treasuries have prices on earlier days, so other bonds are
           left out.
         - The bonds are selected as in the bond statistics. For a bond described by its terms, use
-          the bond analytics with a yield_change.
+          the bond analytics with a `yield_change`.
 
         As an example:
 
@@ -2109,7 +2109,7 @@ class BondsFixedIncome(MarketsFixedIncome):
 
         Notes:
         - The prices come from the Treasury securities. To convert a discount yield of your own, use
-          bond_model.get_bond_equivalent_yield.
+          `bond_model.get_bond_equivalent_yield`.
 
         As an example:
 
@@ -2219,12 +2219,12 @@ class BondsFixedIncome(MarketsFixedIncome):
         - Price Change = -Modified Duration * Delta y + 0.5 * Convexity * Delta y^2
 
         Where the Dirty Price is the Price plus the Accrued Interest, the Modified Duration is the Macaulay Duration
-        divided by 1 + YTM / m and the Dollar Duration the Modified Duration times the Dirty Price divided by 100. DV_01
-        is the DV01, Delta y the yield change and the Price Change the estimated change of the dirty price as a decimal. A
-        maturity that is not a whole number of coupon periods places today inside a coupon period: the coupon schedule
-        runs back from maturity, the next coupon is paid after the remaining part of the period and the Accrued Interest
-        is the coupon earned over the part that has passed. Given a price, the yield to maturity is the YTM at which the
-        first two lines give that price, solved with the secant method.
+        divided by $$1 + YTM / m$$ and the Dollar Duration the Modified Duration times the Dirty Price divided by 100.
+        $$DV_01$$ is the DV01, $$Delta y$$ the yield change and the Price Change the estimated change of the dirty price
+        as a decimal. A maturity that is not a whole number of coupon periods places today inside a coupon period: the
+        coupon schedule runs back from maturity, the next coupon is paid after the remaining part of the period and the
+        Accrued Interest is the coupon earned over the part that has passed. Given a price, the yield to maturity is the
+        YTM at which the first two lines give that price, solved with the secant method.
 
         For more information, see the following sources:
 

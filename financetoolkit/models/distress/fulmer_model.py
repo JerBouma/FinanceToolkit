@@ -175,7 +175,7 @@ def get_log_of_tangible_total_assets(
     implementation uses the natural logarithm (base e), consistent with how the analogous SIZE term is
     handled for the Ohlson O-Score elsewhere in this module (see `get_log_of_total_assets` in the Ohlson
     module). Note that the log base is not a neutral choice: because V7 is summed with eight other terms
-    that are plain ratios, rescaling it by ln(10) changes its weight *relative* to those terms and can
+    that are plain ratios, rescaling it by $$ln(10)$$ changes its weight *relative* to those terms and can
     therefore reorder companies, not merely shift the H-Score by a constant. Only compare H-Scores that
     were computed with the same log base.
     """
@@ -277,15 +277,15 @@ def get_fulmer_h_score(
 
     The nine variables are:
 
-        - V_1: Retained Earnings to Total Assets Ratio
-        - V_2: Sales to Total Assets Ratio
-        - V_3: EBT to Equity Ratio
-        - V_4: Cash Flow to Total Liabilities Ratio
-        - V_5: Debt to Total Assets Ratio
-        - V_6: Current Liabilities to Total Assets Ratio
-        - V_7: Log of Tangible Total Assets
-        - V_8: Working Capital to Total Liabilities Ratio
-        - V_9: Log of the EBIT to Interest Expense Ratio
+        - $$V_1$$: Retained Earnings to Total Assets Ratio
+        - $$V_2$$: Sales to Total Assets Ratio
+        - $$V_3$$: EBT to Equity Ratio
+        - $$V_4$$: Cash Flow to Total Liabilities Ratio
+        - $$V_5$$: Debt to Total Assets Ratio
+        - $$V_6$$: Current Liabilities to Total Assets Ratio
+        - $$V_7$$: Log of Tangible Total Assets
+        - $$V_8$$: Working Capital to Total Liabilities Ratio
+        - $$V_9$$: Log of the EBIT to Interest Expense Ratio
 
     Also known as: Fulmer H-Score, H factor, bankruptcy prediction, financial distress score.
 

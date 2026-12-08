@@ -58,8 +58,9 @@ HULL_WHITE_VARIANCE_SERIES = np.array(
 
 def _decay_integral(speed: float, times: np.ndarray) -> np.ndarray:
     """
-    The integral (1 - e^(-aτ)) / a of e^(-as) from 0 to τ, which is τ at a = 0, from its
-    series below |aτ| = SPEED_SERIES_SWITCH. It is the B(τ) of Vasicek and Hull-White.
+    The integral $$(1 - e^(-a * tau)) / a$$ of $$e^(-a * s)$$ from 0 to $$tau$$, which is $$tau$$ at
+    $$a = 0$$, from its series where $$abs(a * tau)$$ is below `SPEED_SERIES_SWITCH`. It is the
+    $$B(tau)$$ of Vasicek and Hull-White.
     """
     times = np.asarray(times, dtype=float)
     x = speed * times
@@ -81,13 +82,14 @@ def calibrate_short_rate_model(
         - Vasicek: dr = a (b - r) dt + σ dW
         - CIR: dr = a (b - r) dt + σ √r dW, estimated on Δr / √r
 
-    with a the speed of mean reversion, b the long-run mean and σ the volatility. In both
-    models the expected rate keeps φ = e^(-aΔt) of its distance to the long-run mean over a
-    step of Δt, so the slope β of the regression gives the speed exactly, a = -ln(1 + β) / Δt,
-    whatever the frequency of the data; the volatility follows from the variance of a step,
-    σ² (1 - φ²) / (2a) for Vasicek and r σ² φ (1 - φ) / a + b σ² (1 - φ)² / (2a) for CIR
-    (divided by r for the regression on Δr / √r, so the second term enters with the sample
-    mean of 1 / r). Over a few decades of data the speed of a slowly reverting rate is
+    with a the speed of mean reversion, b the long-run mean and $$sigma$$ the volatility. In both
+    models the expected rate keeps $$phi = e^(-a * Delta t)$$ of its distance to the long-run mean
+    over a step of $$Delta t$$, so the slope $$beta$$ of the regression gives the speed exactly,
+    $$a = -ln(1 + beta) / Delta t$$, whatever the frequency of the data; the volatility follows from
+    the variance of a step, $$sigma^2 * (1 - phi^2) / (2 * a)$$ for Vasicek and
+    $$r * sigma^2 * phi * (1 - phi) / a + b * sigma^2 * (1 - phi)^2 / (2 * a)$$ for CIR (divided by r
+    for the regression on $$Delta r / sqrt(r)$$, so the second term enters with the sample mean of
+    $$1 / r$$). Over a few decades of data the speed of a slowly reverting rate is
     overestimated (the small-sample bias of the regression near a unit root), so a short
     half-life of such a rate calls for caution.
 
@@ -452,10 +454,11 @@ def hull_white_mean(
         E[r(t)] = f(t) + σ² (1 - e^(-at))² / (2a²)
 
     with f the forward rate of the (continuously compounded) zero curve. Rather than
-    differentiating the forward curve for θ(t), which spikes where an interpolated curve has
-    a kink, the mean of every step is set so that the expected rate reaches E[r(t)] at the
-    end of the step exactly, whatever the step size: m = E_i + (E_(i+1) - E_i) / (aΔ) for
-    the Euler scheme and m = (E_(i+1) - E_i φ) / (1 - φ), φ = e^(-aΔ), for the exact scheme
+    differentiating the forward curve for $$theta(t)$$, which spikes where an interpolated curve has
+    a kink, the mean of every step is set so that the expected rate reaches $$E(r(t))$$ at the
+    end of the step exactly, whatever the step size: $$m = E_i + (E_{i+1} - E_i) / (a * Delta)$$ for
+    the Euler scheme and $$m = (E_{i+1} - E_i * phi) / (1 - phi)$$, with $$phi = e^(-a * Delta)$$, for
+    the exact scheme
     of `simulate_short_rate`. The forward rate of a step is the one over that step of the
     zero curve interpolated linearly.
 
@@ -528,7 +531,7 @@ def _discount(
     times: np.ndarray,
 ) -> np.ndarray:
     """
-    The discount factors P(0, t) of a short-rate model: the closed form of Vasicek and CIR,
+    The discount factors $$P(0, t)$$ of a short-rate model: the closed form of Vasicek and CIR,
     the zero curve itself for Hull-White and CIR++, which reproduce it.
     """
     if model in ("hull_white", "cir++"):
@@ -551,7 +554,7 @@ def _bond_price_at(
     """
     The price at time T = expiry of the zero-coupon bonds maturing at the maturities, given
     the state of the model at T: the short rate for Vasicek and CIR, the process x = r - φ
-    without the deterministic shift for Hull-White (written as the G1++ model, x(0) = 0) and
+    without the deterministic shift for Hull-White (written as the G1++ model, $$x(0) = 0$$) and
     CIR++ (Brigo and Mercurio, 2006, equations 3.39 and 3.77):
 
         - Vasicek and CIR: P(T, S) = A(S - T) e^(-B(S - T) r)
@@ -651,7 +654,7 @@ def get_zero_coupon_bond_option(
 ) -> float | np.ndarray:
     """
     Calculate the price of a European option on a zero-coupon bond in a short-rate model, in
-    closed form: what a call or put expiring at T on a bond paying 1 at S > T, struck at K,
+    closed form: what a call or put expiring at T on a bond paying 1 at $$S > T$$, struck at K,
     is worth (a bond price, so a put on the bond is a call on its yield).
 
     These options are the building blocks of caplets and floorlets (`get_caplet`) and,
@@ -677,22 +680,22 @@ def get_zero_coupon_bond_option(
     - Phi(T, S) = P(0, S) * P_CIR(0, T) / (P(0, T) * P_CIR(0, S))
     - ZBP = ZBC - P(0, S) + K * P(0, T)
 
-    where N is the standard normal and ChiSq(x, d, lambda) the non-central chi-squared
-    distribution function with d degrees of freedom and non-centrality lambda, x_1 and x_2 the
-    points and lambda_1 and lambda_2 the non-centralities of the bond paying at S and of the
-    strike paid at T, hat(r) the
+    where N is the standard normal and $$ChiSq(x, d, lambda)$$ the non-central chi-squared
+    distribution function with d degrees of freedom and non-centrality $$lambda$$, $$x_1$$ and $$x_2$$ the
+    points and $$lambda_1$$ and $$lambda_2$$ the non-centralities of the bond paying at S and of the
+    strike paid at T, $$hat(r)$$ the
     rate at which the CIR bond at T is worth K, A and B the coefficients of the CIR bond
-    price, ZBC_CIR(K) the CIR call at the strike K, a the speed of mean reversion, b the
-    long-run mean, sigma the volatility, r the
-    short rate today and P(0, t) the discount factors: those of the model's own curve for
+    price, $$ZBC_CIR(K)$$ the CIR call at the strike K, a the speed of mean reversion, b the
+    long-run mean, $$sigma$$ the volatility, r the
+    short rate today and $$P(0, t)$$ the discount factors: those of the model's own curve for
     Vasicek and CIR (see `get_model_yields`), and those of the zero curve for Hull-White and
     CIR++, which add a deterministic shift to Vasicek and CIR so that the model reproduces
     the curve (Hull-White is Vasicek with a time-varying mean). Hull-White and Vasicek share
-    the formula: only P(0, t) differs.
+    the formula: only $$P(0, t)$$ differs.
 
     All rates are continuously compounded, as the short-rate models describe them; the zero
     curve is annually compounded, as the Toolkit's curves are returned, and read with
-    P(t) = (1 + r(t))^(-t) (see `financetoolkit.fixedincome.helpers.discount_factors`).
+    $$P(t) = (1 + r(t))^(-t)$$ (see `financetoolkit.fixedincome.helpers.discount_factors`).
 
     For more information, see the following sources:
 
@@ -923,7 +926,7 @@ def get_swaption(
     Jamshidian's (1989) decomposition: what the right to enter a swap at the fixed rate is
     worth in the model.
 
-    At expiry T a payer swaption is worth max(1 - CB, 0), with CB the value of a coupon bond
+    At expiry T a payer swaption is worth $$max(1 - CB, 0)$$, with CB the value of a coupon bond
     paying the fixed rate on the fixed leg's dates and 1 at the end. In a one-factor model
     every bond price falls as the state of the model rises, so there is one state x* at
     which the coupon bond is worth exactly 1, and the option on the coupon bond splits into
@@ -937,18 +940,18 @@ def get_swaption(
     - Payer Swaption = Notional * sum(c_i * ZBP(T, T_i, X_i))
     - Receiver Swaption = Notional * sum(c_i * ZBC(T, T_i, X_i))
 
-    with 1 added to the last coupon c_n on the date T_n, x_star the state x* that solves the
-    second line, K the fixed rate, tau_i the accrual of the i-th fixed period (1 /
-    fixed_frequency, no day count, a short first period when the tenor is not a whole number
-    of periods), P(T, T_i, x) the bond price at T in state x (the short rate for Vasicek and CIR, the
+    with 1 added to the last coupon $$c_n$$ on the date $$T_n$$, $$x_star$$ the state x* that solves the
+    second line, K the fixed rate, $$tau_i$$ the accrual of the i-th fixed period (1 /
+    `fixed_frequency`, no day count, a short first period when the tenor is not a whole number
+    of periods), $$P(T, T_i, x)$$ the bond price at T in state x (the short rate for Vasicek and CIR, the
     rate less its deterministic shift for Hull-White and CIR++) and ZBP and ZBC the
     zero-coupon bond options of `get_zero_coupon_bond_option`. The floating leg is worth
     par at the start of the swap (one curve both projects and discounts). When the coupon
     bond stays below 1 in every state, which CIR and CIR++ allow as their rate cannot fall
     below zero (or the shift), the payer swaption is always exercised and worth the forward
-    swap, P(0, T) - sum(c_i * P(0, T_i)), and the receiver nothing.
+    swap, $$P(0, T) - sum(c_i * P(0, T_i))$$, and the receiver nothing.
 
-    The fixed rate is a nominal rate paid fixed_frequency times a year; the short rates are
+    The fixed rate is a nominal rate paid `fixed_frequency` times a year; the short rates are
     continuously compounded and the zero curve of Hull-White and CIR++ annually compounded.
 
     For more information, see the following sources:
@@ -1097,14 +1100,14 @@ def get_cir_plus_plus_shift(
     - t_lo = max(t - 0.0001, 0)
     - t_hi = t + 0.0001
 
-    where phi(t) is the shift and f(0, t) the market's instantaneous forward rate -d ln P(0, t) / dt by a central
-    difference, with P(0, t) = (1 + r(t))^(-t) the discount factors of the annually compounded zero curve,
+    where $$phi(t)$$ is the shift and $$f(0, t)$$ the market's instantaneous forward rate -d ln P(0, t) / dt by a central
+    difference, with $$P(0, t) = (1 + r(t))^(-t)$$ the discount factors of the annually compounded zero curve,
     interpolated linearly between its maturities (so the market forward jumps at every maturity of the curve),
-    f_CIR(0, t) the forward rate of the CIR process with D(t) its denominator, and a, b, sigma and x(0) the CIR
-    parameters. The rate stays positive when phi(t) is at least zero for every t and the CIR parameters meet the
-    Feller condition (`get_feller_ratio`). Bond and option prices follow from the CIR closed forms times the ratio of
-    the market's and the CIR discount factors, see `get_zero_coupon_bond_option` and `get_swaption` for the CIR++
-    model. The shift is a continuously compounded rate.
+    $$f_CIR(0, t)$$ the forward rate of the CIR process with $$D(t)$$ its denominator, and a, b, $$sigma$$ and $$x(0)$$
+    the CIR parameters. The rate stays positive when $$phi(t)$$ is at least zero for every t and the CIR parameters meet
+    the Feller condition (`get_feller_ratio`). Bond and option prices follow from the CIR closed forms times the ratio of
+    the market's and the CIR discount factors, see `get_zero_coupon_bond_option` and `get_swaption` for the CIR++ model.
+    The shift is a continuously compounded rate.
 
     For more information, see the following sources:
 
@@ -1224,7 +1227,7 @@ def get_option_adjusted_spread(
     - Effective Convexity = (P_down + P_up - 2 * P) / (P * Delta y^2)
 
     where the first line is solved for the OAS, with the tree price of
-    `trinomial_tree_model.get_callable_bond_price`, and P_up and P_down are the dirty prices
+    `trinomial_tree_model.get_callable_bond_price`, and $$P_up$$ and $$P_down$$ are the dirty prices
     at the OAS on trees fitted to the curve shifted 100 basis points (Delta y) up and down, or half the lowest forward
     rate for the lognormal models when that is less.
 

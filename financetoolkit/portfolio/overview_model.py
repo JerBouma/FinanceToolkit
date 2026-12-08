@@ -184,7 +184,7 @@ def calculate_trailing_beta(
 ) -> pd.Series:
     """
     Calculate the beta of every asset against the benchmark over the most recent trading days,
-    i.e. Cov(R_i, R_m) / Var(R_m) over the last `window` daily returns.
+    i.e. $$Cov(R_i, R_m) / Var(R_m)$$ over the last `window` daily returns.
 
     The covariance and the variance are taken over the same sample per asset: the last `window`
     dates on which both the asset and the benchmark have a return. An asset with a shorter
@@ -234,15 +234,14 @@ def _calculate_portfolio_volatility(
 ) -> float:
     """
     Calculate the annualized portfolio volatility using the full covariance matrix of
-    asset returns, i.e. Var_p = w^T * Cov * w (Markowitz, 1952).
+    asset returns, i.e. $$Var_p = w^T * Cov * w$$ (Markowitz, 1952).
 
-    This is the theoretically correct way to combine individual asset volatilities into a
-    single portfolio-level volatility because variance is not linear in weights -- unlike a
-    weighted average, it captures diversification benefits from imperfectly correlated
-    (or negatively correlated) assets. A naive weighted average of individual volatilities
-    (sum_i w_i * sigma_i) is only equal to the true portfolio volatility when every pair of
-    assets is perfectly correlated (rho_ij = 1); in every other case it overstates the true
-    portfolio volatility.
+    This is the theoretically correct way to combine individual asset volatilities into a single portfolio-level
+    volatility because variance is not linear in weights -- unlike a weighted average, it captures diversification
+    benefits from imperfectly correlated (or negatively correlated) assets. A naive weighted average of individual
+    volatilities ($$sigma_avg = sum(i=1..N, w_i * sigma_i)$$ over the N assets) is only equal to the true portfolio
+    volatility when every pair of assets is perfectly correlated ($$rho_ij = 1$$); in every other case it overstates the
+    true portfolio volatility.
 
     Args:
         weights (pd.Series): The portfolio weight of each asset (e.g. based on latest value),
@@ -458,12 +457,12 @@ def create_portfolio_overview(
           invested-amount weighted average of the individual asset returns. The "Benchmark Return"
           uses the same denominator, so the portfolio "Alpha" compares like with like.
         - The portfolio "Beta" is a weighted average of individual betas, which is mathematically exact
-          because beta is linear in portfolio weights: Cov(sum_i w_i * R_i, R_m) / Var(R_m)
-          = sum_i w_i * Beta_i.
+          because beta is linear in portfolio weights:
+          $$Cov(sum(i=1..N, w_i * R_i), R_m) / Var(R_m) = sum(i=1..N, w_i * Beta_i)$$.
         - The portfolio "Volatility" is fundamentally different: variance is NOT linear in weights, so a
           weighted average of individual volatilities is only an upper-bound approximation (exact only
           if all assets are perfectly correlated). The correct formula is the full covariance matrix
-          form Var_p = w^T * Cov * w (Markowitz, H. (1952). "Portfolio Selection". The Journal of
+          form $$Var_p = w^T * Cov * w$$ (Markowitz, H. (1952). "Portfolio Selection". The Journal of
           Finance, 7(1), 77-91.). This is used whenever `asset_returns` is supplied.
         - The portfolio row's "Volume", "Price" and "Latest Price" sum or average units of different
           assets and therefore carry no economic meaning; they are reported only for completeness.
@@ -1453,10 +1452,10 @@ def get_turnover(
 ) -> pd.DataFrame:
     """
     The turnover of a portfolio per day, the value traded as a share of the value held, as
-    defined in pyfolio (Quantopian) by get_turnover.
+    defined in pyfolio (Quantopian) by `get_turnover`.
 
-    The formula is as follows, with Volume_k and Price_k the units and price of each of the K
-    transactions of the day and Value_i the value of each of the N positions:
+    The formula is as follows, with $$Volume_k$$ and $$Price_k$$ the units and price of each of the K
+    transactions of the day and $$Value_i$$ the value of each of the N positions:
 
     - Traded Value_t = sum(k=1..K, abs(Volume_k * Price_k))
     - Gross Value_t = sum(i=1..N, abs(Value_i))
@@ -1466,7 +1465,7 @@ def get_turnover(
 
     The first turnover divides by the average of the gross value (pyfolio's "actual gross
     book") of the day and the day before, half the gross value on the first day; the second
-    by the net value (pyfolio's "portfolio_value").
+    by the net value (pyfolio's `"portfolio_value"`).
 
     A purchase of a whole portfolio in one day is a turnover of 2 on that day, as the
     gross value averages to half its size.
@@ -1504,8 +1503,8 @@ def get_gross_leverage(position_values: pd.DataFrame) -> pd.DataFrame:
     The gross leverage of a portfolio per day: its long and short positions together as a
     multiple of its net value.
 
-    It is defined in pyfolio (Quantopian) by gross_lev. The formula is as follows, with
-    Value_i the value of each of the N positions:
+    It is defined in pyfolio (Quantopian) by `gross_lev`. The formula is as follows, with
+    $$Value_i$$ the value of each of the N positions:
 
     - Gross Leverage_t = sum(i=1..N, abs(Value_i)) / sum(i=1..N, Value_i)
 

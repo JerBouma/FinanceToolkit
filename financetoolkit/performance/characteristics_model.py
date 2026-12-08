@@ -26,12 +26,12 @@ def get_maximum_daily_return(
 
     - MAX(`top`) = sum(k=1..`top`, R_k) / `top`
 
-    Where R_k is the k-th largest daily return within the period.
+    Where $$R_k$$ is the k-th largest daily return within the period.
 
     Investors who like lottery-like payoffs overpay for stocks with extreme positive daily returns, so the stocks
     with the highest MAX in a month earned lower returns in the next month (about 1% a month less for the highest
-    decile than for the lowest in the paper). The paper measures it per calendar month, with MAX(1) the largest
-    daily return and MAX(5) the average of the five largest as a robustness check.
+    decile than for the lowest in the paper). The paper measures it per calendar month, with $$max(1)$$ the largest
+    daily return and $$max(5)$$ the average of the five largest as a robustness check.
 
     For more information, see the following paper:
 
@@ -173,9 +173,9 @@ def get_time_series_momentum(
     - sigma_t^2 = `periods_per_year` * sum(i=0..Infinity, (1 - delta) * delta^i * (Return(t-i) - EWMA Mean_t)^2)
     - Time Series Momentum = sign(Excess Return) * `target_volatility` / sigma_t
 
-    Where the products run over the last W = `window` days and sigma_t is the annualized exponentially weighted
-    volatility of the daily returns, with the decay factor delta set by the center of mass delta / (1 - delta), 60 days
-    by default. A position of 0.5 is a long position of half the capital, -2 a short position of twice the capital.
+    Where the products run over the last W = `window` days and $$sigma_t$$ is the annualized exponentially weighted
+    volatility of the daily returns, with the decay factor delta set by the center of mass $$delta / (1 - delta)$$, 60
+    days by default. A position of 0.5 is a long position of half the capital, -2 a short position of twice the capital.
     Scaling by volatility gives every asset the same ex ante risk, the 40% target the paper uses for a single futures
     contract. In the paper the past 12-month excess return of each of 58 futures predicted its own return of the next
     month, and the strategy did best in extreme up and down markets.
@@ -245,10 +245,10 @@ def get_residual_momentum(
     - Excess Return_t = alpha + beta_1 * MKT_t + beta_2 * SMB_t + beta_3 * HML_t + epsilon_t
     - Residual Momentum = sum(s=1..F, epsilon_s) / std(epsilon_s)
 
-    Where MKT_t is the market factor (Mkt-RF), the regression is ordinary least squares over the last `window`
+    Where $$MKT_t$$ is the market factor (Mkt-RF), the regression is ordinary least squares over the last `window`
     (36) months up to and including the month of the signal and the sum and the standard deviation run over the
     F formation months, the last `formation` months without the most recent `skip` (months t-12 up to t-2 for a
-    signal used in month t). The standard deviation has n - 1 in the denominator. Ordinary
+    signal used in month t). The standard deviation has $$n - 1$$ in the denominator. Ordinary
     momentum loads on the factors that did well, which made it crash when they reversed (as in 2009); ranking
     on the residuals removes those exposures, and in the paper residual momentum earned about the same return
     with half the volatility.
@@ -339,16 +339,16 @@ def get_momentum(
 
     With month t the month after the last one in the data (the month the signal predicts), the windows are:
 
-        - twelve_minus_one: the return of months t-12 to t-2 (Jegadeesh and Titman, 1993)
-        - six_minus_one: the return of months t-6 to t-2 (Jegadeesh and Titman, 1993)
+        - `twelve_minus_one`: the return of months t-12 to t-2 (Jegadeesh and Titman, 1993)
+        - `six_minus_one`: the return of months t-6 to t-2 (Jegadeesh and Titman, 1993)
         - intermediate: the return of months t-12 to t-7 (Novy-Marx, 2012)
-        - short_term_reversal: the return of month t-1 (Jegadeesh, 1990)
-        - medium_term_reversal: the return of months t-18 to t-13 (De Bondt and Thaler, 1985)
-        - long_term_reversal: the return of months t-60 to t-13 (De Bondt and Thaler, 1985)
+        - `short_term_reversal`: the return of month t-1 (Jegadeesh, 1990)
+        - `medium_term_reversal`: the return of months t-18 to t-13 (De Bondt and Thaler, 1985)
+        - `long_term_reversal`: the return of months t-60 to t-13 (De Bondt and Thaler, 1985)
         - seasonal: the average return of months t-12k for the years k in `years` (Heston and Sadka, 2008)
-        - off_season: the average return of the other months of those years
+        - `off_season`: the average return of the other months of those years
 
-    The return of a window is PRODUCT(1 + Return) - 1 over its months.
+    The return of a window is $$prod(1 + Return) - 1$$ over its months.
 
     - Jegadeesh, N. and Titman, S. (1993). "Returns to Buying Winners and Selling Losers: Implications for Stock
     Market Efficiency." The Journal of Finance, 48(1), 65-91.
@@ -417,7 +417,7 @@ def get_liquidity_beta(
     - Excess Return_t = beta_0 + beta_L * L_t + beta_M * MKT_t + beta_S * SMB_t + beta_H * HML_t + epsilon_t
     - Liquidity Beta = beta_L
 
-    Where L_t is the innovation in aggregate liquidity (or the traded liquidity factor) and the
+    Where $$L_t$$ is the innovation in aggregate liquidity (or the traded liquidity factor) and the
     regression is ordinary least squares on the monthly returns of the last `window` months, with
     at least `minimum_observations` of them, as the paper estimates historical liquidity betas
     from five years of monthly returns, requiring three. Stocks whose returns fall when market

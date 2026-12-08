@@ -264,7 +264,7 @@ class CycleTechnicals:
         show_columns: str | list[str] | None = None,
     ) -> pd.Series | pd.DataFrame:
         """
-        Calculate the Hilbert Transform Dominant Cycle Period (HT_DCPERIOD): the length, in periods, of the main
+        Calculate the Hilbert Transform Dominant Cycle Period (`HT_DCPERIOD`): the length, in periods, of the main
         cycle in the prices.
 
         The dominant cycle period is the length, in periods, of the cycle that dominates the price,
@@ -288,11 +288,11 @@ class CycleTechnicals:
         - Period = 0.2 * Bounded Period + 0.8 * Period(t-1)
         - Dominant Cycle Period = 0.33 * Period + 0.67 * Dominant Cycle Period(t-1)
 
-        Where Price is the close, x(t-k) the value of x k periods ago and H the Hilbert transform, whose bandwidth follows
-        the Period of the period before. The Detrender is H(Smooth), Q_1 is H(Detrender) and I_1 is the Detrender of three
-        periods ago. Angles are in degrees. The Raw Period keeps the value of the period before while Im or Re is zero,
-        and the Bounded Period is the Raw Period limited to between 0.67 and 1.5 times the Period of the period before and
-        then to between 6 and 50.
+        Where Price is the close, $$x(t-k)$$ the value of x k periods ago and H the Hilbert transform, whose bandwidth
+        follows the Period of the period before. The Detrender is $$H(Smooth)$$, $$Q_1$$ is $$H(Detrender)$$ and $$I_1$$
+        is the Detrender of three periods ago. Angles are in degrees. The Raw Period keeps the value of the period before
+        while Im or Re is zero, and the Bounded Period is the Raw Period limited to between 0.67 and 1.5 times the Period
+        of the period before and then to between 6 and 50.
 
         For more information, see the following sources:
 
@@ -335,7 +335,7 @@ class CycleTechnicals:
             pd.DataFrame or pd.Series: The dominant cycle period in periods.
 
         Notes:
-        - Equals TA-Lib's HT_DCPERIOD and pandas-ta-classic's ht_dcperiod.
+        - Equals TA-Lib's `HT_DCPERIOD` and pandas-ta-classic's `ht_dcperiod`.
         - The recursion starts from zero on the 12th period of each ticker's own history, as in TA-Lib,
           and the first 32 periods (TA-Lib's lookback) are NaN.
         - The Hilbert transform and the homodyne discriminator are shared with the other Hilbert Transform
@@ -413,7 +413,7 @@ class CycleTechnicals:
         show_columns: str | list[str] | None = None,
     ) -> pd.Series | pd.DataFrame:
         """
-        Calculate the Hilbert Transform Dominant Cycle Phase (HT_DCPHASE): where the prices are within their main
+        Calculate the Hilbert Transform Dominant Cycle Phase (`HT_DCPHASE`): where the prices are within their main
         cycle, in degrees.
 
         The dominant cycle phase is the position of the price within its dominant cycle, in degrees.
@@ -431,11 +431,11 @@ class CycleTechnicals:
         - Dominant Cycle Phase = Angle + 90 + 360 / Dominant Cycle Period if Imag >= 0
         - Dominant Cycle Phase = Angle + 270 + 360 / Dominant Cycle Period if Imag < 0
 
-        Where Price is the close and x(t-k) the value of x k periods ago. The Dominant Cycle Period is the Hilbert
+        Where Price is the close and $$x(t-k)$$ the value of x k periods ago. The Dominant Cycle Period is the Hilbert
         Transform Dominant Cycle Period, measured from the Smooth price with Ehlers' homodyne discriminator in the steps
         of that indicator, and N is the Dominant Cycle Period rounded to the nearest whole period. Angles are in degrees.
-        When Imag is zero the Angle is the Angle of the period before plus 90 * sign(Real), and the Dominant Cycle Phase
-        is reduced by 360 when it is above 315.
+        When Imag is zero the Angle is the Angle of the period before plus $$90 * sign(Real)$$, and the Dominant Cycle
+        Phase is reduced by 360 when it is above 315.
 
         The sine of the phase is the Hilbert sine wave, so a phase near 90 degrees marks the top of the cycle and one
         near 270 (or -90) degrees its bottom. A phase that advances steadily shows a market in a cycle, where
@@ -482,8 +482,8 @@ class CycleTechnicals:
             pd.DataFrame or pd.Series: The dominant cycle phase in degrees.
 
         Notes:
-        - Equals TA-Lib's HT_DCPHASE and pandas-ta-classic's ht_dcphase, in degrees as in TA-Lib and Ehlers
-          (multiply by π / 180 for radians).
+        - Equals TA-Lib's `HT_DCPHASE` and pandas-ta-classic's `ht_dcphase`, in degrees as in TA-Lib and Ehlers
+          (multiply by $$pi / 180$$ for radians).
         - The recursion starts from zero on the 37th period of each ticker's own history, as in TA-Lib,
           and the first 63 periods (TA-Lib's lookback) are NaN.
         - The phase is an angle that wraps from 315 to -45 degrees, so its growth and its standardized
@@ -561,7 +561,7 @@ class CycleTechnicals:
         show_columns: str | list[str] | None = None,
     ) -> pd.Series | pd.DataFrame:
         """
-        Calculate the Hilbert Transform Phasor Components (HT_PHASOR): the in-phase and quadrature parts of the
+        Calculate the Hilbert Transform Phasor Components (`HT_PHASOR`): the in-phase and quadrature parts of the
         prices' cycle, from which its phase and period follow.
 
         The phasor components are the in-phase component, the smoothed and detrended price lagged three
@@ -578,9 +578,9 @@ class CycleTechnicals:
         - In Phase = Detrender(t-3)
         - Quadrature = H(Detrender)
 
-        Where Price is the close, x(t-k) the value of x k periods ago and H the Hilbert transform, whose bandwidth follows
-        the Period of the period before: the period of the homodyne discriminator before its last smoothing, which the
-        Hilbert Transform Dominant Cycle Period smooths and reports.
+        Where Price is the close, $$x(t-k)$$ the value of x k periods ago and H the Hilbert transform, whose bandwidth
+        follows the Period of the period before: the period of the homodyne discriminator before its last smoothing, which
+        the Hilbert Transform Dominant Cycle Period smooths and reports.
 
         The phasor is the building block of Ehlers' (2001) Hilbert transform indicators. A cycle can be written as a point
         that rotates around a circle: the in-phase component is its horizontal position and the quadrature component its
@@ -639,7 +639,7 @@ class CycleTechnicals:
             pd.DataFrame: The In Phase and Quadrature components in price units.
 
         Notes:
-        - Equals TA-Lib's HT_PHASOR and pandas-ta-classic's ht_phasor.
+        - Equals TA-Lib's `HT_PHASOR` and pandas-ta-classic's `ht_phasor`.
         - The recursion starts from zero on the 12th period of each ticker's own history, as in TA-Lib,
           and the first 32 periods (TA-Lib's lookback) are NaN.
 
@@ -718,7 +718,7 @@ class CycleTechnicals:
         show_columns: str | list[str] | None = None,
     ) -> pd.Series | pd.DataFrame:
         """
-        Calculate the Hilbert Transform SineWave (HT_SINE), or the MESA Sine Wave over a fixed window: the sine of
+        Calculate the Hilbert Transform SineWave (`HT_SINE`), or the MESA Sine Wave over a fixed window: the sine of
         the phase of the prices' main cycle and its lead, whose crossings mark the turning points of the cycle.
 
         A sine wave indicator measures where the price stands within its cycle, its phase, and plots the sine of that
@@ -728,17 +728,17 @@ class CycleTechnicals:
         While the price trends, the phase barely moves and the two lines run apart without crossing, which tells a
         cycle from a trend.
 
-        The Hilbert Transform SineWave (HT_SINE) of John Ehlers (2001) takes the phase over the dominant cycle period,
+        The Hilbert Transform SineWave (`HT_SINE`) of John Ehlers (2001) takes the phase over the dominant cycle period,
         estimated from the price itself with the Hilbert transform, so the window follows the cycle as it lengthens or
-        shortens. Angles are in degrees.
+        shortens.
 
         The formula for the Hilbert Transform SineWave first smooths the price with a four-period weighted moving
         average:
 
         - Smooth = (4 * Price + 3 * Price(t-1) + 2 * Price(t-2) + Price(t-3)) / 10
 
-        It splits the smoothed price into an in-phase component I_1 and a quadrature component Q_1, a quarter cycle
-        apart, with the Hilbert transform H, whose bandwidth follows the Period of the period before:
+        It splits the smoothed price into an in-phase component $$I_1$$ and a quadrature component $$Q_1$$, a quarter
+        cycle apart, with the Hilbert transform H, whose bandwidth follows the Period of the period before:
 
         - H(x) = (0.0962 * x + 0.5769 * x(t-2) - 0.5769 * x(t-4) - 0.0962 * x(t-6)) * (0.075 * Period(t-1) + 0.54)
         - Detrender = H(Smooth)
@@ -784,14 +784,14 @@ class CycleTechnicals:
         - Sine = sin(Dominant Cycle Phase)
         - Lead Sine = sin(Dominant Cycle Phase + 45)
 
-        Where Price is the close and x(t-k) the value of x k periods ago. Both lines run between
+        Where Price is the close and $$x(t-k)$$ the value of x k periods ago. Both lines run between
         -1 and 1. The sine crossing above the lead sine marks a cycle low and crossing below it a cycle high, a little
         before the turn; when the lines run apart without crossing, the market trends and the crossings give no signal
-        (Ehlers, 2001).
+        (Ehlers, 2001). Angles are in degrees.
 
         The MESA Sine Wave (MSW), from Ehlers' MESA work (1992), measures the phase over a fixed window of n periods
         instead of the measured dominant cycle, without smoothing the price: it suits a market whose cycle length is
-        known. Angles are in degrees.
+        known.
 
         The formula for the MESA Sine Wave first takes a discrete Fourier transform of the price over the last n
         periods, which gives a real and an imaginary part:
@@ -818,7 +818,7 @@ class CycleTechnicals:
         Where Price(t-i) is the median price or the close i periods ago. It is read like the Hilbert Transform
         SineWave: the sine crossing above the lead sine marks a cycle low and crossing below it a cycle high. With a
         window that does not match the cycle of the market, the crossings come early or late, and in a trend they give
-        false signals.
+        false signals. Angles are in degrees.
 
         For more information, see the following sources:
 
@@ -876,11 +876,11 @@ class CycleTechnicals:
             pd.DataFrame: The Sine and Lead Sine, between -1 and 1.
 
         Notes:
-        - Equals TA-Lib's HT_SINE and pandas-ta-classic's ht_sine.
+        - Equals TA-Lib's `HT_SINE` and pandas-ta-classic's `ht_sine`.
         - The recursion starts from zero on the 37th period of each ticker's own history, as in TA-Lib,
           and the first 63 periods (TA-Lib's lookback) are NaN.
         - The Raw Period keeps the value of the period before while Im or Re is zero; when Imag is zero the Angle is
-          the Angle of the period before plus 90 * sign(Real), and the Dominant Cycle Phase is reduced by 360 when it
+          the Angle of the period before plus $$90 * sign(Real)$$, and the Dominant Cycle Phase is reduced by 360 when it
           is above 315. The Hilbert Transform SineWave filters the close of `close_column`; `median_price` and
           `window` only serve the MESA Sine Wave.
         - MESA Sine Wave: equals pandas-ta-classic's msw on the close (not the median price), and Tulip
@@ -974,7 +974,7 @@ class CycleTechnicals:
         show_columns: str | list[str] | None = None,
     ) -> pd.Series | pd.DataFrame:
         """
-        Calculate the Hilbert Transform Trend vs Cycle Mode (HT_TRENDMODE): whether the prices are trending (1) or
+        Calculate the Hilbert Transform Trend vs Cycle Mode (`HT_TRENDMODE`): whether the prices are trending (1) or
         moving in a cycle (0).
 
         The trend mode is John Ehlers' classification of the market into a trend or a cycle. It matters for the
@@ -1040,7 +1040,7 @@ class CycleTechnicals:
             pd.DataFrame or pd.Series: 1 when the price trends and 0 when it cycles.
 
         Notes:
-        - Equals TA-Lib's HT_TRENDMODE and pandas-ta-classic's ht_trendmode after the lookback.
+        - Equals TA-Lib's `HT_TRENDMODE` and pandas-ta-classic's `ht_trendmode` after the lookback.
         - The recursion starts from zero on the 37th period of each ticker's own history, as in TA-Lib,
           and the first 63 periods (TA-Lib's lookback) are NaN, where TA-Lib returns 0.
 
@@ -1137,8 +1137,8 @@ class CycleTechnicals:
         - MAMA = Alpha * Price + (1 - Alpha) * MAMA(t-1)
         - FAMA = 0.5 * Alpha * MAMA + (1 - 0.5 * Alpha) * FAMA(t-1)
 
-        Where I_1 and Q_1 are the In Phase and Quadrature components (see the Hilbert Transform Phasor Components),
-        and the Fast Limit and Slow Limit bound the smoothing factor Alpha. Angles are in degrees.
+        Where $$I_1$$ and $$Q_1$$ are the In Phase and Quadrature components (see the Hilbert Transform Phasor
+        Components), and the Fast Limit and Slow Limit bound the smoothing factor Alpha. Angles are in degrees.
 
         For more information, see the following sources:
 
@@ -1190,7 +1190,7 @@ class CycleTechnicals:
 
         Notes:
         - Equals TA-Lib's MAMA and pandas-ta-classic's mama on the close. Ehlers applies it to the median
-          price (High + Low) / 2 in his article.
+          price $$(High + Low) / 2$$ in his article.
         - The recursion starts from zero on the 12th period of each ticker's own history, as in TA-Lib,
           and the first 32 periods (TA-Lib's lookback) are NaN. MAMA and FAMA also start from zero there, as in
           TA-Lib and Ehlers' article. MAMA has caught up with the price by the end of the lookback, but FAMA, at half
@@ -1291,7 +1291,7 @@ class CycleTechnicals:
         remove with little lag, which is why Ehlers builds his cycle indicators on them.
 
         The Band-Pass Filter keeps only the cycles around a centre period n and removes both the trend and the shorter
-        cycles, so it shows how strongly that cycle is present and where it turns. Angles are in degrees.
+        cycles, so it shows how strongly that cycle is present and where it turns.
 
         The formula for the Band-Pass Filter first sets its coefficients from the centre period n and the half
         bandwidth delta, the fraction of the centre frequency on either side that the filter passes:
@@ -1308,12 +1308,12 @@ class CycleTechnicals:
         Where Price is the median price or the close and Price(t-2) the price two periods ago. The Band-Pass Filter
         swings around zero like a sine wave while the cycle of n periods is present: its peaks and troughs mark the
         turns of that cycle and its amplitude its strength. A narrower band (a smaller delta) isolates the cycle more
-        sharply but takes longer to respond.
+        sharply but takes longer to respond. Angles are in degrees.
 
         The High-Pass Filter, the one-pole high-pass filter, removes the trend and keeps the cycles shorter than the
-        cutoff period n. Angles are in degrees.
+        cutoff period n.
 
-        The formula for the High-Pass Filter first sets its coefficient alpha from the cutoff period n:
+        The formula for the High-Pass Filter first sets its coefficient $$alpha$$ from the cutoff period n:
 
         - alpha = (cos(360 / n) + sin(360 / n) - 1) / cos(360 / n)
 
@@ -1323,12 +1323,12 @@ class CycleTechnicals:
 
         Where Price is the median price or the close and Price(t-1) the price of the period before. It swings around
         zero: positive while the price rises faster than its trend and negative while it falls behind it. With one
-        pole it removes the trend gradually, so some of the longer cycles stay in.
+        pole it removes the trend gradually, so some of the longer cycles stay in. Angles are in degrees.
 
         The Two-Pole High-Pass Filter removes the trend and keeps the cycles shorter than the cutoff period n, with a
-        steeper cut than the one-pole High-Pass Filter. Angles are in degrees.
+        steeper cut than the one-pole High-Pass Filter.
 
-        The formula for the Two-Pole High-Pass Filter first sets its coefficient alpha from the cutoff period n:
+        The formula for the Two-Pole High-Pass Filter first sets its coefficient $$alpha$$ from the cutoff period n:
 
         - beta = 2.415 * (1 - cos(360 / n))
         - alpha = -beta + sqrt(beta^2 + 2 * beta)
@@ -1340,12 +1340,12 @@ class CycleTechnicals:
 
         Where Price is the median price or the close and Price(t-1) and Price(t-2) the prices one and two periods ago.
         It swings around zero like the High-Pass Filter; the second difference removes a straight-line trend
-        completely, so it leaves the cycles without the drift of the trend.
+        completely, so it leaves the cycles without the drift of the trend. Angles are in degrees.
 
         The Butterworth Filter, the two-pole Butterworth low-pass filter, smooths away the cycles shorter than the
-        cutoff period n and keeps the trend, with a flat response below the cutoff. Angles are in degrees.
+        cutoff period n and keeps the trend, with a flat response below the cutoff.
 
-        The formula for the Butterworth Filter first sets its coefficient alpha from the cutoff period n:
+        The formula for the Butterworth Filter first sets its coefficient $$alpha$$ from the cutoff period n:
 
         - beta = 2.415 * (1 - cos(360 / n))
         - alpha = -beta + sqrt(beta^2 + 2 * beta)
@@ -1357,12 +1357,12 @@ class CycleTechnicals:
 
         Where Price is the median price or the close and Price(t-1) and Price(t-2) the prices one and two periods ago.
         It follows the price like a moving average; averaging the last three prices removes the two-period cycle
-        completely.
+        completely. Angles are in degrees.
 
         The Gaussian Filter, the two-pole Gaussian low-pass filter, smooths away the cycles shorter than the cutoff
-        period n and keeps the trend, with the least overshoot of the low-pass filters. Angles are in degrees.
+        period n and keeps the trend, with the least overshoot of the low-pass filters.
 
-        The formula for the Gaussian Filter first sets its coefficient alpha from the cutoff period n:
+        The formula for the Gaussian Filter first sets its coefficient $$alpha$$ from the cutoff period n:
 
         - beta = 2.415 * (1 - cos(360 / n))
         - alpha = -beta + sqrt(beta^2 + 2 * beta)
@@ -1372,12 +1372,13 @@ class CycleTechnicals:
         - Gaussian = alpha^2 * Price + 2 * (1 - alpha) * Gaussian(t-1) - (1 - alpha)^2 * Gaussian(t-2)
 
         Where Price is the median price or the close. It equals two exponential moving averages with smoothing factor
-        alpha applied in turn, and follows the price like a moving average.
+        alpha applied in turn, and follows the price like a moving average. Angles are in degrees.
 
         The Decycler of John Ehlers (2013) is the price minus its one-pole High-Pass Filter: what is left when the
-        cycles shorter than the cutoff period n are taken out, the trend, with almost no lag. Angles are in degrees.
+        cycles shorter than the cutoff period n are taken out, the trend, with almost no lag.
 
-        The formula for the Decycler first sets the coefficient alpha of the High-Pass Filter from the cutoff period n:
+        The formula for the Decycler first sets the coefficient $$alpha$$ of the High-Pass Filter from the cutoff period
+        n:
 
         - alpha = (cos(360 / n) + sin(360 / n) - 1) / cos(360 / n)
 
@@ -1391,11 +1392,11 @@ class CycleTechnicals:
 
         Where Price is the median price or the close and Price(t-1) the price of the period before. It follows the
         price like a moving average with almost no lag: a rising Decycler shows an uptrend and a falling one a
-        downtrend.
+        downtrend. Angles are in degrees.
 
         The Roofing Filter of John Ehlers (2013) is a two-pole high-pass filter followed by a SuperSmoother, which
         keeps only the cycles between the shortest period m and the longest period n: it removes both the trend and
-        the noise. Ehlers uses it as the input of most of his later cycle indicators. Angles are in degrees.
+        the noise. Ehlers uses it as the input of most of his later cycle indicators.
 
         The formula for the Roofing Filter first sets the coefficient alpha of its two-pole high-pass filter from the
         longest period n, with the 0.707 of a Butterworth filter in the angle:
@@ -1419,7 +1420,7 @@ class CycleTechnicals:
         Where Price is the median price or the close and Price(t-1) and Price(t-2) the prices one and two periods ago.
         The Roofing Filter swings around zero with the cycles between m and n periods: its peaks and troughs mark the
         turns of those cycles, without the trend that would push an oscillator to one side or the noise that would
-        make it jitter.
+        make it jitter. Angles are in degrees.
 
         For more information, see the following sources:
 
@@ -1750,8 +1751,8 @@ class CycleTechnicals:
 
         - Detrended Synthetic Price = EMA(Price, Window / 4) - EMA(Price, Window / 2)
 
-        Where Price is the close, EMA(x, n) the exponential moving average of x over n periods, and Window the period of
-        the dominant cycle, 20 periods by default, a fixed number that the user sets rather than one measured from the
+        Where Price is the close, $$EMA(x, n)$$ the exponential moving average of x over n periods, and Window the period
+        of the dominant cycle, 20 periods by default, a fixed number that the user sets rather than one measured from the
         data. The averages span a quarter and a half of it, rounded down.
 
         The two averages work as a band-pass filter: the slow one follows the trend and the cycles longer than the window,
@@ -2072,9 +2073,9 @@ class CycleTechnicals:
         - Mean Square = 0.04 * Reflex Sum^2 + 0.96 * Mean Square(t-1)
         - Reflex = Reflex Sum / sqrt(Mean Square)
 
-        Where Price is the close, Filter(t-k) the smoothed price k periods ago and SuperSmoother(x, k) Ehlers' two-pole
-        low-pass filter that removes the cycles shorter than k periods. The Reflex swings around zero with the cycle:
-        its peaks and troughs mark the turns of the cycle, at about the time they happen rather than after them.
+        Where Price is the close, Filter(t-k) the smoothed price k periods ago and $$SuperSmoother(x, k)$$ Ehlers'
+        two-pole low-pass filter that removes the cycles shorter than k periods. The Reflex swings around zero with the
+        cycle: its peaks and troughs mark the turns of the cycle, at about the time they happen rather than after them.
 
         The Trendflex sums the differences between the latest smoothed price and each smoothed price of the window
         without adjusting them, so it measures how far the price has moved away from its recent path: the trend.
@@ -2093,9 +2094,9 @@ class CycleTechnicals:
         - Mean Square = 0.04 * Trendflex Sum^2 + 0.96 * Mean Square(t-1)
         - Trendflex = Trendflex Sum / sqrt(Mean Square)
 
-        Where Price is the close, Filter(t-k) the smoothed price k periods ago and SuperSmoother(x, k) Ehlers' two-pole
-        low-pass filter that removes the cycles shorter than k periods. A Trendflex above zero shows an uptrend and
-        below zero a downtrend, and the further from zero, the stronger the trend relative to the recent moves.
+        Where Price is the close, Filter(t-k) the smoothed price k periods ago and $$SuperSmoother(x, k)$$ Ehlers'
+        two-pole low-pass filter that removes the cycles shorter than k periods. A Trendflex above zero shows an uptrend
+        and below zero a downtrend, and the further from zero, the stronger the trend relative to the recent moves.
 
         For more information, see the following sources:
 
@@ -2151,7 +2152,7 @@ class CycleTechnicals:
           remembers for a few hundred periods; after that the Reflex equals pandas-ta's reflex within 1e-6.
         - pandas-ta takes the cosine of its SuperSmoother in radians where Ehlers' listing takes it in degrees; the
           comparison passes pandas-ta pi=180 and sqrt2=√2 * π / 180, which gives Ehlers' coefficients.
-        - pandas-ta's trendflex sums k from 1 to Window - 1, where Ehlers' listing includes k = Window, so the two
+        - pandas-ta's trendflex sums k from 1 to Window - 1, where Ehlers' listing includes $$k = Window$$, so the two
           differ by design.
 
         As an example:

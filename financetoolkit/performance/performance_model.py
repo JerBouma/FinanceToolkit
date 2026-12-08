@@ -219,7 +219,7 @@ def get_standard_deviation(
 
         - Standard Deviation = SQRT(SUM((Return - Mean Return)^2) / (N - 1))
 
-    The standard deviation is the sample one (with n - 1 in the denominator), over each
+    The standard deviation is the sample one (with $$n - 1$$ in the denominator), over each
     column's own dates, so the dates only another ticker has a return on (the weekends of a
     cryptocurrency next to a stock) do not leave every window of a column incomplete.
 
@@ -428,8 +428,8 @@ def _slope(asset: np.ndarray, market: np.ndarray) -> tuple[float, float]:
 
 def _vasicek_prior(betas: pd.Series) -> tuple[float, float]:
     """
-    The Vasicek prior of one sample: the mean and sample variance (ddof=1) of the OLS betas
-    of the assets, or VASICEK_SINGLE_ASSET_PRIOR with fewer than two betas.
+    The Vasicek prior of one sample: the mean and sample variance (with $$n - 1$$ in the denominator) of the OLS betas
+    of the assets, or `VASICEK_SINGLE_ASSET_PRIOR` with fewer than two betas.
     """
     estimated = betas.dropna()
 
@@ -557,7 +557,7 @@ def get_beta_estimate(
         - Blume: 0.67 x OLS Beta + 0.33, the adjusted beta of Bloomberg (Blume, 1971, 1975).
         - Vasicek: the OLS beta shrunk towards the cross-sectional mean beta of the assets,
           weighted by the precisions: (σ²_prior x β + SE² x β_prior) / (σ²_prior + SE²)
-          (Vasicek, 1973). The prior is the mean and sample variance (with n - 1 in the denominator) of the OLS
+          (Vasicek, 1973). The prior is the mean and sample variance (with $$n - 1$$ in the denominator) of the OLS
           betas of the assets in the same period, also when each asset is estimated on its own
           trading days (assets on different exchanges); one asset alone gets a prior mean of 1
           with a variance of 0.25.
@@ -627,7 +627,7 @@ def _get_beta_of_samples(
     prior: tuple[float, float] | dict | None = None,
 ) -> pd.Series | pd.DataFrame:
     """
-    The betas of get_beta_estimate per period, rolling window or over the whole sample, on
+    The betas of `get_beta_estimate` per period, rolling window or over the whole sample, on
     the trading days of each asset.
 
     Args:
@@ -706,14 +706,13 @@ def get_frazzini_pedersen_beta(
     - Time Series Beta = rho(x_i, x_m) * sigma(r_i) / sigma(r_m)
     - Beta = `shrinkage` * Time Series Beta + (1 - `shrinkage`) * `prior_beta`
 
-    Where r_i and r_m are the daily log returns of the asset and the benchmark, sigma their standard deviations
-    (with n - 1 in the denominator) over the last `volatility_window` days (a year, with at least 120 returns),
-    x the overlapping three-day log returns (the sum of three consecutive daily log returns) and rho their
-    correlation over the last `correlation_window` days (five years, with at least 750 returns). The
-    correlation comes from a longer window as correlations move more slowly than volatilities, and from
-    three-day returns to allow for the asynchronous trading of stocks that react late. The shrinkage of 0.6
-    towards a prior of 1, the cross-sectional mean Beta, reduces the influence of estimation noise (Vasicek,
-    1973).
+    Where $$r_i$$ and $$r_m$$ are the daily log returns of the asset and the benchmark, $$sigma$$ their standard
+    deviations (with $$n - 1$$ in the denominator) over the last `volatility_window` days (a year, with at least 120
+    returns), x the overlapping three-day log returns (the sum of three consecutive daily log returns) and rho their
+    correlation over the last `correlation_window` days (five years, with at least 750 returns). The correlation comes
+    from a longer window as correlations move more slowly than volatilities, and from three-day returns to allow for the
+    asynchronous trading of stocks that react late. The shrinkage of 0.6 towards a prior of 1, the cross-sectional mean
+    Beta, reduces the influence of estimation noise (Vasicek, 1973).
 
     For more information, see the following papers:
 
@@ -1282,16 +1281,16 @@ def get_fama_and_french_model_multi(
 
     Where Mkt - RF is the market factor (Mkt-RF).
 
-    With show_full_results, the Intercept and the slope of every factor also get their
+    With `show_full_results`, the Intercept and the slope of every factor also get their
     standard error, t-statistic and p-value from the OLS covariance of the coefficients:
 
     - Standard Error = sqrt(diag(sigma^2 * (X' * X)^(-1)))
     - t-Statistic = Coefficient / Standard Error
     - P-Value = 2 * (1 - T_(n - k)(abs(t-Statistic)))
 
-    Where X holds a column of ones and the factors, sigma^2 is the sum of squared residuals divided by n - k, n is
-    the number of observations, k the number of coefficients and T_(n - k) the Student-t distribution function
-    with n - k degrees of freedom (see `financetoolkit.econometrics.least_squares_model.fit_least_squares`).
+    Where X holds a column of ones and the factors, $$sigma^2$$ is the sum of squared residuals divided by $$n - k$$, n is
+    the number of observations, k the number of coefficients and $$T_{n-k}$$ the Student-t distribution function
+    with $$n - k$$ degrees of freedom (see `financetoolkit.econometrics.least_squares_model.fit_least_squares`).
 
     Referenced against:
     - statsmodels, OLS: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.OLS.html
@@ -1764,29 +1763,29 @@ def get_probabilistic_sharpe_ratio(
 
     - PSR(SR_star) = Phi((hat(SR) - SR_star) * sqrt(n - 1) / sqrt(1 - gamma_3 * hat(SR) + (gamma_4 - 1) / 4 * hat(SR)^2))
 
-    Where hat(SR) is the observed (realized) Sharpe ratio, SR_star is the benchmark/hypothesized
-    Sharpe ratio being tested against (often 0, i.e. "is there any skill at all"), gamma_3 is
-    the skewness of the returns, gamma_4 is the kurtosis of the returns, n is the number of
-    return observations used to estimate hat(SR), and Phi is the standard normal CDF.
+    Where $$hat(SR)$$ is the observed (realized) Sharpe ratio, $$SR_star$$ is the benchmark/hypothesized
+    Sharpe ratio being tested against (often 0, i.e. "is there any skill at all"), $$gamma_3$$ is
+    the skewness of the returns, $$gamma_4$$ is the kurtosis of the returns, n is the number of
+    return observations used to estimate $$hat(SR)$$, and $$Phi$$ is the standard normal CDF.
 
-    PSR(SR_star) is the probability that the true, population Sharpe ratio exceeds SR*, given
+    $$PSR(SR_star)$$ is the probability that the true, population Sharpe ratio exceeds $$SR_star$$, given
     the observed sample. It is bounded between 0 and 1: a PSR close to 1 means it is very
-    likely the strategy has genuine skill above SR*, a PSR near 0.5 means the evidence is
+    likely the strategy has genuine skill above $$SR_star$$, a PSR near 0.5 means the evidence is
     inconclusive, and a low PSR means the observed Sharpe ratio could plausibly be noise.
 
     Note that this formula requires **non-excess (raw) kurtosis**, i.e. a Normal
     distribution has a kurtosis of 3, not 0. `risk_model.get_kurtosis` returns the excess
     (Fisher) kurtosis by default (Normal = 0); either ask it for the raw (Pearson) kurtosis
     before passing the result in here, or add 3 to an excess kurtosis value. Getting this
-    convention backwards silently shifts every PSR value (via the ((γ₄ − 1) / 4) term), so double
+    convention backwards silently shifts every PSR value (via the $$(gamma_4 - 1) / 4$$ term), so double
     check which convention is being fed in.
 
-    The probability does not depend on the time scale of the ratio: annualizing SR̂, SR* and
-    the standard error of SR̂ by the same SQRT(q) leaves the z-score unchanged, so SR̂ and SR*
-    only need to be on the same (here: per-observation) scale.
+    The probability does not depend on the time scale of the ratio: annualizing $$hat(SR)$$, $$SR_star$$ and
+    the standard error of $$hat(SR)$$ by the same $$sqrt(q)$$ leaves the z-score unchanged, so $$hat(SR)$$ and
+    $$SR_star$$ only need to be on the same (here: per-observation) scale.
 
     The same formula serves as the generic probabilistic ratio: quantstats applies it to the
-    Sortino ratio and to the adjusted Sortino ratio (Sortino / SQRT(2)) as well, by passing
+    Sortino ratio and to the adjusted Sortino ratio ($$Sortino / sqrt(2)$$) as well, by passing
     that ratio as `sharpe_ratio`. The standard error was derived for the Sharpe ratio only,
     so for other ratios it is an approximation without a formal derivation.
 
@@ -1872,8 +1871,8 @@ def get_deflated_sharpe_ratio(
 
     Where N is `n_trials`, Var(SR Trials) is the variance of the Sharpe ratios
     observed across those N trials (`sharpe_ratio_variance`), gamma ≈ 0.5772 is the
-    Euler-Mascheroni constant, and Phi_inv is the inverse standard normal CDF. This
-    asymptotic approximation is only meaningful for `N >= 2` trials (with N = 1 there is
+    Euler-Mascheroni constant, and $$Phi_inv$$ is the inverse standard normal CDF. This
+    asymptotic approximation is only meaningful for `N >= 2` trials (with $$N = 1$$ there is
     no order-statistic/selection effect at all, so the benchmark falls back to 0, which
     is also the true limiting value of the expected maximum of a single draw).
 
@@ -2152,7 +2151,7 @@ def get_annualized_return(
     - Annualized Return = prod(i=1..N, 1 + Return_i)^(Observations per Year / N) - 1
 
     Where N is the number of returns of each column. The years are counted in observations
-    (N / Observations per Year), as PerformanceAnalytics and empyrical do, rather than in
+    ($$N / Observations$$ per Year), as PerformanceAnalytics and empyrical do, rather than in
     calendar days as `get_compound_annual_growth_rate` does; both agree for a full history of trading days.
 
     Referenced against:
@@ -2194,9 +2193,9 @@ def get_safety_first_ratio(
 
     Roy (1952) chooses the portfolio that minimizes the probability of a return below the
     minimum acceptable return (the "disaster level"); for normally distributed returns that is the
-    portfolio with the highest Safety-First Ratio, as the probability is N(-Ratio). With
+    portfolio with the highest Safety-First Ratio, as the probability is $$N(-Ratio)$$. With
     the risk-free rate as the threshold the ratio is the Sharpe Ratio (see
-    `get_sharpe_ratio`). The standard deviation is the sample one (with n - 1 in the denominator), and the
+    `get_sharpe_ratio`). The standard deviation is the sample one (with $$n - 1$$ in the denominator), and the
     threshold is in the units of the returns: per observation, so a daily threshold for
     daily returns. A "within period" (period, date) Multi Index gives one ratio per period,
     and with a window each column is taken over its own trading days.
@@ -2730,17 +2729,17 @@ def get_average_largest_drawdown(
     window: int | None = None,
 ) -> pd.Series | pd.DataFrame | float:
     """
-    Calculate the Average Largest Drawdown D_Lar (Bacon, 2008): the mean depth of the d deepest
+    Calculate the Average Largest Drawdown $$D_Lar$$ (Bacon, 2008): the mean depth of the d deepest
     drawdowns, each measured from its peak to its trough.
 
     The formula is as follows:
 
     - D_Lar = sum(j=1..d, Trough_j) / d
 
-    Where Trough_1, Trough_2 and so on are the depths of the drawdown episodes (runs of
+    Where $$Trough_1$$, $$Trough_2$$ and so on are the depths of the drawdown episodes (runs of
     observations below the running peak, an episode that has not recovered by the end
     included), deepest first, as in `risk_model.get_drawdown_table`, and d is the number
-    of largest drawdowns, or the number of episodes when there are fewer. d = 1 gives the
+    of largest drawdowns, or the number of episodes when there are fewer. $$d = 1$$ gives the
     Maximum Drawdown, and a d at least the number of episodes the average depth of all of
     them (Bacon's Average Drawdown).
 
@@ -2882,13 +2881,13 @@ def get_sterling_ratio(
 
     - Sterling Ratio = Return / (abs(D_Lar) + Adjustment)
 
-    Where D_Lar is the Average Largest Drawdown, the mean depth of the d deepest drawdowns
+    Where $$D_Lar$$ is the Average Largest Drawdown, the mean depth of the d deepest drawdowns
     (peak to trough, see `get_average_largest_drawdown`), and the Adjustment conventionally
-    10%. With d = 1, D_Lar is the Maximum Drawdown, which is the Sterling Ratio of
+    10%. With $$d = 1$$, $$D_Lar$$ is the Maximum Drawdown, which is the Sterling Ratio of
     PerformanceAnalytics (with the annualized return over the whole sample).
     The original form of Deane Sterling Jones, popularised by Kestner (1996), divides the
     compound annual return of the last three years by the average of the maximum drawdown of
-    each of those years plus 10% instead: an average of annual maxima, whereas D_Lar averages
+    each of those years plus 10% instead: an average of annual maxima, whereas $$D_Lar$$ averages
     the deepest drawdowns wherever they fall.
 
     For more information, see the following sources:
@@ -3010,8 +3009,8 @@ def get_burke_ratio(
     - Burke Ratio = Excess Return / sqrt(sum(d=1..D, Drawdown_d^2))
     - Modified Burke Ratio = Excess Return / sqrt(sum(d=1..D, Drawdown_d^2) / N)
 
-    Where Drawdown_d are the D drawdowns and N is the number of observations the drawdowns are
-    measured over, so the Modified Burke Ratio equals the Burke Ratio times sqrt(N). The modified
+    Where $$Drawdown_d$$ are the D drawdowns and N is the number of observations the drawdowns are
+    measured over, so the Modified Burke Ratio equals the Burke Ratio times $$sqrt(N)$$. The modified
     ratio divides by the root mean square drawdown instead of the root of the sum, so it no
     longer shrinks as the history gets longer.
 
@@ -3085,7 +3084,7 @@ def get_pain_ratio(
 
 def _geometric_mean_return(returns: pd.Series | pd.DataFrame) -> pd.Series | float:
     """
-    The geometric average return per observation, (PRODUCT(1 + r))^(1 / n) - 1, over the
+    The geometric average return per observation, $$(prod(1 + r))^(1 / n) - 1$$, over the
     non-missing returns of each column.
 
     Args:
@@ -3110,11 +3109,11 @@ def _get_capture_ratio(
     return of the asset over the observations in which the benchmark rose (fell, or all of
     them), divided by the average return of the benchmark over those same observations.
 
-        - geometric (Morningstar): ((PRODUCT(1 + Asset Return))^(1 / n) - 1)
-          / ((PRODUCT(1 + Benchmark Return))^(1 / n) - 1)
-        - annualized (empyrical): ((PRODUCT(1 + Asset Return))^(P / n) - 1)
-          / ((PRODUCT(1 + Benchmark Return))^(P / n) - 1)
-        - arithmetic (PerformanceAnalytics): SUM(Asset Return) / SUM(Benchmark Return)
+        - geometric (Morningstar): ($$(prod(1 + Asset Return))^(1 / n) - 1$$)
+          / ($$(prod(1 + Benchmark Return))^(1 / n) - 1$$)
+        - annualized (empyrical): ($$(prod(1 + Asset Return))^(P / n) - 1$$)
+          / ($$(prod(1 + Benchmark Return))^(P / n) - 1$$)
+        - arithmetic (PerformanceAnalytics): $$sum(Asset Return) / sum(Benchmark Return)$$
 
     Where n is the number of observations with a positive (negative) benchmark return
     on which the asset also has a return, so that both averages cover the same dates, and
@@ -3402,9 +3401,9 @@ def get_up_down_number(
     - Up Number = N_{Up,Gain} / N_Up
     - Down Number = N_{Down,Loss} / N_Down
 
-    Where N_Up is the number of periods with a Benchmark Return above 0 and N_{Up,Gain} the number of those
-    with an Asset Return above 0, N_Down the number of periods with a Benchmark Return below 0 and
-    N_{Down,Loss} the number of those with an Asset Return below 0.
+    Where $$N_Up$$ is the number of periods with a Benchmark Return above 0 and $$N_{Up,Gain}$$ the number of those
+    with an Asset Return above 0, $$N_Down$$ the number of periods with a Benchmark Return below 0 and
+    $$N_{Down,Loss}$$ the number of those with an Asset Return below 0.
 
     Periods in which the asset has no return are left out of both counts.
 
@@ -3470,7 +3469,7 @@ def get_win_rate(
 
     - Win Rate = N_Win / N
 
-    Where N is the number of periods with both an Asset and a Benchmark Return and N_Win the number of those
+    Where N is the number of periods with both an Asset and a Benchmark Return and $$N_Win$$ the number of those
     with an Asset Return above the Benchmark Return.
 
     In up or down markets only the periods in which the benchmark rose (Benchmark Return > 0)
@@ -3848,7 +3847,7 @@ def get_d_ratio(
 
     - d Ratio = n_d * sum(i=1..N, abs(min(Return_i, 0))) / (n_u * sum(i=1..N, max(Return_i, 0)))
 
-    Where n_d is the number of negative returns and n_u the number of positive returns. It is
+    Where $$n_d$$ is the number of negative returns and $$n_u$$ the number of positive returns. It is
     the inverse of the Bernardo-Ledoit (gain-loss) ratio weighted by the frequencies of the
     losses and gains. Lower is better: 0 means there were no losses at all.
 
@@ -3934,7 +3933,7 @@ def get_prospect_ratio(
     - Downside Deviation = sqrt(sum(i=1..N, min(Return_i - MAR, 0)^2) / N)
 
     Where N is the number of returns, MAR the minimum acceptable return per observation and
-    lambda the loss aversion, 2.25 as estimated by Tversky and Kahneman (1992).
+    $$lambda$$ the loss aversion, 2.25 as estimated by Tversky and Kahneman (1992).
 
     For more information, see the following sources:
 
@@ -4059,9 +4058,9 @@ def get_omega_excess_return(
     - Omega Excess Return = Return - 3 * beta_S * sigma_DB^2
     - beta_S = sigma_D / sigma_DB
 
-    Which equals Return - 3 * sigma_D * sigma_DB. Where sigma_D and sigma_DB are the downside
+    Which equals $$Return - 3 * sigma_D * sigma_DB$$. Where $$sigma_D$$ and $$sigma_DB$$ are the downside
     deviations of the asset and the benchmark below the minimum acceptable return, over the same
-    horizon as the return, and beta_S the style beta.
+    horizon as the return, and $$beta_S$$ the style beta.
 
     For more information, see the following sources:
 
@@ -4126,8 +4125,8 @@ def get_return_statistics(
     - Lower Confidence Limit = Mean Return - t(1 - (1 - c) / 2, n - 1) * Standard Error
     - Upper Confidence Limit = Mean Return + t(1 - (1 - c) / 2, n - 1) * Standard Error
 
-    Where n is the number of returns, N_Pos the number of positive and N_Neg the number of
-    negative returns, Q_k the k-th percentile of the returns, c the confidence level, t the
+    Where n is the number of returns, $$N_Pos$$ the number of positive and $$N_Neg$$ the number of
+    negative returns, $$Q_k$$ the k-th percentile of the returns, c the confidence level, t the
     quantile of Student's t distribution and P the returns in a year (see
     `get_annualized_return`). The Maximum Consecutive Wins (Losses) is the longest run of
     positive (negative) returns.
@@ -4337,7 +4336,7 @@ def get_kelly_criterion(
     The first line is the discrete form and the second the continuous form. The discrete form is Kelly's (1956) bet with
     a probability of winning and a ratio of the average win to the average loss, calculated from the returns (a zero
     return counting as neither). The continuous form is Thorp's (2006) for returns that are (close to) normally
-    distributed, on excess returns over the risk free rate, with the sample variance (with n - 1 in the denominator);
+    distributed, on excess returns over the risk free rate, with the sample variance (with $$n - 1$$ in the denominator);
     its value does not depend on the return frequency, since the average and the variance scale alike. A value above 1
     means borrowing to invest, a negative value means the edge is negative (short or stay out).
 
@@ -4458,8 +4457,8 @@ def get_compound_growth_rate(
         - CGR = (Final Value / Initial Value) ^ (1 / Number of Periods) - 1
 
     Note that `periods` is the number of compounding *intervals* between the first and
-    the last observation, which for a series of N observations is N - 1, not N. Passing
-    N instead of N - 1 systematically understates the growth rate (e.g. ten year-end
+    the last observation, which for a series of N observations is $$N - 1$$, not N. Passing
+    N instead of $$N - 1$$ systematically understates the growth rate (e.g. ten year-end
     prices span nine years of compounding, not ten).
 
     Args:
@@ -5038,7 +5037,7 @@ def get_residual_standard_deviation(
         - Beta = Cov(Asset Excess Return, Benchmark Excess Return) / Var(Benchmark Excess Return)
         - Residual Variance = Var(Asset Excess Return) - Beta^2 * Var(Benchmark Excess Return)
 
-    All three moments are sample moments (with n - 1 in the denominator), so the residual variance is the sum of
+    All three moments are sample moments (with $$n - 1$$ in the denominator), so the residual variance is the sum of
     the squared residuals divided by the number of returns minus 1, the sample variance of the
     residuals. Taking the standard deviation of residuals that each come from the Beta of
     a different window instead would mix regressions and need two windows of returns
@@ -5114,7 +5113,7 @@ def get_fama_decomposition(
     benchmarks:
 
         - one using the portfolio's actual Beta (systematic risk only), and
-        - one using the portfolio's actual *total* risk ratio Sigma_Portfolio / Sigma_Market
+        - one using the portfolio's actual *total* risk ratio $$Sigma_Portfolio / Sigma_Market$$
         in place of Beta, i.e. the return CAPM would imply if the portfolio's entire
         standard deviation (not just its market-correlated slice) were systematic.
 
@@ -5124,20 +5123,20 @@ def get_fama_decomposition(
       Risk Free Rate)
     - Diversification = (Sigma_Portfolio / Sigma_Market - Beta) * (Benchmark Return - Risk Free Rate)
 
-    Where the Diversification is the difference of the two CAPM-implied returns, Risk Free Rate +
-    (Sigma_Portfolio / Sigma_Market) * (Benchmark Return − Risk-Free Rate) minus Risk Free Rate + Beta *
-    (Benchmark Return − Risk-Free Rate).
+    Where the Diversification is the difference of the two CAPM-implied returns,
+    $$Risk Free Rate + Sigma_Portfolio / Sigma_Market * (Benchmark Return - Risk Free Rate)$$ minus
+    $$Risk Free Rate + Beta * (Benchmark Return - Risk Free Rate)$$.
 
     Selectivity is the return earned above what would be required for a *fully
     diversified* portfolio carrying the same total risk, i.e. genuine security selection
     or timing skill. Diversification is the extra return the manager left on the table (if
     positive, it is a cost) by taking on unsystematic risk that a fully diversified
-    portfolio of the same total risk would not have: Sigma_Portfolio / Sigma_Market >= Beta
+    portfolio of the same total risk would not have: $$Sigma_Portfolio / Sigma_Market >= Beta$$
     always holds (since Beta only captures the market-correlated fraction of total risk),
-    so Diversification >= 0 whenever Beta < Sigma_Portfolio / Sigma_Market, i.e. whenever
+    so $$Diversification >= 0$$ whenever $$Beta < Sigma_Portfolio / Sigma_Market$$, i.e. whenever
     the portfolio is not perfectly diversified relative to the benchmark.
 
-    Selectivity + Diversification + Beta * (Benchmark Return − Risk-Free Rate) reconstructs
+    $$Selectivity + Diversification + Beta * (Benchmark Return - Risk Free Rate)$$ reconstructs
     the portfolio's total excess return exactly; equivalently, Jensen's Alpha (see
     `get_jensens_alpha`) equals Selectivity + Diversification.
 
@@ -5150,12 +5149,12 @@ def get_fama_decomposition(
 
     Notes:
     - Terminology: in Fama's own (1972) notation, "Selectivity" refers specifically to
-    (Asset Return − Risk-Free Rate) − Beta * (Benchmark Return − Risk-Free Rate), which
+    $$Asset Return - Risk Free Rate - Beta * (Benchmark Return - Risk Free Rate)$$, which
     is exactly Jensen's Alpha (see `get_jensens_alpha`). Fama then splits that quantity
     into "Diversification" and "Net Selectivity", where Net Selectivity is what this
-    function returns as `selectivity`: (Asset Return − Risk-Free Rate) − (Sigma_Portfolio
-    / Sigma_Market) * (Benchmark Return − Risk-Free Rate). The `diversification` return
-    value matches Fama's "Diversification" term exactly. The reconstruction identity
+    function returns as `selectivity`:
+    $$Asset Return - Risk Free Rate - Sigma_Portfolio / Sigma_Market * (Benchmark Return - Risk Free Rate)$$.
+    The `diversification` return value matches Fama's "Diversification" term exactly. The reconstruction identity
     (Net Selectivity + Diversification = Selectivity = Jensen's Alpha) holds regardless
     of which of these two labels is used for the first term, but readers cross-checking
     against the original paper's exact terminology should substitute "Net Selectivity"
@@ -5263,7 +5262,7 @@ def get_adjusted_sharpe_ratio(
     `risk_model.get_kurtosis` returns the excess (Fisher) kurtosis by default (Normal = 0);
     either ask it for the raw (Pearson) kurtosis before passing the result in here, or add 3
     to an excess kurtosis value first. Getting this convention backwards flips the sign
-    of the ((K - 3) / 24) * SR^2 term for any return series that is actually close to
+    of the $$((K - 3) / 24) * SR^2$$ term for any return series that is actually close to
     Normal (where raw kurtosis is close to 3 but excess/Fisher kurtosis is close to 0),
     silently turning a near-zero adjustment into a large, wrong one, so double check which
     convention is being fed in.
@@ -5405,9 +5404,9 @@ def get_rachev_ratio(
     - ES_Right = sum(t=1..n, U_t * Return_t) / sum(t=1..n, U_t)
     - ES_Left = -sum(t=1..n, L_t * Return_t) / sum(t=1..n, L_t)
 
-    Where U_t is 1 when Return_t >= Q(1 - alpha) and 0 otherwise, L_t is 1 when Return_t <= Q(alpha)
-    and 0 otherwise and Q is the quantile of the n returns, so ES_Right is the average of the returns
-    in the upper alpha tail and ES_Left minus the average of those in the lower alpha tail.
+    Where $$U_t$$ is 1 when $$Return_t >= Q(1 - alpha)$$ and 0 otherwise, $$L_t$$ is 1 when $$Return_t <= Q(alpha)$$
+    and 0 otherwise and Q is the quantile of the n returns, so $$ES_Right$$ is the average of the returns
+    in the upper alpha tail and $$ES_Left$$ minus the average of those in the lower alpha tail.
 
     Both tail expected shortfalls are computed by calling the existing
     `financetoolkit.risk.value_at_risk.cvar_model.get_cvar_historic` function — the left tail directly on
@@ -5543,8 +5542,8 @@ def get_treynor_mazuy_model(
 
         - Excess Return = Alpha + Beta * Benchmark Excess Return + Gamma * Benchmark Excess Return^2 + Residuals
 
-    Gamma > 0 indicates positive market-timing ability (the portfolio's beta effectively
-    rises in up markets and falls in down markets); Gamma <= 0 indicates no timing ability.
+    $$Gamma > 0$$ indicates positive market-timing ability (the portfolio's beta effectively
+    rises in up markets and falls in down markets); $$Gamma <= 0$$ indicates no timing ability.
     Alpha in this regression captures selectivity net of any timing effect already absorbed
     by Gamma.
 
@@ -5601,10 +5600,10 @@ def get_henriksson_merton_model(
 
     - Excess Return = Alpha + Beta_1 * Benchmark Excess Return + Beta_2 * max(Benchmark Excess Return, 0) + Residuals
 
-    Beta_1 is the "down-market" Beta (the portfolio's market exposure when the benchmark
-    excess return is negative), and Beta_1 + Beta_2 is the "up-market" Beta (exposure when
-    the benchmark excess return is positive). Beta_2 > 0 indicates positive market-timing
-    ability (higher exposure in up markets than down markets); Beta_2 <= 0 indicates no
+    $$Beta_1$$ is the "down-market" Beta (the portfolio's market exposure when the benchmark
+    excess return is negative), and $$Beta_1 + Beta_2$$ is the "up-market" Beta (exposure when
+    the benchmark excess return is positive). $$Beta_2 > 0$$ indicates positive market-timing
+    ability (higher exposure in up markets than down markets); $$Beta_2 <= 0$$ indicates no
     timing ability.
 
     Also known as: Henriksson-Merton piecewise timing model, HM model.
@@ -5656,7 +5655,7 @@ def get_style_weights(returns: pd.Series, style_returns: pd.DataFrame) -> pd.Ser
 
     - Tracking Variance = var(Fund) - 2 * w' * C_SF + w' * C_S * w
 
-    Where w are the weights, C_SF the covariances of the styles with the fund and C_S the covariance matrix of the
+    Where w are the weights, $$C_SF$$ the covariances of the styles with the fund and $$C_S$$ the covariance matrix of the
     styles, so the weights solve a quadratic programme in the covariances. It is scaled by the fund's variance and
     solved with its exact gradients: on daily returns the tracking variance is around 1e-6, so small that the
     optimizer's tolerance would otherwise stop it before the weights settle in the fourth decimal.
@@ -5722,8 +5721,8 @@ def get_style_analysis(
 
     - Selection Return_t = Fund Return_t - sum(j=1..J, w_j * Style Return_{j,t})
 
-    Where the weights w_j of the J styles minimize the variance of the Selection Return, with
-    0 <= w_j <= 1 and the weights adding up to 1.
+    Where the weights $$w_j$$ of the J styles minimize the variance of the Selection Return, with
+    every $$w_j$$ between 0 and 1 and the weights adding up to 1.
 
     The other figures are in-sample, measured over the same returns the weights are fitted
     to: the part of the fund's return the styles do not explain is the Selection Return, its
@@ -5959,9 +5958,9 @@ def get_lo_annualization_factor(
 
     - eta(q) = q / sqrt(q + 2 * sum(k=1..q-1, (q - k) * rho_k))
 
-    Where q is `periods_per_year` and rho_k the autocorrelation of the returns at lag k. The
+    Where q is `periods_per_year` and $$rho_k$$ the autocorrelation of the returns at lag k. The
     autocorrelations beyond those passed in are taken as 0. Without autocorrelation η(q)
-    equals SQRT(q), the usual annualization factor; positive autocorrelation (e.g. smoothed
+    equals $$sqrt(q)$$, the usual annualization factor; positive autocorrelation (e.g. smoothed
     returns of illiquid assets or hedge funds) makes it smaller, negative autocorrelation
     larger. When the term under the square root is not positive, the factor is undefined
     and NaN is returned.
@@ -6000,7 +5999,7 @@ def get_lo_sharpe_ratio(
     volatility over a year, with the annualization corrected for the serial correlation of the
     returns, over the whole sample or within every rolling window.
 
-    The usual annualized Sharpe ratio, SQRT(q) * SR, assumes the returns are independent.
+    The usual annualized Sharpe ratio, $$sqrt(q) * SR$$, assumes the returns are independent.
     When returns are autocorrelated, the variance of a q-period return is no longer q times
     the variance of a one-period return. The formula for the q-period Sharpe ratio of Lo is as
     follows:
@@ -6008,21 +6007,20 @@ def get_lo_sharpe_ratio(
     - SR(q) = eta(q) * SR
     - eta(q) = q / sqrt(q + 2 * sum(k=1..q-1, (q - k) * rho_k))
 
-    Where SR is the Sharpe ratio of one period (mean excess return divided by its sample
-    standard deviation with n - 1 in the denominator), q is `periods_per_year` and rho_k the sample autocorrelation
-    at lag k (Box-Jenkins estimator). The sample autocorrelations at lags close to the
-    sample size rest on very few pairs, so the sum includes `lags` lags and takes the
-    autocorrelations beyond them as 0. By default `lags` follows the Newey and West (1994)
-    rule floor(4 * (n / 100)^(2/9)), capped at q - 1 (Lo's formula itself), with n the
-    number of returns (of the window).
+    Where SR is the Sharpe ratio of one period (mean excess return divided by its sample standard deviation with $$n - 1$$
+    in the denominator), q is `periods_per_year` and $$rho_k$$ the sample autocorrelation at lag k (Box-Jenkins
+    estimator). The sample autocorrelations at lags close to the sample size rest on very few pairs, so the sum includes
+    `lags` lags and takes the autocorrelations beyond them as 0. By default `lags` follows the Newey and West (1994) rule
+    $$floor(4 * (n / 100)^(2/9))$$, capped at $$q - 1$$ (Lo's formula itself), with n the number of returns (of the
+    window).
 
     The sample autocorrelation is biased towards a negative value: for independent returns
-    its expectation is −(n − k) / (n · (n − 1)) (Moran, 1948), since the deviations from the
-    sample mean sum to zero. Weighted by (q − k) these small biases add up and would raise
-    η(q) above SQRT(q) on short samples (by about 7% for a quarter of daily returns), so each
-    ρ_k is bias corrected with ρ_k + (n − k) / (n · (n − 1)) first. Below 30 observations the
-    standard error of each ρ_k (about 1 / SQRT(n)) is too large for a meaningful η(q), since
-    the (q − k) weights magnify it, and NaN is returned.
+    its expectation is $$-(n - k) / (n * (n - 1))$$ (Moran, 1948), since the deviations from the
+    sample mean sum to zero. Weighted by $$q - k$$ these small biases add up and would raise
+    $$eta(q)$$ above $$sqrt(q)$$ on short samples (by about 7% for a quarter of daily returns), so each
+    $$rho_k$$ is bias corrected with $$rho_k + (n - k) / (n * (n - 1))$$ first. Below 30 observations the
+    standard error of each $$rho_k$$ (about $$1 / sqrt(n)$$) is too large for a meaningful $$eta(q)$$, since
+    the $$q - k$$ weights magnify it, and NaN is returned.
 
     For more information about the method, see the following papers:
 
@@ -6116,12 +6114,13 @@ def get_sharpe_ratio_standard_error(
 
     The first line is for normally and independently distributed returns (Lo, 2002, equation
     9). The second is for independent but skewed and fat-tailed returns (Mertens, 2002; Bailey
-    & López de Prado, 2012), with gamma_3 the skewness and gamma_4 the non-excess (raw)
+    & López de Prado, 2012), with $$gamma_3$$ the skewness and $$gamma_4$$ the non-excess (raw)
     kurtosis; it is the standard error inside the Probabilistic Sharpe Ratio. The third (GMM)
     is for returns that may also be serially correlated and heteroskedastic (Lo, 2002,
-    Appendix): with θ = (μ, σ²) and g(θ) = μ / σ, D is the gradient ∂g/∂θ = (1 / σ, −μ / (2σ³))
-    and Sigma the Newey and West (1987) long-run covariance of the moment conditions
-    (x_t − μ, (x_t − μ)² − σ²) with Bartlett weights over `lags` lags (σ² with 1 / n, as in GMM).
+    Appendix): with the parameters $$mu$$ and $$sigma^2$$ in $$theta$$ and $$g(theta) = mu / sigma$$, D is the
+    gradient of g to $$mu$$ and $$sigma^2$$, which holds $$1 / sigma$$ and $$-mu / (2 * sigma^3)$$, and $$Sigma$$ the
+    Newey and West (1987) long-run covariance of the moment conditions $$x_t - mu$$ and
+    $$(x_t - mu)^2 - sigma^2$$ with Bartlett weights over `lags` lags ($$sigma^2$$ with 1 / n, as in GMM).
 
     With independent normal returns the three agree as n grows; without lags the GMM and
     non-normal errors differ only by the finite-sample corrections of the moments.
@@ -6217,8 +6216,8 @@ def get_sharpe_ratio_difference(
     lags: int | None = None,
 ) -> pd.Series:
     """
-    Calculate the Sharpe ratio difference test: whether two Sharpe ratios differ (H0: SR_a =
-    SR_b), on the dates both have an excess return, with a two-sided p-value from the standard
+    Calculate the Sharpe ratio difference test: whether two Sharpe ratios differ (the null
+    hypothesis is $$SR_a = SR_b$$), on the dates both have an excess return, with a two-sided p-value from the standard
     normal distribution.
 
     The formulas are as follows, with n the number of paired observations:
@@ -6229,15 +6228,15 @@ def get_sharpe_ratio_difference(
     - Psi = n / (n - 4) * (Gamma_0 + sum(j=1..L, (1 - j / (L + 1)) * (Gamma_j + Gamma_j')))
     - Gamma_j = sum(t=j+1..n, y_t * y(t-j)') / n
 
-    The first z line is the Jobson and Korkie (1981) test as corrected by Memmel (2003), for
-    independent and jointly normal returns, with SR = mean / standard deviation (n - 1 in the
-    denominator) and rho the correlation of the two excess returns. The second is the HAC test
-    of Ledoit and Wolf (2008, section 3.1), robust to fat tails and serial correlation: with
-    v = (mu_a, mu_b, gamma_a, gamma_b) the means and the mean squares (gamma = mean(r²)),
-    Delta = f(v), G is its gradient (gamma_a / c_a, −gamma_b / c_b, −mu_a / (2 * c_a),
-    mu_b / (2 * c_b)), with c_a = (gamma_a - mu_a^2)^(3/2) and c_b = (gamma_b - mu_b^2)^(3/2)
-    the cubed standard deviations, and Psi the Bartlett (Newey and West 1987) kernel estimate of the
-    long-run covariance of y_t = (r_a − mu_a, r_b − mu_b, r_a² − gamma_a, r_b² − gamma_b).
+    The first z line is the Jobson and Korkie (1981) test as corrected by Memmel (2003), for independent and jointly
+    normal returns, with SR = mean / standard deviation ($$n - 1$$ in the denominator) and rho the correlation of the
+    two excess returns. The second is the HAC test of Ledoit and Wolf (2008, section 3.1), robust to fat tails and
+    serial correlation: with v holding $$mu_a$$, $$mu_b$$, $$gamma_a$$ and $$gamma_b$$, the means and the mean squares
+    ($$gamma = mean(r^2)$$), $$Delta = f(v)$$, G is its gradient, which holds $$gamma_a / c_a$$, $$-gamma_b / c_b$$,
+    $$-mu_a / (2 * c_a)$$ and $$mu_b / (2 * c_b)$$, with $$c_a = (gamma_a - mu_a^2)^(3/2)$$ and
+    $$c_b = (gamma_b - mu_b^2)^(3/2)$$ the cubed standard deviations, and $$Psi$$ the Bartlett (Newey and West 1987)
+    kernel estimate of the long-run covariance of $$y_t$$, which holds $$r_a - mu_a$$, $$r_b - mu_b$$,
+    $$r_a^2 - gamma_a$$ and $$r_b^2 - gamma_b$$.
 
     Args:
         excess_returns (pd.Series): The excess returns of the first asset.
@@ -6388,12 +6387,12 @@ def get_minimum_track_record_length(
 
     - MinTRL = 1 + (1 - gamma_3 * SR + (gamma_4 - 1) / 4 * SR^2) * (Z_alpha / (SR - SR_star))^2
 
-    Where SR is the observed Sharpe ratio of one period, SR_star the benchmark Sharpe ratio on
-    the same scale, gamma_3 the skewness and gamma_4 the non-excess (raw) kurtosis of the returns
-    (3 for a normal distribution) and Z_alpha the standard normal quantile at the confidence
+    Where SR is the observed Sharpe ratio of one period, $$SR_star$$ the benchmark Sharpe ratio on
+    the same scale, $$gamma_3$$ the skewness and $$gamma_4$$ the non-excess (raw) kurtosis of the returns
+    (3 for a normal distribution) and $$Z_alpha$$ the standard normal quantile at the confidence
     level. It is the n at which the Probabilistic Sharpe Ratio reaches the confidence
-    level: with n = MinTRL observations, PSR(SR_star) = confidence_level. When SR does not exceed
-    SR_star, no track record is long enough and the result is NaN.
+    level: with $$n = MinTRL$$ observations, $$PSR(SR_star) = `confidence_level`$$. When SR does not exceed
+    $$SR_star$$, no track record is long enough and the result is NaN.
 
     For more information about the method, see the following paper:
 
@@ -6456,7 +6455,7 @@ def get_co_moment(
 
     Where b is the demeaned benchmark return and a the demeaned asset return (standardized
     co-moment) or the residual of the asset's regression on the benchmark (residual
-    co-moment), over the dates both have a return, with population moments (1 / n).
+    co-moment), over the dates both have a return, with population moments ($$1 / n$$).
 
     Args:
         returns (pd.Series | pd.DataFrame): The asset returns. With a "within period"
@@ -6533,10 +6532,10 @@ def get_coskewness(
     - r_i = alpha + beta * r_m + epsilon_i
 
     The first line is the standardized co-skewness and the second the residual co-skewness
-    (Harvey and Siddique, 2000, equation 11). Where r_i is the asset return, r_m the benchmark
-    return and epsilon_i the residual of the regression in the last line. The residual version removes the part
+    (Harvey and Siddique, 2000, equation 11). Where $$r_i$$ is the asset return, $$r_m$$ the benchmark
+    return and $$epsilon_i$$ the residual of the regression in the last line. The residual version removes the part
     of the asset's return the market explains, so it does not carry the market's own
-    skewness through the beta. The expectations are population moments (1 / n) over the
+    skewness through the beta. The expectations are population moments ($$1 / n$$) over the
     dates both have a return, so σ_i and σ_m use 1 / n as well and the measure does not
     depend on the scale of the returns.
 
@@ -6584,12 +6583,12 @@ def get_cokurtosis(
     - epsilon_m = r_m - mu_m
     - r_i = alpha + beta * r_m + epsilon_i
 
-    The first line is the standardized and the second the residual co-kurtosis. Where r_i is
-    the asset return, r_m the benchmark return and epsilon_i the residual of the regression in
+    The first line is the standardized and the second the residual co-kurtosis. Where $$r_i$$ is
+    the asset return, $$r_m$$ the benchmark return and $$epsilon_i$$ the residual of the regression in
     the last line, the residual form Harvey and Siddique
     (2000) use for co-skewness. For an asset equal to the market the standardized
     co-kurtosis is the market's (non-excess) kurtosis, 3 for normal returns. The
-    expectations are population moments (1 / n) over the dates both have a return.
+    expectations are population moments ($$1 / n$$) over the dates both have a return.
 
     For more information about the method, see the following papers:
 
@@ -6711,8 +6710,8 @@ def get_outperformance_probability(
     - Window Return = prod(i=1..W, 1 + Return_i) - 1
     - Probability of Outperformance = N_Above / N_Differ
 
-    Where the product runs over the W returns of the window, N_Above is the number of windows
-    with a Window Return above the Benchmark Window Return and N_Differ the number of windows in
+    Where the product runs over the W returns of the window, $$N_Above$$ is the number of windows
+    with a Window Return above the Benchmark Window Return and $$N_Differ$$ the number of windows in
     which the two differ.
 
     The windows end at every period from the first full window onwards, so consecutive
@@ -6882,9 +6881,9 @@ def get_beta_fragility_heuristic(
     - w_low = (Benchmark_high - Benchmark_middle) / (Benchmark_high - Benchmark_low)
     - w_high = (Benchmark_middle - Benchmark_low) / (Benchmark_high - Benchmark_low)
 
-    Where low, middle (position n // 2) and high are the observations with the lowest, median and highest benchmark return
-    (both weights 0.5 when the benchmark does not move). A negative H means the asset's returns are concave in the
-    market's returns (it loses more in large falls than a linear Beta suggests), a sign of fragility.
+    Where low, middle (position $$floor(n / 2)$$) and high are the observations with the lowest, median and highest
+    benchmark return (both weights 0.5 when the benchmark does not move). A negative H means the asset's returns are
+    concave in the market's returns (it loses more in large falls than a linear Beta suggests), a sign of fragility.
 
     For more information, see the following sources:
 
@@ -7077,7 +7076,7 @@ def get_risk_decomposition(
 
     Notes:
     - PerformanceAnalytics' SpecificRisk divides the residual variance by n where the standard
-    deviations here divide by n - 1.
+    deviations here divide by $$n - 1$$.
     """
     pairs = pd.concat(
         [excess_returns, benchmark_excess_returns], axis=1, keys=[0, 1]
@@ -7181,7 +7180,7 @@ def get_regression_epsilon(
     benchmark_period_excess_return: float,
 ) -> float:
     """
-    Calculate the regression epsilon of Bacon (2008): the part of the asset's return over a
+    Calculate the regression $$epsilon$$ of Bacon (2008): the part of the asset's return over a
     period that its single factor (CAPM) regression does not predict.
 
     The formula is as follows:
@@ -7235,7 +7234,7 @@ def get_log_returns(returns: pd.Series | pd.DataFrame) -> pd.Series | pd.DataFra
 
     - Log Return = ln(1 + Return)
 
-    Which equals ln(Price_t / Price_t-1).
+    Which equals $$ln(Price_t / Price_t-1)$$.
 
     Log returns add up over time where simple returns compound: the sum of the log returns of
     the days in a year is the log return of the year.
@@ -7270,7 +7269,7 @@ def get_geltner_returns(returns: pd.Series | pd.DataFrame) -> pd.Series | pd.Dat
 
     - Unsmoothed Return_t = (Return_t - rho_1 * Return(t-1)) / (1 - rho_1)
 
-    Where rho_1 is the first order autocorrelation of each column's own returns (the sample
+    Where $$rho_1$$ is the first order autocorrelation of each column's own returns (the sample
     autocorrelation of `financetoolkit.risk.risk_model.get_autocorrelation`, deviations from
     the mean divided by the sum of squared deviations). The first return has no predecessor
     and is NaN.
@@ -7321,11 +7320,11 @@ def get_smoothing_index(returns: pd.Series, order: int = 2) -> pd.Series:
     - sum(j=0..k, theta_j) = 1
     - Smoothing Index = sum(j=0..k, theta_j^2)
 
-    The weights theta_j are those of a moving average model of order k = `order` fitted by exact
+    The weights $$theta_j$$ are those of a moving average model of order k = `order` fitted by exact
     maximum likelihood (a Gaussian MA(k) without a mean, invertible), divided by 1 + MA1 + ... + MAk
     so they add up to 1. The Smoothing Index is the ξ of Getmansky, Lo and Makarov. A Smoothing
-    Index of 1 means no smoothing (theta_0 = 1); the lower it
-    is, the more the returns are smoothed, down to 1 / (k + 1) when every period has the same
+    Index of 1 means no smoothing ($$theta_0 = 1$$); the lower it
+    is, the more the returns are smoothed, down to $$1 / (k + 1)$$ when every period has the same
     weight.
 
     For more information, see the following sources:
@@ -7914,7 +7913,7 @@ def _get_bootstrap_chunks(
     seed: int | None = 0,
 ):
     """
-    Yield the positions of `get_bootstrap_samples` in blocks of at most BOOTSTRAP_CHUNK
+    Yield the positions of `get_bootstrap_samples` in blocks of at most `BOOTSTRAP_CHUNK`
     simulations. The blocks are drawn one after the other from one generator, which gives
     the same rows as drawing all simulations at once (numpy draws the rows of `integers` and
     `permuted` in order), so the results do not depend on the block size.
@@ -7962,9 +7961,9 @@ def get_bootstrap_statistics(
     - Wealth_t = prod(s=1..t, 1 + Return_s)
     - Peak_t = max(Peak(t-1), Wealth_t)
 
-    Where the wealth and its running peak start at 1 (Peak_0 = 1), N is the number of returns
+    Where the wealth and its running peak start at 1 ($$Peak_0 = 1$$), N is the number of returns
     and P the returns in a year. Each statistic is summarized
-    by the mean, the median, the standard deviation (with n - 1 in the denominator) and the 5th, 25th, 75th and 95th
+    by the mean, the median, the standard deviation (with $$n - 1$$ in the denominator) and the 5th, 25th, 75th and 95th
     percentiles over the resamples.
 
     For more information, see the following sources:
@@ -8174,7 +8173,7 @@ def get_probability_of_backtest_overfitting(
     Combinatorially Symmetric Cross-Validation (CSCV) of Bailey, Borwein, López de Prado and Zhu
     (2017).
 
-    The history is split into S blocks of equal length. For every way c to choose S / 2 blocks
+    The history is split into S blocks of equal length. For every way c to choose $$S / 2$$ blocks
     as the in-sample period, with the other half as the out-of-sample period, the strategy with
     the highest in-sample Sharpe ratio (mean / standard deviation of the returns) is selected.
     The formula is as follows:
@@ -8185,7 +8184,7 @@ def get_probability_of_backtest_overfitting(
     - I_c = 0 if lambda_c > 0
     - PBO = sum(c=1..C, I_c) / C
 
-    Where Rank_c is the rank of the selected strategy's out-of-sample Sharpe ratio among the N
+    Where $$Rank_c$$ is the rank of the selected strategy's out-of-sample Sharpe ratio among the N
     strategies and C the number of combinations.
 
     The PBO is the probability that the strategy that looked best in-sample performs at or
@@ -8199,12 +8198,12 @@ def get_probability_of_backtest_overfitting(
     - Probability of Loss = sum(c=1..C, L_c) / C
     - Performance Degradation = Slope(SR OOS, SR IS)
 
-    Where the Average Out-of-Sample Rank is 0.5 when the selection adds nothing, L_c is 1 when
-    the selected strategy has an out-of-sample Sharpe ratio below 0 and 0 otherwise, Slope(y, x)
+    Where the Average Out-of-Sample Rank is 0.5 when the selection adds nothing, $$L_c$$ is 1 when
+    the selected strategy has an out-of-sample Sharpe ratio below 0 and 0 otherwise, $$Slope(y, x)$$
     is the least squares slope of the selected strategy's out-of-sample Sharpe ratio (SR OOS) on
     its in-sample Sharpe ratio (SR IS), negative when a high in-sample Sharpe ratio is followed
     by a low one, and the Combinations are the number of in-sample and out-of-sample splits,
-    C = C(S, S / 2).
+    $$C = C(S, S / 2)$$.
 
     For more information, see the following sources:
 
@@ -8323,7 +8322,7 @@ def get_probabilistic_momentum(
 
     Where the Information Ratio is the mean of the return differences over their standard
     deviation, N the number of return differences and T the cumulative Student's t
-    distribution with N - 1 degrees of freedom. A value above 0.5 means the asset has done
+    distribution with $$N - 1$$ degrees of freedom. A value above 0.5 means the asset has done
     better; Varadi switches between two assets only when the confidence passes a threshold
     such as 0.6, rather than on the sign of the difference alone.
 
@@ -8496,9 +8495,9 @@ def get_variability_weighted_return(
     - Deviation_i = V_i / (V_0 * exp(bar(r) * i)) - 1
     - VWR = Annualized Return * (1 - (Std(Deviation) / `maximum_deviation`)^`tau`)
 
-    Where bar(r) is the average log return per period, V the value (growth of 1, V_0 = 1), i
+    Where $$bar(r)$$ is the average log return per period, V the value (growth of 1, $$V_0 = 1$$), i
     runs from 1 to N, P is the number of returns in a year, N the number of returns and Std the sample
-    standard deviation (with n - 1 in the denominator).
+    standard deviation (with $$n - 1$$ in the denominator).
 
     The measure comes from backtrader's VWR analyzer (Daniel Rodriguez), after the "Sharpe
     Ratio: Better with Log Returns" article of crystalbull.com.
@@ -8661,7 +8660,7 @@ def get_return_concentration(returns: pd.Series) -> pd.Series:
     - h = (sum(j=1..N, w_j^2) - 1 / N) / (1 - 1 / N)
     - w_j = x_j / sum(k=1..N, x_k)
 
-    Where x_1 to x_N are N values. The Positive Concentration is h of the returns of 0 or more,
+    Where $$x_1$$ to $$x_N$$ are N values. The Positive Concentration is h of the returns of 0 or more,
     the Negative Concentration h of the returns below 0 and the Time Concentration h of the
     number of returns in each calendar month.
 
@@ -8713,7 +8712,7 @@ def get_binomial_sharpe_ratio(
 
     - SR = ((pi_plus - pi_minus) * p + pi_minus) / ((pi_plus - pi_minus) * sqrt(p * (1 - p))) * sqrt(n)
 
-    Where pi_plus is the gain (`profit_taking`), pi_minus the loss (`stop_loss`, a negative
+    Where $$pi_plus$$ is the gain (`profit_taking`), $$pi_minus$$ the loss (`stop_loss`, a negative
     number), p the `precision` and n the `frequency`.
 
     For more information, see the following book:
@@ -8756,8 +8755,8 @@ def get_implied_precision(
     - c = n * pi_minus^2
     - p_star = (-b + sqrt(b^2 - 4 * a * c)) / (2 * a)
 
-    Where p_star is the implied precision, theta the target Sharpe ratio, n the bets a year,
-    pi_plus the gain and pi_minus the loss.
+    Where $$p_star$$ is the implied precision, theta the target Sharpe ratio, n the bets a year,
+    $$pi_plus$$ the gain and $$pi_minus$$ the loss.
 
     For more information, see the following book:
 
@@ -8800,8 +8799,8 @@ def get_implied_frequency(
 
     - n_star = theta^2 * (pi_plus - pi_minus)^2 * p * (1 - p) / ((pi_plus - pi_minus) * p + pi_minus)^2
 
-    Where n_star is the implied frequency, theta the target Sharpe ratio, p the precision,
-    pi_plus the gain and pi_minus the loss. The squared
+    Where $$n_star$$ is the implied frequency, theta the target Sharpe ratio, p the precision,
+    $$pi_plus$$ the gain and $$pi_minus$$ the loss. The squared
     equation also solves a negative target, so a frequency is only implied when the expected
     return of a bet has the sign of the target.
 
@@ -8852,12 +8851,12 @@ def get_strategy_risk(
     - Binomial Sharpe Ratio = ((pi_plus - pi_minus) * p + pi_minus) / ((pi_plus - pi_minus) * sqrt(p * (1 - p))) * sqrt(n)
     - Probability of Failure = Phi((p_star - p) / sqrt(p * (1 - p) / N))
 
-    Where p is the precision, N_Pos the number of returns above 0, pi_plus the average of the
-    returns above 0 and pi_minus the average of the returns of 0 or below, p_star the Implied
-    Precision and n_star the Implied Frequency that give the target Sharpe ratio theta (see
+    Where p is the precision, $$N_Pos$$ the number of returns above 0, $$pi_plus$$ the average of the
+    returns above 0 and $$pi_minus$$ the average of the returns of 0 or below, $$p_star$$ the Implied
+    Precision and $$n_star$$ the Implied Frequency that give the target Sharpe ratio theta (see
     `get_implied_precision` and `get_implied_frequency`), n the number of bets a year, N the
-    number of returns and Phi the standard normal distribution function: the precision measured
-    over N bets has a standard error of sqrt(p * (1 - p) / N), the spread of its bootstrap
+    number of returns and $$Phi$$ the standard normal distribution function: the precision measured
+    over N bets has a standard error of $$sqrt(p * (1 - p) / N)$$, the spread of its bootstrap
     distribution.
 
     For more information, see the following book and paper:

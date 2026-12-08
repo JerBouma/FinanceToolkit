@@ -23,7 +23,7 @@ def _quantile_regression(
     """
     Fit a simple (one-predictor) linear Quantile Regression of `y` on `x` at quantile
     `tau`, via the standard Koenker & Bassett (1978) Linear Program formulation, which minimizes the
-    Objective over the Intercept, the Slope and the residual parts p_t and m_t under the other lines:
+    Objective over the Intercept, the Slope and the residual parts $$p_t$$ and $$m_t$$ under the other lines:
 
     - Objective = `tau` * sum(t=1..n, p_t) + (1 - `tau`) * sum(t=1..n, m_t)
     - y_t = Intercept + Slope * x_t + p_t - m_t
@@ -205,7 +205,7 @@ def get_marginal_expected_shortfall(
     Conditional Value at Risk of the Risk module are (the paper reports the loss, -MES).
     The quantile interpolates linearly between the two nearest returns. The market return
     on the days the asset did not trade is compounded into the next shared date, and a
-    period with fewer than 1 / alpha shared returns (so that the tail holds less than one
+    period with fewer than $$1 / alpha$$ shared returns (so that the tail holds less than one
     day on average) is NaN.
 
     For more information about the method, see the following paper:
@@ -342,10 +342,10 @@ def get_long_run_marginal_expected_shortfall(
     crisis: an asset with a beta of 1 falls by as much as the market, one with a higher beta
     by more.
 
-    - LRMES = (1 - decline) ^ Beta - 1 = exp(log(1 - decline) * Beta) - 1
+    $$LRMES = (1 - D)^Beta - 1$$, which equals $$exp(ln(1 - D) * Beta) - 1$$, with D the decline.
 
     It is reported as a return, negative for a loss (V-Lab and Brownlees and Engle (2017)
-    report the loss, 1 - exp(log(1 - decline) * Beta)).
+    report the loss, $$1 - exp(ln(1 - D) * Beta)$$).
 
     For more information about the method, see the following papers:
 
@@ -381,8 +381,8 @@ def get_srisk(
 
     Where k is the capital ratio, Debt the book value of the liabilities, Equity the market
     capitalization and LRMES the Long-Run Marginal Expected Shortfall as a return (negative
-    for a loss, so 1 + LRMES is the share of the equity left), which is the formula of
-    Brownlees and Engle (2017) with their LRMES as a loss written as 1 - LRMES. A negative
+    for a loss, so $$1 + LRMES$$ is the share of the equity left), which is the formula of
+    Brownlees and Engle (2017) with their LRMES as a loss written as $$1 - LRMES$$. A negative
     SRISK is a capital surplus. SRISK is in the currency of `total_liabilities` and
     `market_cap`.
 

@@ -86,7 +86,7 @@ def log_server_errors_once() -> Generator[None]:
 def _log_server_error(kind: int | str, message: str, *args) -> None:
     """
     Logs a server error, once per kind (a status code, or "not json") within
-    log_server_errors_once.
+    `log_server_errors_once`.
 
     Args:
         kind (int | str): What failed, which decides whether it was logged in this call.
@@ -119,9 +119,9 @@ REFUSED_API_KEY_MESSAGE = (
 def report_refused_api_key() -> None:
     """
     Reports that FinancialModelingPrep refused the API key, once within
-    log_server_errors_once: a fact about the key rather than about any one request, so it names
+    `log_server_errors_once`: a fact about the key rather than about any one request, so it names
     no endpoint or symbol. Where to get a key follows for users of the package
-    (logger_model.FOR_PACKAGE_USERS), which the MCP server leaves out of its answers.
+    (`logger_model.FOR_PACKAGE_USERS`), which the MCP server leaves out of its answers.
     """
     logged = _server_errors_logged.get()
 
@@ -141,9 +141,9 @@ def report_refused_api_key() -> None:
 def _unanswered(url: str, error: str) -> pd.DataFrame:
     """
     The error frame of a request that FinancialModelingPrep left without its data (see
-    UNANSWERED_REQUESTS), with a warning naming the endpoint and symbol, once per error,
-    endpoint and symbol within log_server_errors_once; a refused key is reported once as a fact
-    about the key (report_refused_api_key), and a probe (error_model.probe_requests) not at all.
+    `UNANSWERED_REQUESTS`), with a warning naming the endpoint and symbol, once per error,
+    endpoint and symbol within `log_server_errors_once`; a refused key is reported once as a fact
+    about the key (`report_refused_api_key`), and a probe (`error_model.probe_requests`) not at all.
     It is logged here, where every request passes, so that a dataset built from several
     requests (the dividends next to the prices) never reads the error as an answer without
     saying so.
@@ -511,7 +511,7 @@ TEMPORARY_FAILURES = (
 
 def _failed_temporarily(response) -> bool:
     """
-    Whether a response of get_financial_data is an error frame for a temporary failure.
+    Whether a response of `get_financial_data` is an error frame for a temporary failure.
 
     Args:
         response: The response, a DataFrame for an error and JSON data otherwise.
@@ -772,8 +772,8 @@ def _unrounded_adjusted_close(
     only differs from the close by its rounding (no dividends in the range: currencies,
     cryptocurrencies, indices and shares that pay none), in which case it is the close.
 
-    The formula is as follows, with the product over the E ex-dividend dates after the day, Dividend_e the dividend
-    and Previous Close_e the close of the day before ex-dividend date e:
+    The formula is as follows, with the product over the E ex-dividend dates after the day, $$Dividend_e$$ the dividend
+    and $$Previous Close_e$$ the close of the day before ex-dividend date e:
 
     - Adj Close = Close * prod(e=1..E, 1 - Dividend_e / Previous Close_e)
 
@@ -4356,7 +4356,7 @@ def get_price_target_history(
     range, so pages are requested until they reach a year before the start date: the
     previous target of a company is looked up over the year before each target, the
     horizon of a price target. Targets the news lists under another company than the
-    article names are credited to the named company (see correct_analyst_companies).
+    article names are credited to the named company (see `correct_analyst_companies`).
 
     Args:
         tickers (list[str] | str): The tickers to retrieve the price targets for.
@@ -4653,7 +4653,7 @@ def get_analyst_consensus(
 
 def _get_records(url: str, user_subscription: str = "Free") -> pd.DataFrame:
     """
-    Retrieves an endpoint like get_financial_data, but builds the frame from the raw
+    Retrieves an endpoint like `get_financial_data`, but builds the frame from the raw
     records so that identifiers stay text. Parsing the response with pandas reads a
     CUSIP such as "46090E103" as the number 4.609e+107, losing it.
 
@@ -4994,7 +4994,7 @@ def get_etf_asset_exposure(
     """
     Retrieves the ETFs and funds that hold each ticker: the shares and market value each
     holds and the weight of the ticker in it (as a decimal), the most shares first.
-    It is the reverse of get_etf_holdings.
+    It is the reverse of `get_etf_holdings`.
 
     Args:
         tickers (list[str] | str): The tickers to retrieve the holders for.

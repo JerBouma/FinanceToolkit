@@ -109,7 +109,7 @@ class LoansFixedIncome:
         - Change = Payment / Payment_0 - 1
 
         Where L is the principal, the amount borrowed, r the rate per payment (the rate divided by the payments per
-        year), n the number of payments (the years times the payments per year) and Payment_0 the Payment on the
+        year), n the number of payments (the years times the payments per year) and $$Payment_0$$ the Payment on the
         first date, the base of the Change.
 
         Also known as: mortgage payment, monthly payment, annuity payment, mortgage calculator,
@@ -146,9 +146,9 @@ class LoansFixedIncome:
             narrowing start_date to the first of them.
 
         Notes:
-        - The rate is that of Economics.get_mortgage_rate_30_year, from FRED when a FRED API key is set and from
+        - The rate is that of `Economics.get_mortgage_rate_30_year`, from FRED when a FRED API key is set and from
           Freddie Mac otherwise.
-        - For a rate of your own, use loan_model.get_loan_payment, which takes a number or a series of rates.
+        - For a rate of your own, use `loan_model.get_loan_payment`, which takes a number or a series of rates.
         - Related measures: the affordable loan, the amortization schedule.
 
         As an example:
@@ -223,7 +223,7 @@ class LoansFixedIncome:
         - Change = Affordable Loan / Affordable Loan_0 - 1
 
         Where P is the payment per period, r the rate per payment (the rate divided by the payments per year), n the
-        number of payments (the years times the payments per year) and Affordable Loan_0 the Affordable Loan on the
+        number of payments (the years times the payments per year) and $$Affordable Loan_0$$ the Affordable Loan on the
         first date, the base of the Change.
 
         Also known as: affordability, how much can I borrow, mortgage affordability, borrowing
@@ -262,7 +262,7 @@ class LoansFixedIncome:
         Notes:
         - By default the payment is the one a 400,000 US dollar loan had at the first rate of the range.
         - The rate comes from FRED when a FRED API key is set and from Freddie Mac otherwise.
-        - For a rate of your own, use loan_model.get_affordable_loan.
+        - For a rate of your own, use `loan_model.get_affordable_loan`.
         - Related measures: the loan payment.
 
         As an example:
@@ -403,7 +403,7 @@ class LoansFixedIncome:
         Notes:
         - The payment is calculated as in the loan payment.
         - The rate comes from FRED when a FRED API key is set and from Freddie Mac otherwise.
-        - For a rate of your own, use loan_model.get_amortization_schedule.
+        - For a rate of your own, use `loan_model.get_amortization_schedule`.
 
         As an example:
 

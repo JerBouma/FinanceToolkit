@@ -28,7 +28,7 @@ def get_fractional_weights(
     d: float, size: int | None = None, threshold: float | None = None
 ) -> np.ndarray:
     """
-    Calculate the weights of the fractional difference operator (1 - L)^d: how much every
+    Calculate the weights of the fractional difference operator $$(1 - L)^d$$: how much every
     past value counts in a fractional difference.
 
     The weights are the binomial series of Hosking (1981) and López de Prado (2018, ch. 5):
@@ -36,7 +36,7 @@ def get_fractional_weights(
     - ω₀ = 1
     - ωₖ = -ωₖ₋₁·(d - k + 1) / k = Π(i=1..k) (i - 1 - d) / i
 
-    For a whole number d the weights end after d + 1 terms (d = 1 gives 1, -1, the first
+    For a whole number d the weights end after $$d + 1$$ terms ($$d = 1$$ gives 1, -1, the first
     difference); for any other d they decay in absolute value without ending.
 
     Referenced against:
@@ -91,9 +91,9 @@ def get_fractional_difference(
     threshold: float | None = None,
 ) -> pd.Series:
     """
-    Calculate the fractional difference of a series, (1 - L)^d applied to its values, which
+    Calculate the fractional difference of a series, $$(1 - L)^d$$ applied to its values, which
     removes as much of the trend as needed for a stationary series while keeping the memory
-    a first difference (d = 1) throws away (López de Prado, 2018, ch. 5).
+    a first difference ($$d = 1$$) throws away (López de Prado, 2018, ch. 5).
 
     The formula is as follows, with Xₜ the series and ωₖ the weights of
     `get_fractional_weights`:
@@ -102,7 +102,7 @@ def get_fractional_difference(
     - lambda_t = sum(j=t+1..n-1, abs(omega_j)) / sum(j=0..n-1, abs(omega_j))
     - FFD_t = sum(k=0..L, omega_k * X(t-k))
 
-    The expanding window is kept from the first t at which lambda_t, the share of the weight
+    The expanding window is kept from the first t at which $$lambda_t$$, the share of the weight
     left out, is at most the threshold (0.01 by default): the values before it miss too much
     of their weight to compare. The fixed-width window (FFD) sums up to L, the last lag whose
     weight is at least the threshold (1e-5 by default) in absolute value: every value has
@@ -182,7 +182,7 @@ def get_minimum_fractional_difference(
     - X_d = FFD(X, d)
     - Correlation = corr(X_d, X)
 
-    for d = 0, `step`, 2 * `step`, ..., 1, with the weight threshold, and the ADF test on X_d
+    for $$d = 0$$, `step`, 2 * `step`, ..., 1, with the weight threshold, and the ADF test on $$X_d$$
     (constant, lags by AIC up to `max_lag`, 1 by default as in Snippet 5.4). The minimum d is
     the smallest d with an ADF p-value below 1 - `confidence`, refined in steps of
     `step` / 10 between the last d that fails and the first that passes.

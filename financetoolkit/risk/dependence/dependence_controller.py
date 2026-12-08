@@ -164,15 +164,16 @@ class DependenceRisk:
         - Upper Tail Dependence = N_{AB,U} / N_{A,U}
         - Lower Tail Dependence = N_{AB,L} / N_{A,L}
 
-        Where A and B are the values of the two assets on their common dates and Q_A and Q_B their empirical
-        quantiles, N_{A,U} the number of dates with A > Q_A(q), N_{AB,U} the number with both A > Q_A(q) and B > Q_B(q),
-        N_{A,L} the number with A <= Q_A(1 - q) and N_{AB,L} the number with both A <= Q_A(1 - q) and B <= Q_B(1 - q).
-        With the gaussian copula both coefficients are 0 (1 only for a correlation of exactly 1), and with the Student-T
-        copula both are 2 * t_(v+1)(-√((v + 1) * (1 - rho) / (1 + rho))), with v the degrees of freedom, rho the Pearson
-        correlation and t_(v+1) the Student-T distribution function.
+        Where A and B are the values of the two assets on their common dates and $$Q_A$$ and $$Q_B$$ their empirical
+        quantiles, $$N_{A,U}$$ the number of dates with $$A > Q_A(q)$$, $$N_{AB,U}$$ the number with both $$A > Q_A(q)$$
+        and $$B > Q_B(q)$$, $$N_{A,L}$$ the number with $$A <= Q_A(1 - q)$$ and $$N_{AB,L}$$ the number with both
+        $$A <= Q_A(1 - q)$$ and $$B <= Q_B(1 - q)$$. With the gaussian copula both coefficients are 0 (1 only for a
+        correlation of exactly 1), and with the Student-T copula both are
+        $$2 * t_{v+1}(-sqrt((v + 1) * (1 - rho) / (1 + rho)))$$, with v the degrees of freedom, $$rho$$ the Pearson
+        correlation and $$t_{v+1}$$ the Student-T distribution function with $$v + 1$$ degrees of freedom.
 
-        The empirical estimate at q = 0.95 rests on the few days on which both assets are in their worst (or best) 5% at
-        the same time, so it needs several years of daily data to be stable. A gaussian dependence of any correlation
+        The empirical estimate at $$q = 0.95$$ rests on the few days on which both assets are in their worst (or best) 5%
+        at the same time, so it needs several years of daily data to be stable. A gaussian dependence of any correlation
         below 1 implies zero tail dependence, so a Lower Tail Dependence Coefficient well above zero means that
         diversification between the two assets is weakest exactly when it is needed.
 
@@ -311,20 +312,23 @@ class DependenceRisk:
 
         - u_i = Rank(A_i) / (n + 1)
         - v_i = Rank(B_i) / (n + 1)
-        - Gaussian Rho = corr(Phi_inv(u), Phi_inv(v))
-        - Student T Rho = sin(pi * Kendall Tau / 2)
-        - Theta = argmax(sum(i=1..n, ln(c(u_i, v_i))))
+        - rho_G = corr(Phi_inv(u), Phi_inv(v))
+        - rho_T = sin(pi * tau / 2)
+        - theta = argmax(sum(i=1..n, ln(c(u_i, v_i))))
         - AIC = 2 * k - 2 * Log Likelihood
 
-        Where A and B are the values of the two assets on their n common dates, Rank the ascending rank, Phi_inv
-        the standard normal quantile, Kendall Tau the rank correlation of Kendall, c the copula density (the
-        Student-T copula maximizes over its Degrees of Freedom too) and k the number of fitted parameters (2 for the
-        Student-T, 1 otherwise). The search bounds are [2.05, 60] for the Degrees of Freedom and, for Theta,
-        [0.0001, 100] (Clayton), [1, 50] (Gumbel) and [-50, 50] (Frank).
+        Where A and B are the values of the two assets on their n common dates, Rank the ascending rank, $$Phi_inv$$
+        the standard normal quantile, $$tau$$ the rank correlation of Kendall, $$rho_G$$ and $$rho_T$$ the correlation of
+        the gaussian and the Student-T copula (the Rho of the result), $$theta$$ the parameter of the Clayton, Gumbel
+        and Frank copulas (the Theta of the result), c the copula density (the Student-T copula maximizes over its
+        Degrees of Freedom too) and k the number of fitted parameters (2 for the Student-T, 1 otherwise). The search
+        bounds are [2.05, 60] for the Degrees of Freedom and, for $$theta$$, [0.0001, 100] (Clayton), [1, 50] (Gumbel)
+        and [-50, 50] (Frank).
 
-        The implied tail dependence is 2^(-1 / Theta) in the lower tail for Clayton, 2 - 2^(1 / Theta) in the
-        upper tail for Gumbel, 2 * t_(v+1)(-√((v + 1) * (1 - Rho) / (1 + Rho))) in both tails for the Student-T
-        and 0 otherwise.
+        The implied tail dependence is $$2^(-1 / theta)$$ in the lower tail for Clayton, $$2 - 2^(1 / theta)$$ in the
+        upper tail for Gumbel, $$2 * t_{v+1}(-sqrt((v + 1) * (1 - rho_T) / (1 + rho_T)))$$ in both tails for the
+        Student-T, with $$t_{v+1}$$ the Student-T distribution function with $$v + 1$$ degrees of freedom, and 0
+        otherwise.
 
         For more information about the method, see:
 
@@ -376,7 +380,7 @@ class DependenceRisk:
 
         Notes:
         - Without a pair, every unique pair among the Toolkit's tickers is calibrated.
-        - Related measures: get_best_fitting_copula, get_copula_simulation.
+        - Related measures: `get_best_fitting_copula`, `get_copula_simulation`.
 
         As an example:
 
@@ -475,11 +479,12 @@ class DependenceRisk:
         - Simulated Return A = Quantile(A, U)
         - Simulated Return B = Quantile(B, V)
 
-        Where Z_1 and Z_2 are standard normal draws with correlation Rho, Phi is the standard normal distribution
-        function, Rho is fitted as for the copula parameters and Quantile is the empirical quantile (linear
-        interpolation) of each asset's own history. The Student-T copula scales (Z_1, Z_2) by √(v / W), with
-        W ~ χ²(v), and maps them with the Student-T distribution function; the Clayton, Gumbel and Frank copulas
-        draw U and T uniformly and solve C(V | U) = T for V.
+        Where $$Z_1$$ and $$Z_2$$ are standard normal draws with correlation $$rho$$, $$Phi$$ is the standard normal
+        distribution function, $$rho$$ is fitted as for the copula parameters and Quantile is the empirical quantile
+        (linear interpolation) of each asset's own history. The Student-T copula scales $$Z_1$$ and $$Z_2$$ by
+        $$sqrt(v / W)$$, with W drawn from the chi-squared distribution with v degrees of freedom, and maps them with the
+        Student-T distribution function; the Clayton, Gumbel and Frank copulas draw U and T uniformly and solve C(V | U) =
+        T for V.
 
         Also known as: copula Monte Carlo.
 
@@ -529,7 +534,7 @@ class DependenceRisk:
         - Without a pair, every unique pair among the Toolkit's tickers is calibrated and simulated, as columns
         grouped under a top-level (Ticker A, Ticker B) column per pair.
         - The formula shows the default gaussian copula with empirical margins.
-        - Related measures: get_copula_parameters, get_best_fitting_copula.
+        - Related measures: `get_copula_parameters`, `get_best_fitting_copula`.
 
         As an example:
 
@@ -750,7 +755,7 @@ class DependenceRisk:
         Notes:
         - Without a pair, every unique pair among the Toolkit's tickers is compared.
         - The families are sorted by AIC, so the top row is the best-fitting family.
-        - Related measures: get_copula_parameters, get_copula_simulation.
+        - Related measures: `get_copula_parameters`, `get_copula_simulation`.
 
         As an example:
 
@@ -877,9 +882,9 @@ class DependenceRisk:
         - CoVaR = Intercept + Slope * VaR_B
         - Delta CoVaR = Slope * (VaR_B - Median(B))
 
-        Where A are the values of the asset and B those of the conditioning asset on their common dates, Q_alpha(A) is
+        Where A are the values of the asset and B those of the conditioning asset on their common dates, $$Q_alpha(A)$$ is
         the alpha-quantile of A given B, the Intercept and Slope come from a linear quantile regression at quantile alpha
-        (minimizing the check loss) and VaR_B is the empirical alpha-quantile of B.
+        (minimizing the check loss) and $$VaR_B$$ is the empirical alpha-quantile of B.
 
         Because the quantile regression is fitted at the alpha quantile, it needs several years of daily data, and the
         result is a statement about co-movement in the tails, not about causality.
@@ -1019,8 +1024,8 @@ class DependenceRisk:
         - I_t = 1 if Market Return_t <= VaR_alpha
         - I_t = 0 if Market Return_t > VaR_alpha
 
-        Where VaR_alpha is the alpha-quantile of the market returns within the period, interpolated linearly between the
-        two nearest returns, so the MES is the average return on the days the market return is at or below it.
+        Where $$VaR_alpha$$ is the alpha-quantile of the market returns within the period, interpolated linearly between
+        the two nearest returns, so the MES is the average return on the days the market return is at or below it.
 
         For more information about the method, see the following paper:
 
@@ -1073,17 +1078,17 @@ class DependenceRisk:
         - The MES is reported as a return, negative for a loss, like the Value at Risk and the Conditional Value at
         Risk (the paper reports the loss, -MES).
         - The formula shows the default alpha of 0.05.
-        - Related measures: get_srisk, get_covar.
+        - Related measures: `get_srisk`, `get_covar`.
         - Each ticker is paired with the market on the days both have a return: a market return on a day the
         ticker did not trade is compounded into the next shared date, so the other tickers of the Toolkit (e.g.
         a cryptocurrency that trades every day) do not change a ticker's MES.
-        - A period with fewer than 1 / alpha shared returns (20 at an alpha of 0.05) is NaN, as its tail would hold
+        - A period with fewer than $$1 / alpha$$ shared returns (20 at an alpha of 0.05) is NaN, as its tail would hold
         less than one day on average.
         - The market itself is left out: its MES is the average of its own worst days, its Conditional Value at
         Risk.
         - Closes on different exchanges are not synchronous (BNP.PA closes hours before SPY), so a market fall
         after the ticker's close shows up in its next day and the MES understates the tail dependence; use a
-        local market index as market_ticker for such tickers.
+        local market index as `market_ticker` for such tickers.
 
         As an example:
 
@@ -1180,9 +1185,9 @@ class DependenceRisk:
         - SRISK = k * Total Liabilities - (1 - k) * (1 + LRMES) * Market Cap
         - SRISK Share = max(SRISK, 0) / sum(i=1..N, max(SRISK_i, 0))
 
-        Where Beta is the market beta of the firm, decline the fall of the market in the crisis (d), k the capital
-        ratio, Total Liabilities those of the balance sheet, Market Cap the market value of the equity and N the number
-        of tickers. The LRMES is the approximation V-Lab publishes (1 - exp(log(1 - d) * Beta)), and 1 + LRMES is the
+        Where Beta is the market beta of the firm, decline the fall of the market in the crisis (d), k the capital ratio,
+        Total Liabilities those of the balance sheet, Market Cap the market value of the equity and N the number of
+        tickers. The LRMES is the approximation V-Lab publishes ($$1 - exp(log(1 - d) * Beta)$$), and $$1 + LRMES$$ is the
         share of the equity left after the crisis.
 
         For more information about the method, see the following papers:
@@ -1248,12 +1253,12 @@ class DependenceRisk:
         Diluted.
         - The LRMES is reported as a return, negative for a loss, like the Marginal Expected Shortfall.
         - The formula shows the default decline of 0.4 and capital ratio of 0.08.
-        - Related measures: get_marginal_expected_shortfall.
+        - Related measures: `get_marginal_expected_shortfall`.
         - SRISK is positive for a capital shortfall and negative for a surplus. Each firm keeps its signed
         SRISK; the SRISK Share (V-Lab's SRISK%) only adds the shortfalls, as a surplus does not offset another
         firm's shortfall in a crisis, so a firm with a surplus has a share of 0.
         - The liabilities and the share count are those of the last fiscal period that ended on or before the
-        last calendar day of the period (filed on or before it with point_in_time), so a fiscal year that ends
+        last calendar day of the period (filed on or before it with `point_in_time`), so a fiscal year that ends
         on a weekend still belongs to its own year and a period never uses figures that were not yet reported.
         A quarterly Toolkit uses the latest quarter, as V-Lab does. The market cap is the traded
         (split-adjusted) Close times the diluted share count, which for periods that coincide with the fiscal
@@ -1444,8 +1449,8 @@ class DependenceRisk:
         - n = max(1, Round(0.2 * N))
         - Standardized Shift = (SMA(AR, `short_window`) - SMA(AR, `long_window`)) / StdDev(AR, `long_window`)
 
-        Where sigma_{E,i}^2 is the variance of the i-th eigenvector (its eigenvalue, from the largest down),
-        sigma_{A,j}^2 the variance of ticker j, N the number of tickers, Round the rounding to the nearest whole
+        Where $$sigma_{E,i}^2$$ is the variance of the i-th eigenvector (its eigenvalue, from the largest down),
+        $$sigma_{A,j}^2$$ the variance of ticker j, N the number of tickers, Round the rounding to the nearest whole
         number and n the number of eigenvectors, about one fifth of the tickers as in the paper. AR is the
         Absorption Ratio, averaged over the last 15 days (the short window) and the last year of 252 days
         (the long window).
@@ -1499,13 +1504,13 @@ class DependenceRisk:
         several countries. The benchmark and a Portfolio are left out.
         - Only the days on which every ticker has a return are used, so a cryptocurrency's weekend returns are
         left out next to stocks.
-        - The first value needs 500 daily returns and the shift another year of values, so set start_date at
+        - The first value needs 500 daily returns and the shift another year of values, so set `start_date` at
         least three years before the dates of interest.
         - With fewer than ten tickers one eigenvector is used and the ratio is the share of the first principal
         component.
         - The covariance matrix of every day is estimated from the last 500 daily returns with exponential weights
         that halve every 250 days into the past, and the standard deviation of the shift is that of the ratio over
-        the last year (with n - 1 in the denominator).
+        the last year (with $$n - 1$$ in the denominator).
 
         As an example:
 
@@ -1602,8 +1607,8 @@ class DependenceRisk:
         - Correlation Surprise = Turbulence / Magnitude Surprise
         - d = y - mu
 
-        Where y are the returns of the N tickers on the day, mu and Sigma the mean and the sample covariance matrix
-        (with n - 1 in the denominator) of their returns before that day and D the diagonal of Σ (the variances,
+        Where y are the returns of the N tickers on the day, $$mu$$ and $$Sigma$$ the mean and the sample covariance
+        matrix (with n - 1 in the denominator) of their returns before that day and D the diagonal of Σ (the variances,
         without the correlations).
 
         The division by N follows Kinlaw and Turkington, so the Turbulence and the Magnitude Surprise average about 1,
@@ -1657,7 +1662,7 @@ class DependenceRisk:
         market, asset classes or currencies. The benchmark and a Portfolio are left out.
         - Only the days on which every ticker has a return are used, so a cryptocurrency's weekend returns are
         left out next to stocks.
-        - The first value needs 756 daily returns before it, so set start_date at least three years before the
+        - The first value needs 756 daily returns before it, so set `start_date` at least three years before the
         dates of interest. Kinlaw and Turkington aggregate the days of a month into a monthly signal; a moving
         average through `transform` (such as "sma:21") does the same.
         - The day itself is not part of its history, so every value is out of sample.

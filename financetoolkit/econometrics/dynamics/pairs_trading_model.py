@@ -15,8 +15,8 @@ def get_half_life(spread: pd.Series) -> float:
     Calculate the half-life of a mean-reverting spread: the time it takes to close half the
     gap to its mean.
 
-    The half-life follows from the AR(1) regression Δs_t = c + λ s_{t-1} + ε_t (the discretized
-    Ornstein-Uhlenbeck process), as -ln(2) / ln(1 + λ).
+    The half-life follows from the AR(1) regression $$Delta s_t = c + lambda * s_{t-1} + epsilon_t$$
+    (the discretized Ornstein-Uhlenbeck process), as $$-ln(2) / ln(1 + lambda)$$.
 
     Args:
         spread (pd.Series): The spread.
@@ -191,10 +191,10 @@ def get_ornstein_uhlenbeck_fit(levels: pd.Series) -> dict[str, float]:
     Fit the discrete Ornstein-Uhlenbeck process: how strongly a series reverts to its
     long-run level.
 
-    The process p_t = c + φ·p_(t-1) + σ·ε_t is fitted by OLS, as López de Prado (2018,
-    section 13.5) estimates it: φ the persistence, E[p] = c / (1 - φ)
-    the level the process reverts to and σ the standard deviation of the residuals
-    (n - 2 degrees of freedom).
+    The process $$p_t = c + phi * p_{t-1} + sigma * epsilon_t$$ is fitted by OLS, as López de Prado
+    (2018, section 13.5) estimates it: $$phi$$ the persistence, $$E(p) = c / (1 - phi)$$ the level the
+    process reverts to and $$sigma$$ the standard deviation of the residuals ($$n - 2$$ degrees of
+    freedom).
 
     Shares similar logic:
     - RiskLabAI, fit_ornstein_uhlenbeck: https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/backtest/ou_trading_rules.py#L269
@@ -296,8 +296,8 @@ def get_trading_rule_mesh(
     Notes:
         Unlike López de Prado, who draws new paths for every mesh point, holds a position
         for up to one step more than the maximum (his loop exits when the holding period
-        exceeds it) and takes the standard deviation with ddof=0, the mesh here uses common
-        paths, the maximum holding period and ddof=1.
+        exceeds it) and takes the standard deviation with n in the denominator, the mesh here uses common
+        paths, the maximum holding period and $$n - 1$$ in the denominator.
     """
     if grid_size < 1 or maximum_threshold <= 0:
         raise ValueError(
@@ -371,10 +371,11 @@ def get_optimal_trading_rule(
 
     The series follows a discrete Ornstein-Uhlenbeck process whose paths are simulated from
     the last observation, as López de Prado (2018, chapter 13) sets out: the process
-    p_t = c + φ·p_(t-1) + σ·ε_t is fitted to the levels by OLS (see
+    $$p_t = c + phi * p_{t-1} + sigma * epsilon_t$$ is fitted to the levels by OLS (see
     `get_ornstein_uhlenbeck_fit`) and `get_trading_rule_mesh` simulates it from the last
-    level p_0 with drift = (c + (φ - 1)·p_0) / σ, which is (1 - φ)·(E[p] - p_0) / σ when the
-    process reverts. The optimal rule is the first mesh point with the highest Sharpe ratio.
+    level $$p_0$$ with $$Drift = (c + (phi - 1) * p_0) / sigma$$, which is
+    $$(1 - phi) * (E(p) - p_0) / sigma$$ when the process reverts. The optimal rule is the first
+    mesh point with the highest Sharpe ratio.
 
     For more information, see the following book:
 
@@ -406,10 +407,10 @@ def get_optimal_trading_rule(
         Average Holding Period; and the mesh of `get_trading_rule_mesh`.
 
     Notes:
-        RiskLabAI's ou_rule_metrics gives the closed-form expected gain and exit time of the
-        continuous process: with the thresholds moved out by 0.5826σ for the discrete monitoring (Broadie, Glasserman and
-        Kou, 1997) and a long maximum holding period, the simulated mean gain agrees within
-        0.1σ and the holding period within 6%.
+        RiskLabAI's `ou_rule_metrics` gives the closed-form expected gain and exit time of the
+        continuous process: with the thresholds moved out by $$0.5826 * sigma$$ for the discrete
+        monitoring (Broadie, Glasserman and Kou, 1997) and a long maximum holding period, the
+        simulated mean gain agrees within $$0.1 * sigma$$ and the holding period within 6%.
     """
     fit = get_ornstein_uhlenbeck_fit(levels)
     sigma = fit["Sigma"]

@@ -73,19 +73,19 @@ class DynamicsEconometrics:
         - y_t = mu(S_t) + sigma(S_t) * epsilon_t
         - Expected Duration_j = 1 / (1 - p_{j,j})
 
-        Where y_t is the series, epsilon_t is standard normal and S_t is the regime of date t, one of 1, ..., K, with
-        mean mu(S_t) and volatility sigma(S_t); without a switching variance, sigma(S_t) is the same sigma for every
-        regime. The regime follows a first-order Markov chain with constant transition probabilities p_{i,j}, the
-        probability of regime j after regime i, so p_{j,j} is the probability of staying in regime j. mu, sigma and
-        p_{i,j} are fitted by Maximum Likelihood with the Hamilton filter.
+        Where $$y_t$$ is the series, $$epsilon_t$$ is standard normal and $$S_t$$ is the regime of date t, one of 1, ...,
+        K, with mean $$mu(S_t)$$ and volatility $$sigma(S_t)$$; without a switching variance, $$sigma(S_t)$$ is the same
+        $$sigma$$ for every regime. The regime follows a first-order Markov chain with constant transition probabilities
+        $$p_{i,j}$$, the probability of regime j after regime i, so $$p_{j,j}$$ is the probability of staying in regime j.
+        $$mu$$, $$sigma$$ and $$p_{i,j}$$ are fitted by Maximum Likelihood with the Hamilton filter.
 
         The formula for the Markov switching autoregression is as follows:
 
         - y_t - mu(S_t) = sum(i=1..p, phi_i * (y(t-i) - mu(S(t-i)))) + sigma(S_t) * epsilon_t
 
-        Where p is the order of the autoregression and phi_i its coefficients. The deviations from the mean of the
+        Where p is the order of the autoregression and $$phi_i$$ its coefficients. The deviations from the mean of the
         regime of each date follow an AR(p) whose coefficients every regime shares, the model of Hamilton (1989) for
-        the growth of GNP (p = 4). A shift of the regime moves the mean at once, while a shock fades with the
+        the growth of GNP ($$p = 4$$). A shift of the regime moves the mean at once, while a shock fades with the
         autoregression.
 
         The regimes are ordered from the lowest to the highest volatility, so Regime 1 is the calmest. Without a
@@ -132,7 +132,7 @@ class DynamicsEconometrics:
 
         Notes:
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).
-        - y_t is the column series (Return by default) and K the number of regimes (2 by default). The autoregression
+        - $$y_t$$ is the column series (Return by default) and K the number of regimes (2 by default). The autoregression
           applies when the autoregressive order p is above 0.
         - The model is fitted with statsmodels' MarkovRegression, or MarkovAutoregression for the autoregression.
         - The likelihood of a mixture of regimes has local optima, so the model is fitted from its default starting
@@ -248,16 +248,16 @@ class DynamicsEconometrics:
         - psi(t+1) = rho * (cos(lambda) * psi_t + sin(lambda) * psi_{star,t}) + kappa_t
         - psi_star(t+1) = rho * (-sin(lambda) * psi_t + cos(lambda) * psi_{star,t}) + kappa_{star,t}
 
-        Where y_t is the series, mu_t the trend, psi_t the cycle and epsilon_t the irregular noise, normal with mean 0.
-        The equations of the level and the slope are the local linear trend, a level and a slope beta_t that drift; the
-        local level has no slope (mu(t+1) = mu_t + eta_t) and the smooth trend keeps the drifting slope without the
-        noise eta_t (mu(t+1) = mu_t + beta_t, an integrated random walk). The cycle is damped (0 < rho < 1) and
-        stochastic, with frequency lambda and the Cycle Period 2 * pi / lambda, and the Irregular is the series less the
-        trend and the cycle. The variances, rho and lambda are fitted by Maximum Likelihood with the Kalman filter, and
-        the components are the smoothed estimates given the whole sample.
+        Where $$y_t$$ is the series, $$mu_t$$ the trend, $$psi_t$$ the cycle and $$epsilon_t$$ the irregular noise, normal
+        with mean 0. The equations of the level and the slope are the local linear trend, a level and a slope $$beta_t$$
+        that drift; the local level has no slope ($$mu(t+1) = mu_t + eta_t$$) and the smooth trend keeps the drifting
+        slope without the noise $$eta_t$$ ($$mu(t+1) = mu_t + beta_t$$, an integrated random walk). The cycle is damped (0
+        < rho < 1) and stochastic, with frequency $$lambda$$ and the Cycle Period $$2 * pi / lambda$$, and the Irregular
+        is the series less the trend and the cycle. The variances, $$rho$$ and $$lambda$$ are fitted by Maximum Likelihood
+        with the Kalman filter, and the components are the smoothed estimates given the whole sample.
 
         The trend shows where the series is heading and the cycle how far it lies above or below that path. The Trend
-        Standard Error is the square root of the smoothed variance of mu_t, so a band of ±1.96 standard errors around
+        Standard Error is the square root of the smoothed variance of $$mu_t$$, so a band of ±1.96 standard errors around
         the trend shows how uncertain it is.
 
         For more information, see the following sources:
@@ -304,7 +304,7 @@ class DynamicsEconometrics:
         - A variance estimated at zero makes its component deterministic: a trend whose standard
           error is zero follows the data exactly, with nothing left as noise.
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).
-        - y_t is the column series (Adj Close by default).
+        - $$y_t$$ is the column series (Adj Close by default).
 
         As an example:
 
@@ -403,11 +403,11 @@ class DynamicsEconometrics:
         - SSR(m) = min(sum(j=1..m+1, sum((y_t - bar(y_j))^2)))
         - BIC(m) = T * ln(SSR(m) / T) + (2 * m + 1) * ln(T)
 
-        Where y_t is the series on the dates of segment j = 1, ..., m + 1, m the number of breaks, mu_j the mean of
-        segment j and bar(y_j) its sample mean, and T the number of observations. The inner sum runs over the dates of
-        segment j and the minimum over the break dates, with every segment at least h observations: the integer part of
-        the minimum share times T, and at least 2, as in Bai and Perron. The number of breaks with the lowest BIC is
-        chosen.
+        Where $$y_t$$ is the series on the dates of segment $$j = 1$$, ..., $$m + 1$$, m the number of breaks, $$mu_j$$
+        the mean of segment j and $$bar(y_j)$$ its sample mean, and T the number of observations. The inner sum runs over
+        the dates of segment j and the minimum over the break dates, with every segment at least h observations: the
+        integer part of the minimum share times T, and at least 2, as in Bai and Perron. The number of breaks with the
+        lowest BIC is chosen.
 
         The mean and standard deviation of each segment show how the series behaved between two breaks. The BIC works
         well for series without serial correlation, such as returns, but tends to choose too many breaks when the
@@ -449,10 +449,11 @@ class DynamicsEconometrics:
             Standard Deviation, with the BIC of the chosen number of breaks.
 
         Notes:
-        - y_t is the column series (Return by default) and the minimum share 0.15 by default. BIC(m) is computed for m
-          = 0 up to the maximum number of breaks (5 by default), unless a number of breaks is given.
-        - Per segment come its Start, End, Observations, Mean bar(y_j) and Standard Deviation (ddof=1).
-        - Related measures: get_change_points, get_chow_test.
+        - $$y_t$$ is the column series (Return by default) and the minimum share 0.15 by default. $$BIC(m)$$ is computed
+          for m = 0 up to the maximum number of breaks (5 by default), unless a number of breaks is given.
+        - Per segment come its Start, End, Observations, Mean $$bar(y_j)$$ and Standard Deviation (with $$n - 1$$ in the
+          denominator).
+        - Related measures: `get_change_points`, `get_chow_test`.
 
         As an example:
 
@@ -552,12 +553,12 @@ class DynamicsEconometrics:
         - Objective = sum(C(s)) + beta * N_changes
         - beta = (p + 1) * ln(n)
 
-        Where y_t is the series of n observations and s a segment of n_s observations. The costs are, in order, the
-        mean and variance cost, the variance cost and the mean cost, with the sums over the dates t of segment s,
-        bar(y_s) the mean of the segment, bar(y) the mean of the whole series and hat(sigma) the robust standard
-        deviation from the changes of the series. The segmentation minimizes the Objective over the N_changes change
-        points. beta is the BIC penalty, with p = 2 parameters per segment for the mean and variance cost and 1 for
-        the mean or the variance cost, plus 1 for the date of the change.
+        Where $$y_t$$ is the series of n observations and s a segment of $$n_s$$ observations. The costs are, in order,
+        the mean and variance cost, the variance cost and the mean cost, with the sums over the dates t of segment s,
+        $$bar(y_s)$$ the mean of the segment, $$bar(y)$$ the mean of the whole series and $$hat(sigma)$$ the robust
+        standard deviation from the changes of the series. The segmentation minimizes the Objective over the $$N_changes$$
+        change points. $$beta$$ is the BIC penalty, with $$p = 2$$ parameters per segment for the mean and variance cost
+        and 1 for the mean or the variance cost, plus 1 for the date of the change.
 
         Every segment is dated after the fact with the whole series, as a description of the past rather than a signal
         on the day. Its mean and standard deviation show how the series behaved between two changes.
@@ -614,11 +615,11 @@ class DynamicsEconometrics:
         - A variance is floored at 1e-6 times that of the whole series, so a segment of
           equal values has a finite cost, unlike ruptures, which adds 1e-6 to it instead.
         - The change points equal those of an exhaustive search; RiskLabAI's
-          pelt_change_points calls ruptures.
-        - y_t is the column series (Return by default), the mean and variance cost is the default, every segment has
+          `pelt_change_points` calls ruptures.
+        - $$y_t$$ is the column series (Return by default), the mean and variance cost is the default, every segment has
           at least 5 observations by default, and a given penalty replaces the BIC penalty.
-        - Per segment come its Start, End, Observations, Mean and Standard Deviation (ddof=1).
-        - Related measures: get_structural_breaks.
+        - Per segment come its Start, End, Observations, Mean and Standard Deviation (with $$n - 1$$ in the denominator).
+        - Related measures: `get_structural_breaks`.
 
         As an example:
 
@@ -705,13 +706,13 @@ class DynamicsEconometrics:
         - alpha_t = alpha(t-1) + eta_t
         - beta_t = beta(t-1) + zeta_t
 
-        Where y_t is the asset's series and x_t the independent series, on the dates both have, and epsilon_t, eta_t
-        and zeta_t are normal with mean 0 and variances sigma_epsilon^2, sigma_alpha^2 and sigma_beta^2, so alpha and
-        beta are random walks. The variances are fitted by Maximum Likelihood with the Kalman filter. Alpha and Beta
-        are the filtered states given y_1, ..., y_t, updated with the observations up to their date only, and the Beta
-        Standard Error is the square root of the filtered variance of beta_t. The three variances that set how fast
-        the estimates adapt are estimated on the whole sample, however, so the path is not entirely what would have
-        been known at the time.
+        Where $$y_t$$ is the asset's series and $$x_t$$ the independent series, on the dates both have, and $$epsilon_t$$,
+        $$eta_t$$ and $$zeta_t$$ are normal with mean 0 and variances $$sigma_epsilon^2$$, $$sigma_alpha^2$$ and
+        $$sigma_beta^2$$, so alpha and beta are random walks. The variances are fitted by Maximum Likelihood with the
+        Kalman filter. Alpha and Beta are the filtered states given $$y_1$$, ..., $$y_t$$, updated with the observations
+        up to their date only, and the Beta Standard Error is the square root of the filtered variance of $$beta_t$$. The
+        three variances that set how fast the estimates adapt are estimated on the whole sample, however, so the path is
+        not entirely what would have been known at the time.
 
         The rolling and expanding regressions instead fit OLS on the last m dates, or on every date up to t once m
         dates are available:
@@ -904,16 +905,16 @@ class DynamicsEconometrics:
         - R_{i,j,t} = Q_{i,j,t} / sqrt(Q_{i,i,t} * Q_{j,j,t})
         - Log Likelihood = -0.5 * sum(t=1..T, ln(Det(R_t)) + z_t' * R_t^(-1) * z_t)
 
-        Where r_{i,t} is the return of asset i and sigma_{i,t}^2 its GARCH(1,1) variance of the demeaned returns u,
-        with the parameters omega, alpha and beta. z_{i,t} is the standardized return, bar(Q) the sample correlation
-        of z and Q_0 = bar(Q). R_t holds the conditional correlations and Det is the determinant. a and b maximize the
-        correlation log-likelihood, with a >= 0, b >= 0 and a + b < 1.
+        Where $$r_{i,t}$$ is the return of asset i and $$sigma_{i,t}^2$$ its GARCH(1,1) variance of the demeaned returns
+        u, with the parameters $$omega$$, $$alpha$$ and $$beta$$. $$z_{i,t}$$ is the standardized return, $$bar(Q)$$ the
+        sample correlation of z and $$Q_0 = bar(Q)$$. $$R_t$$ holds the conditional correlations and Det is the
+        determinant. a and b maximize the correlation log-likelihood, with $$a >= 0$$, $$b >= 0$$ and $$a + b < 1$$.
 
         The a and b read like the alpha and beta of a GARCH model, for the correlation instead of the variance: a large a
-        means the correlation jumps after joint surprises, and a + b close to 1 that a change in the correlation lasts
-        long before it reverts to the long-run correlation bar(Q). With a close to 0 the model comes down to a constant
-        correlation. A conditional correlation that rises in a sell-off shows the diversification between two assets
-        fading when it is needed most, which a hedge ratio or a portfolio risk based on the long-run correlation
+        means the correlation jumps after joint surprises, and $$a + b$$ close to 1 that a change in the correlation lasts
+        long before it reverts to the long-run correlation $$bar(Q)$$. With a close to 0 the model comes down to a
+        constant correlation. A conditional correlation that rises in a sell-off shows the diversification between two
+        assets fading when it is needed most, which a hedge ratio or a portfolio risk based on the long-run correlation
         misses. The model gives every pair the same a and b, which keeps it estimable for many assets but makes all
         correlations react alike.
 
@@ -953,7 +954,7 @@ class DynamicsEconometrics:
             the parameters of the model.
 
         Notes:
-        - r_{i,t} is the column series (Return by default) on the dates all assets have.
+        - $$r_{i,t}$$ is the column series (Return by default) on the dates all assets have.
 
         As an example:
 
@@ -1045,13 +1046,13 @@ class DynamicsEconometrics:
         - Delta s_t = a + lambda * s(t-1) + epsilon_t
         - Half Life = -ln(2) / ln(1 + lambda)
 
-        Where y_t and x_t are the price levels of the two assets, fitted by OLS, h is the Hedge Ratio, c the
-        Intercept, s_t the Spread and Z_t its Z-Score. a and lambda come from the regression of the change in the
-        spread on its previous level. A short signal (-1) holds until the z-score falls below the exit threshold and a
-        long signal (+1) until it rises above minus the exit threshold, with 0 otherwise. The Half-Life is infinite
-        when lambda is (nearly) zero or positive.
+        Where $$y_t$$ and $$x_t$$ are the price levels of the two assets, fitted by OLS, h is the Hedge Ratio, c the
+        Intercept, $$s_t$$ the Spread and $$Z_t$$ its Z-Score. a and $$lambda$$ come from the regression of the change in
+        the spread on its previous level. A short signal (-1) holds until the z-score falls below the exit threshold and a
+        long signal (+1) until it rises above minus the exit threshold, with 0 otherwise. The Half-Life is infinite when
+        $$lambda$$ is (nearly) zero or positive.
 
-        The Cointegration P-Value, that of the Engle-Granger test of y_t on x_t, says whether there is a
+        The Cointegration P-Value, that of the Engle-Granger test of $$y_t$$ on $$x_t$$, says whether there is a
         mean-reverting relationship to trade at all (below 0.05). The hedge ratio and intercept are estimated on the
         whole period, so the spread, and with it every z-score and signal, uses information from after its date. A
         rolling window only makes the mean and standard deviation of the z-score backward-looking; a backtest without
@@ -1102,9 +1103,10 @@ class DynamicsEconometrics:
 
         Notes:
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).
-        - y_t and x_t are the (log, by default) column levels (Adj Close by default) on the dates both have, and the
-          entry and exit thresholds are 2.0 and 0.5 by default.
-        - The Z-Score uses the standard deviation with ddof=1, over the full sample or a rolling window.
+        - $$y_t$$ and $$x_t$$ are the (log, by default) column levels (Adj Close by default) on the dates both have, and
+          the entry and exit thresholds are 2.0 and 0.5 by default.
+        - The Z-Score uses the standard deviation with $$n - 1$$ in the denominator, over the full sample or a rolling
+          window.
 
         As an example:
 
@@ -1189,12 +1191,12 @@ class DynamicsEconometrics:
         mean-reverting Ornstein-Uhlenbeck process fitted to it, and the rules are compared on simulated paths of that
         process.
 
-        The process is fitted to the log prices by a regression of each on the one before it, which gives how
-        persistent the price is (Phi), the level it reverts to (the Long-Run Mean) and the size of its shocks (Sigma).
-        Thousands of paths of that process are then simulated from the last price, and every pair of a profit-taking
-        and a stop-loss level on a mesh, in units of Sigma, is tried on the same paths: a position is closed once the
-        price rises above the profit-taking level, falls below the stop-loss level or has been held for the maximum
-        holding period. The rule with the highest Sharpe ratio of the gains is the optimal one.
+        The process is fitted to the log prices by a regression of each on the one before it, which gives how persistent
+        the price is ($$Phi$$), the level it reverts to (the Long-Run Mean) and the size of its shocks ($$Sigma$$).
+        Thousands of paths of that process are then simulated from the last price, and every pair of a profit-taking and a
+        stop-loss level on a mesh, in units of $$Sigma$$, is tried on the same paths: a position is closed once the price
+        rises above the profit-taking level, falls below the stop-loss level or has been held for the maximum holding
+        period. The rule with the highest Sharpe ratio of the gains is the optimal one.
 
         The formula for the optimal trading rule is as follows:
 
@@ -1206,14 +1208,15 @@ class DynamicsEconometrics:
         - y_t = (1 - phi) * Forecast + phi * y(t-1) + epsilon_t
         - Sharpe Ratio = mean(Gain) / std(Gain)
 
-        Where p_t is the log price and the first line is fitted by OLS, with sigma the standard deviation of the residuals
-        (n - 2 degrees of freedom) and p_0 the last log price. The paths of y_t start at y_0 = 0 with standard normal
-        epsilon_t, and the profit-taking and stop-loss thresholds run over h, 2h, ... up to the maximum threshold, with
-        the step h the maximum threshold divided by the grid size. The Gain of a path is y_t at the first t where it is
-        above the profit-taking threshold or below minus the stop-loss, or at the maximum holding period.
+        Where $$p_t$$ is the log price and the first line is fitted by OLS, with $$sigma$$ the standard deviation of the
+        residuals ($$n - 2$$ degrees of freedom) and $$p_0$$ the last log price. The paths of $$y_t$$ start at $$y_0 = 0$$
+        with standard normal $$epsilon_t$$, and the profit-taking and stop-loss thresholds run over h, 2h, ... up to the
+        maximum threshold, with the step h the maximum threshold divided by the grid size. The Gain of a path is $$y_t$$
+        at the first t where it is above the profit-taking threshold or below minus the stop-loss, or at the maximum
+        holding period.
 
         A price far below its long-run mean (a positive Forecast) favours a wide profit-taking level, one above it a
-        tight stop-loss. For a price that hardly reverts (Phi close to 1, a long Half-Life) the Sharpe ratios are
+        tight stop-loss. For a price that hardly reverts ($$Phi$$ close to 1, a long Half-Life) the Sharpe ratios are
         close to zero and the rule matters little.
 
         For more information, see the following sources:
@@ -1270,19 +1273,19 @@ class DynamicsEconometrics:
           on every run. With a wide stop-loss a few large losses decide the standard deviation,
           so the Sharpe ratio of such a rule can move by 0.1 or more with another seed at
           10,000 paths; more paths narrow it.
-        - RiskLabAI's ou_rule_metrics gives the closed-form gain and exit time of the continuous
-          process, which the simulation agrees with once the levels are moved out by 0.5826 Sigma
+        - RiskLabAI's `ou_rule_metrics` gives the closed-form gain and exit time of the continuous
+          process, which the simulation agrees with once the levels are moved out by $$0.5826 * Sigma$$
           for the discrete monitoring (Broadie, Glasserman and Kou, 1997).
         - Unlike here, López de Prado draws new paths for every rule, closes a position one period after the
-          maximum holding period and takes the standard deviation with ddof=0.
+          maximum holding period and takes the standard deviation with n in the denominator.
         - The rule is for a long position. For a short position, analyze the negative of the
           log prices (`Econometrics(data=...)` without log prices), whose rise is a fall
           in the price.
         - The simulation takes about a second per asset with the defaults.
-        - p_t is the log of the column (Adj Close by default). The simulation runs 10,000 paths by default of at most
+        - $$p_t$$ is the log of the column (Adj Close by default). The simulation runs 10,000 paths by default of at most
           100 steps (the maximum holding period), with thresholds from 0.5 to 10 by default.
-        - The standard deviation uses ddof=1. The rule with the highest Sharpe Ratio is reported with its Mean and
-          Standard Deviation (in sigma) and Average Holding Period.
+        - The standard deviation divides by $$n - 1$$. The rule with the highest Sharpe Ratio is reported with its Mean
+          and Standard Deviation (in $$sigma$$) and Average Holding Period.
 
         As an example:
 

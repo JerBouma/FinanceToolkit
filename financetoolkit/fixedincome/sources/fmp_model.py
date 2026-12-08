@@ -61,7 +61,7 @@ def get_treasury_rates(
         The underlying endpoint caps each request at 90 calendar days of data, so this function
         paginates in 90-day windows to cover the full requested range. A 10-year default lookback
         therefore issues roughly 40 requests -- be mindful of this on a Free plan's daily request
-        limit and consider passing an explicit, narrower start_date where possible.
+        limit and consider passing an explicit, narrower `start_date` where possible.
 
         When a cache is active only the part of the range that is not already stored is
         paginated over, which is what makes the 40-request default bearable on repeat runs.

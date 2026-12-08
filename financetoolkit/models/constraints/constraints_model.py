@@ -317,7 +317,7 @@ def get_industry_sales_growth(
 
     Per period, the average sales growth of the firms in each firm's industry, the firm
     itself included. A firm without an industry is its own industry, so it gets its own
-    sales growth. ISG_{j,t} is the industry sales growth of industry j in period t, N_{j,t}
+    sales growth. $$ISG_{j,t}$$ is the industry sales growth of industry j in period t, $$N_{j,t}$$
     the number of firms i in industry j with a sales growth in period t.
 
     The formula is as follows:
@@ -467,7 +467,7 @@ def get_size_age_index(
 
     Notes:
     - Within the caps the index falls with size (its slope -0.737 + 0.086 * Size is negative
-      up to a Size of 8.57, beyond the cap of ln(4,500) = 8.41), so its lowest value is -4.64
+      up to a Size of 8.57, beyond the cap of $$ln(4,500) = 8.41$$), so its lowest value is -4.64
       (a firm at both caps). A new firm with $1 million of assets has 0, and a smaller one
       above 0 (its Size is negative).
 

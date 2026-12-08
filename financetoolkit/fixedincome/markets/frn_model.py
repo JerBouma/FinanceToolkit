@@ -133,8 +133,8 @@ def get_floating_rate_note_accrued_interest(
 
     - Accrued Interest = sum(100 * max(r_j + s, 0) / 360)
 
-    where the sum runs over the days j, r_j is the index rate of day j (see get_daily_index_rates) from the dated date
-    or the last interest payment date up to the settlement date and s the spread.
+    where the sum runs over the days j, $$r_j$$ is the index rate of day j (see `get_daily_index_rates`) from the dated
+    date or the last interest payment date up to the settlement date and s the spread.
 
     Args:
         daily_index_rates (pd.Series): The index rate of each day of the accrual (decimals).
@@ -174,12 +174,11 @@ def get_frn_price(
     - Dirty Price = sum(i=1..n, A_i / prod(k=1..i, B_k))
     - Clean Price = Dirty Price - AI
 
-    where a is the projected daily interest, the A_i line holds for the later payments i > 1,
-    100 is added to the last payment A_n at maturity, r is the index rate, s the spread, m the discount margin, T_0
-    the settlement date, T_i the interest payment dates and AI the accrued interest (see
-    get_floating_rate_note_accrued_interest). For a new note the discount margin of the auction is its spread. The
-    Treasury's auction of 91282CRD5 reopened on 25 September 2026 at a discount margin of 0.040% prices at 100.015499,
-    as the Treasury announced.
+    where a is the projected daily interest, the $$A_i$$ line holds for the later payments $$i > 1$$, 100 is added to the
+    last payment $$A_n$$ at maturity, r is the index rate, s the spread, m the discount margin, $$T_0$$ the settlement
+    date, $$T_i$$ the interest payment dates and AI the accrued interest (see `get_floating_rate_note_accrued_interest`).
+    For a new note the discount margin of the auction is its spread. The Treasury's auction of 91282CRD5 reopened on 25
+    September 2026 at a discount margin of 0.040% prices at 100.015499, as the Treasury announced.
 
     Referenced against:
     - FinancePy, BondFRN.dirty_price_from_dm: https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/products/bonds/bond_frn.py#L107
@@ -215,7 +214,7 @@ def get_discount_margin(
 ) -> float:
     """
     Calculate the discount margin of a US Treasury floating rate note: the margin over the
-    index rate at which the Treasury's pricing formula (see get_frn_price) gives the clean
+    index rate at which the Treasury's pricing formula (see `get_frn_price`) gives the clean
     price. It is the floating rate note's counterpart of a yield spread: a note priced
     above par has a discount margin below its spread.
 
@@ -261,7 +260,7 @@ def get_frn_durations(
     """
     Calculate the index (rate) duration and the spread duration of a US Treasury floating
     rate note: how much its price changes with the index rate and with the discount margin,
-    on the Treasury's pricing formula (see get_frn_price), by a change of one basis point
+    on the Treasury's pricing formula (see `get_frn_price`), by a change of one basis point
     either way (Fabozzi, 2012, The Handbook of Fixed Income Securities, ch. 17).
 
     The coupons follow the index, so a change in the index rate moves both the projected

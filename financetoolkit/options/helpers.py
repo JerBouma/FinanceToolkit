@@ -78,12 +78,12 @@ def define_strike_prices(
     """
     Define strike prices for each ticker in the tickers list. Given strike prices are those
     strikes for every ticker, in ascending order. Otherwise the strike prices run from
-    strike_price_range below the current stock price, rounded down to a multiple of
-    strike_step_size, up to and including strike_price_range above it, rounded up, so the
+    `strike_price_range` below the current stock price, rounded down to a multiple of
+    `strike_step_size`, up to and including `strike_price_range` above it, rounded up, so the
     whole range is covered (a price of 100 with a range of 0.25 and a step of 5 gives 75, 80,
     ..., 125). Strikes are positive: a range that reaches zero starts at the first step, and a
     price below the step size still gets the strike of one step. With a range of 0 the only
-    strike is the multiple of strike_step_size nearest to the price.
+    strike is the multiple of `strike_step_size` nearest to the price.
 
     Args:
         tickers (list[str]): the list of tickers.
@@ -260,7 +260,7 @@ def define_times_to_expiration(
 ) -> list[float]:
     """
     Define the times to expiration of an option grid: the given days to expiration or, without
-    them, 0 up to expiration_time_range - 1 days, in years. The first of the range is the start
+    them, 0 up to `expiration_time_range` - 1 days, in years. The first of the range is the start
     date itself, which the tables leave out, so the range is at least 2 to give one expiration.
 
     Args:
@@ -666,7 +666,7 @@ MAX_SOBOL_DIMENSIONS = 21_201
 
 def _brownian_bridge_order(time_steps: int) -> list[tuple[int, int, int]]:
     """
-    Orders the points of a Brownian path on time_steps equal steps as a Brownian bridge
+    Orders the points of a Brownian path on `time_steps` equal steps as a Brownian bridge
     fills them: the end first, then the midpoint of every interval, level by level.
 
     Args:
@@ -798,11 +798,11 @@ def draw_standard_normals(
     Draws the independent standard normal increments of Monte Carlo paths in chunks of
     paths, so a simulation holds one chunk at a time.
 
-    - pseudo_random: numpy's default generator (PCG64) seeded with seed fills the numbers
+    - `pseudo_random`: numpy's default generator (PCG64) seeded with seed fills the numbers
       row by row, so the chunks give the same numbers as one draw of all paths.
     - sobol: scrambled Sobol points (Sobol 1967, direction numbers of Joe and Kuo 2008,
       scipy.stats.qmc.Sobol) turned into normal numbers with the inverse normal distribution
-      and into paths with a Brownian bridge. The paths are split over SOBOL_REPLICATIONS
+      and into paths with a Brownian bridge. The paths are split over `SOBOL_REPLICATIONS`
       independently scrambled sequences (seeded from seed), so the spread of their means
       gives the standard error.
     - antithetic: every path is followed by its mirror image, the same numbers with the
@@ -869,7 +869,7 @@ def draw_standard_normals(
 
 def simulation_groups(simulations: int, sequence: str, antithetic: bool) -> np.ndarray:
     """
-    Labels the independent groups of the paths of draw_standard_normals, whose means give
+    Labels the independent groups of the paths of `draw_standard_normals`, whose means give
     the standard error of a Monte Carlo price: every path on its own, every antithetic pair,
     or every Sobol replication.
 
@@ -893,7 +893,7 @@ def monte_carlo_estimate(values: np.ndarray, groups: np.ndarray):
     """
     Returns the Monte Carlo estimate, the average of the values of the paths, and its
     standard error from the spread of the means of the independent groups of paths
-    (ddof=1).
+    (with $$n - 1$$ in the denominator).
 
     Args:
         values (np.ndarray): The discounted payoff of every path, or a matrix with a row of
@@ -1036,7 +1036,7 @@ def validate_numeric_inputs(arrays: bool = False, **kwargs) -> None:
 
 def validate_positive_inputs(allow_zero: bool = False, **kwargs) -> None:
     """
-    Raises a ValueError for an option input that is below zero, or at zero unless allow_zero,
+    Raises a ValueError for an option input that is below zero, or at zero unless `allow_zero`,
     such as a negative volatility or a strike price of zero that a formula divides by. NaN
     and None (an optional input left out) pass, as they give NaN rather than a wrong number.
 
@@ -1170,7 +1170,7 @@ def get_days_to_expiration(
 ) -> int:
     """
     Counts the calendar days from today in New York to an option's expiration date, which
-    labels and selects expiries. Prices use get_time_to_expiration, the exact time left.
+    labels and selects expiries. Prices use `get_time_to_expiration`, the exact time left.
 
     Args:
         expiration_date (str): The expiration date (YYYY-MM-DD).

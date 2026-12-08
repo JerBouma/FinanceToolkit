@@ -88,7 +88,7 @@ def report_cache_database_error(error: Exception) -> None:
     Report a cache database error of yfinance that is not a passing lock, since a missing table,
     a read-only file or a disk error fails every download until it is fixed and says nothing
     about the ticker. The message is the same for every ticker, so a caller running inside
-    logger_model.log_each_message_once writes it once.
+    `logger_model.log_each_message_once` writes it once.
 
     Args:
         error (Exception): The OperationalError raised by the cache database.
@@ -257,11 +257,11 @@ def get_statistics_statement(
           same value is repeated across every period, matching the shape
           FinancialModelingPrep returns.
         - The last day of each fiscal period (``periodEndDate``, the Period End Date), the
-          column date Yahoo Finance reports before get_financial_statement relabels it to a
+          column date Yahoo Finance reports before `get_financial_statement` relabels it to a
           calendar period. Apple's fiscal year labelled 2023 ends on 30 September 2023,
           which is the day from which daily ratios apply its figures and over which
           currency translation takes its closing and average rates. It is read from the
-          ``periodEndDate`` row get_financial_statement adds to the statement; when the
+          ``periodEndDate`` row `get_financial_statement` adds to the statement; when the
           statement does not hold it (such as a statement cached without it), the row is
           left out and the Toolkit falls back to the latest date the period can end on.
           Yahoo Finance reports the end of the month a period stands for, so a 52/53-week
@@ -271,7 +271,7 @@ def get_statistics_statement(
           year), as FinancialModelingPrep reports it. It is derived from the last fiscal year
           end on the quote summary (``lastFiscalYearEnd``): the quarter ending in the month
           the fiscal year ends is Q4. Left out when Yahoo Finance does not report a fiscal
-          year end. Yahoo Finance reports no filing dates, so point_in_time leaves its tickers
+          year end. Yahoo Finance reports no filing dates, so `point_in_time` leaves its tickers
           out.
 
     Args:

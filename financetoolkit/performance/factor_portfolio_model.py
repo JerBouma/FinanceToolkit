@@ -36,8 +36,8 @@ def assign_breakpoint_portfolios(
 
     - Portfolio_{i,t} = 1 + sum(k=1..K, B_{k,i,t})
 
-    Where b_{k,t} is the `breakpoints` k percentile of the characteristic c_{i,t} over the tickers i
-    with a value on date t, B_{k,i,t} is 1 when b_{k,t} < c_{i,t} and 0 otherwise, and K is the number
+    Where $$b_{k,t}$$ is the `breakpoints` k percentile of the characteristic $$c_{i,t}$$ over the tickers i
+    with a value on date t, $$B_{k,i,t}$$ is 1 when $$b_{k,t} < c_{i,t}$$ and 0 otherwise, and K is the number
     of breakpoints, so a ticker's portfolio is 1 plus the number of breakpoints below its value.
 
     For more information, see the following papers:
@@ -62,7 +62,7 @@ def assign_breakpoint_portfolios(
         no characteristic or the date too few tickers.
 
     Notes:
-        - With equally spaced breakpoints this equals pandas' qcut per date (which alphalens' quantize_factor
+        - With equally spaced breakpoints this equals pandas' qcut per date (which alphalens' `quantize_factor`
           uses) whenever the breakpoints differ from each other. Where equal values make two breakpoints
           coincide, qcut refuses the date and this sort keeps the ties together.
         - The breakpoints come from all tickers on the date, where Fama and French take them from the NYSE
@@ -134,7 +134,7 @@ def get_sorted_portfolio_weights(
     from a sort known before the period starts, and how much of each.
 
     The sort of a date applies lag periods later, so the return of period t never uses a characteristic of
-    period t itself. The portfolios are formed on a rebalancing date and keep their tickers for holding_period
+    period t itself. The portfolios are formed on a rebalancing date and keep their tickers for `holding_period`
     periods, the first rebalancing date being the first period with a sort. Within a portfolio the tickers are
     weighted equally, or by their market cap at the end of the previous period (value weighted), and only the
     tickers with a return in the period count, so the weights of each portfolio add up to one.
@@ -146,8 +146,8 @@ def get_sorted_portfolio_weights(
 
     The first line is the equal weight and the second the value weight. The members of portfolio p in
     period t are the tickers sorted into p on the last rebalancing date s <= t, with the sort of s − lag,
-    N_{p,t} is the number of members with a return in period t, the sum runs over those members and
-    ME_{i,t-1} is the market cap of ticker i at the end of the previous period.
+    $$N_{p,t}$$ is the number of members with a return in period t, the sum runs over those members and
+    $$ME_{i,t-1}$$ is the market cap of ticker i at the end of the previous period.
 
     For more information, see the following papers:
 
@@ -308,8 +308,8 @@ def get_quantile_portfolios(
     more the tickers with the highest values of the characteristic returned than those with the lowest.
 
     On each rebalancing date, the tickers are sorted into quantiles of the characteristic known lag periods
-    earlier (equally spaced percentile breakpoints, see assign_breakpoint_portfolios), held for holding_period
-    periods and weighted equally or by market cap (see get_sorted_portfolio_weights). The Top Minus Bottom
+    earlier (equally spaced percentile breakpoints, see `assign_breakpoint_portfolios`), held for `holding_period`
+    periods and weighted equally or by market cap (see `get_sorted_portfolio_weights`). The Top Minus Bottom
     spread is the return of a portfolio long the highest quantile and short the lowest, which costs nothing to
     set up, so it is an excess return.
 
@@ -424,9 +424,9 @@ def get_double_sort_portfolios(
     companies, and of high over low values of the characteristic, each with the other held constant.
 
     The tickers are sorted on size (the market cap) and, independently, on the characteristic, by percentile
-    breakpoints of each per date (see assign_breakpoint_portfolios). Every combination is a portfolio, by default
+    breakpoints of each per date (see `assign_breakpoint_portfolios`). Every combination is a portfolio, by default
     the six of Fama and French's 2 × 3 sort (the median for size, the 30th and 70th percentiles for the
-    characteristic), held and weighted as in get_sorted_portfolio_weights. The size factor averages the smallest
+    characteristic), held and weighted as in `get_sorted_portfolio_weights`. The size factor averages the smallest
     size group over the characteristic groups minus the same for the biggest; the characteristic factor averages
     the highest characteristic group over the size groups minus the same for the lowest.
 
@@ -471,7 +471,7 @@ def get_double_sort_portfolios(
         - The sorts are independent, so a portfolio can be empty in a period when size and the characteristic
           are strongly related; its factor then has no return in that period.
         - Fama and French sort once a year in June, on the market cap of June and the book-to-market ratio of
-          the previous fiscal year, with NYSE breakpoints. With monthly data, holding_period=12 and a lag that
+          the previous fiscal year, with NYSE breakpoints. With monthly data, `holding_period`=12 and a lag that
           reaches back to that fiscal year give their timing; the breakpoints here come from all tickers.
 
     As an example:
@@ -658,12 +658,12 @@ def get_factor_statistics(
     Calculate whether a factor's returns differ from zero: the mean return per period, its Newey-West t-statistic
     and p-value, and the annualized Sharpe ratio of each column.
 
-    The t-statistic divides the mean by its Newey-West standard error, which allows for autocorrelation and
-    changing volatility in the returns (as for holding periods longer than a period), with Bartlett weights up to
-    lags autocovariances. The p-value is two-sided from the normal distribution. The Sharpe ratio is the mean over
-    the standard deviation (ddof=1), annualized with the square root of the periods per year; it is the Sharpe
-    ratio of a long-short spread, which is an excess return, while for a long-only portfolio pass returns in
-    excess of the risk-free rate.
+    The t-statistic divides the mean by its Newey-West standard error, which allows for autocorrelation and changing
+    volatility in the returns (as for holding periods longer than a period), with Bartlett weights up to lags
+    autocovariances. The p-value is two-sided from the normal distribution. The Sharpe ratio is the mean over the standard
+    deviation (with $$n - 1$$ in the denominator), annualized with the square root of the periods per year; it is the
+    Sharpe ratio of a long-short spread, which is an excess return, while for a long-only portfolio pass returns in excess
+    of the risk-free rate.
 
     The formula is as follows:
 
@@ -672,7 +672,7 @@ def get_factor_statistics(
     - T Statistic = Mean Return / Newey West Standard Error
     - Sharpe Ratio = Mean Return / Standard Deviation * sqrt(P)
 
-    Where S is the long-run variance, gamma_l the autocovariance at lag l, T the number of periods and P
+    Where S is the long-run variance, $$gamma_l$$ the autocovariance at lag l, T the number of periods and P
     the periods per year.
 
     For more information, see the following papers:
@@ -807,9 +807,9 @@ def get_monotonicity_test(
     - P Value = sum(b=1..B, I_b) / B
     - Spearman Rank Correlation = Spearman(k, mean(R_k))
 
-    Where R_k are the returns of portfolio k, the minimum runs over the neighbouring portfolios
-    k = 1, ..., n − 1, Delta_{k,b} is Delta_k in the bootstrap sample b of B, and Spearman is the rank
-    correlation over the n portfolios.
+    Where $$R_k$$ are the returns of portfolio k, the minimum runs over the neighbouring portfolios
+    k from 1 to $$n - 1$$, $$Delta_{k,b}$$ is $$Delta_k$$ in the bootstrap sample b of B, and Spearman is
+    the rank correlation over the n portfolios.
 
     For more information, see the following papers:
 

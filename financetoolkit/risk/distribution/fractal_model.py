@@ -26,7 +26,7 @@ def get_generalized_hurst_exponent(
     data: pd.Series | np.ndarray, max_lag: int = 20, q: float = 2.0
 ) -> float:
     """
-    Calculate the generalized Hurst exponent H(q) of a series: its long-term memory, which
+    Calculate the generalized Hurst exponent $$H(q)$$ of a series: its long-term memory, which
     shows whether the series is mean-reverting, trending, or a random walk.
 
     The Hurst Exponent (H) is interpreted as follows:
@@ -36,23 +36,23 @@ def get_generalized_hurst_exponent(
     - H > 0.5: the series is trending (persistent).
 
     For a self-affine process (e.g. fractional Brownian motion) the q-th moment of the
-    lagged differences scales as a power law of the lag, E[abs(X_(t+lag) - X_t)^q] ~
-    lag^(q * H(q)), so H(q) is the slope of a regression of the log of that moment on the
-    log of the lag, divided by q. A process whose H(q) changes with q is multifractal: for
-    returns with fat tails H(1) usually exceeds H(2).
+    lagged differences scales as a power law of the lag L, $$E(abs(X(t+L) - X_t)^q)$$ proportional
+    to $$L^(q * H(q))$$, so $$H(q)$$ is the slope of a regression of the log of that moment on the
+    log of the lag, divided by q. A process whose $$H(q)$$ changes with q is multifractal: for
+    returns with fat tails $$H(1)$$ usually exceeds $$H(2)$$.
 
-    The formula is as follows, with d_t every overlapping difference over tau periods:
+    The formula is as follows, with $$d_t$$ every overlapping difference over $$tau$$ periods:
 
     - d_t = X(t+tau) - X_t
     - K_q(tau) = mean(abs(d_t - mean(d_t))^q)
     - ln(K_q(tau)) = c + q * H(q) * ln(tau)
 
-    The last line is fitted by least squares over tau = 2, ..., `max_lag`.
+    The last line is fitted by least squares over $$tau = 2$$, ..., `max_lag`.
 
-    With q = 2, K_2 is the population variance (with n in the denominator) of the differences, so H(2) is the
+    With $$q = 2$$, $$K_2$$ is the population variance (with n in the denominator) of the differences, so $$H(2)$$ is the
     slope of the log standard deviation on the log lag.
 
-    Di Matteo et al. (2005) apply it to the logarithm of the price, X_t = ln(P_t), so the
+    Di Matteo et al. (2005) apply it to the logarithm of the price, $$X_t = ln(P_t)$$, so the
     lagged differences are log returns over the lag and their dispersion does not depend
     on the price level; pass log prices for that estimate.
 
@@ -72,7 +72,7 @@ def get_generalized_hurst_exponent(
 
     Notes:
         - The differences are taken from their mean, which removes the drift of a trending
-          price, the effect nolds' mfhurst_dm removes by detrending the series. nolds averages
+          price, the effect nolds' `mfhurst_dm` removes by detrending the series. nolds averages
           the exponent over the largest lags 5 to 19 and samples the differences without
           overlap; this regression uses every overlapping difference and one largest lag.
 
@@ -155,8 +155,8 @@ def get_expected_rescaled_range(window_sizes: np.ndarray) -> np.ndarray:
 
     - Expected RS(n) = ((n - 0.5) / n) * Gamma((n - 1) / 2) / (sqrt(pi) * Gamma(n / 2)) * sum(i=1..n-1, sqrt((n - i) / i))
 
-    Where Expected RS(n) is the expected R/S, Gamma the gamma function and, for n above 340, where the gamma
-    functions are large, 1 / sqrt(n * pi / 2) takes the place of the ratio of gamma functions.
+    Where Expected $$RS(n)$$ is the expected R/S, Gamma the gamma function and, for n above 340, where the gamma
+    functions are large, $$1 / sqrt(n * pi / 2)$$ takes the place of the ratio of gamma functions.
 
     Shares similar logic:
     - nolds, expected_rs: https://github.com/CSchoel/nolds/blob/0.6.3/nolds/measures.py#L969
@@ -195,12 +195,12 @@ def get_rescaled_range_hurst_exponent(
 
     The series is cut into windows of n observations. In every window the cumulative
     deviations from the window mean span a range R, which is divided by the standard
-    deviation S of the window. For a series with long memory the average R/S grows as n^H.
-    Over short windows R/S grows faster than n^0.5 even without memory, so the corrected
+    deviation S of the window. For a series with long memory the average R/S grows as $$n^H$$.
+    Over short windows R/S grows faster than $$n^0.5$$ even without memory, so the corrected
     exponent measures the growth in excess of the R/S that independent observations are
     expected to have, plus 0.5.
 
-    The formula is as follows, with Y_k for k = 1, ..., n within each window:
+    The formula is as follows, with $$Y_k$$ for $$k = 1$$, ..., n within each window:
 
     - Y_k = sum(i=1..k, x_i - mean(x))
     - RS = (max(Y) - min(Y)) / S
@@ -208,8 +208,8 @@ def get_rescaled_range_hurst_exponent(
     - Corrected H = 0.5 + Slope(ln(Average RS(n)) - ln(Expected RS(n)), ln(n))
 
     Where RS is the rescaled range R/S of a window, S the population standard deviation of x in the window
-    (with n in the denominator), Average RS(n) the average RS over the floor(N / n) windows of n observations,
-    Slope(y, x) the least squares slope of y on x and Expected RS(n) the expected rescaled range of
+    (with n in the denominator), Average $$RS(n)$$ the average RS over the $$floor(N / n)$$ windows of n observations,
+    $$Slope(y, x)$$ the least squares slope of y on x and Expected $$RS(n)$$ the expected rescaled range of
     `get_expected_rescaled_range`.
 
     Also known as: R/S analysis, rescaled range, Hurst-Mandelbrot exponent.
@@ -230,7 +230,7 @@ def get_rescaled_range_hurst_exponent(
 
     Notes:
         - S is the population standard deviation (with n in the denominator), as in Hurst's and Peters'
-          definition, which is nolds' hurst_rs without its unbiased standard deviation. nolds
+          definition, which is nolds' `hurst_rs` without its unbiased standard deviation. nolds
           fits by RANSAC unless asked for a polynomial fit; this is a least squares fit.
         - Windows without variation are left out of the average.
 
@@ -297,8 +297,8 @@ def get_detrended_fluctuation(
     series of changes (e.g. returns): its long-term memory, robust to slow shifts in the mean.
 
     The changes are summed into a profile, which is cut into windows of n observations. In
-    every window a polynomial trend is fitted and removed, and the fluctuation F(n) is the
-    root mean square of what is left. For a series with long memory F(n) grows as n^alpha,
+    every window a polynomial trend is fitted and removed, and the fluctuation $$F(n)$$ is the
+    root mean square of what is left. For a series with long memory $$F(n)$$ grows as $$n^alpha$$,
     where alpha equals the Hurst exponent for fractional Gaussian noise: 0.5 for independent
     changes, above 0.5 for persistent and below for anti-persistent ones. Removing the trend
     of each window makes it robust to slow shifts in the mean.
@@ -309,8 +309,8 @@ def get_detrended_fluctuation(
     - F(n) = sqrt(mean((Y_k - Y_n(k))^2))
     - alpha = Slope(ln(F(n)), ln(n))
 
-    Where Y_k is the profile, Y_n(k) the least squares polynomial of degree `order` through Y in the window of
-    k, the mean runs over the floor(N / n) windows of n observations and Slope(y, x) is the least squares slope
+    Where $$Y_k$$ is the profile, $$Y_n(k)$$ the least squares polynomial of degree `order` through Y in the window of
+    k, the mean runs over the $$floor(N / n)$$ windows of n observations and $$Slope(y, x)$$ is the least squares slope
     of y on x.
 
     Also known as: DFA, detrended fluctuation analysis exponent.
@@ -380,7 +380,7 @@ def get_higuchi_fractal_dimension(
     its length grows as it is measured with a finer step.
 
     A smooth line has a dimension of 1 and a curve that fills the plane a dimension of 2.
-    A random walk has 1.5, which is 2 - H for a self-affine path with Hurst exponent H, so a
+    A random walk has 1.5, which is $$2 - H$$ for a self-affine path with Hurst exponent H, so a
     trending path has a lower and a mean-reverting path a higher dimension.
 
     The formula is as follows:
@@ -389,8 +389,8 @@ def get_higuchi_fractal_dimension(
     - L(k) = mean(L_m(k))
     - FD = -Slope(ln(L(k)), ln(k))
 
-    Where x_{m+ik} is the observation m + i * k, the mean runs over m = 1, ..., k and Slope(y, x) is the least
-    squares slope of y on x over k = 1, ..., kmax.
+    Where $$x_{m+ik}$$ is the observation $$m + i * k$$, the mean runs over $$m = 1$$, ..., k and $$Slope(y, x)$$ is the
+    least squares slope of y on x over $$k = 1$$, ..., kmax.
 
     For more information, see the following sources:
 
@@ -493,8 +493,8 @@ def get_petrosian_fractal_dimension(data: pd.Series | np.ndarray) -> float:
 
     - FD = log(N) / (log(N) + log(N / (N + 0.4 * N_delta)))
 
-    With N the number of observations and N_delta the number of sign changes of the differences
-    x_{i+1} - x_i. A difference of exactly 0 interrupts a sign change. The logarithms have base 10 in the
+    With N the number of observations and $$N_delta$$ the number of sign changes of the differences
+    $$x_{i+1} - x_i$$. A difference of exactly 0 interrupts a sign change. The logarithms have base 10 in the
     source, which cancels out in the ratio.
 
     For more information, see the following sources:
@@ -538,20 +538,21 @@ def get_correlation_dimension(
     the dimension of the set its delay embedding fills, low for a deterministic process.
 
     The series is embedded into vectors of `embedding` consecutive values and the
-    correlation sum C(r), the share of pairs of vectors closer than r, is counted for a
-    range of radii. For a set of dimension D the correlation sum grows as r^D. A
+    correlation sum $$C(r)$$, the share of pairs of vectors closer than r, is counted for a
+    range of radii. For a set of dimension D the correlation sum grows as $$r^D$$. A
     deterministic (chaotic) process fills a set of a low dimension; for noise the dimension
     keeps growing with the embedding dimension.
 
-    The formula is as follows, with X_i = (x_i, x_{i+tau}, ..., x_{i+(m-1)tau}) the delay embedding of M
-    vectors and N_r the number of pairs i < j with Norm(X_i - X_j) < r:
+    The formula is as follows, with $$X_i$$ the delay embedding of M vectors, each of the m values
+    $$x(i + k * tau)$$ for k from 0 to $$m - 1$$, and $$N_r$$ the number of pairs $$i < j$$ with
+    $$Norm(X_i - X_j) < r$$:
 
     - C(r) = 2 * N_r / (M * (M - 1))
     - D_2 = Slope(ln(C(r)), ln(r))
 
-    With Norm the Euclidean norm and Slope(y, x) the least squares slope of y on x. The radii are multiples of
+    With Norm the Euclidean norm and $$Slope(y, x)$$ the least squares slope of y on x. The radii are multiples of
     the sample standard deviation
-    (with n - 1 in the denominator) of the series when given; by default they are the radii, 3% apart, at which
+    (with $$n - 1$$ in the denominator) of the series when given; by default they are the radii, 3% apart, at which
     between 0.01% and 1% of the pairs are closer than r, which places the fit at the small
     distances a long enough series still has pairs for, whatever the embedding dimension.
 
@@ -566,8 +567,8 @@ def get_correlation_dimension(
     - nolds, corr_dim: https://github.com/CSchoel/nolds/blob/0.6.3/nolds/measures.py#L1848
 
     Notes:
-        - The pairs are those of different vectors. nolds' corr_dim also counts every vector
-          as a pair with itself (a distance of 0), which keeps C(r) above 1 / (M - 1) and pulls
+        - The pairs are those of different vectors. nolds' `corr_dim` also counts every vector
+          as a pair with itself (a distance of 0), which keeps $$C(r)$$ above $$1 / (M - 1)$$ and pulls
           the slope towards 0 where few pairs are close; it fits by RANSAC unless asked for a
           polynomial fit and takes the radii 0.1 to 0.5 times the standard deviation, at which an embedding
           of 10 daily returns has hardly any pairs.
@@ -682,14 +683,15 @@ def get_largest_lyapunov_exponent(
     exponent. A positive exponent points to chaos (sensitive dependence on the starting
     point), a value around 0 or below to a regular or noisy process.
 
-    The formula is as follows, with X_i = (x_i, x_{i+tau}, ..., x_{i+(m-1)tau}) the delay embedding and J the
-    nearest neighbour of X_i, the j with abs(i - j) > `min_separation` that minimizes Norm(X_i - X_j):
+    The formula is as follows, with $$X_i$$ the delay embedding, each vector the m values
+    $$x(i + k * tau)$$ for k from 0 to $$m - 1$$, and J the nearest neighbour of $$X_i$$, the j with
+    $$abs(i - j) > `min_separation`$$ that minimizes $$Norm(X_i - X_j)$$:
 
     - y(k) = mean(ln(Norm(X_{i+k} - X_{J+k})))
     - lambda_1 = Slope(y(k), k)
 
-    With Norm the Euclidean norm, the mean over every i, k = 0, ..., `trajectory_length` - 1 and Slope(y, x)
-    the least squares slope of y on x. A distance of 0 is left out of the mean.
+    With Norm the Euclidean norm, the mean over every i, k from 0 to $$`trajectory_length` - 1$$ and
+    $$Slope(y, x)$$ the least squares slope of y on x. A distance of 0 is left out of the mean.
 
     For more information, see the following sources:
 
@@ -780,10 +782,11 @@ def get_largest_lyapunov_exponent(
 
 def _solve_least_squares(design: np.ndarray, target: np.ndarray) -> np.ndarray:
     """
-    Solve a stack of least squares problems min ||A_i x_i - y_i|| at once, with the minimum
-    norm solution x_i = V S⁺ U' y_i of the singular value decomposition A_i = U S V', as
-    np.linalg.lstsq solves one: singular values up to the machine precision times
-    max(rows, columns) of the largest count as zero.
+    Solve a stack of least squares problems, each minimizing $$Norm(A_i * x_i - y_i)$$, at once,
+    with the minimum norm solution $$x_i = V * S_plus * U' * y_i$$ of the singular value
+    decomposition $$A_i = U * S * V'$$ and $$S_plus$$ the pseudo-inverse of S, as `np.linalg.lstsq`
+    solves one: singular values up to the machine precision times the larger of the rows and
+    columns of the largest count as zero.
 
     Args:
         design (np.ndarray): The designs A_i, shape (problems, rows, columns).
@@ -822,18 +825,20 @@ def get_lyapunov_spectrum(
     trajectory, with a QR decomposition at every step, gives the exponents as the average
     log growth along each direction. A positive largest exponent points to chaos.
 
-    The step m sets the d = `matrix_dimension` coordinates of X_i = (x_i, x_{i+m}, ..., x_{i+(d-1)m}). The
-    neighbours of i are the vectors j with abs(i - j) > `min_separation` within the distance of the
-    `min_neighbors`-th nearest one (Chebyshev norm over the full embedding). The vector a_i is the least squares
-    solution of x_{j+dm} - x_{i+dm} = a_i . (X_j - X_i) over those neighbours, and T_i the companion matrix that
-    shifts X_i to X_{i+m}, with a_i as its last row. The formula is as follows:
+    The step m sets the $$d = `matrix_dimension`$$ coordinates of $$X_i$$, the values $$x(i + k * m)$$ for
+    k from 0 to $$d - 1$$. The neighbours of i are the vectors j with $$abs(i - j) > `min_separation`$$
+    within the distance of the `min_neighbors`-th nearest one (Chebyshev norm over the full
+    embedding). The vector $$a_i$$ is the least squares solution of
+    $$x(j + d * m) - x(i + d * m) = a_i' * (X_j - X_i)$$ over those neighbours, and $$T_i$$ the
+    companion matrix that shifts $$X_i$$ to $$X_{i+m}$$, with $$a_i$$ as its last row. The formula is
+    as follows:
 
     - m = (`embedding` - 1) / (`matrix_dimension` - 1)
     - T_i * Q_{i-m} = Q_i * R_i
     - lambda_k = mean(ln(abs(R_{i,kk}))) / m
 
-    Where the second line is the QR decomposition along every chain i, i + m, i + 2m, ... and R_{i,kk} the k-th
-    diagonal element of R_i.
+    Where the second line is the QR decomposition along every chain i, $$i + m$$, $$i + 2 * m$$ and
+    onwards, and $$R_{i,kk}$$ the k-th diagonal element of $$R_i$$.
 
     For more information, see the following sources:
 
@@ -846,9 +851,9 @@ def get_lyapunov_spectrum(
     Notes:
         - nolds is matched with as many exponents as the embedding dimension (a step of one),
           where both multiply the same maps.
-        - The map T_i moves a perturbation from i to i + m, so the decompositions are chained
-          over i, i + m, i + 2m, ... (m interleaved chains that together use every vector).
-          nolds' lyap_e chains the maps of consecutive vectors, which mixes perturbations at
+        - The map $$T_i$$ moves a perturbation from i to $$i + m$$, so the decompositions are chained
+          over i, $$i + m$$, $$i + 2 * m$$ and onwards (m interleaved chains that together use every
+          vector). nolds' `lyap_e` chains the maps of consecutive vectors, which mixes perturbations at
           different times; on maps with known exponents (logistic, Hénon) the chained
           products here recover them more closely.
 

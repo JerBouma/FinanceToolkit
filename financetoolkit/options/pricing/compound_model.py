@@ -76,10 +76,11 @@ def _decision_terms(
     dividend_yield: float,
 ) -> tuple[float, float]:
     """
-    The terms a1 = (ln(S / B) + (r - q + σ²/2) * t) / (σ√t) and a2 = a1 - σ√t, which decide
-    whether the stock price at time t ends above the boundary B: under the risk-neutral
-    measure P(S(t) > B) = N(a2) and E[S(t) * 1{S(t) > B}] = S * e^((r - q)t) * N(a1). A
-    boundary of 0 gives a1 = a2 = infinity and an infinite boundary minus infinity.
+    The terms $$a_1 = (ln(S / B) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))$$ and
+    $$a_2 = a_1 - sigma * sqrt(t)$$, which decide whether the stock price at time t ends above the
+    boundary B: under the risk-neutral measure the probability that $$S(t) > B$$ is $$N(a_2)$$, and
+    the expectation of $$S(t)$$ where $$S(t) > B$$ (zero elsewhere) is $$S * exp((r - q) * t) * N(a_1)$$.
+    A boundary of 0 gives an infinite $$a_1$$ and $$a_2$$, and an infinite boundary minus infinity.
     """
     if boundary <= 0:
         return np.inf, np.inf
@@ -109,16 +110,17 @@ def _option_beyond(
 ) -> float:
     """
     The present value of a European option (strike K, expiring at T) held at a decision time
-    t < T only where the stock price then lies beyond a boundary B, the building block of
-    Geske (1979). With I_B = 1 when η * S(t) > η * B and 0 otherwise, the formula is as follows:
+    $$t < T$$ only where the stock price then lies beyond a boundary B, the building block of
+    Geske (1979). With $$I_B = 1$$ when $$eta * S(t) > eta * B$$ and 0 otherwise, the formula is as
+    follows:
 
     - exp(-r * t) * E(V(S(t), T - t) * I_B) = phi * (S * exp(-q * T) * M(eta * a_1, phi * d_1, eta * phi * rho) -
       K * exp(-r * T) * M(eta * a_2, phi * d_2, eta * phi * rho))
 
-    With a_1 and a_2 the decision terms at B over t (see _decision_terms), d_1 and d_2 the
-    Black-Scholes terms of K over T, ρ = √(t / T), φ = 1 for a call and -1 for a put, η = 1
-    for the region above B and -1 for the region below it, and M the bivariate standard normal
-    distribution function.
+    With $$a_1$$ and $$a_2$$ the decision terms at B over t (see `_decision_terms`), $$d_1$$ and $$d_2$$
+    the Black-Scholes terms of K over T, $$rho = sqrt(t / T)$$, $$phi = 1$$ for a call and -1 for a
+    put, $$eta = 1$$ for the region above B and -1 for the region below it, and M the bivariate
+    standard normal distribution function.
 
     Returns:
         float: The present value.
@@ -171,19 +173,19 @@ def get_chooser_option(
     Calculate the price of a chooser option: what the right to decide at the choice time whether
     the option becomes a European call or a European put is worth (Rubinstein, 1991).
 
-    A simple chooser (put_strike_price and put_time_to_expiration left out) chooses between a
+    A simple chooser (`put_strike_price` and `put_time_to_expiration` left out) chooses between a
     call and a put with the same strike K and expiration T. By put-call parity at the choice
     time t it is a call on (K, T) plus a put on (K * e^(-(r - q)(T - t)), t), scaled by
-    e^(-q(T - t)). The formula is as follows:
+    $$e^(-q(T - t))$$. The formula is as follows:
 
     - Simple Chooser = S * exp(-q * T) * N(d) - K * exp(-r * T) * N(d - sigma * sqrt(T)) - S * exp(-q * T) * N(-y) +
       K * exp(-r * T) * N(-y + sigma * sqrt(t))
     - d = (ln(S / K) + (r - q + sigma^2 / 2) * T) / (sigma * sqrt(T))
     - y = (ln(S / K) + (r - q) * T + sigma^2 * t / 2) / (sigma * sqrt(t))
 
-    A complex chooser chooses between a call (K_c, T_c) and a put (K_p, T_p) with their own strike
+    A complex chooser chooses between a call ($$K_c$$, $$T_c$$) and a put ($$K_p$$, $$T_p$$) with their own strike
     and expiration. At t the holder takes the call above the critical price I where both are
-    worth the same, c(I, K_c, T_c - t) = p(I, K_p, T_p - t), and the put below it. The formula for the
+    worth the same, $$c(I, K_c, T_c - t) = p(I, K_p, T_p - t)$$, and the put below it. The formula for the
     complex chooser is as follows:
 
     - Complex Chooser = S * exp(-q * T_c) * M(a_1, d_{1,c}, rho_c) - K_c * exp(-r * T_c) * M(a_2, d_{2,c}, rho_c) -
@@ -193,7 +195,8 @@ def get_chooser_option(
     - rho_c = sqrt(t / T_c)
     - rho_p = sqrt(t / T_p)
 
-    Where d_{1,c}, d_{2,c} and d_{1,p}, d_{2,p} are the Black-Scholes terms of (K_c, T_c) and (K_p, T_p).
+    Where $$d_{1,c}$$, $$d_{2,c}$$ and $$d_{1,p}$$, $$d_{2,p}$$ are the Black-Scholes terms of ($$K_c$$, $$T_c$$) and
+    ($$K_p$$, $$T_p$$).
 
     Where S is the stock price, r the continuously compounded risk-free rate, q the continuous
     dividend yield, σ the volatility, N the standard normal and M the bivariate standard normal
@@ -616,7 +619,7 @@ def get_forward_start_option(
     stock price for a put. Where S is the
     stock price, r the continuously compounded risk-free rate, q the continuous dividend
     yield, σ the volatility and N the standard normal distribution function. A performance
-    option is a forward-start option divided by S only when r = q.
+    option is a forward-start option divided by S only when $$r = q$$.
 
     Referenced against:
     - QuantLib, ForwardEuropeanEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_forward_vanilla_engine.html
@@ -727,8 +730,8 @@ def get_cliquet_option(
 
     The same series of performance options is priced as well.
 
-    With reset times t1 < t2 < ... < tn and t(n+1) = T the last period's end, the cliquet is the
-    sum of the forward-start options over each period (see get_forward_start_option). The formula is as
+    With reset times t1 < t2 < ... < tn and $$t(n+1) = T$$ the last period's end, the cliquet is the
+    sum of the forward-start options over each period (see `get_forward_start_option`). The formula is as
     follows:
 
     - Cliquet = sum(i=1..n, S * exp(-q * t_i) * BS(1, alpha, t_{i+1} - t_i))
@@ -866,12 +869,12 @@ def get_extendible_option(
     - C(B) = phi * (S * exp(-q * T_2) * M(a_1(B), phi * d_1, phi * rho) -
       K_2 * exp(-r * T_2) * M(a_2(B), phi * d_2, phi * rho))
 
-    Where C(B) is the extended option where S(t1) > B.
+    Where $$C(B)$$ is the extended option where S(t1) > B.
 
     Where S is the stock price, r the continuously compounded risk-free rate, q the continuous
     dividend yield, σ the volatility, N the standard normal and M the bivariate standard normal
     distribution function. A holder never extends when V(K1) ≤ A, which leaves the vanilla
-    option; a boundary that is never reached is 0 or infinity (A = 0 makes I1 = 0 for a call).
+    option; a boundary that is never reached is 0 or infinity ($$A = 0$$ makes I1 = 0 for a call).
 
     Referenced against:
     - QuantLib, AnalyticHolderExtensibleOptionEngine (holder-extendible): https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_holder_extensible_option_engine.html
@@ -1091,9 +1094,9 @@ def get_quanto_option(
     foreign currency is worth when its payoff is paid in the domestic currency at a fixed
     exchange rate E (Reiner, 1992).
 
-    Paying at a fixed rate makes the stock drift at r_f - q - ρσσ_E in the domestic risk-neutral
-    measure, so the option is a Black-Scholes option with a quanto-adjusted dividend yield q_Q. The
-    formula is as follows:
+    Paying at a fixed rate makes the stock drift at $$r_f - q - rho * sigma * sigma_E$$ in the
+    domestic risk-neutral measure, so the option is a Black-Scholes option with a quanto-adjusted
+    dividend yield $$q_Q$$. The formula is as follows:
 
     - Quanto = E * BS(S, K, r, q_Q, sigma, T)
     - q_Q = q + r - r_f + rho * sigma * sigma_E
@@ -1101,17 +1104,17 @@ def get_quanto_option(
       K * exp(-r * T) * N(d_1 - sigma * sqrt(T)))
     - d_1 = (ln(S / K) + (r_f - q - rho * sigma * sigma_E + sigma^2 / 2) * T) / (sigma * sqrt(T))
 
-    With a start time t1 above 0 it is a quanto forward-start option, whose strike is set at t1
-    to the same share K / S of the stock price then (see get_forward_start_option). The formula for the
-    quanto forward-start option is as follows:
+    With a start time $$t_1$$ above 0 it is a quanto forward-start option, whose strike is set at
+    $$t_1$$ to the same share $$K / S$$ of the stock price then (see `get_forward_start_option`). The
+    formula for the quanto forward-start option is as follows:
 
     - Quanto Forward Start = E * S * exp(-q_Q * t_1) * BS(1, K / S, r, q_Q, sigma, T - t_1)
 
     Where S and K are the stock and strike price in the foreign currency, r the domestic and
-    r_f the foreign continuously compounded risk-free rate, q the continuous dividend yield, σ
-    the volatility of the stock, σ_E the volatility of the exchange rate (domestic currency per
-    unit of foreign currency), ρ the correlation between the stock's and the exchange rate's
-    returns and N the standard normal distribution function.
+    $$r_f$$ the foreign continuously compounded risk-free rate, q the continuous dividend yield,
+    $$sigma$$ the volatility of the stock, $$sigma_E$$ the volatility of the exchange rate (domestic
+    currency per unit of foreign currency), $$rho$$ the correlation between the stock's and the
+    exchange rate's returns and N the standard normal distribution function.
 
     Referenced against:
     - QuantLib, QuantoEuropeanEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_quanto_engine.html

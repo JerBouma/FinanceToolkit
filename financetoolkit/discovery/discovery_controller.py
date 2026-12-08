@@ -1404,7 +1404,7 @@ class Discovery:
             - Small gaps in the log (a removal recorded without its addition, or the other way
               round) add up the further back the date is: the S&P 500 counts 503 to 505
               members from 2015 onwards, 500 in 2008 and 494 in 2000.
-            - Market breadth from every constituent is toolkit.technicals.get_market_breadth on a Toolkit of the
+            - Market breadth from every constituent is `toolkit.technicals.get_market_breadth` on a Toolkit of the
               symbols. The date a company left the index is in 'Date Removed'.
 
         As an example:
@@ -3060,7 +3060,7 @@ class Discovery:
         the reported and estimated earnings per share (EPS) and revenue, with the company name, the exchange of the
         listing and the company's market capitalisation in US dollars. Companies release their earnings every quarter,
         and analysts estimate the EPS and revenue beforehand. Upcoming releases only have the estimates, so the calendar
-        also shows which companies report in the coming days. Toolkit.get_earnings_calendar is the counterpart for the
+        also shows which companies report in the coming days. `Toolkit.get_earnings_calendar` is the counterpart for the
         tickers of a Toolkit instance, over their full history.
 
         A week holds thousands of releases, most of them of small companies, and every listing of a company appears

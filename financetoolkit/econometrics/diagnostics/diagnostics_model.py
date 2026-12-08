@@ -233,11 +233,12 @@ def get_jarque_bera_test(returns: pd.Series | pd.DataFrame) -> pd.Series | pd.Da
 
     The test combines sample skewness and excess kurtosis into a single statistic
     that is asymptotically chi-squared distributed with 2 degrees of freedom under
-    the null hypothesis that the data is normally distributed:
+    the null hypothesis that the data is normally distributed. The formula is as follows:
 
     - JB = (n / 6) * (S^2 + (K^2) / 4)
-
-    - S = m_3 / m_2^(3/2), K = m_4 / m_2^2 - 3, with m_j = SUM((x_t - mean(x))^j) / n
+    - S = m_3 / m_2^(3 / 2)
+    - K = m_4 / m_2^2 - 3
+    - m_j = sum(t=1..n, (x_t - mean(x))^j) / n
 
     Where `S` is the skewness, `K` is the excess (Fisher) kurtosis, both from the
     (biased) sample moments `m_j` as in Jarque and Bera, and `n` is the number of
@@ -321,11 +322,10 @@ def get_ljung_box_test(
     The test aggregates the squared Autocorrelation Function up to lag `h` into a
     single statistic that is asymptotically chi-squared distributed with `h - model_df`
     degrees of freedom under the null hypothesis that the series exhibits no
-    autocorrelation up to that lag:
+    autocorrelation up to that lag. The formula is as follows:
 
-    - Q = n * (n + 2) * SUM_{k=1}^{h} (rho_k^2 / (n - k))
-
-    - rho_k = SUM_{t=k+1}^{n}((x_t - mean(x)) * (x_(t-k) - mean(x))) / SUM_{t=1}^{n}((x_t - mean(x))^2)
+    - Q = n * (n + 2) * sum(k=1..h, rho_k^2 / (n - k))
+    - rho_k = sum(t=k+1..n, (x_t - mean(x)) * (x(t-k) - mean(x))) / sum(t=1..n, (x_t - mean(x))^2)
 
     Where `rho_k` is the Autocorrelation at lag `k` (every autocovariance divided by `n`)
     and `n` is the number of observations.
@@ -335,7 +335,7 @@ def get_ljung_box_test(
 
     - Q_BP = n * SUM_{k=1}^{h} rho_k^2
 
-    The weighted Ljung-Box test weights every squared autocorrelation by (h - k + 1) / h, so the
+    The weighted Ljung-Box test weights every squared autocorrelation by $$(h - k + 1) / h$$, so the
     first lags count most and a large `h` does not dilute them, and the p-value follows from
     the Gamma distribution with the mean and variance of the weighted statistic (Fisher and
     Gallagher, 2012):
@@ -511,7 +511,7 @@ def get_variance_ratio_test(
 
     Where `r_t(q)` is the sum of `q` consecutive single-period returns. Both variances use the
     unbiased estimators of Lo & MacKinlay (1988), with `mu` the mean single-period return and
-    `n` the number of returns, so that VR(q) = sigma_c^2(q) / sigma_a^2 with:
+    `n` the number of returns, so that $$VR(q) = sigma_c(q)^2 / sigma_a^2$$ with:
 
     - sigma_a^2 = SUM((r_t - mu)^2) / (n - 1)
     - sigma_c^2(q) = SUM((r_t(q) - q * mu)^2) / m, with m = q * (n - q + 1) * (1 - q / n)
@@ -543,7 +543,7 @@ def get_variance_ratio_test(
     - P-Value = 1 - (2 * Phi(CD) - 1)^4
 
     Wright's tests replace the returns by their ranks or signs, which makes them exact in
-    finite samples and robust to fat tails. With r(r_t) the rank of r_t among the n returns:
+    finite samples and robust to fat tails. With $$r(r_t)$$ the rank of $$r_t$$ among the n returns:
 
     - Rank R1: r1_t = (r(r_t) - (n + 1) / 2) / SQRT((n - 1) * (n + 1) / 12)
     - Rank R2: r2_t = Phi^-1(r(r_t) / (n + 1))
@@ -713,10 +713,10 @@ def get_chow_denning_test(returns: pd.Series) -> pd.Series:
 def get_wright_statistics(transformed: np.ndarray, q: int) -> np.ndarray:
     """
     Calculate Wright's variance ratio statistic for one or more transformed series (ranks or
-    signs), one per row.
+    signs), one per row. The formula is as follows:
 
-    - Statistic = (SUM_{t=q}^{n}(x_t + ... + x_(t-q+1))^2 / (n * q) / (SUM x_t^2 / n) - 1) / SQRT(phi(q)),
-      with phi(q) = 2 * (2q - 1) * (q - 1) / (3 * q * n)
+    - Statistic = (sum(t=q..n, sum(j=0..q-1, x(t-j))^2) / (n * q) / (sum(t=1..n, x_t^2) / n) - 1) / sqrt(phi(q))
+    - phi(q) = 2 * (2 * q - 1) * (q - 1) / (3 * q * n)
 
     Args:
         transformed (np.ndarray): The transformed series, shape `(draws, n)`.
@@ -846,8 +846,8 @@ def get_cusum_test(
     - CUSUM = max_j |SUM_{t<=j}(w_t^2) - j / m * SUM(w_t^2)| / sqrt(m * eta^2)
     - P-Value = P(sup|B(t)| > CUSUM), the Brownian Bridge supremum of the OLS CUSUM
 
-    The Chu-Stinchcombe-White CUSUM works on the log price y_t = SUM ln(1 + r_t) (the log of
-    the price up to a constant) and asks whether it has risen by more since an earlier date
+    The Chu-Stinchcombe-White CUSUM works on the log price $$y_t = sum(s=1..t, ln(1 + r_s))$$ (the
+    log of the price up to a constant) and asks whether it has risen by more since an earlier date
     than a random walk with the volatility up to that date allows. It is one-sided, a test
     for a rise, as López de Prado (2018) defines it:
 
@@ -907,14 +907,14 @@ def get_cusum_test(
         value, the observations and the verdict at the last date, or per date.
 
     Notes:
-        - The CUSUM of the OLS residuals equals statsmodels' breaks_cusumolsresid with one
+        - The CUSUM of the OLS residuals equals statsmodels' `breaks_cusumolsresid` with one
           degree of freedom for the mean.
-        - Unlike statsmodels' recursive_olsresiduals, which scales the path with the standard
+        - Unlike statsmodels' `recursive_olsresiduals`, which scales the path with the standard
           deviation of the recursive residuals around their mean, the recursive CUSUM scales it
           with the residual variance of Brown, Durbin and Evans (1975).
         - The Chu-Stinchcombe-White CUSUM follows López de Prado (2018, "Advances in Financial
-          Machine Learning", Wiley, section 17.3.2): it divides by sigma_t, with sigma_t^2 the
-          mean of the t - 1 squared changes, and compares with sqrt(4.6 + ln(t - n)) at 5%.
+          Machine Learning", Wiley, section 17.3.2): it divides by $$sigma_t$$, with $$sigma_t^2$$ the
+          mean of the $$t - 1$$ squared changes, and compares with $$sqrt(4.6 + ln(t - n))$$ at 5%.
     """
     check_option("method", method, CUSUM_METHODS)
     if time_series and method != "chu_stinchcombe_white":
@@ -1079,7 +1079,7 @@ def _get_chu_stinchcombe_white_test(
     mean_squared_changes = np.cumsum(changes**2) / np.arange(1, n + 1)
 
     def statistic_at(t: int) -> tuple[float, float]:
-        """S_t and c_t at the level after the t-th return."""
+        """$$S_t$$ and $$c_t$$ at the level after the t-th return."""
         distances = t - np.arange(t)
         with np.errstate(divide="ignore", invalid="ignore"):
             statistics = (levels[t] - levels[:t]) / (
@@ -1137,11 +1137,11 @@ def get_sign_bias_test(
     - S_pos(t-1) = 1 - S_neg(t-1)
     - Joint Statistic = n * R^2
 
-    Where e_t are the residuals of the mean model, z_t = e_t / sigma_t the standardized
+    Where $$e_t$$ are the residuals of the mean model, $$z_t = e_t / sigma_t$$ the standardized
     residuals and n the number of observations of the regression, fitted by OLS. The Sign
-    Bias, Negative Size Bias and Positive Size Bias are the t-statistics of c_1, c_2 and c_3,
-    with two-sided p-values from the t-distribution with n - 4 degrees of freedom. The Joint
-    Statistic uses the R^2 of the regression and is chi-squared with 3 degrees of freedom.
+    Bias, Negative Size Bias and Positive Size Bias are the t-statistics of $$c_1$$, $$c_2$$ and $$c_3$$,
+    with two-sided p-values from the t-distribution with $$n - 4$$ degrees of freedom. The Joint
+    Statistic uses the $$R^2$$ of the regression and is chi-squared with 3 degrees of freedom.
 
     For more information about the method, see the following paper:
 
@@ -1166,7 +1166,7 @@ def get_sign_bias_test(
     Notes:
         - The t-statistics reproduce those of the rugarch vignette. Unlike rugarch, which
           reports the absolute t-statistics and a Wald statistic with the OLS covariance as the
-          joint test, this reports the signed t-statistics and the n * R^2 Lagrange multiplier
+          joint test, this reports the signed t-statistics and the $$n * R^2$$ Lagrange multiplier
           statistic of Engle and Ng (1993).
     """
     if isinstance(residuals, pd.DataFrame):
@@ -1237,9 +1237,9 @@ def get_pearson_goodness_of_fit_test(
     - Pearson Statistic = sum(i=1..g, (n_i - n / g)^2 / (n / g))
 
     with F the distribution function of the standardized innovation distribution (normal by
-    default), z_t the standardized residuals, n_i the number of u_t from (i - 1) / g
-    (included) to i / g (excluded), the last bin including 1, for i = 1, ..., g, and
-    g = `bins` (20 by default). The statistic is chi-squared with g - 1 degrees of freedom.
+    default), $$z_t$$ the standardized residuals, $$n_i$$ the number of $$u_t$$ from $$(i - 1) / g$$
+    (included) to $$i / g$$ (excluded), the last bin including 1, for $$i = 1$$, ..., g, and
+    g = `bins` (20 by default). The statistic is chi-squared with $$g - 1$$ degrees of freedom.
 
     Classifying the residuals by their probability rather than by their value makes the
     test independent of the scale and keeps every bin's expected count the same, which
@@ -1332,7 +1332,10 @@ NYBLOM_GRID = np.linspace(0, 80, 16001)[1:]
 
 @functools.cache
 def _nyblom_integrand_terms() -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """The grid u = s^2 and, on it, Σ_n arctan(λ_n u) and Σ_n ln(1 + λ_n^2 u^2) / 4 of one parameter."""
+    """
+    The grid $$u = s^2$$ and, on it, $$sum(arctan(lambda_n * u))$$ and $$sum(ln(1 + lambda_n^2 * u^2)) / 4$$
+    over n, of one parameter.
+    """
     weights = 1 / (np.arange(1, NYBLOM_TERMS + 1) ** 2 * np.pi**2)
     tail = 1 / (np.arange(NYBLOM_TERMS + 1, 200_000) ** 2 * np.pi**2)
     u = NYBLOM_GRID**2
@@ -1357,8 +1360,8 @@ GMM_KURTOSIS_MOMENTS = ("Kurtosis", "Q4")
 def get_nyblom_p_value(statistic: float, parameters: int = 1) -> float:
     """
     Calculate the asymptotic p-value of the Nyblom (1989) parameter stability statistic: the
-    probability that Σ_(j=1..k) ∫ B_j(r)^2 dr over k independent Brownian bridges, one per
-    parameter, exceeds the statistic.
+    probability that the sum of the integrals of $$B_j(r)^2$$ over r from 0 to 1, over k
+    independent Brownian bridges $$B_j$$, one per parameter, exceeds the statistic.
 
     The formula is as follows (Imhof, 1961):
 
@@ -1368,7 +1371,7 @@ def get_nyblom_p_value(statistic: float, parameters: int = 1) -> float:
     - lambda_n = 1 / (n^2 * pi^2)
 
     with the P Value the probability P(L > x), Integral the integral over u from 0 to
-    infinity, the sum and product over n = 1, 2, ... and each lambda_n with
+    infinity, the sum and product over $$n = 1$$, 2, ... and each $$lambda_n$$ with
     multiplicity k.
 
     For one parameter this is the limiting distribution of the Cramér-von Mises statistic
@@ -1421,7 +1424,7 @@ def get_nyblom_test(
     when a parameter changes during the sample, their running sum wanders far from zero in
     between.
 
-    The formula is as follows, with s_t the scores (the derivatives of the log-likelihood of
+    The formula is as follows, with $$s_t$$ the scores (the derivatives of the log-likelihood of
     observation t with respect to the parameters, a row per observation) and T the number of
     observations:
 
@@ -1430,9 +1433,9 @@ def get_nyblom_test(
     - Individual Statistic_j = sum(t=1..T, S_{t,j}^2) / (T * V_{j,j})
     - Joint Statistic = sum(t=1..T, S_t' * V^(-1) * S_t) / T
 
-    with S_t the running sum of the scores, V their outer product and j the parameter. The
+    with $$S_t$$ the running sum of the scores, V their outer product and j the parameter. The
     p-values come from the limiting distribution, the sum of k squared Brownian bridges
-    integrated over the sample with k = 1 for an individual and the number of parameters for
+    integrated over the sample with $$k = 1$$ for an individual and the number of parameters for
     the joint statistic (see `get_nyblom_p_value`).
 
     The statistics are large, and the p-values small, when a parameter changes during the
@@ -1518,7 +1521,7 @@ def get_linear_model_scores(target: np.ndarray, design: np.ndarray) -> np.ndarra
     - Coefficient Score_t = x_t * e_t
     - Variance Score_t = e_t^2 - sum(t=1..T, e_t^2) / T
 
-    with e_t the OLS residuals, x_t the regressors of observation t and T the observations.
+    with $$e_t$$ the OLS residuals, $$x_t$$ the regressors of observation t and T the observations.
 
     Args:
         target (np.ndarray): The dependent variable.
@@ -1546,9 +1549,9 @@ def get_gmm_moment_test(
     innovation distribution, and are their squares, cubes and fourth powers uncorrelated over
     time, as a correctly specified model implies?
 
-    The formula is as follows, with z_t the standardized residuals, m_k = E[z^k] the raw
-    moments of the innovation distribution, s = m_3 and κ = m_4 its skewness and kurtosis (not
-    excess) and j = 1, ..., p the lags:
+    The formula is as follows, with $$z_t$$ the standardized residuals, $$m_k = E(z^k)$$ the raw
+    moments of the innovation distribution, $$s = m_3$$ and $$kappa = m_4$$ its skewness and kurtosis
+    (not excess) and j from 1 to p the lags:
 
     - g_{Mean,t} = z_t
     - g_{Variance,t} = z_t^2 - 1
@@ -1563,12 +1566,12 @@ def get_gmm_moment_test(
     - t Statistic_i = bar(g_i) / sqrt(S_{i,i} / T)
     - Q Statistic = T * bar(g)' * S^(-1) * bar(g)
 
-    Each condition has expectation 0 under the null. g_t holds the moment conditions of
-    observation t over the T observations t = p + 1, ..., n, and S is their covariance under
+    Each condition has expectation 0 under the null. $$g_t$$ holds the moment conditions of
+    observation t over the T observations $$t = p + 1$$, ..., n, and S is their covariance under
     the null of independent innovations: the first covariance line between the four moments,
     from the innovation distribution (the sample covariance when it lacks one of these
     moments); the second between lagged products at the same lag (0 between different lags),
-    with E(a * c) the average of the products of the centred moments; and 0 between the
+    with $$E(a * c)$$ the average of the products of the centred moments; and 0 between the
     moments and the lagged products. The t Statistic of a moment has two-sided p-values from
     the normal distribution. The Q2, Q3 and Q4 Statistics take their p conditions and are
     chi-squared with p degrees of freedom; the Joint Statistic takes all 4 + 3p conditions
@@ -1576,10 +1579,10 @@ def get_gmm_moment_test(
 
     The parameters of the model are estimated, which the test leaves out of the covariance
     of the moments, as rugarch's GMMTest does; read the p-values as a guide. The moments are
-    correlated with each other (z_t with z_t^3, z_t^2 with z_t^4, and Q2 with Q4), so the joint test
+    correlated with each other ($$z_t$$ with $$z_t^3$$, $$z_t^2$$ with $$z_t^4$$, and Q2 with Q4), so the joint test
     can reject while none of the individual tests does. The covariance of the four moments is
     the one the distribution implies and that of the lagged products the one the null implies,
-    rather than their sample covariance, which rests on 8th and 16th sample moments of z_t: on
+    rather than their sample covariance, which rests on 8th and 16th sample moments of $$z_t$$: on
     simulated independent normal innovations the joint test at 5% (one lag) then rejects about
     6.6% of the time at 1,000 observations and 5.3% at 2,500, against 10.5% and 8.2% with the
     sample covariance of the moments. On simulated Student-t innovations with a Shape of 10 (and
@@ -1779,28 +1782,30 @@ def get_level_significance(
     - Largest Drawdown = min((x(t) - Peak(t)) / abs(Peak(t)))
     - Peak(t) = max(x(s))
 
-    with N the number of earlier observations s < T, N_below, N_equal and N_above those
-    below, equal to and above x(T) (Rank is 1 for the highest of the history), Years the
-    years between the first and the latest date, Peak(t) the highest value up to t (s <= t)
+    with N the number of earlier observations $$s < T$$, $$N_below$$, $$N_equal$$ and $$N_above$$ those
+    below, equal to and above $$x(T)$$ (Rank is 1 for the highest of the history), Years the
+    years between the first and the latest date, $$Peak(t)$$ the highest value up to t ($$s <= t$$)
     and the Largest Drawdown the lowest over every t. The dates and counts are defined as
     follows:
 
-    - Highest Since: the last date s < T with x(s) >= x(T).
-    - Lowest Since: the last date s < T with x(s) <= x(T).
+    - Highest Since: the last date $$s < T$$ with x(s) >= x(T).
+    - Lowest Since: the last date $$s < T$$ with x(s) <= x(T).
     - Recovery Date: the first date after the trough with x >= the peak before it.
     - First Above Level: the first date s with x(s) > level.
     - Above Level Since: the first date of the run of observations above the level that
       the latest one belongs to.
-    - Last Above Level: the last date s < T with x(s) > level.
-    - Last At Or Below Level: the last date s < T with x(s) <= level.
-    - Observations Above Level: the number of s <= T with x(s) > level.
-    - Observations At Or Below Level: the number of s <= T with x(s) <= level.
+    - Last Above Level: the last date $$s < T$$ with x(s) > level.
+    - Last At Or Below Level: the last date $$s < T$$ with x(s) <= level.
+    - Observations Above Level: the number of $$s <= T$$ with x(s) > level.
+    - Observations At Or Below Level: the number of $$s <= T$$ with x(s) <= level.
 
-    With bins b_1 < b_2 < ... < b_k, the observations are counted per range between them:
+    With bins $$b_1$$ to $$b_k$$ in ascending order, the observations are counted per range between
+    them:
 
-    - Observations At Or Below b_1: the number of s <= T with x(s) <= b_1.
-    - Observations Above b_i To b_(i+1): the number of s <= T with b_i < x(s) <= b_(i+1).
-    - Observations Above b_k: the number of s <= T with x(s) > b_k.
+    - Observations At Or Below $$b_1$$: the number of $$s <= T$$ with $$x(s) <= b_1$$.
+    - Observations Above $$b_i$$ To $$b_{i+1}$$: the number of $$s <= T$$ with $$x(s) > b_i$$ and
+      $$x(s) <= b_{i+1}$$.
+    - Observations Above $$b_k$$: the number of $$s <= T$$ with $$x(s) > b_k$$.
 
     The ranges hold every observation, the latest included, so the counts add up to
     the Observations: a distribution of the series over the bins, such as how many days the
@@ -1811,13 +1816,13 @@ def get_level_significance(
     x(T) - max(x), Change From Lowest = x(T) - min(x) and Largest Drawdown = min over t of
     (x(t) - max(x(s), s <= t)); the Multiple Since Start and Annualised Change are NaN.
 
-    Where x(T) is the latest value and s runs over every earlier observation. The percentile counts
+    Where $$x(T)$$ is the latest value and s runs over every earlier observation. The percentile counts
     an earlier value equal to the latest one as half, the percentile rank, so a rate that has been
     unchanged for years is in the middle of its own ties rather than at their bottom. Highest Since
     is NaN when no earlier value was as high, which makes the latest value the highest of the
-    history, and Lowest Since likewise. x(0) is the first observation; the change is relative to
+    history, and Lowest Since likewise. $$x(0)$$ is the first observation; the change is relative to
     its absolute value, so a series that rises from a negative value has a positive change, and
-    it is NaN when the first observation is zero. max(x) and min(x) run over every observation,
+    it is NaN when the first observation is zero. $$max(x)$$ and $$min(x)$$ run over every observation,
     the latest included, so the Highest equals the Latest Value when the series is at its peak and
     its change from it is 0. The Highest Date and Lowest Date are the first dates the series
     reached them; the changes from them are NaN when they are zero. The Multiple Since Start and
@@ -2015,9 +2020,9 @@ def get_window_change_by_year(
 
     - Change(y) = (x(`to_month`, y) - x(`from_month`, y)) / abs(x(`from_month`, y))
 
-    Where x(m, y) is the value of month m in year y. Rank (y) is the position of Change(y)
+    Where $$x(m, y)$$ is the value of month m in year y. Rank (y) is the position of $$Change(y)$$
     among the changes of every year, 1 for the largest, and Largest Since (y) the last year
-    s < y with Change(s) >= Change(y). A window that ends in an earlier month
+    $$s < y$$ with $$Change(s) >= Change(y)$$. A window that ends in an earlier month
     than it starts (November to February) runs into the next year and is labelled by the
     year it ends; the same month for both is the change over twelve months. A year without
     the value of either month has no change, so the current year is empty until its last
@@ -2112,7 +2117,7 @@ def get_runs(levels: pd.Series, level: float | None = None) -> pd.DataFrame:
     - Length = End - Start + 1
 
     with Level the `level`, 0 without one. A run is a maximal stretch of consecutive t with
-    the same Sign(t) and its Length is in observations. The Peak is the highest x(t) over the
+    the same $$Sign(t)$$ and its Length is in observations. The Peak is the highest $$x(t)$$ over the
     run for a positive or above-level run, the lowest for a negative or below-level run and
     the level (0 without one) for a run at it; the Peak Date is the first date of the run
     the Peak was reached.
@@ -2189,7 +2194,7 @@ def get_streaks(levels: pd.Series, level: float | None = None) -> pd.Series:
     - Tolerance = 1e-9 * max(1, abs(Level))
 
     with Level the `level`, 0 without one. The Run Length is the number of consecutive
-    observations up to T with Sign(t) = Sign(T), and the Longest Earlier Run the longest run
+    observations up to T with $$Sign(t) = Sign(T)$$, and the Longest Earlier Run the longest run
     with the sign of T that ended before the current one started.
 
     Args:

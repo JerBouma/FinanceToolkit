@@ -624,23 +624,23 @@ class RatesEconomics:
         its swings went together with those of income and prices, most dramatically when it fell by about a third in
         the contraction of 1929-1933.
 
-        The formula for the Money Supply starts from the narrowest aggregate, M_0, the physical currency plus the
+        The formula for the Money Supply starts from the narrowest aggregate, $$M_0$$, the physical currency plus the
         accounts at the central bank that can be exchanged for it:
 
         - M_0 = Currency + Central Bank Reserves
 
-        The narrow money, M_1, is the currency held outside the banks plus the demand deposits, the checking or
+        The narrow money, $$M_1$$, is the currency held outside the banks plus the demand deposits, the checking or
         current accounts:
 
         - M_1 = Currency + Demand Deposits
 
-        The broader M_2 adds most savings accounts, money market accounts, retail money market funds and small
+        The broader $$M_2$$ adds most savings accounts, money market accounts, retail money market funds and small
         time deposits:
 
         - M_2 = M_1 + Savings Deposits + Small Time Deposits + Retail Money Market Funds
 
-        The broad money, M_3, adds the large time deposits, the institutional money market funds, the short-term
-        repurchase agreements and other larger liquid assets. M_4, which only some countries publish, adds further
+        The broad money, $$M_3$$, adds the large time deposits, the institutional money market funds, the short-term
+        repurchase agreements and other larger liquid assets. $$M_4$$, which only some countries publish, adds further
         liquid deposits such as those at building societies and other non-bank deposit takers; the United Kingdom uses
         M4 as its measure of broad money:
 
@@ -1672,7 +1672,7 @@ class RatesEconomics:
           https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_STES%40DF_FINMARK&df[ag]=OECD.SDD.STES
         - Global Macro Database, Central bank policy rate and inflation rate (cbrate, infl):
           https://www.globalmacrodata.com/documentation.html
-        - Eurostat, HICP, monthly data (annual rate of change) (prc_hicp_minr):
+        - Eurostat, HICP, monthly data (annual rate of change) (`prc_hicp_minr`):
           https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/default/table
         - Office for National Statistics, CPI annual rate 00: all items (D7G7):
           https://www.ons.gov.uk/economy/inflationandpriceindices/timeseries/d7g7/mm23
@@ -2123,8 +2123,8 @@ class RatesEconomics:
         - Balanced Approach Rate = Neutral Rate + Inflation Rate + 0.5 * (Inflation Rate - Inflation Target) +
           1.0 * Output Gap
 
-        It then weighs that rate against Policy Rate(t-1), the policy rate a year earlier. With rho the weight each
-        quarterly adjustment puts on the rate of the quarter before, four adjustments in a year put rho^4 on the rate
+        It then weighs that rate against Policy Rate(t-1), the policy rate a year earlier. With $$rho$$ the weight each
+        quarterly adjustment puts on the rate of the quarter before, four adjustments in a year put $$rho^4$$ on the rate
         of a year earlier (0.52 at 0.85):
 
         - Inertial Taylor Rule Rate = rho^4 * Policy Rate(t-1) + (1 - rho^4) * Balanced Approach Rate
@@ -2668,9 +2668,9 @@ class RatesEconomics:
         exceeds its origination rate (each point lowers the probability of a sale by 18.1%); Fonseca and Liu (2024) use
         the same difference with the opposite sign, the mortgage rate delta.
 
-        The cumulative share below X% (4, 5 or 6) adds up the published buckets below it, with Share Below_3 the share
-        below 3% and Share_k the share from k% up to (k + 1)%. The Market Rate is the average of the weekly 30-year fixed
-        mortgage rates Rate_w surveyed in the quarter. The formula is as follows:
+        The cumulative share below X% (4, 5 or 6) adds up the published buckets below it, with $$Share Below_3$$ the share
+        below 3% and $$Share_k$$ the share from k% up to ($$k + 1$$)%. The Market Rate is the average of the weekly
+        30-year fixed mortgage rates $$Rate_w$$ surveyed in the quarter. The formula is as follows:
 
         - Share Below_X = Share Below_3 + sum(k=3..X-1, Share_k)
         - Market Rate = mean(Rate_w)
@@ -3767,7 +3767,7 @@ class RatesEconomics:
         Also known as: central bank assets, Fed balance sheet, WALCL, H.4.1, Eurosystem balance sheet.
 
         Data source:
-        - Federal Reserve Board, H.4.1 Factors Affecting Reserve Balances, total assets (RESPPMA_N.WW):
+        - Federal Reserve Board, H.4.1 Factors Affecting Reserve Balances, total assets (`RESPPMA_N.WW`):
           https://www.federalreserve.gov/releases/h41/
         - European Central Bank, Eurosystem weekly financial statement, total assets (ILM/W.U2.C.T000000.Z5.Z01):
           https://data.ecb.europa.eu/data/datasets/ILM
@@ -3955,10 +3955,10 @@ class RatesEconomics:
         Also known as: Fed net liquidity, dollar liquidity.
 
         Data source:
-        - Federal Reserve Board, H.4.1 Factors Affecting Reserve Balances, total assets (RESPPMA_N.WW):
+        - Federal Reserve Board, H.4.1 Factors Affecting Reserve Balances, total assets (`RESPPMA_N.WW`):
           https://www.federalreserve.gov/releases/h41/
         - U.S. Department of the Treasury, Daily Treasury Statement, Treasury General Account closing balance
-          (operating_cash_balance):
+          (`operating_cash_balance`):
           https://fiscaldata.treasury.gov/datasets/daily-treasury-statement/
         - Federal Reserve Bank of New York, Overnight reverse repurchase agreements, amount accepted (rp/results):
           https://www.newyorkfed.org/markets/desk-operations/reverse-repo

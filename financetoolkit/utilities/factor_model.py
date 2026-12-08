@@ -259,7 +259,7 @@ def get_information_coefficient(
     Calculates the information coefficient (IC) per date: the Spearman rank correlation
     between the factor of the tickers on that date and their forward returns (Grinold and
     Kahn, Active Portfolio Management, 2000). Only tickers with both a factor and a forward
-    return on a date are ranked, as in alphalens' factor_information_coefficient.
+    return on a date are ranked, as in alphalens' `factor_information_coefficient`.
 
     Args:
         factor (pd.DataFrame): The factor with the dates as index and the tickers as columns.
@@ -283,7 +283,7 @@ def summarize_information_coefficient(
 ) -> pd.DataFrame:
     """
     Summarizes the information coefficients per horizon as alphalens' information table
-    does: the mean, the standard deviation (ddof=1), their ratio (the IC information ratio,
+    does: the mean, the standard deviation (with $$n - 1$$ in the denominator), their ratio (the IC information ratio,
     the risk-adjusted IC), the t-statistic of the mean and its two-sided p-value, the
     skewness and excess (Fisher) kurtosis of the IC (the population moments, as scipy's
     skew and kurtosis), the share of dates with a positive IC and the number of dates.
@@ -369,7 +369,7 @@ def get_quantile_returns_by_date(
     """
     Calculates the equally weighted forward return of the tickers in each quantile per date,
     and the top minus bottom spread, the highest quantile's return minus the lowest
-    quantile's return on that date (alphalens' mean_return_by_quantile with by_date=True).
+    quantile's return on that date (alphalens' `mean_return_by_quantile` with `by_date=True`).
 
     Args:
         quantile_assignment (pd.DataFrame): The quantile of each ticker per date.
@@ -409,7 +409,7 @@ def get_quantile_returns(
     Calculates the mean forward return of each quantile, as the average over the dates of
     the equally weighted return of the tickers in the quantile, and the top minus bottom
     spread, the average over the dates of the highest quantile's return minus the lowest
-    quantile's return (alphalens' mean_return_by_quantile and the long-short spread).
+    quantile's return (alphalens' `mean_return_by_quantile` and the long-short spread).
 
     Args:
         quantile_assignment (pd.DataFrame): The quantile of each ticker per date.
@@ -427,7 +427,7 @@ def get_quantile_turnover(
 ) -> pd.DataFrame:
     """
     Calculates the turnover of each quantile per date: the share of the tickers in the
-    quantile that were not in it lag dates before (alphalens' quantile_turnover). A date
+    quantile that were not in it lag dates before (alphalens' `quantile_turnover`). A date
     whose earlier date had no quantiles, such as the first lag dates, has no turnover.
 
     Args:
@@ -464,7 +464,7 @@ def get_factor_rank_autocorrelation(factor: pd.DataFrame, lag: int = 1) -> pd.Se
     """
     Calculates the factor rank autocorrelation per date: the correlation between the ranks
     of the tickers' factor on that date and lag dates before, over the tickers with a factor
-    on both (alphalens' factor_rank_autocorrelation). A value close to one means a stable
+    on both (alphalens' `factor_rank_autocorrelation`). A value close to one means a stable
     ranking and so a low turnover of a portfolio built on it.
 
     Args:
@@ -534,9 +534,9 @@ def demean_forward_returns(
     """
     Subtracts the mean forward return of the tickers on each date, or with groups the mean
     of the ticker's own group on that date, so the returns are relative to the universe or
-    the group (alphalens' demean_forward_returns).
+    the group (alphalens' `demean_forward_returns`).
 
-    The formula is as follows, with R_{j,t} the forward returns of the N_G tickers j in the
+    The formula is as follows, with $$R_{j,t}$$ the forward returns of the $$N_G$$ tickers j in the
     group of ticker i (the universe without groups) on date t:
 
     - Demeaned Return_{i,t} = R_{i,t} - sum(j=1..N_G, R_{j,t}) / N_G
@@ -566,7 +566,7 @@ def get_group_information_coefficient(
     """
     Calculates the information coefficient per date within each group: the Spearman rank
     correlation between the factor and the forward returns of the tickers of that group only
-    (alphalens' factor_information_coefficient with by_group=True). A group needs at least
+    (alphalens' `factor_information_coefficient` with `by_group=True`). A group needs at least
     three tickers with both values on a date for an IC on that date.
 
     Args:
@@ -596,11 +596,11 @@ def assign_bins(
     """
     Sorts the tickers of each date into bins of the factor, 1 for the lowest values:
 
-    - "quantile": equally sized quantiles (see assign_quantiles).
-    - "equal_width": bins of equal width between the lowest and highest factor of the date,
+    - "quantile": equally sized quantiles (see `assign_quantiles`).
+    - `"equal_width"`: bins of equal width between the lowest and highest factor of the date,
       each closed on the right, so a value on an edge falls in the lower bin. A date whose
       factor does not vary has no bins.
-    - "zero_aware": quantiles / 2 equally sized quantiles of the negative values (1 to
+    - `"zero_aware"`: quantiles / 2 equally sized quantiles of the negative values (1 to
       quantiles / 2) and of the zero and positive values (quantiles / 2 + 1 to quantiles),
       so the sign of the factor decides the side, as for a signal centred on zero.
     - "group": equally sized quantiles within each group, so each quantile holds the same
@@ -648,9 +648,9 @@ def summarize_quantile_returns(
 ) -> pd.DataFrame:
     """
     Summarizes the quantile returns per date of one horizon: the mean over the dates, its
-    standard error (the standard deviation over the dates, ddof=1, divided by the square
+    standard error (the standard deviation over the dates, with $$n - 1$$ in the denominator, divided by the square
     root of the number of dates) and both converted to a single period (alphalens'
-    mean_return_by_quantile, rate_of_return and std_conversion).
+    `mean_return_by_quantile`, `rate_of_return` and `std_conversion`).
 
     The formula is as follows:
 
@@ -659,7 +659,7 @@ def summarize_quantile_returns(
 
     The top minus bottom spread takes the difference of the two quantiles' means with the
     standard error √(SE top² + SE bottom²), which treats the two legs as independent
-    (compute_mean_returns_spread).
+    (`compute_mean_returns_spread`).
 
     Args:
         returns_per_date (pd.DataFrame): The return per date of each quantile and the spread
@@ -706,7 +706,7 @@ def get_quantile_statistics(
 ) -> pd.DataFrame:
     """
     Describes the factor values in each quantile over all dates and tickers: the lowest,
-    highest and mean value, the standard deviation (ddof=1), the number of values and their
+    highest and mean value, the standard deviation (with $$n - 1$$ in the denominator), the number of values and their
     share of all values in a quantile (alphalens' quantile statistics table). Overlapping
     ranges between quantiles show that the factor's level shifts over time, as quantiles
     are formed per date.
@@ -741,12 +741,12 @@ def get_factor_weights(
     Calculates the weights of the factor-weighted long-short portfolio per date: each
     ticker's factor minus the mean factor of the date, divided by the sum of the absolute
     deviations, so the long and short sides each hold half of a gross exposure of one
-    (alphalens' factor_weights with demeaned=True). With groups, the factor is demeaned and
+    (alphalens' `factor_weights` with demeaned=True). With groups, the factor is demeaned and
     scaled within each group and the weights then rescaled to a gross exposure of one, so
     every group gets the same gross weight and the portfolio is neutral within each group
-    (group_adjust=True).
+    (`group_adjust`=True).
 
-    The formula is as follows, with f_{i,t} the factor of each of the N tickers on date t:
+    The formula is as follows, with $$f_{i,t}$$ the factor of each of the N tickers on date t:
 
     - w_{i,t} = (f_{i,t} - bar(f_t)) / sum(j=1..N, abs(f_{j,t} - bar(f_t)))
     - bar(f_t) = sum(j=1..N, f_{j,t}) / N
@@ -778,10 +778,10 @@ def get_alpha_beta(
     """
     Calculates the alpha and beta of the factor-weighted portfolio against the equally
     weighted universe by ordinary least squares over the dates with both returns (Jensen,
-    1968, as in alphalens' factor_alpha_beta). The alpha is annualized by compounding it
+    1968, as in alphalens' `factor_alpha_beta`). The alpha is annualized by compounding it
     over the number of horizons in a year.
 
-    The formula is as follows, with R_F and R_U the factor and universe returns:
+    The formula is as follows, with $$R_F$$ and $$R_U$$ the factor and universe returns:
 
     - R_F(t) = alpha + beta * R_U(t) + epsilon(t)
     - beta = cov(R_F, R_U) / var(R_U)
@@ -956,7 +956,7 @@ def get_horizons(period: str, horizons: list[int] | int | None) -> list[int]:
 def get_metric_label(metric: str | tuple[str, dict]) -> str:
     """
     Returns the name of a metric in the factor analysis: the method name, or for a variant of
-    a method the method with its parameters, e.g. "get_moving_average(method='t3')".
+    a method the method with its parameters, e.g. `get_moving_average(method='t3')`.
 
     Args:
         metric (str | tuple[str, dict]): The method name, or the method name with the
@@ -975,13 +975,11 @@ def get_metric_label(metric: str | tuple[str, dict]) -> str:
 
 
 def parse_metric_label(label: str) -> str | tuple[str, dict]:
-    """
-    Returns the metric a label names: a method name as it is, and a method with parameters,
-    such as "get_moving_average(method='hull')" or 'get_moving_average(method="hull",
-    window=10)', as the method name with its parameters, ("get_moving_average", {"method":
-    "hull"}). The parameters are keyword arguments with literal values (text in single or
-    double quotes, numbers, booleans or None). A label that is not of this form is returned
-    as it is, so that it is reported as an unknown metric.
+    """Returns the metric a label names: a method name as it is, and a method with parameters, such as
+    `get_moving_average(method='hull')` or `get_moving_average(method="hull", window=10)`, as the method name with its
+    parameters, (`"get_moving_average"`, {"method": "hull"}). The parameters are keyword arguments with literal values
+    (text in single or double quotes, numbers, booleans or None). A label that is not of this form is returned as it is,
+    so that it is reported as an unknown metric.
 
     Args:
         label (str): The method name or label.
@@ -1019,9 +1017,9 @@ def select_metrics(
     """
     Returns the metrics to analyse: a collection is replaced by its metrics, and a text may
     name several metrics or collections separated by commas. A metric is a method name or a
-    method name with the parameters of one of its variants, such as ("get_moving_average",
-    {"method": "t3"}), which can also be named by its label, "get_moving_average(method='t3')"
-    (see parse_metric_label).
+    method name with the parameters of one of its variants, such as (`"get_moving_average"`,
+    {"method": "t3"}), which can also be named by its label, `get_moving_average(method='t3')`
+    (see `parse_metric_label`).
 
     Args:
         metrics (str | list[str]): The metric names, labels and collections.
@@ -1064,7 +1062,7 @@ def get_daily_factors(
     factor to analyse.
 
     Each metric is called unrounded with the parameters it takes: the module's defaults
-    (such as show_daily for the ratios) and the parameters given, which must be taken by at least one
+    (such as `show_daily` for the ratios) and the parameters given, which must be taken by at least one
     of the metrics so that none is silently ignored. A variant of a metric, a method name with
     parameters, is called with those parameters in place of the ones given. A metric that
     returns no data, such as one missing a statement line item, is left out with a warning in
@@ -1158,7 +1156,7 @@ def to_daily_factor(
 
     A metric with the tickers as rows and statement periods as columns (a ratio or a model)
     applies from the day each period's figures are known: the fiscal period end, or the
-    filing day with point_in_time (period_end_dates). A metric per period and ticker (a risk
+    filing day with `point_in_time` (`period_end_dates`). A metric per period and ticker (a risk
     or performance metric per month) applies from the last day of its period, and a daily
     metric (a technical indicator) from its own day.
 
@@ -1489,7 +1487,7 @@ def get_factor_analysis(
     Analyses the predictive power of each factor: a summary row per factor and horizon, or
     with detail one part of the analysis of a single factor.
 
-    The summary has the mean information coefficient (IC), its standard deviation (ddof=1),
+    The summary has the mean information coefficient (IC), its standard deviation (with $$n - 1$$ in the denominator),
     the IC information ratio, the t-statistic of the mean with its p-value, the skewness and
     excess kurtosis of the IC, the share of periods with a positive IC, the number of
     periods, the top minus bottom quantile spread, the annualized alpha and the beta of the

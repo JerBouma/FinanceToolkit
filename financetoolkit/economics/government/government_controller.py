@@ -31,7 +31,7 @@ class GovernmentEconomics:
     def _government_variable(variable: str, level: str) -> str:
         """
         Returns the Global Macro Database variable of a government series at a level of
-        government: "govdebt" is the consolidated debt, "gen_govdebt" the general government
+        government: "govdebt" is the consolidated debt, `"gen_govdebt"` the general government
         debt and "cgovdebt" the central government debt.
 
         Args:
@@ -112,7 +112,7 @@ class GovernmentEconomics:
         Also known as: national debt, sovereign debt.
 
         Data source:
-        - Global Macro Database, Government debt, consolidated, general and central government (govdebt, gen_govdebt,
+        - Global Macro Database, Government debt, consolidated, general and central government (govdebt, `gen_govdebt`,
           cgovdebt):
           https://www.globalmacrodata.com/documentation.html
 
@@ -427,7 +427,7 @@ class GovernmentEconomics:
         Also known as: government income, public revenue.
 
         Data source:
-        - Global Macro Database, Government revenue, consolidated, general and central government (govrev, gen_govrev,
+        - Global Macro Database, Government revenue, consolidated, general and central government (govrev, `gen_govrev`,
           cgovrev):
           https://www.globalmacrodata.com/documentation.html
 
@@ -731,9 +731,8 @@ class GovernmentEconomics:
         Also known as: tax revenue, fiscal revenue.
 
         Data source:
-        - Global Macro Database, Government tax revenue, consolidated, general and central government (govtax, gen_govtax,
-          cgovtax):
-          https://www.globalmacrodata.com/documentation.html
+        - Global Macro Database, Government tax revenue, consolidated, general and central government (govtax,
+          `gen_govtax`, cgovtax): https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -1042,9 +1041,8 @@ class GovernmentEconomics:
         Also known as: government spending, public expenditure.
 
         Data source:
-        - Global Macro Database, Government expenditure, consolidated, general and central government (govexp, gen_govexp,
-          cgovexp):
-          https://www.globalmacrodata.com/documentation.html
+        - Global Macro Database, Government expenditure, consolidated, general and central government (govexp,
+          `gen_govexp`, cgovexp): https://www.globalmacrodata.com/documentation.html
 
         Args:
             countries (list[str] | str | None, optional): A list of countries or a single country to include in the results. Defaults to None.
@@ -1357,7 +1355,7 @@ class GovernmentEconomics:
         Also known as: budget deficit, fiscal deficit.
 
         Data source:
-        - Global Macro Database, Government deficit, consolidated, general and central government (govdef, gen_govdef,
+        - Global Macro Database, Government deficit, consolidated, general and central government (govdef, `gen_govdef`,
           cgovdef):
           https://www.globalmacrodata.com/documentation.html
 
@@ -1990,7 +1988,7 @@ class GovernmentEconomics:
     def _expenditure_functions(functions: list[str] | str | None) -> list[str]:
         """
         Returns the government functions asked for, by their names in
-        imf_model.EXPENDITURE_FUNCTIONS, in any casing.
+        `imf_model.EXPENDITURE_FUNCTIONS`, in any casing.
 
         Args:
             functions (list[str] | str | None): The functions, a comma-separated string, or
@@ -2286,7 +2284,7 @@ class GovernmentEconomics:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Get the government debt dynamics of a variety of countries: the interest-growth differential (r - g) and the
+        Get the government debt dynamics of a variety of countries: the interest-growth differential ($$r - g$$) and the
         primary balance that keeps the debt-to-GDP ratio stable, next to the primary balance the government ran.
 
         Government debt dynamics describe how the debt-to-GDP ratio moves from year to year. Each year the ratio of the
@@ -2295,7 +2293,7 @@ class GovernmentEconomics:
 
         - Debt to GDP(t) = Debt to GDP(t-1) * (1 + Effective Interest Rate) / (1 + Nominal GDP Growth) - Primary Balance(t)
 
-        The interest-growth differential (r - g), the effective interest rate minus the growth of nominal GDP,
+        The interest-growth differential ($$r - g$$), the effective interest rate minus the growth of nominal GDP,
         therefore decides how much primary balance keeps the ratio stable. When r is below g, as Blanchard (2019)
         documents for most of US history, debt shrinks relative to GDP without a primary surplus and a primary deficit
         can still keep the ratio stable; when r exceeds g, a primary surplus is needed.
@@ -2324,7 +2322,7 @@ class GovernmentEconomics:
         - International Monetary Fund (2013). "Staff Guidance Note for Public Debt Sustainability Analysis in
           Market-Access Countries." IMF Policy Paper, 9 May 2013.
 
-        Also known as: r - g, r minus g, interest-growth differential, snowball effect, debt-stabilising primary
+        Also known as: $$r - g$$, r minus g, interest-growth differential, snowball effect, debt-stabilising primary
         balance, fiscal sustainability gap.
 
         Data source:

@@ -87,8 +87,8 @@ def convert_to_float(value: str, decimal_comma: bool = True):
     Whole numbers with more than one thousands separator ("1,234,567" or "1.234.567") lose their
     separators, and spaces or apostrophes between the thousands are removed. A single dot is a
     decimal point ("1.234" is 1.234). A single comma is a decimal comma ("2,500" is 2.5, as in a
-    semicolon-separated European file) unless decimal_comma is False, in which case a comma
-    followed by three digits separates thousands ("2,500" is 2500). convert_column_to_float
+    semicolon-separated European file) unless `decimal_comma` is False, in which case a comma
+    followed by three digits separates thousands ("2,500" is 2500). `convert_column_to_float`
     decides this per column.
 
     The function works as follows:
@@ -389,8 +389,9 @@ def get_linear_regression(target: np.ndarray, regressors: np.ndarray) -> dict:
 
     It gives the two-sided p-values of the t-statistics, the Akaike and Schwarz (Bayesian)
     information criteria and the (adjusted) R squared, defined as statsmodels' OLS defines
-    them: the log-likelihood ln L = -n / 2 (ln(2π) + ln(SSR / n) + 1), AIC = -2 ln L + 2k
-    and BIC = -2 ln L + k ln n with k the number of coefficients including the constant.
+    them: the log-likelihood $$ln(L) = -n / 2 * (ln(2 * pi) + ln(SSR / n) + 1)$$,
+    $$AIC = -2 * ln(L) + 2 * k$$ and $$BIC = -2 * ln(L) + k * ln(n)$$ with k the number of coefficients
+    including the constant.
 
     Args:
         target (np.ndarray): The n observations of the dependent variable.

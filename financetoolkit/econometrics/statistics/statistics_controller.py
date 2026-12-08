@@ -71,9 +71,9 @@ class StatisticsEconometrics:
         - Time Series Forecast = b_0 + b_1 * `window`
         - Angle = arctan(b_1) * 180 / pi
 
-        Where x is the time, 0, ..., n - 1 from the oldest price of a window of n prices to the latest, b_1 the Slope
-        and b_0 the Intercept, the line at the oldest period of the window. The Linear Regression is the line at the
-        latest period, the Time Series Forecast the line one period ahead and the Angle is in degrees.
+        Where x is the time, 0, ..., $$n - 1$$ from the oldest price of a window of n prices to the latest, $$b_1$$ the
+        Slope and $$b_0$$ the Intercept, the line at the oldest period of the window. The Linear Regression is the line at
+        the latest period, the Time Series Forecast the line one period ahead and the Angle is in degrees.
 
         A price above a rising regression line lies above the trend of the window, and a negative slope means the
         trend of the window points down.
@@ -119,7 +119,7 @@ class StatisticsEconometrics:
         Notes:
         - The method takes the `column` series of the specified `period` and calculates the Linear Regression for each
           asset, each over the dates it has a value. The first value needs a full window of data from the start date.
-        - The columns agree with TA-Lib's LINEARREG, LINEARREG_SLOPE, LINEARREG_INTERCEPT, LINEARREG_ANGLE and TSF.
+        - The columns agree with TA-Lib's LINEARREG, `LINEARREG_SLOPE`, `LINEARREG_INTERCEPT`, `LINEARREG_ANGLE` and TSF.
         - The slope is in price per period and the angle depends on the scale of the prices, so neither compares
           across securities with different share prices; the Correlation Trend Indicator
           (`toolkit.technicals.get_correlation_trend_indicator`) does.
@@ -238,7 +238,7 @@ class StatisticsEconometrics:
         - The slope is in price per period, so it does not compare across securities with different share
           prices.
         - The window is 1 period by default.
-        - Related measures: get_linear_regression.
+        - Related measures: `get_linear_regression`.
 
         As an example:
 
@@ -530,8 +530,9 @@ class StatisticsEconometrics:
         - Nearest Rank = y_{k-1}
         - k = ceil(`percentile` * n)
 
-        Where n is the number of observations of the whole sample or of the rolling window and y_0 <= ... <= y_(n - 1)
-        are the sorted values, positions counted from 0. Linear interpolates between the two values around the
+        Where n is the number of observations of the whole sample or of the rolling window and $$y_0$$ to
+        $$y_{n-1}$$ are the values sorted from small to large, positions counted from 0. Linear interpolates between
+        the two values around the
         position (Hyndman and Fan's definition 7); the 0.5 quantile is then the median, the middle value or the mean of
         the two middle values. Nearest Rank is the k-th smallest value (Hyndman and Fan's definition 1).
 
@@ -660,8 +661,8 @@ class StatisticsEconometrics:
         - I_i = 1 if Close(t - i) < Close(t)
         - I_i = 0 if Close(t - i) >= Close(t)
 
-        Where Close(t) is the latest price and the window holds the earlier prices it is compared with: every earlier
-        observation (n - 1 of them) over the full history, or the prices of the rolling window.
+        Where $$Close(t)$$ is the latest price and the window holds the earlier prices it is compared with: every earlier
+        observation ($$n - 1$$ of them) over the full history, or the prices of the rolling window.
 
         A Percent Rank near 1 marks a price close to the top of its range and near 0 one close to the bottom, without
         any assumption about the distribution of the prices, so an outlier moves it no more than any other price.
@@ -782,8 +783,8 @@ class StatisticsEconometrics:
 
         - Z-Score = (Close - Mean(Close)) / StdDev(Close)
 
-        Where Mean(Close) and StdDev(Close) are the mean and the sample standard deviation (ddof=1) of the full
-        history or of every rolling window.
+        Where Mean(Close) and StdDev(Close) are the mean and the sample standard deviation (with $$n - 1$$ in the
+        denominator) of the full history or of every rolling window.
 
         A large absolute value marks a price far from its average: for normally distributed prices about 95% of the
         values lie within 2 of it, so a Z-Score beyond 2 or -2 is unusual and one beyond 3 rare. Prices are rarely
@@ -829,7 +830,7 @@ class StatisticsEconometrics:
         - The method takes the `column` series of the specified `period` and calculates the Z-Score for each asset, each
           over the dates it has a value. With `rolling`, the first value needs a full window of data from the start
           date.
-        - The rolling Z-Score agrees with pandas-ta-classic's zscore; its cdl_z applies the same score to the open,
+        - The rolling Z-Score agrees with pandas-ta-classic's zscore; its `cdl_z` applies the same score to the open,
           high, low and close.
         - A window of flat prices has no standard deviation and is missing, where pandas-ta-classic gives 0.
         - The `standardize` parameter instead standardizes every value of the result over the whole date range shown.
@@ -898,7 +899,7 @@ class StatisticsEconometrics:
 
         - Mean Absolute Deviation = sum(i=0..n-1, abs(Close(t - i) - mean(Close))) / n
 
-        Where n is the number of observations of the full history or of the rolling window, and mean(Close) the
+        Where n is the number of observations of the full history or of the rolling window, and $$mean(Close)$$ the
         average of those same observations.
 
         The Mean Absolute Deviation is in the units of the price, so it compares only between series of a similar
@@ -1023,8 +1024,8 @@ class StatisticsEconometrics:
 
         - Standard Error = StdDev(Close) / sqrt(n)
 
-        Where StdDev(Close) is the sample standard deviation (ddof=1) and n the number of observations of the full
-        history or of the rolling window.
+        Where StdDev(Close) is the sample standard deviation (with $$n - 1$$ in the denominator) and n the number of
+        observations of the full history or of the rolling window.
 
         For a rolling window it is the uncertainty of the moving average as an estimate of the mean price of the
         window: the moving average plus and minus two standard errors spans roughly where that mean lies.
@@ -1068,8 +1069,8 @@ class StatisticsEconometrics:
         - The method takes the `column` series of the specified `period` and calculates the Standard Error for each
           asset, each over the dates it has a value. With `rolling`, the first value needs a full window of data from
           the start date.
-        - The rolling standard error agrees with pandas-ta-classic's stderr. Unlike this, Tulip Indicators' stderr
-          uses the population standard deviation (ddof=0), which is sqrt((n - 1) / n) times this value.
+        - The rolling standard error agrees with pandas-ta-classic's stderr. Unlike this, Tulip Indicators' stderr uses
+          the population standard deviation (with n in the denominator), which is $$sqrt((n - 1) / n)$$ times this value.
 
         As an example:
 
@@ -1170,12 +1171,12 @@ class StatisticsEconometrics:
         - r = c * std(x)
 
         Two templates, the stretches of m values (2 by default) from positions i and j, are alike when their largest
-        distance over the positions k = 0 to m - 1 is at most r:
+        distance over the positions $$k = 0$$ to $$m - 1$$ is at most r:
 
         - D_m(i, j) = max(abs(x(i + k) - x(j + k)))
 
-        B counts the pairs of different templates of m values that are alike and A the same for m + 1 values, both over
-        the same N - m templates of the N values; the entropy is the negative logarithm of their ratio:
+        B counts the pairs of different templates of m values that are alike and A the same for $$m + 1$$ values, both
+        over the same $$N - m$$ templates of the N values; the entropy is the negative logarithm of their ratio:
 
         - SampEn = -ln(A / B)
 
@@ -1193,16 +1194,16 @@ class StatisticsEconometrics:
         - r = c * std(x)
 
         Two templates, the stretches of m values (2 by default) from positions i and j, are alike when their largest
-        distance over the positions k = 0 to m - 1 is at most r:
+        distance over the positions $$k = 0$$ to $$m - 1$$ is at most r:
 
         - D_m(i, j) = max(abs(x(i + k) - x(j + k)))
 
-        C_i(m) is the share of the templates of m values within r of template i, itself included, and Phi(m) the average
-        of their logarithms:
+        $$C_i(m)$$ is the share of the templates of m values within r of template i, itself included, and $$Phi(m)$$ the
+        average of their logarithms:
 
         - Phi(m) = mean(ln(C_i(m)))
 
-        The entropy is the drop in Phi from templates of m values to templates of m + 1 values:
+        The entropy is the drop in $$Phi$$ from templates of m values to templates of $$m + 1$$ values:
 
         - ApEn = Phi(m) - Phi(m + 1)
 
@@ -1211,11 +1212,11 @@ class StatisticsEconometrics:
         depend on the length of the series; the Sample Entropy removes that bias.
 
         The Permutation Entropy of Bandt and Pompe (2002) is the Shannon entropy of the ordinal patterns of a series:
-        the order in which n values tau periods apart rank. It only looks at the order of the values, so it is robust to
-        outliers and to any monotonic transformation of the series, and it is fast to calculate.
+        the order in which n values $$tau$$ periods apart rank. It only looks at the order of the values, so it is robust
+        to outliers and to any monotonic transformation of the series, and it is fast to calculate.
 
-        The formula for the Permutation Entropy takes the share p(pi) of the stretches of n values tau periods apart (3
-        values and 1 period by default) that have the ordinal pattern pi, and sums the Shannon entropy over the
+        The formula for the Permutation Entropy takes the share $$p(pi)$$ of the stretches of n values $$tau$$ periods
+        apart (3 values and 1 period by default) that have the ordinal pattern pi, and sums the Shannon entropy over the
         patterns:
 
         - H = -sum(p(pi) * log_2(p(pi)))
@@ -1232,8 +1233,8 @@ class StatisticsEconometrics:
         a probability distribution over the frequencies. It measures how spread out the variance is over cycles of
         different lengths.
 
-        The formula for the Spectral Entropy turns the one-sided power spectral density P(f) of the demeaned series, the
-        periodogram or Welch's average of periodograms, into shares p(f) of the total power:
+        The formula for the Spectral Entropy turns the one-sided power spectral density $$P(f)$$ of the demeaned series,
+        the periodogram or Welch's average of periodograms, into shares $$p(f)$$ of the total power:
 
         - p(f) = P(f) / sum(P)
 
@@ -1251,9 +1252,9 @@ class StatisticsEconometrics:
         of the singular values of the delay embedding of a series. It counts how many independent directions the
         stretches of n values need: a series driven by one smooth component needs few.
 
-        The formula for the Singular Value Decomposition Entropy takes the singular values sigma_k, k = 1 to n, of the
-        delay embedding, the matrix whose rows are the stretches of n values tau periods apart (3 values and 1 period by
-        default), as shares s_k of their sum:
+        The formula for the Singular Value Decomposition Entropy takes the singular values $$sigma_k$$, $$k = 1$$ to n, of
+        the delay embedding, the matrix whose rows are the stretches of n values $$tau$$ periods apart (3 values and 1
+        period by default), as shares $$s_k$$ of their sum:
 
         - s_k = sigma_k / sum(k=1..n, sigma_k)
 
@@ -1271,7 +1272,7 @@ class StatisticsEconometrics:
         quantile (the decile of the return with 10 bins) or by standard deviation (the bucket of one standard deviation
         the return falls in).
 
-        The formula for the Shannon Entropy takes the share p(w) of the overlapping words of L symbols (1 by default)
+        The formula for the Shannon Entropy takes the share $$p(w)$$ of the overlapping words of L symbols (1 by default)
         that equal the word w, and divides their Shannon entropy by L:
 
         - H = -sum(p(w) * log_2(p(w))) / L
@@ -1288,7 +1289,7 @@ class StatisticsEconometrics:
         of one standard deviation the return falls in).
 
         The formula for the Lempel-Ziv Entropy cuts the N symbols, from the start, into the shortest phrases not seen
-        before, and counts them as N_phrases:
+        before, and counts them as $$N_phrases$$:
 
         - H = N_phrases / N
 
@@ -1301,9 +1302,9 @@ class StatisticsEconometrics:
         (1 for a rise and 0 for a fall, returns of 0 left out), by quantile (the decile of the return with 10 bins) or
         by standard deviation (the bucket of one standard deviation the return falls in).
 
-        The formula for the Kontoyiannis Entropy takes, at every position i of the first half of the N symbols, L_i: one
-        more than the length of the longest stretch from position i that also starts in the i symbols before it. The
-        entropy is the average of log_2(i + 1) / L_i:
+        The formula for the Kontoyiannis Entropy takes, at every position i of the first half of the N symbols, $$L_i$$:
+        one more than the length of the longest stretch from position i that also starts in the i symbols before it. The
+        entropy is the average of $$log_2(i + 1) / L_i$$:
 
         - H = mean(log_2(i + 1) / L_i)
 
@@ -1314,12 +1315,12 @@ class StatisticsEconometrics:
         shares of their sum: a measure of how evenly the series is spread over the window rather than of the order of
         its values.
 
-        The formula for the Share Entropy turns the n values x_i into shares P_i of their sum:
+        The formula for the Share Entropy turns the n values $$x_i$$ into shares $$P_i$$ of their sum:
 
         - P_i = x_i / sum(j=1..n, x_j)
 
         It then sums the Shannon entropy over the shares, with the logarithm to the base b (2 by default, in bits), or
-        divides the entropy in natural logarithms by its maximum, ln(n), when normalized:
+        divides the entropy in natural logarithms by its maximum, $$ln(n)$$, when normalized:
 
         - Share Entropy = -sum(i=1..n, P_i * log_b(P_i))
         - Normalized Share Entropy = -sum(i=1..n, P_i * ln(P_i)) / ln(n)
@@ -1447,9 +1448,9 @@ class StatisticsEconometrics:
           years (6 seconds for a window of two years).
         - The sample entropy is NaN when no two templates match (a very short series), where
           nolds and antropy give infinity. Unlike antropy, the tolerance uses the sample standard deviation
-          (ddof=1) and includes a distance of exactly r, as in Richman and Moorman.
+          (with $$n - 1$$ in the denominator) and includes a distance of exactly r, as in Richman and Moorman.
         - The Shannon entropy counts every overlapping word, the last one included.
-        - In the formulas c is `tolerance`, m and n are `order`, tau is `delay`, L is `word_length` and b
+        - In the formulas c is `tolerance`, m and n are `order`, $$tau$$ is `delay`, L is `word_length` and b
           is `base`; the normalized forms apply with `normalize`. The power spectrum of the Spectral Entropy
           is `estimator`: the periodogram, or Welch's estimate with segments of 256 periods and a Hann
           window. The returns are encoded by `encoding`, with `bins` quantiles for the quantile encoding;
@@ -1614,9 +1615,9 @@ class StatisticsEconometrics:
 
         - Normalized c(N) = c(N) * log_k(N) / N
 
-        Where c(N) is the number of phrases of the Lempel-Ziv (1976) parsing of the N symbols and k the number of
+        Where $$c(N)$$ is the number of phrases of the Lempel-Ziv (1976) parsing of the N symbols and k the number of
         possible symbols: 2 for the binary encoding, the number of bins for the quantile encoding and the number of
-        distinct symbols for the sigma encoding.
+        distinct symbols for the $$sigma$$ encoding.
 
         Normalized, the complexity approaches 1 for independent, equally likely symbols and falls towards 0 for a
         regular series, so on returns that are close to noise it is close to 1 and of use to compare assets or periods
@@ -1671,7 +1672,7 @@ class StatisticsEconometrics:
         Notes:
         - Each asset is measured over the dates it has a value. With `rolling`, the first value
           needs a full window of data from the start date.
-        - It equals antropy's lziv_complexity of the same symbols; antropy leaves the encoding to
+        - It equals antropy's `lziv_complexity` of the same symbols; antropy leaves the encoding to
           the user (such as above or below the median, which for returns is close to the sign).
 
         As an example:
@@ -1750,8 +1751,9 @@ class StatisticsEconometrics:
         - Mobility = sqrt(var(D_1) / var(x))
         - Complexity = sqrt(var(D_2) / var(D_1)) / Mobility
 
-        Where x is the series, D_1 its first and D_2 its second differences and var the sample variance (ddof=1). The
-        Zero Crossings are the number of sign changes of x, values of exactly 0 skipped.
+        Where x is the series, $$D_1$$ its first and $$D_2$$ its second differences and var the sample variance (with
+        $$n - 1$$ in the denominator). The Zero Crossings are the number of sign changes of x, values of exactly 0
+        skipped.
 
         The Mobility is about Sqrt(2) = 1.41 for independent returns, lower when returns persist and higher when they
         alternate.
@@ -1793,7 +1795,7 @@ class StatisticsEconometrics:
         Notes:
         - Each asset is measured over the dates it has a value. With `rolling`, the first value
           needs a full window of data from the start date.
-        - Unlike this, antropy uses the population variance (ddof=0), which changes the Mobility and
+        - Unlike this, antropy uses the population variance (with n in the denominator), which changes the Mobility and
           Complexity by less than 0.1% for 1,000 observations, and counts a value of 0 as
           positive in its zero crossings.
 
@@ -1853,25 +1855,25 @@ class StatisticsEconometrics:
         cycles of each length, so a peak marks a cycle in the series.
 
         The spectral density splits the variance of a series over frequencies, from slow cycles (a frequency near 0) to
-        the fastest one that can be seen, a cycle of two periods (0.5). A frequency f is a cycle of 1 / f periods: 0.25
-        on quarterly data is a yearly season, and 0.03 to 0.17 on quarterly data the business cycle of 1.5 to 8 years
-        (6 to 32 quarters, Baxter and King, 1999).
-        Returns without memory have a flat density, as white noise has the same power at every frequency; a peak at a
-        frequency shows a cycle, and a density that rises towards 0 shows persistence. Where the autocorrelation
-        function shows the dependence of a series lag by lag, the spectral density shows it cycle by cycle.
+        the fastest one that can be seen, a cycle of two periods (0.5). A frequency f is a cycle of $$1 / f$$ periods:
+        0.25 on quarterly data is a yearly season, and 0.03 to 0.17 on quarterly data the business cycle of 1.5 to 8 years
+        (6 to 32 quarters, Baxter and King, 1999). Returns without memory have a flat density, as white noise has the same
+        power at every frequency; a peak at a frequency shows a cycle, and a density that rises towards 0 shows
+        persistence. Where the autocorrelation function shows the dependence of a series lag by lag, the spectral density
+        shows it cycle by cycle.
 
         The Periodogram of Schuster (1898), introduced to search for hidden periodicities in meteorological data, is the
         squared size of the discrete Fourier transform of the series at each frequency: how strongly the series
         correlates with a sine and cosine wave of that frequency.
 
-        The formula for the Periodogram starts from the discrete Fourier transform X_k of the demeaned series x_t, t = 0
-        to n - 1, at the frequency f_k, with i the imaginary unit and pi the circle constant:
+        The formula for the Periodogram starts from the discrete Fourier transform $$X_k$$ of the demeaned series $$x_t$$,
+        $$t = 0$$ to $$n - 1$$, at the frequency $$f_k$$, with i the imaginary unit and pi the circle constant:
 
         - X_k = sum(t=0..n-1, (x_t - bar(x)) * exp(-2 * pi * i * k * t / n))
         - f_k = k / n
 
-        The density at each frequency, for k = 0 to floor(n / 2), is the squared size of the transform, doubled to fold
-        the negative frequencies onto the positive ones:
+        The density at each frequency, for $$k = 0$$ to $$floor(n / 2)$$, is the squared size of the transform, doubled to
+        fold the negative frequencies onto the positive ones:
 
         - P(f_k) = 2 * abs(X_k)^2 / n
 
@@ -1884,11 +1886,11 @@ class StatisticsEconometrics:
         segments made it quick to calculate.
 
         The formula for the Welch Method first tapers each segment of L values (256 by default) with the Hann window
-        w_t, which falls to zero at both ends of the segment, with pi the circle constant:
+        $$w_t$$, which falls to zero at both ends of the segment, with pi the circle constant:
 
         - w_t = 0.5 - 0.5 * cos(2 * pi * t / L)
 
-        It then averages the periodograms of the S segments, which overlap by half, each with its own mean bar(x_s)
+        It then averages the periodograms of the S segments, which overlap by half, each with its own mean $$bar(x_s)$$
         removed and with i the imaginary unit, scaled by the power of the window:
 
         - P(f_k) = 2 / (S * sum(t=0..L-1, w_t^2)) * sum(s=1..S, abs(sum(t=0..L-1, w_t * (x_t - bar(x_s)) * exp(-2 * pi *
@@ -1896,7 +1898,7 @@ class StatisticsEconometrics:
         - f_k = k / L
 
         Averaging S segments divides the variance of the estimate by about S, so peaks that stand out are less likely to
-        be chance; the resolution falls to 1 / L, so cycles longer than a segment cannot be seen and close frequencies
+        be chance; the resolution falls to $$1 / L$$, so cycles longer than a segment cannot be seen and close frequencies
         merge.
 
         For more information, see the following sources:
@@ -1943,7 +1945,7 @@ class StatisticsEconometrics:
         - Each series uses its own dates, so series of different lengths have periodograms at
           different frequencies (missing for the others); Welch's estimate with the same segment
           length shares them.
-        - The series x_t is `column` (Return by default) and L is `segment_length`.
+        - The series $$x_t$$ is `column` (Return by default) and L is `segment_length`.
         - `get_long_memory_test` tests the persistence a density rising towards 0 shows.
 
         As an example:
@@ -2024,10 +2026,10 @@ class StatisticsEconometrics:
         - Coherence(f) = abs(S_xy(f))^2 / (S_xx(f) * S_yy(f))
         - Phase(f) = Arg(S_xy(f))
 
-        Where S_xx, S_yy and S_xy are Welch's (1967) estimates of the spectral densities of x (the series) and y (the
-        series it is compared with) and of their cross-spectrum, over the S segments of L values that overlap by half,
-        each with its mean removed and tapered by a Hann window w_t. X_s and Y_s are the Fourier transforms of segment
-        s and Conj is the complex conjugate.
+        Where $$S_xx$$, $$S_yy$$ and $$S_xy$$ are Welch's (1967) estimates of the spectral densities of x (the series) and
+        y (the series it is compared with) and of their cross-spectrum, over the S segments of L values that overlap by
+        half, each with its mean removed and tapered by a Hann window $$w_t$$. $$X_s$$ and $$Y_s$$ are the Fourier
+        transforms of segment s and Conj is the complex conjugate.
 
         The coherence lies between 0 and 1: near 1 at the frequencies where one series is a linear filter of the other
         (the same cycle, possibly shifted) and near 0 where they are unrelated. The phase, the angle Arg of the
@@ -2072,9 +2074,9 @@ class StatisticsEconometrics:
             per frequency (cycles per period, from 0 to 0.5), over the dates both have.
 
         Notes:
-        - x is the column series (Return by default) and L is segment_length. A single segment always gives a
+        - x is the column series (Return by default) and L is `segment_length`. A single segment always gives a
           coherence of 1, so the default segment is 256 values or, for a shorter sample, half of it (three segments).
-        - Related measures: get_spectral_density.
+        - Related measures: `get_spectral_density`.
 
         As an example:
 

@@ -66,10 +66,10 @@ def get_merton_model(
     value, distance to default, probability of default and credit spread.
 
     Equity is a call option on the company's assets with the debt as strike price, so the
-    market value V and volatility sigma_V of the assets, which cannot be observed, follow from
+    market value V and volatility $$sigma_V$$ of the assets, which cannot be observed, follow from
     those of the equity by solving the first two lines of the formula. The distance to default
-    d_2 is the number of standard deviations the assets are above the default point after the
-    time horizon, and N(-d_2) the probability that they fall below it. The debt is the rest of
+    $$d_2$$ is the number of standard deviations the assets are above the default point after the
+    time horizon, and $$N(-d_2)$$ the probability that they fall below it. The debt is the rest of
     the assets, a risk-free zero-coupon bond with face value D less a put on the assets, so its
     value and the credit spread it yields over the risk free rate are the last two lines, both
     continuously compounded, like the risk free rate the model takes (Merton, 1974); a rate
@@ -312,7 +312,7 @@ def get_naive_distance_to_default(
     - Probability of Default = N(-Distance to Default)
 
     where E is the market value of the equity, F the face value of the debt (the default
-    point), sigma_E the annualized equity volatility, mu the stock's return over the past year,
+    point), $$sigma_E$$ the annualized equity volatility, $$mu$$ the stock's return over the past year,
     the expected return of the assets, and N the standard normal cumulative distribution
     function.
 
@@ -423,7 +423,7 @@ def get_merton_asset_value(
 ) -> float:
     """
     The asset value at which the Merton (1974) call on the assets is worth the equity:
-    the V that solves the equity value equation of get_merton_equity_value for a given asset
+    the V that solves the equity value equation of `get_merton_equity_value` for a given asset
     volatility.
 
     The call is worth at most V and at least V - D e^(-rT), so V lies between E and
@@ -500,12 +500,12 @@ def get_iterative_merton_model(
     every day follows from that day's equity value, and the asset volatility from the asset
     values, repeated until the volatility no longer changes.
 
-    The procedure starts with sigma_V = sigma_E * E / (E + D), with sigma_E the annualized
+    The procedure starts with $$sigma_V = sigma_E * E / (E + D)$$, with $$sigma_E$$ the annualized
     volatility of the daily equity returns and E and D the latest equity value and default
-    point. It solves the first line for the asset value V_t on every day t (with that day's
-    equity value E_t and risk free rate r_t), sets sigma_V to the annualized standard deviation
-    of the daily log returns of V_t (the second line) and repeats until sigma_V changes by less
-    than 0.0001. mu is the drift of the assets, and the distance to default uses the latest V.
+    point. It solves the first line for the asset value $$V_t$$ on every day t (with that day's
+    equity value $$E_t$$ and risk free rate $$r_t$$), sets $$sigma_V$$ to the annualized standard deviation
+    of the daily log returns of $$V_t$$ (the second line) and repeats until $$sigma_V$$ changes by less
+    than 0.0001. $$mu$$ is the drift of the assets, and the distance to default uses the latest V.
 
     The formula is as follows:
 
@@ -691,8 +691,8 @@ def get_creditgrades_model(
     - Credit Spread = r * (1 - R) * (1 - Survival(0) + H(t)) /
       (Survival(0) - Survival(t) * exp(-r * t) - H(t))
 
-    where sigma is the asset volatility, S the share price, sigma_S its volatility, D the debt
-    per share, L the mean recovery of the debt (the barrier is L D), lambda the uncertainty of
+    where $$sigma$$ is the asset volatility, S the share price, $$sigma_S$$ its volatility, D the debt
+    per share, L the mean recovery of the debt (the barrier is L D), $$lambda$$ the uncertainty of
     that recovery, R the recovery of
     the debt the spread is for and r the risk free rate. The spread is the premium of a
     credit default swap of maturity t, continuously compounded.
@@ -782,8 +782,9 @@ def get_creditgrades_survival(
     log_d: float, d: float, recovery_uncertainty: float, sigma: float, time: float
 ) -> float:
     """
-    The CreditGrades survival probability to a time t: N(-A/2 + ln(d)/A) - d N(-A/2 -
-    ln(d)/A) with A² = σ² t + λ² (see get_creditgrades_model).
+    The CreditGrades survival probability to a time t:
+    $$N(-A / 2 + ln(d) / A) - d * N(-A / 2 - ln(d) / A)$$ with $$A^2 = sigma^2 * t + lambda^2$$ (see
+    `get_creditgrades_model`).
 
     Args:
         log_d (float): ln(d).
@@ -804,7 +805,7 @@ def get_creditgrades_g(
     log_d: float, d: float, z: float, sigma: float, time: float
 ) -> float:
     """
-    The function G(u) of the CreditGrades spread (see get_creditgrades_model).
+    The function $$G(u)$$ of the CreditGrades spread (see `get_creditgrades_model`).
 
     Args:
         log_d (float): ln(d).

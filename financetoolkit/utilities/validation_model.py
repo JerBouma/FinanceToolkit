@@ -54,7 +54,7 @@ PLACEHOLDER_FRED_API_KEYS = {"FRED_API_KEY", "FRED_KEY", "your_fred_api_key"}
 
 def resolve_fred_api_key(fred_api_key: str | None) -> str:
     """
-    Replaces a documentation placeholder FRED API key with the FRED_API_KEY environment
+    Replaces a documentation placeholder FRED API key with the `FRED_API_KEY` environment
     variable (empty when it is not set). FRED would otherwise answer the placeholder with
     a generic 400 error.
 

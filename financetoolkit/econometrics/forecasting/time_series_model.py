@@ -85,7 +85,7 @@ ARIMA_NEIGHBOURS = (
 def get_arima_trend(d: int, add_constant: bool) -> str | list[int]:
     """
     Return the statsmodels trend of an ARIMA(p, d, q) with or without a constant: the mean for
-    d = 0 and the drift of the d-times differenced series otherwise.
+    $$d = 0$$ and the drift of the d-times differenced series otherwise.
 
     Args:
         d (int): The number of differences.
@@ -151,7 +151,7 @@ def get_arima_order(
       most twice
     - Fit ARIMA(2, d, 2), ARIMA(1, d, 0), ARIMA(0, d, 1) and ARIMA(1, d, 1) and keep the lowest AICc
     - Move p and/or q of the best model by ±1 (eight neighbours) and keep the best neighbour while
-      it lowers the AICc, with p + q between 1 and 5
+      it lowers the AICc, with $$p + q$$ between 1 and 5
     - The constant (mean or drift) is in every model when `add_constant` is True and d ≤ 1, as in
       Hyndman and Khandakar
 
@@ -228,13 +228,16 @@ def get_arima_forecast(
     component that regresses the (differenced) series on its own past `p` values, and
     a moving-average (MA) component that regresses it on the past `q` forecast errors:
 
-    - Let `y'_t` be `series` differenced `d` times and `mu` its mean. Then:
-    - y'_t - mu = SUM_{i=1}^{p}(phi_i * (y'_(t-i) - mu)) + SUM_{j=1}^{q}(theta_j * e_(t-j)) + e_t
+    With $$z_t$$ the `series` differenced d times, $$mu$$ its mean and $$e_t$$ the forecast error, the
+    model is
+
+    $$z_t - mu = sum(i=1..p, phi_i * (z(t-i) - mu)) + sum(j=1..q, theta_j * e(t-j)) + e_t$$
 
     The model is estimated in this mean-deviation form, so the reported coefficient is the
-    mean `mu` itself (the "Mean" for `d = 0`, the "Drift" per period for `d >= 1`), not
-    the intercept of the recursion written as `y'_t = c + SUM(phi_i * y'_(t-i)) + ...`.
-    The two relate as c = mu * (1 - SUM_{i=1}^{p}(phi_i)).
+    mean $$mu$$ itself (the "Mean" for $$d = 0$$, the "Drift" per period for $$d >= 1$$), not
+    the intercept c of the recursion written as
+    $$z_t = c + sum(i=1..p, phi_i * z(t-i)) + sum(j=1..q, theta_j * e(t-j)) + e_t$$.
+    The two relate as $$c = mu * (1 - sum(i=1..p, phi_i))$$.
 
     Estimated by exact Maximum Likelihood via the Kalman filter (a state-space
     representation of the ARMA recursion), which correctly handles the MA component's
@@ -640,7 +643,7 @@ def get_var_lag_order(data: pd.DataFrame, max_lags: int = 10) -> pd.DataFrame:
     - HQ = ln(Det(Sigma_p)) + 2 * ln(ln(T)) * m / T
     - FPE = ((T + k * p + 1) / (T - k * p - 1))^k * Det(Sigma_p)
 
-    Det is the determinant and Sigma_p the residual covariance of the VAR(p).
+    Det is the determinant and $$Sigma_p$$ the residual covariance of the VAR(p).
 
     The BIC and HQ are consistent (they pick the true order as T grows); the AIC and FPE
     tend to pick longer lags, which suits forecasting.
@@ -746,15 +749,15 @@ def get_var_diagnostics(
     - R_m^2 = 1 - 2 * Tr(hat(Omega) * hat(Omega_0)^(-1)) / (k * (k + 1))
     - LM = T_a * k * (k + 1) * R_m^2 / 2
 
-    The stability check takes the moduli of the eigenvalues of the companion matrix of A_1,
-    ..., A_p: the VAR is stable when the largest is below 1. Q is the portmanteau (Hosking)
-    statistic, chi-squared with k^2 * (h - p) degrees of freedom, h = `lags`, and Tr the
-    trace. The normality (Lütkepohl) test uses b_1 and b_2, the skewness and excess kurtosis
-    of every component of w_t, the powers taken element by element; JB is chi-squared with
-    2k degrees of freedom. The ARCH (multivariate LM) test regresses vech(u_t * u_t') on a
-    constant and its own q = `arch_lags` lags, with hat(Omega) and hat(Omega_0) the residual
-    covariances of that regression and of the constant only; LM is over its T_a observations
-    and chi-squared with q * k^2 * (k + 1)^2 / 4 degrees of freedom.
+    The stability check takes the moduli of the eigenvalues of the companion matrix of $$A_1$$,
+    ..., $$A_p$$: the VAR is stable when the largest is below 1. Q is the portmanteau (Hosking)
+    statistic, chi-squared with $$k^2 * (h - p)$$ degrees of freedom, h = `lags`, and Tr the
+    trace. The normality (Lütkepohl) test uses $$b_1$$ and $$b_2$$, the skewness and excess kurtosis
+    of every component of $$w_t$$, the powers taken element by element; JB is chi-squared with
+    $$2 * k$$ degrees of freedom. The ARCH (multivariate LM) test regresses the distinct elements
+    (the half-vectorization) of $$u_t * u_t'$$ on a constant and its own $$q = `arch_lags`$$ lags, with
+    $$hat(Omega)$$ and $$hat(Omega_0)$$ the residual covariances of that regression and of the constant
+    only; LM is over its $$T_a$$ observations and chi-squared with $$q * k^2 * (k + 1)^2 / 4$$ degrees of freedom.
 
     For more information, see the following books and papers:
 
@@ -1108,7 +1111,7 @@ def get_variance_decomposition(var_result: dict, periods: int = 10) -> dict:
     Autoregression: which share of each variable's forecast error variance comes from the
     shock of each variable.
 
-    The shares are calculated for every horizon h = 1, ..., periods.
+    The shares are calculated for every horizon $$h = 1$$, ..., periods.
 
     Also known as: FEVD, variance decomposition.
 
@@ -1235,9 +1238,9 @@ def get_generalized_variance_decomposition(
     - M_i = sum(h=0..H-1, e_i' * Psi_h * Sigma * Psi_h' * e_i)
     - S_{i,j}(H) = theta_{i,j}(H) / sum(j=1..N, theta_{i,j}(H))
 
-    Where Psi_h are the moving-average matrices of the VAR (Psi_0 = I), Sigma the residual
-    covariance matrix with diagonal sigma_{j,j}, e_i the i-th unit vector, N the number of
-    variables and H = `periods` the forecast horizon. S_{i,j}(H), the normalized share, is
+    Where $$Psi_h$$ are the moving-average matrices of the VAR ($$Psi_0 = I$$), $$Sigma$$ the residual
+    covariance matrix with diagonal $$sigma_{j,j}$$, $$e_i$$ the i-th unit vector, N the number of
+    variables and H = `periods` the forecast horizon. $$S_{i,j}(H)$$, the normalized share, is
     the share of variable i's H-step forecast error variance due to shocks to variable j.
 
     For more information about the method, see the following papers:
@@ -1342,9 +1345,9 @@ def get_connectedness(var_result: dict, periods: int = 10) -> dict:
     - Net_i = To Others_i - From Others_i
     - Total Connectedness = sum(i=1..N, From Others_i) / N
 
-    Where S_{i,j}(H) is the normalized generalized variance share at horizon H = `periods` and
-    N the number of variables. From Others_i is the share of variable i's forecast error
-    variance from the others and To Others_j what variable j contributes to the others'
+    Where $$S_{i,j}(H)$$ is the normalized generalized variance share at horizon H = `periods` and
+    N the number of variables. From $$Others_i$$ is the share of variable i's forecast error
+    variance from the others and To $$Others_j$$ what variable j contributes to the others'
     forecast error variances. Every value is a decimal: 0.45 total connectedness means 45% of the forecast error variance
     comes from shocks to other variables. To Othersⱼ can exceed 1, From Othersᵢ cannot.
 
@@ -1464,7 +1467,7 @@ def get_rolling_connectedness(
     - Total Connectedness_t = sum(i=1..N, sum(j=1..N, S_{i,j,t}(H)) - S_{i,i,t}(H)) / N
     - Net_{i,t} = sum(j=1..N, S_{j,i,t}(H) - S_{i,j,t}(H))
 
-    Where S_{i,j,t}(H) is the normalized generalized variance share of the VAR fitted on the
+    Where $$S_{i,j,t}(H)$$ is the normalized generalized variance share of the VAR fitted on the
     `window` observations up to t and N the number of variables.
 
     For more information about the method, see the following paper:
@@ -1795,7 +1798,7 @@ def get_local_projections(
     Each horizon has its own regression of the series h periods ahead on today's shock, with
     lags of both as controls, so a misspecified VAR does not carry its errors into every
     later horizon. The errors of overlapping horizons are autocorrelated, so the standard
-    errors are Newey-West with h + 1 lags.
+    errors are Newey-West with $$h + 1$$ lags.
 
     The formula is as follows:
 
@@ -1805,10 +1808,10 @@ def get_local_projections(
     - Upper Band_h = beta_h + z * SE(beta_h)
     - z = Phi_inv((1 + `confidence`) / 2)
 
-    with h = 0, ..., H, H = `horizons` and p = `lags`. The cumulative response puts Y(t+h) on the left instead
-    of y(t+h), the response of the level of a series given as changes (returns). The response
-    at horizon h is beta_h, with SE the Newey-West standard error with h + 1 lags (without a
-    small-sample correction) and Phi_inv the standard normal quantile function.
+    with $$h = 0$$, ..., H, H = `horizons` and p = `lags`. The cumulative response puts $$Y(t+h)$$ on the left instead
+    of $$y(t+h)$$, the response of the level of a series given as changes (returns). The response
+    at horizon h is $$beta_h$$, with SE the Newey-West standard error with $$h + 1$$ lags (without a
+    small-sample correction) and $$Phi_inv$$ the standard normal quantile function.
 
     For more information, see the following paper:
 

@@ -111,7 +111,7 @@ def _covers_requested_range(
     data: pd.DataFrame, fetch_start: str | None, fetch_end: str | None
 ) -> bool:
     """
-    Whether `data` actually covers the [fetch_start, fetch_end] span requested.
+    Whether `data` actually covers the [`fetch_start`, `fetch_end`] span requested.
 
     Guards against a provider returning a non-empty but truncated response, which
     a plain `.empty` check cannot see, so `get_historical_data`'s FMP-then-Yahoo
@@ -120,7 +120,7 @@ def _covers_requested_range(
 
     1. **A drastically shorter span.** Observed with lower-tier commodities data,
        which can return three months of history when twenty years were requested.
-       Caught by comparing the response's own span against MIN_COVERAGE_RATIO of
+       Caught by comparing the response's own span against `MIN_COVERAGE_RATIO` of
        the requested span.
     2. **A row cap.** The endpoint returns at most a fixed number of rows (5,000
        observed on a Premium key) rather than a fixed number of years. A capped
@@ -195,7 +195,7 @@ def _adjustment_changed(cached_data: pd.DataFrame, new_data: pd.DataFrame) -> bo
     Adj Close and Close are each compared on their own, not as a ratio: a dividend moves
     Adj Close only, while a split rescales both alike and so moves Close as well.
 
-    The median relative difference over at least MIN_SHARED_DATES dates is used, so a
+    The median relative difference over at least `MIN_SHARED_DATES` dates is used, so a
     single corrected price does not count as a new adjustment and the rounding of
     individual prices averages out. The latest cached date is left out, as it may have
     been retrieved during that day's trading and so hold an intraday price.
@@ -258,7 +258,7 @@ def get_historical_data(
     Modeling Prep imposes limits on Free plans (e.g. no tickers from outside the American exchanges) and in some
     cases Yahoo Finance has a broader universe.
 
-    By using a bounded pool of worker threads (see helpers.run_in_parallel), multiple API calls can
+    By using a bounded pool of worker threads (see `helpers.run_in_parallel`), multiple API calls can
     be made at the same time, which speeds up the process significantly for larger ticker universes.
 
     Args:
@@ -991,7 +991,7 @@ def convert_daily_to_other_period(
     stock's week is the same with or without a cryptocurrency in the data. It also
     calculates the following:
         - Return: The return for the given period.
-        - Cumulative Return: The growth of 1 invested at the start, the product of (1 + Return):
+        - Cumulative Return: The growth of 1 invested at the start, the product of ($$1 + Return$$):
           1.0 on the first date and 1.25 after a 25% gain.
 
     Args:
@@ -1213,11 +1213,11 @@ def convert_historical_data_currency(
     traded price; a valuation at such a date takes `convert_prices_currency` instead. The
     Volume stays the number of shares. It also
     calculates again, for the tickers that are converted:
-        - Return: The return in the currency, (1 + Return) times the change in the exchange
+        - Return: The return in the currency, ($$1 + Return$$) times the change in the exchange
           rate since the ticker's previous trading day, minus 1. A date without a Return
           keeps none, such as a date the ticker did not trade (see `fill_non_trading_days`),
           so the return of its next trading day holds the move of the rate over both.
-        - Cumulative Return: The growth of 1 invested at the start, the product of (1 + Return).
+        - Cumulative Return: The growth of 1 invested at the start, the product of ($$1 + Return$$).
 
     A ticker listed in the currency keeps its data as it is, and data in which every ticker
     is, is returned as it was given. A ticker whose exchange rate is not available has no

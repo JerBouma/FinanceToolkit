@@ -24,15 +24,15 @@ STEP_MODULES = (
 )
 
 
-def get_formula_lines(docstring: str, steps: bool = False) -> list[str]:
+def get_formula_line_numbers(docstring: str, steps: bool = False) -> list[list[int]]:
     """
-    The formula lines of a docstring: the bullets after a paragraph that ends with a colon and
-    mentions a formula ("The formula is as follows:", "The formula for the X is as follows, with
-    ...:" over several lines) or, with `steps`, is followed by an equation, with their
-    continuation lines joined, so that every item is one formula line.
+    The line numbers of the formula lines of a docstring: the bullets after a paragraph that ends
+    with a colon and mentions a formula ("The formula is as follows:", "The formula for the X is as
+    follows, with ...:" over several lines) or, with `steps`, is followed by an equation, each
+    bullet with its continuation lines.
     """
     lines = docstring.splitlines()
-    formulas: list[str] = []
+    formulas: list[list[int]] = []
     paragraph: list[str] = []
     index = 0
 
@@ -60,15 +60,15 @@ def get_formula_lines(docstring: str, steps: bool = False) -> list[str]:
             index += 1
             while index < len(lines) and not lines[index].strip():
                 index += 1
-            current = ""
+            current: list[int] = []
             while index < len(lines):
                 bullet = lines[index].strip()
                 if bullet.startswith("- "):
                     if current:
                         formulas.append(current)
-                    current = bullet
+                    current = [index]
                 elif bullet and current and lines[index].startswith(" "):
-                    current = f"{current} {bullet}"
+                    current.append(index)
                 else:
                     break
                 index += 1
@@ -82,6 +82,21 @@ def get_formula_lines(docstring: str, steps: bool = False) -> list[str]:
     return formulas
 
 
+def get_formula_lines(docstring: str, steps: bool = False) -> list[str]:
+    """The formula lines of a docstring, with their continuation lines joined into one line."""
+    lines = docstring.splitlines()
+
+    return [
+        " ".join(lines[number].strip() for number in numbers)
+        for numbers in get_formula_line_numbers(docstring, steps)
+    ]
+
+
+def uses_steps(relative: str) -> bool:
+    """Whether the docstrings of a module (path from the repository root) explain formulas in steps."""
+    return relative.startswith(STEP_MODULES) and relative.endswith("_controller.py")
+
+
 def get_formula_failures() -> dict[str, list[str]]:
     """Every function of the package with a formula line that breaks the grammar, with the reasons."""
     failures: dict[str, list[str]] = {}
@@ -90,9 +105,7 @@ def get_formula_failures() -> dict[str, list[str]]:
         if "mcp_server" in path.parts:
             continue
         relative = path.relative_to(PACKAGE.parent).as_posix()
-        steps = relative.startswith(STEP_MODULES) and relative.endswith(
-            "_controller.py"
-        )
+        steps = uses_steps(relative)
         for node in ast.walk(ast.parse(path.read_text())):
             if not isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
                 continue

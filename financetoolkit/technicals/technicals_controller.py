@@ -520,12 +520,12 @@ class TechnicalsBase:
         - Annualized Alpha = (1 + alpha)^(Periods per Year / h) - 1
         - Period Return = (1 + Mean Return)^(1 / h) - 1
 
-        Where f_{i,t} is the factor of ticker i at t and R_{i,t} its forward return over the horizon h. The IC is the
-        Spearman rank correlation over the tickers i, the demeaned return subtracts the mean over the tickers j (of the
-        group of i), w_{i,t} is the weight of ticker i in the factor-weighted portfolio with return R_{F,t}, and R_{U,t}
-        is the mean forward return of all tickers. The Period Return converts a mean return over h periods to one period
-        and the Period Standard Error divides its standard error by sqrt(h). The standard error of a quantile is its
-        standard deviation sigma_Q over the T periods divided by sqrt(T).
+        Where $$f_{i,t}$$ is the factor of ticker i at t and $$R_{i,t}$$ its forward return over the horizon h. The IC is
+        the Spearman rank correlation over the tickers i, the demeaned return subtracts the mean over the tickers j (of
+        the group of i), $$w_{i,t}$$ is the weight of ticker i in the factor-weighted portfolio with return $$R_{F,t}$$,
+        and $$R_{U,t}$$ is the mean forward return of all tickers. The Period Return converts a mean return over h periods
+        to one period and the Period Standard Error divides its standard error by $$sqrt(h)$$. The standard error of a
+        quantile is its standard deviation $$sigma_Q$$ over the T periods divided by $$sqrt(T)$$.
 
         A positive mean IC that is consistent from period to period, with a high IC information ratio and a large
         share of periods with a positive IC, points to an indicator that ranks the later returns; a wide top minus

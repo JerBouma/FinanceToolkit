@@ -32,7 +32,7 @@ def get_probability_bet_size(
     - m = Prediction * Side * (2 * N(z) - 1)
 
     Where p is the probability of the predicted outcome, K the number of classes and N the
-    standard normal distribution function. A probability of 1 / K gives no bet and a certain
+    standard normal distribution function. A probability of $$1 / K$$ gives no bet and a certain
     prediction a full bet of 1. With meta-labels the prediction is 1 (act on the side) or 0 (do
     not), the side that of the primary model.
 
@@ -125,8 +125,8 @@ def get_average_active_bet_size(
     Calculate the average active bet size: the average of the bets still open on each date, so a new bet adds to the
     position of the bets before it instead of replacing it.
 
-    Open_{i,t} is 1 when bet i is open on t (Start_i <= t < End_i) and 0 otherwise, the sums run over the bets i, and
-    m_t is 0 without an open bet.
+    $$Open_{i,t}$$ is 1 when bet i is open on t ($$Start_i <= t$$ and $$t < End_i$$) and 0 otherwise, the sums run over
+    the bets i, and $$m_t$$ is 0 without an open bet.
 
     The formula is as follows:
 
@@ -172,7 +172,9 @@ def get_discrete_bet_size(bet_sizes: pd.Series, step_size: float) -> pd.Series:
 
     The formula is as follows:
 
-    - Discrete m = max(-1, min(1, Steps * `step_size`))
+    - Discrete m = max(-1, min(1, Steps * Step Size))
+
+    Where Step Size is the `step_size`.
 
     For more information, see the following book:
 
@@ -201,7 +203,8 @@ def get_hit_rate(
 
     It uses only the bets that have closed, so it holds no information from after the date.
 
-    Closed_{i,t} is 1 when label i has closed by t (End_i <= t) and 0 otherwise, and the sums run over the labels i.
+    $$Closed_{i,t}$$ is 1 when label i has closed by t ($$End_i <= t$$) and 0 otherwise, and the sums run over the labels
+    i.
 
     The formula is as follows:
 
@@ -238,8 +241,8 @@ def get_concurrent_sides(holding_periods: pd.Series, sides: pd.Series) -> pd.Dat
     """
     Calculate the concurrent sides of the bets: the number of long and short bets open on each date.
 
-    Open_{i,t} is 1 when bet i is open on t (Start_i <= t < End_i) and 0 otherwise, Long_i is 1 for a bet with a
-    positive side and Short_i for one with a negative side, and the sums run over the bets i.
+    $$Open_{i,t}$$ is 1 when bet i is open on t ($$Start_i <= t$$ and $$t < End_i$$) and 0 otherwise, $$Long_i$$ is 1 for
+    a bet with a positive side and $$Short_i$$ for one with a negative side, and the sums run over the bets i.
 
     The formula is as follows:
 
@@ -354,8 +357,8 @@ def _get_three_moment_fit(
 ) -> np.ndarray:
     """
     The exact fit of the first three moments of EF3M (López de Prado and Foreman, 2014): for a
-    mixing probability p_1 and a mean mu_2 of the second distribution, the first moment gives
-    mu_1 and the second and third moments sigma_2 and sigma_1.
+    mixing probability $$p_1$$ and a mean $$mu_2$$ of the second distribution, the first moment gives
+    $$mu_1$$ and the second and third moments $$sigma_2$$ and $$sigma_1$$.
 
     Args:
         moments (np.ndarray): The raw moments 1 to 5 of the values.
@@ -395,17 +398,18 @@ def get_mixture_of_two_gaussians(
     exactly and adjusts the mixing probability and a mean until the fourth and fifth moments match too, and the
     solution most starting points reach is the most likely one.
 
-    The moments m_k run over k = 1 to 5, with X_1 and X_2 normal with means mu_1 and mu_2 and standard deviations
-    sigma_1 and sigma_2. Each run starts from p_1 uniform on (0, 1) and mu_2 uniform on (m_1, m_1 + 5 * sigma), with
-    m_1 giving mu_1 and m_2 and m_3 giving sigma_1 and sigma_2 (the exact fit of the first three moments), and fits the
-    five parameters that solve the five moment equations from that start.
+    The moments $$m_k$$ run over $$k = 1$$ to 5, with $$X_1$$ and $$X_2$$ normal with means $$mu_1$$ and $$mu_2$$ and
+    standard deviations $$sigma_1$$ and $$sigma_2$$. Each run starts from $$p_1$$ uniform on (0, 1) and $$mu_2$$ uniform
+    on ($$m_1$$, $$m_1 + 5 * sigma$$), with $$m_1$$ giving $$mu_1$$ and $$m_2$$ and $$m_3$$ giving $$sigma_1$$ and
+    $$sigma_2$$ (the exact fit of the first three moments), and fits the five parameters that solve the five moment
+    equations from that start.
 
     The formula is as follows:
 
     - m_k = p_1 * E(X_1^k) + (1 - p_1) * E(X_2^k)
 
     EF3M solves the equations of the fourth and fifth moments by a fixed-point iteration (the
-    fourth moment gives a new mu_2, the fifth a new p_1). The solution is often a repelling
+    fourth moment gives a new $$mu_2$$, the fifth a new $$p_1$$). The solution is often a repelling
     point of that iteration, which then moves away from it whatever the start and ends wherever
     the iterations stop, so a fit depends on the random starts. Here the same five equations are
     solved by Powell's hybrid method from the same starting points, which reaches the solution
@@ -539,7 +543,7 @@ def get_reserve_bet_size(
     An unusually large net long count gives a bet close to 1 and a typical one a small bet, so part of the budget
     stays in reserve for stronger signals.
 
-    F is the mixture of two normal distributions fitted to c_t on the dates bets are placed.
+    F is the mixture of two normal distributions fitted to $$c_t$$ on the dates bets are placed.
 
     The formula is as follows:
 
@@ -730,8 +734,8 @@ def get_limit_price(
     It is the average of the market prices at which each unit of the change would be the bet size, so the order does
     not trade at a loss against the forecast.
 
-    q_T is the target position, q the current position, Q the maximum position and L(f, w, j / Q) the inverse price
-    of `get_inverse_price`.
+    $$q_T$$ is the target position, q the current position, Q the maximum position and $$L(f, w, j / Q)$$ the inverse
+    price of `get_inverse_price`.
 
     The formula is as follows:
 
@@ -791,10 +795,10 @@ def get_target_bet_sizes(
     The function is calibrated so that a divergence of `calibration_divergence` gives a bet size of
     `calibration_bet_size`, and the position is updated as the market price moves towards or away from the forecast.
 
-    x is the forecast f minus the market price p, and x_C and m_C are the calibration divergence and bet size. The
+    x is the forecast f minus the market price p, and $$x_C$$ and $$m_C$$ are the calibration divergence and bet size. The
     sigmoid method gives the Sigmoid Size with the Sigmoid Width and the power method the Power Size with the Power
-    Width, for x between -1 and 1. The target position q_T is rounded towards zero, and the limit price is the average
-    of the inverse prices L(f, w, j / Q) for j from q + sign(q_T - q) to q_T.
+    Width, for x between -1 and 1. The target position $$q_T$$ is rounded towards zero, and the limit price is the average
+    of the inverse prices $$L(f, w, j / Q)$$ for j from $$q + sign(q_T - q)$$ to $$q_T$$.
 
     The formula is as follows:
 

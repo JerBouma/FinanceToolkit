@@ -1462,9 +1462,7 @@ class ValueAtRiskRisk:
         Conditional Value at Risk (CVaR) at the same confidence level, obtained from the Chernoff inequality. It is the
         most conservative of the three and, like the CVaR, a coherent risk measure.
 
-        The EVaR can assume normally distributed returns, for which the Chernoff bound has a closed form. The historic
-        method uses the empirical moment generating function of the returns instead, so it reflects their skewness and
-        fat tails and always lies between the historical CVaR and the worst return.
+        The EVaR can assume normally distributed returns, for which the Chernoff bound has a closed form.
 
         The formula for the Entropic Value at Risk with normally distributed returns is as follows:
 
@@ -1476,13 +1474,17 @@ class ValueAtRiskRisk:
         their skewness or fat tails, and at high confidence levels it can be less severe than the historical CVaR of an
         asset with heavy tails.
 
-        The formula for the historic Entropic Value at Risk is as follows:
+        The Historic Entropic Value at Risk uses the empirical moment generating function of the returns instead of the
+        normal distribution, so it reflects their skewness and fat tails.
+
+        The formula for the Historic Entropic Value at Risk is as follows:
 
         - EVaR = -min(z * ln(mean(exp(-Return_i / z)) / alpha))
 
         Where the minimum (the infimum) runs over $$z > 0$$, the risk aversion of the entropic risk measure, and the mean
-        runs over the n returns. When the worst return holds a share of the returns of at least alpha (for instance
-        fewer than 20 returns at an alpha of 0.05), the EVaR is that worst return.
+        runs over the n returns. It always lies between the historical CVaR and the worst return: when the worst return
+        holds a share of the returns of at least alpha (for instance fewer than 20 returns at an alpha of 0.05), the EVaR
+        is that worst return.
 
         For more information about the method, see the following sources:
 
@@ -1492,8 +1494,8 @@ class ValueAtRiskRisk:
         Also known as: EVaR, entropic VaR.
 
         Referenced against:
-        - skfolio, evar (historic): https://skfolio.org/generated/skfolio.measures.evar.html
-        - Riskfolio-Lib, EVaR_Hist (historic): https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/risk.html#RiskFunctions.EVaR_Hist
+        - skfolio, evar (Historic Entropic Value at Risk): https://skfolio.org/generated/skfolio.measures.evar.html
+        - Riskfolio-Lib, EVaR_Hist (Historic Entropic Value at Risk): https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/risk.html#RiskFunctions.EVaR_Hist
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
@@ -1511,8 +1513,9 @@ class ValueAtRiskRisk:
             standardize (bool, optional): Whether to standardize (Z-Score) the result. When
                 combined with growth=True, standardizes the growth values instead of the raw
                 values. Defaults to False.
-            method (str, optional): The estimator of the EVaR. Options are: "gaussian" (the closed form of normally
-            distributed returns) or "historic" (the empirical moment generating function of the returns). Defaults
+            method (str, optional): The estimator of the EVaR. Options are: "gaussian" (Entropic Value at Risk, the
+            closed form of normally distributed returns) or "historic" (Historic Entropic Value at Risk, the empirical
+            moment generating function of the returns). Defaults
             to "gaussian".
             rolling (int, optional): The rolling window size to use for the calculation. If set, EVaR is
             calculated over a rolling window of this many periods across the full return history instead
@@ -2075,18 +2078,18 @@ class ValueAtRiskRisk:
         - Marginal VaR_i = Beta_i * Portfolio VaR
 
         Where $$w_i$$ are the weights of the N assets, normalized to sum to 1, the covariance and variance are sample
-        estimates (with $$n - 1$$ in the denominator) and Portfolio VaR is the VaR of the portfolio return. The beta-based
-        sensitivity is exact for a zero-mean elliptical distribution and an approximation otherwise; the gaussian method
-        uses the exact derivative instead.
+        estimates (with $$n - 1$$ in the denominator) and Portfolio VaR is the VaR of the portfolio return. An asset with
+        $$Beta_i > 1$$ contributes disproportionately to portfolio risk, while $$Beta_i < 1$$ (and especially
+        $$Beta_i < 0$$) indicates a diversifying holding. The beta-based sensitivity is exact for a zero-mean elliptical
+        distribution and an approximation otherwise.
+
+        The Gaussian Marginal Value at Risk uses the exact derivative instead of the beta-based sensitivity.
 
         The formula for the Gaussian Marginal Value at Risk is as follows:
 
         - Gaussian Marginal VaR_i = Mean_i + z_alpha * cov(Return_i, Portfolio Return) / std(Portfolio Return)
 
         Where $$Mean_i$$ is the average return of asset i and $$z_alpha$$ the standard normal quantile at alpha.
-
-        An asset with $$Beta_i > 1$$ contributes disproportionately to portfolio risk, while $$Beta_i < 1$$ (and
-        especially $$Beta_i < 0$$) indicates a diversifying holding.
 
         For more information about the method, see the following sources:
 
@@ -2113,8 +2116,8 @@ class ValueAtRiskRisk:
             alpha (float, optional): The tail probability (e.g., 0.05 for the 95% confidence level).
             Defaults to 0.05.
             method (str, optional): The estimator of the underlying portfolio VaR. Options are:
-            "historic" (historical), "gaussian" (gaussian), "cornish-fisher" (Cornish-Fisher), "studentt"
-            (Student-T). Defaults to "historic".
+            "historic" (historical), "gaussian" (Gaussian Marginal Value at Risk), "cornish-fisher"
+            (Cornish-Fisher), "studentt" (Student-T). Defaults to "historic".
             rounding (int | None, optional): The number of decimals to round the results to.
             Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched

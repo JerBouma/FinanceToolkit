@@ -2456,8 +2456,10 @@ class VolatilityRisk:
         Where MAR is the minimum acceptable return and n the number of all returns, so returns above the MAR count as a
         shortfall of zero rather than being left out.
 
-        With the mean as the minimum acceptable return it is the Semi-Deviation of Markowitz (1959), the dispersion
-        below each sample's own mean. The formula for the Semi-Deviation is as follows:
+        The Semi-Deviation of Markowitz (1959) is the Downside Deviation with the mean as the minimum acceptable
+        return: the dispersion below each sample's own mean.
+
+        The formula for the Semi-Deviation is as follows:
 
         - Semi Deviation = sqrt(sum(t=1..n, min(Return_t - Mean, 0)^2) / (n - 1))
 
@@ -2468,8 +2470,8 @@ class VolatilityRisk:
 
         - Sortino, F.A. and Price, L.N. (1994). "Performance Measurement in a Downside Risk Framework." The
         Journal of Investing, 3(3), 59-64.
-        - Markowitz, H.M. (1959). "Portfolio Selection: Efficient Diversification of Investments." John
-        Wiley & Sons, chapter 9 (the semi-variance).
+        - Semi-Deviation: Markowitz, H.M. (1959). "Portfolio Selection: Efficient Diversification of Investments."
+        John Wiley & Sons, chapter 9 (the semi-variance).
 
         Also known as: semi-deviation, downside volatility.
 

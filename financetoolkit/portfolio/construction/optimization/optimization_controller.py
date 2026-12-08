@@ -1869,15 +1869,15 @@ class OptimizationConstruction:
         The formula for the Schur Complementary Allocation of a cluster is as follows:
 
         - A_c = A - gamma * B * D^(-1) * B'
-        - A_tilde = (I - gamma * B * D^(-1) * M')^(-1) * A_c
-        - A_tilde^(-1) * 1 = A_c^(-1) * (1 - gamma * B * D^(-1) * M' * 1)
-        - alpha = 1 - Var_IV(A_tilde) / (Var_IV(A_tilde) + Var_IV(D_tilde))
+        - tilde(A) = (I - gamma * B * D^(-1) * M')^(-1) * A_c
+        - tilde(A)^(-1) * 1 = A_c^(-1) * (1 - gamma * B * D^(-1) * M' * 1)
+        - alpha = 1 - Var_IV(tilde(A)) / (Var_IV(tilde(A)) + Var_IV(tilde(D)))
 
         Where A and D are the covariance blocks of the two halves of a cluster and B the block between them, M the step-up
         matrix that spreads the assets of the other half over those of this one (the identity for halves of equal size), 1
-        a vector of ones and $$Var_IV$$ the variance of the inverse variance portfolio of a block. $$A_tilde$$ is made
+        a vector of ones and $$Var_IV$$ the variance of the inverse variance portfolio of a block. $$tilde(A)$$ is made
         symmetric, and its inverse times a vector of ones gives the minimum variance weights of the half up to a scale.
-        $$D_tilde$$ is the same for the other half and $$alpha$$ is the share of the first half.
+        $$tilde(D)$$ is the same for the other half and $$alpha$$ is the share of the first half.
 
         The halves are then split further on Ã and D̃. The assets are clustered and
         ordered as in Hierarchical Risk Parity, so γ = 0 gives its weights.

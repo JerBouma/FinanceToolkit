@@ -5615,17 +5615,17 @@ def get_schur_complementary_weights(
 
     - A_c = A - gamma * B * D^(-1) * B'
     - b = e - gamma * B * D^(-1) * M' * e
-    - A_tilde = (I - gamma * B * D^(-1) * M')^(-1) * A_c
-    - A_tilde^(-1) * e = A_c^(-1) * b
-    - alpha = 1 - Var_IV(A_tilde) / (Var_IV(A_tilde) + Var_IV(D_tilde))
+    - tilde(A) = (I - gamma * B * D^(-1) * M')^(-1) * A_c
+    - tilde(A)^(-1) * e = A_c^(-1) * b
+    - alpha = 1 - Var_IV(tilde(A)) / (Var_IV(tilde(A)) + Var_IV(tilde(D)))
 
     $$A_c$$ is the Schur complement of D scaled by $$gamma$$. $$M * e = e$$; M is the identity for equal
     halves,
     and for $$n_A = n_D + 1$$ the average of the identities with a row of $$1 / n_D$$ inserted at
-    every position. $$A_tilde$$ is made symmetric, and by the fourth line its inverse gives the
+    every position. $$tilde(A)$$ is made symmetric, and by the fourth line its inverse gives the
     minimum variance weights of the half up to a scale (the collapse of Cotton's appendix
     A). The split $$alpha$$ is that of HRP on the augmented blocks, and the halves are split further
-    on $$A_tilde$$ and $$D_tilde$$.
+    on $$tilde(A)$$ and $$tilde(D)$$.
 
     With $$gamma = 0$$ the blocks are not augmented and the weights are those of Hierarchical
     Risk Parity; as γ rises towards 1 they move towards the minimum variance portfolio.
@@ -7399,9 +7399,9 @@ def get_factor_risk_contributions(
     the assets m, the derivatives of $$rho$$ to the weights, through the pseudo-inverse: it is
     $$B_plus' * m$$ with $$B_plus$$ the pseudo-inverse of $$B'$$. The risk contribution of factor f is
     $$y_f$$ times element f of $$B_plus' * m$$. The part of the weights the factors do not span (the
-    null space of $$B'$$) forms an Other factor, the sum of the elements of $$B_tilde' * w$$ times those
-    of $$B_{tilde,plus}' * m$$, with $$B_tilde$$ the pseudo-inverse of the transposed basis of that null
-    space and $$B_{tilde,plus}$$ the pseudo-inverse of $$B_tilde'$$, so the factor contributions and Other add up to
+    null space of $$B'$$) forms an Other factor, the sum of the elements of $$tilde(B)' * w$$ times those
+    of $$tilde(B_plus)' * m$$, with $$tilde(B)$$ the pseudo-inverse of the transposed basis of that null
+    space and $$tilde(B_plus)$$ the pseudo-inverse of $$tilde(B)'$$, so the factor contributions and Other add up to
     the risk measure, $$sum(i=1..N, w_i * m_i)$$.
 
     See Meucci, A. (2009), "Managing Diversification", Risk, 22(5), 74-79; Roncalli, T. and

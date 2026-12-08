@@ -66,6 +66,7 @@ FUNCTIONS = {
     "argmin",
     "hat",
     "bar",
+    "tilde",
 }
 GREEK = {
     "alpha",

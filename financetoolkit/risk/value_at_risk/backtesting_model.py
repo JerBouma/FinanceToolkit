@@ -567,7 +567,7 @@ def get_duration_test(
     - f(D) = a^b * b * D^(b - 1) * exp(-(a * D)^b) and S(D) = exp(-(a * D)^b)
     - ln L(a, b) = C_1 * ln S(D_1) + (1 - C_1) * ln f(D_1) + Σ_(i=2)^(N-1) ln f(D_i) + C_N * ln S(D_N)
       + (1 - C_N) * ln f(D_N)
-    - LR = 2 * (ln L(a_hat, b_hat) - ln L(a_tilde, 1))
+    - LR = 2 * (ln L(hat(a), hat(b)) - ln L(tilde(a), 1))
     - P-Value = (1 + #{LR_r >= LR}) / (R + 1), with LR_r the statistic of the r-th of R = `simulations`
       random orderings of the same breaches
 

@@ -357,7 +357,7 @@ class StationarityEconometrics:
         Tests with Good Size and Power." Econometrica, 69(6), 1519-1554.
 
         Also known as:
-        - Augmented Dickey-Fuller Test: ADF test, Said-Dickey test, mean reversion test, trending or mean-reverting
+        - Augmented Dickey-Fuller Test: ADF test, Said-Dickey test
         - Phillips-Perron Test: PP test, Z_t test
         - Zivot-Andrews Test: ZA test, structural break unit root test
         - DF-GLS Test: DFGLS, ERS DF-GLS test, GLS-detrended Dickey-Fuller test

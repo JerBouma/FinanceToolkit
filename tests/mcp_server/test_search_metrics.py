@@ -157,7 +157,8 @@ def test_the_words_users_ask_with_find_the_indicator(query, expected):
 
 def test_the_first_result_of_a_phrase_is_the_most_direct_answer():
     assert search("golden cross")[0] == ("momentum", "get_signals")
-    assert search("portfolio VaR")[0] == ("risk", "get_component_value_at_risk")
+    # The portfolio's own VaR comes first; its split over the holdings (component VaR) follows.
+    assert search("portfolio VaR")[0] == ("portfolio", "get_portfolio_risk_metrics")
     assert search("Jensen's alpha")[0] == ("performance", "get_alpha")
     assert search("FCF yield")[0] == ("solvency", "get_free_cash_flow_yield")
 

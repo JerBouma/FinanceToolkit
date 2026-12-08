@@ -1128,7 +1128,7 @@ class DiagnosticsEconometrics:
         Tests Using Ranks and Signs." Journal of Business & Economic Statistics, 18(1), 1-9.
 
         Also known as:
-        - Lo-MacKinlay Variance Ratio Test: VR test, Lo-MacKinlay test, mean reversion test, trending or mean-reverting
+        - Lo-MacKinlay Variance Ratio Test: VR test, Lo-MacKinlay test
         - Chow-Denning Test: Chow-Denning multiple variance ratio test, multiple variance ratio test, CD test
         - Wright Rank Test: R1 test, Wright's rank test, rank variance ratio test
         - Wright Rank Score Test: R2 test, Wright's rank score test

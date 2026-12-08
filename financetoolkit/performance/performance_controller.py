@@ -1559,7 +1559,7 @@ class Performance:
         the realised one. In periods in which the benchmark
         returns less than the risk-free rate, a high-Beta asset gets a lower required return than a low-Beta one.
 
-        Also known as: CAPM, Sharpe-Lintner CAPM, required return for Jensen's alpha.
+        Also known as: CAPM, Sharpe-Lintner CAPM.
 
         For more information, see the following sources:
 
@@ -2168,7 +2168,7 @@ class Performance:
         - Hou, K., Mo, H., Xue, C. and Zhang, L. (2021). "An Augmented q-Factor Model with Expected Growth."
         Review of Finance, 25(1), 1-41.
 
-        Also known as: Fama-French model, three-factor model, five-factor model, FF3, FF5, multi-factor Jensen's alpha, q-factor model, q5 model,
+        Also known as: Fama-French model, three-factor model, five-factor model, FF3, FF5, q-factor model, q5 model,
         Hou-Xue-Zhang model.
 
         Referenced against:

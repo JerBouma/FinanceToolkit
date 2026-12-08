@@ -119,8 +119,13 @@ def get_treasury_rates(
 
         # Only the outstanding part is paginated, so a small extension costs a request.
         requested_start, requested_end = start_date_value, end_date_value
-        start_date_value = datetime.combine(fetch_span[0], datetime.min.time())
-        end_date_value = datetime.combine(fetch_span[1], datetime.min.time())
+        # Naive like the dates parsed above, so the windows below compare them.
+        start_date_value = datetime.combine(
+            fetch_span[0], datetime.min.time(), tzinfo=None
+        )
+        end_date_value = datetime.combine(
+            fetch_span[1], datetime.min.time(), tzinfo=None
+        )
     else:
         requested_start, requested_end = start_date_value, end_date_value
 

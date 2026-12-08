@@ -1590,8 +1590,11 @@ def _short_window_reason(category: str, start_date: str, end_date: str) -> str |
         return None
 
     with contextlib.suppress(ValueError):
+        # Calendar dates, so a date given with a time zone offset next to one without
+        # still compares instead of raising a TypeError.
         days = (
-            datetime.fromisoformat(end_date) - datetime.fromisoformat(start_date)
+            datetime.fromisoformat(end_date).date()
+            - datetime.fromisoformat(start_date).date()
         ).days
         if days <= SHORT_WINDOW_DAYS:
             return (

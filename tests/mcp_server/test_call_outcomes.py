@@ -312,3 +312,21 @@ def test_outcomes_are_only_recorded_inside_a_counted_call():
     analytics_model.record_outcome("data", "valuation", "get_price_to_earnings_ratio")
 
     assert analytics_model._CALL_OUTCOMES.get() is None
+
+
+def test_a_short_window_compares_dates_given_with_and_without_a_time_zone():
+    from financetoolkit.mcp_server.registry import registry_controller
+
+    # A weekend given once with an offset and once without is still a short window, not a TypeError.
+    assert (
+        registry_controller._short_window_reason(
+            "ticker", "2026-12-05T00:00:00+00:00", "2026-12-06"
+        )
+        is not None
+    )
+    assert (
+        registry_controller._short_window_reason(
+            "ticker", "2026-11-01", "2026-12-06T12:00:00+01:00"
+        )
+        is None
+    )

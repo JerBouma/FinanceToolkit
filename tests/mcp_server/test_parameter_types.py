@@ -499,3 +499,24 @@ def test_point_in_time_reaches_economics(captured, given, expected):
 
     assert "error" not in text.lower()
     assert captured[-1]["point_in_time"] is expected
+
+
+def test_the_portfolio_tool_checks_given_weights_against_limits(captured, schemas):
+    call(
+        "portfolio",
+        {
+            "indicator": "get_weight_limit_check",
+            "tickers": "AAPL,MSFT",
+            "weights": {"AAPL": 0.38, "MSFT": 0.62},
+            "maximum_weight": 0.3,
+            "current_weights": '{"AAPL": 0.5, "MSFT": 0.5}',
+            "maximum_turnover": 0.2,
+        },
+    )
+
+    assert captured[-1]["weights"] == {"AAPL": 0.38, "MSFT": 0.62}
+    assert captured[-1]["current_weights"] == {"AAPL": 0.5, "MSFT": 0.5}
+    assert captured[-1]["maximum_weight"] == 0.3  # noqa: PLR2004
+    assert captured[-1]["maximum_turnover"] == 0.2  # noqa: PLR2004
+    # The tool schema leaves out a shared description of over 100 characters.
+    assert "limit check" in schemas["portfolio"]["weights"]["description"]

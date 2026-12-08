@@ -127,6 +127,44 @@ def _per_asset(
     )
 
 
+def _group_members(
+    assets: pd.Index,
+    groups: pd.DataFrame | None,
+    group_bounds: dict[str, dict[str, tuple[float, float]]] | None,
+):
+    """
+    Per bounded group its classification, name, minimum, maximum and which of the assets
+    are in it (1 or 0 per asset), after checking that the bounds can be read.
+    """
+    for classification, bounds_per_group in (group_bounds or {}).items():
+        if groups is None or classification not in groups.columns:
+            raise ValueError(f"The assets have no {classification} to group them by.")
+        membership = groups[classification].reindex(assets)
+        known = sorted(membership.dropna().unique().astype(str))
+        for group, group_bound in bounds_per_group.items():
+            if (
+                not isinstance(group_bound, list | tuple)
+                or len(group_bound) != 2  # noqa: PLR2004
+            ):
+                raise ValueError(
+                    f"The bounds of {classification} {group!r} must be a (minimum, "
+                    f"maximum) pair, not {group_bound!r}."
+                )
+            low, high = (float(value) for value in group_bound)
+            if group not in known:
+                raise ValueError(
+                    f"No asset has the {classification} {group!r}; the assets have "
+                    f"{', '.join(known) or 'none'}."
+                )
+            if low > high:
+                raise ValueError(
+                    f"The minimum of {classification} {group!r} is above its maximum."
+                )
+            yield classification, group, low, high, (membership == group).to_numpy(
+                dtype=float
+            )
+
+
 def get_weight_constraints(
     assets: pd.Index,
     minimum_weight: float | dict[str, float] = 0.0,
@@ -219,33 +257,9 @@ def get_weight_constraints(
         )
 
     rows, limits = [], []
-    for classification, bounds_per_group in (group_bounds or {}).items():
-        if groups is None or classification not in groups.columns:
-            raise ValueError(f"The assets have no {classification} to group them by.")
-        membership = groups[classification].reindex(assets)
-        known = sorted(membership.dropna().unique().astype(str))
-        for group, group_bound in bounds_per_group.items():
-            if (
-                not isinstance(group_bound, list | tuple)
-                or len(group_bound) != 2  # noqa: PLR2004
-            ):
-                raise ValueError(
-                    f"The bounds of {classification} {group!r} must be a (minimum, "
-                    f"maximum) pair, not {group_bound!r}."
-                )
-            low, high = (float(value) for value in group_bound)
-            if group not in known:
-                raise ValueError(
-                    f"No asset has the {classification} {group!r}; the assets have "
-                    f"{', '.join(known) or 'none'}."
-                )
-            if low > high:
-                raise ValueError(
-                    f"The minimum of {classification} {group!r} is above its maximum."
-                )
-            member = (membership == group).to_numpy(dtype=float)
-            rows.extend([member, -member])
-            limits.extend([high, -low])
+    for _, _, low, high, member in _group_members(assets, groups, group_bounds):
+        rows.extend([member, -member])
+        limits.extend([high, -low])
 
     bounds = list(zip(lower, upper, strict=True))
     inequality = np.array(rows).reshape(-1, count)
@@ -318,6 +332,170 @@ def get_weight_constraints(
         )
 
     return constraints
+
+
+def get_weight_limit_check(
+    weights: pd.Series,
+    minimum_weight: float | dict[str, float] = 0.0,
+    maximum_weight: float | dict[str, float] = 1.0,
+    groups: pd.DataFrame | None = None,
+    group_bounds: dict[str, dict[str, tuple[float, float]]] | None = None,
+    net_exposure: float = 1.0,
+    gross_exposure: float | None = None,
+    current_weights: pd.Series | None = None,
+    maximum_turnover: float | None = None,
+) -> pd.DataFrame:
+    """
+    Check given weights against the constraints the optimizers take.
+
+    The limits are those of get_weight_constraints, read the same way, and the weights
+    are checked as they are given: they are not scaled and nothing is optimized. Per
+    limit the table holds the value the weights give it, its minimum and maximum, and
+    how far the value is outside them:
+
+    - Per asset the weight w_i against minimum_weight and maximum_weight.
+    - Per bounded group the total weight of its assets, Σ_{i ∈ g} w_i.
+    - The net exposure Σ w_i, which the optimizers hold at exactly net_exposure.
+    - The gross exposure Σ |w_i| against gross_exposure, when given.
+    - The turnover Σ |w_i - w0_i| from the current weights w0 against maximum_turnover,
+      when there are current weights.
+
+    A value is compared with its limit as the optimizers compare the weights they find
+    (see _is_feasible), within their tolerance of 1e-8, and each row checks one limit.
+    Limits that cannot be read (a value that is not a finite number, a minimum above its
+    maximum, a negative turnover) raise. Whether any weights can meet the limits
+    together, which is checked before optimizing, is another question and not asked
+    here.
+
+    Args:
+        weights (pd.Series): The weight per asset to check.
+        minimum_weight (float | dict[str, float], optional): The lowest weight of every
+            asset, or per asset (the others keep 0). Defaults to 0.
+        maximum_weight (float | dict[str, float], optional): The highest weight of every
+            asset, or per asset (the others keep 1). Defaults to 1.
+        groups (pd.DataFrame | None, optional): The group of each asset per
+            classification, one row per asset and one column per classification (e.g.
+            "Sector" and "Country"); an asset without a group is in none. Defaults to None.
+        group_bounds (dict[str, dict[str, tuple[float, float]]] | None, optional): Per
+            classification, the minimum and maximum total weight per group, e.g.
+            {"Sector": {"Technology": (0, 0.4)}}. Defaults to None.
+        net_exposure (float, optional): The sum the weights should have. Defaults to 1.
+        gross_exposure (float | None, optional): The highest sum of the absolute weights.
+            Defaults to None, no limit.
+        current_weights (pd.Series | None, optional): The weights held now, which the
+            turnover is measured from; an asset it leaves out is not held. Defaults to
+            None.
+        maximum_turnover (float | None, optional): The highest turnover Σ |w_i - w0_i|.
+            Needs current weights. Defaults to None, no limit.
+
+    Returns:
+        pd.DataFrame: Per limit the Value, the Minimum and Maximum (NaN where there is
+            none), the Difference (the value minus the limit it is outside of: positive
+            when over the maximum, negative when under the minimum, 0 when within) and
+            the Result in words, e.g. "8 percentage points over".
+    """
+    assets = weights.index
+    held = weights.to_numpy(dtype=float)
+    if not np.all(np.isfinite(held)):
+        raise ValueError(
+            f"The weights of {', '.join(map(str, assets[~np.isfinite(held)]))} are not "
+            "numbers."
+        )
+    # A value that is no number is no limit: _per_asset would read it as the default.
+    for name, value in (
+        ("minimum_weight", minimum_weight),
+        ("maximum_weight", maximum_weight),
+        ("net_exposure", net_exposure),
+        ("gross_exposure", gross_exposure),
+        ("current_weights", current_weights),
+        ("maximum_turnover", maximum_turnover),
+    ):
+        numbers = pd.Series(value, dtype=float)
+        unknown = numbers.index[~np.isfinite(numbers.to_numpy())]
+        if value is not None and len(unknown):
+            raise ValueError(
+                f"{name} is not a number"
+                + (
+                    f" for {', '.join(map(str, unknown))}."
+                    if isinstance(value, dict | pd.Series)
+                    else "."
+                )
+            )
+    if maximum_turnover is not None and current_weights is None:
+        raise ValueError("A maximum turnover needs the current weights to trade from.")
+    if maximum_turnover is not None and maximum_turnover < 0:
+        raise ValueError("The maximum turnover cannot be negative.")
+    lower = _per_asset(minimum_weight, assets, 0.0, "minimum_weight")
+    upper = _per_asset(maximum_weight, assets, 1.0, "maximum_weight")
+    crossed = assets[lower > upper]
+    if len(crossed):
+        raise ValueError(
+            f"The minimum weight is above the maximum weight for {', '.join(map(str, crossed))}."
+        )
+
+    limits = [
+        (f"Weight {asset}", weight, low, high)
+        for asset, weight, low, high in zip(assets, held, lower, upper, strict=True)
+    ]
+    for classification, group, low, high, member in _group_members(
+        assets, groups, group_bounds
+    ):
+        # As for the limits per asset: an unknown limit is not one the weights are within.
+        if not np.isfinite([low, high]).all():
+            raise ValueError(
+                f"The minimum and maximum of {classification} {group!r} must be finite "
+                f"numbers, not ({low}, {high})."
+            )
+        limits.append((f"{classification} {group}", member @ held, low, high))
+    limits.append(("Net Exposure", held.sum(), net_exposure, net_exposure))
+    if gross_exposure is not None:
+        limits.append(("Gross Exposure", np.abs(held).sum(), np.nan, gross_exposure))
+    if current_weights is not None:
+        current = _per_asset(current_weights.to_dict(), assets, 0.0, "current_weights")
+        limits.append(
+            (
+                "Turnover",
+                np.abs(held - current).sum(),
+                np.nan,
+                np.nan if maximum_turnover is None else maximum_turnover,
+            )
+        )
+
+    table = pd.DataFrame(
+        limits, columns=["Limit", "Value", "Minimum", "Maximum"]
+    ).set_index("Limit")
+    value, low, high = table["Value"], table["Minimum"], table["Maximum"]
+    # As _is_feasible compares: a weight with its bounds, the other limits as constraints.
+    bound = np.arange(len(table)) < len(assets)
+    over = np.where(
+        bound,
+        value > high + FEASIBILITY_TOLERANCE,
+        high - value < -FEASIBILITY_TOLERANCE,
+    )
+    under = np.where(
+        bound,
+        value < low - FEASIBILITY_TOLERANCE,
+        value - low < -FEASIBILITY_TOLERANCE,
+    )
+    table["Difference"] = np.where(
+        over, value - high, np.where(under, value - low, 0.0)
+    )
+    table["Result"] = [
+        (
+            "No limit"
+            if np.isnan(low) and np.isnan(high)
+            else (
+                "Within"
+                if difference == 0
+                else f"{abs(difference) * 100:.6f}".rstrip("0").rstrip(".")
+                + f" percentage points {'over' if difference > 0 else 'under'}"
+            )
+        )
+        for low, high, difference in zip(
+            table["Minimum"], table["Maximum"], table["Difference"], strict=True
+        )
+    ]
+    return table
 
 
 def _linear_programme(cost: np.ndarray, constraints: WeightConstraints):

@@ -1536,7 +1536,7 @@ class DistributionRisk:
         Goldberger, A.L. (1994). "Mosaic organization of DNA nucleotides." Physical Review E, 49(2), 1685-1689.
 
         Also known as:
-        - Generalized Hurst Exponent: GHE, multifractal Hurst exponent, mean reversion, trending or mean-reverting
+        - Generalized Hurst Exponent: GHE, multifractal Hurst exponent
         - Rescaled Range Analysis: R/S analysis, rescaled range, R/S Hurst exponent, classic Hurst exponent
         - Detrended Fluctuation Analysis: DFA, DFA exponent, detrended fluctuation
 

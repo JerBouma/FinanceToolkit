@@ -162,6 +162,8 @@ class MarketsFixedIncome(CurvesFixedIncome):
         Data source:
         - U.S. Department of the Treasury, Fiscal Data, Treasury Securities Auctions Data (`auctions_query`):
           https://fiscaldata.treasury.gov/datasets/treasury-securities-auctions-data/
+        - U.S. Department of the Treasury, TreasuryDirect, Treasury Auction Web Service (TA_WS), the auction results
+          the Fiscal Data API takes them from: https://www.treasurydirect.gov/TA_WS/securities/search
 
         Args:
             security_type (list[str] | str | None, optional): The kind of security, or several (a list or
@@ -189,6 +191,10 @@ class MarketsFixedIncome(CurvesFixedIncome):
           maturing holdings.
         - Auctions that are announced but not yet held, and older auctions for which the Treasury did not publish a
           breakdown, show NaN for the missing results.
+        - The Fiscal Data API adds the results some days after an auction and at times not for weeks. The auctions
+          after the last one it has results for come from TreasuryDirect until the Fiscal Data API publishes them: the
+          same results of the Treasury, with the same fields, units and spelling. When TreasuryDirect cannot be
+          reached either, the auctions the Fiscal Data API has are returned with a note.
 
         As an example:
 

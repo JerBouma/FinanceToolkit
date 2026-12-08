@@ -207,12 +207,20 @@ def test_the_tools_with_a_risk_free_rate_take_the_toolkit_setting(schemas):
     # risk_free_rate of its own (the rate as a number), so it keeps that one.
     for tool in ("performance", "risk", "models", "portfolio"):
         assert schemas[tool]["risk_free_rate"]["default"] == "10y"
-        assert schemas[tool]["risk_free_rate"]["enum"] == ["13w", "5y", "10y", "30y"]
+        assert schemas[tool]["risk_free_rate"]["enum"][:4] == [
+            "13w",
+            "5y",
+            "10y",
+            "30y",
+        ]
+        assert "eur_10y" in schemas[tool]["risk_free_rate"]["enum"]
     assert types_of(schemas["options"]["risk_free_rate"]) == {"number"}
     assert "risk_free_rate" not in schemas["momentum"]
 
 
-@pytest.mark.parametrize(("given", "expected"), [(None, "10y"), ("13W", "13w")])
+@pytest.mark.parametrize(
+    ("given", "expected"), [(None, "10y"), ("13W", "13w"), ("EUR_10Y", "eur_10y")]
+)
 def test_the_risk_free_rate_reaches_the_toolkit(captured, given, expected):
     arguments = {"indicator": "get_sharpe_ratio", "tickers": "AAPL"}
     if given:
@@ -464,6 +472,27 @@ def test_strategy_legs_are_an_array_of_objects(schemas):
     assert legs["items"]["type"] == "object"
 
 
+def test_the_portfolio_tool_checks_given_weights_against_limits(captured, schemas):
+    call(
+        "portfolio",
+        {
+            "indicator": "get_weight_limit_check",
+            "tickers": "AAPL,MSFT",
+            "weights": {"AAPL": 0.38, "MSFT": 0.62},
+            "maximum_weight": 0.3,
+            "current_weights": '{"AAPL": 0.5, "MSFT": 0.5}',
+            "maximum_turnover": 0.2,
+        },
+    )
+
+    assert captured[-1]["weights"] == {"AAPL": 0.38, "MSFT": 0.62}
+    assert captured[-1]["current_weights"] == {"AAPL": 0.5, "MSFT": 0.5}
+    assert captured[-1]["maximum_weight"] == 0.3  # noqa: PLR2004
+    assert captured[-1]["maximum_turnover"] == 0.2  # noqa: PLR2004
+    # The tool schema leaves out a shared description of over 100 characters.
+    assert "limit check" in schemas["portfolio"]["weights"]["description"]
+
+
 @pytest.mark.parametrize(
     "legs",
     [
@@ -499,3 +528,30 @@ def test_point_in_time_reaches_economics(captured, given, expected):
 
     assert "error" not in text.lower()
     assert captured[-1]["point_in_time"] is expected
+
+
+def test_the_performance_tool_shows_the_currency_contribution(captured):
+    call(
+        "performance",
+        {
+            "indicator": "get_currency_contribution",
+            "tickers": "AAPL,ASML.AS",
+            "currency": "eur",
+            "period": "monthly",
+        },
+    )
+
+    assert captured[-1]["toolkit_currency"] == "EUR"
+    assert captured[-1]["period"] == "monthly"
+
+    # It reads the returns of the period itself, so a daily period needs no rolling window.
+    call(
+        "performance",
+        {
+            "indicator": "get_currency_contribution",
+            "tickers": "AAPL",
+            "currency": "EUR",
+            "period": "daily",
+        },
+    )
+    assert captured[-1]["period"] == "daily"

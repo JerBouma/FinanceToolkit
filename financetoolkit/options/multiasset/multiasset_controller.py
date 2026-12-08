@@ -452,7 +452,7 @@ class MultiAssetOptions:
             then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-            risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+            risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
             quote to continuous compounding. A rate passed here is used as given, as a continuously compounded rate.
             show_input_info (bool, optional): Whether to show the input information. Defaults to False.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses

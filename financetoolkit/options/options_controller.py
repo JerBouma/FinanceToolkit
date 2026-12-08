@@ -65,8 +65,9 @@ class OptionsBase:
                 historical data. Defaults to pd.DataFrame().
             annual_historical (pd.DataFrame | Callable[[], pd.DataFrame], optional): The annual
                 historical data. Defaults to pd.DataFrame().
-            risk_free_rate (pd.DataFrame | Callable[[], pd.DataFrame], optional): The risk free rate, a Treasury yield quoted on a
-                semi-annual bond-equivalent basis ("Adj Close" column) that is converted to continuous
+            risk_free_rate (pd.DataFrame | Callable[[], pd.DataFrame], optional): The risk free rate,
+                a Treasury yield quoted on a semi-annual bond-equivalent basis, or a euro spot rate
+                converted to that basis ("Adj Close" column), that is converted to continuous
                 compounding. Every maturity goes through this conversion, so the 13-week bill rate,
                 quoted as a discount rate, is approximated as a bond-equivalent yield.
                 Defaults to pd.DataFrame().
@@ -221,10 +222,10 @@ class OptionsBase:
         if not isinstance(risk_free_rate, pd.DataFrame):
             risk_free_rate = risk_free_rate()
         # The Toolkit's risk-free rate is a US Treasury yield (the 10-year by default, set with the
-        # Toolkit's risk_free_rate parameter: '13w', '5y', '10y' or '30y'), quoted on a semi-annual
-        # bond-equivalent basis. The option formulas discount continuously through e^(-r * t), so
-        # the yield is converted to its continuously compounded equivalent once, here. The '13w'
-        # rate (^IRX) is a bill discount rate rather than a bond-equivalent yield, and the rate
+        # Toolkit's risk_free_rate parameter) quoted on a semi-annual bond-equivalent basis, or a euro
+        # spot rate the Toolkit converts to that basis. The option formulas discount continuously
+        # through e^(-r * t), so the yield is converted to its continuously compounded equivalent
+        # once, here. The '13w' rate (^IRX) is a bill discount rate rather than a bond-equivalent yield, and the rate
         # arrives here without its maturity, so it goes through the same semi-annual conversion;
         # a 13-week discount rate of 5% sits 13 basis points below its bond-equivalent yield,
         # which makes the '13w' rate an approximation.  # noqa: E501

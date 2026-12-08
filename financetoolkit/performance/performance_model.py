@@ -4615,6 +4615,58 @@ def get_returns(
     return period_returns
 
 
+def get_currency_contribution(
+    local_returns: pd.DataFrame,
+    returns: pd.DataFrame,
+    same_currency: list[str] | None = None,
+) -> pd.DataFrame:
+    """
+    Split the return an investor has in their own currency into the return in the currency
+    each asset is listed in and the move of the exchange rate over the same dates.
+
+    The formula is as follows:
+
+    - Currency Return = (1 + Return) / (1 + Local Return) - 1
+    - Currency Contribution = Return - Local Return
+
+    Where the Return is in the currency of the investor and the Local Return in the listing
+    currency, so (1 + Return) = (1 + Local Return) * (1 + Currency Return): a Local Return
+    of 10% and a Currency Return of -5% give a Return of 4.5%, and a Currency Contribution
+    of -5.5 percentage points. A Local Return of -100% leaves the Currency Return empty,
+    as the two returns do not show it, unless the asset is listed in the currency of the
+    investor, whose Currency Return is 0.
+
+    Args:
+        local_returns (pd.DataFrame): The returns in the currency each asset is listed in,
+            with the dates as the index and the assets as the columns.
+        returns (pd.DataFrame): The returns of the same assets over the same dates in the
+            currency of the investor.
+        same_currency (list[str] | None, optional): The assets listed in the currency of
+            the investor. Defaults to None, none.
+
+    Returns:
+        pd.DataFrame: The Local Return, Currency Return, Return and Currency Contribution
+        per date, with a Multi Index of (asset, measure) as the columns.
+    """
+    currency_returns = (1 + returns) / (1 + local_returns) - 1
+    # No exchange rate moves between a currency and itself, whatever the returns are.
+    listed_in_it = [asset for asset in same_currency or [] if asset in returns.columns]
+    currency_returns[listed_in_it] = 0 * returns[listed_in_it]
+
+    contribution = pd.concat(
+        {
+            "Local Return": local_returns,
+            "Currency Return": currency_returns,
+            "Return": returns,
+            "Currency Contribution": returns - local_returns,
+        },
+        axis=1,
+    )
+
+    # One block of measures per asset.
+    return contribution.swaplevel(axis=1)[list(returns.columns)]
+
+
 def get_excess_return(
     returns: pd.Series | pd.DataFrame,
     risk_free_rate: pd.Series | pd.DataFrame,

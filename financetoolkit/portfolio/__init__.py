@@ -22,6 +22,7 @@ _MODULES = {
     ],
     "financetoolkit.portfolio.construction.attribution.attribution_model": [
         "get_brinson_fachler_attribution",
+        "get_exposure_shares",
         "get_factor_attribution",
         "get_linked_brinson_fachler_attribution",
         "get_linking_coefficients",
@@ -142,6 +143,7 @@ _MODULES = {
         "get_tracking_error",
         "get_wasserstein_cvar_programme",
         "get_weight_constraints",
+        "get_weight_limit_check",
         "get_worst_case_cvar",
         "get_worst_case_mean_variance_weights",
         "get_worst_case_return",
@@ -253,6 +255,7 @@ __all__ = [
     "get_expected_shortfall_contributions",
     "get_expected_tail_loss",
     "get_exponential_covariance",
+    "get_exposure_shares",
     "get_factor_attribution",
     "get_factor_loadings",
     "get_factor_model",
@@ -349,6 +352,7 @@ __all__ = [
     "get_walk_forward_backtest",
     "get_wasserstein_cvar_programme",
     "get_weight_constraints",
+    "get_weight_limit_check",
     "get_window_estimates",
     "get_worst_case_cvar",
     "get_worst_case_mean_variance_weights",
@@ -374,6 +378,7 @@ if TYPE_CHECKING:
     )
     from financetoolkit.portfolio.construction.attribution.attribution_model import (
         get_brinson_fachler_attribution,
+        get_exposure_shares,
         get_factor_attribution,
         get_linked_brinson_fachler_attribution,
         get_linking_coefficients,
@@ -494,6 +499,7 @@ if TYPE_CHECKING:
         get_tracking_error,
         get_wasserstein_cvar_programme,
         get_weight_constraints,
+        get_weight_limit_check,
         get_worst_case_cvar,
         get_worst_case_mean_variance_weights,
         get_worst_case_return,

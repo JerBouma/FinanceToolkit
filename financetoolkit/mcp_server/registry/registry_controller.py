@@ -131,6 +131,7 @@ PERIOD_BLOCK_EXEMPT = frozenset(
         "get_strategy_risk",
         "get_outperformance_probability",
         "get_returns",
+        "get_currency_contribution",
     }
 )
 # The indicators whose own limit also takes a negative number, for the last rows.
@@ -165,7 +166,9 @@ _PARAM_DESCRIPTIONS: dict[str, str] = {
         "Left empty, SPY, or ^GSPC when SPY is one of the tickers."
     ),
     "risk_free_rate": (
-        "The US Treasury yield used as the risk-free rate: '13w' (the 13-week bill), '5y', '10y' (default) or '30y'."
+        "The risk-free rate: the US Treasury yield '13w' (the 13-week bill), '5y', '10y' (default) or '30y', or for "
+        "euro assets the ECB's AAA euro area spot rate 'eur_3m', 'eur_6m', 'eur_1y', 'eur_2y', 'eur_3y', 'eur_5y', "
+        "'eur_7y', 'eur_10y', 'eur_15y', 'eur_20y' or 'eur_30y' (from September 2004)."
     ),
     "basket": (
         "Also analyse the tickers as one company, 'Total': its statements are the sums of "
@@ -474,7 +477,10 @@ _SCHEMA_PARAM_DESCRIPTIONS: dict[str, str] = {
     "portfolio_performance.exclude_sold_positions": (
         "true (default) leaves out sold positions; for transactions the sales, which hold the realized PnL."
     ),
-    "portfolio.weights": "Weight per ticker, e.g. {'AAPL': 0.6, 'MSFT': 0.4}; empty for equal weights.",
+    "portfolio.weights": (
+        "Weight per ticker, e.g. {'AAPL': 0.6, 'MSFT': 0.4}; empty for equal weights "
+        "(not in a limit check)."
+    ),
     "current_weights": "The weights held now, per ticker, that turnover is measured from.",
     "show_daily": "true gives a value per trading day (limit=-1 for the latest).",
     "within_period": "true: a value per period from its daily returns.",

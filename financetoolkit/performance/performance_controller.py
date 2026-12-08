@@ -126,6 +126,9 @@ class Performance:
         returns_function: Callable[[list[str], str], pd.DataFrame] | None = None,
         market_cap_function: Callable[[], pd.DataFrame] | None = None,
         profile: pd.DataFrame | Callable[[], pd.DataFrame] | None = None,
+        currency_returns_function: (
+            Callable[[], tuple[pd.DataFrame, pd.DataFrame, list[str]]] | None
+        ) = None,
     ):
         """
         Initializes the Performance Controller Class.
@@ -158,6 +161,11 @@ class Performance:
                 "Industry") as rows, or a function that retrieves them when first needed,
                 for the groups of get_factor_analysis. Defaults to None, which leaves
                 group="sector" and group="industry" unavailable.
+            currency_returns_function (Callable | None, optional): For a Toolkit with a currency,
+                returns what `get_currency_contribution` splits: the daily returns in the currency
+                each ticker is listed in, the daily returns in the currency of the Toolkit (of the
+                same prices) and the tickers listed in that currency. Defaults to None, the
+                historical data is as listed.
 
         As an example:
 
@@ -210,6 +218,7 @@ class Performance:
         self._portfolio_weights: dict | None = None
         self._returns_function = returns_function
         self._market_cap_function = market_cap_function
+        self._currency_returns_function = currency_returns_function
 
         # Historical Data
         self._historical_data = historical_data
@@ -1559,7 +1568,7 @@ class Performance:
         the realised one. In periods in which the benchmark
         returns less than the risk-free rate, a high-Beta asset gets a lower required return than a low-Beta one.
 
-        Also known as: CAPM, Sharpe-Lintner CAPM, required return for Jensen's alpha.
+        Also known as: CAPM, Sharpe-Lintner CAPM.
 
         For more information, see the following sources:
 
@@ -2168,7 +2177,7 @@ class Performance:
         - Hou, K., Mo, H., Xue, C. and Zhang, L. (2021). "An Augmented q-Factor Model with Expected Growth."
         Review of Finance, 25(1), 1-41.
 
-        Also known as: Fama-French model, three-factor model, five-factor model, FF3, FF5, multi-factor Jensen's alpha, q-factor model, q5 model,
+        Also known as: Fama-French model, three-factor model, five-factor model, FF3, FF5, q-factor model, q5 model,
         Hou-Xue-Zhang model.
 
         Referenced against:
@@ -9803,6 +9812,147 @@ class Performance:
             row_slice=True,
             dropna=True,
             transform=transform,
+        )
+
+    @handle_errors
+    def get_currency_contribution(
+        self,
+        period: str | None = None,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Calculate the currency contribution to the return of each asset: its return in the currency it is
+        listed in, the move of the exchange rate and its return in the currency of the Toolkit, over the
+        same dates.
+
+        An investor who holds an asset listed in another currency earns two returns at once: that of the asset
+        in its own currency, the local return, and that of the currency itself against their own. A Toolkit with a
+        currency (e.g. currency="EUR") has the return of every asset it converts in that currency, the two
+        compounded. This splits it again: the Local Return, the Currency Return (the change in the value of the
+        listing currency in the currency of the Toolkit) and the Return in the currency of the Toolkit, with
+        the Currency Contribution, the part of the Return that the currency added or took away.
+
+        The formula is as follows:
+
+        - Return = (1 + Local Return) * (1 + Currency Return) - 1
+        - Currency Contribution = Return - Local Return
+
+        Where a Local Return of 10% and a Currency Return of -5% (the listing currency lost 5% against the
+        currency of the Toolkit) give a Return of 4.5% and a Currency Contribution of -5.5 percentage points.
+        The contribution holds the cross term, the currency move on the local gain, so the three returns of a
+        period reconcile.
+
+        For more information, see the following sources:
+
+        - Ankrim, E. M. and Hensel, C. R. (1994). "Multicurrency Performance Attribution." Financial
+        Analysts Journal, 50(2), 29-35.
+        - Karnosky, D. S. and Singer, B. D. (1994). "Global Asset Management and Performance Attribution."
+        The Research Foundation of the Institute of Chartered Financial Analysts.
+
+        Also known as: currency effect, currency return, exchange rate effect, FX impact, local return,
+        local currency return.
+
+        Args:
+            period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
+                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the
+                Toolkit is initialised with quarterly=True, otherwise "yearly".
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
+                the rounding of the Toolkit (4 unless set otherwise).
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The Local Return, Currency Return, Return and Currency Contribution per period,
+            with a Multi Index of (ticker, measure) as the columns, the Benchmark included when its
+            currency contribution can be calculated.
+
+        Notes:
+        - It needs a Toolkit with a currency; without one the result is empty and the reason is logged.
+        - The Return matches `get_returns`, and the Local Return `get_returns` of a Toolkit without a currency,
+        calculated from the same prices: both are compounded from the daily returns of the Toolkit's latest
+        prices, on the days that have a return in both currencies, so the three returns cover the same dates.
+        The days before an exchange rate starts are in none of them.
+        - A ticker listed in the currency of the Toolkit, or in a unit of it (pence for pounds), has a
+        Currency Return and Currency Contribution of 0. A ticker whose currency is unknown (an index), or that
+        is itself a rate (a currency pair), is not converted, so its return is no return in the currency of
+        the Toolkit: it is left out and a logged warning names it.
+        - The currency is the one a ticker is listed in, not the currencies of what it holds: a fund listed
+        in the currency of the Toolkit that holds assets in other currencies has a Currency Return and
+        Currency Contribution of 0, as the moves of those currencies are part of its Local Return.
+        - A Local Return of -100% leaves the Currency Return of a ticker listed in another currency empty, as
+        the two returns do not show it.
+        - Returns compound, so the Currency Contributions of several periods do not add up to that of the
+        whole range, which period="all" gives.
+        - Related measures: `get_returns`.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "ASML.AS"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            currency="EUR",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+        )
+
+        toolkit.performance.get_currency_contribution().xs("AAPL", level=0, axis=1)
+        ```
+
+        Which returns:
+
+        | Date   |   Local Return |   Currency Return |   Return |   Currency Contribution |
+        |:-------|---------------:|------------------:|---------:|------------------------:|
+        | 2021   |         0.3806 |            0.0755 |   0.4849 |                  0.1043 |
+        | 2022   |        -0.264  |            0.0639 |  -0.217  |                  0.0471 |
+        | 2023   |         0.4901 |           -0.0306 |   0.4444 |                 -0.0456 |
+        | 2024   |         0.3071 |            0.0659 |   0.3932 |                  0.0862 |
+        | 2025   |         0.0905 |           -0.1184 |  -0.0386 |                 -0.1291 |
+        """
+        period = period if period else "quarterly" if self._quarterly else "yearly"
+
+        check_period(
+            period, ["daily", "weekly", "monthly", "quarterly", "yearly", "all"]
+        )
+
+        if self._currency_returns_function is None:
+            raise ValueError(
+                "The currency contribution compares the returns in the currency of the Toolkit "
+                "with those in the currency each ticker is listed in, so it needs a Toolkit with "
+                "a currency, e.g. Toolkit(..., currency='EUR')."
+            )
+
+        # Both from the Toolkit at once rather than the returns this module holds, which can
+        # be of prices from before they were retrieved again.
+        listed_returns, returns, same_currency = self._currency_returns_function()
+        local_returns = listed_returns.reindex(
+            index=returns.index, columns=returns.columns
+        )
+        # Only the days with a return in both currencies (an exchange rate can start later
+        # than the prices), so that both returns are compounded over the same dates.
+        on_both = returns.notna() & local_returns.notna()
+        returns, local_returns = returns.where(on_both), local_returns.where(on_both)
+
+        if period != "daily":
+            returns = performance_model.get_returns(returns, period)
+            local_returns = performance_model.get_returns(local_returns, period)
+
+        return finalize_dataset(
+            dataset=performance_model.get_currency_contribution(
+                local_returns, returns, same_currency
+            ),
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            rounding=rounding,
+            axis="rows",
+            row_slice=True,
+            dropna=True,
         )
 
     @handle_portfolio

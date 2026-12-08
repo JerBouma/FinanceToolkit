@@ -222,9 +222,9 @@ def discount_factors(zero_curve: pd.Series, years: float | np.ndarray) -> np.nda
 
     The curve holds annually compounded zero-coupon rates by maturity in years, as
     `get_zero_coupon_curve` and `get_eiopa_risk_free_rate` return them, so a payment in t
-    years is discounted with P(t) = (1 + r(t))^(-t). The zero rate r(t) between two
+    years is discounted with $$P(t) = (1 + r(t))^(-t)$$. The zero rate $$r(t)$$ between two
     maturities of the curve is interpolated linearly, and held at the first and last rate
-    outside them, as `get_forward_rate` and `get_par_yield` read the curve. P(0) is 1.
+    outside them, as `get_forward_rate` and `get_par_yield` read the curve. $$P(0)$$ is 1.
 
     Args:
         zero_curve (pd.Series): The annually compounded zero-coupon rates (decimals),
@@ -311,7 +311,7 @@ def maturities_on_curve(
     par_curve: pd.Series, years: list[float], country: str
 ) -> np.ndarray:
     """
-    Which maturities lie within those a curve of one day quotes, see leave_out_beyond_curve,
+    Which maturities lie within those a curve of one day quotes, see `leave_out_beyond_curve`,
     which also says which do not.
 
     Args:

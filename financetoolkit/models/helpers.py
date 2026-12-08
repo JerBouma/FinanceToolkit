@@ -183,7 +183,7 @@ def exceeds_growth_per_period(
 
     The periods where it doesn't are logged per ticker and left out (NaN), so the other
     periods are still valued. Periods where the rate exceeds the growth by less than
-    NARROW_SPREAD are valued and logged, as their values are very sensitive to both rates.
+    `NARROW_SPREAD` are valued and logged, as their values are very sensitive to both rates.
 
     Args:
         rates (pd.DataFrame): The discount rate per ticker and period.
@@ -264,7 +264,7 @@ def exceeds_growth(
     terminal value of a perpetuity needs to be finite.
 
     A ticker where it doesn't is logged and left out, so the other tickers are still valued.
-    A rate that exceeds the growth by less than NARROW_SPREAD is accepted with a warning, as
+    A rate that exceeds the growth by less than `NARROW_SPREAD` is accepted with a warning, as
     the value is then very sensitive to both rates.
 
     Args:

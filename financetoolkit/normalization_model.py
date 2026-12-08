@@ -357,7 +357,7 @@ def convert_date_label(
     quarter = True, 'Q', and the periods that overlap the start and end date are kept. Labels that are dates
     are the last day of a fiscal period: a period ending after the end date (or before the start date) is
     left out and the others are labelled with the calendar period most of the fiscal period falls in (see
-    helpers.convert_period_end_dates_to_calendar_periods), as downloaded statements are. A fiscal year ending
+    `helpers.convert_period_end_dates_to_calendar_periods`), as downloaded statements are. A fiscal year ending
     30 June 2022 is labelled 2022 and one ending 31 January 2023 is labelled 2022. Columns of different
     tickers that end up in the same period are combined.
 

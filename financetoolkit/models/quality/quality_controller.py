@@ -141,7 +141,7 @@ class QualityModels:
           that divides a flow by assets (the return on assets, the accruals and the asset turnover)
           moves with the exchange rate as well and can differ from the score in the reporting
           currency. The score compares a company with itself, so the Toolkit without a currency and
-          with convert_currency=False gives it on the statements as reported.
+          with `convert_currency`=False gives it on the statements as reported.
 
         As an example:
 
@@ -1030,7 +1030,7 @@ class QualityModels:
             - Probability = exp(Predicted Value) / (1 + exp(Predicted Value))
             - F Score = Probability / 0.0037
 
-        Where Delta is the change over the year (for the cash sales, the relative change), Issuance is 1 when
+        Where $$Delta$$ is the change over the year (for the cash sales, the relative change), Issuance is 1 when
         the company issued long-term debt or stock and 0 otherwise. The F Score divides the probability by 0.0037,
         the unconditional probability of a misstatement in the sample.
 
@@ -1174,7 +1174,7 @@ class QualityModels:
         - C Score = S_1 + S_2 + S_3 + S_4 + S_5 + S_6
 
         Where Gap is the gap between the Net Income of the income statement and the Operating Cash Flow of the
-        cash flow statement, S_1 to S_6 the six signs (the Net Income to Cash Flow Gap, Days Sales Outstanding,
+        cash flow statement, $$S_1$$ to $$S_6$$ the six signs (the Net Income to Cash Flow Gap, Days Sales Outstanding,
         Days Sales of Inventory, Other Current Assets to Revenue, Depreciation to Fixed Assets and Total Asset
         Growth), Revenue and Cost of Goods Sold from the income statement, Depreciation the Depreciation and
         Amortization, Fixed Assets the gross Property, Plant and Equipment (the net amount for a company that does
@@ -1379,14 +1379,14 @@ class QualityModels:
             and Payout, and the Quality Score.
 
         Notes:
-            - The growth years are set with growth_years, for the growth measures and the earnings
+            - The growth years are set with `growth_years`, for the growth measures and the earnings
               volatility alike.
         - The scores are relative to the tickers given: AQR ranks every stock in the market,
         while this ranks the tickers passed to the Toolkit, so pass a broad or comparable set
         (at least three tickers, preferably many more). With fewer than three, it is empty.
         - The growth measures need `growth_years` of earlier statements, so the first Quality
         Score is `growth_years` after the first period (with quarterly data, plus the three
-        quarters of the first trailing year). Set an earlier start_date to obtain it.
+        quarters of the first trailing year). Set an earlier `start_date` to obtain it.
         - The paper measures growth as the change in profits per share scaled by the assets
         of five years earlier; this takes the change in the profitability ratios themselves,
         and it leaves out the idiosyncratic volatility of the safety component.
@@ -1730,7 +1730,7 @@ class QualityModels:
 
         The formula for the Dechow-Dichev Accrual Quality starts from a regression, per company over the N years
         before the period, of the increase in working capital Delta WC on the cash flow from operations CFO of the
-        year before, the year itself and the year after, with coefficients b_0 to b_3 and residual e_t, every
+        year before, the year itself and the year after, with coefficients $$b_0$$ to $$b_3$$ and residual $$e_t$$, every
         variable divided by the average total assets of its year:
 
         - Delta WC = b_0 + b_1 * CFO(t-1) + b_2 * CFO + b_3 * CFO(t+1) + e_t
@@ -1748,11 +1748,11 @@ class QualityModels:
         accruals from the Jones model, so that the residual no longer counts the accruals that follow from growth
         and from the asset base as estimation errors.
 
-        The formula for the McNichols Accrual Quality starts from a regression, per company over the N years before
-        the period, of the increase in working capital Delta WC on the cash flow from operations CFO of the year
-        before, the year itself and the year after, the change in revenue Delta Revenue and the property, plant and
-        equipment PPE, with coefficients b_0 to b_5 and residual e_t, every variable divided by the average total
-        assets of its year:
+        The formula for the McNichols Accrual Quality starts from a regression, per company over the N years before the
+        period, of the increase in working capital Delta WC on the cash flow from operations CFO of the year before, the
+        year itself and the year after, the change in revenue Delta Revenue and the property, plant and equipment PPE,
+        with coefficients $$b_0$$ to $$b_5$$ and residual $$e_t$$, every variable divided by the average total assets of
+        its year:
 
         - Delta WC = b_0 + b_1 * CFO(t-1) + b_2 * CFO + b_3 * CFO(t+1) + b_4 * Delta Revenue + b_5 * PPE + e_t
 
@@ -1805,9 +1805,9 @@ class QualityModels:
 
         Notes:
         - No look-ahead: the regression needs the cash flow of the year after each accrual, so the
-          Accrual Quality of period T uses the accruals of the `window` years up to T - 1, whose
+          Accrual Quality of period T uses the accruals of the `window` years up to $$T - 1$$, whose
           next-year cash flow is known at T at the latest. It therefore needs `window` + 2 years of
-          statements: set a start_date at least that many years back.
+          statements: set a `start_date` at least that many years back.
         - Dechow and Dichev estimate one regression per company over its whole history and
           Francis et al. (2005) estimate them per industry and year; this rolls a regression per
           company over the window, so the measure is known at each period.
@@ -1816,7 +1816,7 @@ class QualityModels:
         - The increase in working capital is minus the Change in Working Capital of the cash flow
           statement (the change in receivables and inventory less the change in payables, taxes
           payable and other working capital), and the standard deviation of the residuals is a
-          sample standard deviation (ddof=1).
+          sample standard deviation (with $$n - 1$$ in the denominator).
 
         As an example:
 
@@ -1929,8 +1929,8 @@ class QualityModels:
         higher cost of equity.
 
         The formula for the Francis Earnings Attributes starts from a regression of the earnings per share EPS on
-        those of the year before over the N years up to the period, with intercept phi_0, slope phi_1 and residual
-        nu_t. The persistence is the slope, and the predictability the standard deviation of the residuals:
+        those of the year before over the N years up to the period, with intercept $$phi_0$$, slope $$phi_1$$ and residual
+        $$nu_t$$. The persistence is the slope, and the predictability the standard deviation of the residuals:
 
         - EPS = phi_0 + phi_1 * EPS(t-1) + nu_t
         - Persistence = phi_1
@@ -1951,7 +1951,7 @@ class QualityModels:
         management across countries and found it to be lower where outside investors are better protected.
 
         The formula for the Leuz Earnings Management Measures starts from the accruals of the balance sheet, as in
-        the paper, with Delta the change from the year before:
+        the paper, with $$Delta$$ the change from the year before:
 
         - Accruals = (Delta Current Assets - Delta Cash) - (Delta Current Liabilities - Delta Short Term Debt -
           Delta Taxes Payable) - Depreciation
@@ -2009,13 +2009,13 @@ class QualityModels:
         Notes:
         - The windows only use the years up to the period (no look-ahead) and need every one of
           them, plus the year before for the lagged EPS and the beginning total assets: set a
-          start_date at least `window` + 1 years back.
+          `start_date` at least `window` + 1 years back.
         - The net income from continuing operations falls back on the net income where the
           statements do not report it.
         - On quarterly data the flows are summed over the trailing twelve months and the years of
           the window are four quarters apart.
         - The windows cover the `window` years up to the period (N in the formulas), and the
-          standard deviations are sample standard deviations (ddof=1).
+          standard deviations are sample standard deviations (with $$n - 1$$ in the denominator).
         - Leuz, Nanda and Wysocki measure their earnings management per country over its
           companies; here the measures are per company over the years of the window.
 
@@ -2137,8 +2137,8 @@ class QualityModels:
             - Criteria Met = sum(c=1..7, Criterion_c)
 
         Where Recent EPS is the average EPS of the last 3 years and Past EPS that of the 3 years ending ten
-        years earlier, (t-j) is j years earlier, and the minimum runs over the past 10 years (j = 0 to 9) for
-        the earnings stability and the past 20 years (j = 0 to 19) for the dividend record. Every criterion is 1
+        years earlier, (t-j) is j years earlier, and the minimum runs over the past 10 years ($$j = 0$$ to 9) for
+        the earnings stability and the past 20 years ($$j = 0$$ to 19) for the dividend record. Every criterion is 1
         when the condition of its line holds and 0 when not; Criteria Met adds the criteria that could be
         evaluated, and Criteria Evaluated is their number.
 
@@ -2264,7 +2264,7 @@ class QualityModels:
             - Cash Flow Accruals Ratio = (Net Income - Cash Flow from Operations - Cash Flow
               from Investing) / Average Total Assets
 
-        Where Delta is the change over the year.
+        Where $$Delta$$ is the change over the year.
 
         The balance sheet version is Sloan's (1996). The cash flow version, earnings minus
         free cash flow, takes the accruals from the cash flow statement instead: Hribar and
@@ -2387,11 +2387,12 @@ class QualityModels:
             - Discretionary Accruals = Total Accruals - Non Discretionary Accruals
             - Discretionary Accruals to Net Income = Discretionary Accruals * A(t-1) / abs(Net Income)
 
-        Where A(t-1) is the total assets at the start of the year, Delta Revenue and Delta Receivables the changes over
-        the year and PPE the property, plant and equipment at the end of it. The regression of the Total Accruals on the
-        scaled inverse assets, revenue change and PPE is the estimation (Jones, 1991). The coefficients a_1, a_2 and a_3
-        are estimated with ordinary least squares without an intercept, as in Jones (1991); with an intercept a constant
-        a_0 is added to the estimation and the Non-Discretionary Accruals (Kothari, Leone and Wasley, 2005).
+        Where $$A(t-1)$$ is the total assets at the start of the year, Delta Revenue and Delta Receivables the changes
+        over the year and PPE the property, plant and equipment at the end of it. The regression of the Total Accruals on
+        the scaled inverse assets, revenue change and PPE is the estimation (Jones, 1991). The coefficients $$a_1$$,
+        $$a_2$$ and $$a_3$$ are estimated with ordinary least squares without an intercept, as in Jones (1991); with an
+        intercept a constant $$a_0$$ is added to the estimation and the Non-Discretionary Accruals (Kothari, Leone and
+        Wasley, 2005).
 
         Large positive discretionary accruals point at earnings that were managed up.
 
@@ -2747,7 +2748,7 @@ class QualityModels:
             - Conservatism = -sum(j=0..Y-1, Non Operating Accruals(t-j)) / Average Total Assets
             - Average Total Assets = sum(j=0..Y-1, Total Assets(t-j)) / Y
 
-        Where Delta is the change over the year, (t-j) j years earlier and Y the number of years accumulated.
+        Where $$Delta$$ is the change over the year, (t-j) j years earlier and Y the number of years accumulated.
 
         A higher value means more conservative accounting; a negative value means the
         company booked more non-operating gains than charges over the years.
@@ -2782,7 +2783,7 @@ class QualityModels:
 
         Notes:
         - The window needs `years` years of flows and the year before the first for the
-          changes in working capital: set a start_date at least `years` + 1 years back.
+          changes in working capital: set a `start_date` at least `years` + 1 years back.
         - A working capital item that is not reported counts as none.
         - On quarterly data the flows are summed over the trailing twelve months and the years
           of the window are four quarters apart.
@@ -3037,9 +3038,9 @@ class QualityModels:
         - With quarterly statements every quarter is compared with the same quarter a year
           earlier, as in the papers.
         - The streak counts from the first change the statements allow, so it reaches its
-          true length only when the start_date lies before the streak began; it is at most 8,
+          true length only when the `start_date` lies before the streak began; it is at most 8,
           as in Loh and Warachka.
-        - The consistency needs `window` years of changes, the start_date `window` + 1 years
+        - The consistency needs `window` years of changes, the `start_date` `window` + 1 years
           back.
         - A period whose earnings did not change neither extends the streak nor counts as a
           decline in the consistency's numerator.

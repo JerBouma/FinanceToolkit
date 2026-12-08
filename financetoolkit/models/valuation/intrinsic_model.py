@@ -32,7 +32,7 @@ def get_intrinsic_value(
     terminal value off the final projection, and discounts every projected cash flow back to
     the present at the weighted average cost of capital.
 
-    Cash Flow Projection_0 is the base cash flow and N the number of periods (`periods`); a
+    $$Cash Flow Projection_0$$ is the base cash flow and N the number of periods (`periods`); a
     `terminal_value` that is given replaces the second line.
 
     The formula is as follows:
@@ -400,7 +400,7 @@ def get_graham_intrinsic_value(
     - Graham, Benjamin. "The Intelligent Investor." Fourth revised edition, Harper & Row,
     1973, chapter 11 (Intrinsic Value = Earnings per Share x (8.5 + 2 x g)).
     - Graham, Benjamin. "The Decade 1965-1974: Its Significance for Financial Analysts." In
-    "The Renaissance of Value," Financial Analysts Research Foundation, 1974 (the 4.4 / Y
+    "The Renaissance of Value," Financial Analysts Research Foundation, 1974 (the $$4.4 / Y$$
     adjustment).
     """
     # Graham's constants are in percent: 8.5 is the multiple of a company without growth,
@@ -463,7 +463,7 @@ def get_free_cash_flow_to_firm(
         float | pd.Series | pd.DataFrame: The Free Cash Flow to the Firm (FCFF).
 
     Notes:
-    - This function expects capital_expenditure and change_in_net_working_capital as
+    - This function expects `capital_expenditure` and `change_in_net_working_capital` as
     positive-magnitude figures (spend / increase), matching the standard academic formula.
     Financial statement data sources, including the cash flow statement used elsewhere in
     this toolkit, often store these figures using a cash-flow-impact sign convention instead
@@ -532,12 +532,12 @@ def get_free_cash_flow_to_equity(
         float | pd.Series | pd.DataFrame: The Free Cash Flow to Equity (FCFE).
 
     Notes:
-    - This function expects capital_expenditure and change_in_net_working_capital as
+    - This function expects `capital_expenditure` and `change_in_net_working_capital` as
     positive-magnitude figures (spend / increase), matching the standard academic formula and
     mirroring `get_free_cash_flow_to_firm`. Financial statement data sources often store these
     figures using a cash-flow-impact sign convention instead (i.e. a use of cash is already
     negative); when sourcing these inputs from such a statement, negate them first.
-    net_borrowing, by contrast, is typically already reported using the cash-flow-impact
+    `net_borrowing`, by contrast, is typically already reported using the cash-flow-impact
     convention directly (positive = cash inflow from net new debt) and does not need negating.
     - FCFE can also be derived from FCFF as: FCFE = FCFF - Interest Expense *
     (1 - Effective Tax Rate) + Net Borrowing. The direct formula used here avoids the need to
@@ -577,7 +577,7 @@ def get_two_stage_dividend_discount_model(
     N is the number of high-growth periods (`high_growth_periods`), t runs from 1 to N, and
     the formula is that without transition periods. With M transition periods, their
     dividends are discounted the same way, the Terminal Value grows from the last transition
-    dividend and is discounted over N + M periods.
+    dividend and is discounted over $$N + M$$ periods.
 
     The formula is as follows:
 
@@ -623,7 +623,7 @@ def get_two_stage_dividend_discount_model(
     too long, or a stable growth rate too close to the discount rate, will produce unrealistic
     valuations.
     - Unlike the single-stage Gordon Growth Model, this model allows the high-growth phase to
-    exceed the discount rate (i.e. high_growth_rate can be greater than rate_of_return),
+    exceed the discount rate (i.e. `high_growth_rate` can be greater than `rate_of_return`),
     since that phase is discounted explicitly rather than valued as a perpetuity.
     """
     if not isinstance(dividends_per_share, int | float):
@@ -1469,9 +1469,9 @@ def get_adjusted_present_value(
     companies whose leverage changes, such as leveraged buyouts.
 
     The Unlevered Firm Value is the DCF of the Free Cash Flow to Firm at the Unlevered Cost of
-    Capital (as get_intrinsic_value calculates it), with N the number of projection periods
+    Capital (as `get_intrinsic_value` calculates it), with N the number of projection periods
     (`periods`) and g the perpetual growth rate; the Present Value of Tax Shields is that of
-    get_present_value_of_tax_shields.
+    `get_present_value_of_tax_shields`.
 
     The formula is as follows:
 
@@ -1660,7 +1660,7 @@ def get_equity_duration(
         - Duration = sum(t=1..T, t * CF_t / (1 + r)^t) / P + (T + (1 + r) / r) *
           (P - sum(t=1..T, CF_t / (1 + r)^t)) / P
 
-    Where the sums run over the forecast years t = 1 to T, P is the market value of equity and r
+    Where the sums run over the forecast years $$t = 1$$ to T, P is the market value of equity and r
     the cost of equity, a yearly rate, annually compounded. The defaults are those of Dechow,
     Sloan and Soliman: ten forecast years, a cost of equity of 12%, a return on equity reverting
     to 12% with an autoregressive coefficient of 0.57 and a sales growth reverting to 6% with
@@ -1736,17 +1736,17 @@ def get_value_driver_terminal_value(
 ) -> float:
     """
     The continuing value of the value driver formula of McKinsey (Koller, Goedhart and Wessels):
-    growth costs the reinvestment it needs, g / RONIC of the profit, so growth only adds value
+    growth costs the reinvestment it needs, $$g / RONIC$$ of the profit, so growth only adds value
     when the new capital earns more than its cost.
 
-    NOPAT_{T+1} is the NOPAT of the first year after the projection and g the perpetual growth
+    $$NOPAT_{T+1}$$ is the NOPAT of the first year after the projection and g the perpetual growth
     rate.
 
     The formula is as follows:
 
         - Terminal Value = NOPAT_{T+1} * (1 - g / RONIC) / (WACC - g)
 
-    With RONIC equal to the WACC the growth adds nothing and the value is NOPAT_{T+1} / WACC.
+    With RONIC equal to the WACC the growth adds nothing and the value is $$NOPAT_{T+1} / WACC$$.
 
     - Koller, T., Goedhart, M. and Wessels, D. (2020). "Valuation: Measuring and Managing the
       Value of Companies." Wiley, 7th edition, chapter 14.
@@ -1792,7 +1792,7 @@ def get_walter_value(
 
     With D the dividend per share, E the earnings per share, r the return on equity and k the
     rate of return. Retaining earnings adds value when r exceeds k and destroys it when r is
-    below k; with r = k the value is E / k whatever the payout.
+    below k; with $$r = k$$ the value is $$E / k$$ whatever the payout.
 
     - Walter, J. E. (1956). "Dividend Policies and Common Stock Prices." The Journal of Finance,
       11(1), 29-41.

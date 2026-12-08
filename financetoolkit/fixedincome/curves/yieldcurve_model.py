@@ -30,8 +30,8 @@ def get_forward_rate(
 
     The formula is as follows:
 
-        Forward Rate = ((1 + far_rate)^far_maturity / (1 + near_rate)^near_maturity)
-        ^(1 / (far_maturity - near_maturity)) - 1
+        Forward Rate = ((1 + `far_rate`)^`far_maturity` / (1 + `near_rate`)^`near_maturity`)
+        ^(1 / (`far_maturity` - `near_maturity`)) - 1
 
     Both the spot rates supplied and the forward rate returned are treated as **effective
     annual** rates, i.e. compounded once per year, which is why the maturities appear
@@ -108,17 +108,17 @@ def get_par_yield(
 
     The formula is as follows:
 
-        Par Yield = m * (1 - DF(t_n)) / (SUM_(i=1)^(n) [ DF(t_i) ] - a)
+    - Par Yield = m * (1 - DF(t_n)) / (sum(i=1..n, DF(t_i)) - a)
+    - DF(t) = 1 / (1 + S(t / m) / m)^t
 
-    where m = frequency, DF(t) = 1 / (1 + spot_rate(t / m) / m)^t is the discount factor
-    for a cash flow received after t periods, spot_rate(τ) is obtained by linearly
-    interpolating the provided spot curve at time τ (in years), n is the number of
-    remaining coupons, t_i is the time of the i-th coupon in periods and a is the elapsed
-    fraction of the current coupon period (see `bond_model.get_cash_flow_periods`), so
-    t_n = years_to_maturity * m. Spot rates are treated as nominal annual rates
-    compounded at `frequency`, consistent with `bond_model.get_bond_price_from_curve`.
+    where m is the `frequency`, $$DF(t)$$ is the discount factor for a cash flow received after
+    t periods, $$S(tau)$$ is the spot rate obtained by linearly interpolating the provided spot
+    curve at time $$tau$$ (in years), n is the number of remaining coupons, $$t_i$$ is the time of
+    the i-th coupon in periods and a is the elapsed fraction of the current coupon period (see
+    `bond_model.get_cash_flow_periods`), so $$t_n = `years_to_maturity` * m$$. Spot rates are treated
+    as nominal annual rates compounded at `frequency`, consistent with `bond_model.get_bond_price_from_curve`.
 
-    For a maturity that is a whole number of periods a = 0 and t_i = i, the textbook
+    For a maturity that is a whole number of periods $$a = 0$$ and $$t_i = i$$, the textbook
     formula. Otherwise the coupon is the one at which the clean (quoted) price, the
     dirty price minus the accrued coupon, equals par, the same price `bond_model.get_z_spread`
     compares against.
@@ -212,19 +212,19 @@ def get_carry_and_roll_down(
         Roll-Down = (1 + z(T))^T / (1 + z(T - h))^(T - h) - (1 + z(T))^h
         Total = Carry + Roll-Down = P(T - h) / P(T) - (1 + r)^h
 
-    where z(m) is the zero-coupon rate of maturity m, annually compounded and interpolated
+    where $$z(m)$$ is the zero-coupon rate of maturity m, annually compounded and interpolated
     linearly between the maturities of `spot_rates` (flat beyond the shortest and the
-    longest), P(m) = (1 + z(m))^(-m) the price of a zero-coupon bond paying 1 at m, T the
+    longest), $$P(m) = (1 + z(m))^(-m)$$ the price of a zero-coupon bond paying 1 at m, T the
     maturity, h the horizon and r the financing rate over the horizon, annually compounded:
-    `short_rate`, or by default the zero-coupon rate of the horizon, z(h), so that a bond
+    `short_rate`, or by default the zero-coupon rate of the horizon, $$z(h)$$, so that a bond
     maturing at the horizon has no carry and no roll-down. The carry is what the bond earns
-    over the financing if its yield stays z(T); the roll-down is the price change when its
-    yield moves from z(T) to z(T - h), the yield the unchanged curve has at its remaining
+    over the financing if its yield stays $$z(T)$$; the roll-down is the price change when its
+    yield moves from $$z(T)$$ to $$z(T - h)$$, the yield the unchanged curve has at its remaining
     maturity, valued at the horizon. Every measure is a return over the horizon, not
     annualized.
 
     To first order, Carry ≈ (z(T) - r) × h and Roll-Down ≈ -D × (z(T - h) - z(T)), with
-    D = (T - h) / (1 + z(T)) the modified duration (annual compounding) of the bond at the
+    $$D = (T - h) / (1 + z(T))$$ the modified duration (annual compounding) of the bond at the
     horizon, the approximation of Koijen et al. (2018).
 
     For more information, see the following sources:

@@ -712,10 +712,10 @@ def _local_upper_market_cap_bound(
 ) -> int | None:
     """
     The upper market cap bound in the currency of the listings, when that currency is known:
-    the currency of the exchange, or of the country for its home listings (primary_only).
+    the currency of the exchange, or of the country for its home listings (`primary_only`).
     Listings elsewhere can trade in any currency, and a bound in the wrong one would leave
     out companies that fit it, so no bound is returned then. The bound is widened by
-    LOCAL_MARKET_CAP_BOUND_MARGIN, and the exact one is applied after converting.
+    `LOCAL_MARKET_CAP_BOUND_MARGIN`, and the exact one is applied after converting.
 
     Args:
         market_cap_lower (float): The upper market cap bound in US dollars.
@@ -780,12 +780,12 @@ def _add_market_cap_in_dollars(
     """
     Adds each listing's currency and its market cap in US dollars. The currency follows
     from the country of the listing's exchange, apart from a line on an exchange with lines
-    in several currencies (LINE_CURRENCY_EXCHANGES), whose currency is that of its profile:
+    in several currencies (`LINE_CURRENCY_EXCHANGES`), whose currency is that of its profile:
     Toyota's line in London is in yen. "Currency" is the currency of the market cap and
     "Price Currency" the unit of the price and the dividend, pence (GBp) for a London line
     whose market cap is in pounds. The exchange rates are the latest quotes. Without them,
     the listings are returned as they are, with a warning. The rate of every listing is kept
-    in the helper column DOLLAR_RATE.
+    in the helper column `DOLLAR_RATE`.
 
     Args:
         listings (pd.DataFrame): The listings, with an "Exchange Code" and "Market Cap".
@@ -926,7 +926,7 @@ def _get_line_currencies(
 ) -> pd.Series:
     """
     The currency of each line on an exchange with lines in several currencies
-    (LINE_CURRENCY_EXCHANGES), from its profile, for the MAXIMUM_LINE_CURRENCY_LOOKUPS
+    (`LINE_CURRENCY_EXCHANGES`), from its profile, for the `MAXIMUM_LINE_CURRENCY_LOOKUPS`
     largest market caps in their own currency; a warning names how many are left as the
     currency of the exchange.
 
@@ -2301,7 +2301,7 @@ def _get_calendar(
     user_subscription: str,
 ) -> pd.DataFrame:
     """
-    Retrieve a calendar over a date range, in parts of at most CALENDAR_RANGE_DAYS days
+    Retrieve a calendar over a date range, in parts of at most `CALENDAR_RANGE_DAYS` days
     when both dates are given, as the endpoint answers a longer range with its first months
     only.
 

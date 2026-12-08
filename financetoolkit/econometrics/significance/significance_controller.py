@@ -37,8 +37,8 @@ class SignificanceEconometrics:
     ) -> pd.DataFrame:
         """
         Every series of `levels` minus the `spread_over` series (matched without regard to
-        case), named "<series> - <spread_over>", or divided by it with `ratio`, named
-        "<series> / <spread_over>", or `levels` itself without `spread_over` --
+        case), named "<series> - <`spread_over`>", or divided by it with `ratio`, named
+        "<series> / <`spread_over`>", or `levels` itself without `spread_over` --
         shared by the methods that measure a level, so a spread of two series (producer over
         consumer price inflation) is measured like any series. A date either series misses is
         NaN, which the per-series methods leave out.
@@ -100,22 +100,23 @@ class SignificanceEconometrics:
         - Annualised Change = (x(T) / x(0))^(1 / Years) - 1
         - Largest Drawdown = min((x(t) - Peak(t)) / abs(Peak(t)))
 
-        Where x(T) is the latest value of a series, x(0) its first observation and s runs over its earlier observations. N
-        is the number of earlier observations s < T, and N_below, N_equal and N_above are those below, equal to and above
-        x(T). The Rank is 1 + N_above, so it is 1 for the highest of the history. The Change From Highest and the Change
-        From Lowest are the Change Since Start with max(x) and min(x) in place of x(0), and the Multiple Since Start is
-        x(T) / x(0). Years are the years between the first and the latest date, Peak(t) is the highest value up to t
-        (s <= t) and the Largest Drawdown is the lowest over every t. The dates and counts are defined as follows:
+        Where $$x(T)$$ is the latest value of a series, $$x(0)$$ its first observation and s runs over its earlier
+        observations. N is the number of earlier observations $$s < T$$, and $$N_below$$, $$N_equal$$ and $$N_above$$ are
+        those below, equal to and above $$x(T)$$. The Rank is $$1 + N_above$$, so it is 1 for the highest of the history.
+        The Change From Highest and the Change From Lowest are the Change Since Start with $$max(x)$$ and $$min(x)$$ in
+        place of $$x(0)$$, and the Multiple Since Start is $$x(T) / x(0)$$. Years are the years between the first and the
+        latest date, $$Peak(t)$$ is the highest value up to t ($$s <= t$$) and the Largest Drawdown is the lowest over
+        every t. The dates and counts are defined as follows:
 
-        - Highest Since: the last date s < T with x(s) >= x(T).
-        - Lowest Since: the last date s < T with x(s) <= x(T).
+        - Highest Since: the last date $$s < T$$ with x(s) >= x(T).
+        - Lowest Since: the last date $$s < T$$ with x(s) <= x(T).
         - Recovery Date: the first date after the trough with x >= the peak before it.
         - First Above Level: the first date s with x(s) > level.
         - Above Level Since: the first date of the run above the level the latest value is in.
-        - Last Above Level: the last date s < T with x(s) > level.
-        - Last At Or Below Level: the last date s < T with x(s) <= level.
-        - Observations Above Level: the number of s <= T with x(s) > level.
-        - Observations At Or Below Level: the number of s <= T with x(s) <= level.
+        - Last Above Level: the last date $$s < T$$ with x(s) > level.
+        - Last At Or Below Level: the last date $$s < T$$ with x(s) <= level.
+        - Observations Above Level: the number of $$s <= T$$ with x(s) > level.
+        - Observations At Or Below Level: the number of $$s <= T$$ with x(s) <= level.
 
         An earlier value equal to the latest one counts as half (the percentile rank), so a policy rate that has not
         changed for years sits in the middle of its own ties. Highest Since is NaN when no earlier value was as high,
@@ -207,7 +208,7 @@ class SignificanceEconometrics:
         - A value within 1e-9 times max(1, |y|) of a value y it is compared with (the level, the latest value or the
           peak to recover) counts as equal to it, so an inflation rate that reaches the model as 3.7 / 100 =
           0.037000000000000005 is at the level 0.037 and not above it.
-        - Related measures: get_move_significance, get_window_change_by_year, get_streaks.
+        - Related measures: `get_move_significance`, `get_window_change_by_year`, `get_streaks`.
 
         As an example:
 
@@ -301,7 +302,7 @@ class SignificanceEconometrics:
         The significance of a move is how unusual a change of a series is for that series. A return only says how far
         a price moved, not whether that is a lot for the asset: a 3% day can be ordinary for a volatile stock and
         exceptional for a calm one. Dividing the change by the volatility of the changes before it (the
-        "sigma" of a move) makes moves comparable across series and across calm or turbulent markets, and dividing it
+        "$$sigma$$" of a move) makes moves comparable across series and across calm or turbulent markets, and dividing it
         by the trailing Value at Risk does the same against the size of a bad move. The percentile says how many
         earlier moves were smaller, and "largest since" gives the familiar headline ("the biggest one-day fall since
         March 2020"). Where the significance of a level asks how unusual a level is, this asks how unusual a change
@@ -313,19 +314,20 @@ class SignificanceEconometrics:
         - VaR Multiple(t) = Change(t) / abs(VaR(t))
         - Percentile(t) = (N_smaller(t) + 0.5 * N_equal(t)) / N(t)
 
-        Where Change(t) is the change of the series in period t, sigma(t) the sample standard deviation (n - 1 degrees
-        of freedom) and VaR(t) the historic Value at Risk, the alpha quantile interpolated linearly, both of the w
-        changes Change(t - w), ..., Change(t - 1). N(t) is the number of earlier changes s < t, and N_smaller(t) and
-        N_equal(t) are those with an absolute change below and equal to abs(Change(t)). Largest Since(t) is the last s
-        < t with Change(s) <= Change(t) when Change(t) < 0, and with Change(s) >= Change(t) when Change(t) > 0.
+        Where $$Change(t)$$ is the change of the series in period t, $$sigma(t)$$ the sample standard deviation ($$n - 1$$
+        degrees of freedom) and $$VaR(t)$$ the historic Value at Risk, the alpha quantile interpolated linearly, both of
+        the w changes Change(t - w), ..., Change(t - 1). $$N(t)$$ is the number of earlier changes $$s < t$$, and
+        $$N_smaller(t)$$ and $$N_equal(t)$$ are those with an absolute change below and equal to $$abs(Change(t))$$.
+        Largest $$Since(t)$$ is the last $$s < t$$ with $$Change(s) <= Change(t)$$ when $$Change(t) < 0$$, and with
+        $$Change(s) >= Change(t)$$ when $$Change(t) > 0$$.
 
         Each measure only uses the changes before the period itself (no look-ahead), and Largest Since compares falls
         with falls and rises with rises, as a headline does. An earlier change of the same size counts as half in the
         percentile (the mid-rank), so a rate that is unchanged on most days puts an unchanged day in the middle of its
-        ties. The VaR Multiple is NaN when the trailing alpha quantile is zero or positive, as there is no loss to
+        ties. The VaR Multiple is NaN when the trailing $$alpha$$ quantile is zero or positive, as there is no loss to
         scale the change by.
 
-        Also known as: sigma move, standardized move.
+        Also known as: $$sigma$$ move, standardized move.
 
         Referenced against:
         - scipy, percentileofscore (kind="mean"): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.percentileofscore.html
@@ -374,12 +376,12 @@ class SignificanceEconometrics:
           when it is included. With Econometrics(data=...) it measures any series, and when the data takes differences
           as its changes a yield, rate or spread moves in points, so a rise of the 2-year Treasury yield from 4.56% to
           4.73% is a move of 0.0017, measured against the earlier daily moves of the same yield.
-        - With a horizon of h periods, Change(t) is the change from t - h to t and the moves overlap, one per
+        - With a horizon of h periods, $$Change(t)$$ is the change from $$t - h$$ to t and the moves overlap, one per
           date: the volatility, the VaR and the percentile compare it with the earlier h-period changes, and
           Largest Since names the end date of the last h-period move at least as large. A horizon needs the
           levels, so data given as changes (changes=None) only take a horizon of 1.
-        - w is the window and alpha the quantile of the Value at Risk.
-        - Related measures: get_level_significance.
+        - w is the window and $$alpha$$ the quantile of the Value at Risk.
+        - Related measures: `get_level_significance`.
 
         As an example:
 
@@ -512,9 +514,9 @@ class SignificanceEconometrics:
 
         - Change(y) = (x(`to_month`, y) - x(`from_month`, y)) / abs(x(`from_month`, y))
 
-        Where x(m, y) is the value of month m in year y, the last value of the month for a daily series. Rank (y) is
-        the position of Change(y) among the changes of every year, 1 for the largest, and Largest Since (y) the last
-        year s < y with Change(s) >= Change(y), empty (<NA>) when no earlier year had a change as large.
+        Where $$x(m, y)$$ is the value of month m in year y, the last value of the month for a daily series. Rank (y) is
+        the position of $$Change(y)$$ among the changes of every year, 1 for the largest, and Largest Since (y) the last
+        year $$s < y$$ with $$Change(s) >= Change(y)$$, empty (<NA>) when no earlier year had a change as large.
 
         A window that ends in an earlier month than it starts (November to February) runs into the next year and is
         labelled by the year it ends; the same month for both gives the change over twelve months. A year without the
@@ -554,9 +556,9 @@ class SignificanceEconometrics:
           rate: the change in an inflation rate is a relative change of a rate.
         - Through the Toolkit it measures the prices of the tickers; with Econometrics(data=...) any series, such as
           the consumer price indices of Economics.
-        - When the Econometrics data takes differences as its changes, the Change is x(to_month, y) - x(from_month,
-          y), in percentage points for a rate.
-        - Related measures: get_level_significance.
+        - When the Econometrics data takes differences as its changes, the Change is the value in `to_month` less the
+          value in `from_month` of year y, in percentage points for a rate.
+        - Related measures: `get_level_significance`.
 
         As an example:
 
@@ -663,10 +665,10 @@ class SignificanceEconometrics:
         - Tolerance = 1e-9 * max(1, abs(Level))
         - Run Length = End - Start + 1
 
-        Where x(t) is the value of a series at date t, T its latest date and Level the level, 0 without one. A run is
-        a maximal stretch of consecutive t with the same Sign(t), and its length is in observations. The Longest
+        Where $$x(t)$$ is the value of a series at date t, T its latest date and Level the level, 0 without one. A run is
+        a maximal stretch of consecutive t with the same $$Sign(t)$$, and its length is in observations. The Longest
         Earlier Run is the longest run with the sign of T that ended before the current one started. The Peak is the
-        highest x(t) over a positive or above-level run, the lowest over a negative or below-level run and the level
+        highest $$x(t)$$ over a positive or above-level run, the lowest over a negative or below-level run and the level
         (0 without one) for a run at it; the Peak Date is the first date of the run the Peak was reached.
 
         A value within a rounding error of the level counts as equal to it, so an inflation rate of 3.7% is "At Level"
@@ -733,7 +735,7 @@ class SignificanceEconometrics:
           FixedIncome. When the Econometrics data takes differences as its changes, the runs of the changes are rises
           and falls in the unit of the series.
         - With runs=True the answer lists every run of the history instead of the current streak.
-        - Related measures: get_level_significance.
+        - Related measures: `get_level_significance`.
 
         As an example:
 

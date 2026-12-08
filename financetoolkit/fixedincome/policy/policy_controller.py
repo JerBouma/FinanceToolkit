@@ -76,7 +76,7 @@ class PolicyFixedIncome:
 
         Data source:
         - European Central Bank, Euribor 1-month, 3-month, 6-month and 1-year, historical close, average of observations
-          through period (FM/M.U2.EUR.RT.MM.EURIBOR1MD_.HSTA to EURIBOR1YD_):
+          through period (FM/`M.U2.EUR.RT.MM.EURIBOR1MD_.HSTA` to EURIBOR1YD_):
           https://data.ecb.europa.eu/data/datasets/FM
 
         Args:

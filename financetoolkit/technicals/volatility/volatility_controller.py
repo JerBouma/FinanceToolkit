@@ -394,7 +394,7 @@ class VolatilityTechnicals:
         - Lower Band = Middle Band - k * StdDev(Close, n)
 
         The standard deviation is the population standard deviation (dividing by n), as Bollinger defines it.
-        Bollinger's own setting is n = 20 and k = 2.
+        Bollinger's own setting is $$n = 20$$ and $$k = 2$$.
 
         The bands are read in three ways. Their width measures volatility: bands that narrow sharply, a squeeze, often
         precede a larger move, without saying in which direction. The position of the price within the bands says how
@@ -650,15 +650,15 @@ class VolatilityTechnicals:
 
         The formula for the Bollinger %B and BandWidth is as follows:
 
-        - Middle Band = SMA(Close, `window`)
-        - Upper Band = Middle Band + (`num_std_dev` * Std Dev)
-        - Lower Band = Middle Band - (`num_std_dev` * Std Dev)
+        - Middle Band = SMA(Close, n)
+        - Upper Band = Middle Band + (k * Std Dev)
+        - Lower Band = Middle Band - (k * Std Dev)
         - Percent B = (Close - Lower Band) / (Upper Band - Lower Band)
         - BandWidth = (Upper Band - Lower Band) / Middle Band
 
         Where Std Dev is the population standard deviation of the close (dividing by n) over the window, as
         Bollinger specifies, and Percent B is the %B. Bollinger's own setting is 20 periods and 2 standard
-        deviations.
+        deviations. Here $$n$$ is the `window` and $$k$$ the `num_std_dev`.
 
         A BandWidth of 0.10 means bands 10% of the middle band apart. A BandWidth at a six-month low marks what
         Bollinger calls the Squeeze, which often precedes a larger move without saying in which direction; %B above
@@ -954,12 +954,12 @@ class VolatilityTechnicals:
         - TR = max(High - Low, abs(High - Close(t-1)), abs(Low - Close(t-1)))
 
         The ATR is Wilder's moving average of the True Range over the last n periods, an exponential moving average
-        with a smoothing factor of 1 / n, which reacts more slowly than an exponential moving average of the same
-        length with its factor of 2 / (n + 1):
+        with a smoothing factor of $$1 / n$$, which reacts more slowly than an exponential moving average of the same
+        length with its factor of $$2 / (n + 1)$$:
 
         - ATR = Wilder MA(TR, n)
 
-        Wilder used n = 14. The ATR is in price units, which makes it a basis for stop distances, such as two
+        Wilder used $$n = 14$$. The ATR is in price units, which makes it a basis for stop distances, such as two
         ATRs below the entry, and for sizing positions to equal risk. A rising ATR means the price swings more, a
         falling one that it calms down. Because it is in price units, the ATR cannot be compared across assets or over
         long periods in which the price changed a lot.
@@ -974,7 +974,7 @@ class VolatilityTechnicals:
         - TR = max(High - Low, abs(High - Close(t-1)), abs(Low - Close(t-1)))
 
         The Average True Range is Wilder's moving average of the True Range over the last n periods, an exponential
-        moving average with a smoothing factor of 1 / n:
+        moving average with a smoothing factor of $$1 / n$$:
 
         - ATR = Wilder MA(TR, n)
 
@@ -1161,9 +1161,11 @@ class VolatilityTechnicals:
 
         The formula for the Mass Index is as follows:
 
-        - Single EMA = EMA(High - Low, `ema_window`)
-        - Double EMA = EMA(Single EMA, `ema_window`)
+        - Single EMA = EMA(High - Low, n_EMA)
+        - Double EMA = EMA(Single EMA, n_EMA)
         - Mass Index = Sum(Single EMA / Double EMA, sum_window)
+
+        Where $$n_EMA$$ is the `ema_window`.
 
         With the default windows a range that neither widens nor narrows gives a Mass Index of 25.
         Dorsey's "reversal bulge" is the index rising above 27 and then falling back below 26.5,
@@ -1340,7 +1342,7 @@ class VolatilityTechnicals:
         - Supertrend = Final Lower Band if Trend = 1
         - Supertrend = Final Upper Band if Trend = -1
 
-        The defaults are n = 10 and k = 3. A flip of the Supertrend from above to below the
+        The defaults are $$n = 10$$ and $$k = 3$$. A flip of the Supertrend from above to below the
         price is read as a buy signal and the reverse as a sell signal, and in a trend the line serves as the stop of
         the position. A larger multiple flips less often but gives back more of a move before it does. In a market
         without a trend the Supertrend flips back and forth, and each flip comes only after the price has moved
@@ -1609,10 +1611,10 @@ class VolatilityTechnicals:
         - Long Exit = Highest High(n) - k * ATR
         - Short Exit = Lowest Low(n) + k * ATR
 
-        Le Beau uses n = 22, about a month of trading days, and k = 3. A long position is closed when the price closes
-        below the long exit, and a short position when it closes above the short exit. The exit moves with both the
-        highest high and the Average True Range, so it can fall while the high holds when volatility rises. The exits
-        are in price units, so they are compared with the asset's own price rather than across assets.
+        Le Beau uses $$n = 22$$, about a month of trading days, and $$k = 3$$. A long position is closed when the price
+        closes below the long exit, and a short position when it closes above the short exit. The exit moves with both the
+        highest high and the Average True Range, so it can fall while the high holds when volatility rises. The exits are
+        in price units, so they are compared with the asset's own price rather than across assets.
 
         The SafeZone Stop of Alexander Elder places the stop outside the noise of the market instead of a fixed number
         of Average True Ranges away. In an uptrend, Elder regards the part of a period's low below the previous low,
@@ -1830,11 +1832,11 @@ class VolatilityTechnicals:
         - Upper Line = Middle Line + k * ATR(a)
         - Lower Line = Middle Line - k * ATR(a)
 
-        StockCharts uses n = 20, a = 10 and k = 2. The direction of the channel shows the trend. In a trend, a close
-        above the upper line confirms the strength of an uptrend and a close below the lower line that of a downtrend;
-        in a market without a trend, the lines mark overbought and oversold levels, from which a return to the
-        middle line is expected. Since the width follows the range rather than the close, the channels are smoother
-        than the Bollinger Bands, and Bollinger Bands inside the Keltner Channels show a squeeze of volatility.
+        StockCharts uses $$n = 20$$, $$a = 10$$ and $$k = 2$$. The direction of the channel shows the trend. In a trend, a
+        close above the upper line confirms the strength of an uptrend and a close below the lower line that of a
+        downtrend; in a market without a trend, the lines mark overbought and oversold levels, from which a return to the
+        middle line is expected. Since the width follows the range rather than the close, the channels are smoother than
+        the Bollinger Bands, and Bollinger Bands inside the Keltner Channels show a squeeze of volatility.
 
         The Original Keltner Channels are the channels as Chester Keltner defined them: a simple moving average of the
         typical price, the average of the high, the low and the close, with the average high-low range of the periods
@@ -1852,10 +1854,10 @@ class VolatilityTechnicals:
         - Upper Line = Middle Line + k * SMA(High - Low, n)
         - Lower Line = Middle Line - k * SMA(High - Low, n)
 
-        Keltner used n = 10 and k = 1. With such a short average and narrow channel the price leaves it often, so the
-        rule trades often and follows every trend from its start, at the cost of many false breakouts in a market
-        without a trend. The average high-low range leaves out the gaps between periods, so the channel is narrower
-        than one built on the Average True Range for an asset that gaps often.
+        Keltner used $$n = 10$$ and $$k = 1$$. With such a short average and narrow channel the price leaves it often, so
+        the rule trades often and follows every trend from its start, at the cost of many false breakouts in a market
+        without a trend. The average high-low range leaves out the gaps between periods, so the channel is narrower than
+        one built on the Average True Range for an asset that gaps often.
 
         The Aberration Bands place one Average True Range above and below a short simple moving average of the typical
         price. They come from Keith Fitschen's Aberration breakout system, a trend-following system for futures that
@@ -1945,7 +1947,7 @@ class VolatilityTechnicals:
           Channels and method="aberration" the Aberration Bands. The Average True Range is that of
           the average true range.
         - The middle line is the EMA of the close, as on StockCharts. TA-Lib's KC takes the EMA of
-          the typical price ((High + Low + Close) / 3) and starts its ATR one period later, so the
+          the typical price ($$(High + Low + Close) / 3$$) and starts its ATR one period later, so the
           channels differ throughout (by about 0.3% on daily data).
         - The original channel uses `window` for both averages (Keltner used 10 days with one
           average range, a multiplier of 1) and no ATR, so `atr_window` does not apply. With
@@ -2057,14 +2059,14 @@ class VolatilityTechnicals:
 
         The formula for the Donchian Channels is as follows:
 
-        - Upper Channel = Max(High(t-1), `window`)
-        - Lower Channel = Min(Low(t-1), `window`)
+        - Upper Channel = Max(High(t-1), n)
+        - Lower Channel = Min(Low(t-1), n)
         - Middle Channel = (Upper Channel + Lower Channel) / 2
 
         Where High(t-1) and Low(t-1) are the highs and lows of the n periods ending one period ago, 20 by default. The
         current period is excluded from the lookback, per Donchian's original breakout rule and StockCharts' Price
         Channels definition: including it would make a channel break impossible by construction. With the
-        dividend-adjusted close, the high and the low are adjusted by the same factor.
+        dividend-adjusted close, the high and the low are adjusted by the same factor. Here $$n$$ is the `window`.
 
         The channels answer the simplest question of trend following: has the price moved beyond anything it did over the
         window? Donchian traded such breakouts in commodity futures, and the turtle traders, as Faith (2007) describes,
@@ -2216,10 +2218,10 @@ class VolatilityTechnicals:
         - Log Return = ln(Close / Close(t-1))
         - Realized Volatility = StdDev(Log Return, Window) * sqrt(Periods per Year)
 
-        Where the Realized Volatility is the sample standard deviation (ddof=1) of the Log Returns over the last
-        Window periods, annualized with the square root of the observations per year of the period (252 for daily
-        data, or 365 for a ticker that also trades on weekends such as a cryptocurrency, 52 for weekly and 12 for
-        monthly data).
+        Where the Realized Volatility is the sample standard deviation (with $$n - 1$$ in the denominator) of the Log
+        Returns over the last Window periods, annualized with the square root of the observations per year of the period
+        (252 for daily data, or 365 for a ticker that also trades on weekends such as a cryptocurrency, 52 for weekly and
+        12 for monthly data).
 
         Options traders compare implied volatility with the cone at the matching horizon:
         implied volatility near the top of the historical range for that window suggests
@@ -2263,7 +2265,7 @@ class VolatilityTechnicals:
         - The windows are 10, 20, 30, 60, 90 and 120 periods by default.
         - Each ticker is measured over the days it traded, so a stock in a Toolkit with a cryptocurrency keeps its
           own returns rather than flat weekend days.
-        - Close is the close_column, the Adj Close by default (the Close for intraday data).
+        - Close is the `close_column`, the Adj Close by default (the Close for intraday data).
 
         As an example:
 
@@ -2364,13 +2366,13 @@ class VolatilityTechnicals:
 
         The formula for Chaikin's Volatility is as follows:
 
-        - Range Average = EMA(High - Low, `window`)
-        - Chaikin Volatility = Range Average / Range Average(t-`roc_window`) - 1
+        - Range Average = EMA(High - Low, n)
+        - Chaikin Volatility = Range Average / Range Average(t-n_ROC) - 1
 
         Where High - Low is the range of every period, EMA its exponential moving average over the window, 10 periods by
         default, and Range Average(t-n) the average n periods ago, also 10 by default. With the dividend-adjusted close,
         the high and the low are adjusted by the same factor. The result is a decimal: 0.25 is an average range 25% wider
-        than that many periods ago.
+        than that many periods ago. Here $$n$$ is the `window` and $$n_ROC$$ the `roc_window`.
 
         The indicator measures the change of volatility rather than its level: a ticker with wide ranges that stay wide
         has a Chaikin Volatility near zero, and a quiet ticker whose ranges double has a reading near 1. That is why
@@ -2536,7 +2538,7 @@ class VolatilityTechnicals:
 
         As the Relative Strength Index does with gains and losses, the RVI compares Wilder's moving averages of the
         upward and downward volatility over the last n periods, exponential moving averages with a smoothing factor of
-        1 / n, on a scale of 0 to 100:
+        $$1 / n$$, on a scale of 0 to 100:
 
         - RVI = 100 * Wilder MA(Up, n) / (Wilder MA(Up, n) + Wilder MA(Down, n))
 
@@ -2707,16 +2709,16 @@ class VolatilityTechnicals:
 
         The formula for the Acceleration Bands is as follows:
 
-        - Range Ratio = `multiplier` * (High - Low) / (High + Low)
-        - Upper Band = SMA(High * (1 + Range Ratio), `window`)
-        - Middle Band = SMA(Close, `window`)
-        - Lower Band = SMA(Low * (1 - Range Ratio), `window`)
+        - Range Ratio = Multiplier * (High - Low) / (High + Low)
+        - Upper Band = SMA(High * (1 + Range Ratio), n)
+        - Middle Band = SMA(Close, n)
+        - Lower Band = SMA(Low * (1 - Range Ratio), n)
 
-        Where High, Low and Close are the period's high, low and close, SMA(x, n) the simple moving average of x over n
-        periods, 20 by default, and the multiplier, 4 by default, scales the width of the bands. The Range Ratio is the
+        Where High, Low and Close are the period's high, low and close, $$SMA(x, n)$$ the simple moving average of x over
+        n periods, 20 by default, and the multiplier, 4 by default, scales the width of the bands. The Range Ratio is the
         period's range relative to its midpoint, twice the range as a share of the high plus the low, so the bands widen
         in proportion to the price. With the dividend-adjusted close, the high and the low are adjusted by the same
-        factor.
+        factor. Here Multiplier is the `multiplier` and $$n$$ the `window`.
 
         Because the width comes from the range of each period, the bands widen when the candles grow and narrow in quiet
         trading, much as Bollinger Bands do with the standard deviation of the close. A close above the upper band means
@@ -2866,15 +2868,16 @@ class VolatilityTechnicals:
 
         The formula for the Chande Kroll Stop is as follows:
 
-        - First High Stop = Highest High(`window`) - `multiplier` * ATR(`window`)
-        - First Low Stop = Lowest Low(`window`) + `multiplier` * ATR(`window`)
-        - High Stop = Highest(First High Stop, `stop_window`)
-        - Low Stop = Lowest(First Low Stop, `stop_window`)
+        - First High Stop = Highest High(n) - Multiplier * ATR(n)
+        - First Low Stop = Lowest Low(n) + Multiplier * ATR(n)
+        - High Stop = Highest(First High Stop, n_stop)
+        - Low Stop = Lowest(First Low Stop, n_stop)
 
         Where ATR is Wilder's Average True Range over the first window, 10 periods by default, the multiplier 1 by
         default, Highest High and Lowest Low the extremes over the first window, and Highest and Lowest the extremes of
         the first stops over the stop window, 9 periods by default. With the dividend-adjusted close, the high and the low
-        are adjusted by the same factor.
+        are adjusted by the same factor. Here $$n$$ is the `window`, Multiplier the `multiplier` and $$n_stop$$ the
+        `stop_window`.
 
         The first stop sits a multiple of the average range below the recent high, the distance a normal pullback reaches
         in a trend; the second step keeps the highest of these stops over the stop window, so the stop only steps down
@@ -3031,16 +3034,16 @@ class VolatilityTechnicals:
 
         The formula for the Adaptive Price Zone is as follows:
 
-        - Smoothing Period = sqrt(`window`)
+        - Smoothing Period = sqrt(n)
         - Middle Band = EMA(EMA(Close, Smoothing Period), Smoothing Period)
         - Range = EMA(EMA(High - Low, Smoothing Period), Smoothing Period)
-        - Upper Band = Middle Band + `multiplier` * Range
-        - Lower Band = Middle Band - `multiplier` * Range
+        - Upper Band = Middle Band + Multiplier * Range
+        - Lower Band = Middle Band - Multiplier * Range
 
         Where Close, High and Low are those of every period, EMA the exponential moving average with the square root of
         the window as its period, so the default window of 20 gives a period of about 4.5, and the multiplier, 2 by
         default, scales the width of the zone. With the dividend-adjusted close, the high and the low are adjusted by the
-        same factor.
+        same factor. Here $$n$$ is the `window` and Multiplier the `multiplier`.
 
         The short smoothing keeps the middle band close to the price and makes the zone follow the swings of a range-bound
         market, while the width adapts to the size of the recent ranges. A close above the upper band is a move of more
@@ -3334,12 +3337,12 @@ class VolatilityTechnicals:
         The formula for the Market Thermometer is as follows:
 
         - Thermometer = Max(High - Previous High, Previous Low - Low, 0)
-        - Thermometer Average = EMA(Thermometer, `window`)
+        - Thermometer Average = EMA(Thermometer, n)
 
-        Where Previous High and Previous Low are the high and low of the period before and EMA(x, n) the exponential
+        Where Previous High and Previous Low are the high and low of the period before and $$EMA(x, n)$$ the exponential
         moving average of x over n periods, 22 by default. With the dividend-adjusted close, the high and the low are
         adjusted by the same factor. The temperature is in price units and 0 for an inside period, whose range stays
-        within the previous one.
+        within the previous one. Here $$n$$ is the `window`.
 
         The thermometer measures how much new ground a period breaks, rather than how wide its range is: a wide day within
         the previous day's range has a temperature of 0, a narrow day that breaks above yesterday's high a positive one.
@@ -3486,15 +3489,15 @@ class VolatilityTechnicals:
 
         The formula for the Squeeze Momentum is as follows:
 
-        - Middle = SMA(Close, `window`)
-        - Bollinger Width = `num_std_dev` * StdDev(Close, `window`)
-        - Keltner Width_m = m * SMA(True Range, `window`)
-        - Momentum = Linear Regression(Close - ((Max(High, `window`) + Min(Low, `window`)) / 2 + Middle) / 2, `window`)
+        - Middle = SMA(Close, n)
+        - Bollinger Width = k * StdDev(Close, n)
+        - Keltner Width_m = m * SMA(True Range, n)
+        - Momentum = Linear Regression(Close - ((Max(High, n) + Min(Low, n)) / 2 + Middle) / 2, n)
 
         Where the Bollinger Bands are the Middle plus and minus the Bollinger Width, and Keltner Channel m the Middle
-        plus and minus the Keltner Width_m, for each Keltner multiplier m. The Squeeze is the number of multipliers m
+        plus and minus the $$Keltner Width_m$$, for each Keltner multiplier m. The Squeeze is the number of multipliers m
         for which the Bollinger Bands lie inside Keltner Channel m. The Momentum is the end point of the
-        least-squares line over the window.
+        least-squares line over the window. Here $$n$$ is the `window` and $$k$$ the `num_std_dev`.
 
         With the default multipliers 2, 1.5 and 1 (the wide, normal and narrow channels of the TTM Squeeze Pro), the
         Squeeze is 0 without a squeeze and 1, 2 or 3 for a low, normal or high compression. Carter's original squeeze
@@ -3656,9 +3659,9 @@ class VolatilityTechnicals:
         - Upper Band_k = Linear Regression + k * StdDev(Close)
         - Lower Band_k = Linear Regression - k * StdDev(Close)
 
-        Where b_0 and b_1 are the intercept and slope of the least-squares line through the n prices of the period,
-        with time x from 0 to n - 1, k is each number of standard deviations, and StdDev(Close) the sample standard
-        deviation (ddof=1) of the prices of the period.
+        Where $$b_0$$ and $$b_1$$ are the intercept and slope of the least-squares line through the n prices of the
+        period, with time x from 0 to $$n - 1$$, k is each number of standard deviations, and StdDev(Close) the sample
+        standard deviation (with $$n - 1$$ in the denominator) of the prices of the period.
 
         For more information, see the following sources:
 
@@ -3705,7 +3708,7 @@ class VolatilityTechnicals:
 
         Notes:
         - The line runs through all prices of the Toolkit's date range, or the last window of them.
-        - The channel agrees with pandas-ta-classic's tos_stdevall.
+        - The channel agrees with pandas-ta-classic's `tos_stdevall`.
         - The line is fitted over the whole period at once, so every value depends on the later prices of the
           period and the channel is redrawn when the date range changes. It describes a period and is not a
           signal that was known at the time, which is why the volatility indicators leaves it out.
@@ -3796,14 +3799,15 @@ class VolatilityTechnicals:
 
         The formula for the Signal-to-Noise Ratio is as follows:
 
-        - Signal = abs(Close - Close(t-`window`))
-        - Noise = ATR(`window`)
+        - Signal = abs(Close - Close(t-n))
+        - Noise = ATR(n)
         - SNR = Signal / Noise
 
         Where Close(t-n) is the close n periods earlier, 14 by default, and the Noise the ATR, Wilder's smoothed moving
         average of the True Range over the same window. With the dividend-adjusted close, the high and the low are
         adjusted by the same factor. A ratio of 5 means the price moved five times its average range over the window, a
-        market that trends cleanly, while a ratio near 0 means the price moved a lot but went nowhere.
+        market that trends cleanly, while a ratio near 0 means the price moved a lot but went nowhere. Here $$n$$ is the
+        `window`.
 
         Because the ATR includes the gaps between periods, the noise covers the overnight moves a close-to-close measure
         would miss. The ratio says how far the price trended, not in which direction.

@@ -137,7 +137,7 @@ def get_long_term_interest_rate(start_date: str, end_date: str) -> pd.DataFrame:
     It is taken from the yield curve request, so both share one query.
 
     The ECB's spot rates are zero-coupon rates from a Svensson model, continuously
-    compounded. The 10-year rate is converted to annual compounding, exp(r) - 1, so it is
+    compounded. The 10-year rate is converted to annual compounding, $$exp(r) - 1$$, so it is
     quoted on the same per-annum basis as the other 10-year yields. It remains a
     zero-coupon rate, whereas the U.S. Treasury, the Bank of England and the Japanese
     Ministry of Finance publish par yields; on an upward sloping curve the zero-coupon
@@ -302,7 +302,7 @@ def collect_ecb_series_by_area(
     Retrieves an ECB Data Portal series for every area it covers, with a column per area.
 
     Requests start on the first day of a month so that the same query is repeated and served from the portal's cache,
-    see collect_ecb_series.
+    see `collect_ecb_series`.
 
     Args:
         series_key (str): The dataset and series key with the area left open, e.g.
@@ -438,7 +438,7 @@ def get_period_survey_inflation_expectations(
 ) -> pd.DataFrame:
     """
     Retrieves the longer-term euro area inflation the ECB's Survey of Professional
-    Forecasters expects (see get_survey_inflation_expectations) quarterly, or monthly with
+    Forecasters expects (see `get_survey_inflation_expectations`) quarterly, or monthly with
     each survey round holding until the next.
 
     Args:

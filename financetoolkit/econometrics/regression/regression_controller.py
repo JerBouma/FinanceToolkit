@@ -69,15 +69,15 @@ class RegressionEconometrics:
 
         - hat(beta) = (X' * X)^(-1) * X' * y
 
-        The residuals e = y - X * hat(beta) give the residual variance with k coefficients over n observations, and with
-        it the classical covariance of the coefficients:
+        The residuals $$e = y - X * hat(beta)$$ give the residual variance with k coefficients over n observations, and
+        with it the classical covariance of the coefficients:
 
         - hat(sigma)^2 = e' * e / (n - k)
         - cov(hat(beta)) = hat(sigma)^2 * (X' * X)^(-1)
 
         The heteroskedasticity-robust (sandwich) covariances of White (1980) replace the constant variance by a weight
-        omega_t per observation, with x_t the regressors of observation t. HC0 to HC3 use the four weights below in that
-        order, the last two with the leverage h_t of the observation (MacKinnon and White, 1985):
+        $$omega_t$$ per observation, with $$x_t$$ the regressors of observation t. HC0 to HC3 use the four weights below
+        in that order, the last two with the leverage $$h_t$$ of the observation (MacKinnon and White, 1985):
 
         - cov(hat(beta)) = (X' * X)^(-1) * sum(t=1..n, omega_t * x_t * x_t') * (X' * X)^(-1)
         - omega_t = e_t^2
@@ -86,21 +86,21 @@ class RegressionEconometrics:
         - omega_t = e_t^2 / (1 - h_t)^2
         - h_t = x_t' * (X' * X)^(-1) * x_t
 
-        The HAC covariance of Newey and West (1987) also allows for autocorrelation up to L lags, from the products g_t
-        of the regressors and the residuals with weights that fall off linearly with the lag (Bartlett):
+        The HAC covariance of Newey and West (1987) also allows for autocorrelation up to L lags, from the products
+        $$g_t$$ of the regressors and the residuals with weights that fall off linearly with the lag (Bartlett):
 
         - g_t = x_t * e_t
         - cov(hat(beta)) = (X' * X)^(-1) * (sum(t=1..n, g_t * g_t') + sum(j=1..L, (1 - j / (L + 1)) * sum(t=j+1..n, g_t
           * g(t-j)' + g(t-j) * g_t'))) * (X' * X)^(-1)
 
-        The cluster-robust covariance sums g_t within each of G clusters and scales the sandwich by G / (G - 1) * (n -
-        1) / (n - k). Each coefficient's t-statistic divides it by its standard error, and the R^2 is the share of the
-        variance of y the regression explains:
+        The cluster-robust covariance sums $$g_t$$ within each of G clusters and scales the sandwich by G / (G - 1) * (n -
+        1) / ($$n - k$$). Each coefficient's t-statistic divides it by its standard error, and the $$R^2$$ is the share of
+        the variance of y the regression explains:
 
         - t = hat(beta_j) / SE(hat(beta_j))
         - R^2 = 1 - e' * e / sum(t=1..n, (y_t - mean(y))^2)
 
-        The p-values come from a Student-t distribution with n - k degrees of freedom for the classical covariance and
+        The p-values come from a Student-t distribution with $$n - k$$ degrees of freedom for the classical covariance and
         from the standard normal distribution for the robust ones, which are asymptotic results. A p-value below the
         chosen significance level (such as 0.05) means the coefficient differs from zero. The coefficients stay unbiased
         when the errors are heteroskedastic, but the classical standard errors do not: a robust covariance such as HC1
@@ -111,13 +111,13 @@ class RegressionEconometrics:
         residuals, like least squares, and linear for large ones, so that a few extreme returns do not dominate the
         coefficients.
 
-        The formula for the Huber M-Estimator starts from the residuals e_t of the current fit and their robust scale s,
-        the median absolute residual scaled to a standard deviation for normal errors:
+        The formula for the Huber M-Estimator starts from the residuals $$e_t$$ of the current fit and their robust scale
+        s, the median absolute residual scaled to a standard deviation for normal errors:
 
         - s = Median(abs(e_t)) / 0.6745
 
-        Each observation gets a weight w_t from Huber's psi function of its scaled residual u_t, which leaves residuals
-        within 1.345 scales untouched and caps larger ones at that bound:
+        Each observation gets a weight $$w_t$$ from Huber's psi function of its scaled residual $$u_t$$, which leaves
+        residuals within 1.345 scales untouched and caps larger ones at that bound:
 
         - u_t = e_t / s
         - psi(u_t) = u_t if abs(u_t) <= 1.345
@@ -130,8 +130,8 @@ class RegressionEconometrics:
 
         - hat(beta) = (X' * W * X)^(-1) * X' * W * y
 
-        The covariance is Huber's (1981) first covariance, with k coefficients, n observations and psi_d the derivative
-        of psi, and every coefficient's z-statistic divides it by its standard error:
+        The covariance is Huber's (1981) first covariance, with k coefficients, n observations and $$psi_d$$ the
+        derivative of $$psi$$, and every coefficient's z-statistic divides it by its standard error:
 
         - K = 1 + (k / n) * var(psi_d(u)) / mean(psi_d(u))^2
         - cov(hat(beta)) = K^2 * s^2 * (sum(t=1..n, psi(u_t)^2) / (n - k)) / (sum(t=1..n, psi_d(u_t)) / n)^2 * (X' *
@@ -147,13 +147,13 @@ class RegressionEconometrics:
         zero:
         an observation whose residual lies beyond about 4.7 standard deviations is ignored entirely.
 
-        The formula for the Tukey Bisquare M-Estimator starts from the residuals e_t of the current fit and their robust
-        scale s, the median absolute residual scaled to a standard deviation for normal errors:
+        The formula for the Tukey Bisquare M-Estimator starts from the residuals $$e_t$$ of the current fit and their
+        robust scale s, the median absolute residual scaled to a standard deviation for normal errors:
 
         - s = Median(abs(e_t)) / 0.6745
 
-        Each observation gets a weight w_t from Tukey's bisquare psi function of its scaled residual u_t, which shrinks
-        residuals more the larger they are and sets those beyond 4.685 scales to zero:
+        Each observation gets a weight $$w_t$$ from Tukey's bisquare $$psi$$ function of its scaled residual $$u_t$$,
+        which shrinks residuals more the larger they are and sets those beyond 4.685 scales to zero:
 
         - u_t = e_t / s
         - psi(u_t) = u_t * (1 - (u_t / 4.685)^2)^2 if abs(u_t) <= 4.685
@@ -166,8 +166,8 @@ class RegressionEconometrics:
 
         - hat(beta) = (X' * W * X)^(-1) * X' * W * y
 
-        The covariance is Huber's (1981) first covariance, with k coefficients, n observations and psi_d the derivative
-        of psi, and every coefficient's z-statistic divides it by its standard error:
+        The covariance is Huber's (1981) first covariance, with k coefficients, n observations and $$psi_d$$ the
+        derivative of $$psi$$, and every coefficient's z-statistic divides it by its standard error:
 
         - K = 1 + (k / n) * var(psi_d(u)) / mean(psi_d(u))^2
         - cov(hat(beta)) = K^2 * s^2 * (sum(t=1..n, psi(u_t)^2) / (n - k)) / (sum(t=1..n, psi_d(u_t)) / n)^2 * (X' *
@@ -354,15 +354,17 @@ class RegressionEconometrics:
         independent tickers that gives noisier periods less weight.
 
         Weighted Least Squares (WLS) is a regression that gives every observation its own weight. When the error
-        variance differs across observations (heteroskedasticity) with a known or estimable structure, Var(e_i) =
-        sigma^2 / w_i, ordinary least squares remains unbiased but is no longer the most efficient estimator. WLS
+        variance differs across observations (heteroskedasticity) with a known or estimable structure,
+        $$var(e_i) = sigma^2 / w_i$$, ordinary least squares remains unbiased but is no longer the most efficient
+        estimator. WLS
         restores efficiency by minimising the weighted sum of squared residuals, so noisier observations (low weight)
         count less than precise ones (high weight).
 
         One use is down-weighting periods of high volatility, so that a few turbulent periods do not dominate
         the estimated relationship. By default the weights are estimated from the regression itself with the feasible
         GLS procedure of Wooldridge (2016): the logarithm of the squared OLS residuals is regressed on the independent
-        tickers, and each period's weight is 1 / exp(fitted value), the inverse of its estimated error variance.
+        tickers, and each period's weight is one over the exponential of its fitted value, the inverse of its estimated
+        error variance.
 
         The formula for the Weighted Least Squares regression is as follows:
 
@@ -372,9 +374,9 @@ class RegressionEconometrics:
         - t = hat(beta_j) / SE(hat(beta_j))
 
         Where y is the dependent series, X the independent series plus a constant, W the diagonal matrix of the
-        weights w_t, e_t the residuals, n the number of observations and k the number of coefficients. This is the
-        same as OLS of sqrt(w_t) * y_t on sqrt(w_t) * x_t. With the non-robust covariance, the t-statistics have
-        p-values from a Student-t distribution with n - k degrees of freedom.
+        weights $$w_t$$, $$e_t$$ the residuals, n the number of observations and k the number of coefficients. This is the
+        same as OLS of $$sqrt(w_t) * y_t$$ on $$sqrt(w_t) * x_t$$. With the non-robust covariance, the t-statistics have
+        p-values from a Student-t distribution with $$n - k$$ degrees of freedom.
 
         With equal weights WLS reduces to OLS. A heteroskedasticity test shows whether heteroskedasticity is present
         before choosing WLS over OLS.
@@ -430,7 +432,7 @@ class RegressionEconometrics:
           constant, on the dates where the returns and the weights all have data.
         - The covariance is the non-robust one by default. The robust estimators have p-values from the standard
           normal distribution, and HAC is the Newey-West estimator without a small-sample correction.
-        - Related measures: get_heteroskedasticity_test, get_ols, get_gls.
+        - Related measures: `get_heteroskedasticity_test`, `get_ols`, `get_gls`.
 
         As an example:
 
@@ -521,7 +523,7 @@ class RegressionEconometrics:
         on the independent tickers that accounts for errors that are correlated over time.
 
         Generalized Least Squares (GLS) is a regression that accounts for errors that are correlated with each other.
-        It generalises weighted least squares to an arbitrary error covariance matrix, Var(e) = sigma^2 * Omega. Where
+        It generalises weighted least squares to an arbitrary error covariance matrix, $$Var(e) = sigma^2 * Omega$$. Where
         weighted least squares only corrects for heteroskedasticity (a diagonal Omega), GLS also corrects for
         correlation between the errors of different observations, such as autocorrelation over time (a non-diagonal
         Omega). Aitken (1935) showed that under a correctly specified Omega it
@@ -585,7 +587,7 @@ class RegressionEconometrics:
         Notes:
         - y is the dependent ticker's column (Return by default) and X the independent tickers' column, plus a
           constant when one is added. A covariance structure other than the AR(1) is passed as omega.
-        - Related measures: get_durbin_watson_test, get_wls, get_ols.
+        - Related measures: `get_durbin_watson_test`, `get_wls`, `get_ols`.
 
         As an example:
 
@@ -671,15 +673,15 @@ class RegressionEconometrics:
         previous period.
 
         The Logit Model, introduced by Berkson (1944), uses the logistic function as its link: the log-odds of a
-        positive return, ln(p / (1 - p)) for a probability p, are linear in the independent tickers.
+        positive return, $$ln(p / (1 - p))$$ for a probability p, are linear in the independent tickers.
 
-        The formula for the Logit Model first turns the dependent ticker's return r_t into the binary outcome y_t:
+        The formula for the Logit Model first turns the dependent ticker's return $$r_t$$ into the binary outcome $$y_t$$:
 
         - y_t = 1 if r_t > 0
         - y_t = 0 if r_t <= 0
 
-        The probability p_t that y_t is 1 is the logistic function of the independent tickers x_t (plus a constant)
-        times the coefficients beta:
+        The probability $$p_t$$ that $$y_t$$ is 1 is the logistic function of the independent tickers $$x_t$$ (plus a
+        constant) times the coefficients beta:
 
         - p_t = 1 / (1 + exp(-x_t' * beta))
 
@@ -687,8 +689,8 @@ class RegressionEconometrics:
 
         - hat(beta) = argmax(sum(y_t * ln(p_t) + (1 - y_t) * ln(1 - p_t)))
 
-        McFadden's Pseudo R^2 compares the log-likelihood of the fit, ln(L(hat(beta))), with that of a model with a
-        constant only, ln(L_0):
+        McFadden's Pseudo $$R^2$$ compares the log-likelihood of the fit, $$ln(L(hat(beta)))$$, with that of a model with
+        a constant only, $$ln(L_0)$$:
 
         - Pseudo R^2 = 1 - ln(L(hat(beta))) / ln(L_0)
 
@@ -696,19 +698,20 @@ class RegressionEconometrics:
         of a positive return by its coefficient, holding the others fixed, so a positive coefficient means a higher
         probability of a positive return. A Logit coefficient of 90 on the benchmark means the log-odds of an up period
         rise by about 0.9 for every 1% the benchmark moves. A p-value below the chosen significance level (such as 0.05)
-        means the coefficient differs from zero. The Pseudo R^2 is not on the scale of the R^2 of a linear
+        means the coefficient differs from zero. The Pseudo $$R^2$$ is not on the scale of the $$R^2$$ of a linear
         regression.
 
         The Probit Model, introduced by Bliss (1934), uses the standard normal distribution function as its link: the
         outcome is 1 when a latent normal variable, linear in the independent tickers, is positive.
 
-        The formula for the Probit Model first turns the dependent ticker's return r_t into the binary outcome y_t:
+        The formula for the Probit Model first turns the dependent ticker's return $$r_t$$ into the binary outcome
+        $$y_t$$:
 
         - y_t = 1 if r_t > 0
         - y_t = 0 if r_t <= 0
 
-        The probability p_t that y_t is 1 is the standard normal distribution function Phi of the independent tickers
-        x_t (plus a constant) times the coefficients beta:
+        The probability $$p_t$$ that $$y_t$$ is 1 is the standard normal distribution function $$Phi$$ of the independent
+        tickers $$x_t$$ (plus a constant) times the coefficients beta:
 
         - p_t = Phi(x_t' * beta)
 
@@ -716,17 +719,17 @@ class RegressionEconometrics:
 
         - hat(beta) = argmax(sum(y_t * ln(p_t) + (1 - y_t) * ln(1 - p_t)))
 
-        McFadden's Pseudo R^2 compares the log-likelihood of the fit, ln(L(hat(beta))), with that of a model with a
-        constant only, ln(L_0):
+        McFadden's Pseudo $$R^2$$ compares the log-likelihood of the fit, $$ln(L(hat(beta)))$$, with that of a model with
+        a constant only, $$ln(L_0)$$:
 
         - Pseudo R^2 = 1 - ln(L(hat(beta))) / ln(L_0)
 
         A positive coefficient means a higher probability of a positive return, but its size is a shift of the latent
-        normal variable, not a change in the log-odds, ln(p / (1 - p)) for a probability p, that a Logit coefficient
+        normal variable, not a change in the log-odds, $$ln(p / (1 - p))$$ for a probability p, that a Logit coefficient
         measures. A p-value below the chosen significance level (such as 0.05) means the coefficient differs from zero.
         The logistic and the standard normal distribution functions have a similar shape, so the Probit and Logit Model
         give similar fitted probabilities and their coefficients differ mainly in scale (the logistic distribution has a
-        standard deviation of pi / sqrt(3), about 1.8). The Probit Model underlies two-step estimators such as the
+        standard deviation of $$pi / sqrt(3)$$, about 1.8). The Probit Model underlies two-step estimators such as the
         selection correction of Heckman (1979).
 
         For more information about the methods, see the following papers:
@@ -774,7 +777,7 @@ class RegressionEconometrics:
         - The dependent variable is derived as `1` if the dependent ticker's return in the given
         period is positive, `0` otherwise -- this method predicts the *direction*, not the
         magnitude, of the dependent asset's return.
-        - The return r_t is the `column` (Return by default) of `dependent_ticker` and x_t the `column` of
+        - The return $$r_t$$ is the `column` (Return by default) of `dependent_ticker` and $$x_t$$ the `column` of
           `independent_tickers`, plus a constant when `add_constant` is True. The coefficients are solved by
           Newton-Raphson (statsmodels Logit and Probit).
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).
@@ -863,8 +866,8 @@ class RegressionEconometrics:
         - hat(beta_tau) = argmin(sum(t=1..n, tau * max(u_t, 0) + (1 - tau) * max(-u_t, 0)))
         - u_t = y_t - x_t' * beta
 
-        Where tau is the quantile, y_t the dependent series, x_t the independent series plus a constant (when a
-        constant is added), beta the coefficients and u_t the residuals over n observations.
+        Where $$tau$$ is the quantile, $$y_t$$ the dependent series, $$x_t$$ the independent series plus a constant (when
+        a constant is added), $$beta$$ the coefficients and $$u_t$$ the residuals over n observations.
 
         Comparing the coefficients at a low quantile with those at the median, or with the OLS betas, shows whether
         the sensitivity to the market rises in sell-offs. Read the significance of a coefficient from its standard error:
@@ -906,12 +909,12 @@ class RegressionEconometrics:
 
         Notes:
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).
-        - tau is 0.5 by default, y is the dependent ticker's column (Return by default) and X the independent tickers'
+        - $$tau$$ is 0.5 by default, y is the dependent ticker's column (Return by default) and X the independent tickers'
           column.
         - The standard errors come from statsmodels' kernel sandwich estimator (Epanechnikov kernel, Hall-Sheather
-          bandwidth), or, with bootstrap replicates, are the standard deviation (ddof=1) of hat(beta_tau) over the B
-          resampled-pairs fits.
-        - Related measures: get_ols.
+          bandwidth), or, with bootstrap replicates, are the standard deviation (with $$n - 1$$ in the denominator) of
+          $$hat(beta_tau)$$ over the B resampled-pairs fits.
+        - Related measures: `get_ols`.
 
         As an example:
 
@@ -994,10 +997,10 @@ class RegressionEconometrics:
         - SE(hat(gamma)) = std(gamma_t) / sqrt(T)
         - t = hat(gamma) / SE(hat(gamma))
 
-        Where R_{i,t} is the return of asset i in period t and F_t the factors. The first pass runs for each asset i
-        over the full sample, the second for each period t (gamma_{0,t} only when a constant is added). The risk
-        premium hat(gamma) and its standard error (ddof=1) are taken over the T periods, with p-values from a
-        Student-t distribution with T - 1 degrees of freedom.
+        Where $$R_{i,t}$$ is the return of asset i in period t and $$F_t$$ the factors. The first pass runs for each asset
+        i over the full sample, the second for each period t ($$gamma_{0,t}$$ only when a constant is added). The risk
+        premium $$hat(gamma)$$ and its standard error (with $$n - 1$$ in the denominator) are taken over the T periods,
+        with p-values from a Student-t distribution with $$T - 1$$ degrees of freedom.
 
         A significant positive premium means investors are compensated for exposure to the factor. The returns are not
         in excess of the risk-free rate, so the intercept is the return of a zero-beta asset, which should be close to
@@ -1307,13 +1310,13 @@ class RegressionEconometrics:
         - alpha_i = bar(y_i) - bar(x_i)' * hat(beta_FE)
         - lambda_t = mean(y_{i,t} - x_{i,t}' * hat(beta_FE))
 
-        Where y_{i,t} and x_{i,t} are the dependent series and the regressor of entity i on date t, and bar(y_i) and
-        bar(x_i) their means over the dates of entity i (entity effects); time effects also remove each date's mean.
-        The estimate has no separate constant. alpha_i is the Entity Effect and lambda_t the Time Effect, the mean
-        over the entities of date t. Without a regressor given, the common factor is the Benchmark's column, so the
-        slope is a beta shared by every ticker of the panel.
+        Where $$y_{i,t}$$ and $$x_{i,t}$$ are the dependent series and the regressor of entity i on date t, and
+        $$bar(y_i)$$ and $$bar(x_i)$$ their means over the dates of entity i (entity effects); time effects also remove
+        each date's mean. The estimate has no separate constant. $$alpha_i$$ is the Entity Effect and $$lambda_t$$ the
+        Time Effect, the mean over the entities of date t. Without a regressor given, the common factor is the Benchmark's
+        column, so the slope is a beta shared by every ticker of the panel.
 
-        hat(beta_FE) is identified only by how each ticker moves around its own average, so it answers a within-ticker
+        $$hat(beta_FE)$$ is identified only by how each ticker moves around its own average, so it answers a within-ticker
         question (when this ticker's volume is above its usual level, is its return higher too?) rather than a
         cross-sectional one (do tickers with a high volume earn more?). The Entity Effects are each ticker's average
         level once the regressor is accounted for; with returns as the dependent series they read as the average
@@ -1390,12 +1393,12 @@ class RegressionEconometrics:
 
         Notes:
         - Requires linearmodels (`pip install financetoolkit[econometrics]`).
-        - y_{i,t} is each dependent ticker's column (Return by default). The common factor is given with
-          independent_tickers and the per-entity regressor with independent_column; exactly one of the two is
+        - $$y_{i,t}$$ is each dependent ticker's column (Return by default). The common factor is given with
+          `independent_tickers` and the per-entity regressor with `independent_column`; exactly one of the two is
           provided. Entity effects are on and time effects off by default.
         - The model is fitted with linearmodels' PanelOLS with the unadjusted covariance. The model function
-          panel_data_model.get_fixed_effects explains the formula and its references in more depth.
-        - Related measures: get_random_effects, get_hausman_test.
+          `panel_data_model.get_fixed_effects` explains the formula and its references in more depth.
+        - Related measures: `get_random_effects`, `get_hausman_test`.
 
         As an example:
 
@@ -1478,7 +1481,7 @@ class RegressionEconometrics:
         entity's own effect as random and unrelated to the regressor. Unlike Fixed Effects, it keeps and estimates a
         single, population-average intercept rather than one intercept per entity. It is more efficient than Fixed
         Effects if the entity effects are indeed uncorrelated with the regressors. The Swamy-Arora feasible
-        Generalized Least Squares estimator only partly demeans every variable, by a share theta_i that grows with the
+        Generalized Least Squares estimator only partly demeans every variable, by a share $$theta_i$$ that grows with the
         variance of the entity effects.
 
         The formula for the Random Effects estimator is as follows:
@@ -1489,12 +1492,12 @@ class RegressionEconometrics:
         - Constant_i = 1 - theta_i
         - hat(beta_RE) = (X' * X)^(-1) * X' * Y
 
-        Where sigma_epsilon^2 and sigma_u^2 are the Swamy-Arora estimates of the idiosyncratic and the entity variance
-        components, y_{i,t} and x_{i,t} the dependent series and the regressor of entity i on date t, and bar(y_i) and
-        bar(x_i) their means over its T_i dates. The constant column becomes Constant_i, and hat(beta_RE) is the OLS
-        fit on the quasi-demeaned data.
+        Where $$sigma_epsilon^2$$ and $$sigma_u^2$$ are the Swamy-Arora estimates of the idiosyncratic and the entity
+        variance components, $$y_{i,t}$$ and $$x_{i,t}$$ the dependent series and the regressor of entity i on date t, and
+        $$bar(y_i)$$ and $$bar(x_i)$$ their means over its $$T_i$$ dates. The constant column becomes $$Constant_i$$, and
+        $$hat(beta_RE)$$ is the OLS fit on the quasi-demeaned data.
 
-        With theta_i close to 0 the estimate approaches pooled OLS, with theta_i close to 1 the Fixed Effects
+        With $$theta_i$$ close to 0 the estimate approaches pooled OLS, with $$theta_i$$ close to 1 the Fixed Effects
         estimate. Random Effects uses both the variation within each ticker over time and the variation between the
         tickers' averages, which is where its smaller standard errors come from. The Intercept is the average level of
         the dependent series across the panel once the regressor is accounted for; with returns, the average return
@@ -1505,7 +1508,7 @@ class RegressionEconometrics:
         variation mixes that link into the slope and Random Effects is inconsistent, while Fixed Effects, which uses
         only the within variation, is not (Mundlak, 1978). The Hausman test checks exactly this assumption. The
         variance of the entity effects is estimated from the spread of the tickers' averages, so a panel of a handful
-        of tickers gives an imprecise sigma_u^2. When the estimate comes out negative it is set to zero, theta_i
+        of tickers gives an imprecise $$sigma_u^2$$. When the estimate comes out negative it is set to zero, $$theta_i$$
         becomes 0 and the result is pooled OLS. A common factor on a common calendar has the same average for every
         ticker and gives the between step nothing to work with, which is why a regressor per ticker suits this
         estimator better. The standard errors are the unadjusted ones and treat every observation as independent;
@@ -1570,11 +1573,11 @@ class RegressionEconometrics:
 
         Notes:
         - Requires linearmodels (`pip install financetoolkit[econometrics]`).
-        - y_{i,t} is each dependent ticker's column (Return by default), and the panel is shaped from the dependent
-          tickers and independent_tickers or independent_column as in get_fixed_effects.
-        - The model is fitted with linearmodels' RandomEffects. The model function panel_data_model.get_random_effects
+        - $$y_{i,t}$$ is each dependent ticker's column (Return by default), and the panel is shaped from the dependent
+          tickers and `independent_tickers` or `independent_column` as in `get_fixed_effects`.
+        - The model is fitted with linearmodels' RandomEffects. The model function `panel_data_model.get_random_effects`
           explains the formula, its references and how it compares to Fixed Effects in more depth.
-        - Related measures: get_fixed_effects, get_hausman_test.
+        - Related measures: `get_fixed_effects`, `get_hausman_test`.
 
         As an example:
 
@@ -1645,12 +1648,12 @@ class RegressionEconometrics:
         - V_{FE,efficient} = var(hat(beta_FE)) * s_RE^2 / s_FE^2
         - V_{RE,consistent} = var(hat(beta_RE)) * s_FE^2 / s_RE^2
 
-        Where hat(beta_FE) and hat(beta_RE) are the Fixed Effects (with entity effects only) and Random Effects
-        estimates of the k slope coefficients the two models share, var their covariances and s_FE^2 and s_RE^2 their
-        disturbance variances (a pseudo-inverse is used when the difference is singular). With the efficient variance,
-        var(hat(beta_FE)) is replaced by V_{FE,efficient}, and with the consistent variance var(hat(beta_RE)) by
-        V_{RE,consistent}, so both rest on one disturbance variance (Stata's sigmamore and sigmaless). H is
-        chi-squared with k degrees of freedom.
+        Where $$hat(beta_FE)$$ and $$hat(beta_RE)$$ are the Fixed Effects (with entity effects only) and Random Effects
+        estimates of the k slope coefficients the two models share, var their covariances and $$s_FE^2$$ and $$s_RE^2$$
+        their disturbance variances (a pseudo-inverse is used when the difference is singular). With the efficient
+        variance, $$var(hat(beta_FE))$$ is replaced by $$V_{FE,efficient}$$, and with the consistent variance
+        $$var(hat(beta_RE))$$ by $$V_{RE,consistent}$$, so both rest on one disturbance variance (Stata's sigmamore and
+        sigmaless). H is chi-squared with k degrees of freedom.
 
         Random Effects is rejected when the p-value is below 0.05. A negative H means that the difference of the
         variances is not positive definite in the sample: the P-Value and the preference are then NaN, and the
@@ -1730,10 +1733,10 @@ class RegressionEconometrics:
 
         Notes:
         - Requires linearmodels (`pip install financetoolkit[econometrics]`).
-        - hat(beta_FE) comes from get_fixed_effects with entity effects only and hat(beta_RE) from get_random_effects,
-          with the panel shaped by independent_tickers or independent_column as there; independent_column is generally
-          the more reliable choice for this test.
-        - The model function panel_data_model.get_hausman_test explains the formula and its references in more depth.
+        - $$hat(beta_FE)$$ comes from `get_fixed_effects` with entity effects only and $$hat(beta_RE)$$ from
+          `get_random_effects`, with the panel shaped by `independent_tickers` or `independent_column` as there;
+          `independent_column` is generally the more reliable choice for this test.
+        - The model function `panel_data_model.get_hausman_test` explains the formula and its references in more depth.
 
         As an example:
 

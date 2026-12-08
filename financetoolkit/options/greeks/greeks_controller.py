@@ -161,7 +161,7 @@ class GreeksOptions:
         - The exception is a date in the first year of the price history: without a full year before it, the
           volatility is taken over the returns there are (from 21 on) and the dividend yield is that of the first
           date that has one or, when no date has a full year before it, that of the latest calendar year in the
-          data. A warning then names the inputs used; set the Toolkit's start_date a year or more before the
+          data. A warning then names the inputs used; set the Toolkit's `start_date` a year or more before the
           pricing date to avoid this.
 
         As an example:
@@ -371,7 +371,7 @@ class GreeksOptions:
         - The exception is a date in the first year of the price history: without a full year before it, the
           volatility is taken over the returns there are (from 21 on) and the dividend yield is that of the first
           date that has one or, when no date has a full year before it, that of the latest calendar year in the
-          data. A warning then names the inputs used; set the Toolkit's start_date a year or more before the
+          data. A warning then names the inputs used; set the Toolkit's `start_date` a year or more before the
           pricing date to avoid this.
 
         As an example:
@@ -555,7 +555,7 @@ class GreeksOptions:
         - Put Option Delta = -exp(-q * t) * N(-d_1)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years and N
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years and N
         the cumulative standard normal distribution.
 
         The Delta can be interpreted as follows:
@@ -565,7 +565,7 @@ class GreeksOptions:
         - For put options, Delta is negative, indicating that the option price tends to move in the opposite direction to the
         underlying asset's price.
 
-        Note that the delta of a call option is always between 0 and e^(-q * t), while the delta of a put option
+        Note that the delta of a call option is always between 0 and $$e^(-q * t)$$, while the delta of a put option
         is always between -e^(-q * t) and 0. Without a dividend yield those bounds collapse to the familiar
         0 to 1 and -1 to 0.
 
@@ -776,7 +776,7 @@ class GreeksOptions:
         - Put Dual Delta = exp(-r * t) * N(-d_2)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years and N
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years and N
         the cumulative standard normal distribution.
 
         Up to the discount factor and a sign the Dual Delta is the risk-neutral probability that the option finishes
@@ -984,8 +984,8 @@ class GreeksOptions:
         - Vega = S * exp(-q * t) * phi(d_1) * sqrt(t) / 100
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years and phi
-        is the standard normal probability density.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years and
+        $$phi$$ is the standard normal probability density.
 
         The vega of a call and a put with the same strike and expiration are equal, and never negative: a higher
         volatility widens the range of prices the stock can reach by expiration, which raises the value of both. A
@@ -995,7 +995,7 @@ class GreeksOptions:
         from 20% to 21%. It is largest for at-the-money options and grows with the square root of the time to
         expiry, so a long-dated option is more sensitive to volatility than a short-dated one.
 
-        Also known as: kappa.
+        Also known as: $$kappa$$.
 
         For more information, see the following sources:
 
@@ -1198,8 +1198,8 @@ class GreeksOptions:
           q * S * exp(-q * t) * N(-d_1)) / 365
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years, phi is
-        the standard normal probability density and N the cumulative standard normal distribution.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years, $$phi$$
+        is the standard normal probability density and N the cumulative standard normal distribution.
 
         The Theta can be interpreted as follows:
 
@@ -1414,7 +1414,7 @@ class GreeksOptions:
         - Put Rho = -K * t * exp(-r * t) * N(-d_2)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years and N
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years and N
         the cumulative standard normal distribution.
 
         A call has a positive rho and a put a negative one: a higher rate lowers the present value of the strike, which
@@ -1607,28 +1607,28 @@ class GreeksOptions:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Calculate the epsilon of an option based on the Black Scholes Model: how much the option value changes for a
+        Calculate the $$epsilon$$ of an option based on the Black Scholes Model: how much the option value changes for a
         1.00 change in the dividend yield.
 
         The epsilon is the rate of change of an option's value with respect to the dividend yield of the underlying asset,
         a measure of the dividend risk.
 
-        The formula for the epsilon in the Black-Scholes model is as follows:
+        The formula for the $$epsilon$$ in the Black-Scholes model is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - Call Epsilon = -S * t * exp(-q * t) * N(d_1)
         - Put Epsilon = S * t * exp(-q * t) * N(-d_1)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years and N
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years and N
         the cumulative standard normal distribution.
 
-        A call has a negative epsilon and a put a positive one: a higher dividend yield lowers the expected price of
+        A call has a negative $$epsilon$$ and a put a positive one: a higher dividend yield lowers the expected price of
         the stock at expiration, as the dividends leave the stock, which hurts the call and helps the put. Epsilon is
         per 1.00 change in the yield, so divide it by 100 for a one percentage point move, and it grows with the time
         to expiration.
 
-        Also known as: psi, dividend rho.
+        Also known as: $$psi$$, dividend rho.
 
         For more information, see the following sources:
 
@@ -1813,13 +1813,13 @@ class GreeksOptions:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Calculate the lambda of an option based on the Black Scholes Model: the percentage change in the option
+        Calculate the $$lambda$$ of an option based on the Black Scholes Model: the percentage change in the option
         value per percentage change in the price of the underlying asset, the leverage the option gives.
 
         The lambda, or elasticity, is the percentage change in an option's value for a 1% change in the price of the
         underlying asset, i.e. the leverage the option gives.
 
-        The formula for the lambda in the Black-Scholes model is as follows:
+        The formula for the $$lambda$$ in the Black-Scholes model is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - d_2 = d_1 - sigma * sqrt(t)
@@ -1829,14 +1829,14 @@ class GreeksOptions:
         - Put Lambda = -exp(-q * t) * N(-d_1) * S / Put Option Price
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years and N the
-        cumulative standard normal distribution. Each lambda is the delta of the option, exp(-q * t) * N(d_1) for a call
-        and -exp(-q * t) * N(-d_1) for a put, times the stock price over the option price.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years and N the
+        cumulative standard normal distribution. Each lambda is the delta of the option, $$exp(-q * t) * N(d_1)$$ for a
+        call and $$-exp(-q * t) * N(-d_1)$$ for a put, times the stock price over the option price.
 
-        The lambda of a call is always above 1 and grows the further the call is out of the money: a call with a lambda
-        of 8 gains about 8% for a 1% rise in the stock. The lambda of a put is negative, and for an out-of-the-money put
-        often far below -1. This leverage on a small premium is why an option moves so much more, in percentage
-        terms, than its underlying.
+        The lambda of a call is always above 1 and grows the further the call is out of the money: a call with a
+        $$lambda$$ of 8 gains about 8% for a 1% rise in the stock. The lambda of a put is negative, and for an
+        out-of-the-money put often far below -1. This leverage on a small premium is why an option moves so much more, in
+        percentage terms, than its underlying.
 
         Also known as: omega, option elasticity.
 
@@ -2112,7 +2112,7 @@ class GreeksOptions:
         - The exception is a date in the first year of the price history: without a full year before it, the
           volatility is taken over the returns there are (from 21 on) and the dividend yield is that of the first
           date that has one or, when no date has a full year before it, that of the latest calendar year in the
-          data. A warning then names the inputs used; set the Toolkit's start_date a year or more before the
+          data. A warning then names the inputs used; set the Toolkit's `start_date` a year or more before the
           pricing date to avoid this.
 
         As an example:
@@ -2302,8 +2302,8 @@ class GreeksOptions:
         - Gamma = exp(-q * t) * phi(d_1) / (S * sigma * sqrt(t))
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years and phi
-        is the standard normal probability density.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years and
+        $$phi$$ is the standard normal probability density.
 
         The Gamma can be interpreted as follows:
 
@@ -2511,10 +2511,9 @@ class GreeksOptions:
         - Dual Gamma = exp(-r * t) * phi(d_2) / (K * sigma * sqrt(t))
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years and phi
-        is the standard normal probability density. Note that Dual
-        Gamma is a second derivative with respect to the strike price, so it is the strike and not the stock price
-        that appears in the denominator.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years and
+        $$phi$$ is the standard normal probability density. Note that Dual Gamma is a second derivative with respect to
+        the strike price, so it is the strike and not the stock price that appears in the denominator.
 
         The dual gamma of a call option and a put option are equal.
 
@@ -2705,14 +2704,14 @@ class GreeksOptions:
         - Vanna = -exp(-q * t) * phi(d_1) * (d_2 / sigma)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years and phi
-        is the standard normal probability density.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years and
+        $$phi$$ is the standard normal probability density.
 
-        The vanna is a cross-derivative: it says how the delta moves when the volatility changes, and equally how the
-        vega moves when the stock price changes. It is the same for a call and a put, positive for strikes above the
-        forward price (d_2 below 0) and negative below it. When volatility rises, the delta of an out-of-the-money call
-        therefore rises towards 0.5 and the delta of an out-of-the-money put falls towards -0.5, so a delta hedge set
-        at one volatility is off once the volatility moves.
+        The vanna is a cross-derivative: it says how the delta moves when the volatility changes, and equally how the vega
+        moves when the stock price changes. It is the same for a call and a put, positive for strikes above the forward
+        price ($$d_2$$ below 0) and negative below it. When volatility rises, the delta of an out-of-the-money call
+        therefore rises towards 0.5 and the delta of an out-of-the-money put falls towards -0.5, so a delta hedge set at
+        one volatility is off once the volatility moves.
 
         Also known as: DdeltaDvol, DvegaDspot.
 
@@ -2911,8 +2910,8 @@ class GreeksOptions:
           (2 * t * sigma * sqrt(t))
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years, phi is
-        the standard normal probability density and N the cumulative standard normal distribution.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years, $$phi$$
+        is the standard normal probability density and N the cumulative standard normal distribution.
 
         Charm is the drift of the delta from the passing of time alone, per year (divide it by 365 for a day), so it
         shows how much a delta hedge has to be adjusted over a weekend without the stock moving. As expiration
@@ -3127,13 +3126,13 @@ class GreeksOptions:
         - Vomma = S * exp(-q * t) * phi(d_1) * sqrt(t) * (d_1 * d_2) / sigma
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years and phi
-        is the standard normal probability density.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years and
+        $$phi$$ is the standard normal probability density.
 
-        The vomma is the same for a call and a put. It is close to zero at the money and positive for options away
-        from the money, where d_1 and d_2 have the same sign: their vega grows as volatility rises, so a long position
-        in them gains more from a rise in volatility than it loses from an equal fall. It is per 1.00 of volatility,
-        where the vega is per percentage point.
+        The vomma is the same for a call and a put. It is close to zero at the money and positive for options away from
+        the money, where $$d_1$$ and $$d_2$$ have the same sign: their vega grows as volatility rises, so a long position
+        in them gains more from a rise in volatility than it loses from an equal fall. It is per 1.00 of volatility, where
+        the vega is per percentage point.
 
         Also known as: volga, vega convexity.
 
@@ -3331,12 +3330,12 @@ class GreeksOptions:
         - Vera = -K * t * exp(-r * t) * phi(d_2) * (d_1 / sigma)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years and phi
-        is the standard normal probability density.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years and
+        $$phi$$ is the standard normal probability density.
 
-        The vera is the same for a call and a put: negative when d_1 is positive, roughly for strikes below the forward
-        price, and positive above it. A negative vera lowers the rho as volatility rises, so the positive rho of a call
-        shrinks while the negative rho of a put grows in size; a positive vera does the opposite. It is per 1.00 of
+        The vera is the same for a call and a put: negative when $$d_1$$ is positive, roughly for strikes below the
+        forward price, and positive above it. A negative vera lowers the rho as volatility rises, so the positive rho of a
+        call shrinks while the negative rho of a put grows in size; a positive vera does the opposite. It is per 1.00 of
         volatility and per 1.00 of the rate, as the rho is.
 
         Also known as: rhova, DrhoDvol.
@@ -3534,8 +3533,8 @@ class GreeksOptions:
           (q + ((r - q) * d_1) / (sigma * sqrt(t)) - (1 + d_1 * d_2) / (2 * t)) / (100 * 365)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years and phi
-        is the standard normal probability density.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years and
+        $$phi$$ is the standard normal probability density.
 
         The veta is the change in the vega, per percentage point of volatility, for each calendar day that passes, and
         is the same for a call and a put. It is usually negative: as expiration approaches the vega shrinks, fastest for
@@ -3741,8 +3740,8 @@ class GreeksOptions:
           exp(-(1 / (2 * sigma^2 * t)) * (ln(K / S) - ((r - q) - (0.5 * sigma^2)) * t)^2)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, sigma is the annualized volatility and t is the time to expiration in years. This
-        expression is algebraically identical to exp(-r * t) * phi(d_2) / (K * sigma * sqrt(t)), i.e. to the Dual
+        continuous dividend yield, $$sigma$$ is the annualized volatility and t is the time to expiration in years. This
+        expression is algebraically identical to $$exp(-r * t) * phi(d_2) / (K * sigma * sqrt(t))$$, i.e. to the Dual
         Gamma, since both are the second derivative of the option price with respect to the strike price.
 
         The partial derivative uses a single, flat assumed volatility (the same value at every strike price) rather
@@ -3804,7 +3803,7 @@ class GreeksOptions:
             time to expiration as the columns.
 
         Notes:
-        - Related measures: get_dual_gamma, get_risk_neutral_density.
+        - Related measures: `get_dual_gamma`, `get_risk_neutral_density`.
 
         As an example:
 
@@ -4018,7 +4017,7 @@ class GreeksOptions:
         - The exception is a date in the first year of the price history: without a full year before it, the
           volatility is taken over the returns there are (from 21 on) and the dividend yield is that of the first
           date that has one or, when no date has a full year before it, that of the latest calendar year in the
-          data. A warning then names the inputs used; set the Toolkit's start_date a year or more before the
+          data. A warning then names the inputs used; set the Toolkit's `start_date` a year or more before the
           pricing date to avoid this.
 
         As an example:
@@ -4168,8 +4167,8 @@ class GreeksOptions:
         - Speed = -exp(-q * t) * ((phi(d_1) / (S ^2 * sigma * sqrt(t)))) * ((d_1 / (sigma * sqrt(t))) + 1)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years and phi is
-        the standard normal probability density.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years and
+        $$phi$$ is the standard normal probability density.
 
         The Speed can be interpreted as follows:
 
@@ -4363,8 +4362,8 @@ class GreeksOptions:
         - Zomma = exp(-q * t) * (phi(d_1) * (d_1 * d_2 - 1)) / (S * sigma^2 * sqrt(t))
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years and phi is
-        the standard normal probability density. This is equivalently Gamma * (d_1 * d_2 - 1) / sigma.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years and
+        $$phi$$ is the standard normal probability density. This is equivalently $$Gamma * (d_1 * d_2 - 1) / sigma$$.
 
         The Zomma can be interpreted as follows:
 
@@ -4567,8 +4566,8 @@ class GreeksOptions:
           (2 * q * t + 1 + ((2 * (r - q) * t - d_2 * sigma * sqrt(t)) / (sigma * sqrt(t))) * d_1)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years and phi is
-        the standard normal probability density.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years and
+        $$phi$$ is the standard normal probability density.
 
         The Color can be interpreted as follows:
 
@@ -4771,8 +4770,8 @@ class GreeksOptions:
         - Ultima = (-Vega / sigma^2) * (d_1 * d_2 * (1 - d_1 * d_2) + d_1^2 + d_2^2)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, sigma is the annualized volatility, t is the time to expiration in years, phi is
-        the standard normal probability density and Vega is the unscaled vega.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years, $$phi$$
+        is the standard normal probability density and Vega is the unscaled vega.
 
         The Ultima can be interpreted as follows:
 
@@ -4833,7 +4832,7 @@ class GreeksOptions:
             time to expiration as the columns.
 
         Notes:
-        - Vega in the formula is the unscaled S * exp(-q * t) * phi(d_1) * sqrt(t), i.e. the vega before the division
+        - Vega in the formula is the unscaled $$S * exp(-q * t) * phi(d_1) * sqrt(t)$$, i.e. the vega before the division
           by 100 of the vega measure. Ultima itself is likewise reported unscaled, per 1.00 of volatility.
 
         As an example:

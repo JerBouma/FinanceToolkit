@@ -147,9 +147,9 @@ class SwapsFixedIncome(MarketsFixedIncome):
         - Annuity = sum(i=1..n, tau_i * P(t_i))
         - Swap Rate = (P(t_0) - P(t_n)) / Annuity
 
-        Where P(t) = (1 + r(t))^(-t) is the discount factor of the annually compounded zero
-        rate r(t) of the curve (interpolated linearly between its maturities), t_1 to t_n the
-        fixed payment dates, t_0 the start of the swap and tau_i = 1 / m the accrual of a fixed
+        Where $$P(t) = (1 + r(t))^(-t)$$ is the discount factor of the annually compounded zero
+        rate $$r(t)$$ of the curve (interpolated linearly between its maturities), $$t_1$$ to $$t_n$$ the
+        fixed payment dates, $$t_0$$ the start of the swap and $$tau_i = 1 / m$$ the accrual of a fixed
         period, with m the number of fixed payments a year (a short first period when the maturity
         is not a whole number of periods).
 
@@ -214,9 +214,9 @@ class SwapsFixedIncome(MarketsFixedIncome):
         - A single curve leaves out the basis between the overnight and the term rates
           (SOFR against term SOFR, €STR against Euribor), so these are the rates of swaps on
           the curve's own rate.
-        - The number of fixed payments a year m is fixed_frequency.
+        - The number of fixed payments a year m is `fixed_frequency`.
         - To value a swap of your own, with a fixed rate, a current fixing and its DV01, use
-          swap_model.get_swap_value.
+          `swap_model.get_swap_value`.
 
         As an example:
 
@@ -286,8 +286,8 @@ class SwapsFixedIncome(MarketsFixedIncome):
         - tau = (End - Start) * 365 / Days in Year
         - FRA Rate = (P(Start) / P(End) - 1) / tau
 
-        Where P(t) = (1 + r(t))^(-t) is the discount factor of the annually compounded zero
-        rate r(t) of the curve, interpolated linearly between its maturities, the times are
+        Where $$P(t) = (1 + r(t))^(-t)$$ is the discount factor of the annually compounded zero
+        rate $$r(t)$$ of the curve, interpolated linearly between its maturities, the times are
         years (a month is a twelfth of a year) and Days in Year is 360 on ACT/360, the money
         market day count of US dollar and euro rates, or 365 on ACT/365. The FRA rate is
         simple interest on that day count.
@@ -339,7 +339,7 @@ class SwapsFixedIncome(MarketsFixedIncome):
           are settled on (the swap spread), so on the government curve these are risk-free
           forward rates rather than market FRA quotes.
         - The government zero-coupon curve is calculated as in the zero coupon curve.
-        - The value of a FRA of your own follows from forward_model.get_forward_rate_agreement.
+        - The value of a FRA of your own follows from `forward_model.get_forward_rate_agreement`.
 
         As an example:
 
@@ -485,11 +485,11 @@ class SwapsFixedIncome(MarketsFixedIncome):
         - Market Value Asset Swap Spread = (Curve Price - Dirty Price) / (Dirty Price * Annuity)
 
         Where the Curve Price is the dirty price of the bond on the swap curve, the annuity sums
-        over the floating payment dates s_j, P(t) = (1 + r(t))^(-t) is the discount factor of the
-        annually compounded US dollar zero rate r(t) of the curve on the bond's Price Date, c the
-        coupon rate, t_i the semi-annual coupon dates counted back from maturity in years on the
-        30/360 Bond Basis, Dirty Price = Price + Accrued Interest per 100 of par, and delta_j = 1 /
-        m the accrual of the floating periods from the Price Date to maturity (a short first
+        over the floating payment dates $$s_j$$, $$P(t) = (1 + r(t))^(-t)$$ is the discount factor of the
+        annually compounded US dollar zero rate $$r(t)$$ of the curve on the bond's Price Date, c the
+        coupon rate, $$t_i$$ the semi-annual coupon dates counted back from maturity in years on the
+        30/360 Bond Basis, $$Dirty Price = Price + Accrued Interest$$ per 100 of par, and $$delta_j = 1 / m$$
+        the accrual of the floating periods from the Price Date to maturity (a short first
         period), with m the number of floating payments a year. The spreads are simple annual
         rates on the floating leg.
 
@@ -544,8 +544,8 @@ class SwapsFixedIncome(MarketsFixedIncome):
           treated as a bullet bond to maturity.
         - Requires a FinancialModelingPrep API key for the holdings.
         - The coupon dates and the 30/360 Bond Basis are those with which the bond universe prices the bonds, and the
-          number of floating payments a year m is float_frequency.
-        - For a bond and curve of your own, use swap_model.get_asset_swap_spread.
+          number of floating payments a year m is `float_frequency`.
+        - For a bond and curve of your own, use `swap_model.get_asset_swap_spread`.
 
         As an example:
 
@@ -633,7 +633,7 @@ class SwapsFixedIncome(MarketsFixedIncome):
         - I-Spread = Yield to Maturity - Swap Rate(T)
 
         Where the Yield to Maturity is a nominal annual rate compounded twice a year and Swap
-        Rate(T) the par swap rate for the bond's years to maturity T on the 30/360 Bond Basis,
+        $$Rate(T)$$ the par swap rate for the bond's years to maturity T on the 30/360 Bond Basis,
         with semi-annual fixed payments so that both rates are compounded alike (a short first
         period when T is not a whole number of half years). The swap rate is priced on the
         annually compounded US dollar zero curve of the bond's Price Date.
@@ -697,8 +697,8 @@ class SwapsFixedIncome(MarketsFixedIncome):
         - The yield is to maturity: a callable bond priced above its call price yields less
           to its call date.
         - Requires a FinancialModelingPrep API key for the holdings.
-        - The Yield to Maturity comes from the bond universe and the Swap Rate(T) from the swap rate.
-        - For a bond and curve of your own, use swap_model.get_i_spread.
+        - The Yield to Maturity comes from the bond universe and the Swap $$Rate(T)$$ from the swap rate.
+        - For a bond and curve of your own, use `swap_model.get_i_spread`.
 
         As an example:
 
@@ -776,7 +776,7 @@ class SwapsFixedIncome(MarketsFixedIncome):
         - Forward Points = (Forward Rate - Spot Rate) * 10000
 
         Where the Spot Rate is in units of the country's currency per unit of the base country's
-        currency, and r_country(T) and r_base(T) are the annually compounded zero rates of the two
+        currency, and $$r_country(T)$$ and $$r_base(T)$$ are the annually compounded zero rates of the two
         currencies at the tenor T in years (a month is a twelfth of a year).
 
         The spot rates are the daily exchange rates against the US dollar the Bank for
@@ -838,7 +838,7 @@ class SwapsFixedIncome(MarketsFixedIncome):
           Verdelhan (2018) find moves US dollar forwards away from the parity rate.
         - The spot rate is that of the last day with a rate on or before the date.
         - The government zero-coupon curves are calculated as in the zero coupon curve.
-        - The value of a forward you hold follows from forward_model.get_fx_forward_rate.
+        - The value of a forward you hold follows from `forward_model.get_fx_forward_rate`.
 
         As an example:
 

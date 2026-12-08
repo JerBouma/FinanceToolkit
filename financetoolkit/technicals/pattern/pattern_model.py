@@ -244,7 +244,7 @@ def get_candlestick_patterns(
     - Short Line Candle: a short real body with short upper and lower shadows.
     - Takuri: a doji with a very short upper shadow and a very long lower shadow.
     - Inside Bar: a high below and a low above the previous candle's, the price-action
-      pattern of pandas-ta-classic's cdl_inside (not part of TA-Lib's CDL functions).
+      pattern of pandas-ta-classic's `cdl_inside` (not part of TA-Lib's CDL functions).
     - Counterattack: two long real bodies of opposite colour with equal closes, in the
       direction of the second candle.
     - Doji Star: a long real body followed by a doji that gaps away from it (up after a white
@@ -434,7 +434,7 @@ def get_candlestick_patterns(
           continuation of the trend, and the in-neck, on-neck and thrusting are bearish
           continuation patterns (Nison, Bulkowski) that TA-Lib marks -1 whatever the trend.
         - The doji stars and the abandoned baby use the same 30% penetration as the stars
-          (STAR_PENETRATION, TA-Lib's default penetration); Nison only asks for a close
+          (`STAR_PENETRATION`, TA-Lib's default penetration); Nison only asks for a close
           well into the first body.
         - The tasuki gap, side-by-side white lines and gap three methods are continuation
           patterns (Nison, Bulkowski) and follow the direction of the gap; the stick sandwich,
@@ -445,9 +445,9 @@ def get_candlestick_patterns(
           hold and rising/falling three methods follow their first candles (continuations), as
           in TA-Lib; the concealing baby swallow and ladder bottom are bullish.
         - The mat hold's small candles may reach at most 50% into the first real body
-          (MAT_HOLD_PENETRATION, TA-Lib's default penetration).
+          (`MAT_HOLD_PENETRATION`, TA-Lib's default penetration).
         - A hikkake is confirmed by a close beyond the inside bar (TA-Lib's measurable form of
-          Chesler's breakout) within HIKKAKE_CONFIRMATION (3) candles. A hikkake's sign is the
+          Chesler's breakout) within `HIKKAKE_CONFIRMATION` (3) candles. A hikkake's sign is the
           direction it points to, the opposite of its false breakout, and its confirmation
           keeps that sign at twice the size, so a filter on 1 / -1 only finds the setups and
           one on 2 / -2 only the confirmations.
@@ -1150,7 +1150,7 @@ def get_heikin_ashi(
     Calculate the Heikin-Ashi candles: candles built from two-period averages, which smooth the noise so the trend
     stands out.
 
-    The HA Open starts from (Open + Close) / 2 on the first candle.
+    The HA Open starts from $$(Open + Close) / 2$$ on the first candle.
 
     The formula is as follows:
 
@@ -1221,8 +1221,10 @@ def get_williams_fractal(
 
     The formula is as follows:
 
-    - Up Fractal = 1 if High(t-`right_bars`) > Other High
-    - Down Fractal = 1 if Low(t-`right_bars`) < Other Low
+    - Up Fractal = 1 if High(t-Right Bars) > Other High
+    - Down Fractal = 1 if Low(t-Right Bars) < Other Low
+
+    Where Right Bars is the `right_bars`.
 
     Reference: Williams, B.M. (1995). "Trading Chaos: Applying Expert Techniques to Maximize
     Your Profits." Wiley.
@@ -1235,7 +1237,7 @@ def get_williams_fractal(
 
     Notes:
         - This agrees with TA-Lib's FRACTAL (swinghigh, swinglow) divided by 100, which marks the
-          confirming bar too. finta's WILLIAMS_FRACTAL marks the bar of the high or low itself,
+          confirming bar too. finta's `WILLIAMS_FRACTAL` marks the bar of the high or low itself,
           which uses the later bars (look-ahead).
         - The comparison is strict, as in TA-Lib: a high equal to a neighbouring high is no
           fractal.
@@ -1317,10 +1319,10 @@ def get_td_sequential(
         - A new setup in the same direction during a countdown does not restart it (DeMark's
           recycling, which compares the size of the two setups, is left out), and the
           countdown has no "perfection" or "intersection" filters.
-        - pandas-ta-classic's td_seq counts every run of closes beyond the close four bars
+        - pandas-ta-classic's `td_seq` counts every run of closes beyond the close four bars
           earlier, also without a price flip before it, and continues past 9 up to 13; on the
           bars of a setup that starts on a flip the counts 1 to 9 are the same.
-        - pandas-ta-classic's td_seq counts the TD Setup only.
+        - pandas-ta-classic's `td_seq` counts the TD Setup only.
 
     Args:
         prices_high (pd.Series): The high prices.
@@ -1424,11 +1426,13 @@ def get_liquidity_sweep(
 
     The formula is as follows:
 
-    - Swing Low = Min(Low(t-1), `window`)
-    - Swing High = Max(High(t-1), `window`)
+    - Swing Low = Min(Low(t-1), n)
+    - Swing High = Max(High(t-1), n)
     - Real Body = abs(Close - Open)
     - Lower Shadow = min(Open, Close) - Low
     - Upper Shadow = High - max(Open, Close)
+
+    Where $$n$$ is the `window`.
 
     The liquidity sweep (or stop hunt) is a pattern defined by the ICT (Inner Circle Trader) and
     Smart Money Concepts community; it has no primary publication. The measurable form with a
@@ -1630,7 +1634,7 @@ def get_period_signals(
     high_low_window: int | None = None,
 ) -> pd.DataFrame:
     """
-    Detect the signals of get_signals on the prices of one ticker, with a year of periods as
+    Detect the signals of `get_signals` on the prices of one ticker, with a year of periods as
     the window of the new highs and lows unless another window is given.
 
     Args:
@@ -1695,7 +1699,7 @@ def get_indicator_summary(
     - Forward Return(t, n) = Price(t + n) / Price(t) - 1, with t + n the n-th price after t
 
     A crossing below `below` is the period the indicator reaches the other side of the line
-    (see get_crossover): a value exactly on the line keeps the side it came from.
+    (see `get_crossover`): a value exactly on the line keeps the side it came from.
 
     Args:
         values (pd.Series): The indicator per date.

@@ -320,7 +320,7 @@ def get_fx_ticker(base_currency: str, quote_currency: str) -> str:
 
     This is usually the generic BASE+QUOTE+"=X" convention (e.g. "USDGBp=X"), but a
     handful of pairs are only listed under a provider-specific symbol instead, see
-    NATIVE_MINOR_UNIT_TICKERS.
+    `NATIVE_MINOR_UNIT_TICKERS`.
 
     Args:
         base_currency (str): the currency the value being converted is expressed in.
@@ -342,7 +342,7 @@ def get_minor_unit_factor(base_currency: str, quote_currency: str) -> float:
     An exchange rate is only ever published between major units, so converting USD
     reported statements onto a price quoted in pence needs the USD/GBP rate multiplied
     by the 100 pence in a pound. Pairs with a native minor-unit listing (see
-    NATIVE_MINOR_UNIT_TICKERS) are the exception: the retrieved rate is already
+    `NATIVE_MINOR_UNIT_TICKERS`) are the exception: the retrieved rate is already
     expressed in the fractional unit, so no further scaling is applied.
 
     Args:
@@ -408,7 +408,7 @@ def determine_currencies(
     A company can change the currency it reports in (from GBP to USD, for example). Each
     period is then translated from the currency it was reported in (IAS 21.39), so the
     currency pair of every period is kept in the attrs of the returned Series under "pairs"
-    (see get_period_currencies), and the change is reported with a warning. A period without
+    (see `get_period_currencies`), and the change is reported with a warning. A period without
     a reported currency takes the currency of the next period, or the previous one for the
     latest periods.
 
@@ -472,10 +472,10 @@ def get_period_currencies(
     Returns the currency pair of each period of a ticker, so that every period is
     translated from the currency it was reported in.
 
-    The pairs per period are those in statement_currencies.attrs["pairs"], as set by
-    determine_currencies. A period that is not among them takes the pair of the next period,
+    The pairs per period are those in `statement_currencies.attrs`["pairs"], as set by
+    `determine_currencies`. A period that is not among them takes the pair of the next period,
     or of the previous one for the latest periods, and a ticker without them the pair in
-    statement_currencies for every period.
+    `statement_currencies` for every period.
 
     Args:
         statement_currencies (pd.Series): The currency pair per ticker (e.g. EURUSD=X), as
@@ -769,15 +769,15 @@ def convert_currencies(
 ):
     """
     Based on the retrieved currency definitions (e.g. EURUSD=X) for each ticker, obtained
-    through using the determine_currencies function, convert the financial statement data
+    through using the `determine_currencies` function, convert the financial statement data
     to the historical currency.
 
-    Each period is converted at the rate of exchange_rate_data for that period. Following
+    Each period is converted at the rate of `exchange_rate_data` for that period. Following
     IAS 21.39-40 and IAS 7.25-28, the caller passes the closing rate (the rate at the end of
     the period) for the balance sheet and the average rate of the period for the income and
     cash flow statements. Items that describe a balance at a moment in time within a flow
     statement, such as the cash at the beginning and the end of the period, take their own
-    rate through item_exchange_rate_data.
+    rate through `item_exchange_rate_data`.
 
     The function reports the tickers that are converted and the currencies that they are
     converted from and to. If the currency is the same, then no conversion is applied.

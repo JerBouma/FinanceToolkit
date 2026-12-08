@@ -91,12 +91,12 @@ class AttributionConstruction:
         - Portfolio Return = W * sum(i=1..M, w_i * r_i) / sum(i=1..M, w_i) + (1 - W) * r_cash
         - Coverage = sum(i=1..M, abs(w_i)) / sum(i=1..N, abs(w_i))
 
-        Where w_i are the weights of the N assets, r_i the return of asset i from its last price on or before the start
-        of the scenario to its last price on or before the end, M the number of assets with prices in the scenario and
-        r_cash the return of cash, the 13-week Treasury bill yield over the scenario, earned on the part of the weights
-        below one (or paid on the part above one). Assets that were not listed yet are left out and the others scaled up
-        to the same net weight, and the Coverage shows the share of the portfolio's gross exposure that had data,
-        between 0 and 1. The weights are held fixed through the scenario, a buy-and-hold portfolio that is not
+        Where $$w_i$$ are the weights of the N assets, $$r_i$$ the return of asset i from its last price on or before the
+        start of the scenario to its last price on or before the end, M the number of assets with prices in the scenario
+        and $$r_cash$$ the return of cash, the 13-week Treasury bill yield over the scenario, earned on the part of the
+        weights below one (or paid on the part above one). Assets that were not listed yet are left out and the others
+        scaled up to the same net weight, and the Coverage shows the share of the portfolio's gross exposure that had
+        data, between 0 and 1. The weights are held fixed through the scenario, a buy-and-hold portfolio that is not
         rebalanced along the way, and the asset returns are in the currency of each listing.
 
         Read the Portfolio Return against the Benchmark Return of the same scenario: a portfolio that lost much less
@@ -148,8 +148,8 @@ class AttributionConstruction:
         Notes:
         - An asset that was not listed yet at the start of a scenario has no return there;
           the other weights are scaled up to a net weight of one and the Coverage shows
-          the share of the gross exposure, Σ |w_i| over the assets with prices / Σ |w_i|,
-          that had data.
+          the share of the gross exposure that had data: the sum of $$abs(w_i)$$ over the assets
+          with prices divided by that over all assets.
         - When the assets with prices have a net weight of zero or less (only the short
           positions of a long-short portfolio), they cannot be scaled up to the
           portfolio, so the Portfolio Return of that scenario is empty and a warning is
@@ -373,10 +373,10 @@ class AttributionConstruction:
         - Exposure_k = sum(i=1..N, w_i * e_{i,k})
         - Active Exposure_k = Exposure_k - Benchmark Exposure_k
 
-        Where w_i is the weight of asset i in the portfolio, e_{i,k} its exposure to sector, country or holding k and N
-        the number of assets. A fund's exposures are its own sector, country or holding weights as Financial Modeling
-        Prep publishes them; a stock counts fully towards its own sector, country or itself. Weights that sum to less
-        than one leave the rest as a Cash row (negative when the weights sum to more than one, borrowed). The
+        Where $$w_i$$ is the weight of asset i in the portfolio, $$e_{i,k}$$ its exposure to sector, country or holding k
+        and N the number of assets. A fund's exposures are its own sector, country or holding weights as Financial
+        Modeling Prep publishes them; a stock counts fully towards its own sector, country or itself. Weights that sum to
+        less than one leave the rest as a Cash row (negative when the weights sum to more than one, borrowed). The
         benchmark's exposure and the difference, the active exposure, are shown next to it when the benchmark is a fund.
 
         It shows, for example, that a portfolio of a technology ETF and Apple holds far more Apple and technology than
@@ -435,7 +435,7 @@ class AttributionConstruction:
           and so is a fund without sector or country weightings (such as a gold fund by
           country): its profile holds where the fund is registered, not what it holds.
         - The fund weightings and holdings are the latest Financial Modeling Prep publishes,
-          whatever the Toolkit's dates. Their "Updated At" (see toolkit.etf.get_holdings) is
+          whatever the Toolkit's dates. Their "Updated At" (see `toolkit.etf.get_holdings`) is
           the date Financial Modeling Prep updated them; the positions themselves can be
           weeks older, and differ in date between funds.
 
@@ -542,9 +542,9 @@ class AttributionConstruction:
         - Selection_t = w_{b,t} * (r_{p,t} - r_{b,t})
         - Interaction_t = (w_{p,t} - w_{b,t}) * (r_{p,t} - r_{b,t})
 
-        Where w_{p,t} and w_{b,t} are the portfolio and benchmark weights of a segment at the start of sub-period t,
-        r_{p,t} and r_{b,t} its portfolio and benchmark returns and B_t the benchmark return of the sub-period. Without a
-        period the three effects apply once to the whole range.
+        Where $$w_{p,t}$$ and $$w_{b,t}$$ are the portfolio and benchmark weights of a segment at the start of sub-period
+        t, $$r_{p,t}$$ and $$r_{b,t}$$ its portfolio and benchmark returns and $$B_t$$ the benchmark return of the
+        sub-period. Without a period the three effects apply once to the whole range.
 
         The formula for the linking of Cariño (1999) is as follows:
 
@@ -552,8 +552,8 @@ class AttributionConstruction:
         - k_t = (ln(1 + R_t) - ln(1 + B_t)) / (R_t - B_t) if R_t != B_t
         - k_t = 1 / (1 + R_t) if R_t = B_t
 
-        Where R_t and B_t are the portfolio and benchmark returns of sub-period t, R and B those compounded over all T
-        sub-periods and K is k_t with R and B in place of R_t and B_t.
+        Where $$R_t$$ and $$B_t$$ are the portfolio and benchmark returns of sub-period t, R and B those compounded over
+        all T sub-periods and K is $$k_t$$ with R and B in place of $$R_t$$ and $$B_t$$.
 
         The formula for the linking of Menchero (2000) is as follows:
 
@@ -630,7 +630,7 @@ class AttributionConstruction:
           at the start.
         - The portfolio's sector returns come from its holdings (buy and hold from the start date). A stock counts
           towards its own sector and a fund is looked through to its sector weightings, as in
-          get_look_through_exposure, so that QQQ counts as mostly Technology rather than as the sector of its issuer.
+          `get_look_through_exposure`, so that QQQ counts as mostly Technology rather than as the sector of its issuer.
           The benchmark's sector weights come from the benchmark fund and its sector returns from the Select Sector
           SPDR funds (XLK, XLF, XLV, ...), which track the sectors of the S&P 500. A fund that names its sectors as
           an index provider does (Information Technology, Financials, Health Care) is read under the sector names of
@@ -920,8 +920,8 @@ class AttributionConstruction:
         - Tilt Return_t = sum(f=1..K, Average Exposure_f * Factor Return_{f,t})
         - Timing Return_t = Common Return_t - Tilt Return_t
 
-        Where w_{i,t} is the weight of each of the N assets in period t, beta_{i,f} its loading on each of the K
-        factors f and Average Exposure_f the average exposure over the periods. The Specific Return holds the alphas
+        Where $$w_{i,t}$$ is the weight of each of the N assets in period t, $$beta_{i,f}$$ its loading on each of the K
+        factors f and $$Average Exposure_f$$ the average exposure over the periods. The Specific Return holds the alphas
         of the assets (and the risk free rate, as the Fama and French factors are excess returns) and their residual
         returns. The Tilt Return is what the average exposure earned and the Timing Return what moving the exposures
         around it added, which is zero for weights that stay the same.
@@ -979,7 +979,7 @@ class AttributionConstruction:
           period uses information from later ones; it explains the past, it does not
           forecast.
         - The loadings of the assets on the factors come from a regression over the whole period (see
-          get_factor_loadings).
+          `get_factor_loadings`).
         - The weights are those of the Portfolio the Toolkit came from at the end of the period before, or, when
           weights are given (or there is no Portfolio), those weights restored every period.
 

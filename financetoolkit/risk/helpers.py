@@ -494,7 +494,7 @@ def compound_risk_free_rate(
 
     - Period Risk Free Rate = prod(d=1..D, (1 + Annualized Rate)^(Days_d / 365)) - 1
 
-    Where the product runs over the D dates in the period and Days_d is the number of days since the date
+    Where the product runs over the D dates in the period and $$Days_d$$ is the number of days since the date
     before date d.
 
     Args:
@@ -621,7 +621,7 @@ def compound_into_shared_dates(returns: pd.DataFrame) -> pd.DataFrame:
 
     - Shared Date Return = prod(i=1..k, 1 + Return_i) - 1
 
-    Where Return_i are the k returns since the previous shared date.
+    Where $$Return_i$$ are the k returns since the previous shared date.
 
     Args:
         returns (pd.DataFrame): The returns, one column per asset, NaN where an asset has
@@ -758,8 +758,9 @@ def get_slope_through_origin(
     minimum_observations: int = 2,
 ) -> pd.Series:
     """
-    The slope of a least squares regression without an intercept, y_t = λ * x_t + ε_t, of the
-    observations within each period (or the last `rolling` periods): λ = Σ(x_t * y_t) / Σ(x_t^2).
+    The slope of a least squares regression without an intercept, $$y_t = lambda * x_t + epsilon_t$$,
+    of the observations within each period (or the last `rolling` periods):
+    $$lambda = sum(x_t * y_t) / sum(x_t^2)$$.
 
     This is the regression form of the price impact coefficients (Kyle's, Amihud's and
     Hasbrouck's lambda) of López de Prado (2018), chapter 19.4.

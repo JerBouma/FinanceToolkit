@@ -66,7 +66,7 @@ def get_swap_rate(
 
     The par swap rate is the fixed rate at which a new swap is worth nothing: the present
     value of its fixed leg equals that of its floating leg. On a single curve the floating
-    leg of a swap starting at t_0 is worth P(t_0) - P(t_n), whatever its reset frequency,
+    leg of a swap starting at $$t_0$$ is worth $$P(t_0) - P(t_n)$$, whatever its reset frequency,
     so the rate follows from the discount factors alone (Hull, 2022, ch. 7; Andersen and
     Piterbarg, 2010, ch. 5).
 
@@ -75,12 +75,12 @@ def get_swap_rate(
     - Annuity = sum(i=1..n, tau_i * P(t_i))
     - Swap Rate = (P(t_0) - P(t_n)) / Annuity
 
-    where P(t) = (1 + r(t))^(-t) is the discount factor of the annually compounded zero
-    rate r(t) of the curve, t_1 to t_n the fixed payment dates, t_0 = forward_start the start
-    of the swap and tau_i the accrual
-    fraction of the i-th fixed period: 1 / fixed_frequency, apart from a short first period
-    when the tenor is not a whole number of periods. The swap rate is a nominal annual
-    rate paid fixed_frequency times a year on that accrual basis.
+    where $$P(t) = (1 + r(t))^(-t)$$ is the discount factor of the annually compounded zero
+    rate $$r(t)$$ of the curve, $$t_1$$ to $$t_n$$ the fixed payment dates, $$t_0 = `forward_start`$$ the
+    start of the swap and $$tau_i$$ the accrual fraction of the i-th fixed period:
+    $$1 / `fixed_frequency`$$, apart from a short first period when the tenor is not a whole number
+    of periods. The swap rate is a nominal annual rate paid `fixed_frequency` times a year on that
+    accrual basis.
 
     The annuity is the present value of receiving 1 a year on the fixed leg, so the value
     of a basis point on the fixed rate (the PV01) is Annuity * Notional * 0.0001.
@@ -196,13 +196,13 @@ def get_swap_value(
     - PV_01 = Notional * Annuity * 0.0001
     - DV_01 = (Value(r + 0.0001) - Value(r - 0.0001)) / 2
 
-    where the annuity sums over the remaining fixed payment dates t_i, the second Floating Leg
+    where the annuity sums over the remaining fixed payment dates $$t_i$$, the second Floating Leg
     line holds when no current fixing is given, the receiver swap is worth the negative of the
-    payer swap, PV_01 and DV_01 are the PV01 and DV01, P(t) = (1 + r(t))^(-t) is the discount
-    factor of the annually compounded zero rate r(t), T the years to maturity, L the current
-    fixing paid at the next floating payment date s_1 with accrual delta = 1 /
-    float_frequency, and tau_i = 1 / fixed_frequency. The payment
-    dates are counted back from maturity in whole periods, so a running swap's first fixed and
+    payer swap, $$PV_01$$ and $$DV_01$$ are the PV01 and DV01, $$P(t) = (1 + r(t))^(-t)$$ is the discount
+    factor of the annually compounded zero rate $$r(t)$$, T the years to maturity, L the current
+    fixing paid at the next floating payment date $$s_1$$ with accrual $$delta = 1 / `float_frequency`$$,
+    and $$tau_i = 1 / `fixed_frequency`$$. The payment dates are counted back from maturity in
+    whole periods, so a running swap's first fixed and
     floating payments are full periods. Without a current fixing, the floating leg is valued as
     if it reset today, which is exact on a reset date (a new swap) only.
 
@@ -310,13 +310,12 @@ def get_asset_swap_spread(
     - Par Asset Swap Spread = (Curve Price - Dirty Price) / (100 * Annuity)
     - Market Value Asset Swap Spread = (Curve Price - Dirty Price) / (Dirty Price * Annuity)
 
-    where the Curve Price is the bond's dirty price on the swap curve, the annuity sums over
-    the floating payment dates s_j, P(t) = (1 + r(t))^(-t) is the discount factor of the annually compounded swap zero
-    rate r(t), c the coupon rate, f the coupon frequency, t_i the coupon dates counted back
-    from maturity, Dirty Price = Clean Price + Accrued Interest (see
-    `bond_model.get_accrued_interest`) per 100 of par, and delta_j the accrual fractions of the
-    floating leg, paid float_frequency times a year from today to maturity with a short first
-    period. The spreads are simple annual rates on the floating leg's accrual basis.
+    where the Curve Price is the bond's dirty price on the swap curve, the annuity sums over the floating payment dates
+    $$s_j$$, $$P(t) = (1 + r(t))^(-t)$$ is the discount factor of the annually compounded swap zero rate $$r(t)$$, c the
+    coupon rate, f the coupon frequency, $$t_i$$ the coupon dates counted back from maturity, Dirty Price = Clean Price +
+    Accrued Interest (see `bond_model.get_accrued_interest`) per 100 of par, and $$delta_j$$ the accrual fractions of the
+    floating leg, paid `float_frequency` times a year from today to maturity with a short first period. The spreads are
+    simple annual rates on the floating leg's accrual basis.
 
     Referenced against:
     - QuantLib, AssetSwap.fairSpread: https://www.quantlib.org/reference/class_quant_lib_1_1_asset_swap.html
@@ -372,7 +371,7 @@ def get_i_spread(
 
     - I-Spread = Yield to Maturity - Swap Rate(T)
 
-    where Swap Rate(T) is the par swap rate of `get_swap_rate` for the bond's years to
+    where Swap $$Rate(T)$$ is the par swap rate of `get_swap_rate` for the bond's years to
     maturity T, with fixed payments `frequency` times a year (a short first period when T
     is not a whole number of periods), on the annually compounded swap zero curve.
 

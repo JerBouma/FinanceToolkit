@@ -26,7 +26,7 @@ def _get_hilbert_transform(prices: pd.Series, start: int) -> pd.DataFrame:
 
     1. Smooth the price with a 4-bar weighted moving average.
     2. Detrend it with a discrete Hilbert transform whose bandwidth follows the period of the
-       bar before (0.075 * Period + 0.54). The detrended price lagged 3 bars is the in-phase
+       bar before ($$0.075 * Period + 0.54$$). The detrended price lagged 3 bars is the in-phase
        component I1, its Hilbert transform the quadrature Q1.
     3. Advance both by 90 degrees (jI, jQ) and smooth the phasor I2 = I1 - jQ,
        Q2 = Q1 + jI.
@@ -156,7 +156,7 @@ def _get_hilbert_transform(prices: pd.Series, start: int) -> pd.DataFrame:
 
 def get_hilbert_dominant_cycle_period(prices: pd.Series) -> pd.Series:
     """
-    Calculate the Hilbert Transform Dominant Cycle Period (HT_DCPERIOD): the length, in periods, of the main cycle
+    Calculate the Hilbert Transform Dominant Cycle Period (`HT_DCPERIOD`): the length, in periods, of the main cycle
     in the prices.
 
     The dominant cycle period is the length in bars of the cycle that dominates the price,
@@ -194,7 +194,7 @@ def get_hilbert_dominant_cycle_period(prices: pd.Series) -> pd.Series:
     - pandas-ta-classic, ht_dcperiod: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/cycles/ht_dcperiod.py#L14
 
     Notes:
-        - Equals TA-Lib's HT_DCPERIOD: the recursion starts from zero on bar 12 of the
+        - Equals TA-Lib's `HT_DCPERIOD`: the recursion starts from zero on bar 12 of the
           series and the first 32 bars are NaN, TA-Lib's lookback.
 
     Args:
@@ -213,7 +213,7 @@ def get_hilbert_dominant_cycle_period(prices: pd.Series) -> pd.Series:
 
 def get_hilbert_dominant_cycle_phase(prices: pd.Series) -> pd.Series:
     """
-    Calculate the Hilbert Transform Dominant Cycle Phase (HT_DCPHASE): where the prices are within their main cycle,
+    Calculate the Hilbert Transform Dominant Cycle Phase (`HT_DCPHASE`): where the prices are within their main cycle,
     in degrees.
 
     The dominant cycle phase is the position of the price within its dominant cycle, in
@@ -221,9 +221,9 @@ def get_hilbert_dominant_cycle_phase(prices: pd.Series) -> pd.Series:
     dominant cycle period, corrected for the lag of the smoothing. It runs from -45 to 315
     degrees and wraps around once per cycle.
 
-    Angles are in degrees. N is the dominant cycle period (HT_DCPERIOD) rounded to the nearest whole period, and when
-    Imag is zero the Angle is the Angle of the period before plus 90 * sign(Real). The Phase is reduced by 360 when it
-    is above 315.
+    Angles are in degrees. N is the dominant cycle period (`HT_DCPERIOD`) rounded to the nearest whole period,
+    and when Imag is zero the Angle is the Angle of the period before plus $$90 * sign(Real)$$. The Phase is
+    reduced by 360 when it is above 315.
 
     The formula is as follows:
 
@@ -244,7 +244,7 @@ def get_hilbert_dominant_cycle_phase(prices: pd.Series) -> pd.Series:
     - pandas-ta-classic, ht_dcphase: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/cycles/ht_dcphase.py#L14
 
     Notes:
-        - Equals TA-Lib's HT_DCPHASE, in degrees as in TA-Lib and Ehlers: the recursion
+        - Equals TA-Lib's `HT_DCPHASE`, in degrees as in TA-Lib and Ehlers: the recursion
           starts from zero on bar 37 of the series and the first 63 bars are NaN, TA-Lib's
           lookback.
 
@@ -264,7 +264,7 @@ def get_hilbert_dominant_cycle_phase(prices: pd.Series) -> pd.Series:
 
 def get_hilbert_phasor_components(prices: pd.Series) -> pd.DataFrame:
     """
-    Calculate the Hilbert Transform Phasor Components (HT_PHASOR): the in-phase and quadrature parts of the prices'
+    Calculate the Hilbert Transform Phasor Components (`HT_PHASOR`): the in-phase and quadrature parts of the prices'
     cycle, from which its phase and period follow.
 
     The phasor components are the in-phase component (the detrended, smoothed price lagged
@@ -291,7 +291,7 @@ def get_hilbert_phasor_components(prices: pd.Series) -> pd.DataFrame:
     - pandas-ta-classic, ht_phasor: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/cycles/ht_phasor.py#L14
 
     Notes:
-        - Equals TA-Lib's HT_PHASOR: the recursion starts from zero on bar 12 of the
+        - Equals TA-Lib's `HT_PHASOR`: the recursion starts from zero on bar 12 of the
           series and the first 32 bars are NaN, TA-Lib's lookback.
 
     Args:
@@ -310,7 +310,7 @@ def get_hilbert_phasor_components(prices: pd.Series) -> pd.DataFrame:
 
 def get_hilbert_sine_wave(prices: pd.Series) -> pd.DataFrame:
     """
-    Calculate the Hilbert Transform SineWave (HT_SINE): the sine of the phase of the prices' main cycle and its
+    Calculate the Hilbert Transform SineWave (`HT_SINE`): the sine of the phase of the prices' main cycle and its
     lead, whose crossings mark the turning points of the cycle.
 
     The sine wave is the sine of the dominant cycle phase, and the lead sine the sine of the
@@ -335,7 +335,7 @@ def get_hilbert_sine_wave(prices: pd.Series) -> pd.DataFrame:
     - pandas-ta-classic, ht_sine: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/cycles/ht_sine.py#L14
 
     Notes:
-        - Equals TA-Lib's HT_SINE: the recursion starts from zero on bar 37 of the series
+        - Equals TA-Lib's `HT_SINE`: the recursion starts from zero on bar 37 of the series
           and the first 63 bars are NaN, TA-Lib's lookback.
 
     Args:
@@ -359,14 +359,14 @@ def get_hilbert_sine_wave(prices: pd.Series) -> pd.DataFrame:
 
 def get_hilbert_instantaneous_trendline(prices: pd.Series) -> pd.Series:
     """
-    Calculate the Hilbert Transform Instantaneous Trendline (HT_TRENDLINE): the average of the prices over their
+    Calculate the Hilbert Transform Instantaneous Trendline (`HT_TRENDLINE`): the average of the prices over their
     main cycle, a trendline without the cycle's swings.
 
     The instantaneous trendline is the price averaged over its dominant cycle period: the
     average over exactly one cycle removes the cycle and leaves the trend. The averages are
     smoothed with a 4-bar weighted moving average.
 
-    N is the dominant cycle period (HT_DCPERIOD) rounded to the nearest whole period.
+    N is the dominant cycle period (`HT_DCPERIOD`) rounded to the nearest whole period.
 
     The formula is as follows:
 
@@ -382,7 +382,7 @@ def get_hilbert_instantaneous_trendline(prices: pd.Series) -> pd.Series:
     - pandas-ta-classic, ht_trendline: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/ht_trendline.py#L14
 
     Notes:
-        - Equals TA-Lib's HT_TRENDLINE: the recursion starts from zero on bar 37 of the
+        - Equals TA-Lib's `HT_TRENDLINE`: the recursion starts from zero on bar 37 of the
           series and the first 63 bars are NaN, TA-Lib's lookback.
 
     Args:
@@ -401,7 +401,7 @@ def get_hilbert_instantaneous_trendline(prices: pd.Series) -> pd.Series:
 
 def get_hilbert_trend_mode(prices: pd.Series) -> pd.Series:
     """
-    Calculate the Hilbert Transform Trend vs Cycle Mode (HT_TRENDMODE): whether the prices are trending (1) or
+    Calculate the Hilbert Transform Trend vs Cycle Mode (`HT_TRENDMODE`): whether the prices are trending (1) or
     moving in a cycle (0).
 
     The trend mode is 1 when the price trends and 0 when it moves in a cycle. A crossing of
@@ -431,7 +431,7 @@ def get_hilbert_trend_mode(prices: pd.Series) -> pd.Series:
     - pandas-ta-classic, ht_trendmode: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/cycles/ht_trendmode.py#L14
 
     Notes:
-        - Equals TA-Lib's HT_TRENDMODE after its lookback: the recursion starts from zero on
+        - Equals TA-Lib's `HT_TRENDMODE` after its lookback: the recursion starts from zero on
           bar 37 of the series and the first 63 bars are NaN, where TA-Lib shows 0. The sine,
           lead sine and phase before the first bar count as 0, so a crossing and the phase
           change on the first bar are measured from zero.
@@ -495,7 +495,7 @@ def get_mesa_adaptive_moving_average(
     applies half the smoothing factor to MAMA, so it follows MAMA and crossings of the two
     signal changes of direction.
 
-    Angles are in degrees. I_1 and Q_1 are the phasor components (HT_PHASOR).
+    Angles are in degrees. $$I_1$$ and $$Q_1$$ are the phasor components (`HT_PHASOR`).
 
     The formula is as follows:
 
@@ -566,11 +566,12 @@ def get_swiss_army_knife_filter(
     around the window, or a two-pole Butterworth or Gaussian low-pass filter that smooths
     away the cycles shorter than the window.
 
-    Angles are in degrees. The filter starts with b_0 = 1 and every other coefficient 0, and each Type of filter sets
-    the coefficients below: the one-pole high-pass filter (High Pass) with Alpha_1, the two-pole high-pass filter (Two
-    Pole High Pass), the Butterworth and the Gaussian low-pass filters with Alpha_2. The decycler is the price minus
-    the one-pole high-pass filter. The roofing filter is the two-pole high-pass filter with Alpha_R in place of
-    Alpha_2, smoothed by the two-pole SuperSmoother of `smooth_window` (`get_super_smoother_filter`).
+    Angles are in degrees. The filter starts with $$b_0 = 1$$ and every other coefficient 0, and each Type of
+    filter sets the coefficients below: the one-pole high-pass filter (High Pass) with $$Alpha_1$$, the two-pole
+    high-pass filter (Two Pole High Pass), the Butterworth and the Gaussian low-pass filters with $$Alpha_2$$.
+    The decycler is the price minus the one-pole high-pass filter. The roofing filter is the two-pole
+    high-pass filter with $$Alpha_R$$ in place of $$Alpha_2$$, smoothed by the two-pole SuperSmoother of
+    `smooth_window` (`get_super_smoother_filter`).
 
     The formula is as follows:
 
@@ -1176,7 +1177,7 @@ def get_reflex_oscillator(
           takes it in degrees; the comparison passes pandas-ta pi=180 and sqrt2=√2 * π / 180,
           which gives Ehlers' coefficients with exact π and √2.
         - pandas-ta's trendflex sums k from 1 to Window - 1, where Ehlers' listing includes
-          k = Window, so the two differ by design; without that last term they are equal.
+          $$k = Window$$, so the two differ by design; without that last term they are equal.
 
     Args:
         prices (pd.Series): Series of prices.

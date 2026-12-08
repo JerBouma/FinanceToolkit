@@ -63,8 +63,8 @@ def get_brinson_fachler_attribution(
 
     The excess return is split into allocation, selection and interaction effects per
     segment (Brinson and Fachler, 1985; Brinson, Hood and Beebower, 1986). The formula is as
-    follows, with w_p and w_b the portfolio and benchmark weights of a segment, r_p and r_b
-    its portfolio and benchmark returns and R_b the return of the benchmark as a whole:
+    follows, with $$w_p$$ and $$w_b$$ the portfolio and benchmark weights of a segment, $$r_p$$ and $$r_b$$
+    its portfolio and benchmark returns and $$R_b$$ the return of the benchmark as a whole:
 
     - Allocation = (w_p - w_b) * (r_b - R_b)
     - Selection = w_b * (r_p - r_b)
@@ -74,7 +74,7 @@ def get_brinson_fachler_attribution(
     benchmark as a whole, the selection the reward for picking better assets within a
     segment and the interaction the joint effect of both decisions.
 
-    Here w are segment weights, r segment returns and R_b the benchmark's total return. The
+    Here w are segment weights, r segment returns and $$R_b$$ the benchmark's total return. The
     three effects add up to the portfolio return minus the benchmark return. A segment held
     short has a negative portfolio weight and keeps its own return; a segment the portfolio
     does not hold gets the benchmark's segment return, so only its allocation effect
@@ -170,8 +170,8 @@ def get_linking_coefficients(
 
     Returns compound over time while excess returns of sub-periods do not add up to the
     excess return over the whole range, so each sub-period's effects are scaled such that
-    the linked effects sum to R - B, with R and B the portfolio and benchmark returns
-    compounded over all T sub-periods and R_t and B_t those of sub-period t. The formula is
+    the linked effects sum to $$R - B$$, with R and B the portfolio and benchmark returns
+    compounded over all T sub-periods and $$R_t$$ and $$B_t$$ those of sub-period t. The formula is
     as follows:
 
     - Coefficient_t = k_t / K
@@ -184,12 +184,12 @@ def get_linking_coefficients(
     - M = (1 + R)^((T - 1) / T) if R = B
     - alpha_t = (R - B - M * sum(s=1..T, R_s - B_s)) / sum(s=1..T, (R_s - B_s)^2) * (R_t - B_t)
 
-    The first Coefficient_t, with k_t and K, is Cariño's (1999) and the second, with M and
-    alpha_t, Menchero's (2000); the lines for R_t = B_t and R = B are the limits of the
-    ratios. M is the average scaling and α_t the smallest corrections (in the sum of
+    The first $$Coefficient_t$$, with $$k_t$$ and K, is Cariño's (1999) and the second, with M and
+    $$alpha_t$$, Menchero's (2000); the lines for $$R_t = B_t$$ and $$R = B$$ are the limits of the
+    ratios. M is the average scaling and $$alpha_t$$ the smallest corrections (in the sum of
     squares) that make the effects add up.
 
-    Both make Σ coefficient_t x (R_t - B_t) equal R - B. Cariño's scaling follows the
+    Both make $$sum(t=1..T, Coefficient_t * (R_t - B_t)) = R - B$$. Cariño's scaling follows the
     logarithmic excess return of each sub-period; Menchero's stays as close as possible to
     one uniform scaling factor. The forms follow Bacon, C. (2004), Practical Portfolio
     Performance Measurement and Attribution, pp. 191-196.
@@ -262,15 +262,15 @@ def get_linked_brinson_fachler_attribution(
     whole range.
 
     Every sub-period gets its own attribution with the weights at its start
-    (get_brinson_fachler_attribution), and its effects are scaled with the linking
-    coefficients of get_linking_coefficients and summed. The formula is as follows, over
+    (`get_brinson_fachler_attribution`), and its effects are scaled with the linking
+    coefficients of `get_linking_coefficients` and summed. The formula is as follows, over
     the T sub-periods:
 
     - Linked Effect = sum(t=1..T, Coefficient_t * Effect_t)
 
     The linked Total Effects add up to the compounded portfolio return minus the compounded
     benchmark return over the whole range. A segment without a benchmark return in a
-    sub-period (NaN) keeps its weight there, as in get_brinson_fachler_attribution: its
+    sub-period (NaN) keeps its weight there, as in `get_brinson_fachler_attribution`: its
     compounded benchmark return is unknown, and so are the compounded benchmark return and,
     since every linking coefficient depends on it, all linked effects.
 
@@ -534,14 +534,15 @@ def get_stress_test(
 
     Assets without data for a scenario (not yet listed) are left out and the remaining
     weights scaled up to a net weight of one; the Coverage column shows the share of the
-    portfolio's gross exposure that had data, Σ |w_i| over the assets with data / Σ |w_i|,
-    between 0 and 1. When the assets with data have a net weight of zero or less (only short
-    positions, or a hedge without the positions it hedges), they cannot be scaled to the
-    portfolio and the Portfolio Return is empty.
+    portfolio's gross exposure that had data, the sum of $$abs(w_i)$$ over the assets with data
+    divided by that over all assets, between 0 and 1. When the assets with data have a net
+    weight of zero or less (only short positions, or a hedge without the positions it hedges),
+    they cannot be scaled to the portfolio and the Portfolio Return is empty.
 
-    Weights that sum to Σw other than one hold the rest, 1 - Σw, as cash (borrowed below
-    zero): the assets with data earn Σw times their scaled return and the cash its return,
-    R = Σw Σ_i w_i r_i / Σ_i w_i + (1 - Σw) r_cash, summed over the assets with data.
+    Weights that sum to a W other than one hold the rest, $$1 - W$$, as cash (borrowed below
+    zero): the assets with data earn W times their scaled return and the cash its return,
+    $$R = W * sum(w_i * r_i) / sum(w_i) + (1 - W) * r_cash$$, with the sums over the assets with
+    data.
 
     Args:
         scenario_returns (pd.DataFrame): The return per scenario (rows) and asset (columns).
@@ -638,12 +639,13 @@ def get_period_contributions(
 ) -> pd.DataFrame:
     """
     The contributions of the assets to the portfolio's return over longer periods, from
-    their contributions per (shorter) period, c_{i,t} = w_{i,t-1} * r_{i,t}.
+    their contributions per (shorter) period, $$c_{i,t} = w_{i,t-1} * r_{i,t}$$.
 
     Within each longer period the contributions are carried by the growth of the portfolio
-    since the period began, C_i = Σ_t c_{i,t} * Π_(s<t) (1 + R_s) with R_t = Σ_i c_{i,t},
-    so they are the contributions in money divided by the portfolio's value at the start of
-    the period and add up to its compounded return, Π (1 + R_t) - 1.
+    since the period began, $$C_i = sum(t=1..T, c_{i,t} * prod(s=1..t-1, 1 + R_s))$$ with
+    $$R_t = sum(i=1..N, c_{i,t})$$, so they are the contributions in money divided by the
+    portfolio's value at the start of the period and add up to its compounded return,
+    $$R = prod(t=1..T, 1 + R_t) - 1$$.
 
     See Bacon, C. R. (2008), "Practical Portfolio Performance Measurement and Attribution",
     2nd edition, Wiley, chapter 5.
@@ -689,8 +691,8 @@ def get_factor_attribution(
     the risk model attribution of Grinold and Kahn (2000). The portfolio's exposure to
     factor f is the weighted sum of the loadings of its assets.
 
-    The formula is as follows, with w_{i,t} and r_{i,t} the weight and return of each of the
-    N assets in period t, beta_{i,f} its loading on each of the K factors f and F_{f,t} the
+    The formula is as follows, with $$w_{i,t}$$ and $$r_{i,t}$$ the weight and return of each of the
+    N assets in period t, $$beta_{i,f}$$ its loading on each of the K factors f and $$F_{f,t}$$ the
     factor returns:
 
     - x_{f,t} = sum(i=1..N, w_{i,t} * beta_{i,f})
@@ -702,7 +704,7 @@ def get_factor_attribution(
     - Timing Return_t = Common Return_t - Tilt Return_t
 
     The contribution is the return earned through factor f, the tilt return that of the
-    average exposure bar(x_f) and the timing return that of moving the exposures around
+    average exposure $$bar(x_f)$$ and the timing return that of moving the exposures around
     their average.
 
     See Grinold, R. C. and Kahn, R. N. (2000), "Active Portfolio Management", 2nd edition,

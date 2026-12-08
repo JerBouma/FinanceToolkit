@@ -33,9 +33,10 @@ def _noncentral_chi_squared(
     value: np.ndarray, degrees: float, noncentrality: np.ndarray, upper: bool
 ) -> np.ndarray:
     """
-    Helper function with the distribution function P(χ² ≤ value) of the non-central
-    chi-squared distribution or, with upper, its complement P(χ² > value): scipy's below
-    SANKARAN_DEGREES degrees of freedom and SANKARAN_NONCENTRALITY, and otherwise the
+    Helper function with the distribution function of the non-central chi-squared
+    distribution, the probability of a value or less, or, with `upper`, its complement:
+    scipy's below
+    `SANKARAN_DEGREES` degrees of freedom and `SANKARAN_NONCENTRALITY`, and otherwise the
     approximation of Sankaran (1963), which Schroder (1989) recommends for the CEV model with
     large arguments. The formula is as follows:
 
@@ -173,7 +174,7 @@ def get_cev(
         211-219.
         - QuantLib's AnalyticCEVEngine takes the coefficient of the futures price, √(v / T)
           here, and agrees within 1e-12; the price also matches a Monte Carlo simulation of
-          the stock with drift r - q.
+          the stock with drift $$r - q$$.
 
         A β above 1 is not accepted: the futures price is then a strict local martingale, so
         the call and put no longer satisfy put-call parity. The put of the example below is

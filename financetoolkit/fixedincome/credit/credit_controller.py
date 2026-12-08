@@ -114,7 +114,7 @@ class CreditFixedIncome:
 
         Notes:
             ICE licenses only the most recent three years of every ICE BofA series to FRED. A
-            start_date earlier than that returns fewer rows rather than an error, and the example
+            `start_date` earlier than that returns fewer rows rather than an error, and the example
             below falls out of that window over time. Go to the ICE source directly for longer
             histories.
 
@@ -205,10 +205,10 @@ class CreditFixedIncome:
 
         - Effective Yield = sum(i=1..N, w_i * y_i)
 
-        Where y_i is the yield of each of the N bonds in the index and w_i its weight by market capitalisation, so it is
-        an index-level yield of the corporate bond market segment rather than a statistic derived from any single bond's
-        coupon. ICE states each bond's yield in conventional terms, compounded at the bond's coupon frequency (ICE Bond
-        Index Methodologies): twice a year for the US indices, so their effective yields compound semi-annually like
+        Where $$y_i$$ is the yield of each of the N bonds in the index and $$w_i$$ its weight by market capitalisation, so
+        it is an index-level yield of the corporate bond market segment rather than a statistic derived from any single
+        bond's coupon. ICE states each bond's yield in conventional terms, compounded at the bond's coupon frequency (ICE
+        Bond Index Methodologies): twice a year for the US indices, so their effective yields compound semi-annually like
         Treasury yields. The yields are decimals.
 
         The effective yield moves with Treasury yields and with credit spreads: the option-adjusted spread of the same
@@ -256,7 +256,7 @@ class CreditFixedIncome:
 
         Notes:
             ICE licenses only the most recent three years of every ICE BofA series to FRED. A
-            start_date earlier than that returns fewer rows rather than an error, and the example
+            `start_date` earlier than that returns fewer rows rather than an error, and the example
             below falls out of that window over time. Go to the ICE source directly for longer
             histories.
         - When the last calendar day of the month takes place on the weekend, weekend observations will occur as a
@@ -351,7 +351,7 @@ class CreditFixedIncome:
 
         - Index_t = Index_{t-1} * (1 + Return_t)
 
-        Where Return_t is the total return of the bonds in the index on day t: the change in their prices plus the
+        Where $$Return_t$$ is the total return of the bonds in the index on day t: the change in their prices plus the
         coupons and accrued interest earned, weighted by market value. The return over any period is the ratio of the
         index values at its end and start minus 1.
 
@@ -398,7 +398,7 @@ class CreditFixedIncome:
 
         Notes:
             ICE licenses only the most recent three years of every ICE BofA series to FRED. A
-            start_date earlier than that returns fewer rows rather than an error, and the example
+            `start_date` earlier than that returns fewer rows rather than an error, and the example
             below falls out of that window over time. Go to the ICE source directly for longer
             histories.
         - When the last calendar day of the month takes place on the weekend, weekend observations will occur as a
@@ -541,7 +541,7 @@ class CreditFixedIncome:
 
         Notes:
             ICE licenses only the most recent three years of every ICE BofA series to FRED. A
-            start_date earlier than that returns fewer rows rather than an error, and the example
+            `start_date` earlier than that returns fewer rows rather than an error, and the example
             below falls out of that window over time. Go to the ICE source directly for longer
             histories.
         - When the last calendar day of the month takes place on the weekend, weekend observations will occur as a
@@ -637,8 +637,8 @@ class CreditFixedIncome:
         corporate curve.
 
         Data source:
-        - U.S. Department of the Treasury, HQM Corporate Bond Yield Curve spot rates and par yields (hqm_YY_YY.xls,
-          hqm_qh_pars.xls):
+        - U.S. Department of the Treasury, HQM Corporate Bond Yield Curve spot rates and par yields (`hqm_YY_YY.xls`,
+          `hqm_qh_pars.xls`):
           https://home.treasury.gov/data/treasury-coupon-issues-and-corporate-bond-yield-curves
         - FRED (Federal Reserve Bank of St. Louis), High Quality Market (HQM) Corporate Bond Spot Rates and Par Yields
           (HQMCB6MT to HQMCB100YR, HQMCB2YRP to HQMCB30YRP):
@@ -668,7 +668,7 @@ class CreditFixedIncome:
 
         Notes:
         - Without a FRED API key the curve comes from the Treasury's own HQM files, which gives the same figures.
-          When a FRED API key is set (the fred_api_key parameter of the FixedIncome class), it comes from FRED,
+          When a FRED API key is set (the `fred_api_key` parameter of the FixedIncome class), it comes from FRED,
           which republishes the Treasury's curve.
         - The rates are returned as decimal fractions (0.0558 for 5.58%).
         - Related measures: the Treasury rates (the Treasury par yield curve), the HQM corporate bond spread.
@@ -759,7 +759,7 @@ class CreditFixedIncome:
         investment grade spread.
 
         Data source:
-        - U.S. Department of the Treasury, HQM Corporate Bond Yield Curve par yields (hqm_qh_pars.xls):
+        - U.S. Department of the Treasury, HQM Corporate Bond Yield Curve par yields (`hqm_qh_pars.xls`):
           https://home.treasury.gov/data/treasury-coupon-issues-and-corporate-bond-yield-curves
         - U.S. Department of the Treasury, Daily Treasury Par Yield Curve Rates (par-yield-curve-rates):
           https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve
@@ -796,7 +796,7 @@ class CreditFixedIncome:
           the Federal Reserve's H.15 release publishes them. That curve starts in 1990 and has no 30-year yield from
           February 2002 to February 2006, so the spread without a FRED API key starts in 1990 and leaves those
           30-year months empty.
-        - When a FRED API key is set (the fred_api_key parameter of the FixedIncome class), the Treasury yields are
+        - When a FRED API key is set (the `fred_api_key` parameter of the FixedIncome class), the Treasury yields are
           FRED's constant maturity series, from 1984.
         - The spreads are returned as decimal fractions (0.0079 for 0.79 percentage points).
         - Related measures: the ICE BofA option-adjusted spread, the HQM corporate bond yield curve.
@@ -888,7 +888,7 @@ class CreditFixedIncome:
 
         Data source:
         - Deutsche Bundesbank, Yields on debt securities outstanding issued by non-MFI corporations and by the public
-          sector (BBSIS/M.I.UMR.RD.EUR.X2000.B.A.A.R.A.A._Z._Z.A, BBSIS/M.I.UMR.RD.EUR.S13.B.A.A.R.A.A._Z._Z.A):
+          sector (BBSIS/`M.I.UMR.RD.EUR.X2000.B.A.A.R.A.A._Z._Z.A`, BBSIS/`M.I.UMR.RD.EUR.S13.B.A.A.R.A.A._Z._Z.A`):
           https://www.bundesbank.de/en/statistics/money-and-capital-markets
         - Reserve Bank of Australia, Aggregate Measures of Australian Corporate Bond Yields (F3, FNFYA3M to FNFYBBB10M):
           https://www.rba.gov.au/statistics/tables/csv/f3-data.csv
@@ -929,7 +929,7 @@ class CreditFixedIncome:
             per country and rating.
 
         Notes:
-        - The United States requires a FRED API key (the fred_api_key of the FixedIncome class); see
+        - The United States requires a FRED API key (the `fred_api_key` of the FixedIncome class); see
           the Moody's corporate bond yields for daily data.
         - The yields are decimal fractions (0.0446 for 4.46%), with one column per country and rating.
 
@@ -1413,7 +1413,7 @@ class CreditFixedIncome:
 
         Notes:
         - The spreads are the latest up to the end date, which need a FRED API key.
-        - For a spread of your own, use short_rate_model.get_implied_default_probability.
+        - For a spread of your own, use `short_rate_model.get_implied_default_probability`.
         - Related measures: the default rates, the survival curve.
 
         As an example:
@@ -1589,15 +1589,14 @@ class CreditFixedIncome:
         - c_i / 2 * sum(P(t_k) * Q(t_k)) + P(T_i) * Q(T_i) + R * Integral(0, T_i, P(t) * lambda(t) * Q(t)) = 1
         - Q(t) = exp(-sum(j=1..i, lambda_j * max(min(t, T_j) - T_{j-1}, 0)))
 
-        Where the par pricing condition, the equation equal to 1, is solved for the hazard rate lambda_i up to T_i with
-        the earlier ones fixed, D_s is
-        the discount factor of the spread curve, c_i the par coupon, Integral(a, b, f) the integral of f over t from
-        a to b (lambda(t) * Q(t) * dt = -dQ(t)), s_i is the option-adjusted spread of maturity T_i, compounded twice a
-        year as ICE adds it to the semi-annual Treasury rates (an option-adjusted spread is a Z-spread once the call
-        options are taken out), P(t) = (1 + r(t))^(-t) the discount factor of the annually compounded US Treasury
-        zero-coupon curve, t_k the semi-annual coupon dates and R the recovery rate. The default integral is exact on
-        the grid of the curve, hazard rate and coupon dates (ISDA CDS Standard Model). The credit triangle
-        λ ≈ s / (1 - R) is its first-order version.
+        Where the par pricing condition, the equation equal to 1, is solved for the hazard rate $$lambda_i$$ up to $$T_i$$
+        with the earlier ones fixed, $$D_s$$ is the discount factor of the spread curve, $$c_i$$ the par coupon,
+        $$Integral(a, b, f)$$ the integral of f over t from a to b (lambda(t) * Q(t) * dt = -dQ(t)), $$s_i$$ is the
+        option-adjusted spread of maturity $$T_i$$, compounded twice a year as ICE adds it to the semi-annual Treasury
+        rates (an option-adjusted spread is a Z-spread once the call options are taken out), $$P(t) = (1 + r(t))^(-t)$$
+        the discount factor of the annually compounded US Treasury zero-coupon curve, $$t_k$$ the semi-annual coupon dates
+        and R the recovery rate. The default integral is exact on the grid of the curve, hazard rate and coupon dates
+        (ISDA CDS Standard Model). The credit triangle λ ≈ s / (1 - R) is its first-order version.
 
         By maturity, the curve is bootstrapped from the six maturity buckets of the ICE BofA
         US Corporate Index (investment grade), each taken at its middle: 2, 4, 6, 8.5 and 12.5
@@ -1729,7 +1728,7 @@ class CreditFixedIncome:
 
         The swaps follow the ISDA CDS Standard Model: the premium is paid quarterly on an
         ACT/360 basis, the premium accrued since the last payment is paid on default, and the
-        protection pays (1 - R) of the notional at the time of default. The par spread is the
+        protection pays ($$1 - R$$) of the notional at the time of default. The par spread is the
         premium at which both legs are worth the same.
 
         The formula for the CDS spread is as follows:
@@ -1739,10 +1738,10 @@ class CreditFixedIncome:
         - Protection Leg = (1 - R) * Integral(0, T, P(t) * lambda(t) * Q(t))
         - CDS Spread = Protection Leg / RPV_01
 
-        Where RPV_01 is the risky annuity (RPV01), Integral(a, b, f) the integral of f over t from a
-        to b, lambda(t) the hazard rate (lambda(t) * Q(t) * dt = -dQ(t)), tau_k the ACT/360 accrual
-        of the k-th quarter, P(t) = (1 + r(t))^(-t) the discount factor of the annually compounded US
-        Treasury zero-coupon curve, Q(t) the survival probability of the piecewise flat hazard rate
+        Where $$RPV_01$$ is the risky annuity (RPV01), $$Integral(a, b, f)$$ the integral of f over t from a
+        to b, $$lambda(t)$$ the hazard rate (lambda(t) * Q(t) * dt = -dQ(t)), $$tau_k$$ the ACT/360 accrual
+        of the k-th quarter, $$P(t) = (1 + r(t))^(-t)$$ the discount factor of the annually compounded US
+        Treasury zero-coupon curve, $$Q(t)$$ the survival probability of the piecewise flat hazard rate
         curve and R the recovery rate. The spread is a simple annual rate on that ACT/360 accrual.
 
         The integrals are exact on the grid of the curve, hazard rate and premium dates, as in the
@@ -1802,8 +1801,8 @@ class CreditFixedIncome:
             ICE licenses only the most recent three years of every ICE BofA series to FRED,
             so the end date must lie within them.
         - The survival curves are calculated as in the survival curve.
-        - For a single name with spreads or hazard rates of your own, use cds_model.get_credit_default_swap and
-          cds_model.get_cds_implied_hazard_rates.
+        - For a single name with spreads or hazard rates of your own, use `cds_model.get_credit_default_swap` and
+          `cds_model.get_cds_implied_hazard_rates`.
 
         As an example:
 
@@ -1884,7 +1883,7 @@ class CreditFixedIncome:
         - Baa = Baa Yield - Treasury Yield_10
         - Baa - Aaa = Baa Yield - Aaa Yield
 
-        Where Treasury Yield_10 is the 10-year Treasury yield. Monthly spreads subtract the monthly
+        Where $$Treasury Yield_10$$ is the 10-year Treasury yield. Monthly spreads subtract the monthly
         average 10-year Treasury constant maturity yield; daily spreads are the ones FRED publishes
         against the daily 10-year yield.
 
@@ -2028,9 +2027,9 @@ class CreditFixedIncome:
         - S_{i,t} = y_{i,t} - y_{i,t}^f
         - GZ Spread_t = mean(S_{i,t})
 
-        Where y_{i,t} is the yield of bond i in month t and y_{i,t}^f that of its synthetic Treasury. To split the
+        Where $$y_{i,t}$$ is the yield of bond i in month t and $$y_{i,t}^f$$ that of its synthetic Treasury. To split the
         spread, they regress the log spread of every bond on the issuer's distance to default (from the Merton model, a
-        measure of the expected default risk) and the bond's characteristics Z_{i,t} (such as its duration, amount
+        measure of the expected default risk) and the bond's characteristics $$Z_{i,t}$$ (such as its duration, amount
         outstanding, coupon, age and whether it is callable), and the excess bond premium is the average gap between the
         spreads and the spreads that regression predicts:
 
@@ -2038,9 +2037,9 @@ class CreditFixedIncome:
         - Fitted S_{i,t} = exp(beta * DD_{i,t} + gamma^T * Z_{i,t} + sigma^2 / 2)
         - EBP_t = mean(S_{i,t} - Fitted S_{i,t})
 
-        Where sigma is the standard deviation of the regression errors epsilon. The Federal Reserve Board updates the
-        series monthly from 1973, with the probability of a recession over the next twelve months that a probit model of
-        the premium and other financial indicators implies (Favara, Gilchrist, Lewis and Zakrajšek, 2016). The spread
+        Where $$sigma$$ is the standard deviation of the regression errors $$epsilon$$. The Federal Reserve Board updates
+        the series monthly from 1973, with the probability of a recession over the next twelve months that a probit model
+        of the premium and other financial indicators implies (Favara, Gilchrist, Lewis and Zakrajšek, 2016). The spread
         and premium are decimals, the probability a fraction.
 
         A rising premium means investors demand more for credit risk than default expectations justify, a sign that the
@@ -2066,7 +2065,7 @@ class CreditFixedIncome:
         Also known as: GZ spread, Gilchrist-Zakrajšek spread, EBP.
 
         Data source:
-        - Federal Reserve Board, GZ credit spread and excess bond premium (ebp_csv):
+        - Federal Reserve Board, GZ credit spread and excess bond premium (`ebp_csv`):
           https://www.federalreserve.gov/econres/notes/feds-notes/ebp_csv.csv
 
         Args:
@@ -2161,9 +2160,9 @@ class CreditFixedIncome:
 
         - Cost of Borrowing = sum(k=1..K, w_k * r_k)
 
-        Where r_k is the rate on new loans of category k (short and long rate fixation, small and large loans) and w_k
-        its share of the new business volume. It is an annualised agreed rate: the rate the bank and the company agree
-        on, converted to a rate compounded once a year, as a decimal.
+        Where $$r_k$$ is the rate on new loans of category k (short and long rate fixation, small and large loans) and
+        $$w_k$$ its share of the new business volume. It is an annualised agreed rate: the rate the bank and the company
+        agree on, converted to a rate compounded once a year, as a decimal.
 
         A rising cost of borrowing tightens financing for companies and usually follows the policy rates and the Euribor
         with a lag, as loans reprice. The gap between member states shows fragmentation: in the euro area debt crisis

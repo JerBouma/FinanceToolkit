@@ -102,7 +102,7 @@ def get_var_historic(
 def get_expectile(returns: np.ndarray, alpha: float) -> float:
     """
     The alpha expectile of a sample: the value e at which the asymmetrically weighted gains above it
-    and losses below it balance, alpha * SUM(max(r - e, 0)) = (1 - alpha) * SUM(max(e - r, 0)).
+    and losses below it balance, $$alpha * sum(max(r - e, 0)) = (1 - alpha) * sum(max(e - r, 0))$$.
 
     Args:
         returns (np.ndarray): The returns, without NaN.
@@ -128,7 +128,7 @@ def get_var_expectile(
 ) -> pd.Series | pd.DataFrame | float:
     """
     Calculate the expectile Value at Risk of returns: the alpha expectile, the level below which the expected
-    shortfall weighted by 1 - alpha balances the expected gain above it weighted by alpha.
+    shortfall weighted by $$1 - alpha$$ balances the expected gain above it weighted by alpha.
 
     The formula is as follows:
 
@@ -189,7 +189,7 @@ def get_var_gaussian(
     - VaR = mean + z_alpha * std
 
     Where `z_alpha` is the standard normal quantile at `alpha` and `std` is the sample
-    standard deviation (with n - 1 in the denominator), the estimator every parametric VaR
+    standard deviation (with $$n - 1$$ in the denominator), the estimator every parametric VaR
     and CVaR in this module uses. See `get_var_cornish_fisher` for the version that corrects the
     quantile for the skewness and kurtosis of the returns.
 
@@ -243,7 +243,7 @@ def get_kernel_bandwidth(samples: np.ndarray) -> np.ndarray:
 
     - h = Std * (4 / (3 * n))^(1/5)
 
-    Where Std is the sample standard deviation (with n - 1 in the denominator) and n the
+    Where Std is the sample standard deviation (with $$n - 1$$ in the denominator) and n the
     number of returns.
 
     Shares similar logic:
@@ -312,7 +312,7 @@ def get_var_kernel(
     - mean(Phi((VaR - Return_i) / h)) = alpha
     - h = Std * (4 / (3 * n))^(1 / 5)
 
-    Where the VaR solves the first line and Phi is the standard normal distribution.
+    Where the VaR solves the first line and $$Phi$$ is the standard normal distribution.
 
     For more information see:
 
@@ -348,7 +348,7 @@ def get_gpd_profile_log_likelihood(
 ) -> np.ndarray:
     """
     Calculate the profile log-likelihood of a Generalized Pareto Distribution (GPD): the highest
-    log-likelihood of the excesses for each value of theta = xi / beta.
+    log-likelihood of the excesses for each value of $$theta = xi / beta$$.
 
     For a fixed theta the likelihood equations of the GPD solve in closed form (Davison and Smith
     1990, Grimshaw 1993), which reduces the two-parameter Maximum Likelihood fit to a search over
@@ -358,8 +358,8 @@ def get_gpd_profile_log_likelihood(
     - beta(theta) = xi(theta) / theta
     - l(theta) = -n * ln(beta(theta)) - n * (1 + xi(theta))
 
-    Where y_i are the n excesses over the threshold. Theta lies above -1 / max(y_i), where every
-    1 + theta * y_i is positive; a theta with xi(theta) <= -1 gets a log-likelihood of minus infinity,
+    Where $$y_i$$ are the n excesses over the threshold. Theta lies above $$-1 / max(y_i)$$, where every
+    $$1 + theta * y_i$$ is positive; a theta with $$xi(theta) <= -1$$ gets a log-likelihood of minus infinity,
     since the likelihood is unbounded there (the GPD then has no Maximum Likelihood estimate).
 
     For more information about the method, see the following papers:
@@ -410,12 +410,12 @@ def get_gpd_profile_log_likelihood(
 def fit_generalized_pareto(excesses: np.ndarray | pd.Series) -> tuple[float, float]:
     """
     Fit a Generalized Pareto Distribution (GPD) to excesses over a threshold by Maximum Likelihood:
-    the shape xi and scale beta of the tail.
+    the shape $$xi$$ and scale beta of the tail.
 
     The fit maximizes the profile log-likelihood of `get_gpd_profile_log_likelihood` over theta =
     xi / beta: first on a grid of theta * max(excesses) from just above -1 to 10,000 (fine near -1 and
     near 0), then with a bounded Brent search between the grid points around the best one. The
-    exponential distribution (xi = 0) is the limit as theta goes to 0, which the grid approaches
+    exponential distribution ($$xi = 0$$) is the limit as theta goes to 0, which the grid approaches
     from both sides. The log-density of the GPD is:
 
     - ln f(y) = -ln(beta) - (1 + 1 / xi) * ln(1 + xi * y / beta) for xi ≠ 0
@@ -492,9 +492,9 @@ def get_generalized_pareto_fit(
     the shape and scale of the extreme losses with their standard errors.
 
     By the Pickands-Balkema-de Haan theorem, the losses above a high threshold u follow a GPD for a wide
-    class of distributions. The shape xi says how heavy the tail is: xi > 0 is a power-law tail (as
-    Student-t returns, with tail index 1 / xi), xi = 0 an exponential tail (as normal returns) and
-    xi < 0 a tail with a finite end point. The fit is the base of the Extreme Value Theory VaR and
+    class of distributions. The shape $$xi$$ says how heavy the tail is: $$xi > 0$$ is a power-law tail (as
+    Student-t returns, with tail index $$1 / xi$$), $$xi = 0$$ an exponential tail (as normal returns) and
+    $$xi < 0$$ a tail with a finite end point. The fit is the base of the Extreme Value Theory VaR and
     Expected Shortfall (`get_var_evt`, `cvar_model.get_cvar_evt`).
 
     The formula is as follows:
@@ -506,11 +506,11 @@ def get_generalized_pareto_fit(
     - Scale Standard Error = beta * sqrt(2 * (1 + xi) / N_u)
     - Exceedance Probability = N_u / n
 
-    Where y_i are the excesses of every Loss_i > u, the shape xi and the scale beta maximize the sum of
-    ln(f(y_i)), u is the `threshold_percentile` percentile of the losses (linear interpolation) or the given
-    `threshold`, N_u the number of losses above u and n the number of losses. The standard errors are
+    Where $$y_i$$ are the excesses of every $$Loss_i > u$$, the shape $$xi$$ and the scale beta maximize the sum of
+    $$ln(f(y_i))$$, u is the `threshold_percentile` percentile of the losses (linear interpolation) or the given
+    `threshold`, $$N_u$$ the number of losses above u and n the number of losses. The standard errors are
     the asymptotic ones of the Maximum Likelihood estimator (the inverse Fisher information), which hold
-    for xi > -0.5; below that they are NaN.
+    for $$xi > -0.5$$; below that they are NaN.
 
     For more information about the method, see the following sources:
 
@@ -666,9 +666,9 @@ def get_gpd_tail_loss(
     - VaR_loss = u + (beta / xi) * ((alpha / p)^(-xi) - 1) for xi ≠ 0
     - VaR_loss = u - beta * ln(alpha / p) for xi = 0
 
-    Where u is the threshold, xi and beta the fitted shape and scale and p the exceedance probability.
-    The term ((alpha / p)^(-xi) - 1) / xi is evaluated as expm1(-xi * ln(alpha / p)) / xi, which stays
-    exact as xi approaches 0 and meets the exponential limit there.
+    Where u is the threshold, $$xi$$ and beta the fitted shape and scale and p the exceedance probability.
+    The term $$((alpha / p)^(-xi) - 1) / xi$$ is evaluated as $$(exp(-xi * ln(alpha / p)) - 1) / xi$$ with
+    numpy's `expm1` for the numerator, which stays exact as $$xi$$ approaches 0 and meets the exponential limit there.
 
     Args:
         threshold (np.ndarray): The loss threshold u per asset.
@@ -717,7 +717,7 @@ def get_mean_excess_function(
     exceed each of a range of thresholds, used to choose the threshold of a Generalized Pareto fit.
 
     Above a threshold where the losses follow a Generalized Pareto Distribution, the mean excess is a
-    straight line in the threshold with slope xi / (1 - xi): rising for a heavy (power-law) tail, flat for
+    straight line in the threshold with slope $$xi / (1 - xi)$$: rising for a heavy (power-law) tail, flat for
     an exponential tail and falling for a tail with an end point. A good threshold is the lowest one above
     which the plot is close to linear (Davison and Smith 1990).
 
@@ -726,8 +726,8 @@ def get_mean_excess_function(
     - Loss_i = -Return_i
     - e(u) = sum(i=1..n, max(Loss_i - u, 0)) / N_u
 
-    Where N_u is the number of losses above u, so e(u) is the average excess of those losses, and u is the quantile of
-    the losses at each of `quantiles` (linear interpolation).
+    Where $$N_u$$ is the number of losses above u, so $$e(u)$$ is the average excess of those losses, and u is the
+    quantile of the losses at each of `quantiles` (linear interpolation).
 
     For more information about the method, see the following sources:
 
@@ -824,7 +824,7 @@ def warn_too_few_exceedances(
 ) -> None:
     """
     Log, once for all columns and periods, where the EVT VaR or CVaR is NaN: where fewer than
-    MINIMUM_NUMBER_OF_EXCEEDANCES losses lie above the threshold (see `fit_gpd_tail`).
+    `MINIMUM_NUMBER_OF_EXCEEDANCES` losses lie above the threshold (see `fit_gpd_tail`).
 
     Args:
         returns (pd.Series | pd.DataFrame): The returns, optionally with a (period, date)
@@ -1032,11 +1032,11 @@ def get_var_studentt(
     cannot be identified.
 
     Note that the scale of a Student-T distribution is *not* its standard deviation:
-    the two are related by std = scale * SQRT(v / (v - 2)), and only for v > 2,
+    the standard deviation is the scale times $$sqrt(v / (v - 2))$$, and only for $$v > 2$$,
     since a Student-T with two or fewer degrees of freedom has no finite Variance at
     all. Using the fitted scale rather than rescaling the sample standard deviation
     therefore keeps the estimate well defined for every fitted v (heavily fat-tailed
-    return samples routinely fit below v = 2), and matches the convention used by
+    return samples routinely fit below $$v = 2$$), and matches the convention used by
     `cvar_model.get_cvar_studentt`. It also avoids the classic overstatement of risk
     that results from multiplying the sample standard deviation by the *unscaled*
     `t_v^-1(alpha)` quantile.
@@ -1096,7 +1096,7 @@ def get_var_cornish_fisher(
     - VaR = Mean + z_cf * Std
 
     Where z is the gaussian quantile at `alpha`, S is the skewness, K is the
-    excess (Fisher) kurtosis and Mean and Std the mean and the sample standard deviation (with n - 1 in the
+    excess (Fisher) kurtosis and Mean and Std the mean and the sample standard deviation (with $$n - 1$$ in the
     denominator) of `returns`.
 
     The expansion is only a valid quantile function while it is monotone in `z`, which
@@ -1223,11 +1223,11 @@ def get_marginal_var(
     - Beta_i = Cov(Return_i, Portfolio Return) / Var(Portfolio Return)
     - Marginal VaR_i = Beta_i * Portfolio VaR
 
-    The covariances and standard deviations are sample estimates (with n - 1 in the
-    denominator), the same estimator as the portfolio VaR. An asset with Beta_i > 1 contributes
+    The covariances and standard deviations are sample estimates (with $$n - 1$$ in the
+    denominator), the same estimator as the portfolio VaR. An asset with $$Beta_i > 1$$ contributes
     disproportionately to portfolio risk (adding to it increases portfolio VaR by more
-    than the asset's own weight would suggest), while Beta_i < 1 (and especially
-    Beta_i < 0) indicates a diversifying holding. Returns are expected on common dates;
+    than the asset's own weight would suggest), while $$Beta_i < 1$$ (and especially
+    $$Beta_i < 0$$) indicates a diversifying holding. Returns are expected on common dates;
     rows with a missing return are dropped.
 
     For more information about the method, see the following sources:
@@ -1377,9 +1377,9 @@ def get_liquidity_cost(
     - Liquidity Cost = 0.5 * (Mean(S) + a * Std(S))
 
     Where S are the relative spreads (the spread divided by the mid price) and Std the
-    sample standard deviation (with n - 1 in the denominator). Without a `spread_scaling` a, the paper's choice
-    applies: a is set so that Mean(S) + a * Std(S) is the empirical (1 - alpha) percentile
-    of the spreads, which makes the cost 0.5 * Quantile(S, 1 - alpha) (linear
+    sample standard deviation (with $$n - 1$$ in the denominator). Without a `spread_scaling` a, the paper's choice
+    applies: a is set so that $$Mean(S) + a * Std(S)$$ is the empirical ($$1 - alpha$$) percentile
+    of the spreads, which makes the cost 0.5 * Quantile(S, $$1 - alpha$$) (linear
     interpolation, as the historic VaR), since spreads are far from normally distributed.
 
     The spreads are best quoted spreads, such as the average relative spread of each day
@@ -1486,12 +1486,13 @@ def get_var_garch(
     - VaR(t+1) = Mu + Volatility(t+1) * Quantile(z, alpha)
     - CVaR(t+1) = Mu + Volatility(t+1) * bar(z_alpha)
 
-    Where CVaR is the Conditional Value at Risk, z_s are the standardized residuals of the fitted returns, bar(z_alpha)
-    their mean at or below Quantile(z, alpha), Mu and Volatility(t+1) are the constant mean and the one-step volatility
-    forecast of the model fitted by maximum likelihood (see `garch_model.get_garch_family_rolling_forecast`), F_inv the
-    quantile of its standardized innovation distribution and ES_F(alpha) = E[z | z <= F^-1(alpha)] its expected
-    shortfall (see `garch_model.get_standardized_quantile` and `garch_model.get_standardized_expected_shortfall`), both
-    with the fitted Shape and Skew.
+    Where CVaR is the Conditional Value at Risk, $$z_s$$ are the standardized residuals of the fitted returns,
+    $$bar(z_alpha)$$ their mean at or below $$Quantile(z, alpha)$$, Mu and Volatility(t+1) are the constant mean and the
+    one-step volatility forecast of the model fitted by maximum likelihood (see
+    `garch_model.get_garch_family_rolling_forecast`), $$F_inv$$ the quantile of its standardized innovation distribution
+    and $$ES_F(alpha)$$, the mean of z where $$z <= F_inv(alpha)$$, its expected shortfall (see
+    `garch_model.get_standardized_quantile` and `garch_model.get_standardized_expected_shortfall`), both with the fitted
+    Shape and Skew.
 
     Without a window size the model is fitted on all returns of every column (or of every
     period of a 'within period' index) and the result is the VaR of the period after the last

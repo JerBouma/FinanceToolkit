@@ -36,8 +36,8 @@ def get_log_of_total_assets(
 
     Notes:
     - Ohlson (1980) deflates Total Assets by the US GNP implicit price-level deflator rebased to
-      1968 = 100 (SIZE = ln(Total Assets / index)), which keeps SIZE on the scale the coefficients
-      were estimated on. Without the deflator, SIZE is higher by ln(index) and the O-Score lower by
+      1968 = 100 ($$SIZE = ln(Total Assets / I)$$ with I the index), which keeps SIZE on the scale the
+      coefficients were estimated on. Without the deflator, SIZE is higher by $$ln(I)$$ and the O-Score lower by
       0.407 times that: about 2.7 with the US price level of the 2020s at an index of about 700; the
       ranking of companies within a period is the same either way.
     - The total assets are taken in the units of the statements (currency units, not thousands or
@@ -146,7 +146,7 @@ def get_negative_equity_indicator(
       therefore the estimated probability of bankruptcy. Ohlson (1980) is explicit that this is
       deliberate — OENEG is a discontinuity correction on the leverage term, not a distress signal in
       its own right. A firm with negative equity necessarily has a Total Liabilities to Total Assets
-      ratio above 1, so the 6.03 * TLTA term is already extreme for exactly these firms; OENEG damps
+      ratio above 1, so the $$6.03 * TLTA$$ term is already extreme for exactly these firms; OENEG damps
       that term back down rather than adding further distress on top of it. The two coefficients must
       therefore be read together, and OENEG must never be used as a standalone indicator.
     """
@@ -359,7 +359,7 @@ def get_ohlson_o_score(
       0.038, i.e. 3.8% (in probability terms, after the logistic transform) — the threshold that
       minimized the sum of Type I and Type II misclassification errors on his sample, and deliberately
       far below the naive 0.50 midpoint because bankruptcy is a rare event. In raw O-Score terms that
-      corresponds to ln(0.038 / 0.962), i.e. approximately -3.23. As with the Altman Z-Score, thresholds
+      corresponds to $$ln(0.038 / 0.962)$$, i.e. approximately -3.23. As with the Altman Z-Score, thresholds
       should be interpreted with caution and alongside further fundamental analysis.
     - The Funds from Operations line item of the original FUTL term is approximated with the Operating
       Cash Flow, see `get_funds_from_operations_to_total_liabilities_ratio`, so the absolute O-Score

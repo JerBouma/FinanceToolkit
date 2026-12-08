@@ -73,7 +73,7 @@ def filter_columns(
 
     Works on pd.DataFrame, dicts of pd.DataFrame (multi-ticker financial
     statements), and passes through pd.Series, scalars, and any other type
-    unchanged.  When *show_columns* is None the result is returned unmodified.
+    unchanged.  When *`show_columns`* is None the result is returned unmodified.
 
     Args:
         result: The value returned by a controller ``get_*`` method.
@@ -111,7 +111,7 @@ def filter_columns(
 
 def _shown_columns_method(function: Callable, position: int) -> Callable:
     """
-    Wrap a method so that its result keeps only the columns its show_columns argument names.
+    Wrap a method so that its result keeps only the columns its `show_columns` argument names.
 
     Args:
         function (Callable): The method, with a show_columns parameter.
@@ -137,9 +137,9 @@ def _shown_columns_method(function: Callable, position: int) -> Callable:
 
 def filter_shown_columns(cls: FilteredClass) -> FilteredClass:
     """
-    Class decorator that applies the show_columns parameter of every method that has one,
+    Class decorator that applies the `show_columns` parameter of every method that has one,
     so that each method returns its full result and the columns are selected in one place,
-    the same way for every method (see filter_columns).
+    the same way for every method (see `filter_columns`).
 
     Args:
         cls (FilteredClass): The class.
@@ -169,19 +169,19 @@ def _filter_dataframe_columns(
     df: pd.DataFrame,
     show_columns: list[str],
 ) -> pd.DataFrame:
-    """Internal helper: filter a single DataFrame to *show_columns*.
+    """Internal helper: filter a single DataFrame to *`show_columns`*.
 
     Resolution order:
         1. MultiIndex *columns* — filter by any column level, outermost first (e.g.
         OHLCV type in historical data where columns are ``(metric, ticker)``, or a
         coefficient name in a factor model where columns are ``(ticker, coefficient)``).
         2. Flat *columns* — filter columns whose string representation appears in
-        *show_columns*.
+        *`show_columns`*.
         3. MultiIndex *index* (fallback) — filter by any index level (e.g.
         financial-statement line items in multi-ticker data where the row index
-        is ``(ticker, line_item)``, or ``(line_item, lag)`` with several lags).
+        is ``(ticker, `line_item`)``, or ``(`line_item`, lag)`` with several lags).
         4. Flat *index* (fallback) — filter by the index values whose string
-        representation appears in *show_columns* (e.g. single-ticker income
+        representation appears in *`show_columns`* (e.g. single-ticker income
         statement where rows are individual line items).
 
     If none of the above yield any matches the original DataFrame is returned
@@ -445,7 +445,7 @@ def apply_over_trading_days(
     """
     Apply a calculation along the dates of a table (a shift, a change, a rolling window) so
     that each ticker counts its own trading days: a ticker that did not trade on some dates
-    (see get_days_without_values) is calculated on the dates it did and placed back, empty on
+    (see `get_days_without_values`) is calculated on the dates it did and placed back, empty on
     the others. The day after a holiday is then compared with the ticker's last trading day
     rather than with the empty holiday, and a window of n periods holds n of its own days.
 

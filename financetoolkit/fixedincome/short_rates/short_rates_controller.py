@@ -87,7 +87,7 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
         2ab ≥ σ² (the Feller condition, Feller 1951, reported as the Feller Ratio 2ab / σ²,
         which meets it at 1 or more) and can otherwise touch zero. Both give bond prices, and
         so a full zero-coupon curve, in closed form. The half-life is the time it takes to
-        close half the gap to the long-run mean, ln(2) / a.
+        close half the gap to the long-run mean, $$ln(2) / a$$.
 
         The models describe a continuously compounded short rate, so the yields are converted
         to continuous compounding first (US bill yields from their bond-equivalent quote). The
@@ -486,11 +486,11 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
         - Payer Swaption = sum(c_i * ZBP(T, T_i, X_i))
         - Receiver Swaption = sum(c_i * ZBC(T, T_i, X_i))
 
-        Where T is the expiry, T_i the fixed payment dates every 1 / m years after it, with m the number of fixed
-        payments a year, K the strike, c_i = K / m the coupon on T_i, with 1 added to the last coupon c_n on the date
-        T_n, P(T, T_i, x) the bond price at expiry in state x of the model and ZBP and ZBC the zero-coupon bond puts and
-        calls of the model. x_star is the state x* at which the coupon bond prices sum to 1, and X_i = P(T, T_i, x_star)
-        is the strike of the put or call on the zero-coupon bond of T_i.
+        Where T is the expiry, $$T_i$$ the fixed payment dates every $$1 / m$$ years after it, with m the number of fixed
+        payments a year, K the strike, $$c_i = K / m$$ the coupon on $$T_i$$, with 1 added to the last coupon $$c_n$$ on
+        the date $$T_n$$, $$P(T, T_i, x)$$ the bond price at expiry in state x of the model and ZBP and ZBC the
+        zero-coupon bond puts and calls of the model. $$x_star$$ is the state x* at which the coupon bond prices sum to 1,
+        and $$X_i = P(T, T_i, x_star)$$ is the strike of the put or call on the zero-coupon bond of $$T_i$$.
 
         The formula for the Bermudan swaption on the tree is as follows:
 
@@ -499,8 +499,8 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
         - Receiver Exercise Value = B(T_k) - 1
 
         Where Option Next is the option's value on the next date of the tree, the exercise value counts on the exercise
-        dates T_0 = T, T_1 to T_{n-1}, and B(T_k) is the value on the tree of the coupon bond's payments after T_k. The
-        price is per 1 of notional (0.01 is 1% of the notional).
+        dates $$T_0 = T$$, $$T_1$$ to $$T_{n-1}$$, and $$B(T_k)$$ is the value on the tree of the coupon bond's payments
+        after $$T_k$$. The price is per 1 of notional (0.01 is 1% of the notional).
 
         The short rate and the model parameters are continuously compounded. The zero-coupon
         curve is annually compounded, and the strike is a nominal annual rate paid m times a
@@ -564,12 +564,12 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
           the short rate model), and the Feller Ratio there shows whether its process stays
           away from zero.
         - The at-the-money strike is the forward swap rate of the swap rate on the government curve, starting at the
-          expiry, and the number of fixed payments a year m is fixed_frequency.
-        - The calibration is that of the short rate model, on the history of the short_rate yield up to the end date
+          expiry, and the number of fixed payments a year m is `fixed_frequency`.
+        - The calibration is that of the short rate model, on the history of the `short_rate` yield up to the end date
           only, with the yield converted from its quote convention.
         - The zero-coupon curve is that of the end date, bootstrapped from the par yields.
-        - The closed-form prices are those of short_rate_model.get_swaption and the zero coupon bond option, the
-          Bermudan swaption that of trinomial_tree_model.get_bermudan_swaption.
+        - The closed-form prices are those of `short_rate_model.get_swaption` and the zero coupon bond option, the
+          Bermudan swaption that of `trinomial_tree_model.get_bermudan_swaption`.
 
         As an example:
 

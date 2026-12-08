@@ -68,7 +68,7 @@ class VolatilityRisk:
     ) -> pd.DataFrame | None:
         """
         The realized measure of the realized GARCH (method="realized"): the daily Parkinson
-        (1980) variance (ln(High_t / Low_t))^2 / (4 ln 2) of every ticker, None for the other
+        (1980) variance $$ln(High_t / Low_t)^2 / (4 * ln(2))$$ of every ticker, None for the other
         models. A day without a positive range (a missing or flat bar) has no measure.
         """
         if method != "realized":
@@ -118,7 +118,7 @@ class VolatilityRisk:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Calculate the conditional variance (sigma_t^2) of the returns with a GARCH model: how volatile each
+        Calculate the conditional variance ($$sigma_t^2$$) of the returns with a GARCH model: how volatile each
         period is expected to be given the shocks before it, as volatility clusters.
 
         The conditional variance of a GARCH model is the variance of a return given everything known before it. Returns
@@ -130,11 +130,12 @@ class VolatilityRisk:
         feeds into the variance: bad news can weigh more than good news, the volatility can be modelled in logs or in
         another power, and a shock can fade slowly or never.
 
-        Every model works with the shock e_t of a period, the return r_t less its expected value (the return itself
-        when the mean is zero), and the standardized shock z_t = e_t / sigma_t, which the model assumes to be drawn
-        from a fixed distribution with mean 0 and variance 1, such as the normal or the fat-tailed Student-t. The
-        parameters are those that make the observed returns most likely (maximum likelihood), and the model then
-        filters a variance for every period; its square root is the conditional volatility.
+        Every model works with the shock $$e_t$$ of a period, the return $$r_t$$ less its expected value (the return
+        itself when the mean is zero), and the standardized shock $$z_t = e_t / sigma_t$$, which the model assumes to be
+        drawn from a fixed distribution with mean 0 and variance 1, such as the normal or the fat-tailed Student-t. The
+        parameters are those that make the observed returns most likely (maximum likelihood), and the model then filters a
+        variance for every period; its square root is the conditional volatility. `get_garch_parameters` gives each
+        parameter under its name, such as Omega for $$omega$$, Alpha for $$alpha$$ and Beta for $$beta$$.
 
         A high conditional variance marks a turbulent period. How fast it returns to its long-run level after a
         shock, the persistence, sets how long a turbulent period lasts; daily returns typically show a persistence
@@ -148,50 +149,50 @@ class VolatilityRisk:
 
         The formula for the Generalized Autoregressive Conditional Heteroskedasticity Model is as follows:
 
-        - sigma_t^2 = Omega + Alpha * e(t-1)^2 + Beta * sigma(t-1)^2
+        - sigma_t^2 = omega + alpha * e(t-1)^2 + beta * sigma(t-1)^2
 
-        Where sigma_t^2 is the conditional variance of period t, e(t-1) the shock of the period before (the return
-        less its mean), Omega a positive constant, Alpha the reaction to the last shock and Beta the weight of the last
-        variance. With Alpha + Beta below 1 the variance reverts to its long-run level Omega / (1 - Alpha - Beta), and
-        Alpha + Beta is its persistence. A high Alpha makes the variance spike after a large move, a high Beta makes
-        it fade slowly. The model is symmetric: a fall and a rise of the same size raise the variance equally, while
-        in equity returns a fall tends to raise it more.
+        Where $$sigma_t^2$$ is the conditional variance of period t, $$e(t-1)$$ the shock of the period before (the return
+        less its mean), $$omega$$ a positive constant, $$alpha$$ the reaction to the last shock and $$beta$$ the weight of
+        the last variance. With $$alpha + beta$$ below 1 the variance reverts to its long-run level
+        $$omega / (1 - alpha - beta)$$, and $$alpha + beta$$ is its persistence. A high $$alpha$$ makes the variance spike
+        after a large move, a high $$beta$$ makes it fade slowly. The model is symmetric: a fall and a rise of the same
+        size raise the variance equally, while in equity returns a fall tends to raise it more.
 
         The Glosten-Jagannathan-Runkle GARCH (GJR-GARCH) of Glosten, Jagannathan and Runkle (1993) adds a leverage
         term to the GARCH: a negative shock (bad news) raises the variance by more than a positive shock of the same
         size, the asymmetry that equity returns show and the GARCH cannot capture.
 
-        The formula for the Glosten-Jagannathan-Runkle GARCH marks the negative shocks e_t with the indicator I_t:
+        The formula for the Glosten-Jagannathan-Runkle GARCH marks the negative shocks $$e_t$$ with the indicator $$I_t$$:
 
         - I_t = 1 if e_t < 0
         - I_t = 0 if e_t >= 0
 
-        The variance then adds the leverage term Gamma times the squared shock for a negative shock only, with
-        sigma_t^2 the conditional variance of period t, e(t-1) the shock of the period before, Omega a positive
-        constant, Alpha the reaction to any shock and Beta the weight of the last variance:
+        The variance then adds the leverage term $$gamma$$ times the squared shock for a negative shock only, with
+        $$sigma_t^2$$ the conditional variance of period t, $$e(t-1)$$ the shock of the period before, $$omega$$ a
+        positive constant, $$alpha$$ the reaction to any shock and $$beta$$ the weight of the last variance:
 
-        - sigma_t^2 = Omega + (Alpha + Gamma * I(t-1)) * e(t-1)^2 + Beta * sigma(t-1)^2
+        - sigma_t^2 = omega + (alpha + gamma * I(t-1)) * e(t-1)^2 + beta * sigma(t-1)^2
 
-        A positive Gamma is the leverage effect: a fall raises the variance by Alpha + Gamma times its square, a rise
-        by Alpha. For a symmetric distribution of the shocks the persistence is Alpha + Gamma / 2 + Beta.
+        A positive $$gamma$$ is the leverage effect: a fall raises the variance by $$alpha + gamma$$ times its square, a
+        rise by $$alpha$$. For a symmetric distribution of the shocks the persistence is $$alpha + gamma / 2 + beta$$.
 
         The Exponential GARCH (EGARCH) of Nelson (1991) models the logarithm of the variance, which keeps the variance
         positive without constraints on the parameters, and lets the sign of a shock as well as its size move the
         variance.
 
-        The formula for the Exponential GARCH first measures the shock e_t in units of the conditional volatility
-        sigma_t, the standardized shock z_t:
+        The formula for the Exponential GARCH first measures the shock $$e_t$$ in units of the conditional volatility
+        $$sigma_t$$, the standardized shock $$z_t$$:
 
         - z_t = e_t / sigma_t
 
-        The log variance then reacts to the size of the last standardized shock above its expected size for a
-        standard normal shock, sqrt(2 / pi), and to its sign, with Omega a constant, Alpha the weight of the size,
-        Gamma the weight of the sign and Beta the weight of the last log variance:
+        The log variance then reacts to the size of the last standardized shock above its expected size for a standard
+        normal shock, $$sqrt(2 / pi)$$, and to its sign, with $$omega$$ a constant, $$alpha$$ the weight of the size,
+        $$gamma$$ the weight of the sign and $$beta$$ the weight of the last log variance:
 
-        - ln(sigma_t^2) = Omega + Alpha * (abs(z(t-1)) - sqrt(2 / pi)) + Gamma * z(t-1) + Beta * ln(sigma(t-1)^2)
+        - ln(sigma_t^2) = omega + alpha * (abs(z(t-1)) - sqrt(2 / pi)) + gamma * z(t-1) + beta * ln(sigma(t-1)^2)
 
-        A negative Gamma is the leverage effect: a fall raises the variance more than a rise of the same size. Beta
-        is the persistence of the log variance. Because a shock enters in standardized units, a large shock moves
+        A negative $$gamma$$ is the leverage effect: a fall raises the variance more than a rise of the same size.
+        $$beta$$ is the persistence of the log variance. Because a shock enters in standardized units, a large shock moves
         the variance less than in the GARCH, where it enters squared.
 
         The Integrated GARCH (IGARCH) of Engle and Bollerslev (1986) restricts the weights of the last squared shock
@@ -199,84 +200,83 @@ class VolatilityRisk:
 
         The formula for the Integrated GARCH is as follows:
 
-        - sigma_t^2 = Omega + Alpha * e(t-1)^2 + (1 - Alpha) * sigma(t-1)^2
+        - sigma_t^2 = omega + alpha * e(t-1)^2 + (1 - alpha) * sigma(t-1)^2
 
-        Where sigma_t^2 is the conditional variance of period t, e(t-1) the shock of the period before, Omega a
-        constant and Alpha the reaction to the last shock. With Omega at 0 it is the exponentially
-        weighted moving average of RiskMetrics, which sets 1 - Alpha to 0.94 for daily returns. Its forecast does not
-        revert to a long-run level: the variance of today is the best guess for every future period (plus Omega for
-        every step), which suits returns whose persistence is close to one but overstates long-horizon risk after a
-        turbulent period.
+        Where $$sigma_t^2$$ is the conditional variance of period t, $$e(t-1)$$ the shock of the period before, $$omega$$
+        a constant and $$alpha$$ the reaction to the last shock. With $$omega$$ at 0 it is the exponentially weighted
+        moving average of RiskMetrics, which sets $$1 - alpha$$ to 0.94 for daily returns. Its forecast does not revert to
+        a long-run level: the variance of today is the best guess for every future period (plus $$omega$$ for every step),
+        which suits returns whose persistence is close to one but overstates long-horizon risk after a turbulent period.
 
-        The Asymmetric Power ARCH (APARCH) of Ding, Granger and Engle (1993) models a power Delta of the volatility,
-        estimated from the data instead of fixed at 2, with a leverage rotation Gamma. They found that the absolute
+        The Asymmetric Power ARCH (APARCH) of Ding, Granger and Engle (1993) models a power $$delta$$ of the volatility,
+        estimated from the data instead of fixed at 2, with a leverage rotation $$gamma$$. They found that the absolute
         returns of stocks remember their past longer than the squared returns, which a free power can capture.
 
         The formula for the Asymmetric Power ARCH is as follows:
 
-        - sigma_t^Delta = Omega + Alpha * (abs(e(t-1)) - Gamma * e(t-1))^Delta + Beta * sigma(t-1)^Delta
+        - sigma_t^delta = omega + alpha * (abs(e(t-1)) - gamma * e(t-1))^delta + beta * sigma(t-1)^delta
 
-        Where sigma_t is the conditional volatility of period t, e(t-1) the shock of the period before, Omega a
-        positive constant, Alpha the reaction to the last shock, Gamma between -1 and 1 the leverage, Beta the weight
-        of the last volatility and Delta the positive power. A positive Gamma lets a fall raise the volatility more
-        than a rise of the same size. It nests several models: with Delta = 2 and Gamma = 0 it is the GARCH, with
-        Delta = 1 the threshold GARCH and with Gamma = 0 the nonlinear GARCH.
+        Where $$sigma_t$$ is the conditional volatility of period t, $$e(t-1)$$ the shock of the period before, $$omega$$
+        a positive constant, $$alpha$$ the reaction to the last shock, $$gamma$$ between -1 and 1 the leverage, $$beta$$
+        the weight of the last volatility and $$delta$$ the positive power. A positive $$gamma$$ lets a fall raise the
+        volatility more than a rise of the same size. It nests several models: with $$delta = 2$$ and $$gamma = 0$$ it is
+        the GARCH, with $$delta = 1$$ the threshold GARCH and with $$gamma = 0$$ the nonlinear GARCH.
 
         The Threshold GARCH (TGARCH) of Zakoian (1994) models the conditional volatility rather than the variance,
         piecewise linear in the last shock with a different slope for falls and rises.
 
         The formula for the Threshold GARCH is as follows:
 
-        - sigma_t = Omega + Alpha * (abs(e(t-1)) - Gamma * e(t-1)) + Beta * sigma(t-1)
+        - sigma_t = omega + alpha * (abs(e(t-1)) - gamma * e(t-1)) + beta * sigma(t-1)
 
-        Where sigma_t is the conditional volatility of period t, e(t-1) the shock of the period before, Omega a
-        positive constant, Alpha the reaction to the last shock, Gamma between -1 and 1 the leverage and Beta the
-        weight of the last volatility. A fall raises the volatility by Alpha * (1 + Gamma) times its size and a rise
-        by Alpha * (1 - Gamma), so a positive Gamma is the leverage effect. Working with the volatility rather than
-        its square makes it less sensitive to a single extreme shock than the GARCH.
+        Where $$sigma_t$$ is the conditional volatility of period t, $$e(t-1)$$ the shock of the period before, $$omega$$
+        a positive constant, $$alpha$$ the reaction to the last shock, $$gamma$$ between -1 and 1 the leverage and
+        $$beta$$ the weight of the last volatility. A fall raises the volatility by $$alpha * (1 + gamma)$$ times its size
+        and a rise by $$alpha * (1 - gamma)$$, so a positive $$gamma$$ is the leverage effect. Working with the volatility
+        rather than its square makes it less sensitive to a single extreme shock than the GARCH.
 
         The Nonlinear GARCH (NGARCH) of Higgins and Bera (1992) is the symmetric power model: the volatility to a
-        power Delta, estimated from the data, reacts to the size of the last shock to the same power.
+        power $$delta$$, estimated from the data, reacts to the size of the last shock to the same power.
 
         The formula for the Nonlinear GARCH is as follows:
 
-        - sigma_t^Delta = Omega + Alpha * abs(e(t-1))^Delta + Beta * sigma(t-1)^Delta
+        - sigma_t^delta = omega + alpha * abs(e(t-1))^delta + beta * sigma(t-1)^delta
 
-        Where sigma_t is the conditional volatility of period t, e(t-1) the shock of the period before, Omega a
-        positive constant, Alpha the reaction to the last shock, Beta the weight of the last volatility and Delta the
-        positive power. A power below 2 weighs large shocks less than the GARCH does, a power above 2 more. Like the
-        GARCH it treats falls and rises alike.
+        Where $$sigma_t$$ is the conditional volatility of period t, $$e(t-1)$$ the shock of the period before, $$omega$$
+        a positive constant, $$alpha$$ the reaction to the last shock, $$beta$$ the weight of the last volatility and
+        $$delta$$ the positive power. A power below 2 weighs large shocks less than the GARCH does, a power above 2 more.
+        Like the GARCH it treats falls and rises alike.
 
         The Absolute Value GARCH (AVGARCH) is the absolute value model within the family of GARCH models of Hentschel
         (1995): the volatility reacts to the size of the last standardized shock, which can be shifted as well as rotated,
         so the smallest reaction need not come from a shock of zero.
 
-        The formula for the Absolute Value GARCH first measures the shock e_t in units of the conditional volatility
-        sigma_t, the standardized shock z_t:
+        The formula for the Absolute Value GARCH first measures the shock $$e_t$$ in units of the conditional volatility
+        $$sigma_t$$, the standardized shock $$z_t$$:
 
         - z_t = e_t / sigma_t
 
-        The volatility then reacts to the distance of the last standardized shock from the Shift, with Omega a
-        positive constant, Alpha the reaction to the shock, Gamma between -1 and 1 the rotation and Beta the weight of
-        the last volatility:
+        The volatility then reacts to the distance of the last standardized shock from the Shift, with $$omega$$ a
+        positive constant, $$alpha$$ the reaction to the shock, $$gamma$$ between -1 and 1 the rotation and $$beta$$ the
+        weight of the last volatility:
 
-        - sigma_t = Omega + Alpha * sigma(t-1) * (abs(z(t-1) - Shift) - Gamma * (z(t-1) - Shift)) + Beta * sigma(t-1)
+        - sigma_t = omega + alpha * sigma(t-1) * (abs(z(t-1) - Shift) - gamma * (z(t-1) - Shift)) + beta * sigma(t-1)
 
-        A positive Shift or a positive Gamma lets a fall raise the volatility more than a rise of the same size: the
+        A positive Shift or a positive $$gamma$$ lets a fall raise the volatility more than a rise of the same size: the
         Shift moves the point of the smallest reaction to the right, the rotation makes the slope steeper on the left.
 
         The Nonlinear Asymmetric GARCH (NAGARCH) of Engle and Ng (1993) shifts the last shock before squaring it, so
         that the smallest reaction of the variance comes from a shock of Shift standard deviations rather than zero.
 
-        The formula for the Nonlinear Asymmetric GARCH first measures the shock e_t in units of the conditional
-        volatility sigma_t, the standardized shock z_t:
+        The formula for the Nonlinear Asymmetric GARCH first measures the shock $$e_t$$ in units of the conditional
+        volatility $$sigma_t$$, the standardized shock $$z_t$$:
 
         - z_t = e_t / sigma_t
 
-        The variance then reacts to the squared distance of the last standardized shock from the Shift, with Omega a
-        positive constant, Alpha the reaction to the shock and Beta the weight of the last variance:
+        The variance then reacts to the squared distance of the last standardized shock from the Shift, with $$omega$$ a
+        positive constant, $$alpha$$ the reaction to the shock and $$beta$$ the weight of the last variance:
 
-        - sigma_t^2 = Omega + Alpha * sigma(t-1)^2 * (z(t-1) - Shift)^2 + Beta * sigma(t-1)^2
+        - sigma_t^2 = omega + alpha * sigma(t-1)^2 * (z(t-1) - Shift)^2 + beta * sigma(t-1)^2
 
         A positive Shift is the leverage effect: a fall raises the variance more than a rise of the same size. With a
         Shift of 0 it is the GARCH. Engle and Ng (1993) introduced it with the news impact curve, the response of the
@@ -286,72 +286,73 @@ class VolatilityRisk:
         slowly and a short-run component that fades quickly, so that a shock can raise the volatility for a few days
         and the volatility level for months.
 
-        The formula for the Component GARCH starts from the long-run component q_t, which drifts with the surprise in
-        the last squared shock e(t-1)^2 over the last variance sigma(t-1)^2, with Omega a positive constant, Rho the
-        persistence of the long-run component and Phi its reaction:
+        The formula for the Component GARCH starts from the long-run component $$q_t$$, which drifts with the surprise in
+        the last squared shock $$e(t-1)^2$$ over the last variance $$sigma(t-1)^2$$, with $$omega$$ a positive constant,
+        $$rho$$ the persistence of the long-run component and $$phi$$ its reaction:
 
-        - q_t = Omega + Rho * q(t-1) + Phi * (e(t-1)^2 - sigma(t-1)^2)
+        - q_t = omega + rho * q(t-1) + phi * (e(t-1)^2 - sigma(t-1)^2)
 
-        The variance sigma_t^2 is then the long-run component plus a short-run component that behaves like a GARCH
-        around it, with Alpha the reaction to the last shock and Beta the weight of the last variance:
+        The variance $$sigma_t^2$$ is then the long-run component plus a short-run component that behaves like a GARCH
+        around it, with $$alpha$$ the reaction to the last shock and $$beta$$ the weight of the last variance:
 
-        - sigma_t^2 = q_t + Alpha * (e(t-1)^2 - q(t-1)) + Beta * (sigma(t-1)^2 - q(t-1))
+        - sigma_t^2 = q_t + alpha * (e(t-1)^2 - q(t-1)) + beta * (sigma(t-1)^2 - q(t-1))
 
-        The short-run component fades with Alpha + Beta, the long-run component with Rho; Engle and Lee require
-        Alpha + Beta below Rho and Rho below 1, so the long-run component is the more persistent. A turbulent spell
-        then shows as a spike of the variance above q_t, and a lasting shift of the risk level as a rise of q_t.
+        The short-run component fades with $$alpha + beta$$, the long-run component with $$rho$$; Engle and Lee require
+        $$alpha + beta$$ below $$rho$$ and $$rho$$ below 1, so the long-run component is the more persistent. A turbulent
+        spell then shows as a spike of the variance above $$q_t$$, and a lasting shift of the risk level as a rise of
+        $$q_t$$.
 
         The Fractionally Integrated GARCH (FIGARCH) of Baillie, Bollerslev and Mikkelsen (1996) lets a shock fade
         hyperbolically rather than by a fixed factor per period, the long memory that squared and absolute returns
         can show (Ding, Granger and Engle, 1993).
 
-        The formula for the Fractionally Integrated GARCH starts from the fractional difference (1 - L)^D of Granger
-        and Joyeux (1980) and Hosking (1981), with L the lag operator and D between 0 and 1, whose weights pi_k decay
+        The formula for the Fractionally Integrated GARCH starts from the fractional difference $$(1 - L)^D$$ of Granger
+        and Joyeux (1980) and Hosking (1981), with L the lag operator and D between 0 and 1, whose weights $$pi_k$$ decay
         hyperbolically:
 
         - pi_0 = 1
         - pi_k = pi_{k-1} * (k - 1 - D) / k
 
-        Combined with the ARCH parameter Phi and the GARCH parameter Beta, these weights give the weight lambda_k of
-        the squared shock k periods back, through the coefficients c_k and g_k of
-        (1 - Phi * L) * (1 - L)^D / (1 - Beta * L):
+        Combined with the ARCH parameter $$phi$$ and the GARCH parameter $$beta$$, these weights give the weight
+        $$lambda_k$$ of the squared shock k periods back, through the coefficients $$c_k$$ and $$g_k$$ of
+        $$(1 - phi * L) * (1 - L)^D / (1 - beta * L)$$:
 
-        - c_k = pi_k - Phi * pi_{k-1}
+        - c_k = pi_k - phi * pi_{k-1}
         - g_0 = 1
-        - g_k = c_k + Beta * g_{k-1}
+        - g_k = c_k + beta * g_{k-1}
         - lambda_k = -g_k
 
-        The variance is then a constant plus the weighted sum of the last 1,000 squared shocks e(t-k)^2, with Omega a
-        positive constant:
+        The variance is then a constant plus the weighted sum of the last 1,000 squared shocks $$e(t-k)^2$$, with
+        $$omega$$ a positive constant:
 
-        - sigma_t^2 = Omega / (1 - Beta) + sum(k=1..1000, lambda_k * e(t-k)^2)
+        - sigma_t^2 = omega / (1 - beta) + sum(k=1..1000, lambda_k * e(t-k)^2)
 
         The fractional difference D sets how long the volatility remembers a shock: at 0 the model is the GARCH, where
         a shock fades by a fixed factor per period, and at 1 the integrated GARCH, where it never fades. In between, a
         shock fades quickly at first and then very slowly.
 
         The Realized GARCH of Hansen, Huang and Shek (2012) adds a second source of information on the volatility, a
-        realized measure x_t of every period, and models how it relates to the conditional variance; a realized
+        realized measure $$x_t$$ of every period, and models how it relates to the conditional variance; a realized
         measure reacts to a change in volatility faster than squared returns do.
 
         The formula for the Realized GARCH takes the daily Parkinson (1980) variance of the High and Low prices as
-        the realized measure x_t:
+        the realized measure $$x_t$$:
 
         - x_t = ln(High_t / Low_t)^2 / (4 * ln(2))
 
-        The log variance then follows the last log variance and the last log realized measure, with Omega a constant,
-        Beta the weight of the last log variance and Gamma that of the realized measure:
+        The log variance then follows the last log variance and the last log realized measure, with $$omega$$ a constant,
+        $$beta$$ the weight of the last log variance and $$gamma$$ that of the realized measure:
 
-        - ln(sigma_t^2) = Omega + Beta * ln(sigma(t-1)^2) + Gamma * ln(x(t-1))
+        - ln(sigma_t^2) = omega + beta * ln(sigma(t-1)^2) + gamma * ln(x(t-1))
 
-        A measurement equation ties the realized measure to the conditional variance, with Xi and Phi its level and
-        slope, Tau_1 and Tau_2 a leverage function of the standardized shock z_t = e_t / sigma_t and u_t a normal
-        measurement error with mean 0 and variance Sigma U^2:
+        A measurement equation ties the realized measure to the conditional variance, with $$xi$$ and $$phi$$ its level
+        and slope, $$tau_1$$ and $$tau_2$$ a leverage function of the standardized shock $$z_t = e_t / sigma_t$$ and
+        $$u_t$$ a normal measurement error with mean 0 and variance $$sigma_u^2$$:
 
-        - ln(x_t) = Xi + Phi * ln(sigma_t^2) + Tau_1 * z_t + Tau_2 * (z_t^2 - 1) + u_t
+        - ln(x_t) = xi + phi * ln(sigma_t^2) + tau_1 * z_t + tau_2 * (z_t^2 - 1) + u_t
 
-        A high Gamma means the realized measure drives the variance; the persistence is Beta + Gamma * Phi. A
-        negative Tau_1 means that a fall raises the realized measure more than a rise of the same size.
+        A high $$gamma$$ means the realized measure drives the variance; the persistence is $$beta + gamma * phi$$. A
+        negative $$tau_1$$ means that a fall raises the realized measure more than a rise of the same size.
 
         For more information about the methods, see the following papers:
 
@@ -483,13 +484,13 @@ class VolatilityRisk:
         realized GARCH (eight parameters) and the ARFIMA mean (a fractional difference over the whole sample in
         every step of the search) take 10 to 15 seconds per ticker of ten years of daily returns, FIGARCH 2 to 5;
         the others take one to a few seconds.
-        - The realized GARCH takes daily returns over the entire period (not within periods): its realized measure is
-          the daily Parkinson variance, which leaves out the overnight move and so sits below the close-to-close
-          variance; Xi and Phi absorb that level. A day without a positive High-Low range takes the expected measure
-          given its return.
+        - The realized GARCH takes daily returns over the entire period (not within periods): its realized measure is the
+          daily Parkinson variance, which leaves out the overnight move and so sits below the close-to-close variance;
+          $$xi$$ and $$phi$$ absorb that level. A day without a positive High-Low range takes the expected measure given
+          its return.
         - FIGARCH keeps every ARCH(∞) weight non-negative, the condition of Conrad and Haag (2006) for a
-        non-negative variance, a wider region than the arch package's bounds (0 <= Phi <= (1 - D) / 2 and
-        Beta <= D + Phi); where the fit stays inside the arch bounds both agree.
+        non-negative variance, a wider region than the arch package's bounds ($$phi$$ from 0 to $$(1 - D) / 2$$ and
+        $$beta <= D + phi$$); where the fit stays inside the arch bounds both agree.
         - Every model other than GARCH, GJR-GARCH and EGARCH with normal innovations and a zero mean is fitted on
         the returns divided by their standard deviation, which puts every parameter on a scale of about 1, and the
         parameters are converted back (see `get_garch_parameters`).
@@ -497,18 +498,20 @@ class VolatilityRisk:
         beyond the last observation and `get_garch_parameters` for the fitted parameters, their constraints and the
         fit diagnostics. The parameters are fitted on the whole sample, so the variance of an early period uses
         parameters estimated with later returns.
-        - The innovations z_t follow `distribution` and the shocks e_t the `mean` model. The shock e_t of each mean
-        model is, in the order zero, constant, ARMA, GARCH-in-mean and ARFIMA (the last two lines), with AR_1 and MA_1
-        the AR(1) and MA(1) parameters, Lambda the in-mean weight and w_t the fractionally differenced returns:
+
+        - The innovations $$z_t$$ follow `distribution` and the shocks $$e_t$$ the `mean` model. The shock $$e_t$$ of each
+        mean model is, in the order zero, constant, ARMA, GARCH-in-mean and ARFIMA (the last two lines), with $$AR_1$$ and
+        $$MA_1$$ the AR(1) and MA(1) parameters, $$lambda$$ the in-mean weight and $$w_t$$ the fractionally differenced
+        returns:
 
         - e_t = r_t
-        - e_t = r_t - Mu
-        - e_t = r_t - Mu - AR_1 * r(t-1) - MA_1 * e(t-1)
-        - e_t = r_t - Mu - Lambda * sigma_t
+        - e_t = r_t - mu
+        - e_t = r_t - mu - AR_1 * r(t-1) - MA_1 * e(t-1)
+        - e_t = r_t - mu - lambda * sigma_t
         - e_t = w_t - AR_1 * w(t-1) - MA_1 * e(t-1)
-        - w_t = (1 - L)^D * (r_t - Mu)
+        - w_t = (1 - L)^D * (r_t - mu)
 
-        - The ARMA mean starts from the second return, with e_1 = 0 before it. The ARFIMA mean takes the fractional
+        - The ARMA mean starts from the second return, with $$e_1 = 0$$ before it. The ARFIMA mean takes the fractional
         difference with the lag operator L over the returns from the first, with D its Fractional D.
         - Every recursion starts from the Backcast, an exponentially weighted average (decay 0.94) of the first 75
         squared shocks of the mean model at its starting values (the returns less their average for a constant or
@@ -516,23 +519,24 @@ class VolatilityRisk:
         It stands in for the squared shock and the variance before the sample. The leverage term of GJR-GARCH enters
         at its expectation and the shock terms of EGARCH at zero, so the first variance of each model is:
 
-        - sigma_1^2 = Omega + (Alpha + Beta) * Backcast
-        - sigma_1^2 = Omega + (Alpha + Gamma / 2 + Beta) * Backcast
-        - ln(sigma_1^2) = Omega + Beta * ln(Backcast)
-        - sigma_1^2 = Omega + Backcast
-        - sigma_1^Delta = Omega + (Alpha + Beta) * Backcast^(Delta / 2)
-        - q_1 = Omega + Rho * Backcast
+        - sigma_1^2 = omega + (alpha + beta) * Backcast
+        - sigma_1^2 = omega + (alpha + gamma / 2 + beta) * Backcast
+        - ln(sigma_1^2) = omega + beta * ln(Backcast)
+        - sigma_1^2 = omega + Backcast
+        - sigma_1^delta = omega + (alpha + beta) * Backcast^(delta / 2)
+        - q_1 = omega + rho * Backcast
         - sigma_1^2 = q_1
 
         - The lines are the GARCH, GJR-GARCH, EGARCH and IGARCH, the power and family models (APARCH, TGARCH,
-        NGARCH, AVGARCH and NAGARCH, each with its own power Delta) and the component GARCH. FIGARCH takes the
+        NGARCH, AVGARCH and NAGARCH, each with its own power $$delta$$) and the component GARCH. FIGARCH takes the
         Backcast for every squared shock before the first return, and the realized GARCH also starts its realized
         measure from a backcast of it.
         - The parameters maximize the log-likelihood of the innovation distribution, which for the default normal
-        distribution means minimizing the sum of ln(sigma_t^2) + e_t^2 / sigma_t^2; the log variance of EGARCH is
-        kept within [-20, 20]. EGARCH subtracts sqrt(2 / pi), the expected absolute value of a standard normal shock,
+        distribution means minimizing the sum of $$ln(sigma_t^2) + e_t^2 / sigma_t^2$$; the log variance of EGARCH is
+        kept within [-20, 20]. EGARCH subtracts $$sqrt(2 / pi)$$, the expected absolute value of a standard normal shock,
         for every innovation distribution.
-        - FIGARCH is the ARCH(∞) form of (1 - Beta L) sigma_t^2 = Omega + [1 - Beta L - (1 - Phi L)(1 - L)^D] e_t^2,
+        - FIGARCH is the ARCH(∞) form of
+          $$(1 - beta * L) * sigma_t^2 = omega + (1 - beta * L - (1 - phi * L) * (1 - L)^D) * e_t^2$$,
         truncated at 1,000 lags.
         - The realized GARCH takes the daily Parkinson variance of the High and Low prices as its realized measure,
         in place of the intraday realized variance of Hansen, Huang and Shek (2012).
@@ -638,7 +642,7 @@ class VolatilityRisk:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Calculate the GARCH variance forecast (sigma_2): the conditional variance a GARCH model expects for each
+        Calculate the GARCH variance forecast ($$sigma_2$$): the conditional variance a GARCH model expects for each
         period after the last return, as a volatility shock fades towards its long-run level.
 
         The GARCH variance forecast is the conditional variance that a fitted GARCH model expects for each period after
@@ -653,57 +657,57 @@ class VolatilityRisk:
 
         The formula for the GARCH forecast is as follows:
 
-        - sigma_{n+h}^2 = sigma_L^2 + (sigma_{n+1}^2 - sigma_L^2) * (Alpha + Beta)^(h - 1)
-        - sigma_L^2 = Omega / (1 - Alpha - Beta)
+        - sigma_{n+h}^2 = sigma_L^2 + (sigma_{n+1}^2 - sigma_L^2) * (alpha + beta)^(h - 1)
+        - sigma_L^2 = omega / (1 - alpha - beta)
 
         The formula for GJR-GARCH is as follows:
 
-        - sigma_{n+h}^2 = sigma_L^2 + (sigma_{n+1}^2 - sigma_L^2) * (Alpha + Gamma / 2 + Beta)^(h - 1)
-        - sigma_L^2 = Omega / (1 - Alpha - Gamma / 2 - Beta)
+        - sigma_{n+h}^2 = sigma_L^2 + (sigma_{n+1}^2 - sigma_L^2) * (alpha + gamma / 2 + beta)^(h - 1)
+        - sigma_L^2 = omega / (1 - alpha - gamma / 2 - beta)
 
         The formula for EGARCH, with L the long-run log variance, is as follows:
 
-        - ln(sigma_{n+h}^2) = L + Beta^(h - 1) * (ln(sigma_{n+1}^2) - L)
-        - L = Omega / (1 - Beta)
+        - ln(sigma_{n+h}^2) = L + beta^(h - 1) * (ln(sigma_{n+1}^2) - L)
+        - L = omega / (1 - beta)
         - sigma_{n+h}^2 = exp(ln(sigma_{n+h}^2))
 
         The formula for IGARCH is as follows:
 
-        - sigma_{n+h}^2 = sigma_{n+1}^2 + (h - 1) * Omega
+        - sigma_{n+h}^2 = sigma_{n+1}^2 + (h - 1) * omega
 
-        The formula for APARCH, TGARCH, NGARCH, AVGARCH and NAGARCH is as follows, with s_t = sigma_t^d the power of
-        the volatility, d the power of the model (Delta, 1 for TGARCH and AVGARCH, 2 for NAGARCH) and P the
+        The formula for APARCH, TGARCH, NGARCH, AVGARCH and NAGARCH is as follows, with $$s_t = sigma_t^d$$ the power of
+        the volatility, d the power of the model ($$delta$$, 1 for TGARCH and AVGARCH, 2 for NAGARCH) and P the
         persistence of the model:
 
-        - s_{n+h} = Omega + P * s_{n+h-1}
+        - s_{n+h} = omega + P * s_{n+h-1}
         - sigma_{n+h}^2 = s_{n+h}^(2 / d)
 
         The formula for component GARCH is as follows:
 
-        - sigma_{n+h}^2 = q_{n+h} + (Alpha + Beta)^(h - 1) * (sigma_{n+1}^2 - q_{n+1})
-        - q_{n+h} = Omega + Rho * q_{n+h-1}
+        - sigma_{n+h}^2 = q_{n+h} + (alpha + beta)^(h - 1) * (sigma_{n+1}^2 - q_{n+1})
+        - q_{n+h} = omega + rho * q_{n+h-1}
 
         The formula for FIGARCH, with the squared residuals up to the last return and the forecast variance
-        sigma_{n+j}^2 in place of e_{n+j}^2 after it, is as follows:
+        $$sigma_{n+j}^2$$ in place of $$e_{n+j}^2$$ after it, is as follows:
 
-        - sigma_{n+h}^2 = Omega / (1 - Beta) + sum(k=1..1000, lambda_k * E(e_{n+h-k}^2))
+        - sigma_{n+h}^2 = omega / (1 - beta) + sum(k=1..1000, lambda_k * E(e_{n+h-k}^2))
 
         The formula for the realized GARCH, with the expected realized measure in place of the measure, is as
         follows:
 
-        - ln(sigma_{n+h}^2) = Omega + Gamma * Xi + (Beta + Gamma * Phi) * ln(sigma_{n+h-1}^2)
+        - ln(sigma_{n+h}^2) = omega + gamma * xi + (beta + gamma * phi) * ln(sigma_{n+h-1}^2)
         - sigma_{n+h}^2 = exp(ln(sigma_{n+h}^2))
 
-        Where n is the last observation, h = 1, ..., H the forecast step up to the number of forecast steps H,
-        sigma_{n+1}^2 the one-step-ahead variance of the fitted recursion and sigma_L^2 the long-run variance. The
-        leverage term of GJR-GARCH enters at its expectation, Gamma / 2, as a negative shock is as likely as a
+        Where n is the last observation, $$h = 1$$, ..., H the forecast step up to the number of forecast steps H,
+        $$sigma_{n+1}^2$$ the one-step-ahead variance of the fitted recursion and $$sigma_L^2$$ the long-run variance. The
+        leverage term of GJR-GARCH enters at its expectation, $$gamma / 2$$, as a negative shock is as likely as a
         positive one; the shock terms of EGARCH drop out at their expectation of zero, so its forecast is the
         exponential of the expected log variance. The other models also take the shock terms at their expectation over
         the innovation distribution, which makes the recursion of the power of the volatility linear; transforming its
         forecast back, like the exponential of EGARCH, understates the expected variance somewhat (Jensen's
-        inequality) when the power is not 2. With a skewed distribution the leverage term of GJR-GARCH enters at Gamma
-        * E[z^2 1(z < 0)] instead of Gamma / 2, and EGARCH's shock term at Alpha * (E|z| - √(2 / π)). The mean model
-        only changes the residuals the recursion runs on.
+        inequality) when the power is not 2. With a skewed distribution the leverage term of GJR-GARCH enters at
+        $$gamma * E(min(z, 0)^2)$$ instead of $$gamma / 2$$, and EGARCH's shock term at
+        $$alpha * (E(abs(z)) - sqrt(2 / pi))$$. The mean model only changes the residuals the recursion runs on.
 
         For more information about the methods, see the following sources:
 
@@ -785,7 +789,7 @@ class VolatilityRisk:
         the returns divided by their standard deviation, which puts every parameter on a scale of about 1, and the
         parameters are converted back (see `get_garch_parameters`).
         - The number of forecast steps H defaults to 10.
-        - Related measures: get_garch, get_garch_parameters, get_garch_simulation.
+        - Related measures: `get_garch`, `get_garch_parameters`, `get_garch_simulation`.
 
         As an example:
 
@@ -891,63 +895,63 @@ class VolatilityRisk:
 
         GARCH (Generalized Autoregressive Conditional Heteroskedasticity) is a stochastic model for time series that
         captures volatility clustering. Its parameters say how strongly volatility reacts to a shock, how long the shock
-        lasts and the level the volatility reverts to. A positive Gamma of GJR-GARCH, or a negative Gamma of EGARCH,
-        indicates the presence of a leverage effect (negative shocks raise volatility by more than positive ones of the
-        same size), which symmetric GARCH cannot represent.
+        lasts and the level the volatility reverts to. A positive $$gamma$$ of GJR-GARCH, or a negative $$gamma$$ of
+        EGARCH, indicates the presence of a leverage effect (negative shocks raise volatility by more than positive ones
+        of the same size), which symmetric GARCH cannot represent.
 
-        The model is a GARCH(1, 1), or one of its variants, fitted to the historical returns. Its parameters are Omega,
-        Alpha and Beta, with the Gamma of the leverage effect for GJR-GARCH, EGARCH, APARCH, TGARCH and AVGARCH, the
-        power Delta of APARCH and NGARCH, the Shift of AVGARCH and NAGARCH, the Rho and Phi of the long-run component of
-        component GARCH, the Phi, D and Beta of FIGARCH, the Beta, Gamma and measurement equation (Xi, Phi, Tau 1, Tau 2,
-        Sigma U) of the realized GARCH, the parameters of the mean model (Mu, AR(1), MA(1), Lambda, Fractional D) and the
-        Shape and Skew of the innovation distribution. The diagnostics add the persistence, half-life and unconditional
-        variance of the model, the log-likelihood and information criteria, and the standard and robust standard error
-        of every parameter.
+        The model is a GARCH(1, 1), or one of its variants, fitted to the historical returns. Its parameters are
+        $$omega$$, $$alpha$$ and $$beta$$, with the $$gamma$$ of the leverage effect for GJR-GARCH, EGARCH, APARCH, TGARCH
+        and AVGARCH, the power $$delta$$ of APARCH and NGARCH, the Shift of AVGARCH and NAGARCH, the $$rho$$ and $$phi$$
+        of the long-run component of component GARCH, the $$phi$$, D and $$beta$$ of FIGARCH, the $$beta$$, $$gamma$$ and
+        measurement equation ($$xi$$, $$phi$$, $$tau_1$$, $$tau_2$$, $$sigma_u$$) of the realized GARCH, the parameters of
+        the mean model ($$mu$$, AR(1), MA(1), $$lambda$$, Fractional D) and the Shape and Skew of the innovation
+        distribution. The diagnostics add the persistence, half-life and unconditional variance of the model, the
+        log-likelihood and information criteria, and the standard and robust standard error of every parameter.
 
         The formula for GARCH is as follows:
 
-        - sigma_t^2 = Omega + Alpha * r(t-1)^2 + Beta * sigma(t-1)^2
+        - sigma_t^2 = omega + alpha * r(t-1)^2 + beta * sigma(t-1)^2
 
         The formula for GJR-GARCH is as follows:
 
-        - sigma_t^2 = Omega + (Alpha + Gamma * I(t-1)) * r(t-1)^2 + Beta * sigma(t-1)^2
+        - sigma_t^2 = omega + (alpha + gamma * I(t-1)) * r(t-1)^2 + beta * sigma(t-1)^2
 
         The formula for EGARCH is as follows:
 
-        - ln(sigma_t^2) = Omega + Alpha * (abs(z(t-1)) - sqrt(2 / pi)) + Gamma * z(t-1) + Beta * ln(sigma(t-1)^2)
+        - ln(sigma_t^2) = omega + alpha * (abs(z(t-1)) - sqrt(2 / pi)) + gamma * z(t-1) + beta * ln(sigma(t-1)^2)
 
         The other models follow their own variance recursions. The formula for the log-likelihood is as follows,
-        with e_t the residuals of the mean model and f the density of the standardized innovation distribution:
+        with $$e_t$$ the residuals of the mean model and f the density of the standardized innovation distribution:
 
         - Log Likelihood = sum(t=1..n, ln(f(z_t)) - ln(sigma_t^2) / 2)
         - z_t = e_t / sigma_t
         - ln(f(z)) = -(ln(2 * pi) + z^2) / 2
 
         The last line is the density of the normal distribution, for which the log-likelihood comes down to
-        -sum(ln(sigma_t^2) + e_t^2 / sigma_t^2) / 2 up to a constant.
+        $$-sum(ln(sigma_t^2) + e_t^2 / sigma_t^2) / 2$$ up to a constant.
 
-        The persistence is Alpha + Beta for GARCH, Beta for EGARCH (the persistence of the log variance), 1 for IGARCH,
-        Rho for component GARCH, and for FIGARCH 1 when D > 0 and Phi when D = 0. The formula for the persistence of the
-        other models is as follows, with z a standardized innovation of the chosen distribution:
+        The persistence is $$alpha + beta$$ for GARCH, $$beta$$ for EGARCH (the persistence of the log variance), 1 for
+        IGARCH, $$rho$$ for component GARCH, and for FIGARCH 1 when $$D > 0$$ and $$phi$$ when $$D = 0$$. The formula for
+        the persistence of the other models is as follows, with z a standardized innovation of the chosen distribution:
 
-        - Persistence = Alpha + Gamma * E(min(z, 0)^2) + Beta
-        - Persistence = Alpha * E((abs(z) - Gamma * z)^Delta) + Beta
-        - Persistence = Alpha * E((abs(z - Shift) - Gamma * (z - Shift))^d) + Beta
-        - Persistence = Beta + Gamma * Phi
+        - Persistence = alpha + gamma * E(min(z, 0)^2) + beta
+        - Persistence = alpha * E((abs(z) - gamma * z)^delta) + beta
+        - Persistence = alpha * E((abs(z - Shift) - gamma * (z - Shift))^d) + beta
+        - Persistence = beta + gamma * phi
 
-        The lines are GJR-GARCH, APARCH with TGARCH and NGARCH, AVGARCH (d = 1) with NAGARCH (d = 2) and the realized
-        GARCH (the persistence of the log variance).
+        The lines are GJR-GARCH, APARCH with TGARCH and NGARCH, AVGARCH ($$d = 1$$) with NAGARCH ($$d = 2$$) and the
+        realized GARCH (the persistence of the log variance).
 
-        The formula for the unconditional variance is as follows, with d the power of the model (2, Delta, or 1 for
+        The formula for the unconditional variance is as follows, with d the power of the model (2, $$delta$$, or 1 for
         TGARCH and AVGARCH):
 
-        - Unconditional Variance = (Omega / (1 - Persistence))^(2 / d)
-        - Unconditional Variance = Omega / (1 - Rho)
-        - Unconditional Variance = exp(Omega / (1 - Beta))
-        - Unconditional Variance = exp((Omega + Gamma * Xi) / (1 - Beta - Gamma * Phi))
+        - Unconditional Variance = (omega / (1 - Persistence))^(2 / d)
+        - Unconditional Variance = omega / (1 - rho)
+        - Unconditional Variance = exp(omega / (1 - beta))
+        - Unconditional Variance = exp((omega + gamma * xi) / (1 - beta - gamma * phi))
 
         The lines are the models with a power, component GARCH, EGARCH and the realized GARCH. IGARCH and FIGARCH
-        with D > 0 have none (NaN).
+        with $$D > 0$$ have none (NaN).
 
         The formula for the half-life, the information criteria and the standard errors is as follows, with LL the
         log-likelihood, k the number of estimated parameters, n the number of returns in the likelihood and Diag the
@@ -961,11 +965,11 @@ class VolatilityRisk:
         - Standard Error = sqrt(Diag(H^(-1)))
         - Robust Standard Error = sqrt(Diag(H^(-1) * J * H^(-1)))
 
-        Where r_t are the returns (not demeaned), I(t-1) is 1 when r(t-1) < 0 and 0 otherwise and z_t = r_t / sigma_t.
-        The parameters maximize the log-likelihood within the bounds that keep the variance positive and the model
-        stationary, such as Omega, Alpha and Beta above 0 and Alpha + Beta below 1 for GARCH. The realized GARCH
-        maximizes the joint log-likelihood of the returns and the realized measure (Hansen, Huang and Shek, 2012), so
-        its information criteria do not compare with those of the other models.
+        Where $$r_t$$ are the returns (not demeaned), $$I(t-1)$$ is 1 when $$r(t-1) < 0$$ and 0 otherwise and
+        $$z_t = r_t / sigma_t$$. The parameters maximize the log-likelihood within the bounds that keep the variance
+        positive and the model stationary, such as $$omega$$, $$alpha$$ and $$beta$$ above 0 and $$alpha + beta$$ below 1
+        for GARCH. The realized GARCH maximizes the joint log-likelihood of the returns and the realized measure (Hansen,
+        Huang and Shek, 2012), so its information criteria do not compare with those of the other models.
 
         The persistence is the factor by which a shock carries over to the next period on average, and the half-life
         the number of periods until half of it has faded. The information criteria are per observation, so the lowest
@@ -974,8 +978,8 @@ class VolatilityRisk:
         scores of every observation; the robust ones remain valid when the innovation distribution is misspecified
         (quasi maximum likelihood).
 
-        With Alpha + Beta (the persistence) close to 1, a volatility shock of daily returns fades over weeks rather
-        than days. The long-run variance the model reverts to is Omega / (1 - Alpha - Beta).
+        With $$alpha + beta$$ (the persistence) close to 1, a volatility shock of daily returns fades over weeks rather
+        than days. The long-run variance the model reverts to is $$omega / (1 - alpha - beta)$$.
 
         For more information about the methods, see the following sources:
 
@@ -1061,8 +1065,8 @@ class VolatilityRisk:
         Notes:
         - Every asset is fitted on its own available returns, so an asset with a shorter history (or a gap)
         does not shorten the sample of the others.
-        - GJR-GARCH nests GARCH (gamma = 0), so its fit never ends at a lower log-likelihood than the
-        GARCH(1, 1) fit: if the search does, the GARCH weights with a Gamma of 0 are returned.
+        - GJR-GARCH nests GARCH ($$gamma = 0$$), so its fit never ends at a lower log-likelihood than the
+        GARCH(1, 1) fit: if the search does, the GARCH weights with a $$gamma$$ of 0 are returned.
         - EGARCH's log-variance parameterization is less constrained than plain GARCH, which makes it
         prone to unstable, boundary-hugging fits on short return histories, which include quarterly
         data over a few years. Prefer daily or weekly returns. Its fit is a deterministic multi-start search
@@ -1072,13 +1076,13 @@ class VolatilityRisk:
         - The log-likelihood is maximized with L-BFGS-B from a domain-informed initial guess and 32 points of a Sobol
         sequence, finished with Nelder-Mead, on the parameters scaled to their bounds. The models other than GARCH,
         GJR-GARCH and EGARCH with normal innovations and no mean are fitted on the returns divided by their standard
-        deviation, and their parameters converted back. The variance recursion starts from a backcast, an
-        exponentially weighted average (decay 0.94) of the first 75 squared returns, as the arch package does, so the
-        estimates agree with it. Besides a persistence below 1, the bounds are Delta in [0.05, 4], D in [0, 1], a Shape
-        in [2.05, 100] for the Student-t distributions, [1.01, 50] for the GED and [0.2, 20] for the Johnson SU, and a
-        Skew in (-1, 1) for Hansen's, [0.1, 10] for Fernández and Steel's and [-10, 10] for the Johnson SU. The
-        expectations over the innovation distribution, the Hessian and the scores are evaluated numerically, and the
-        information criteria are per observation as in rugarch.
+        deviation, and their parameters converted back. The variance recursion starts from a backcast, an exponentially
+        weighted average (decay 0.94) of the first 75 squared returns, as the arch package does, so the estimates agree
+        with it. Besides a persistence below 1, the bounds are $$delta$$ in [0.05, 4], D in [0, 1], a Shape in [2.05, 100]
+        for the Student-t distributions, [1.01, 50] for the GED and [0.2, 20] for the Johnson SU, and a Skew in (-1, 1)
+        for Hansen's, [0.1, 10] for Fernández and Steel's and [-10, 10] for the Johnson SU. The expectations over the
+        innovation distribution, the Hessian and the scores are evaluated numerically, and the information criteria are
+        per observation as in rugarch.
 
         As an example:
 
@@ -1207,21 +1211,21 @@ class VolatilityRisk:
         TGARCH, AVGARCH and NAGARCH) let it rise more steeply to the left when they find a leverage effect, so bad news
         raises volatility by more than good news, and the power models bend it into a different shape than a parabola.
 
-        The formula for the news impact curve puts the residual e_t = z * sigma and the variance sigma_t^2 = sigma^2
-        into the variance recursion of the model:
+        The formula for the news impact curve puts the residual $$e_t = z * sigma$$ and the variance
+        $$sigma_t^2 = sigma^2$$ into the variance recursion of the model:
 
         - News Impact(z) = sigma(t+1)^2
 
-        Where z is the shock in unconditional standard deviations and sigma^2 the unconditional variance of the model.
-        The long-run component of component GARCH is also set to sigma^2. IGARCH and FIGARCH (with D > 0) have no
-        unconditional variance, so their curve is NaN; the curve of EGARCH is taken at exp(Omega / (1 - Beta)), the
+        Where z is the shock in unconditional standard deviations and $$sigma^2$$ the unconditional variance of the model.
+        The long-run component of component GARCH is also set to $$sigma^2$$. IGARCH and FIGARCH (with $$D > 0$$) have no
+        unconditional variance, so their curve is NaN; the curve of EGARCH is taken at $$exp(omega / (1 - beta))$$, the
         exponential of its long-run log variance.
 
         The formula for the realized GARCH, whose shock moves the next log variance through its measurement
         equation (Hansen, Huang and Shek, 2012), is as follows:
 
-        - News Impact(z) = exp(ln(sigma^2) + Gamma * (Tau_1 * z + Tau_2 * (z^2 - 1)))
-        - sigma^2 = exp((Omega + Gamma * Xi) / (1 - Beta - Gamma * Phi))
+        - News Impact(z) = exp(ln(sigma^2) + gamma * (tau_1 * z + tau_2 * (z^2 - 1)))
+        - sigma^2 = exp((omega + gamma * xi) / (1 - beta - gamma * phi))
 
         For more information, see the following papers:
 
@@ -1264,10 +1268,10 @@ class VolatilityRisk:
         Notes:
         - Every asset is fitted on its own available returns, see `get_garch_parameters`.
         - The variance is that of a single period of the chosen `period`; its square root is the volatility.
-        - A fit with a persistence of at least 1 - 10^-6 is treated as integrated, as IGARCH, so its curve is NaN:
-          its unconditional variance Omega / (1 - P) is unbounded as the persistence P approaches 1.
+        - A fit with a persistence of at least $$1 - 10^-6$$ is treated as integrated, as IGARCH, so its curve is NaN:
+          its unconditional variance $$omega / (1 - P)$$ is unbounded as the persistence P approaches 1.
         - The shocks z run from -5 to 5 in steps of 0.5.
-        - Related measures: get_garch, get_garch_parameters.
+        - Related measures: `get_garch`, `get_garch_parameters`.
 
         As an example:
 
@@ -1378,24 +1382,25 @@ class VolatilityRisk:
         - e_{n+h} = sigma_{n+h} * z_{n+h}
         - r_{n+h} = Mean_{n+h} + e_{n+h}
 
-        Where n is the last return, sigma_{n+1}^2 the one-step-ahead variance of the fitted model, sigma_{n+h+1}^2
+        Where n is the last return, $$sigma_{n+1}^2$$ the one-step-ahead variance of the fitted model, $$sigma_{n+h+1}^2$$
         follows from the variance recursion of the model, z is drawn from the fitted innovation
-        distribution and Mean_{n+h} = 0, Mu, Mu + AR(1) * r_{n+h-1} + MA(1) * e_{n+h-1} or
-        Mu + Lambda * sigma_{n+h} by the mean model (the last return and residual start the ARMA mean; the ARFIMA
+        distribution and $$Mean_{n+h}$$ is 0, $$mu$$, $$mu + AR_1 * r_{n+h-1} + MA_1 * e_{n+h-1}$$ or
+        $$mu + lambda * sigma_{n+h}$$ by the mean model, with $$AR_1$$ and $$MA_1$$ the AR(1) and MA(1) parameters (the
+        last return and residual start the ARMA mean; the ARFIMA
         mean continues its fractional difference over every return). FIGARCH continues its sum over the squared
         residuals of the returns, and the realized GARCH draws its realized measure from the measurement equation
-        with a normal error u ~ N(0, Sigma U^2). The cumulative return compounds the simulated returns,
-        (1 + r_(n+1)) * ... * (1 + r_(n+h)) - 1, treating them as simple returns.
+        with a normal error u ~ $$N(0, sigma_u^2)$$. The cumulative return compounds the simulated returns,
+        $$prod(k=1..h, 1 + r_{n+k}) - 1$$, treating them as simple returns.
 
         With bootstrap fits, the bootstrap forecast density of Pascual, Romo and Ruiz (2006) replaces the fitted
         innovation distribution with the model's own standardized residuals and adds the uncertainty of the
         estimated parameters:
 
-        - z*_t drawn with replacement from the standardized residuals z_t of the fit (and, for the realized
+        - z*_t drawn with replacement from the standardized residuals $$z_t$$ of the fit (and, for the realized
           GARCH, the measurement error of the same day)
         - a series r*_1, ..., r*_n as long as the returns simulated from the fitted parameters with those draws,
           starting after the last return, and the model fitted to it again, once for every bootstrap fit
-        - every refitted model filters the actual returns to its own sigma_(n+1)^2 and simulates an equal share of
+        - every refitted model filters the actual returns to its own $$sigma_{n+1}^2$$ and simulates an equal share of
           the paths from there with the resampled z*
         - no bootstrap fits (0) keeps the fitted parameters and only resamples the residuals (the partial bootstrap)
 
@@ -1458,7 +1463,7 @@ class VolatilityRisk:
           starts or ends on a bound), about 0.5 seconds for GARCH(1, 1) on ten years of daily returns, several
           seconds for FIGARCH, the realized GARCH and the ARFIMA mean.
         - The paths are summarized per period: the mean and the 5th, 25th, 50th, 75th and 95th percentiles.
-        - Related measures: get_garch_forecast, get_garch.
+        - Related measures: `get_garch_forecast`, `get_garch`.
 
         As an example:
 
@@ -1572,7 +1577,7 @@ class VolatilityRisk:
 
         - Volatility = std(Daily Return) * sqrt(Trading Days per Period)
 
-        Where std is the sample standard deviation (with n - 1 in the denominator) of the daily returns within the
+        Where std is the sample standard deviation (with $$n - 1$$ in the denominator) of the daily returns within the
         period, scaled to the period by the trading days per period.
 
         The Parkinson Volatility of Parkinson (1980) uses the daily trading range (High against Low) rather than the
@@ -1617,8 +1622,8 @@ class VolatilityRisk:
         - k = 0.34 / (1.34 + (n + 1) / (n - 1))
         - Yang-Zhang Volatility = sqrt(Yang Zhang Variance * Trading Days per Period)
 
-        Where O and C are the daily Open and Close, C(t-1) the previous Close and var the sample variance (with n - 1 in
-        the denominator) over the n days in the period.
+        Where O and C are the daily Open and Close, $$C(t-1)$$ the previous Close and var the sample variance (with
+        $$n - 1$$ in the denominator) over the n days in the period.
 
         The Garman-Klass Yang-Zhang Volatility is the Garman-Klass volatility with the squared overnight (close-to-open)
         return of Yang and Zhang (2000) added, so it accounts for overnight jumps while keeping the Garman-Klass term for
@@ -1629,8 +1634,8 @@ class VolatilityRisk:
         - Garman Klass Yang Zhang Variance = mean(ln(O / C(t-1))^2 + 0.5 * ln(H / L)^2 - (2 * ln(2) - 1) * ln(C / O)^2)
         - Garman-Klass Yang-Zhang Volatility = sqrt(Garman Klass Yang Zhang Variance * Trading Days per Period)
 
-        Where H, L, O and C are the daily High, Low, Open and Close, C(t-1) the previous Close and mean the average over
-        the days in the period.
+        Where H, L, O and C are the daily High, Low, Open and Close, $$C(t-1)$$ the previous Close and mean the average
+        over the days in the period.
 
         The Compounded Volatility keeps the close-to-close returns but scales them differently: rather than with the
         square root of time, it gives the standard deviation of the period's return when the daily returns compound,
@@ -1642,7 +1647,7 @@ class VolatilityRisk:
         - Compounded Volatility = sqrt((var(r) + (1 + g)^2)^P - (1 + g)^(2 * P))
         - g = prod(i=1..n, 1 + r_i)^(1 / n) - 1
 
-        Where r are the daily returns, var their sample variance (with n - 1 in the denominator), g their geometric
+        Where r are the daily returns, var their sample variance (with $$n - 1$$ in the denominator), g their geometric
         mean and P the trading days per period.
 
         Also known as:
@@ -1857,9 +1862,9 @@ class VolatilityRisk:
         - RV_M = sum(k=0..21, RV(t-k)) / 22
         - RV Forecast = b_0 + b_d * RV_t + b_w * RV_W + b_m * RV_M
 
-        Where RV_t is the Realized Variance of day t, RV_W and RV_M are the weekly and monthly averages and b_0, b_d,
-        b_w and b_m are estimated by ordinary least squares. The range-based estimators replace RV_t with the daily
-        Parkinson, Garman-Klass or Rogers-Satchell variance term.
+        Where $$RV_t$$ is the Realized Variance of day t, $$RV_W$$ and $$RV_M$$ are the weekly and monthly averages and
+        $$b_0$$, $$b_d$$, $$b_w$$ and $$b_m$$ are estimated by ordinary least squares. The range-based estimators replace
+        $$RV_t$$ with the daily Parkinson, Garman-Klass or Rogers-Satchell variance term.
 
         For more information about the method, see the following paper:
 
@@ -1905,7 +1910,7 @@ class VolatilityRisk:
         1 day.
         - The coefficients are estimated once over each asset's full history, and the RV Forecast, the forecast of
         RV(t+1), is shown at date t.
-        - Related measures: get_volatility, get_garch.
+        - Related measures: `get_volatility`, `get_garch`.
 
         In the example below, the last row is the forecast for the first trading day after the end date,
         which has not been observed yet.
@@ -2000,7 +2005,7 @@ class VolatilityRisk:
     def _get_realized_measures_per_ticker(self) -> pd.DataFrame:
         """
         The realized measures of every ticker and the Benchmark per day, from the intraday bars
-        of the Toolkit's intraday_period (see `realized_volatility_model.get_realized_measures`),
+        of the Toolkit's `intraday_period` (see `realized_volatility_model.get_realized_measures`),
         with a column per measure and ticker. Each ticker is measured on the bars it traded.
         """
         if self._historical_data["intraday"].empty:
@@ -2052,7 +2057,7 @@ class VolatilityRisk:
         - Jump Variation: the part of the realized variance the bipower variation leaves out. The jump test shows
           whether it is significant.
 
-        The formula for the Realized Variance is as follows, with r_j the M intraday log returns of a day:
+        The formula for the Realized Variance is as follows, with $$r_j$$ the M intraday log returns of a day:
 
         - Realized Variance = sum(j=1..M, r_j^2)
         - Positive Semivariance = sum(j=1..M, max(r_j, 0)^2)
@@ -2060,10 +2065,11 @@ class VolatilityRisk:
         - Bipower Variation = mu_1^(-2) * (M / (M - 1)) * sum(j=2..M, abs(r_j) * abs(r_{j-1}))
         - Jump Variation = max(Realized Variance - Bipower Variation, 0)
 
-        Where the first return r_1 = ln(Close_1 / Open_1) runs from the open to the close of the first bar and every later
-        one from the close of the bar before, so the overnight return is left out. The semivariances sum the squares of
-        the positive and the negative returns, mu_1 = sqrt(2 / pi) is the mean absolute value of a standard normal and
-        M / (M - 1) the small-sample factor of Huang and Tauchen (2005), which matters for hourly bars with M = 7.
+        Where the first return $$r_1 = ln(Close_1 / Open_1)$$ runs from the open to the close of the first bar and every
+        later one from the close of the bar before, so the overnight return is left out. The semivariances sum the squares
+        of the positive and the negative returns, $$mu_1 = sqrt(2 / pi)$$ is the mean absolute value of a standard normal
+        and $$M / (M - 1)$$ the small-sample factor of Huang and Tauchen (2005), which matters for hourly bars with
+        $$M = 7$$.
 
         For more information, see the following papers:
 
@@ -2098,13 +2104,13 @@ class VolatilityRisk:
             daily (not annualized) decimals.
 
         Notes:
-        - The intraday bars are those of the Toolkit's intraday_period, so a Toolkit without one raises. Shorter
+        - The intraday bars are those of the Toolkit's `intraday_period`, so a Toolkit without one raises. Shorter
           bars measure more precisely, until the bid-ask bounce of bars of a minute or less biases the realized
           variance upwards; five minutes is the usual compromise.
         - Each ticker is measured on the bars it traded. A day with a single return has no Bipower Variation and
           one with two returns no Tripower Quarticity.
         - The measures are per day; multiply the Realized Variance by 252 (and the Realized Volatility by
-          SQRT(252)) for a yearly figure that leaves the overnight moves out. A daily variance is small (1e-4 is a
+          $$sqrt(252)$$) for a yearly figure that leaves the overnight moves out. A daily variance is small (1e-4 is a
           daily volatility of 1%), so pass a higher rounding to read the variances.
 
         As an example:
@@ -2174,10 +2180,11 @@ class VolatilityRisk:
         - Significant Jump Variation = 0 if Z Statistic <= Phi_inv(1 - alpha)
         - mu_q = 2^(2 / 3) * Gamma(7 / 6) / Gamma(1 / 2)
 
-        Where r_j are the intraday log returns, the Realized Variance and Bipower Variation those of the day, alpha the
-        significance level, Phi the standard normal distribution and Phi_inv its quantile, so the p-value is one-sided,
-        and mu_q = E|Z|^(4/3) of a standard normal Z.
-        The tripower quarticity estimates the integrated quarticity, which sets the variance of the statistic.
+        Where $$r_j$$ are the intraday log returns, the Realized Variance and Bipower Variation those of the day, alpha
+        the significance level, $$Phi$$ the standard normal distribution and $$Phi_inv$$ its quantile, so the p-value is
+        one-sided, and $$mu_q = E(abs(Z)^(4 / 3))$$ of a standard normal Z. The tripower quarticity estimates the
+        integrated
+        quarticity, which sets the variance of the statistic.
 
         For more information, see the following papers:
 
@@ -2205,13 +2212,13 @@ class VolatilityRisk:
             column per measure and ticker.
 
         Notes:
-        - The intraday bars are those of the Toolkit's intraday_period, so a Toolkit without one raises. The
-          asymptotics need many returns a day: with hourly bars (M = 7) the test has little power.
+        - The intraday bars are those of the Toolkit's `intraday_period`, so a Toolkit without one raises. The
+          asymptotics need many returns a day: with hourly bars ($$M = 7$$) the test has little power.
         - A day without movement or with fewer than three returns has no statistic.
         - Testing many days flags about alpha of the days without a jump by chance; Andersen, Bollerslev and
-          Diebold (2007) use alpha = 0.001 for that reason.
+          Diebold (2007) use $$alpha = 0.001$$ for that reason.
         - Z Statistic and P Value are the z-Statistic and p-Value of the result.
-        - Related measures: get_realized_variance.
+        - Related measures: `get_realized_variance`.
 
         As an example:
 
@@ -2288,11 +2295,11 @@ class VolatilityRisk:
 
         - Excess Volatility = std(Daily Return - Daily Risk Free Rate) * sqrt(Trading Days per Period)
 
-        Where std is the sample standard deviation (with n - 1 in the denominator) over the days within the period, the
-        Daily Risk Free Rate is the annualized risk free rate converted to the rate earned with each return, and Trading
-        Days per Period scales the daily figure to the period, so the yearly figure is the daily one times the square
-        root of the number of trading days in the year. With a rolling window it is the standard deviation of the last
-        excess returns of the chosen period instead, such as the last twelve monthly ones, with the risk free rate
+        Where std is the sample standard deviation (with $$n - 1$$ in the denominator) over the days within the period,
+        the Daily Risk Free Rate is the annualized risk free rate converted to the rate earned with each return, and
+        Trading Days per Period scales the daily figure to the period, so the yearly figure is the daily one times the
+        square root of the number of trading days in the year. With a rolling window it is the standard deviation of the
+        last excess returns of the chosen period instead, such as the last twelve monthly ones, with the risk free rate
         compounded over each of those periods.
 
         Read it like the volatility: a higher Excess Volatility means a more uncertain return above cash. For most
@@ -2454,7 +2461,7 @@ class VolatilityRisk:
 
         - Semi Deviation = sqrt(sum(t=1..n, min(Return_t - Mean, 0)^2) / (n - 1))
 
-        Where Mean is the average return and the sum is divided by n - 1, as the sample variance is, since the mean is
+        Where Mean is the average return and the sum is divided by $$n - 1$$, as the sample variance is, since the mean is
         estimated from the same returns. Its square is the semi-variance.
 
         For more information, see the following sources:
@@ -2513,7 +2520,7 @@ class VolatilityRisk:
         Notes:
         - With the default MAR of 0 the result agrees with PerformanceAnalytics' DownsideDeviation over all
         returns. With the mean as the MAR it agrees with Riskfolio-Lib's SemiDeviation and skfolio's
-        semi_deviation (skfolio's semi_variance is its square), while PerformanceAnalytics' SemiDeviation
+        `semi_deviation` (skfolio's `semi_variance` is its square), while PerformanceAnalytics' SemiDeviation
         divides by n.
 
         As an example:
@@ -2691,7 +2698,7 @@ class VolatilityRisk:
 
         Notes:
         - The result agrees with the upside risk of PerformanceAnalytics' UpsideRisk over all returns.
-        - Related measures: get_downside_deviation, get_volatility_skewness, get_partial_moment.
+        - Related measures: `get_downside_deviation`, `get_volatility_skewness`, `get_partial_moment`.
 
         As an example:
 
@@ -2827,7 +2834,7 @@ class VolatilityRisk:
         - The result agrees with the volatility and variability statistics of PerformanceAnalytics'
         VolatilitySkewness.
         - A sample without a return below the MAR gives NaN.
-        - Related measures: get_upside_deviation, get_downside_deviation.
+        - Related measures: `get_upside_deviation`, `get_downside_deviation`.
 
         As an example:
 
@@ -2901,15 +2908,15 @@ class VolatilityRisk:
         - EWMA Variance = lambda * EWMA Variance(t-1) + (1 - lambda) * Return(t-1)^2
         - EWMA Volatility = sqrt(EWMA Variance)
 
-        Where lambda is the decay factor, 0.94 by default, and Return(t-1) the previous daily return, so the value on a
-        day only uses the returns before it and is a forecast for that day. The recursion starts from the first squared
+        Where $$lambda$$ is the decay factor, 0.94 by default, and Return(t-1) the previous daily return, so the value on
+        a day only uses the returns before it and is a forecast for that day. The recursion starts from the first squared
         return. As in RiskMetrics the mean return is taken as zero, so the squared returns themselves stand for the
         variance. The result is the volatility of one daily return, not annualized: multiply by the square root of the
         number of trading days in a year for a yearly figure.
 
         RiskMetrics sets the decay factor at 0.94 for daily and 0.97 for monthly data in its Technical Document. With
         0.94, about 70% of the weight sits on the last 20 trading days, so EWMA Volatility reacts within days to a
-        market shock and falls back almost as quickly. A higher lambda gives a smoother, slower series, a lower one a
+        market shock and falls back almost as quickly. A higher $$lambda$$ gives a smoother, slower series, a lower one a
         faster, noisier one. Compare the EWMA Volatility with the volatility of the year: when the EWMA figure is far
         above it, the market has just turned turbulent.
 
@@ -2960,10 +2967,10 @@ class VolatilityRisk:
         each asset in the Toolkit instance.
         - arch's EWMAVariance runs the same recursion but starts it from a backcast of the first
         returns, while this one starts from the first squared return, so the two differ by
-        lambda^t times the difference of their starting values and agree once that has decayed.
-        - lambda is 0.94 by default, and the recursion starts from the first squared return.
+        $$lambda^t$$ times the difference of their starting values and agree once that has decayed.
+        - $$lambda$$ is 0.94 by default, and the recursion starts from the first squared return.
         - The values are daily; multiply them by the square root of 252 (365 for a ticker that trades on weekends) for
-        an annualized figure comparable with the yearly get_volatility.
+        an annualized figure comparable with the yearly `get_volatility`.
 
         As an example:
 

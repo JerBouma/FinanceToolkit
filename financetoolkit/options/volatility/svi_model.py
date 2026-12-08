@@ -30,10 +30,10 @@ def get_svi_total_variance(
     - w(k) = a + b * (rho * (k - m) + sqrt((k - m)^2 + sigma^2))
 
     Where w is the total implied variance (Black-Scholes implied volatility squared,
-    times time to expiration), k is the log-moneyness (ln(K / F), K the strike, F
+    times time to expiration), k is the log-moneyness ($$ln(K / F)$$, K the strike, F
     the forward price), a shifts the overall variance level, b controls the angle
     between the left and right wings, rho controls the skew/rotation, m shifts the
-    curve horizontally and sigma controls the curvature (smoothness) at the money.
+    curve horizontally and $$sigma$$ controls the curvature (smoothness) at the money.
 
     See: Gatheral, J. (2004), "A parsimonious arbitrage-free implied volatility
     parameterization with application to the valuation of volatility derivatives".
@@ -73,7 +73,7 @@ def get_svi_implied_volatility(
 
     - Implied Volatility = sqrt(w(k) / t)
 
-    Where w(k) is the SVI total variance at log-moneyness k, and t is the time to
+    Where $$w(k)$$ is the SVI total variance at log-moneyness k, and t is the time to
     expiration, in years.
 
     Args:
@@ -100,7 +100,7 @@ def get_svi_parameters(
     total_variance: pd.Series | np.ndarray,
 ) -> dict[str, float]:
     """
-    Calibrate the raw SVI parameters (a, b, rho, m, sigma) for a single expiry ("slice"):
+    Calibrate the raw SVI parameters (a, b, rho, m, $$sigma$$) for a single expiry ("slice"):
     the SVI curve closest to a set of market total-variance observations, by minimizing the
     sum of squared differences between the SVI curve (see `get_svi_total_variance`) and the
     market total variance at each observed log-moneyness.
@@ -122,20 +122,20 @@ def get_svi_parameters(
         dict[str, float]: The calibrated {"a", "b", "rho", "m", "sigma"} parameters.
 
     Notes:
-        The fit enforces Gatheral's condition a + b * sigma * sqrt(1 - rho^2) >= 0: the
-        minimum of the SVI curve, reached at k = m - rho * sigma / sqrt(1 - rho^2), is
+        The fit enforces Gatheral's condition $$a + b * sigma * sqrt(1 - rho^2) >= 0$$: the
+        minimum of the SVI curve, reached at $$k = m - rho * sigma / sqrt(1 - rho^2)$$, is
         exactly that expression, so the condition keeps the total variance non-negative
         at every log-moneyness. Without it a least-squares fit can return a curve that
         dips below zero between or beyond the quoted strikes, where no implied volatility
         exists. The condition is imposed exactly by optimizing over
-        c = a + b * sigma * sqrt(1 - rho^2) with the bound c >= 0 and recovering
-        a = c - b * sigma * sqrt(1 - rho^2).
+        $$c = a + b * sigma * sqrt(1 - rho^2)$$ with the bound $$c >= 0$$ and recovering
+        $$a = c - b * sigma * sqrt(1 - rho^2)$$.
 
         The raw SVI least-squares surface is not convex and has a large flat region in
         which b collapses to zero, which a local optimizer started from a single guess
         will happily settle in -- returning a straight line through a pronounced smile
         while still reporting success. The fit is therefore run from a small grid of
-        starting points spanning the plausible location (m), width (sigma) and skew
+        starting points spanning the plausible location (m), width ($$sigma$$) and skew
         (rho) of the slice, and the best of those runs is kept.
     """
     log_moneyness = np.asarray(log_moneyness, dtype=float)
@@ -288,9 +288,9 @@ def get_svi_butterfly_function(
     sigma: float,
 ) -> pd.Series | np.ndarray:
     """
-    Calculate the function g(k) of Gatheral and Jacquier (2014) for a raw SVI slice: whether
+    Calculate the function $$g(k)$$ of Gatheral and Jacquier (2014) for a raw SVI slice: whether
     the slice is free of butterfly arbitrage, as the density of the underlying at expiration
-    implied by the slice is non-negative exactly where g(k) >= 0.
+    implied by the slice is non-negative exactly where $$g(k) >= 0$$.
 
     The formula is as follows:
 
@@ -298,15 +298,15 @@ def get_svi_butterfly_function(
     - w_k(k) = b * (rho + (k - m) / sqrt((k - m)^2 + sigma^2))
     - w_kk(k) = b * sigma^2 / ((k - m)^2 + sigma^2)^(3 / 2)
 
-    Where w_k and w_kk are the first and second derivative of w in k.
+    Where $$w_k$$ and $$w_kk$$ are the first and second derivative of w in k.
 
-    Where w(k) is the SVI total implied variance at log-moneyness k (see
-    `get_svi_total_variance`) and a, b, rho, m and sigma the raw SVI parameters. The density
-    of ln(S_T / F) equals g(k) / sqrt(2 * pi * w(k)) * exp(-d2(k)² / 2) with
-    d2(k) = -k / sqrt(w(k)) - sqrt(w(k)) / 2, so a negative g means a negative density: a
+    Where $$w(k)$$ is the SVI total implied variance at log-moneyness k (see
+    `get_svi_total_variance`) and a, b, $$rho$$, m and $$sigma$$ the raw SVI parameters. The density
+    of $$ln(S_T / F)$$ equals $$g(k) / sqrt(2 * pi * w(k)) * exp(-d_2(k)^2 / 2)$$ with
+    $$d_2(k) = -k / sqrt(w(k)) - sqrt(w(k)) / 2$$, so a negative g means a negative density: a
     butterfly spread of calls around that strike would have a negative price.
 
-    g(k) is also the denominator of Dupire's local variance in total variance terms (see
+    $$g(k)$$ is also the denominator of Dupire's local variance in total variance terms (see
     `local_volatility_model.get_local_volatility`).
 
     See: Gatheral, J., & Jacquier, A. (2014), "Arbitrage-free SVI volatility surfaces",
@@ -347,7 +347,7 @@ def check_butterfly_arbitrage(
     log_moneyness_grid: pd.Series | np.ndarray | None = None,
 ) -> pd.DataFrame:
     """
-    Check every slice of an SVI surface for butterfly arbitrage: whether g(k) of Gatheral
+    Check every slice of an SVI surface for butterfly arbitrage: whether $$g(k)$$ of Gatheral
     and Jacquier (2014) (see `get_svi_butterfly_function`) is non-negative at every
     log-moneyness, which keeps the implied density of the underlying non-negative and the
     call price convex in the strike.
@@ -408,14 +408,15 @@ def get_ssvi_total_variance(
     - w(k, theta) = theta / 2 * (1 + rho * phi(theta) * k + sqrt((phi(theta) * k + rho)^2 + 1 - rho^2))
     - phi(theta) = eta / (theta^gamma * (1 + theta)^(1 - gamma))
 
-    Where k is the log-moneyness ln(K / F), θ the at-the-money total implied variance of the
-    expiry (σ_ATM² * t), ρ the skew shared by every expiry, and η and γ set how the curvature
-    φ(θ) of the smile falls with the expiry. Three parameters describe the whole surface, and
-    w(0, θ) = θ at every expiry.
+    Where k is the log-moneyness $$ln(K / F)$$, $$theta$$ the at-the-money total implied variance of
+    the expiry ($$sigma_ATM^2 * t$$), $$rho$$ the skew shared by every expiry, and $$eta$$ and $$gamma$$
+    set how the curvature $$phi(theta)$$ of the smile falls with the expiry. Three parameters
+    describe the whole surface, and $$w(0, theta) = theta$$ at every expiry.
 
-    The surface is free of calendar-spread arbitrage when θ rises with the expiry (Theorem 4.1:
-    the power law with 0 < γ <= 1/2 meets the conditions on φ), and free of butterfly
-    arbitrage when η * (1 + |ρ|) <= 2 with 0 < γ <= 1/2 (Theorem 4.2 and the power-law example of Section 4).
+    The surface is free of calendar-spread arbitrage when $$theta$$ rises with the expiry
+    (Theorem 4.1: the power law with $$gamma$$ above 0 and at most 1/2 meets the conditions on
+    $$phi$$), and free of butterfly arbitrage when $$eta * (1 + abs(rho)) <= 2$$ with $$gamma$$ above 0
+    and at most 1/2 (Theorem 4.2 and the power-law example of Section 4).
 
     See: Gatheral, J., & Jacquier, A. (2014), "Arbitrage-free SVI volatility surfaces",
     Quantitative Finance, 14(1), 59-71.
@@ -458,7 +459,8 @@ def convert_ssvi_to_svi(
     SVI slice with the same total variance curve, so that the SVI functions (implied
     volatility, the arbitrage checks and the local volatility) apply to SSVI as well.
 
-    The formula is as follows, with the SSVI ρ and the raw SVI rho kept apart as rho_S and rho:
+    The formula is as follows, with the SSVI $$rho$$ and the raw SVI $$rho$$ kept apart as $$rho_S$$
+    and $$rho$$:
 
     - a = theta / 2 * (1 - rho_S^2)
     - b = theta * phi(theta) / 2

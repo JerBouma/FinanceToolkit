@@ -161,7 +161,7 @@ def get_claims_report() -> pd.DataFrame:
 def get_initial_jobless_claims() -> pd.DataFrame:
     """
     Retrieves the weekly initial claims for unemployment insurance, seasonally adjusted,
-    from the U.S. Department of Labor, from January 1967 (see get_claims_report).
+    from the U.S. Department of Labor, from January 1967 (see `get_claims_report`).
 
     Returns:
         pd.DataFrame: A single "United States" column with the number of claims, indexed
@@ -178,7 +178,7 @@ def get_initial_jobless_claims() -> pd.DataFrame:
 def get_continuing_jobless_claims() -> pd.DataFrame:
     """
     Retrieves the weekly continued claims for unemployment insurance (insured unemployment), seasonally adjusted, from
-    the U.S. Department of Labor, from January 1967 (see get_claims_report).
+    the U.S. Department of Labor, from January 1967 (see `get_claims_report`).
 
     A week is the week of unemployment the claims count, which the news release reports a week after the initial
     claims of that week.
@@ -200,7 +200,7 @@ def get_insured_unemployment_rate() -> pd.DataFrame:
     Retrieve the weekly insured unemployment rate of the U.S. Department of Labor from January 1971: the continued
     claims as a share of the employment covered by unemployment insurance.
 
-    The rate is seasonally adjusted (see get_claims_report) and dated like the continued claims, by the week of
+    The rate is seasonally adjusted (see `get_claims_report`) and dated like the continued claims, by the week of
     unemployment.
 
     Returns:

@@ -81,7 +81,7 @@ def get_concentration(
     stocks; the effective number says how many equally weighted holdings would give the same concentration.
 
     The weights are those of the securities; the weight of the fund's cash, derivative and
-    stub lines (see is_security) is passed separately and reported as it is, so what the
+    stub lines (see `is_security`) is passed separately and reported as it is, so what the
     measures leave out stays visible.
 
     Args:
@@ -193,8 +193,8 @@ def merge_share_classes(holdings: pd.DataFrame) -> pd.DataFrame:
     of one issuer. Their Weight, Shares and Market Value are summed and the merged holding keeps the label, Name,
     ISIN and CUSIP of the first of them in the fund's order. Holdings without a CUSIP stay as they are.
 
-    The issuer code is the first six characters of the CUSIP. The formula is as follows, with Weight_i the weights of
-    the N_k holdings of issuer code k:
+    The issuer code is the first six characters of the CUSIP. The formula is as follows, with $$Weight_i$$ the weights of
+    the $$N_k$$ holdings of issuer code k:
 
     - Merged Weight_k = sum(i=1..N_k, Weight_i)
 
@@ -248,7 +248,7 @@ def get_overlap(weights: dict[str, pd.Series]) -> pd.DataFrame:
 
     The weights are taken as listed, not scaled to add up to one, so the overlap of a fund
     whose list of holdings is incomplete is at most the weight that list covers (on the
-    diagonal too). One minus the overlap equals the active share (see get_active_share, which
+    diagonal too). One minus the overlap equals the active share (see `get_active_share`, which
     does scale the weights) only for funds whose listed weights each add up to one.
 
     Args:
@@ -330,7 +330,7 @@ def get_look_through_valuation(weights: pd.Series, ratios: pd.DataFrame) -> pd.S
     earnings (or book value, sales or free cash flow) add up to a loss or to about zero, the fund has no meaningful
     multiple, so it is NaN with a logged warning rather than a negative or near infinite number.
 
-    The formula is as follows, with the weights Weight_i of the N holdings with a value scaled to add up to one:
+    The formula is as follows, with the weights $$Weight_i$$ of the N holdings with a value scaled to add up to one:
 
     - Multiple = 1 / sum(i=1..N, Weight_i / Multiple_i)
     - Yield = sum(i=1..N, Weight_i * Yield_i)
@@ -487,8 +487,8 @@ def get_contribution(
 
     The weights are those of a later date (a fund publishes only its current holdings). They
     are rolled back to the start of the period with every holding's own price change between
-    the two dates, relative to the fund's: w_start = w × (P_start / P_weights) × (F_weights /
-    F_start), with F the fund's price. That is exact for a fund that kept the same number of
+    the two dates, relative to the fund's: $$w_start = w * (P_start / P_weights) * (F_weights / F_start)$$,
+    with P the holding's price and F the fund's price. That is exact for a fund that kept the same number of
     shares of each holding (and the same cash), as a market capitalization weighted index does
     between its rebalancings.
 

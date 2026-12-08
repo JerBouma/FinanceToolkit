@@ -24,24 +24,24 @@ def get_local_volatility(
     time, of the only diffusion dS / S = (r - q) dt + σ_loc(S, t) dW that reprices every
     European option of the surface. Dupire showed it follows from the call prices through
     their derivatives in strike and expiry; written in the total implied variance
-    w(k, T) = σ_BS²(k, T) * T and the log-moneyness k = ln(K / F_T), it reads as below.
+    $$w(k, T) = sigma_BS(k, T)^2 * T$$ and the log-moneyness $$k = ln(K / F_T)$$, it reads as below.
 
     The formula is as follows:
 
     - sigma_Loc(k, T)^2 = w_T(k, T) / g(k)
     - g(k) = 1 - k / w * w_k + 1 / 4 * (-1 / 4 - 1 / w + k^2 / w^2) * w_k^2 + 1 / 2 * w_kk
 
-    Where w_k and w_kk are the first and second derivative of w in k, which come analytically from each SVI
-    slice, and w_T the derivative in T, taken at fixed
+    Where $$w_k$$ and $$w_kk$$ are the first and second derivative of w in k, which come analytically from each SVI
+    slice, and $$w_T$$ the derivative in T, taken at fixed
     k, by finite differences between the slices: the three-point formula for unequal spacing
     at the inner expiries, which is exact for a total variance quadratic in T, and the
     one-sided difference with the neighbouring expiry at the first and the last. The
-    denominator g(k) is the butterfly function of Gatheral and Jacquier (2014) (see
+    denominator $$g(k)$$ is the butterfly function of Gatheral and Jacquier (2014) (see
     `svi_model.get_svi_butterfly_function`), so the local volatility exists exactly where the
-    surface is free of butterfly arbitrage (g > 0) and of calendar-spread arbitrage
-    (w_T >= 0); elsewhere it is NaN.
+    surface is free of butterfly arbitrage ($$g > 0$$) and of calendar-spread arbitrage
+    ($$w_T >= 0$$); elsewhere it is NaN.
 
-    The interest rate and the dividend yield enter only through the forward F_T in k, so the
+    The interest rate and the dividend yield enter only through the forward $$F_T$$ in k, so the
     surface needs no separate rates.
 
     See: Dupire, B. (1994), "Pricing with a smile", Risk, 7(1), 18-20; Gatheral, J. (2006),

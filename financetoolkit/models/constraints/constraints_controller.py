@@ -394,7 +394,7 @@ class ConstraintsModels:
 
         Where DIVPOS is 1 when the firm paid cash dividends (common or preferred) in the period and 0 when it
         paid none, Previous Revenue is that of the period before on yearly data and of the same quarter a year
-        earlier on quarterly data, ISG is the average SG of the N tickers in the firm's industry and SG_j the
+        earlier on quarterly data, ISG is the average SG of the N tickers in the firm's industry and $$SG_j$$ the
         sales growth of ticker j.
 
         The coefficients are those of equation 13 (column 4 of Table 1) of Whited and Wu (2006).
@@ -412,7 +412,7 @@ class ConstraintsModels:
             - A higher index means a more constrained firm. As with the Kaplan-Zingales index, the
               top third of firms ranked on it each year can be called constrained and the bottom
               third unconstrained; the index has no absolute cut-off.
-            - The size term dominates the level: -0.044 * ln(assets in millions) is about -0.20
+            - The size term dominates the level: $$-0.044 * ln(Assets)$$, with the assets in millions, is about -0.20
               for a firm with $100 million of assets and -0.51 for one with $100 billion, so the
               index of most listed firms lies between about -0.6 and -0.1 on yearly data.
 

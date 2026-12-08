@@ -279,17 +279,15 @@ def get_bond_price(
 
     The formula is as follows:
 
-        Dirty Price = SUM_(i=1)^(n) [ (Coupon Rate * Par Value / m) / (1 + y / m)^(t_i) ] +
-                      Par Value / (1 + y / m)^(t_n)
+    - Dirty Price = sum(i=1..n, (Coupon Rate * Par Value / m) / (1 + y / m)^(t_i)) + Par Value / (1 + y / m)^(t_n)
+    - Price = Dirty Price - Coupon Rate * Par Value / m * a
 
-        Price = Dirty Price - Coupon Rate * Par Value / m * a
-
-    where m = frequency, y = yield to maturity, n is the number of remaining coupons,
+    where m is the `frequency`, y the yield to maturity, n is the number of remaining coupons,
     a is the elapsed fraction of the current coupon period (0 on a coupon date) and
-    t_i = i - a is the time of the i-th cash flow in periods, so t_n = years_to_maturity * m.
+    $$t_i = i - a$$ is the time of the i-th cash flow in periods, so $$t_n = `years_to_maturity` * m$$.
 
     A yield of zero, a coupon rate of zero (a zero-coupon bond) and a negative yield
-    are all handled correctly; only a yield of −m * 100% or below is undefined.
+    are all handled correctly; only a yield of $$-m$$ (as a decimal) or below is undefined.
 
     For more information, see: https://en.wikipedia.org/wiki/Bond_valuation
 
@@ -465,14 +463,13 @@ def get_yield_to_call(
 
     The formula is as follows, solved for y:
 
-        Price + C * a = SUM_(t_i <= t_c) [ C / (1 + y / m)^(t_i) ] +
-                        (Call Price + C * a_c) / (1 + y / m)^(t_c)
+    - Price + C * a = sum(i=1..k, C / (1 + y / m)^(t_i)) + (Call Price + C * a_c) / (1 + y / m)^(t_c)
 
-    where C = Coupon Rate * Par Value / m is the coupon per period, m = frequency, a is
-    the elapsed fraction of the current coupon period (0 on a coupon date), t_i = i - a
-    is the time of the i-th coupon in periods, t_c = years_to_call * m is the time of the
-    call and a_c is the elapsed fraction of the coupon period the call date falls in (0
-    when it is a coupon date).
+    where $$C = Coupon Rate * Par Value / m$$ is the coupon per period, m is the `frequency`, a is
+    the elapsed fraction of the current coupon period (0 on a coupon date), $$t_i = i - a$$
+    is the time of the i-th coupon in periods, k the number of coupons up to and including the
+    call date, $$t_c = `years_to_call` * m$$ is the time of the call and $$a_c$$ is the elapsed
+    fraction of the coupon period the call date falls in (0 when it is a coupon date).
 
     For more information, see: https://www.investopedia.com/terms/y/yieldtocall.asp
 
@@ -596,10 +593,10 @@ def get_yield_to_worst(
 
     The formula is as follows:
 
-        YTW = MIN(YTM, YTC_1, ..., YTC_k)
+    - YTW = min(YTM, YTC_min)
 
-    where YTM is the yield to maturity and YTC_j the yield to the j-th call date at its
-    call price, see `get_yield_to_call`.
+    where YTM is the yield to maturity and $$YTC_min$$ the lowest of the yields $$YTC_1$$ to $$YTC_k$$, with
+    $$YTC_j$$ the yield to the j-th call date at its call price, see `get_yield_to_call`.
 
     For more information, see: https://www.investopedia.com/terms/y/yieldtoworst.asp
 
@@ -699,18 +696,18 @@ def get_macaulays_duration(
     Because each cash flow is discounted with the same per-period rate and the same
     (fractional) payment times that `get_bond_price` uses, the weights are the present
     values of the cash flows as a share of the bond's full (dirty) price, and the time
-    attached to each weight is expressed in **years** (t_i / frequency), so the result is
+    attached to each weight is expressed in **years** ($$t_i / `frequency`$$), so the result is
     in years regardless of the coupon frequency and never exceeds the maturity.
 
     Also known as: Macaulay duration, weighted average time to cash flow.
 
     The formula is as follows:
 
-        Macaulay's Duration = SUM_(i=1)^(n) [ (t_i / m) * PV(CF_i) ] / Dirty Price
+    - Macaulay Duration = sum(i=1..n, (t_i / m) * PV(CF_i)) / Dirty Price
 
-    where m = frequency, t_i is the time of the i-th cash flow in periods (i minus the
+    where m is the `frequency`, $$t_i$$ is the time of the i-th cash flow in periods (i minus the
     elapsed fraction of the current coupon period, see `get_cash_flow_periods`) and
-    PV(CF_i) is its present value, discounted at (1 + y / m)^(t_i). On a coupon date the
+    $$PV(CF_i)$$ is its present value, discounted at $$(1 + y / m)^(t_i)$$. On a coupon date the
     dirty price equals the price `get_bond_price` returns.
 
     For more information, see: https://en.wikipedia.org/wiki/Bond_duration#Macaulay_duration
@@ -754,8 +751,8 @@ def get_modified_duration(
     It is a useful metric for assessing the interest rate risk associated with a bond investment.
 
     It is Macaulay's duration divided by one plus the **per-period** yield, i.e. the yield
-    to maturity divided by the coupon frequency. Dividing by (1 + y) instead of
-    (1 + y / m) is a common error that overstates the sensitivity of a semi-annual bond;
+    to maturity divided by the coupon frequency. Dividing by ($$1 + y$$) instead of
+    ($$1 + y / m$$) is a common error that overstates the sensitivity of a semi-annual bond;
     the per-period division is what makes modified duration equal to the analytical
     -(dP/dy) / P of the pricing formula, with P the full (dirty) price; the accrued
     interest does not depend on the yield, so dP/dy is the same for the clean price.
@@ -764,7 +761,7 @@ def get_modified_duration(
 
     The formula is as follows:
 
-        Modified Duration = Macaulay's Duration / (1 + y / m)
+        Modified Duration = Macaulay's Duration / ($$1 + y / m$$)
 
     where m = frequency and y = yield to maturity. It estimates the percentage price
     change for a one unit (100 percentage point) change in yield, so a modified duration
@@ -825,7 +822,7 @@ def get_effective_duration(
         Effective Duration = (V- - V+) / (2 * V0 * Δy)
 
     where V- is the price after the yield is lowered by Δy, V+ is the price after the
-    yield is raised by Δy, V0 is the starting price and Δy = yield_change. The prices are
+    yield is raised by Δy, V0 is the starting price and Δy = `yield_change`. The prices are
     full (dirty) prices, as for modified duration; on a coupon date they equal the price
     `get_bond_price` returns.
 
@@ -980,7 +977,7 @@ def get_convexity(
     bond one basis point above and one basis point below the current yield rather than
     from a closed-form cash flow sum. Being expressed per unit (not per period) of annual
     yield, it plugs directly into the second-order price approximation without any
-    frequency rescaling, and it already carries the 1 / (1 + y / m)^2 curvature of the
+    frequency rescaling, and it already carries the $$1 / (1 + y / m)^2$$ curvature of the
     discount function rather than requiring it to be applied separately.
 
     Also known as: effective convexity, second-order price sensitivity.
@@ -1048,8 +1045,9 @@ def get_bond_price_from_curve(
     rather than a single flat yield to maturity as `get_bond_price` does.
 
     The spot rates are read as nominal annual rates compounded `frequency` times per
-    year, so a cash flow paid after t_i periods (t_i / frequency years, see
-    `get_cash_flow_periods`) is discounted by (1 + spot_rate(t_i / frequency) / frequency)^(t_i).
+    year, so a cash flow paid after $$t_i$$ periods ($$t_i / `frequency`$$ years, see
+    `get_cash_flow_periods`) is discounted by $$(1 + S(t_i / `frequency`) / `frequency`)^(t_i)$$, with
+    $$S(tau)$$ the spot rate at $$tau$$ years.
     The rate applied to a cash flow that falls in between two maturities present in
     `spot_rates` is obtained through linear interpolation, and the principal is
     discounted together with the last coupon at the maturity itself. This is the
@@ -1119,13 +1117,12 @@ def get_z_spread(
 
     The formula to solve for the Z-spread (Z) is as follows:
 
-        Bond Price = SUM_(i=1)^(n) [ Coupon / m / (1 + (spot_rate(t_i / m) + Z) / m)^(t_i) ] +
-                     Par Value / (1 + (spot_rate(t_n / m) + Z) / m)^(t_n) -
-                     Accrued Interest
+    - Bond Price = sum(i=1..n, Coupon / m / (1 + (S(t_i / m) + Z) / m)^(t_i)) +
+      Par Value / (1 + (S(t_n / m) + Z) / m)^(t_n) - Accrued Interest
 
-    where m = frequency and t_i is the time of the i-th cash flow in periods (see
-    `get_cash_flow_periods`), so t_n / m = years_to_maturity. The spot rates are read as
-    nominal annual rates compounded m times per year and the bond price as a clean
+    where m is the `frequency`, $$S(tau)$$ the spot rate at $$tau$$ years and $$t_i$$ is the time of the
+    i-th cash flow in periods (see `get_cash_flow_periods`), so $$t_n / m = `years_to_maturity`$$. The
+    spot rates are read as nominal annual rates compounded m times per year and the bond price as a clean
     (quoted) price; the accrued interest is zero on a coupon date.
 
     Because this equation cannot be solved for Z in closed form, it is solved
@@ -1199,16 +1196,15 @@ def get_bond_equivalent_yield(discount_yield: float, days_to_maturity: float) ->
     once. For a bill with half a year (365 / 2 days) or less remaining the simple
     restatement suffices:
 
-        BEY = 365 * Discount Yield / (360 - Days to Maturity * Discount Yield)
+    $$BEY = 365 * Discount Yield / (360 - Days to Maturity * Discount Yield)$$
 
     For a bill with more than 182 days remaining, the U.S. Treasury (31 CFR 356,
     Appendix B) solves the semi-annually compounded relationship
-    1 / Price = (1 + BEY / 2) * (1 + (t - 365 / 2) * BEY / 365) for BEY, which gives:
+    $$1 / Price = (1 + BEY / 2) * (1 + (t - 365 / 2) * BEY / 365)$$ for BEY, which gives:
 
-        BEY = (-2t/365 + 2 * SQRT((t/365)^2 - (2t/365 - 1) * (1 - 1/Price)))
-              / (2t/365 - 1)
+    $$BEY = (-2 * t / 365 + 2 * sqrt((t / 365)^2 - (2 * t / 365 - 1) * (1 - 1 / Price))) / (2 * t / 365 - 1)$$
 
-    where t = days_to_maturity and Price = 1 - Discount Yield * t / 360 is the purchase
+    where t is the `days_to_maturity` and $$Price = 1 - Discount Yield * t / 360$$ is the purchase
     price per unit of face value. Applying the simple formula beyond 182 days ignores
     that intermediate compounding and overstates the yield: the simple formula spreads
     the whole return over the year without letting the first half-year's interest earn
@@ -1290,10 +1286,10 @@ def get_key_rate_duration(
 
     The formula is as follows:
 
-        Key Rate Duration = -(Price(rate_k + Δy) - Price(rate_k - Δy)) / (2 * Price(rate) * Δy)
+    - Key Rate Duration = -(Price(r_k + Delta y) - Price(r_k - Delta y)) / (2 * Price(r) * Delta y)
 
-    where only the rate at the key_rate_maturity tenor (rate_k) is bumped up or down by
-    Δy = yield_change, all other tenors of the curve are held fixed, and Price(...) is
+    where only the rate at the `key_rate_maturity` tenor ($$r_k$$) is bumped up or down by
+    $$Delta y = `yield_change`$$, all other tenors of the curve (r) are held fixed, and Price is
     calculated by discounting each cash flow with the (possibly interpolated) curve rate
     for that cash flow's maturity — see `get_bond_price_from_curve`. The prices are full
     (dirty) prices, as for `get_modified_duration`, and the spot rates are read as
@@ -1473,9 +1469,9 @@ def get_amortizing_cash_flows(
     - Principal_k = Par Value / n
     - Outstanding_{k+1} = Outstanding_k - Principal_k
 
-    The Payment and the first Principal_k line are the annuity, the second Principal_k line the
-    linear schedule, and a sinking fund repays Principal_k as scheduled with the remainder at
-    maturity. Here m = frequency, r = Coupon Rate / m and n the number of remaining coupon dates. The
+    The Payment and the first $$Principal_k$$ line are the annuity, the second $$Principal_k$$ line the
+    linear schedule, and a sinking fund repays $$Principal_k$$ as scheduled with the remainder at
+    maturity. Here m = frequency, $$r = Coupon Rate / m$$ and n the number of remaining coupon dates. The
     schedule runs back from maturity as for `get_bond_price`, so between coupon dates the first
     payment carries the interest of the whole current period (part of which is accrued). The
     par value is the principal outstanding today.
@@ -1585,8 +1581,8 @@ def get_amortizing_bond_measures(
     - DV_01 = (Price(y - 0.0001) - Price(y + 0.0001)) / 2
     - Weighted Average Life = sum(t_k / m * Principal_k) / sum(Principal_k)
 
-    where DV_01 is the DV01, m = frequency, y is the yield to maturity (a nominal annual rate compounded m times a
-    year, as for `get_bond_price`), t_k the time of the k-th payment in periods, CF_k its
+    where $$DV_01$$ is the DV01, m = frequency, y is the yield to maturity (a nominal annual rate compounded m times a
+    year, as for `get_bond_price`), $$t_k$$ the time of the k-th payment in periods, $$CF_k$$ its
     interest plus principal and a the elapsed fraction of the current period (zero on a coupon
     date). The convexity is the analytic second derivative, which `get_convexity` approximates
     with 1 basis point differences. For a bullet bond the measures equal those of

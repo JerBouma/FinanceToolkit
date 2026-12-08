@@ -18,7 +18,7 @@ def get_earnings_surprise(
 
     The EPS and revenue surprise are the reported figure against the analyst consensus, as a
     fraction of the absolute consensus. The standardized unexpected earnings (SUE) divide the
-    EPS surprise by the standard deviation (ddof=1) of the EPS surprises of the sue_window
+    EPS surprise by the standard deviation (with $$n - 1$$ in the denominator) of the EPS surprises of the `sue_window`
     announcements before it, so only information known at the time is used (Livnat and
     Mendenhall, 2006, with the analyst consensus as the expectation; Bernard and Thomas, 1989,
     scale a time-series surprise the same way).

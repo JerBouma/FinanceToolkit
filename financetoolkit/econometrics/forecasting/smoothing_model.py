@@ -158,7 +158,7 @@ def get_seasonal_decomposition(
     - Classical: the trend is the centred moving average over a season (a 2 x m average for
       an even m), the season the average of the detrended values per position in the
       season, centred to sum to zero, and the remainder what is left; the first and last
-      m / 2 values have no trend (statsmodels seasonal_decompose)
+      $$m / 2$$ values have no trend (statsmodels `seasonal_decompose`)
 
     Args:
         series (pd.Series): The values, in time order.

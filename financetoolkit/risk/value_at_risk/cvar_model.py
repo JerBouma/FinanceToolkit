@@ -110,7 +110,7 @@ def get_cvar_gaussian(
     - CVaR = mean - std * phi(z_alpha) / alpha
 
     Where `phi` is the standard normal density, `z_alpha` the standard normal quantile at
-    `alpha` and `std` the sample standard deviation (with n - 1 in the denominator).
+    `alpha` and `std` the sample standard deviation (with $$n - 1$$ in the denominator).
 
     Shares similar logic:
     - PerformanceAnalytics (R), ES: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/ES.R#L245
@@ -246,8 +246,9 @@ def get_cvar_studentt(
 
     - CVaR = location - scale * (v + t^2) / (v - 1) * f_v(t) / alpha
 
-    Where t = t_v^-1(1 - alpha) and `f_v` is the Student-T density. The Expected
-    Shortfall only exists when the mean does, i.e. for v > 1; NaN is returned for a
+    Where $$t = Q_v(1 - alpha)$$, with $$Q_v$$ the Student-T quantile function, and `f_v` is the
+    Student-T density. The Expected
+    Shortfall only exists when the mean does, i.e. for $$v > 1$$; NaN is returned for a
     column whose fitted degrees of freedom are 1 or lower (or that has fewer than three
     observations).
 
@@ -407,7 +408,7 @@ def get_cvar_cornish_fisher(
     Where `VaR_cf(p)` is the Cornish-Fisher VaR (see `get_var_cornish_fisher`) evaluated at
     quantile `p` instead of at `alpha`. The integral is approximated with the midpoint rule
     on `number_of_quantiles` equally wide intervals between 0 and `alpha`, i.e. at the
-    probabilities (i + 0.5) * alpha / number_of_quantiles. The midpoints avoid both p = 0,
+    probabilities (i + 0.5) * alpha / `number_of_quantiles`. The midpoints avoid both $$p = 0$$,
     where the quantile is infinite, and the bias of evaluating every interval at its right
     edge.
 
@@ -517,14 +518,14 @@ def get_cvar_evt(
     `var_model.get_var_evt`.
 
     Because the GPD has a closed-form mean above the threshold, the Expected Shortfall can be
-    derived analytically from the same fitted shape (xi), scale (sigma) and threshold (u) used
+    derived analytically from the same fitted shape ($$xi$$), scale ($$sigma$$) and threshold (u) used
     for the EVT VaR, rather than needing a separate simulation or numerical integration step:
 
     - ES = VaR / (1 - xi) + (sigma - xi * u) / (1 - xi)
 
     Where VaR is the EVT VaR as a positive loss (`var_model.get_gpd_tail_loss`, with the
-    exponential limit at xi = 0, where the ES is VaR + sigma). This is only valid for a shape
-    parameter xi < 1; for xi >= 1 the GPD's mean (and hence its Expected Shortfall) is
+    exponential limit at $$xi = 0$$, where the ES is VaR + sigma). This is only valid for a shape
+    parameter $$xi < 1$$; for $$xi >= 1$$ the GPD's mean (and hence its Expected Shortfall) is
     infinite, so NaN is returned for that column instead, with a logged warning.
     Since the Expected Shortfall averages over all losses beyond the VaR threshold, `abs(CVaR)`
     is always at least as large as `abs(VaR)` for the same `alpha`.
@@ -631,11 +632,12 @@ def get_cvar_garch(
 
     - CVaR(t+1) = Mu + Volatility(t+1) * ES_F(alpha)
 
-    Where ES_F(alpha) = E[z | z <= F^-1(alpha)] is the expected shortfall of the standardized innovations z,
-    Mu and Volatility(t+1) are the constant mean and the one-step volatility forecast of
-    the fitted model and F the distribution function of its standardized innovations (see
+    Where $$ES_F(alpha)$$, the expected value of z given that z is at most the alpha quantile of F, is
+    the expected shortfall of the standardized innovations z, Mu and $$Volatility(t+1)$$ are the
+    constant mean and the one-step volatility forecast of the fitted model and F the
+    distribution function of its standardized innovations (see
     `var_model.get_var_garch`, which also describes `window_size` and `refit_every`). The
-    filtered historical simulation replaces ES_F(alpha) with the mean of the standardized
+    filtered historical simulation replaces $$ES_F(alpha)$$ with the mean of the standardized
     residuals at or below their empirical alpha quantile (Barone-Adesi, Giannopoulos and Vosper
     1999).
 
@@ -817,8 +819,8 @@ def get_expected_quadratic_shortfall_samples(
 
     - EQS = (Σ_{i <= k} S_(i) + (n * alpha - k) * S_(k + 1)) / (n * alpha)
 
-    Where S_(1) >= S_(2) >= ... are the squared losses max(-Return, 0)^2 in descending order
-    and k = floor(n * alpha).
+    Where $$S_1$$, $$S_2$$ and onwards are the squared losses $$max(-Return, 0)^2$$ in descending
+    order and $$k = floor(n * alpha)$$.
 
     Args:
         samples (np.ndarray): The returns, one sample per row.

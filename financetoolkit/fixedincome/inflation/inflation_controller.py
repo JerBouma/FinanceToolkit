@@ -148,8 +148,8 @@ class InflationFixedIncome(MarketsFixedIncome):
         yields, for euro area HICP inflation excluding tobacco through the nominal and
         inflation-linked German federal securities.
 
-        With nominal and real zero-coupon curves, the forward index of maturity T is I(0) *
-        P_real(T) / P_nominal(T) (Jarrow and Yildirim, 2003). The zero-coupon swap rate is then the
+        With nominal and real zero-coupon curves, the forward index of maturity T is
+        $$I(0) * P_real(T) / P_nominal(T)$$ (Jarrow and Yildirim, 2003). The zero-coupon swap rate is then the
         zero-coupon breakeven inflation rate, and the year-on-year swap rate the discount-weighted
         average of the forward year-on-year rates (Kerkhof, 2005; Brigo and Mercurio, 2006, ch. 15).
 
@@ -159,9 +159,9 @@ class InflationFixedIncome(MarketsFixedIncome):
         - f_i = (1 + K(i))^i / (1 + K(i - 1))^(i - 1) - 1
         - Year on Year Inflation Swap Rate = sum(i=1..T, P(i) * f_i) / sum(i=1..T, P(i))
 
-        Where K(T) is the zero-coupon inflation swap rate, f_i the forward year-on-year rate, n(T) and r(T) are the
-        annually compounded nominal and real zero-coupon rates of maturity T and P(i) = (1 + n(i))^(-i) the nominal
-        discount factor. Every rate is annually compounded.
+        Where $$K(T)$$ is the zero-coupon inflation swap rate, $$f_i$$ the forward year-on-year rate, $$n(T)$$ and
+        $$r(T)$$ are the annually compounded nominal and real zero-coupon rates of maturity T and
+        $$P(i) = (1 + n(i))^(-i)$$ the nominal discount factor. Every rate is annually compounded.
 
         The year-on-year rates carry no convexity adjustment, which needs the volatilities of real and nominal
         rates.
@@ -329,11 +329,11 @@ class InflationFixedIncome(MarketsFixedIncome):
         - C_k = sum(j=1..k, s_j)
         - S_k = exp(C_k - sum(j=1..12, C_j) / 12)
 
-        Where I(0) is the CPI of the base month, m the months after it, K the annually compounded
+        Where $$I(0)$$ is the CPI of the base month, m the months after it, K the annually compounded
         zero-coupon inflation swap rate (interpolated linearly between whole years), n and r the annually
-        compounded nominal and real zero rates of the Treasury and TIPS curves, Mean_k the mean over the
-        months of calendar month k and S the seasonal factors (all 1 without seasonality), with S_M that
-        of the calendar month of m and S_B that of the base month.
+        compounded nominal and real zero rates of the Treasury and TIPS curves, $$Mean_k$$ the mean over the
+        months of calendar month k and S the seasonal factors (all 1 without seasonality), with $$S_M$$ that
+        of the calendar month of m and $$S_B$$ that of the base month.
 
         For more information, see the following sources:
 

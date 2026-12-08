@@ -142,9 +142,9 @@ class DistressModels:
         the equity cushion at the market value of the shares, so a falling share price lowers the score before the
         accounts show any distress.
 
-        The formula for the Altman Z-Score starts from five ratios: X_1 the working capital, X_2 the retained
-        earnings and X_3 the earnings before interest and taxes (EBIT), each over the total assets, X_4 the market
-        value of the equity over the total liabilities and X_5 the sales over the total assets:
+        The formula for the Altman Z-Score starts from five ratios: $$X_1$$ the working capital, $$X_2$$ the retained
+        earnings and $$X_3$$ the earnings before interest and taxes (EBIT), each over the total assets, $$X_4$$ the market
+        value of the equity over the total liabilities and $$X_5$$ the sales over the total assets:
 
         - X_1 = Working Capital / Total Assets
         - X_2 = Retained Earnings / Total Assets
@@ -164,9 +164,9 @@ class DistressModels:
         of the equity in place of its market value, as a private company has no share price. Every coefficient was
         estimated again, so the score is not the Altman Z-Score with one term replaced.
 
-        The formula for the Altman Z'-Score starts from five ratios: X_1 the working capital, X_2 the retained
-        earnings and X_3 the earnings before interest and taxes (EBIT), each over the total assets, X_4 the book value
-        of the equity (the total shareholder equity) over the total liabilities and X_5 the sales over the total
+        The formula for the Altman Z'-Score starts from five ratios: $$X_1$$ the working capital, $$X_2$$ the retained
+        earnings and $$X_3$$ the earnings before interest and taxes (EBIT), each over the total assets, $$X_4$$ the book
+        value of the equity (the total shareholder equity) over the total liabilities and $$X_5$$ the sales over the total
         assets:
 
         - X_1 = Working Capital / Total Assets
@@ -186,9 +186,9 @@ class DistressModels:
         industries, so that the score fits non-manufacturers and companies outside the United States (Altman,
         Hartzell and Peck, 1995). It uses the book value of the equity, as the Altman Z'-Score does.
 
-        The formula for the Altman Z''-Score starts from four ratios: X_1 the working capital, X_2 the retained
-        earnings and X_3 the earnings before interest and taxes (EBIT), each over the total assets, and X_4 the book
-        value of the equity (the total shareholder equity) over the total liabilities:
+        The formula for the Altman Z''-Score starts from four ratios: $$X_1$$ the working capital, $$X_2$$ the retained
+        earnings and $$X_3$$ the earnings before interest and taxes (EBIT), each over the total assets, and $$X_4$$ the
+        book value of the equity (the total shareholder equity) over the total liabilities:
 
         - X_1 = Working Capital / Total Assets
         - X_2 = Retained Earnings / Total Assets
@@ -207,9 +207,9 @@ class DistressModels:
         ratings of emerging market companies, so a company can be given the rating whose median score is nearest
         (Altman, Hartzell and Peck, 1995; Altman, 2005).
 
-        The formula for the Altman Emerging Market Score starts from four ratios: X_1 the working capital, X_2 the
-        retained earnings and X_3 the earnings before interest and taxes (EBIT), each over the total assets, and X_4
-        the book value of the equity (the total shareholder equity) over the total liabilities:
+        The formula for the Altman Emerging Market Score starts from four ratios: $$X_1$$ the working capital, $$X_2$$ the
+        retained earnings and $$X_3$$ the earnings before interest and taxes (EBIT), each over the total assets, and
+        $$X_4$$ the book value of the equity (the total shareholder equity) over the total liabilities:
 
         - X_1 = Working Capital / Total Assets
         - X_2 = Retained Earnings / Total Assets
@@ -276,7 +276,7 @@ class DistressModels:
             - The book value of equity is the Total Shareholder Equity, which excludes minority interests.
             - EBIT is the reported Operating Income, as in the EBIT based ratios of the Ratios module.
             - The market value of equity is the closing share price at the end of the fiscal period (the
-            filing day with point_in_time) times the period's weighted average shares, taken at the date
+            filing day with `point_in_time`) times the period's weighted average shares, taken at the date
             of the balance sheet it is compared with.
 
         References:
@@ -552,7 +552,7 @@ class DistressModels:
             - Ohlson's (1980) original cutoff is a bankruptcy probability of 0.038 (3.8%), the
             threshold that minimized the sum of Type I and Type II misclassification errors on his
             sample. It is deliberately far below the naive 0.50 midpoint because bankruptcy is a
-            rare event. Equivalently, in raw O-Score terms the cutoff sits at ln(0.038 / 0.962),
+            rare event. Equivalently, in raw O-Score terms the cutoff sits at $$ln(0.038 / 0.962)$$,
             i.e. approximately -3.23.
             - A higher probability indicates a higher likelihood of bankruptcy.
 
@@ -792,7 +792,7 @@ class DistressModels:
         - Bankruptcy Probability = Phi(X)
 
         Where Net Income is the bottom line of the income statement, Total Assets, Total Liabilities, Current
-        Assets and Current Liabilities the balances at the end of the period, X the Zmijewski Score and Phi the
+        Assets and Current Liabilities the balances at the end of the period, X the Zmijewski Score and $$Phi$$ the
         standard normal cumulative distribution function. On quarterly data the Net Income is summed over the
         trailing four quarters, as the score was estimated on yearly statements.
 
@@ -1623,8 +1623,8 @@ class DistressModels:
         - X_4 = (Total Current Assets - Inventory - Total Current Liabilities) / Daily Operating Expenses
         - Taffler Z = 3.20 + 12.18 * X_1 + 2.50 * X_2 - 10.68 * X_3 + 0.029 * X_4
 
-        Where X_1 is the Profit Before Tax to Current Liabilities, X_2 the Current Assets to Total Liabilities,
-        X_3 the Current Liabilities to Total Assets, X_4 the No-Credit Interval in days (how long the quick assets
+        Where $$X_1$$ is the Profit Before Tax to Current Liabilities, $$X_2$$ the Current Assets to Total Liabilities,
+        $$X_3$$ the Current Liabilities to Total Assets, $$X_4$$ the No-Credit Interval in days (how long the quick assets
         less the current liabilities would pay the operating expenses without new credit) and Days the days the
         flows cover. Income Before Tax, Revenue and Depreciation and
         Amortization come from the income statement, summed over the trailing four quarters on quarterly data,
@@ -1644,7 +1644,7 @@ class DistressModels:
         service companies. A company with little inventory and current liabilities that are customer
         prepayments, such as a subscription business, shows a low or negative no-credit interval without being
         short of cash. Since IFRS 16 put lease liabilities on the balance sheet, lease-heavy companies carry more
-        current liabilities than the companies of the sample did, which lowers X_1 and raises X_3, and both lower
+        current liabilities than the companies of the sample did, which lowers $$X_1$$ and raises $$X_3$$, and both lower
         the score.
 
         Also known as: Taffler Z-Score, UK z-score.
@@ -1839,7 +1839,7 @@ class DistressModels:
         default, the value and the credit spread of the debt, the recovery rate and the expected loss.
 
         The formula for the Merton Distance to Default first solves the asset value V and the asset volatility
-        sigma_V from the market value of the equity E and its volatility sigma_E, with D the default point, r the
+        $$sigma_V$$ from the market value of the equity E and its volatility $$sigma_E$$, with D the default point, r the
         risk free rate, T the horizon in years and N the standard normal cumulative distribution function:
 
         - E = V * N(d_1) - D * exp(-r * T) * N(d_2)
@@ -1847,7 +1847,7 @@ class DistressModels:
         - d_1 = (ln(V / D) + (r + sigma_V^2 / 2) * T) / (sigma_V * sqrt(T))
         - d_2 = d_1 - sigma_V * sqrt(T)
 
-        With V and sigma_V, the distance to default counts the standard deviations between the expected asset value
+        With V and $$sigma_V$$, the distance to default counts the standard deviations between the expected asset value
         at the horizon and the default point, and the probability of default is the chance of ending below it:
 
         - Distance to Default = (ln(V / D) + (r - sigma_V^2 / 2) * T) / (sigma_V * sqrt(T))
@@ -1877,9 +1877,9 @@ class DistressModels:
         so its probability of default is an actual rather than a risk-neutral one; Vassalou and Xing used it to show
         that default risk is priced in equity returns.
 
-        The formula for the Iterative Distance to Default starts from the asset value V_t of every day t of the past
-        year, solved from that day's market value of the equity E_t with the current estimate of the asset
-        volatility sigma_V, with D the default point, r the risk free rate of that day, T the horizon in years and
+        The formula for the Iterative Distance to Default starts from the asset value $$V_t$$ of every day t of the past
+        year, solved from that day's market value of the equity $$E_t$$ with the current estimate of the asset
+        volatility $$sigma_V$$, with D the default point, r the risk free rate of that day, T the horizon in years and
         N the standard normal cumulative distribution function:
 
         - E_t = V_t * N(d_1) - D * exp(-r * T) * N(d_2)
@@ -1887,7 +1887,7 @@ class DistressModels:
         - d_2 = d_1 - sigma_V * sqrt(T)
 
         The asset volatility is then re-estimated from the daily log returns of those asset values, annualized
-        over 252 trading days, and both steps repeat until it changes by less than 0.0001; the drift mu of the
+        over 252 trading days, and both steps repeat until it changes by less than 0.0001; the drift $$mu$$ of the
         assets is their annualized mean log return plus half their variance:
 
         - sigma_V = sqrt(252) * std(ln(V_t / V_{t-1}))
@@ -1909,7 +1909,7 @@ class DistressModels:
         its distance to default rather than in solving its equations.
 
         The formula for the Naive Distance to Default takes the market value of the equity E plus the default point
-        F as the asset value, and five percentage points plus a quarter of the equity volatility sigma_E as the
+        F as the asset value, and five percentage points plus a quarter of the equity volatility $$sigma_E$$ as the
         volatility of the debt:
 
         - Asset Value = E + F
@@ -1919,7 +1919,7 @@ class DistressModels:
 
         - Asset Volatility = E / (E + F) * sigma_E + F / (E + F) * Debt Volatility
 
-        The distance to default takes the stock's return over the past year mu as the expected return of the
+        The distance to default takes the stock's return over the past year $$mu$$ as the expected return of the
         assets, with T the horizon in years and N the standard normal cumulative distribution function:
 
         - Distance to Default = (ln((E + F) / F) + (mu - Asset Volatility^2 / 2) * T) / (Asset Volatility * sqrt(T))
@@ -1933,9 +1933,9 @@ class DistressModels:
         the assets fall that far (Black and Cox, 1976). It keeps the asset value, the asset volatility and the
         distance to default of the Merton solution and changes only the probability of default.
 
-        The formula for the Black-Cox Model starts from the asset value V and the asset volatility sigma_V of the
+        The formula for the Black-Cox Model starts from the asset value V and the asset volatility $$sigma_V$$ of the
         Merton solution, with D the default point, r the risk free rate and T the horizon in years, and takes the
-        log distance x of the assets from the default point and the drift nu of the log asset value:
+        log distance x of the assets from the default point and the drift $$nu$$ of the log asset value:
 
         - x = ln(V / D)
         - nu = r - sigma_V^2 / 2
@@ -1959,22 +1959,22 @@ class DistressModels:
         horizons get a credit spread as well. It was built to give a credit default swap spread from the share
         price, its volatility and the debt per share, with all of the short- and long-term debt as the debt.
 
-        The formula for the CreditGrades Model starts from the asset volatility sigma, derived from the share price
-        S, its volatility sigma_S and the debt per share D with an average recovery L of 0.5, and from d, the
-        distance of the assets from the barrier, with lambda = 0.3 the uncertainty of the recovery:
+        The formula for the CreditGrades Model starts from the asset volatility $$sigma$$, derived from the share price
+        S, its volatility $$sigma_S$$ and the debt per share D with an average recovery L of 0.5, and from d, the
+        distance of the assets from the barrier, with $$lambda = 0.3$$ the uncertainty of the recovery:
 
         - sigma = sigma_S * S / (S + L * D)
         - d = (S + L * D) / (L * D) * exp(lambda^2)
 
-        The survival probability to a horizon t follows from A(t), the standard deviation of the log distance to
+        The survival probability to a horizon t follows from $$A(t)$$, the standard deviation of the log distance to
         the barrier at t, with N the standard normal cumulative distribution function:
 
         - A(t) = sqrt(sigma^2 * t + lambda^2)
         - Survival(t) = N(-A(t) / 2 + ln(d) / A(t)) - d * N(-A(t) / 2 - ln(d) / A(t))
 
         The credit spread is the premium of a credit default swap to the horizon t with a recovery R of 0.5 and r
-        the risk free rate. H(t) is the present value of the default payments, from G, the first-passage term of the
-        CreditGrades technical document, and xi, the time shift with which the model spreads the uncertainty of the
+        the risk free rate. $$H(t)$$ is the present value of the default payments, from G, the first-passage term of the
+        CreditGrades technical document, and $$xi$$, the time shift with which the model spreads the uncertainty of the
         barrier over the horizon:
 
         - Credit Spread = r * (1 - R) * (1 - Survival(0) + H(t)) / (Survival(0) - Survival(t) * exp(-r * t) - H(t))
@@ -2060,7 +2060,7 @@ class DistressModels:
           companies, well below the spreads their bonds trade at, a known shortfall of the
           model (Jones, Mason and Rosenfeld, 1984, The Journal of Finance, 39(3)).
         - The market capitalization, the equity volatility and the risk free rate are measured
-          on the last trading day of each fiscal period (the filing day with point_in_time), the
+          on the last trading day of each fiscal period (the filing day with `point_in_time`), the
           date of the balance sheet the default point comes from. The equity volatility is the
           annualized standard deviation of the daily returns over the 252 trading days (at least
           60) up to that day, and the default point the Short Term Debt plus half of the Long
@@ -2070,7 +2070,7 @@ class DistressModels:
           quote to continuous compounding, where Vassalou and Xing (2004) and Bharath and
           Shumway (2008) use the one-year rate for a one-year horizon; the difference moves the
           distance to default only slightly.
-        - The iterative method starts from an asset volatility of sigma_E * E / (E + D) and
+        - The iterative method starts from an asset volatility of $$sigma_E * E / (E + D)$$ and
           solves every day's asset value with that day's risk free rate.
         - The CreditGrades debt per share is all of the Short Term Debt and Long Term Debt over
           the Weighted Average Shares Diluted.
@@ -2382,7 +2382,7 @@ class DistressModels:
         (NIMTA(t-k) is that of k quarters before) and EXRETAVG the average of the monthly EXRET over twelve
         months (EXRET(t-k) is that of k months before), with weights that halve every quarter. Index Return is
         the return of the S&P 500 and Index Market Value the total market value of the S&P 500. SIGMA is the
-        annualized volatility around zero of the N daily returns r_i of the three months before, NaN with fewer
+        annualized volatility around zero of the N daily returns $$r_i$$ of the three months before, NaN with fewer
         than five non-zero returns.
 
         The Adjusted Book Equity follows Cohen, Polk and Vuolteenaho (2003), and a value that is still not
@@ -2417,7 +2417,7 @@ class DistressModels:
             - The market value of equity is the closing price times the diluted weighted average
               shares, the returns are total returns (Adj Close) against the S&P 500 total return
               index (^SP500TR), and every market variable is measured on the day each period's
-              figures apply from (the fiscal period end, or the filing day with point_in_time): no
+              figures apply from (the fiscal period end, or the filing day with `point_in_time`): no
               market data after that day is used.
             - Winsorization: the paper winsorizes every variable at the 5th and 95th
               percentiles of the monthly cross-section of all US companies, which a
@@ -2446,7 +2446,7 @@ class DistressModels:
               shares (or reverse-split them) after the period, the price differs from the
               price traded then by the split ratio, which matters only below $15.
             - The paper lags the accounting figures by two months so they are known; set
-              point_in_time on the Toolkit to measure on the filing day instead of the
+              `point_in_time` on the Toolkit to measure on the filing day instead of the
               fiscal period end.
             - The coefficients were estimated on US companies from 1963 to 2003 with the S&P
               500 as the market. For a company listed in another currency, its market value
@@ -2659,9 +2659,9 @@ class DistressModels:
             - SIGMA = sqrt(sum(m=1..12, e_m^2) / (12 - 2))
 
         Where NITA is the NI/TA and TLTA the TL/TA. EXRET is the return of the shares over the past twelve
-        months, cumulated from the monthly returns Return_m, minus that of the S&P 500 total return index (Index
-        Return_m), and Index Market Value is the total market value of the S&P 500. SIGMA is the standard
-        deviation of the residuals e_m of a regression of the twelve monthly returns of the shares on those of
+        months, cumulated from the monthly returns $$Return_m$$, minus that of the S&P 500 total return index (Index
+        $$Return_m$$), and Index Market Value is the total market value of the S&P 500. SIGMA is the standard
+        deviation of the residuals $$e_m$$ of a regression of the twelve monthly returns of the shares on those of
         the S&P 500 (the standard error of the regression), a monthly figure.
 
         The probability is that of a bankruptcy filing in the year after the period, the
@@ -2715,8 +2715,8 @@ class DistressModels:
         - The market value of equity is the closing price times the diluted weighted average
           shares, the returns are total returns (Adj Close), and every market variable is
           measured up to the day each period's figures apply from (the fiscal period end, or the
-          filing day with point_in_time): no later data is used. Shumway lags the statements by
-          at least six months so they are known; set point_in_time on the Toolkit to measure on
+          filing day with `point_in_time`): no later data is used. Shumway lags the statements by
+          at least six months so they are known; set `point_in_time` on the Toolkit to measure on
           the filing day instead.
         - On quarterly statements the net income is that of the trailing twelve months, as the
           model was estimated on yearly figures.

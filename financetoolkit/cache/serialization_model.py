@@ -383,7 +383,7 @@ def encode_dataframe(data: pd.DataFrame | pd.Series) -> bytes:
 
 def decode_dataframe(payload: bytes) -> pd.DataFrame | pd.Series:
     """
-    Deserialize bytes previously produced by ``encode_dataframe``.
+    Deserialize bytes previously produced by ```encode_dataframe```.
 
     Args:
         payload (bytes): The stored payload.
@@ -424,7 +424,7 @@ def encode_object(value: Any) -> bytes:
 
 def decode_object(payload: bytes) -> Any:
     """
-    Deserialize bytes previously produced by ``encode_object``.
+    Deserialize bytes previously produced by ```encode_object```.
 
     Args:
         payload (bytes): The stored payload.

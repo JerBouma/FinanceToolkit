@@ -30,7 +30,7 @@ def get_evar_gaussian(
 
     - EVaR = mean - std * SQRT(-2 * ln(alpha))
 
-    Where `std` is the sample standard deviation (with n - 1 in the denominator). It bounds the gaussian VaR and
+    Where `std` is the sample standard deviation (with $$n - 1$$ in the denominator). It bounds the gaussian VaR and
     CVaR at the same `alpha`.
 
     For more information see:
@@ -84,15 +84,15 @@ def get_evar_samples(samples: np.ndarray, alpha: float) -> np.ndarray:
     returns without missing values: the tightest entropic bound on their tail loss, as
     `get_evar_historic` reports it.
 
-    The EVaR of the losses L = -Return is the smallest entropic bound over the risk
-    aversion z > 0 (Ahmadi-Javid 2012):
+    The EVaR of the losses $$L = -Return$$ is the smallest entropic bound over the risk
+    aversion $$z > 0$$ (Ahmadi-Javid 2012):
 
     - EVaR = inf over z > 0 of z * ln(mean(exp(L / z)) / alpha)
 
     The losses of each row are scaled to [-1, 0] (EVaR is translation equivariant and
-    positively homogeneous), so the exponentials cannot overflow, and with t = 1 / z the
-    minimum is where the derivative of (ln(Σ exp(t * y)) - ln(n * alpha)) / t changes sign,
-    which brentq finds on log t. When the largest loss holds a share of the sample of at
+    positively homogeneous), so the exponentials cannot overflow, and with $$t = 1 / z$$ the
+    minimum is where the derivative of $$(ln(sum(exp(t * y))) - ln(n * alpha)) / t$$ changes sign,
+    which `brentq` finds on $$ln(t)$$. When the largest loss holds a share of the sample of at
     least alpha the infimum is that largest loss (z goes to 0).
 
     Referenced against:

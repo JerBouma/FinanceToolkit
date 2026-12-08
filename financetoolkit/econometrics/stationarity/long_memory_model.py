@@ -37,7 +37,8 @@ def get_local_whittle_objective(
     d: float, angular: np.ndarray, periodogram: np.ndarray
 ) -> float:
     """
-    Robinson's (1995b) local Whittle objective R(d) = ln((1 / m)·Σ λⱼ^(2d)·I(λⱼ)) - (2d / m)·Σ ln λⱼ.
+    Robinson's (1995b) local Whittle objective
+    $$R(d) = ln(1 / m * sum(j=1..m, lambda_j^(2 * d) * I(lambda_j))) - 2 * d / m * sum(j=1..m, ln(lambda_j))$$.
     """
     return float(
         np.log(np.mean(angular ** (2 * d) * periodogram))
@@ -48,8 +49,8 @@ def get_local_whittle_objective(
 def get_modified_rescaled_range_probability(statistic: float) -> float:
     """
     The probability that Lo's (1991) modified rescaled range V of a series without long memory is
-    at most `statistic`: F(v) = 1 + 2·Σ(k=1..∞) (1 - 4k²v²)·e^(-2k²v²), the distribution of the
-    range of a Brownian bridge.
+    at most `statistic`: $$F(v) = 1 + 2 * sum(k=1..Infinity, (1 - 4 * k^2 * v^2) * e^(-2 * k^2 * v^2))$$,
+    the distribution of the range of a Brownian bridge.
     """
     if statistic <= 0:
         return 0.0
@@ -74,20 +75,26 @@ def get_long_memory_test(
 
     The methods are as follows:
 
-    - GPH (Geweke and Porter-Hudak, 1983): the least squares slope of ln I(λⱼ) on
-      -ln(4·sin²(λⱼ / 2)) over the first m = ⌊n^power⌋ Fourier frequencies λⱼ = 2πj / n, with
-      I(λ) = |Σ(xₜ - x̄)·e^(-iλt)|² / (2πn) the periodogram, is d; its standard error is
-      π / √(24m) (Robinson, 1995a) and the statistic d / SE is standard normal without long memory
-    - Local Whittle (Robinson, 1995b): d = argmin R(d) = ln((1 / m)·Σ λⱼ^(2d)·I(λⱼ)) -
-      (2d / m)·Σ ln λⱼ over the same frequencies, with standard error 1 / (2√m)
-    - Modified rescaled range (Lo, 1991): V = (max over k of Σ(j≤k)(xⱼ - x̄) - min over k of the
-      same) / (σ̂(q)·√n), with σ̂²(q) = γ̂₀ + 2·Σ(j=1..q) (1 - j / (q + 1))·γ̂ⱼ the Newey-West variance
-      and γ̂ⱼ the autocovariances (with n in the denominator); without long memory V follows the
-      range of a Brownian bridge, F(v) = 1 + 2·Σ(k≥1) (1 - 4k²v²)·e^(-2k²v²), and the p-value is
-      two-sided; q is ⌊(3n / 2)^(1/3)·(2ρ̂ / (1 - ρ̂²))^(2/3)⌋ from the first autocorrelation ρ̂
-      (Andrews, 1991), as in Lo (1991), so short memory alone does not reject
+    - GPH (Geweke and Porter-Hudak, 1983): the least squares slope of $$ln(I(lambda_j))$$ on
+      $$-ln(4 * sin(lambda_j / 2)^2)$$ over the first $$m = floor(n^`power`)$$ Fourier frequencies
+      $$lambda_j = 2 * pi * j / n$$, with
+      $$I(lambda) = abs(sum(t=1..n, (x_t - bar(x)) * e^(-i * lambda * t)))^2 / (2 * pi * n)$$ the
+      periodogram, is d; its standard error is $$pi / sqrt(24 * m)$$ (Robinson, 1995a) and the
+      statistic $$d / SE$$ is standard normal without long memory
+    - Local Whittle (Robinson, 1995b): $$d = argmin(R(d))$$, with
+      $$R(d) = ln(1 / m * sum(j=1..m, lambda_j^(2 * d) * I(lambda_j))) - 2 * d / m * sum(j=1..m, ln(lambda_j))$$
+      over the same frequencies, with standard error $$1 / (2 * sqrt(m))$$
+    - Modified rescaled range (Lo, 1991): $$V = (max(S_k) - min(S_k)) / (hat(sigma_q) * sqrt(n))$$,
+      with the maximum and minimum over k of the partial sums $$S_k = sum(j=1..k, x_j - bar(x))$$ and
+      $$hat(sigma_q)^2 = hat(gamma_0) + 2 * sum(j=1..q, (1 - j / (q + 1)) * hat(gamma_j))$$ the
+      Newey-West variance, with $$hat(gamma_j)$$ the autocovariances (with n in the denominator);
+      without long memory V follows the range of a Brownian bridge,
+      $$F(v) = 1 + 2 * sum(k=1..Infinity, (1 - 4 * k^2 * v^2) * e^(-2 * k^2 * v^2))$$, and the p-value
+      is two-sided; $$q = floor((3 * n / 2)^(1 / 3) * (2 * hat(rho) / (1 - hat(rho)^2))^(2 / 3))$$ from
+      the first autocorrelation $$hat(rho)$$ (Andrews, 1991), as in Lo (1991), so short memory alone
+      does not reject
 
-    The Hurst exponent of a fractionally integrated series is H = d + 0.5.
+    The Hurst exponent of a fractionally integrated series is $$H = d + 0.5$$.
 
     - Geweke, J. and Porter-Hudak, S. (1983). "The Estimation and Application of Long Memory
       Time Series Models." Journal of Time Series Analysis, 4(4), 221-238.

@@ -24,9 +24,9 @@ LABOUR_INCOME_SHARE = "LAP_2GDP_NOC_RT_A"
 
 def get_indicator(indicator: str, description: str) -> pd.DataFrame:
     """
-    Retrieves a yearly ILOSTAT indicator for every country, such as the labour income share (LAP_2GDP_NOC_RT_A).
+    Retrieves a yearly ILOSTAT indicator for every country, such as the labour income share (`LAP_2GDP_NOC_RT_A`).
 
-    The countries are named as the World Bank's list of economies names them (see world_bank_model.get_economy_names),
+    The countries are named as the World Bank's list of economies names them (see `world_bank_model.get_economy_names`),
     which names a country as elsewhere in the Finance Toolkit; the ILO's regional and income group aggregates have no
     country code and are left out.
 

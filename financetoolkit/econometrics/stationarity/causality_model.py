@@ -64,7 +64,7 @@ def get_granger_causality(
         perfectly, which leaves no residual variance to test against.
 
     Notes:
-        - The F-test is the ssr_ftest of statsmodels' grangercausalitytests.
+        - The F-test is the `ssr_ftest` of statsmodels' grangercausalitytests.
     """
     aligned = pd.concat([series_a, series_b], axis=1, join="inner").dropna()
     data = aligned.to_numpy(dtype=float)

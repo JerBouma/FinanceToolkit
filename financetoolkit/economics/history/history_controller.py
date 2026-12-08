@@ -235,7 +235,7 @@ class HistoryEconomics(PricesEconomics):
         Only series in money, such as prices, in the currency of that country should be deflated: rates, indices and
         growth rates are not amounts of money.
 
-        The formula is as follows, with CPI_Latest the index of the latest year:
+        The formula is as follows, with $$CPI_Latest$$ the index of the latest year:
 
         - Real Value = Value * CPI_Latest / CPI
 
@@ -848,7 +848,7 @@ class HistoryEconomics(PricesEconomics):
         Treasury bond rate. The Expected Return is the Treasury bond rate plus the premium.
 
         The variants replace the trailing cash flow by one that the company can sustain (the earnings times the payout
-        that the expected growth leaves, 1 - g / ROE), by the average of the last ten years (normalized), or by the
+        that the expected growth leaves, $$1 - g / ROE$$), by the average of the last ten years (normalized), or by the
         ten-year average payout with the average growth of the last ten years (smoothed). The yearly series also has the
         premium of the dividends alone.
 

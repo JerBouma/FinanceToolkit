@@ -65,7 +65,7 @@ def get_option_chains(
     strike prices, quotes, volume, open interest and implied volatility of every listed option.
 
     Option quotes move continuously while the market is open, so a cached chain is
-    only served for a few minutes (see the yfinance.option_chain policy). That is
+    only served for a few minutes (see the `yfinance.option_chain` policy). That is
     long enough to stop a single analysis from requesting the same chain repeatedly
     without ever presenting a materially outdated quote as current.
 
@@ -173,7 +173,7 @@ def get_continuously_compounded_rate(
     A yield such as the bond-equivalent yield of a US Treasury is converted into the
     continuously compounded rate that the option pricing formulas (Black-Scholes, binomial
     trees, Bjerksund-Stensland, barrier, Asian and binary options and the Greeks) discount
-    with through e^(-r * t). Both rates grow an investment by the same amount over a year. The formula is as
+    with through $$e^(-r * t)$$. Both rates grow an investment by the same amount over a year. The formula is as
     follows:
 
         - (1 + y / m)^m = exp(r)
@@ -182,7 +182,7 @@ def get_continuously_compounded_rate(
     Where y is the quoted yield, m the number of compounding periods per year (2 for a
     semi-annual bond-equivalent yield) and r the continuously compounded rate. A yield of 4.00%
     compounded semi-annually equals a continuously compounded rate of 3.96%. Using the quoted
-    yield directly in e^(-r * t) would overstate the discounting and the forward drift.
+    yield directly in $$e^(-r * t)$$ would overstate the discounting and the forward drift.
 
     The 13-week Treasury bill rate (^IRX) is quoted as a bank discount rate d instead, whose
     bond-equivalent yield is 365 * d / (360 - d * days). The Toolkit's rate series do not carry
@@ -225,8 +225,8 @@ def get_trailing_dividend_yield(
 
     The dividends are recovered from the dividend adjustment of the prices rather than taken
     from a list of dividends per share. The adjusted close is the close multiplied by a factor
-    f = Adj Close / Close that rises by each dividend on its ex-date: the close before the
-    ex-date is scaled down by (1 - Dividend / Close before the ex-date). The dividend of a date
+    $$f = Adj Close / Close$$ that rises by each dividend on its ex-date: the close before the
+    ex-date is scaled down by ($$1 - Dividend / Close$$ before the ex-date). The dividend of a date
     therefore follows from the factor, and the yield sums the dividends of the 365 days up to t. The formula is
     as follows:
 
@@ -251,7 +251,7 @@ def get_trailing_dividend_yield(
     units, which is why they only fill windows the adjustment leaves empty.
 
     The result is a simple annual yield; the option formulas carry the yield continuously
-    and take ln(1 + q), see options_controller.
+    and take $$ln(1 + q)$$, see `options_controller`.
 
     Args:
         close (pd.DataFrame): The daily (split-adjusted) close per ticker, with a
@@ -338,7 +338,7 @@ def get_trailing_volatility(
     Where StdDev(Return, N) is the sample standard deviation of the N daily returns up to and including t and
     N is the number of returns in a year of the ticker. A date with fewer than N
     returns before it takes the standard deviation of the returns there are, from
-    minimum_periods returns on, and NaN before that.
+    `minimum_periods` returns on, and NaN before that.
 
     Each ticker is calculated on its own trading days, so next to a ticker that trades on
     weekends the dates a stock did not trade on are not counted in its window.
@@ -410,7 +410,7 @@ def get_monte_carlo_option_price(
     - Call Price = exp(-r * T) * mean(max(S(T) - K, 0))
     - Put Price = exp(-r * T) * mean(max(K - S(T), 0))
 
-    Where S(t) is the stock price at time t, r is the continuously compounded risk-free rate, q is the
+    Where $$S(t)$$ is the stock price at time t, r is the continuously compounded risk-free rate, q is the
     continuous dividend yield, σ is the volatility, Δt is the length of a single time step and Z is a
     standard normal random variable.
 
@@ -425,7 +425,7 @@ def get_monte_carlo_option_price(
     - Antithetic variates: every path Z is paired with its mirror
       image -Z, and the standard error comes from the averages of the pairs.
     - Control variate: the discounted stock price at
-      expiration X = e^(-r * T) * S(T), whose expected value S * e^(-q * T) is known, takes
+      expiration $$X = e^(-r * T) * S(T)$$, whose expected value $$S * e^(-q * T)$$ is known, takes
       out the simulation error it shares with the payoff Y, with the formula below.
     - Sobol sequence: scrambled Sobol points with a Brownian bridge, whose first
       coordinate sets the stock price at expiration, in 16 independently scrambled
@@ -531,16 +531,16 @@ def _simulate_terminal_shocks(
 ) -> np.ndarray:
     """
     Simulates the standardised terminal shock of Geometric Brownian Motion paths: the sum of
-    the time_steps standard normal shocks of every path, divided by √time_steps, which is
+    the `time_steps` standard normal shocks of every path, divided by √`time_steps`, which is
     standard normal. The stock price at expiration T of a path then follows. The formula is as follows:
 
     - S(T) = S * exp((r - q - sigma^2 / 2) * T + sigma * sqrt(T) * Z)
 
     So one set of paths prices every expiration, each by scaling the same shocks (common
-    random numbers across expirations). Every path is built from time_steps shocks, so a
+    random numbers across expirations). Every path is built from `time_steps` shocks, so a
     seed gives the same terminal prices whatever the number of paths simulated at once; only
     the end of each path is kept, since a European payoff needs nothing else. The shocks come
-    from draw_standard_normals.
+    from `draw_standard_normals`.
 
     Args:
         simulations (int): The number of paths.
@@ -587,8 +587,8 @@ def _plain_monte_carlo_estimates(
     """
     The Monte Carlo price and standard error of every strike from the terminal stock prices
     of independent paths, without a payoff per path and strike: with the prices sorted, the
-    count, sum and sum of squares of the prices beyond each strike are cumulative sums. With I_j = 1 when
-    S_j(T) > K and 0 otherwise and Payoff_j = I_j * (S_j(T) - K), the formula is as follows:
+    count, sum and sum of squares of the prices beyond each strike are cumulative sums. With $$I_j = 1$$ when
+    $$S_j(T) > K$$ and 0 otherwise and $$Payoff_j = I_j * (S_j(T) - K)$$, the formula is as follows:
 
     - Call = exp(-r * T) * sum(j=1..n, I_j * (S_j(T) - K)) / n
     - Standard Error = sqrt(sum(j=1..n, Payoff_j^2) / n - (sum(j=1..n, Payoff_j) / n)^2) * sqrt(n / (n - 1)) /
@@ -648,7 +648,7 @@ def get_monte_carlo_option_prices(
     """
     Calculate the Monte Carlo price of European options with several strike prices and
     expirations from one set of simulated paths: what each option is worth as its discounted
-    average payoff (see get_monte_carlo_option_price).
+    average payoff (see `get_monte_carlo_option_price`).
 
     Pricing every strike on the same paths (common random numbers) gives the same prices as
     simulating per strike with the same seed, keeps the prices consistent across strikes and

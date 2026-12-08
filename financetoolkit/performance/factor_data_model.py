@@ -384,7 +384,7 @@ def get_leverage_factor(
     - Delta Log Leverage_t = ln(Leverage_t) - ln(Leverage(t-1))
     - Leverage Factor_t = Delta Log Leverage_t - mean(Delta Log Leverage_s)
 
-    Where the mean runs over the quarters s <= t in the same quarter of the year.
+    Where the mean runs over the quarters $$s <= t$$ in the same quarter of the year.
 
     The seasonal adjustment is the residual of a regression of the log changes on quarterly
     dummies, estimated at each quarter on the data up to that quarter (an expanding window), as in

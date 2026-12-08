@@ -52,10 +52,10 @@ def get_survival_probability(
     Calculate the survival probabilities of a piecewise flat hazard rate curve: the
     probability that the reference entity has not defaulted by each time.
 
-    The hazard rate λ_i holds between the maturities T_(i-1) and T_i (T_0 = 0), and the
-    last one beyond the last maturity, so the probability of no default before t is
+    The hazard rate $$lambda_i$$ holds between the maturities $$T_{i-1}$$ and $$T_i$$ (with $$T_0 = 0$$),
+    and the last one beyond the last maturity, so the probability of no default before t is
 
-    - Q(t) = exp(-SUM(λ_i * (min(t, T_i) - T_(i-1))^+))
+    $$Q(t) = exp(-sum(i=1..n, lambda_i * max(min(t, T_i) - T_{i-1}, 0)))$$
 
     Referenced against:
     - QuantLib, HazardRateCurve: https://www.quantlib.org/reference/class_quant_lib_1_1_interpolated_hazard_rate_curve.html
@@ -122,10 +122,10 @@ def get_default_integrals(
     - Default Value = Integral(`start`, `end`, P(t) * lambda(t) * Q(t))
     - Accrual Value = Integral(`start`, `end`, (t - `accrual_start`) * P(t) * lambda(t) * Q(t))
 
-    where Integral(a, b, f) is the integral of f over t from a to b and lambda(t) the hazard
+    where $$Integral(a, b, f)$$ is the integral of f over t from a to b and $$lambda(t)$$ the hazard
     rate, so that lambda(t) * Q(t) * dt = -dQ(t). Both are exact on the joint grid of the curve
     maturities, the hazard rate maturities and the two times, with a constant forward rate f and
-    hazard rate lambda on every piece from a to b, accrued from s:
+    hazard rate $$lambda$$ on every piece from a to b, accrued from s:
 
     - Integral(a, b, P * lambda * Q) = lambda * P(a) * Q(a) * E_1
     - Integral(a, b, (t - s) * P * lambda * Q) = lambda * P(a) * Q(a) * ((a - s) * E_1 + E_2)
@@ -205,10 +205,10 @@ def get_risky_bond_price(
 
     - Price = Par Value * (c / m * sum(P(t_k) * Q(t_k)) + P(T) * Q(T) + R * Integral(0, T, P(t) * lambda(t) * Q(t)))
 
-    where Integral(a, b, f) is the integral of f over t from a to b, lambda(t) the hazard rate
-    (lambda(t) * Q(t) * dt = -dQ(t)), c is the coupon rate paid m times a year on the dates t_k counted back from the
-    maturity T, P(t) = (1 + r(t))^(-t) the discount factor of the annually compounded zero
-    rate r(t), Q(t) the survival probability of the piecewise flat hazard rate curve and R
+    where $$Integral(a, b, f)$$ is the integral of f over t from a to b, $$lambda(t)$$ the hazard rate
+    (lambda(t) * Q(t) * dt = -dQ(t)), c is the coupon rate paid m times a year on the dates $$t_k$$ counted back from the
+    maturity T, $$P(t) = (1 + r(t))^(-t)$$ the discount factor of the annually compounded zero
+    rate $$r(t)$$, $$Q(t)$$ the survival probability of the piecewise flat hazard rate curve and R
     the recovery rate. The default integral is exact on the grid of the curve and hazard
     rate maturities (see `get_default_integrals`). The price is the full (dirty) price: a
     maturity between coupon dates pays the whole first coupon.
@@ -276,9 +276,9 @@ def get_bond_implied_hazard_rates(
     risk-free curve, such as the option-adjusted spreads of a corporate bond index by
     maturity: the default intensity over time that the bond market prices in.
 
-    Each spread s_i is taken as the spread over the zero-coupon curve of a bond that matures
-    at T_i and trades at par, so its coupon is the par yield of the spread curve. The hazard
-    rate up to T_i is then solved, in maturity order with the earlier ones fixed, so that the
+    Each spread $$s_i$$ is taken as the spread over the zero-coupon curve of a bond that matures
+    at $$T_i$$ and trades at par, so its coupon is the par yield of the spread curve. The hazard
+    rate up to $$T_i$$ is then solved, in maturity order with the earlier ones fixed, so that the
     risky bond price (see `get_risky_bond_price`) of that bond is par (O'Kane, 2008, ch. 7).
 
     The formula is as follows:
@@ -287,10 +287,10 @@ def get_bond_implied_hazard_rates(
     - c_i = m * (1 - D_s(T_i)) / sum(D_s(t_k))
     - c_i / m * sum(P(t_k) * Q(t_k)) + P(T_i) * Q(T_i) + R * Integral(0, T_i, P(t) * lambda(t) * Q(t)) = 1
 
-    where D_s is the discount factor of the spread curve, c_i the par coupon, the last line is
-    solved for the hazard rate lambda_i up to T_i, Integral(a, b, f) is the integral of f over t
+    where $$D_s$$ is the discount factor of the spread curve, $$c_i$$ the par coupon, the last line is
+    solved for the hazard rate $$lambda_i$$ up to $$T_i$$, $$Integral(a, b, f)$$ is the integral of f over t
     from a to b (lambda(t) * Q(t) * dt = -dQ(t)), the spread is compounded m times a year (twice for the semi-annual
-    spreads of US corporate bonds) and P(t) = (1 + r(t))^(-t) is the discount factor of the annually compounded zero
+    spreads of US corporate bonds) and $$P(t) = (1 + r(t))^(-t)$$ is the discount factor of the annually compounded zero
     curve. The credit triangle λ ≈ s / (1 - R) is the first-order answer.
 
     For more information, see the following sources:

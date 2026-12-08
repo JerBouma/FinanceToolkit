@@ -123,7 +123,7 @@ def _cached_weights(
 ) -> np.ndarray:
     """
     Returns the weights stored under `key`, or fits them with `fit()` and stores a copy,
-    dropping the least recently used entry beyond EGARCH_WEIGHTS_CACHE_SIZE entries. The
+    dropping the least recently used entry beyond `EGARCH_WEIGHTS_CACHE_SIZE` entries. The
     lock guards the cache, which the threads of the MCP server share.
     """
     with lock:
@@ -160,12 +160,12 @@ def _fit_multi_start(
     search runs on the parameters scaled to [0, 1] within their bounds.
 
     With an analytic `gradient`, one more L-BFGS-B search from the best point converges to
-    the maximum: it sees a large finite value (INADMISSIBLE_VALUE) beyond the stationarity
+    the maximum: it sees a large finite value (`INADMISSIBLE_VALUE`) beyond the stationarity
     wall rather than an infinite one, so its line search backs away from the wall. The
     result is finished with Nelder-Mead only when the search stalled: when it failed, or
     when its gradient on the scaled parameters, leaving out the components that point out
     of a bound the weights sit on (the projected gradient), is larger than
-    STATIONARY_GRADIENT times the size of the negative log-likelihood. A maximum on a bound
+    `STATIONARY_GRADIENT` times the size of the negative log-likelihood. A maximum on a bound
     (an ARCH weight of 0, for example) is therefore accepted as it is.
 
     A global optimizer with a stochastic walk (such as simulated annealing) is avoided on
@@ -399,7 +399,7 @@ def garch_log_maximization(
     Calculate the negative Gaussian log-likelihood of a GARCH(1, 1) model, up to constants: the
     objective the GARCH fit minimizes, lower for weights that fit the returns better.
 
-    The formula is as follows, with u_i the returns and v_i the conditional variances:
+    The formula is as follows, with $$u_i$$ the returns and $$v_i$$ the conditional variances:
 
     - Objective = -sum(i=1..t, -ln(v_i) - u_i^2 / v_i)
 
@@ -434,7 +434,7 @@ def _log_maximization_gradient(
 ) -> np.ndarray:
     """
     The gradient of `garch_log_maximization` ("garch") or `gjr_garch_log_maximization`
-    ("gjr"): their objective, SUM(ln(v_i) + u_i ^ 2 / v_i), is -2 times the normal
+    ("gjr"): their objective, $$sum(ln(v_i) + u_i ^ 2 / v_i)$$, is -2 times the normal
     log-likelihood without its constant, whose gradient `_garch_family_score` gives.
     """
     return -2 * _garch_family_score(
@@ -449,14 +449,15 @@ def get_garch_weights(
     Calculate the weights (parameters) of a GARCH(p, q) model by multi-start optimization: how strongly
     the variance reacts to the last shock (alpha), how long it remembers (beta) and its constant (omega).
 
-    The weights are estimated by trying many starting values of (1 - alpha - beta) sigma_l,
-    alpha and beta, while maximizing: SUM(-ln(v_i) - (u_i ^ 2) / v_i).
+    The weights are estimated by trying many starting values of $$(1 - alpha - beta) * sigma_l$$,
+    alpha and beta, while maximizing $$sum(i=1..n, -ln(v_i) - u_i^2 / v_i)$$.
     With the constraints:
-    - alpha > 0
-    - beta > 0
-    - alpha + beta < 1
-    - 0 < (1 - alpha - beta) sigma_l <= 2 * Var(returns), which follows from the long run
-      variance sigma_l being of the same order as the sample Variance under stationarity.
+    - $$alpha > 0$$
+    - $$beta > 0$$
+    - $$alpha + beta < 1$$
+    - $$(1 - alpha - beta) * sigma_l > 0$$ and $$(1 - alpha - beta) * sigma_l <= 2 * Var(r)$$, with r the
+      returns, which follows from the long run variance $$sigma_l$$ being of the same order as the
+      sample Variance under stationarity.
 
     Referenced against:
     - arch, GARCH: https://bashtage.github.io/arch/univariate/generated/arch.univariate.GARCH.html
@@ -632,18 +633,18 @@ def get_garch_forecast(
     p: int = 1,
     q: int = 1,
 ):
-    """Calculate the GARCH variance forecast (sigma_2): the conditional variance expected for each period
+    """Calculate the GARCH variance forecast ($$sigma_2$$): the conditional variance expected for each period
     after the last return, as a shock fades towards the long-run variance.
 
     GARCH (Generalized autoregressive conditional heteroskedasticity) is stochastic model for time series, which is for
     instance used to model volatility clusters, stock return and inflation. It is a generalisation of the ARCH models.
 
     The forecasting with GARCH is done with the following formula, for a horizon of
-    h = 1, 2, ... time steps ahead of the end of the sample:
+    h time steps ahead of the end of the sample, h from 1 onwards:
 
-    sigma_2(t + h) = long_run_variance + (sigma_2(t + 1) - long_run_variance) * (alpha + beta) ** (h - 1)
+    $$sigma_2(t + h) = `long_run_variance` + (sigma_2(t + 1) - `long_run_variance`) * (alpha + beta)^(h - 1)$$
 
-    Where `sigma_2(t + 1) = omega + alpha * u_t ** 2 + beta * sigma_2(t)` is the one
+    Where $$sigma_2(t + 1) = omega + alpha * u_t^2 + beta * sigma_2(t)$$ is the one
     step ahead conditional variance implied by the *last* observed return, so the
     first returned value is a genuine forecast rather than the in-sample conditional
     variance of the final observation.
@@ -738,7 +739,7 @@ def gjr_garch_log_maximization(
     Calculate the negative Gaussian log-likelihood of a GJR-GARCH model, up to constants: the
     objective the GJR-GARCH fit minimizes, lower for weights that fit the returns better.
 
-    The formula is as follows, with u_i the returns and v_i the conditional variances:
+    The formula is as follows, with $$u_i$$ the returns and $$v_i$$ the conditional variances:
 
     - Objective = -sum(i=1..t, -ln(v_i) - u_i^2 / v_i)
 
@@ -774,16 +775,16 @@ def get_gjr_garch_weights(
     The weights are estimated by maximizing the Gaussian log-likelihood, subject to:
     - omega > 0, alpha > 0, beta > 0
     - omega <= 2 * Var(returns), which follows from omega being
-      (1 - alpha - gamma / 2 - beta) times the long run variance
+      ($$1 - alpha - gamma / 2 - beta$$) times the long run variance
     - alpha + gamma >= 0 (so the conditional variance stays non-negative regardless of
       the sign of the shock)
     - alpha + gamma / 2 + beta < 1 (the GJR-GARCH stationarity condition, assuming a
       symmetric error distribution)
 
-    The fitted GARCH(1, 1) weights with gamma = 0 serve as an extra starting point and
-    as a floor: GARCH is the special case gamma = 0, so a local search from them competes
+    The fitted GARCH(1, 1) weights with $$gamma = 0$$ serve as an extra starting point and
+    as a floor: GARCH is the special case $$gamma = 0$$, so a local search from them competes
     with the multi-start result, and when both end at a lower log-likelihood than the
-    GARCH fit (a local optimum), the GARCH weights with gamma = 0 are returned instead.
+    GARCH fit (a local optimum), the GARCH weights with $$gamma = 0$$ are returned instead.
 
     Referenced against:
     - arch, GARCH (GJR-GARCH): https://bashtage.github.io/arch/univariate/generated/arch.univariate.GARCH.html
@@ -989,17 +990,17 @@ def get_gjr_garch_forecast(
     p: int = 1,
     q: int = 1,
 ):
-    """Calculate the GJR-GARCH variance forecast (sigma_2): the conditional variance expected for each
+    """Calculate the GJR-GARCH variance forecast ($$sigma_2$$): the conditional variance expected for each
     period after the last return, as a shock fades towards the long-run variance.
 
     The forecasting with GJR-GARCH is done with the following formula, using the
-    "effective" persistence (alpha + gamma / 2 + beta), which reduces to the plain
-    GARCH forecast formula when gamma = 0, for a horizon of h = 1, 2, ... time steps
-    ahead of the end of the sample:
+    "effective" persistence ($$alpha + gamma / 2 + beta$$), which reduces to the plain
+    GARCH forecast formula when $$gamma = 0$$, for a horizon of h time steps ahead of the end of
+    the sample, h from 1 onwards:
 
-    sigma_2(t + h) = long_run_variance + (sigma_2(t + 1) - long_run_variance) * (alpha + gamma / 2 + beta) ** (h - 1)
+    $$sigma_2(t + h) = `long_run_variance` + (sigma_2(t + 1) - `long_run_variance`) * (alpha + gamma / 2 + beta)^(h - 1)$$
 
-    Where `sigma_2(t + 1)` is the one step ahead conditional variance implied by the
+    Where $$sigma_2(t + 1)$$ is the one step ahead conditional variance implied by the
     *last* observed return, so the first returned value is a genuine forecast rather
     than the in-sample conditional variance of the final observation.
 
@@ -1097,7 +1098,7 @@ def egarch_log_maximization(
     Calculate the negative Gaussian log-likelihood of an EGARCH model, up to constants: the objective
     the EGARCH fit minimizes, lower for weights that fit the returns better.
 
-    The formula is as follows, with u_i the returns and v_i the conditional variances:
+    The formula is as follows, with $$u_i$$ the returns and $$v_i$$ the conditional variances:
 
     - Objective = -sum(i=1..t, -ln(v_i) - u_i^2 / v_i)
 
@@ -1208,7 +1209,7 @@ def get_egarch(
     Where `z = u / sigma` is the standardized shock and `E|z| = sqrt(2 / pi)` under the
     assumption of standard normal innovations. A negative gamma indicates the presence
     of a leverage effect (negative shocks raise volatility by more than positive ones).
-    The recursion starts from the logarithm of the backcast (see get_backcast), as the
+    The recursion starts from the logarithm of the backcast (see `get_backcast`), as the
     arch package does, and every observation enters the likelihood.
 
     For more information about the method, see the following paper:
@@ -1328,7 +1329,7 @@ def get_egarch_forecast(
     p: int = 1,
     q: int = 1,
 ):
-    """Calculate the EGARCH variance forecast (sigma_2): the conditional variance expected for each period
+    """Calculate the EGARCH variance forecast ($$sigma_2$$): the conditional variance expected for each period
     after the last return, as the log variance reverts to its long-run level.
 
     Since EGARCH is nonlinear in log-variance, the multi-step-ahead forecast is
@@ -1344,7 +1345,7 @@ def get_egarch_forecast(
     first returned value is a genuine forecast rather than the in-sample conditional
     variance of the final observation. This is the standard practical
     approximation (it understates the true forecast somewhat due to Jensen's
-    inequality, since E[exp(X)] != exp(E[X])), not an exact closed form.
+    inequality, since $$E(exp(X)) != exp(E(X))$$), not an exact closed form.
 
     For more information about the method, see the following paper:
 
@@ -1628,7 +1629,7 @@ def get_standardized_log_density(
 ) -> np.ndarray:
     """
     Calculate the log density of a standardized innovation distribution (mean 0 and Variance 1) at the
-    standardized residuals z = epsilon / sigma: how likely every shock is under the distribution.
+    standardized residuals $$z = epsilon / sigma$$: how likely every shock is under the distribution.
 
     The formulas follow per distribution, with Shape and Skew the distribution parameters, Gamma the gamma
     function and Sinh, Cosh and Asinh the hyperbolic sine, cosine and inverse sine.
@@ -1637,11 +1638,11 @@ def get_standardized_log_density(
 
     - ln(f(z)) = -(ln(2 * pi) + z^2) / 2
 
-    The formula for the Student-t distribution (Bollerslev, 1987), with Shape v > 2, is as follows:
+    The formula for the Student-t distribution (Bollerslev, 1987), with Shape $$v > 2$$, is as follows:
 
     - ln(f(z)) = ln(Gamma((v + 1) / 2)) - ln(Gamma(v / 2)) - ln(pi * (v - 2)) / 2 - (v + 1) / 2 * ln(1 + z^2 / (v - 2))
 
-    The formula for Hansen's skewed Student-t distribution (Hansen, 1994), with Shape eta > 2 and Skew lambda
+    The formula for Hansen's skewed Student-t distribution (Hansen, 1994), with Shape $$eta > 2$$ and Skew lambda
     in (-1, 1), is as follows:
 
     - f(z) = b * c * (1 + ((b * z + a) / (1 - lambda))^2 / (eta - 2))^(-(eta + 1) / 2) if z < -a / b
@@ -1650,8 +1651,8 @@ def get_standardized_log_density(
     - a = 4 * lambda * c * (eta - 2) / (eta - 1)
     - b = sqrt(1 + 3 * lambda^2 - a^2)
 
-    The formula for Fernández and Steel's skewed Student-t distribution (1998), with Shape v > 2 and Skew
-    xi > 0, is as follows:
+    The formula for Fernández and Steel's skewed Student-t distribution (1998), with Shape $$v > 2$$ and Skew
+    $$xi > 0$$, is as follows:
 
     - f(z) = s * h(m + s * z)
     - h(x) = 2 / (xi + 1 / xi) * g(x / xi) if x >= 0
@@ -1660,15 +1661,15 @@ def get_standardized_log_density(
     - s = sqrt(xi^2 + 1 / xi^2 - 1 - m^2)
     - M_1 = 2 * sqrt(v - 2) * Gamma((v + 1) / 2) / (sqrt(pi) * (v - 1) * Gamma(v / 2))
 
-    Where g is the standardized Student-t density, which h scales by xi above zero and by 1 / xi below it, and m
+    Where g is the standardized Student-t density, which h scales by $$xi$$ above zero and by $$1 / xi$$ below it, and m
     and s are the mean and standard deviation of h.
 
-    The formula for the generalized error distribution (Nelson, 1991), with Shape v > 0, is as follows:
+    The formula for the generalized error distribution (Nelson, 1991), with Shape $$v > 0$$, is as follows:
 
     - ln(f(z)) = ln(v) - ln(lambda) - (1 + 1 / v) * ln(2) - ln(Gamma(1 / v)) - abs(z / lambda)^v / 2
     - lambda = sqrt(2^(-2 / v) * Gamma(1 / v) / Gamma(3 / v))
 
-    The formula for the Johnson SU distribution (Johnson, 1949), with Shape delta > 0 and Skew gamma, is as
+    The formula for the Johnson SU distribution (Johnson, 1949), with Shape $$delta > 0$$ and Skew gamma, is as
     follows:
 
     - f(z) = s * g(m + s * z)
@@ -1677,7 +1678,7 @@ def get_standardized_log_density(
     - s^2 = (exp(1 / delta^2) - 1) * (exp(1 / delta^2) * Cosh(2 * gamma / delta) + 1) / 2
 
     Where g is the density of x = Sinh((n - gamma) / delta) for a standard normal n, with mean m and variance
-    s^2.
+    $$s^2$$.
 
     A negative Skew of Hansen's distribution, a Skew below 1 of Fernández and Steel's and a positive
     Skew of the Johnson SU make large negative shocks more likely than large positive ones.
@@ -1890,10 +1891,10 @@ def get_standardized_expectation(
     values: np.ndarray, distribution: str = "normal", parameters: tuple[float, ...] = ()
 ) -> float:
     """
-    Calculate the expectation E[h(z)] of a function h over a standardized innovation distribution: the
-    average value of h(z) under the distribution, by the trapezoid rule on z = sinh(u).
+    Calculate the expectation $$E(h(z))$$ of a function h over a standardized innovation distribution: the
+    average value of $$h(z)$$ under the distribution, by the trapezoid rule on z the hyperbolic sine of u.
 
-    The function h is evaluated on EXPECTATION_GRID.
+    The function h is evaluated on `EXPECTATION_GRID`.
 
     Args:
         values (np.ndarray): h(z) at every point of EXPECTATION_GRID.
@@ -1916,11 +1917,11 @@ def get_standardized_raw_moments(
     distribution: str = "normal", parameters: tuple[float, ...] = (), order: int = 8
 ) -> np.ndarray:
     """
-    Calculate the raw moments E[z^k], k = 0, ..., `order`, of a standardized innovation distribution
+    Calculate the raw moments $$E(z^k)$$, k from 0 to `order`, of a standardized innovation distribution
     (mean 0 and Variance 1): the averages of the powers of the shocks, which describe its shape.
 
-    The normal moments are exact (0 for an odd k and (k - 1)!! for an even k); the other
-    distributions are expectations over EXPECTATION_GRID (see `get_standardized_expectation`),
+    The normal moments are exact (0 for an odd k and the double factorial of $$k - 1$$ for an even k);
+    the other distributions are expectations over `EXPECTATION_GRID` (see `get_standardized_expectation`),
     which match the closed forms of the Student-t and the GED to four decimals up to the 8th
     moment.
 
@@ -1967,12 +1968,12 @@ def get_standardized_moments(
     distribution: str = "normal", parameters: tuple[float, ...] = ()
 ) -> tuple[float, float]:
     """
-    Calculate the skewness E[z^3] and the kurtosis E[z^4] (not excess) of a standardized innovation
+    Calculate the skewness $$E(z^3)$$ and the kurtosis $$E(z^4)$$ (not excess) of a standardized innovation
     distribution (mean 0 and Variance 1): how asymmetric and heavy-tailed its shocks are.
 
-    The normal (0 and 3), the Student-t (0 and 3 + 6 / (v - 4)) and the GED (0 and
-    Γ(5 / v) Γ(1 / v) / Γ(3 / v)^2) are exact; the skewed distributions and the Johnson SU are
-    expectations over EXPECTATION_GRID (see `get_standardized_expectation`).
+    The normal (0 and 3), the Student-t (0 and $$3 + 6 / (v - 4)$$) and the GED (0 and
+    $$Gamma(5 / v) * Gamma(1 / v) / Gamma(3 / v)^2$$) are exact; the skewed distributions and the Johnson SU
+    are expectations over `EXPECTATION_GRID` (see `get_standardized_expectation`).
 
     Shares similar logic:
     - rugarch (R), dskewness: https://github.com/cran/rugarch/blob/1.5-6/R/rugarch-distributions.R#L1805
@@ -2069,12 +2070,12 @@ def get_garch_family_persistence(
     - Persistence = Phi if D = 0
     - Persistence = Beta + Gamma * Phi
 
-    The lines are, in order: GARCH; IGARCH; GJR-GARCH, with E(min(z, 0)^2) = 1 / 2 for a symmetric
-    distribution; EGARCH, the persistence of the log variance; APARCH, TGARCH and NGARCH; AVGARCH (d = 1) and
-    NAGARCH (d = 2); component GARCH, the persistence of the long-run component (the short-run component fades
+    The lines are, in order: GARCH; IGARCH; GJR-GARCH, with $$E(min(z, 0)^2) = 1 / 2$$ for a symmetric
+    distribution; EGARCH, the persistence of the log variance; APARCH, TGARCH and NGARCH; AVGARCH ($$d = 1$$) and
+    NAGARCH ($$d = 2$$); component GARCH, the persistence of the long-run component (the short-run component fades
     with Alpha + Beta, which is smaller); FIGARCH in two lines, the sum of the ARCH(∞) weights of the
-    untruncated model (with D > 0 a shock fades hyperbolically, never as a fixed factor per period, and with
-    D = 0 FIGARCH is GARCH(1, 1) with Alpha = Phi - Beta); and the realized GARCH, the persistence of the log
+    untruncated model (with $$D > 0$$ a shock fades hyperbolically, never as a fixed factor per period, and with
+    $$D = 0$$ FIGARCH is GARCH(1, 1) with Alpha = Phi - Beta); and the realized GARCH, the persistence of the log
     variance (Hansen, Huang and Shek, 2012).
 
     For more information, see the following papers:
@@ -2175,12 +2176,12 @@ def _is_admissible(
 
 def _first_variance(method: str, variance_weights, backcast: float) -> float:
     """
-    The conditional variance of the first observation: the backcast (see get_backcast)
+    The conditional variance of the first observation: the backcast (see `get_backcast`)
     stands in for the squared residual and the variance before the sample, as in the arch
-    package. The leverage term of GJR-GARCH enters at its expectation, Gamma / 2, and the
-    shock terms of EGARCH at zero; a power model takes the backcast to the power Delta / 2
+    package. The leverage term of GJR-GARCH enters at its expectation, $$Gamma / 2$$, and the
+    shock terms of EGARCH at zero; a power model takes the backcast to the power $$Delta / 2$$
     for both the shock and the (powered) volatility, and the component model starts both
-    components at Omega + Rho * Backcast.
+    components at $$Omega + Rho * Backcast$$.
     """
     w = variance_weights
 
@@ -2210,8 +2211,8 @@ def _first_variance(method: str, variance_weights, backcast: float) -> float:
 
 def _variance_step(method: str, variance_weights):
     """
-    Returns the one-step variance update of a model, variance_t = step(variance_(t-1),
-    residual_(t-1), long_run_(t-1)), which also returns the long-run component of the
+    Returns the one-step variance update of a model, a function that gives the variance of a
+    step from the previous variance, residual and long-run component, which also returns the long-run component of the
     component model (its third argument passed through for the other models). It takes
     floats or np.ndarrays, so it serves the recursions that cannot be vectorised over time
     (the family GARCH models and GARCH-in-mean) and the simulation over many paths.
@@ -2294,8 +2295,9 @@ def _variance_step(method: str, variance_weights):
 
 def _fractional_weights(d: float, size: int) -> np.ndarray:
     """
-    The weights pi_0, ..., pi_(size-1) of the fractional difference (1 - L)^d = Σ pi_k L^k of
-    Granger and Joyeux (1980) and Hosking (1981): pi_0 = 1 and pi_k = pi_(k-1) * (k - 1 - d) / k.
+    The weights $$pi_0$$ to $$pi_{size-1}$$ of the fractional difference
+    $$(1 - L)^d = sum(k=0..Infinity, pi_k * L^k)$$ of Granger and Joyeux (1980) and Hosking (1981):
+    $$pi_0 = 1$$ and $$pi_k = pi_{k-1} * (k - 1 - d) / k$$.
     """
     k = np.arange(1, size)
     return np.cumprod(np.concatenate(([1.0], (k - 1 - d) / k)))
@@ -2303,9 +2305,9 @@ def _fractional_weights(d: float, size: int) -> np.ndarray:
 
 def _figarch_weights(phi: float, d: float, beta: float) -> np.ndarray:
     """
-    The ARCH(∞) weights lambda_1, ..., lambda_1000 of FIGARCH(1, d, 1) (Baillie, Bollerslev and
-    Mikkelsen, 1996), sigma_t^2 = Omega / (1 - Beta) + Σ lambda_k e_(t-k)^2, from
-    lambda(L) = 1 - (1 - Phi L)(1 - L)^d / (1 - Beta L):
+    The ARCH(∞) weights $$lambda_1$$ to $$lambda_1000$$ of FIGARCH(1, d, 1) (Baillie, Bollerslev and
+    Mikkelsen, 1996), $$sigma_t^2 = Omega / (1 - Beta) + sum(k=1..1000, lambda_k * e(t-k)^2)$$, from
+    $$lambda(L) = 1 - (1 - Phi * L) * (1 - L)^d / (1 - Beta * L)$$:
 
     - c_k = pi_k - Phi * pi_(k-1), the coefficients of (1 - Phi L)(1 - L)^d (see _fractional_weights)
     - g_0 = 1 and g_k = c_k + Beta * g_(k-1), the coefficients of that polynomial over (1 - Beta L)
@@ -2359,8 +2361,8 @@ def _realized_log_variance(
     - ln sigma_1^2 = Omega + Beta * ln(Backcast) + Gamma * ln(Measure Backcast)
 
     A day without a realized measure (a missing or zero range) takes its expectation given the
-    return of that day, ln x_t = Xi + Phi * ln sigma_t^2 + Tau 1 * z_t + Tau 2 * (z_t^2 - 1), which
-    makes the recursion run step by step; with a measure on every day it is linear in ln x.
+    return of that day, $$ln(x_t) = Xi + Phi * ln(sigma_t^2) + Tau_1 * z_t + Tau_2 * (z_t^2 - 1)$$, which
+    makes the recursion run step by step; with a measure on every day it is linear in $$ln(x)$$.
     """
     omega, beta, gamma, xi, phi, tau_1, tau_2, _ = (
         float(weight) for weight in variance_weights
@@ -2395,13 +2397,13 @@ def _component_variance(
     The conditional variance and its long-run component of the component GARCH model of
     Engle and Lee (1999), for every residual and one step past the last.
 
-    The two components follow a linear system in the squared residuals e_t:
+    The two components follow a linear system in the squared residuals $$e_t$$:
 
     - sigma_t^2 = Omega + (Rho - Alpha - Beta) * q_(t-1) + (Alpha + Phi) * e_(t-1) + (Beta - Phi) * sigma_(t-1)^2
     - q_t = Omega + Rho * q_(t-1) + Phi * (e_(t-1) - sigma_(t-1)^2)
 
     By the Cayley-Hamilton theorem the variance then follows a second-order linear
-    recursion, sigma_t^2 = T * sigma_(t-1)^2 - D * sigma_(t-2)^2 + d_t, with T and D the trace
+    recursion, $$sigma_t^2 = T * sigma(t-1)^2 - D * sigma(t-2)^2 + d_t$$, with T and D the trace
     and determinant of the system matrix, which lfilter computes in compiled code; the
     long-run component follows from the variance as a first-order recursion.
     """
@@ -2618,8 +2620,8 @@ def _in_mean_filter(
     returns: np.ndarray, variance_weights, mean_weights, method: str, backcast: float
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray | None, int]:
     """
-    The GARCH-in-mean filter of Engle, Lilien and Robins (1987), r_t = Mu + Lambda * sigma_t
-    + e_t: the residual of each return depends on its own conditional volatility, so the mean
+    The GARCH-in-mean filter of Engle, Lilien and Robins (1987), $$r_t = Mu + Lambda * sigma_t + e_t$$:
+    the residual of each return depends on its own conditional volatility, so the mean
     and the variance run step by step.
     """
     mu, risk_premium = (float(weight) for weight in mean_weights)
@@ -2658,10 +2660,11 @@ def _linear_recursion_derivatives(
     driver_derivatives: np.ndarray, first_derivatives, persistence: float
 ) -> np.ndarray:
     """
-    The derivatives of the recursion x_t = d_t + Beta * x_(t-1) (see
-    `_linear_variance_recursion`) with respect to every weight: dx_t = dd_t + Beta * dx_(t-1),
-    the same first-order recursion, run by lfilter for all weights at once. The derivatives
-    of the driver d_t include x_(t-1) for the weight Beta itself.
+    The derivatives of the recursion $$x_t = d_t + Beta * x(t-1)$$ (see
+    `_linear_variance_recursion`) with respect to every weight: the derivative of $$x_t$$ is that of
+    $$d_t$$ plus Beta times the derivative of $$x(t-1)$$, the same first-order recursion, run by lfilter
+    for all weights at once. The derivatives of the driver $$d_t$$ include $$x(t-1)$$ for the weight
+    Beta itself.
 
     Args:
         driver_derivatives (np.ndarray): The derivatives of the driver of steps 1 to T - 1,
@@ -2696,8 +2699,9 @@ def _mean_residual_derivatives(
     """
     The residuals of the zero, constant or ARMA(1, 1) mean (as `_garch_family_filter`
     computes them) and their derivatives with respect to the mean weights. The ARMA
-    residuals e_t = r_t - Mu - AR * r_(t-1) - MA * e_(t-1) give the derivatives
-    de_t = -(1, r_(t-1), e_(t-1)) - MA * de_(t-1), the filter of the residuals itself.
+    residuals $$e_t = r_t - Mu - AR * r(t-1) - MA * e(t-1)$$ give the derivatives to Mu, AR and MA as
+    minus 1, $$r(t-1)$$ and $$e(t-1)$$ respectively, less MA times the same derivative of $$e(t-1)$$, the
+    filter of the residuals itself.
     """
     if mean == "zero":
         return returns, np.zeros((len(returns), 0))
@@ -2792,15 +2796,15 @@ def _garch_family_score(
     """
     Calculates the gradient (score) of the log-likelihood of a GARCH-family model (see
     `get_garch_family_log_likelihood`) with respect to its weights, for the models of
-    ANALYTIC_SCORE_METHODS with the means of ANALYTIC_SCORE_MEANS.
+    `ANALYTIC_SCORE_METHODS` with the means of `ANALYTIC_SCORE_MEANS`.
 
-    The log-likelihood of every observation is l_t = ln f(z_t) - ln(sigma_t^2) / 2 with
-    z_t = e_t / sigma_t, so with g = d ln f / dz (see `_log_density_derivatives`):
+    The log-likelihood of every observation is $$l_t = ln(f(z_t)) - ln(sigma_t^2) / 2$$ with
+    $$z_t = e_t / sigma_t$$, so with g the derivative of $$ln(f)$$ to z (see `_log_density_derivatives`):
 
     - dl_t = g(z_t) / sigma_t * de_t - (g(z_t) z_t + 1) / (2 sigma_t^2) * dsigma_t^2 + d ln f / dθ
 
     The variance of GARCH, IGARCH and GJR-GARCH is a first-order linear recursion in itself
-    and that of APARCH, TGARCH and NGARCH in the power Delta of the volatility, p_t = sigma_t^Delta:
+    and that of APARCH, TGARCH and NGARCH in the power Delta of the volatility, $$p_t = sigma_t^Delta$$:
 
     - sigma_t^2 = Omega + (Alpha + Gamma 1(e_(t-1) < 0)) e_(t-1)^2 + Beta sigma_(t-1)^2
     - p_t = Omega + Alpha (|e_(t-1)| - Gamma e_(t-1))^Delta + Beta p_(t-1), sigma_t^2 = p_t^(2 / Delta)
@@ -2950,13 +2954,13 @@ def get_garch_family_log_likelihood(
 
     - Log Likelihood = sum(t=1..n, ln(f(e_t / sigma_t)) - ln(sigma_t^2) / 2)
 
-    Where e_t are the residuals of the mean model, sigma_t^2 the conditional variance and f
+    Where $$e_t$$ are the residuals of the mean model, $$sigma_t^2$$ the conditional variance and f
     the density of the standardized innovation distribution (see
     `get_standardized_log_density`). The normal log-likelihood includes its constant, so it
     equals the log-likelihood the arch package reports.
 
     The realized GARCH of Hansen, Huang and Shek (2012) adds the normal density of the
-    measurement equation on every day with a realized measure x_t (the joint likelihood of
+    measurement equation on every day with a realized measure $$x_t$$ (the joint likelihood of
     the returns and the measure). The formula for that likelihood is as follows:
 
     - u_t = ln(x_t) - Xi - Phi * ln(sigma_t^2) - Tau_1 * z_t - Tau_2 * (z_t^2 - 1)
@@ -3028,9 +3032,9 @@ def get_garch_family_log_likelihood(
 def _scale_exponents(method: str, mean: str, weights) -> np.ndarray:
     """
     The power of the scale of the returns in every weight: returns divided by c give
-    weights with Omega divided by c^2 (c^Delta for APARCH and NGARCH, c for TGARCH and
+    weights with Omega divided by $$c^2$$ ($$c^Delta$$ for APARCH and NGARCH, c for TGARCH and
     AVGARCH) and Mu divided by c, while the other weights are unchanged. EGARCH's Omega
-    shifts instead (see get_garch_family_weights).
+    shifts instead (see `get_garch_family_weights`).
     """
     variance_names = GARCH_FAMILY_VARIANCE_PARAMETERS[method]
     exponents = np.zeros(len(weights))
@@ -3094,7 +3098,7 @@ def get_garch_family_weights(
     as high as the previous window's.
 
     The weights of the latest fits are kept by the returns and the settings (see
-    GARCH_FAMILY_WEIGHTS_CACHE), so the variance, forecast and parameters of one series fit
+    `GARCH_FAMILY_WEIGHTS_CACHE`), so the variance, forecast and parameters of one series fit
     the model once.
 
     GARCH, GJR-GARCH and EGARCH with normal innovations and a zero mean are fitted by
@@ -3103,17 +3107,17 @@ def get_garch_family_weights(
     every weight on a scale of about 1 (Omega of a daily return series would otherwise be
     of the order of 1e-6), and the weights are converted back: Omega is multiplied by the
     scale to the power of the model (2, Delta or 1), Mu by the scale, and EGARCH's Omega
-    gains 2 (1 - Beta) ln(scale). The log-likelihood of the scaled returns differs by a
+    gains $$2 * (1 - Beta) * ln(s)$$, with s the scale. The log-likelihood of the scaled returns differs by a
     constant only, so the maximum is the same.
 
     The constraints are those that keep the variance positive and stationary: a persistence
     below 1 (see `get_garch_family_persistence`; Alpha + Beta = 1 for IGARCH by construction),
     |Beta| < 1 for EGARCH, Alpha + Gamma >= 0 for GJR-GARCH, |Gamma| < 1 for the rotation of
-    APARCH and family GARCH, 0 < Alpha + Beta < Rho < 1 and Phi < Beta for the component
+    APARCH and family GARCH, 0 < Alpha + Beta < Rho < 1 and $$Phi < Beta$$ for the component
     model, non-negative ARCH(∞) weights for FIGARCH (Conrad and Haag, 2006) and Beta + Gamma *
     Phi < 1 for the realized GARCH. The realized measure is divided by the square of the
-    scale, and the Omega and Xi of the realized GARCH shift with its logarithm (see
-    `_rescale_weights`); its search starts from Xi at the average log measure and Omega at
+    scale, and the Omega and $$Xi$$ of the realized GARCH shift with its logarithm (see
+    `_rescale_weights`); its search starts from $$Xi$$ at the average log measure and Omega at
     -Gamma * Xi, where the log variance of the scaled returns is about 0.
 
     Referenced against:
@@ -3497,7 +3501,7 @@ def get_garch_family_forecast(
 ) -> np.ndarray | pd.DataFrame:
     """
     Calculate the variance forecast of a GARCH-family model: the conditional variance expected for
-    each of h = 1, ..., forecast_steps periods after the last return.
+    each of $$h = 1$$, ..., `forecast_steps` periods after the last return.
 
     The first value is the one-step-ahead variance of the fitted recursion, which consumes the
     last return. Further steps take the expectation of the shock terms over the innovation
@@ -3519,7 +3523,7 @@ def get_garch_family_forecast(
 
     The forecast of a power other than 2, and of EGARCH and the realized GARCH, is that of
     the power (or the log) of the variance, transformed back, which understates the expected
-    variance somewhat (Jensen's inequality), as the forecasts of `get_egarch_forecast` do. For IGARCH (P = 1)
+    variance somewhat (Jensen's inequality), as the forecasts of `get_egarch_forecast` do. For IGARCH ($$P = 1$$)
     the variance grows by Omega every step. GARCH, GJR-GARCH and EGARCH with normal
     innovations and a zero mean are forecast by `get_garch_forecast`,
     `get_gjr_garch_forecast` and `get_egarch_forecast`.
@@ -3698,7 +3702,7 @@ def get_garch_family_unconditional_variance(
     Where P is the persistence (see `get_garch_family_persistence`) and d the power of the model (2, Delta, or
     1 for TGARCH and AVGARCH). The lines are the GARCH models with a power, component GARCH, EGARCH (the
     exponential of the long-run log variance, which understates the expected variance somewhat by Jensen's
-    inequality), the realized GARCH (likewise) and FIGARCH with D = 0 (GARCH(1, 1)). FIGARCH with D > 0 has
+    inequality), the realized GARCH (likewise) and FIGARCH with $$D = 0$$ (GARCH(1, 1)). FIGARCH with $$D > 0$$ has
     none, as the model is not covariance stationary (Baillie, Bollerslev and Mikkelsen, 1996).
 
     Shares similar logic:
@@ -3859,8 +3863,8 @@ def get_garch_family_scores(
 
     - s_{t,j} = (ln(l_t(w + h * u_j)) - ln(l_t(w - h * u_j))) / (2 * h)
 
-    Where l_t(w) is the likelihood of observation t at the weights w, u_j the unit vector of weight j and h a
-    small step, so s_{t,j} is the derivative of ln(l_t) to the weight w_j. The derivatives are central finite
+    Where $$l_t(w)$$ is the likelihood of observation t at the weights w, $$u_j$$ the unit vector of weight j and h a
+    small step, so $$s_{t,j}$$ is the derivative of $$ln(l_t)$$ to the weight $$w_j$$. The derivatives are central finite
     differences on returns scaled to a unit Variance,
     converted to the weights of the returns with the inverse of the Jacobian of
     `_rescale_weights` (the chain rule), as the robust standard errors of
@@ -3910,7 +3914,7 @@ def get_garch_family_diagnostics(
     The persistence P comes from `get_garch_family_persistence` and the unconditional variance from
     `get_garch_family_unconditional_variance`. The formula for the other diagnostics is as follows, with LL
     the log-likelihood, k the number of estimated weights, n the number of returns in the likelihood, H the
-    negative Hessian of LL, s_t the scores of every observation and Diag the diagonal of a matrix:
+    negative Hessian of LL, $$s_t$$ the scores of every observation and Diag the diagonal of a matrix:
 
     - Half Life = ln(0.5) / ln(P)
     - AIC = (-2 * LL + 2 * k) / n
@@ -4051,16 +4055,16 @@ def get_news_impact_curve(
     """
     Calculate the news impact curve of Engle and Ng (1993): how a shock of each size moves the next
     period's volatility, the conditional variance of the next period as a function of this period's
-    shock, with the variance of this period at the unconditional variance sigma^2 of the model.
+    shock, with the variance of this period at the unconditional variance $$sigma^2$$ of the model.
 
-    The formula is as follows, with the residual e_t = z * sigma and the variance sigma_t^2 = sigma^2 put into
+    The formula is as follows, with the residual $$e_t = z * sigma$$ and the variance $$sigma_t^2 = sigma^2$$ put into
     the variance recursion of the model:
 
     - News Impact(z) = sigma(t+1)^2
 
-    Where z is the shock in unconditional standard deviations, sigma^2 the unconditional
+    Where z is the shock in unconditional standard deviations, $$sigma^2$$ the unconditional
     variance (see `get_garch_family_unconditional_variance`) and, for the component model,
-    the long-run component also at sigma^2. IGARCH and FIGARCH (with D > 0) have no
+    the long-run component also at $$sigma^2$$. IGARCH and FIGARCH (with $$D > 0$$) have no
     unconditional variance, so their curve is NaN.
 
     The formula for the realized GARCH, whose shock moves the next log variance through the measurement
@@ -4097,9 +4101,9 @@ def get_news_impact_curve(
         pd.Series: The variance of the next period, indexed by the shock z.
 
     Notes:
-    - A model with a persistence of at least 1 - 10^-6 is treated as integrated, as IGARCH: its
-      unconditional variance Omega / (1 - P) is unbounded as P approaches 1 (a variance in the
-      hundreds of millions for P = 1 - 10^-9), so its curve is NaN.
+    - A model with a persistence of at least $$1 - 10^-6$$ is treated as integrated, as IGARCH: its
+      unconditional variance $$Omega / (1 - P)$$ is unbounded as P approaches 1 (a variance in the
+      hundreds of millions for $$P = 1 - 10^-9$$), so its curve is NaN.
     """
     shocks = np.linspace(-5, 5, 21) if shocks is None else np.asarray(shocks, float)
     variance_weights, _, distribution_weights = _split_weights(weights, method, mean)
@@ -4153,7 +4157,7 @@ def _simulation_state(
     variance (and long-run component), the last return and residual and, for the models with
     a longer memory, the part of every future step that the returns already fix: the
     FIGARCH sum over the squared residuals of the sample (with their backcast) and the
-    ARFIMA sum Σ pi_k x_(n+h-k) over the centred returns of the sample.
+    ARFIMA sum $$sum(k=h..n+h-1, pi_k * x_{n+h-k})$$ over the centred returns of the sample.
     """
     backcast = get_backcast(_starting_residuals(returns, mean))
     residuals, sigma2, long_run, _ = _garch_family_filter(
@@ -4212,8 +4216,8 @@ def _simulate_paths(
 ) -> dict[str, np.ndarray]:
     """
     Simulates `paths` paths of `time_steps` returns of a GARCH-family model from `state`
-    (see `_simulation_state`), with `draw(paths)` giving the standardized innovations z_t
-    and, for the realized GARCH, the measurement errors u_t of every step.
+    (see `_simulation_state`), with `draw(paths)` giving the standardized innovations $$z_t$$
+    and, for the realized GARCH, the measurement errors $$u_t$$ of every step.
 
     Returns:
         dict[str, np.ndarray]: The returns, the conditional volatility and, for the
@@ -4333,7 +4337,7 @@ def get_garch_simulation(
     Every path starts from the fitted state after the last return (its one-step-ahead
     variance and, for the ARMA(1, 1) and ARFIMA(1, d, 1) means, the last return and
     residual, and for FIGARCH and the ARFIMA mean the sample's part of their long sums) and
-    draws the standardized innovations z_t from the fitted distribution (see
+    draws the standardized innovations $$z_t$$ from the fitted distribution (see
     `get_standardized_draws`):
 
     - e_t = sigma_t * z_t
@@ -4343,7 +4347,7 @@ def get_garch_simulation(
       measure from the measurement equation with u_t ~ N(0, Sigma U^2)
 
     With bootstrap fits, the forecast density of Pascual, Romo and Ruiz (2006) replaces
-    the fitted distribution with the standardized residuals z_t of the fit (and, for the
+    the fitted distribution with the standardized residuals $$z_t$$ of the fit (and, for the
     realized GARCH, the measurement errors of the same days), drawn with replacement, and
     adds the uncertainty of the weights:
 
@@ -4351,7 +4355,7 @@ def get_garch_simulation(
       last return as rugarch's ugarchboot does, and the model is fitted to it again (a local
       search from the fitted weights, see `get_garch_family_weights`)
     - Each of these weights filters the original returns to the state after the last
-      return and simulates simulations / bootstrap_fits of the paths from it
+      return and simulates simulations / `bootstrap_fits` of the paths from it
     - No bootstrap fits (0) keeps the fitted weights and only resamples the residuals (the
       partial bootstrap)
 
@@ -4512,9 +4516,9 @@ def get_standardized_cdf(
     Calculate the distribution function F(z) = P(Z <= z) of a standardized innovation distribution
     (mean 0 and Variance 1): the probability of a shock at or below z.
 
-    The formula is as follows, with Phi the standard normal distribution function, T_v the Student-t
-    distribution function with v degrees of freedom, Gamma_P the regularized lower incomplete gamma function,
-    Asinh the inverse hyperbolic sine and the constants a, b, m, s and lambda of `get_standardized_log_density`:
+    The formula is as follows, with $$Phi$$ the standard normal distribution function, $$T_v$$ the Student-t
+    distribution function with v degrees of freedom, $$Gamma_P$$ the regularized lower incomplete gamma function,
+    Asinh the inverse hyperbolic sine and the constants a, b, m, s and $$lambda$$ of `get_standardized_log_density`:
 
     - F(z) = Phi(z)
     - F(z) = G(z)
@@ -4607,10 +4611,10 @@ def get_standardized_quantile(
     Calculate the quantile F^-1(p) of a standardized innovation distribution (mean 0 and Variance 1):
     the shock that a share p of the shocks falls below, the inverse of `get_standardized_cdf`.
 
-    The formula, in closed form, is as follows, with Phi_inv the standard normal quantile, T_inv the quantile
-    of the Student-t distribution with v degrees of freedom, Gamma_Q the inverse of the regularized lower
+    The formula, in closed form, is as follows, with $$Phi_inv$$ the standard normal quantile, $$T_inv$$ the quantile
+    of the Student-t distribution with v degrees of freedom, $$Gamma_Q$$ the inverse of the regularized lower
     incomplete gamma function in its second argument, Sinh the hyperbolic sine and the constants a, b, m, s
-    and lambda of `get_standardized_log_density`:
+    and $$lambda$$ of `get_standardized_log_density`:
 
     - z = Phi_inv(p)
     - z = G_inv(p)
@@ -4623,7 +4627,7 @@ def get_standardized_quantile(
     - z = sign(p - 1 / 2) * lambda * (2 * Gamma_Q(1 / v, abs(2 * p - 1)))^(1 / v)
     - z = (Sinh((Phi_inv(p) - gamma) / delta) - m) / s
 
-    The lines are the normal distribution, the Student-t (with G_inv the standardized Student-t quantile),
+    The lines are the normal distribution, the Student-t (with $$G_inv$$ the standardized Student-t quantile),
     Hansen's skewed Student-t (Hansen, 1994) in two lines, Fernández and Steel's skewed Student-t in three
     lines, the generalized error distribution and the Johnson SU.
 
@@ -4718,11 +4722,11 @@ def get_standardized_expected_shortfall(
 
     - ES(p) = Integral(F_inv, 0, p) / p
 
-    Where F_inv is the quantile function (see `get_standardized_quantile`) and Integral(F_inv, 0, p) its
-    integral from 0 to p, so ES(p) is the mean of z at or below F_inv(p). The other distributions integrate
+    Where $$F_inv$$ is the quantile function (see `get_standardized_quantile`) and $$Integral(F_inv, 0, p)$$ its
+    integral from 0 to p, so $$ES(p)$$ is the mean of z at or below $$F_inv(p)$$. The other distributions integrate
     their quantile numerically; the normal and Student-t distributions have a closed form. The formula for
-    those is as follows, with phi and Phi_inv the standard normal density and quantile, f_v the Student-t
-    density and T_inv its quantile:
+    those is as follows, with $$phi$$ and $$Phi_inv$$ the standard normal density and quantile, $$f_v$$ the Student-t
+    density and $$T_inv$$ its quantile:
 
     - ES = -phi(Phi_inv(p)) / p
     - ES = -sqrt((v - 2) / v) * (v + t^2) / (v - 1) * f_v(t) / p

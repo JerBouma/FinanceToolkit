@@ -86,7 +86,9 @@ def get_wilder_moving_average(
 
     The formula is as follows:
 
-    - Value = Value(t-1) + (1 / `window`) * (Series - Value(t-1))
+    - Value = Value(t-1) + (1 / n) * (Series - Value(t-1))
+
+    Where $$n$$ is the `window`.
 
     A period without a value has no average (NaN), and the next value continues from the
     last average.
@@ -190,7 +192,9 @@ def get_average_true_range(
     The formula is as follows:
 
     - True Range = max(High - Low, abs(High - Close(t-1)), abs(Low - Close(t-1)))
-    - ATR = Wilder MA(True Range, `window`)
+    - ATR = Wilder MA(True Range, n)
+
+    Where $$n$$ is the `window`.
 
     Also known as: ATR.
 
@@ -240,9 +244,11 @@ def get_mass_index(
 
     The formula is as follows:
 
-    - Single EMA = EMA(High - Low, `ema_window`)
-    - Double EMA = EMA(Single EMA, `ema_window`)
+    - Single EMA = EMA(High - Low, n_EMA)
+    - Double EMA = EMA(Single EMA, n_EMA)
     - Mass Index = Sum(Single EMA / Double EMA, sum_window)
+
+    Where $$n_EMA$$ is the `ema_window`.
 
     The conventional parameters are 9 periods for the EMAs and 25 for the sum, so the
     Mass Index of a range that neither widens nor narrows is 25.
@@ -295,7 +301,7 @@ def get_supertrend(
 
     The Supertrend indicator plots a single trailing line that flips between sitting below
     price (in an uptrend) and above price (in a downtrend). The line is built from two bands
-    offset from the median price ((High + Low) / 2) by a multiple of the Average True Range,
+    offset from the median price ($$(High + Low) / 2$$) by a multiple of the Average True Range,
     which are then "ratcheted" period over period — each band can only move in the direction
     that tightens around price — so that the active band only flips to the other side once
     the closing price actually crosses it. This makes Supertrend both a trend filter (the
@@ -310,10 +316,12 @@ def get_supertrend(
 
     The formula is as follows:
 
-    - Basic Upper Band = (High + Low) / 2 + `multiplier` * ATR(`window`)
-    - Basic Lower Band = (High + Low) / 2 - `multiplier` * ATR(`window`)
+    - Basic Upper Band = (High + Low) / 2 + Multiplier * ATR(n)
+    - Basic Lower Band = (High + Low) / 2 - Multiplier * ATR(n)
     - Supertrend = Final Lower Band if Trend = 1
     - Supertrend = Final Upper Band if Trend = -1
+
+    Where Multiplier is the `multiplier` and $$n$$ the `window`.
 
     Also known as: Supertrend, SuperTrend.
 
@@ -467,8 +475,10 @@ def get_chandelier_exit(
 
     The formula is as follows:
 
-    - Long Exit = Highest High(`window`) - `multiplier` * ATR(`window`)
-    - Short Exit = Lowest Low(`window`) + `multiplier` * ATR(`window`)
+    - Long Exit = Highest High(n) - Multiplier * ATR(n)
+    - Short Exit = Lowest Low(n) + Multiplier * ATR(n)
+
+    Where $$n$$ is the `window` and Multiplier the `multiplier`.
 
     The conventional parameters are 22 periods (about a month of trading days) and a
     multiplier of 3.
@@ -537,9 +547,11 @@ def get_keltner_channels(
 
     The formula is as follows:
 
-    - Middle Line = EMA(Close, `window`)
-    - Upper Line = Middle Line + `multiplier` * ATR(`atr_window`)
-    - Lower Line = Middle Line - `multiplier` * ATR(`atr_window`)
+    - Middle Line = EMA(Close, n)
+    - Upper Line = Middle Line + Multiplier * ATR(n_ATR)
+    - Lower Line = Middle Line - Multiplier * ATR(n_ATR)
+
+    Where $$n$$ is the `window`, Multiplier the `multiplier` and $$n_ATR$$ the `atr_window`.
 
     Keltner's original channel is centred on a simple average of
     the typical price with the average daily range as its width:
@@ -630,9 +642,11 @@ def get_donchian_channels(
 
     The formula is as follows:
 
-    - Upper Channel = Max(High(t-1), `window`)
-    - Lower Channel = Min(Low(t-1), `window`)
+    - Upper Channel = Max(High(t-1), n)
+    - Lower Channel = Min(Low(t-1), n)
     - Middle Channel = (Upper Channel + Lower Channel) / 2
+
+    Where $$n$$ is the `window`.
 
     Also known as: Donchian Bands, price channel.
 
@@ -706,7 +720,9 @@ def get_volatility_cone(
     The formula is as follows:
 
     - Log Return = ln(Close / Close(t-1))
-    - Realized Volatility = StdDev(Log Return, Window) * sqrt(`periods_per_year`)
+    - Realized Volatility = StdDev(Log Return, Window) * sqrt(Periods Per Year)
+
+    Where Periods Per Year is the `periods_per_year`.
 
     Also known as: volatility cone, realized volatility cone.
 
@@ -780,9 +796,11 @@ def get_bollinger_bands(
 
     The formula is as follows:
 
-    - Middle Band = SMA(Close, `window`)
-    - Upper Band = Middle Band + `num_std_dev` * StdDev(Close, `window`)
-    - Lower Band = Middle Band - `num_std_dev` * StdDev(Close, `window`)
+    - Middle Band = SMA(Close, n)
+    - Upper Band = Middle Band + k * StdDev(Close, n)
+    - Lower Band = Middle Band - k * StdDev(Close, n)
+
+    Where $$n$$ is the `window` and $$k$$ the `num_std_dev`.
 
     Also known as: Bollinger Bands.
 
@@ -795,12 +813,12 @@ def get_bollinger_bands(
     - pandas-ta-classic, bbands: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/volatility/bbands.py#L48
 
     Notes:
-        - The rolling standard deviation uses the *population* convention (dividing by n,
-          i.e. `ddof=0`), not pandas' default sample convention (dividing by n-1). This is
+        - The rolling standard deviation uses the *population* convention (dividing by n),
+          not the sample convention (dividing by $$n - 1$$) that pandas defaults to. This is
           what Bollinger himself specifies — "(We use the population calculation for
           standard deviation)", bollingerbands.com — and matches both TA-Lib (whose variance
           divides by the period) and StockCharts. For the default 20-period window the
-          sample convention inflates the band half-width by a factor of sqrt(20/19), about
+          sample convention inflates the band half-width by a factor of $$sqrt(20/19)$$, about
           2.6%.
         - With another `moving_average` the middle band is that average while the standard
           deviation stays the one around the simple average of the window, as in TA-Lib's
@@ -875,7 +893,7 @@ def get_bollinger_percent_b_and_bandwidth(
 
     Notes:
         - The bands are those of `get_bollinger_bands`: a Simple Moving Average with the
-          *population* standard deviation (ddof=0), as Bollinger specifies.
+          *population* standard deviation (with n in the denominator), as Bollinger specifies.
         - A window of identical prices has bands with no width, which leaves %B undefined
           (missing) and BandWidth at 0.
 
@@ -912,7 +930,9 @@ def get_normalized_average_true_range(
 
     The formula is as follows:
 
-    - NATR = ATR(`window`) / Close
+    - NATR = ATR(n) / Close
+
+    Where $$n$$ is the `window`.
 
     The result is a decimal (0.02 is an average range of 2% of the close); TA-Lib and
     pandas-ta-classic multiply it by 100.
@@ -963,7 +983,9 @@ def get_average_day_range(
 
     The formula is as follows:
 
-    - ADR = SMA(High - Low, `window`)
+    - ADR = SMA(High - Low, n)
+
+    Where $$n$$ is the `window`.
 
     Also known as: ADR, average daily range, average high-low range.
 
@@ -1002,8 +1024,10 @@ def get_chaikin_volatility(
 
     The formula is as follows:
 
-    - Range Average = EMA(High - Low, `window`)
-    - Chaikin Volatility = Range Average / Range Average(t-`roc_window`) - 1
+    - Range Average = EMA(High - Low, n)
+    - Chaikin Volatility = Range Average / Range Average(t-n_ROC) - 1
+
+    Where $$n$$ is the `window` and $$n_ROC$$ the `roc_window`.
 
     The result is a decimal (0.25 is a range average 25% wider than `roc_window` periods
     ago); TA-Lib, Tulip Indicators and pandas-ta-classic multiply it by 100.
@@ -1058,12 +1082,14 @@ def get_relative_volatility_index(
 
     The formula is as follows:
 
-    - Standard Deviation = StdDev(Price, `std_window`)
+    - Standard Deviation = StdDev(Price, n_std)
     - Up = Standard Deviation if Price > Price(t-1)
     - Up = 0 if Price <= Price(t-1)
     - Down = Standard Deviation if Price < Price(t-1)
     - Down = 0 if Price >= Price(t-1)
-    - RVI = 100 * Wilder(Up, `window`) / (Wilder(Up, `window`) + Wilder(Down, `window`))
+    - RVI = 100 * Wilder(Up, n) / (Wilder(Up, n) + Wilder(Down, n))
+
+    Where $$n_std$$ is the `std_window` and $$n$$ the `window`.
 
     Wilder(x, window) is Wilder's smoothing (`get_wilder_moving_average`), seeded with the
     simple average of the first `window` values. The RVI is on Dorsey's 0 to 100 scale.
@@ -1086,7 +1112,7 @@ def get_relative_volatility_index(
         - Equals TA-Lib's RVI on the close and, averaged over the highs and lows, TA-Lib's
           RVIR. pandas-ta-classic's rvi smooths with an EMA by default, which gives
           different values.
-        - The standard deviation is the sample one (ddof=1); the RVI is a ratio of the
+        - The standard deviation is the sample one (with $$n - 1$$ in the denominator); the RVI is a ratio of the
           deviations, so the convention does not change it.
         - A window in which the price did not move has no RVI (0 / 0, missing) instead of 0.
 
@@ -1131,10 +1157,12 @@ def get_acceleration_bands(
 
     The formula is as follows:
 
-    - Range Ratio = `multiplier` * (High - Low) / (High + Low)
-    - Upper Band = SMA(High * (1 + Range Ratio), `window`)
-    - Middle Band = SMA(Close, `window`)
-    - Lower Band = SMA(Low * (1 - Range Ratio), `window`)
+    - Range Ratio = Multiplier * (High - Low) / (High + Low)
+    - Upper Band = SMA(High * (1 + Range Ratio), n)
+    - Middle Band = SMA(Close, n)
+    - Lower Band = SMA(Low * (1 - Range Ratio), n)
+
+    Where Multiplier is the `multiplier` and $$n$$ the `window`.
 
     Also known as: ACCBANDS, Price Headley's Acceleration Bands.
 
@@ -1192,10 +1220,12 @@ def get_chande_kroll_stop(
 
     The formula is as follows:
 
-    - First High Stop = Highest High(`window`) - `multiplier` * ATR(`window`)
-    - First Low Stop = Lowest Low(`window`) + `multiplier` * ATR(`window`)
-    - High Stop = Highest(First High Stop, `stop_window`)
-    - Low Stop = Lowest(First Low Stop, `stop_window`)
+    - First High Stop = Highest High(n) - Multiplier * ATR(n)
+    - First Low Stop = Lowest Low(n) + Multiplier * ATR(n)
+    - High Stop = Highest(First High Stop, n_stop)
+    - Low Stop = Lowest(First Low Stop, n_stop)
+
+    Where $$n$$ is the `window`, Multiplier the `multiplier` and $$n_stop$$ the `stop_window`.
 
     The high stop is the stop long, for a long position, and the low stop the stop short.
 
@@ -1266,15 +1296,17 @@ def get_adaptive_price_zone(
     below 30): a close above the zone is a chance to sell, and one below it to buy, in
     anticipation of a reversal.
 
-    The EMAs use alpha = 2 / (sqrt(`window`) + 1).
+    The EMAs use $$alpha = 2 / (sqrt(`window`) + 1)$$.
 
     The formula is as follows:
 
-    - Smoothing Period = sqrt(`window`)
+    - Smoothing Period = sqrt(n)
     - Middle Band = EMA(EMA(Close, Smoothing Period), Smoothing Period)
     - Range = EMA(EMA(High - Low, Smoothing Period), Smoothing Period)
-    - Upper Band = Middle Band + `multiplier` * Range
-    - Lower Band = Middle Band - `multiplier` * Range
+    - Upper Band = Middle Band + Multiplier * Range
+    - Lower Band = Middle Band - Multiplier * Range
+
+    Where $$n$$ is the `window` and Multiplier the `multiplier`.
 
     Also known as: APZ, Adaptive Price Zone.
 
@@ -1285,12 +1317,12 @@ def get_adaptive_price_zone(
     - finta, APZ: https://github.com/peerchemist/finta/blob/1.3/finta/finta.py#L1907
 
     Notes:
-        - Each EMA is seeded with the simple average of its first ceil(sqrt(window))
+        - Each EMA is seeded with the simple average of its first $$ceil(sqrt(`window`))$$
           values, the Toolkit's seeding of exponential averages, and then runs with the
           exact smoothing constant of the square-root period, as Leibfarth's formula does.
         - finta's APZ differs by design: it smooths over the full `window` instead of its
           square root and centres the zone on a Double Exponential Moving Average
-          (2 * EMA - EMA of EMA) instead of the EMA of the EMA.
+          ($$2 * EMA - EMA$$ of EMA) instead of the EMA of the EMA.
         - The article's examples use 20 to 30 periods with 1.4 to 2.1 ranges; the defaults
           of the Toolkit are 20 periods and 2 ranges.
 
@@ -1358,9 +1390,11 @@ def get_aberration(
     The formula is as follows:
 
     - Typical Price = (High + Low + Close) / 3
-    - Middle Band = SMA(Typical Price, `window`)
-    - Upper Band = Middle Band + ATR(`atr_window`)
-    - Lower Band = Middle Band - ATR(`atr_window`)
+    - Middle Band = SMA(Typical Price, n)
+    - Upper Band = Middle Band + ATR(n_ATR)
+    - Lower Band = Middle Band - ATR(n_ATR)
+
+    Where $$n$$ is the `window` and $$n_ATR$$ the `atr_window`.
 
     Also known as: ABER, Aberration.
 
@@ -1428,13 +1462,15 @@ def get_profit_maximizer(
 
     The formula is as follows:
 
-    - Average = EMA((High + Low) / 2, `window`)
-    - Basic Long Stop = Average - `multiplier` * ATR(`atr_window`)
-    - Basic Short Stop = Average + `multiplier` * ATR(`atr_window`)
+    - Average = EMA((High + Low) / 2, n)
+    - Basic Long Stop = Average - Multiplier * ATR(n_ATR)
+    - Basic Short Stop = Average + Multiplier * ATR(n_ATR)
     - Long Stop = max(Basic Long Stop, Long Stop(t-1)) if Average > Long Stop(t-1)
     - Long Stop = Basic Long Stop if Average <= Long Stop(t-1)
     - Short Stop = min(Basic Short Stop, Short Stop(t-1)) if Average < Short Stop(t-1)
     - Short Stop = Basic Short Stop if Average >= Short Stop(t-1)
+
+    Where $$n$$ is the `window`, Multiplier the `multiplier` and $$n_ATR$$ the `atr_window`.
 
     Also known as: PMax, Profit Maximizer.
 
@@ -1577,7 +1613,9 @@ def get_market_thermometer(
     The formula is as follows:
 
     - Thermometer = Max(High - High(t-1), Low(t-1) - Low, 0)
-    - Thermometer Average = EMA(Thermometer, `window`)
+    - Thermometer Average = EMA(Thermometer, n)
+
+    Where $$n$$ is the `window`.
 
     Also known as: THERMO, Elder's thermometer, market temperature.
 
@@ -1637,15 +1675,17 @@ def get_squeeze_momentum(
     recent range and its average.
 
     The Bollinger Bands are the Middle plus and minus the Bollinger Width, and Keltner Channel m the Middle plus and
-    minus the Keltner Width_m. The Squeeze is the number of `keltner_multipliers` m for which the Bollinger Bands lie
+    minus the $$Keltner Width_m$$. The Squeeze is the number of `keltner_multipliers` m for which the Bollinger Bands lie
     inside Keltner Channel m. The Momentum is the end point of the least-squares line over the `window`.
 
     The formula is as follows:
 
-    - Middle = SMA(Close, `window`)
-    - Bollinger Width = `num_std_dev` * StdDev(Close, `window`)
-    - Keltner Width_m = m * SMA(True Range, `window`)
-    - Momentum = Linear Regression(Close - ((Max(High, `window`) + Min(Low, `window`)) / 2 + Middle) / 2, `window`)
+    - Middle = SMA(Close, n)
+    - Bollinger Width = k * StdDev(Close, n)
+    - Keltner Width_m = m * SMA(True Range, n)
+    - Momentum = Linear Regression(Close - ((Max(High, n) + Min(Low, n)) / 2 + Middle) / 2, n)
+
+    Where $$n$$ is the `window` and $$k$$ the `num_std_dev`.
 
     With the default multipliers 2, 1.5 and 1 (the TTM Squeeze Pro's wide, normal and narrow
     channels), the Squeeze is 0 without a squeeze and 1, 2 or 3 for a low, normal or high
@@ -1670,7 +1710,7 @@ def get_squeeze_momentum(
           `squeeze` in LazyBear's form. The Squeeze agrees with TA-Lib's squeeze output with 0 instead
           of -1 for no squeeze; its Keltner Channel is LazyBear's simple average of the True
           Range, not `get_keltner_channels`.
-        - The Bollinger standard deviation is the population one (ddof=0), as in
+        - The Bollinger standard deviation is the population one (with n in the denominator), as in
           `get_bollinger_bands`. The Squeeze starts on period `window` - 1 (the True Range
           of the first period is High - Low); TA-Lib reports its squeeze output from the first
           Momentum, on period 2 * (`window` - 1), and pandas-ta-classic one period later.
@@ -1731,8 +1771,8 @@ def get_standard_deviation_channel(
     study StDevAll, which draws the regression line of all bars (InertiaAll) with bands at
     1, 2 and 3 standard deviations.
 
-    b_0 and b_1 are the intercept and slope of the least-squares line through the n prices of the period, with time x
-    from 0 to n - 1, and k is each number of standard deviations of `num_std_dev`.
+    $$b_0$$ and $$b_1$$ are the intercept and slope of the least-squares line through the n prices of the period, with
+    time x from 0 to $$n - 1$$, and k is each number of standard deviations of `num_std_dev`.
 
     The formula is as follows:
 
@@ -1749,8 +1789,8 @@ def get_standard_deviation_channel(
     - pandas-ta-classic, tos_stdevall: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/statistics/tos_stdevall.py#L15
 
     Notes:
-        - Equals pandas-ta-classic's tos_stdevall, with the sample standard deviation of
-          the prices (ddof=1).
+        - Equals pandas-ta-classic's `tos_stdevall`, with the sample standard deviation of
+          the prices (with $$n - 1$$ in the denominator).
         - The line is fitted over the whole period at once, so every value depends on the
           later prices of the period and the channel is redrawn as prices are added. It
           describes a period, and is not a signal that was known at the time.
@@ -1819,9 +1859,11 @@ def get_signal_to_noise_ratio(
 
     The formula is as follows:
 
-    - Signal = abs(Close - Close(t-`window`))
-    - Noise = ATR(`window`)
+    - Signal = abs(Close - Close(t-n))
+    - Noise = ATR(n)
     - SNR = Signal / Noise
+
+    Where $$n$$ is the `window`.
 
     Also known as: SNR, signal to noise ratio, trend strength ratio.
 
@@ -1877,11 +1919,13 @@ def get_price_bands(
 
     The formula is as follows:
 
-    - Middle Band = SMA(Close, `window`)
-    - Deviation = Middle Band - SMA(Close, `short_window`)
-    - Width = StdDev(Deviation, `window`)
-    - Upper Band = Middle Band + `num_std_dev` * Width
-    - Lower Band = Middle Band - `num_std_dev` * Width
+    - Middle Band = SMA(Close, n)
+    - Deviation = Middle Band - SMA(Close, n_short)
+    - Width = StdDev(Deviation, n)
+    - Upper Band = Middle Band + k * Width
+    - Lower Band = Middle Band - k * Width
+
+    Where $$n$$ is the `window`, $$n_short$$ the `short_window` and $$k$$ the `num_std_dev`.
 
     Also known as: PBands, price bands, smoothed Bollinger Bands.
 
@@ -1962,9 +2006,11 @@ def get_atr_trailing_stop(
 
     The formula is as follows:
 
-    - Loss = `multiplier` * ATR(`window`)
+    - Loss = Multiplier * ATR(n)
     - Rising Stop = max(Stop(t-1), Close - Loss)
     - Falling Stop = min(Stop(t-1), Close + Loss)
+
+    Where Multiplier is the `multiplier` and $$n$$ the `window`.
 
     Also known as: ATR Trailing Stop, ATRTS, volatility stop, Wilder's volatility system.
 
@@ -2047,10 +2093,12 @@ def get_safezone_stop(
 
     - Downside Penetration = Low(t-1) - Low if Low < Low(t-1)
     - Upside Penetration = High - High(t-1) if High > High(t-1)
-    - Average Downside Penetration = Sum(Downside Penetration, `window`) / Sum(Downside Count, `window`)
-    - Average Upside Penetration = Sum(Upside Penetration, `window`) / Sum(Upside Count, `window`)
-    - Long Stop = Low(t-1) - `multiplier` * Average Downside Penetration
-    - Short Stop = High(t-1) + `multiplier` * Average Upside Penetration
+    - Average Downside Penetration = Sum(Downside Penetration, n) / Sum(Downside Count, n)
+    - Average Upside Penetration = Sum(Upside Penetration, n) / Sum(Upside Count, n)
+    - Long Stop = Low(t-1) - Multiplier * Average Downside Penetration
+    - Short Stop = High(t-1) + Multiplier * Average Upside Penetration
+
+    Where $$n$$ is the `window` and Multiplier the `multiplier`.
 
     Also known as: SafeZone, Elder SafeZone stop, SafeZone stops.
 
@@ -2111,9 +2159,11 @@ def get_moving_average_envelope(
 
     The formula is as follows:
 
-    - Middle Band = SMA(Close, `window`)
-    - Upper Band = Middle Band * (1 + `percentage`)
-    - Lower Band = Middle Band * (1 - `percentage`)
+    - Middle Band = SMA(Close, n)
+    - Upper Band = Middle Band * (1 + Percentage)
+    - Lower Band = Middle Band * (1 - Percentage)
+
+    Where $$n$$ is the `window` and Percentage the `percentage`.
 
     Also known as: moving average envelope, envelopes, percentage bands, trading bands.
 

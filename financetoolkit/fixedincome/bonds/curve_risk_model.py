@@ -138,8 +138,8 @@ def get_par_rate_delta(
     - dPV / dz_j = -SUM(t_k * CF_k * (1 + z(t_k))^(-t_k - 1) * w_kj)
     - Delta_i = SUM_j(dPV / dz_j * J(z_j, s_i)) * 0.0001
 
-    where z(t_k) is the annually compounded zero rate at the k-th payment time, interpolated
-    linearly between the nodes z_j of the bootstrapped curve with weights w_kj (held flat
+    where $$z(t_k)$$ is the annually compounded zero rate at the k-th payment time, interpolated
+    linearly between the nodes $$z_j$$ of the bootstrapped curve with weights $$w_kj$$ (held flat
     beyond the first and last node), and J is the Jacobian of `get_par_to_zero_jacobian`. The
     result is the present value change per +1 basis point of each par yield, in the currency
     of the cash flows: negative for a long bond position. It equals bumping each par yield,
@@ -222,14 +222,14 @@ def get_forward_rate_delta(
     the cash flows depend on lie.
 
     The instantaneous forward rate is continuously compounded, so raising it by h over the
-    bucket (a, b] multiplies the discount factor of a payment at t by exp(-h * overlap), the
-    part of (a, b] before t:
+    bucket from a to b multiplies the discount factor of a payment at t by $$e^(-h)$$ for every
+    year of overlap, the part of the bucket before t:
 
     - overlap_k = max(0, min(t_k, b) - a)
     - PV(h) = SUM(CF_k * P(t_k) * exp(-h * overlap_k))
     - Delta = (PV(+h) - PV(-h)) / 2 * 0.0001 / h
 
-    where P(t) is the discount factor of the annually compounded zero curve and h = bump. The
+    where $$P(t)$$ is the discount factor of the annually compounded zero curve and h = bump. The
     first bucket starts today and the last one has no end, so the deltas add up to the present
     value change for a parallel shift of the continuously compounded zero rates.
 
@@ -303,7 +303,7 @@ def get_parallel_shift_ladder(
     - Gamma(Shift) = (PV(Shift + h) - 2 * PV(Shift) + PV(Shift - h)) / h^2
     - Delta Gamma PL(Shift) = Delta(0) * Shift + 0.5 * Gamma(0) * Shift^2
 
-    where PL is the profit and loss (P&L), z(t) is the annually compounded zero rate of the
+    where PL is the profit and loss (P&L), $$z(t)$$ is the annually compounded zero rate of the
     curve at the payment time t (so Shift moves annually compounded rates), and h = bump. Delta and gamma are per unit
     of rate (a shift of 1.0, i.e. 10,000 basis points), so a shift Δ given as a decimal multiplies them directly: a
     delta of -700 loses 0.07 for a 1 basis point rise. On a flat curve they are minus the price times the modified

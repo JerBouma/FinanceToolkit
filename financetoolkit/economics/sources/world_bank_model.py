@@ -184,7 +184,7 @@ def get_economy_names() -> pd.DataFrame:
     the country, otherwise as the World Bank names it.
 
     A country is known by its three or two letter ISO 3166 code or as the Global Macro Database names it (see
-    WORLD_BANK_TO_COUNTRY_NAMES); other names lose the qualifier after a comma ("Bahamas, The" becomes "Bahamas"). Of
+    `WORLD_BANK_TO_COUNTRY_NAMES`); other names lose the qualifier after a comma ("Bahamas, The" becomes "Bahamas"). Of
     the aggregates, the euro area, the European Union and the world are kept.
 
     Returns:

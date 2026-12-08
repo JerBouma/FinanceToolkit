@@ -308,7 +308,7 @@ def _validate_no_country_name_collision(
     oecd_data: pd.DataFrame, original_areas: pd.Series, oecd_data_string: str
 ) -> None:
     """
-    Verify that no two REF_AREA codes in the response map to the same country name.
+    Verify that no two `REF_AREA` codes in the response map to the same country name.
 
     `CODE_TO_COUNTRY` translates the API's area codes into readable column names. When two
     codes in the same response translate to one name -- for example a current aggregate and
@@ -406,7 +406,7 @@ def name_euro_area(data: pd.DataFrame) -> pd.DataFrame:
     Names the euro area column of an OECD dataset "Euro Area", as every other source does.
 
     Most OECD datasets (financial market statistics, consumer prices, share prices, exchange rates, confidence
-    indicators) publish the euro area in its current composition under the code EA20, which CODE_TO_COUNTRY keeps
+    indicators) publish the euro area in its current composition under the code EA20, which `CODE_TO_COUNTRY` keeps
     apart from the fixed compositions of other datasets. Those fixed compositions keep their own names ("Euro Area
     17", "Euro Area 19"), so a dataset that publishes EA19 next to EA20 returns both, with the current composition as
     "Euro Area". A dataset that already publishes a column named "Euro Area" (the code EA) keeps it and leaves EA20 as

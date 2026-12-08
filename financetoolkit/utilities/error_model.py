@@ -227,7 +227,7 @@ def count_request_failures() -> Generator[Callable[[], int]]:
     """
     Counts the requests of this call that failed within the block, for a caller that decides
     from them whether to ask again (step back a day, request the next page). Unlike
-    get_request_failures, a request that failed for a concurrent call is not counted.
+    `get_request_failures`, a request that failed for a concurrent call is not counted.
 
     Yields:
         Callable[[], int]: Returns the number of failed requests of this call so far in the block.
@@ -246,7 +246,7 @@ def probe_requests() -> Generator[None]:
     Marks the requests of the block as probes rather than data requests, such as the probe of
     the plan of an API key, which asks for the statements of a ticker the user may never have
     asked for. A probe that fails is neither counted as a failed request (see
-    count_request_failures) nor reported as data missing from an answer; its caller reports
+    `count_request_failures`) nor reported as data missing from an answer; its caller reports
     what the probe found, such as a refused key, in its own words.
 
     Yields:
@@ -261,7 +261,7 @@ def probe_requests() -> Generator[None]:
 
 def is_probing() -> bool:
     """
-    Whether the running request is a probe (see probe_requests).
+    Whether the running request is a probe (see `probe_requests`).
 
     Returns:
         bool: True inside a probe_requests block.
@@ -317,7 +317,7 @@ def get_tickers_from_arguments(args: tuple) -> str:
 def has_benchmark(args: tuple) -> bool:
     """
     Whether the instance a failing metric belongs to has a benchmark, so that an error
-    naming the Benchmark is about its data rather than about a missing benchmark_ticker.
+    naming the Benchmark is about its data rather than about a missing `benchmark_ticker`.
 
     Args:
         args (tuple): the positional arguments the decorated function was called with,
@@ -356,7 +356,7 @@ def handle_errors(func):
 
         - KeyError and IndexError mean something the calculation needs is not in the
           data, which is a genuine and common gap between data providers rather than a
-          defect. In the Ratios and Models (STATEMENT_MODULES) a missing key is a
+          defect. In the Ratios and Models (`STATEMENT_MODULES`) a missing key is a
           statement line item, and the error asks to fill that row; elsewhere it is a
           ticker, column or date, and the error names it as missing from the data. Both
           name the metric and the tickers, and an empty Series is returned.
@@ -370,7 +370,7 @@ def handle_errors(func):
           raised, with the valid values in its message, so a typo is not mistaken for
           missing data.
 
-    Setting the FINANCETOOLKIT_STRICT_ERRORS environment variable to 1 raises every
+    Setting the `FINANCETOOLKIT_STRICT_ERRORS` environment variable to 1 raises every
     exception instead, which is the appropriate setting for a test suite or a scheduled
     job where an empty result must not pass unnoticed.
 
@@ -428,7 +428,7 @@ def handle_errors(func):
 
 def _report_failure(func, args: tuple, error: Exception) -> pd.Series:
     """
-    Reports the failure of a metric calculation as handle_errors describes: an empty
+    Reports the failure of a metric calculation as `handle_errors` describes: an empty
     Series for missing or unusable data, and the error itself for a defect, for an error
     that is not about the data or when strict error handling is enabled.
 

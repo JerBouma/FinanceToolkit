@@ -102,8 +102,13 @@ class ForecastingEconometrics:
         correction for a one-step horizon, and T_{n-1} is the distribution function of the Student-t distribution with
         n - 1 degrees of freedom.
 
-        A negative statistic favours the first method and a positive one the second; a p-value below the chosen
-        significance level says the difference in accuracy is significant.
+        The first method, f_a, is the EWMA forecast and the second, f_b, the rolling variance unless chosen otherwise.
+        A negative statistic means the first method had the smaller losses and a positive one the second; a p-value
+        below the significance level says the difference in accuracy is unlikely to be chance. A p-value above it does
+        not make the two forecasts equally good, only indistinguishable on this sample, which with a noisy proxy such as
+        the squared return takes a long history. The test compares the forecasts, not the models behind them, and holds
+        for a fixed pair chosen in advance: picking the best of many forecasts first calls for a correction for data
+        snooping.
 
         For more information about the method, see the following papers:
 
@@ -115,7 +120,7 @@ class ForecastingEconometrics:
         Prediction Mean Squared Errors." International Journal of Forecasting, 13(2),
         281-291.
 
-        Also known as: DM test, forecast comparison test.
+        Also known as: DM test.
 
         Args:
             period (str, optional): The data frequency for returns (daily, weekly, monthly, quarterly, or yearly).
@@ -262,7 +267,7 @@ class ForecastingEconometrics:
         Volatility Models do Provide Accurate Forecasts." International Economic Review, 39(4),
         885-905.
 
-        Also known as: MZ regression, forecast efficiency test, forecast unbiasedness test.
+        Also known as: MZ regression, Mincer-Zarnowitz regression.
 
         Referenced against:
         - statsmodels, RegressionResults.wald_test: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.RegressionResults.wald_test.html
@@ -663,8 +668,8 @@ class ForecastingEconometrics:
         coefficients and epsilon_t the forecast error. The model is fitted by exact Maximum Likelihood via the Kalman
         filter. The forecast is the conditional mean given Y_1, ..., Y_T for every step h ahead, in levels.
 
-        The order can also be chosen for every series with the stepwise search of Hyndman and Khandakar (2008), as R's
-        auto.arima does without seasonality:
+        The order can also be chosen for every series with the stepwise search of Hyndman and Khandakar (2008), without
+        seasonality:
 
         - d: the series is differenced until the KPSS test no longer rejects stationarity at 5%, at most
           twice
@@ -697,8 +702,7 @@ class ForecastingEconometrics:
         compare across models; exponential smoothing is the main alternative family for forecasting a single series,
         and a Vector Autoregression forecasts several series jointly.
 
-        Also known as: Box-Jenkins model, autoregressive integrated moving average, auto ARIMA, automatic ARIMA order
-        selection.
+        Also known as: Box-Jenkins model, auto ARIMA.
 
         For more information, see the following sources:
 
@@ -979,8 +983,7 @@ class ForecastingEconometrics:
         implications." International Journal of Forecasting, 16(4), 451-476.
 
         Also known as:
-        - Simple Exponential Smoothing: SES, exponential smoothing, ETS(A,N,N), exponentially weighted moving average
-        forecast, baseline forecast
+        - Simple Exponential Smoothing: SES, ETS(A,N,N)
         - Holt Linear Trend Method: Holt's linear trend method, Holt's method, double exponential smoothing, ETS(A,A,N)
         - Damped Trend Method: damped trend exponential smoothing, damped Holt method, ETS(A,Ad,N)
         - Holt-Winters Method: Holt-Winters additive method, triple exponential smoothing, seasonal exponential
@@ -1193,10 +1196,9 @@ class ForecastingEconometrics:
         3rd edition, OTexts, section 3.4.
 
         Also known as:
-        - Seasonal-Trend Decomposition Based on Loess: STL, STL decomposition, seasonal adjustment, deseasonalize, trend
-        and seasonal component
+        - Seasonal-Trend Decomposition Based on Loess: STL, STL decomposition
         - Multiple Seasonal-Trend Decomposition Based on Loess: MSTL, multiple seasonal decomposition
-        - Classical Decomposition: classical seasonal decomposition, moving average decomposition, seasonal_decompose
+        - Classical Decomposition: classical seasonal decomposition, moving average decomposition
 
         Shares similar logic:
         - statsmodels, STL (Seasonal-Trend Decomposition Based on Loess): https://www.statsmodels.org/stable/generated/statsmodels.tsa.seasonal.STL.html
@@ -1333,8 +1335,15 @@ class ForecastingEconometrics:
         OLS regression per ticker. Forecasts are produced by running the fitted equations forward one step at a time,
         feeding each forecast back in as the most recent lag.
 
-        The coefficients show how shocks spread between assets. A VAR assumes stationary series, so returns are
-        generally more suitable than prices.
+        The coefficients show how shocks spread between assets: a significant coefficient of one ticker's lagged return
+        in the equation of another means the first moves ahead of the second. A VAR assumes stationary series, so
+        returns are generally more suitable than prices, and for returns the forecast reverts within a few steps to
+        the average return, as their autocorrelations are small. The value of the model then lies less in the forecast
+        than in the impulse responses and variance decomposition built on it, which trace how a shock to one asset
+        spreads to the others. Every lag adds a coefficient for every pair of tickers, so a few lags on many tickers
+        already spend a lot of observations; the lag order selection weighs that with information criteria. For price
+        levels that are cointegrated, the Vector Error Correction Model keeps the long-run relation a VAR on returns
+        leaves out.
 
         For more information about the method, see the following paper:
 
@@ -1444,7 +1453,7 @@ class ForecastingEconometrics:
     ) -> pd.DataFrame:
         """
         Calculate the information criteria of a Vector Autoregression (VAR) across every ticker
-        for every lag order: how many past periods the VAR of `get_var_forecast` needs.
+        for every lag order: how many past periods the VAR forecast needs.
 
         The lag order of a Vector Autoregression is the number of past periods each of its equations uses. More lags
         always fit the sample better but cost k² coefficients each, with k the number of tickers. Information criteria
@@ -1476,7 +1485,7 @@ class ForecastingEconometrics:
         - Hannan, E.J. and Quinn, B.G. (1979). "The Determination of the Order of an
         Autoregression." Journal of the Royal Statistical Society, Series B, 41(2), 190-195.
 
-        Also known as: VAR lag selection, lag order selection, VARselect, information criteria.
+        Also known as: VAR lag selection, VAR order selection.
 
         Referenced against:
         - statsmodels, VAR.select_order: https://www.statsmodels.org/stable/generated/statsmodels.tsa.vector_ar.var_model.VAR.select_order.html
@@ -1551,7 +1560,7 @@ class ForecastingEconometrics:
     ) -> pd.Series:
         """
         Calculate the diagnostics of a Vector Autoregression (VAR) across every ticker: whether
-        the VAR of `get_var_forecast` is stable and whether its residuals are free of
+        the VAR forecast is stable and whether its residuals are free of
         autocorrelation, normal and without volatility clustering.
 
         The diagnostics of a Vector Autoregression check whether the fitted model can be trusted: whether it is
@@ -1591,8 +1600,7 @@ class ForecastingEconometrics:
         - Hosking, J.R.M. (1980). "The Multivariate Portmanteau Statistic." Journal of the
         American Statistical Association, 75(371), 602-608.
 
-        Also known as: VAR stability, VAR roots, multivariate portmanteau test, multivariate Ljung-Box test,
-        multivariate Jarque-Bera test, multivariate ARCH test, VAR residual diagnostics.
+        Also known as: VAR residual diagnostics, VAR stability check.
 
         Referenced against:
         - statsmodels, VARResults.is_stable, test_whiteness and test_normality: https://www.statsmodels.org/stable/generated/statsmodels.tsa.vector_ar.var_model.VARResults.html
@@ -2030,7 +2038,7 @@ class ForecastingEconometrics:
         - Pesaran, H.H. and Shin, Y. (1998). "Generalized Impulse Response Analysis in Linear Multivariate
         Models." Economics Letters, 58(1), 17-29.
 
-        Also known as: spillover index, Diebold-Yilmaz spillover table, generalized variance decomposition.
+        Also known as: spillover index, Diebold-Yilmaz spillover table.
 
         Shares similar logic:
         - statsmodels, VARResults.ma_rep: https://www.statsmodels.org/stable/generated/statsmodels.tsa.vector_ar.var_model.VARResults.ma_rep.html
@@ -2253,7 +2261,7 @@ class ForecastingEconometrics:
         lags and c a constant outside the cointegrating relation (an unrestricted constant), fitted by Maximum
         Likelihood. The rank r, the number of columns of alpha and beta, is the number of leading Johansen trace
         statistics (with a constant and the lagged differences) that exceed their critical value at the significance
-        level; r = 0 raises an error. The forecast runs the fitted recursion forward, in levels.
+        level, at least one. The forecast runs the fitted recursion forward, in levels.
 
         Engle and Granger (1987) showed that cointegrated series always have such an error-correction form, and
         Johansen (1988, 1991) gave the maximum likelihood estimates of alpha and beta and the trace test that sets the
@@ -2272,7 +2280,7 @@ class ForecastingEconometrics:
         returns, so the input needs to be the levels of series that are themselves non-stationary; for tickers that
         are not cointegrated, a Vector Autoregression on their returns is the model to use.
 
-        Also known as: VECM, error correction model (for the multivariate/cointegrated case).
+        Also known as: VECM, vector error correction model.
 
         For more information, see the following papers:
 
@@ -2386,8 +2394,9 @@ class ForecastingEconometrics:
         A forecast error measure sums up how far a forecast lies from the values it forecasts in one number, in the
         units of the series itself. Here it compares two tickers directly, one taken as the forecast of the other: a
         simple, tracking-error style measure of how closely two series move together, such as a fund and its index or
-        two listings of the same asset. A lower value means the two series track each other more closely. A forecast
-        error measure is per period, so a daily value is multiplied by the square root of 252 to annualize it.
+        two listings of the same asset. A lower value means the two series track each other more closely. On returns the
+        measure is per period, so a daily value is multiplied by the square root of 252 to annualize it, as a tracking
+        error is; on prices it stays in price units and has no annual equivalent.
 
         The Root Mean Squared Error (RMSE) is the square root of the average squared difference between a series and its
         forecast, here a second ticker. It is the forecast error measure that least squares minimizes.
@@ -2419,8 +2428,8 @@ class ForecastingEconometrics:
         Measures of Forecast Accuracy." International Journal of Forecasting, 22(4), 679-688.
 
         Also known as:
-        - Root Mean Squared Error: RMSE, RMSD, root mean squared deviation, forecast accuracy
-        - Mean Absolute Error: MAE, MAD, mean absolute deviation
+        - Root Mean Squared Error: RMSE, RMSD, root mean squared deviation
+        - Mean Absolute Error: MAE
 
         Referenced against:
         - statsmodels, rmse (Root Mean Squared Error): https://www.statsmodels.org/stable/generated/statsmodels.tools.eval_measures.rmse.html
@@ -2966,8 +2975,7 @@ class ForecastingEconometrics:
         - Diebold, F.X., Gunther, T.A. and Tay, A.S. (1998). "Evaluating Density Forecasts with Applications to
         Financial Risk Management." International Economic Review, 39(4), 863-883.
 
-        Also known as: Hong-Li test, nonparametric density forecast test, PIT independence and uniformity test, HL
-        portmanteau test.
+        Also known as: Hong-Li portmanteau test.
 
         Shares similar logic:
         - rugarch (R), HLTest: https://github.com/cran/rugarch/blob/1.5-6/R/rugarch-tests.R#L607
@@ -3204,8 +3212,8 @@ class ForecastingEconometrics:
         Series Momentum." Journal of Financial Economics, 104(2), 228-250.
 
         Also known as:
-        - Pesaran-Timmermann Test: PT test, directional accuracy test, market timing test, sign test, DAC test
-        - Anatolyev-Gerko Test: AG test, excess profitability test, trading test of predictability
+        - Pesaran-Timmermann Test: PT test, directional accuracy test
+        - Anatolyev-Gerko Test: AG test, excess profitability test
 
         Referenced against:
         - rugarch (R), DACTest (Pesaran-Timmermann Test, Anatolyev-Gerko Test): https://github.com/cran/rugarch/blob/1.5-6/R/rugarch-tests.R#L384
@@ -3341,11 +3349,11 @@ class ForecastingEconometrics:
 
         The forecasts of the models are:
 
-        - EWMA: the RiskMetrics variance λ·σₜ₋₁² + (1 - λ)·rₜ₋₁² with λ = `lambda_`
-        - Rolling: the sample variance (ddof=1) of the `window` returns before t
-        - GARCH, GJR-GARCH and the other models of `Risk.get_garch`: the one-step variance of the GARCH-family model
-          with a constant mean and normal innovations (quasi-maximum likelihood), refitted every `refit_every`
-          returns on the `garch_window` returns before t
+        - EWMA: the RiskMetrics variance λ·σₜ₋₁² + (1 - λ)·rₜ₋₁² with λ the decay
+        - Rolling: the sample variance (ddof=1) of a window of returns before t
+        - GARCH, GJR-GARCH and the other GARCH-family models of the risk module: the one-step variance of the model
+          with a constant mean and normal innovations (quasi-maximum likelihood), refitted at a fixed interval on a
+          window of returns before t
 
         The MCS P-Value of a model is the largest p-value of the steps up to its elimination (1 for the last model):
         it says at which size the model would leave the set. Every model is compared on the dates all of them have a
@@ -3358,7 +3366,7 @@ class ForecastingEconometrics:
         - Patton, A.J. (2011). "Volatility Forecast Comparison Using Imperfect Volatility Proxies." Journal of
         Econometrics, 160(1), 246-256.
 
-        Also known as: MCS, model confidence set, Hansen-Lunde-Nason test, forecast model selection.
+        Also known as: MCS, Hansen-Lunde-Nason procedure.
 
         Referenced against:
         - arch, MCS: https://bashtage.github.io/arch/multiple-comparison/generated/arch.bootstrap.MCS.html
@@ -3685,9 +3693,9 @@ class ForecastingEconometrics:
         1303-1313.
 
         Also known as:
-        - Superior Predictive Ability Test: SPA test, Hansen's SPA, data snooping, best strategy test
-        - Reality Check: White's Reality Check, RC test, data snooping test
-        - Stepwise Multiple Testing Procedure: StepM, Romano-Wolf, multiple testing of strategies
+        - Superior Predictive Ability Test: SPA test, Hansen's SPA test
+        - Reality Check: White's Reality Check, RC test
+        - Stepwise Multiple Testing Procedure: StepM, Romano-Wolf stepdown procedure
 
         Referenced against:
         - arch, SPA (Superior Predictive Ability Test): https://bashtage.github.io/arch/multiple-comparison/generated/arch.bootstrap.SPA.html
@@ -3726,7 +3734,7 @@ class ForecastingEconometrics:
         a short history shortens the sample of every ticker; a ticker without any return in the range is left out.
         - The Average Excess Return is per period (per day with daily returns), not annualized.
         - B is `n_bootstrap` and the average block length of the stationary bootstrap is `block_size`, so
-          q = 1 / `block_size`; hat(omega_k) comes from `forecast_evaluation_model.get_stationary_bootstrap_variance`.
+          q = 1 / `block_size`; hat(omega_k) is the stationary bootstrap variance of the average excess return.
           With `studentize=False` the SPA and StepM tests do not divide by hat(omega_k).
         - The upper p-value of the unstudentized SPA test is the Reality Check. arch's SPA and StepM do not divide
         by ω̂ₖ, so they match `studentize=False`; arch's StepM also recenters the consistent way where Romano and

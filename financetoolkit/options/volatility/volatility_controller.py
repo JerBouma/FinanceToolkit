@@ -120,8 +120,7 @@ class VolatilityOptions:
         Implied Volatility (IV) is a measure of how much the market expects the price of the underlying asset to
         fluctuate in the future. Of the inputs of an option pricing model it is the only one that cannot be
         observed, so it is read back from the price at which the option trades: it is the volatility at which the
-        model price equals the market price. It is a key component of options pricing and can also be used to
-        calculate the theoretical value of an option.
+        model price equals the market price.
 
         The formula for the Black Scholes price of a call and a put is as follows:
 
@@ -151,7 +150,7 @@ class VolatilityOptions:
 
         Deep in-the-money and far out-of-the-money strikes have wide quotes and can show extreme values (above 100%)
         that say more about the spread than about the market's view. The smile is most reliable around the money,
-        and a fitted volatility surface (get_volatility_surface), which filters outliers and fits a smooth curve,
+        and a fitted volatility surface, which filters outliers and fits a smooth curve,
         gives values across all strikes.
 
         Also known as: IV, option-implied volatility.
@@ -828,8 +827,8 @@ class VolatilityOptions:
         Finance, 12(4), 371-385.
 
         Also known as:
-        - Stochastic Volatility Inspired Parametrization: SVI, raw SVI, SVI surface, implied volatility surface
-        - Surface SVI Parametrization: SSVI, SSVI surface, arbitrage-free volatility surface
+        - Stochastic Volatility Inspired Parametrization: SVI, raw SVI, SVI surface
+        - Surface SVI Parametrization: SSVI, SSVI surface
         - SABR Model: SABR, SABR smile, SABR volatility, Hagan formula
 
         Referenced against:
@@ -1115,7 +1114,7 @@ class VolatilityOptions:
         - QuantLib, LocalVolSurface: https://www.quantlib.org/reference/class_quant_lib_1_1_local_vol_surface.html
         - FinancePy, volatility_fns.ssvi_local_varg: https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/models/volatility_fns.py#L318
 
-        Also known as: Dupire local volatility, local vol surface, Dupire equation, local volatility model.
+        Also known as: Dupire local volatility, local vol surface.
 
         Args:
             expiration_dates (list[str] | None, optional): The expiration dates to build the
@@ -1628,7 +1627,7 @@ class VolatilityOptions:
         - Fang, F. and Oosterlee, C. W. (2008). "A Novel Pricing Method for European Options Based on
           Fourier-Cosine Series Expansions." SIAM Journal on Scientific Computing, 31(2), 826-848.
 
-        Also known as: Heston calibration, stochastic volatility calibration, Heston model fit.
+        Also known as: Heston calibration, Heston model fit.
 
         Referenced against:
         - QuantLib, HestonModelHelper: https://www.quantlib.org/reference/class_quant_lib_1_1_heston_model_helper.html
@@ -1936,7 +1935,7 @@ class VolatilityOptions:
         of ln(S_T / F) with F the forward price, Re the real part, i the imaginary unit and Integral(0, Infinity, f)
         the integral of f over u from 0 to infinity.
 
-        Also known as: Heston-Nandi model, GARCH option pricing, HN-GARCH.
+        Also known as: HN-GARCH, Heston-Nandi GARCH model.
 
         For more information, see the following papers:
 

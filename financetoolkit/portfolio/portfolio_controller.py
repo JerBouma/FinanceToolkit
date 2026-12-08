@@ -3402,7 +3402,7 @@ class Portfolio:
         - U.S. Securities and Exchange Commission, Form N-1A, Item 13 (Financial Highlights Information), portfolio
           turnover rate.
 
-        Also known as: portfolio turnover, turnover rate, trading activity.
+        Also known as: portfolio turnover, turnover rate.
 
         Shares similar logic:
         - pyfolio, get_turnover: https://github.com/stefan-jansen/pyfolio-reloaded/blob/0.9.9/src/pyfolio/txn.py#L148
@@ -4182,8 +4182,7 @@ class Portfolio:
         - Kelly, J.L. (1956). "A New Interpretation of Information Rate." Bell System Technical
           Journal, 35(4), 917-926.
 
-        Also known as: trade analysis, trade statistics, win rate, hit ratio, profit factor,
-        System Quality Number.
+        Also known as: trade analysis.
 
         Shares similar logic:
         - vectorbt, Trades.stats: https://vectorbt.dev/api/portfolio/trades/#vectorbt.portfolio.trades.Trades

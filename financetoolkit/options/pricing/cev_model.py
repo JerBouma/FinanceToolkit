@@ -21,9 +21,9 @@ from financetoolkit.options.pricing.black_scholes_model import get_black_scholes
 SANKARAN_DEGREES = 100
 SANKARAN_NONCENTRALITY = 1e4
 # Within this distance of 1 the elasticity is priced as Black-Scholes (β = 1). The CEV price
-# differs from Black-Scholes by about (1 — β) times the price's sensitivity to β, so by at
+# differs from Black-Scholes by about (1 - β) times the price's sensitivity to β, so by at
 # most about 2e-5 here, while the formula itself loses digits: x and y are then ratios of
-# powers that differ from 1 by (1 — β) and errors of 1e-6 or more appear below 1e-7.
+# powers that differ from 1 by (1 - β) and errors of 1e-6 or more appear below 1e-7.
 BLACK_SCHOLES_BETA_TOLERANCE = 1e-6
 
 
@@ -46,7 +46,7 @@ def _noncentral_chi_squared(
       (h * sqrt(2 * p) * (1 + m * p / 2)))
 
     The power less one is taken as expm1(h * log1p(·)), as z lies within a few standard
-    deviations √(2(k + 2λ)) of k + λ, which is huge, and the complement as N(—·), so that
+    deviations √(2(k + 2λ)) of k + λ, which is huge, and the complement as N(-·), so that
     neither loses its digits.
     """
     value, noncentrality = np.broadcast_arrays(
@@ -96,15 +96,15 @@ def get_cev(
     Also known as: CEV option price, constant elasticity of variance, local volatility
     power model.
 
-    In the CEV model the stock's volatility depends on its price, σ(S) = δ * S^(β — 1).
+    In the CEV model the stock's volatility depends on its price, σ(S) = δ * S^(β - 1).
     With β below 1 the volatility rises as the price falls (the leverage effect), which
     gives the downward sloping skew of equity options that Black-Scholes (β = 1) does not
     have; β = 1/2 is the square-root process and β = 0 an absolute (normal) volatility.
     The stock is absorbed at zero, its default.
 
     The volatility passed is the local volatility at today's stock price, so that δ =
-    σ * S^(1 — β) and the same σ gives the Black-Scholes price at β = 1. The futures price
-    F = S * e^((r — q)T) of the expiration then follows dF = δ * e^((r — q)(1 — β)(T — t)) *
+    σ * S^(1 - β) and the same σ gives the Black-Scholes price at β = 1. The futures price
+    F = S * e^((r - q)T) of the expiration then follows dF = δ * e^((r - q)(1 - β)(T - t)) *
     F^β dW, a CEV process with a time-dependent coefficient, whose prices are those of a
     constant δ over the variance v below.
 
@@ -127,7 +127,7 @@ def get_cev(
     freedom and non-centrality λ. The call and put satisfy put-call parity.
 
     As β approaches 1 the degrees of freedom ν and the non-centralities x and y grow without
-    bound (x is about 1 / ((1 — β)² * σ² * T)), where the distribution's series no longer
+    bound (x is about 1 / ((1 - β)² * σ² * T)), where the distribution's series no longer
     converges in floating point, and a short expiration or a low volatility makes x and y
     large at any β, where the series takes long. From ν = 100 (β of 0.99 and above), or from
     a non-centrality of 10,000, χ² is therefore the approximation of Sankaran (1963), as
@@ -146,7 +146,7 @@ def get_cev(
         strike_price (float | pd.Series | np.ndarray): The option's strike price, or a range
             of strike prices priced at once.
         risk_free_rate (float): The continuously compounded risk-free interest rate.
-        volatility (float): The local volatility at today's stock price, σ = δ * S^(β — 1).
+        volatility (float): The local volatility at today's stock price, σ = δ * S^(β - 1).
         time_to_expiration (float | pd.Series | np.ndarray): The time to expiration of the
             option, in years, or a range of them of the same shape as the strike prices. At
             zero the option is worth its exercise value.
@@ -173,7 +173,7 @@ def get_cev(
         211-219.
         - QuantLib's AnalyticCEVEngine takes the coefficient of the futures price, √(v / T)
           here, and agrees within 1e-12; the price also matches a Monte Carlo simulation of
-          the stock with drift r — q.
+          the stock with drift r - q.
 
         A β above 1 is not accepted: the futures price is then a strict local martingale, so
         the call and put no longer satisfy put-call parity. The put of the example below is
@@ -243,7 +243,7 @@ def get_cev(
     forward_price = stock_price * np.exp(carry * time)
     coefficient = volatility * stock_price ** (1 - beta)
     growth = 2 * carry * (1 - beta)
-    # ∫_0^T δ² * e^(2(r — q)(1 — β)(T — t)) dt, with expm1 so a small carry keeps its digits.
+    # ∫_0^T δ² * e^(2(r - q)(1 - β)(T - t)) dt, with expm1 so a small carry keeps its digits.
     variance = coefficient**2 * (
         time if growth == 0 else np.expm1(growth * time) / growth
     )

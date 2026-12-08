@@ -335,7 +335,7 @@ class DependenceRisk:
         - Demarta, S., & McNeil, A.J. (2005). "The T Copula and Related
         Copulas." International Statistical Review, 73(1), 111-129.
 
-        Also known as: copula calibration, copula fit, dependence modeling.
+        Also known as: copula calibration, copula fit.
 
         Shares similar logic:
         - skfolio, GaussianCopula: https://skfolio.org/generated/skfolio.distribution.GaussianCopula.html
@@ -481,8 +481,7 @@ class DependenceRisk:
         W ~ χ²(v), and maps them with the Student-T distribution function; the Clayton, Gumbel and Frank copulas
         draw U and T uniformly and solve C(V | U) = T for V.
 
-        Also known as: copula Monte Carlo, dependence simulation, scenario
-        generation.
+        Also known as: copula Monte Carlo.
 
         Shares similar logic:
         - skfolio, GaussianCopula: https://skfolio.org/generated/skfolio.distribution.GaussianCopula.html
@@ -890,7 +889,7 @@ class DependenceRisk:
         - Adrian, T., & Brunnermeier, M.K. (2016). "CoVaR." American Economic Review,
         106(7), 1705-1741.
 
-        Also known as: Conditional Value at Risk (systemic risk sense), Delta-CoVaR.
+        Also known as: Delta-CoVaR.
 
         Args:
             ticker (str | None, optional): The asset whose conditional VaR is being measured (the system),
@@ -1028,7 +1027,7 @@ class DependenceRisk:
         - Acharya, V.V., Pedersen, L.H., Philippon, T., & Richardson, M. (2017). "Measuring Systemic
         Risk." The Review of Financial Studies, 30(1), 2-47.
 
-        Also known as: MES, marginal expected shortfall, systemic expected shortfall, tail beta.
+        Also known as: MES.
 
         Args:
             ticker (str | None, optional): The ticker whose MES to calculate. Defaults to None, which
@@ -1193,8 +1192,7 @@ class DependenceRisk:
         - Acharya, V.V., Engle, R.F., & Richardson, M. (2012). "Capital Shortfall: A New Approach to Ranking
         and Regulating Systemic Risks." American Economic Review, 102(3), 59-64.
 
-        Also known as: systemic risk, capital shortfall, SRISK%, long-run marginal expected shortfall,
-        LRMES.
+        Also known as: SRISK%, expected capital shortfall.
 
         Shares similar logic:
         - empyrical, beta (Beta): https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L1314
@@ -1461,7 +1459,7 @@ class DependenceRisk:
         - Kritzman, M., Li, Y., Page, S. and Rigobon, R. (2011). "Principal Components as a Measure of Systemic
         Risk." The Journal of Portfolio Management, 37(4), 112-126.
 
-        Also known as: absorption ratio, AR, principal components systemic risk, market fragility, AR shift.
+        Also known as: AR.
 
         Args:
             window (int, optional): The number of daily returns of every covariance matrix. Defaults to 500.
@@ -1621,8 +1619,7 @@ class DependenceRisk:
         - Chow, G., Jacquier, E., Kritzman, M. and Lowry, K. (1999). "Optimal Portfolios in Good Times and Bad."
         Financial Analysts Journal, 55(3), 65-73.
 
-        Also known as: financial turbulence, turbulence index, Mahalanobis distance, correlation surprise,
-        magnitude surprise, multivariate unusualness.
+        Also known as: turbulence index, Mahalanobis distance of returns.
 
         Shares similar logic:
         - scipy, mahalanobis: https://github.com/scipy/scipy/blob/v1.18.0/scipy/spatial/distance.py#L994

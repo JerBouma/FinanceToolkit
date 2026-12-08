@@ -237,7 +237,8 @@ def get_percentile(
 
     with y_0 <= ... <= y_(n - 1) the sorted values, positions counted from 0. Linear
     interpolates between the two values around the position (Hyndman and Fan's definition 7);
-    the 0.5 percentile is the median, the middle value or the mean of the two middle values.
+    the 0.5 quantile (the 50th percentile) is the median, the middle value or the mean of the
+    two middle values.
     Nearest Rank is the k-th smallest value (Hyndman and Fan's definition 1, the inverse of
     the empirical distribution function).
 
@@ -259,7 +260,7 @@ def get_percentile(
     Notes:
         - The nearest rank agrees with TA-Lib's PERCENTILE, and the linear interpolation
           equals pandas-ta-classic's quantile (window 30) and numpy's default quantile.
-        - The linear 0.5 percentile equals TA-Lib's MEDIAN, pandas-ta-classic's median and
+        - The linear 0.5 quantile equals TA-Lib's MEDIAN, pandas-ta-classic's median and
           finta's SMM (whose default window is 9).
         - The percentile is a decimal (0.5 is the median) where TA-Lib takes a percentage.
         - A window with a missing value has no percentile.

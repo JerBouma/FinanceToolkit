@@ -194,9 +194,9 @@ class RegressionEconometrics:
         - Huber M-Estimator, Tukey Bisquare M-Estimator: Huber, P.J. (1981). "Robust Statistics." Wiley, section 7.6.
 
         Also known as:
-        - Ordinary Least Squares: OLS, linear regression, least squares regression, beta regression
-        - Huber M-Estimator: Huber regression, robust regression, M-estimation, robust beta
-        - Tukey Bisquare M-Estimator: Tukey bisquare regression, Tukey biweight, biweight regression, robust regression
+        - Ordinary Least Squares: OLS, least squares regression
+        - Huber M-Estimator: Huber regression, M-estimation
+        - Tukey Bisquare M-Estimator: Tukey bisquare regression, Tukey biweight, biweight regression
 
         Referenced against:
         - statsmodels, OLS (Ordinary Least Squares): https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.OLS.html
@@ -867,8 +867,8 @@ class RegressionEconometrics:
         constant is added), beta the coefficients and u_t the residuals over n observations.
 
         Comparing the coefficients at a low quantile with those at the median, or with the OLS betas, shows whether
-        the sensitivity to the market rises in sell-offs. The table has no p-values: a coefficient more than about two
-        standard errors from zero is significant at the 5% level.
+        the sensitivity to the market rises in sell-offs. Read the significance of a coefficient from its standard error:
+        one more than about two standard errors from zero is significant at the 5% level.
 
         For more information about the method, see the following paper:
 
@@ -1675,7 +1675,7 @@ class RegressionEconometrics:
         gives Random Effects no variation between the tickers, so a regressor per ticker gives the more meaningful
         test.
 
-        Also known as: Hausman specification test, fixed versus random effects test.
+        Also known as: fixed versus random effects test.
 
         For more information, see the following papers:
 

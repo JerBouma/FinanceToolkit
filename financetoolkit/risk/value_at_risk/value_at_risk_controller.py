@@ -446,7 +446,7 @@ class ValueAtRiskRisk:
         risk."
 
         Also known as:
-        - Historical VaR: VaR, value at risk, maximum expected loss, historical simulation VaR
+        - Historical VaR: VaR, historical simulation VaR
         - Gaussian VaR: parametric VaR, variance-covariance VaR, delta-normal VaR, normal VaR
         - Cornish-Fisher VaR: modified VaR, CF VaR
         - Student-T VaR: Student-t VaR, t VaR
@@ -539,7 +539,7 @@ class ValueAtRiskRisk:
         window of `rolling` returns. With the GARCH and filtered historical methods and `rolling`, the model is
         refitted every `refit_every` returns on the `rolling` returns before it, and the value at each date is
         the VaR of the next period given the returns up to that date (McNeil and Frey 2000). Their model is
-        `garch_method` with innovations `garch_distribution` (see `get_garch`); for the filtered historical VaR the
+        `garch_method` with innovations `garch_distribution`; for the filtered historical VaR the
         distribution only serves the fit. The EVT threshold is `threshold_percentile`.
         - The kernel VaR equals the quantile of scipy's gaussian_kde with Silverman's bandwidth. It differs
         from PerformanceAnalytics' kernel VaR, which is the kernel estimator of the component VaR of
@@ -956,7 +956,7 @@ class ValueAtRiskRisk:
 
         Also known as:
         - Historical CVaR: CVaR, conditional value at risk, expected shortfall, ES, expected tail loss, ETL, average
-        value at risk, AVaR, tail risk, historical simulation CVaR
+        value at risk, AVaR, historical simulation CVaR
         - Gaussian CVaR: parametric CVaR, variance-covariance CVaR, normal CVaR, Gaussian expected shortfall
         - Cornish-Fisher CVaR: modified CVaR, modified expected shortfall, mES, CF CVaR
         - Student-T CVaR: Student-t CVaR, t CVaR, Student-t expected shortfall
@@ -966,7 +966,7 @@ class ValueAtRiskRisk:
         - Kernel CVaR: kernel density CVaR, kernel expected shortfall, smoothed historical CVaR
         - GARCH CVaR: GARCH expected shortfall, conditional expected shortfall, volatility-adjusted CVaR
         - Filtered Historical CVaR: filtered historical simulation CVaR, FHS expected shortfall
-        - Weighted CVaR: weighted CVaR, WCVaR, spectral risk measure
+        - Weighted CVaR: WCVaR
 
         Referenced against:
         - scipy, gaussian_kde (Kernel CVaR): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.gaussian_kde.html
@@ -1049,10 +1049,10 @@ class ValueAtRiskRisk:
         - The Student-T CVaR is NaN for v <= 1, the Laplace CVaR for an `alpha` above 0.5 and the EVT CVaR for a
         shape xi >= 1, each with a logged warning. The EVT threshold is `threshold_percentile`.
         - The Cornish-Fisher CVaR integrates the Cornish-Fisher quantile over the tail with the midpoint rule on
-        1,000 intervals, which avoids p = 0, where the quantile is infinite (see `cvar_model.get_cvar_cornish_fisher`).
+        1,000 intervals, which avoids p = 0, where the quantile is infinite.
         - The GARCH and filtered historical CVaR use the model `garch_method` with innovations `garch_distribution`
-        (see `get_garch`) and a constant mean; with `rolling` the model is refitted every `refit_every` returns, as for
-        the GARCH VaR of `get_value_at_risk` (McNeil and Frey 2000). For the filtered historical CVaR the distribution
+        and a constant mean; with `rolling` the model is refitted every `refit_every` returns, as for the GARCH Value
+        at Risk (McNeil and Frey 2000). For the filtered historical CVaR the distribution
         only serves the fit.
         - Riskfolio-Lib's Weighted CVaR applies the ordered weighted average weights of its CVaR, the exact
         tail average of Rockafellar and Uryasev (2002) that counts the return at the boundary with a fraction,
@@ -1457,8 +1457,7 @@ class ValueAtRiskRisk:
 
         The Entropic Value at Risk (EVaR) of Ahmadi-Javid (2012) is an upper bound on the Value at Risk (VaR) and the
         Conditional Value at Risk (CVaR) at the same confidence level, obtained from the Chernoff inequality. It is the
-        most conservative of the three and, like the CVaR, a coherent risk measure, which helps investors judge the
-        downside risk of an investment and their risk tolerance.
+        most conservative of the three and, like the CVaR, a coherent risk measure.
 
         The EVaR can assume normally distributed returns, for which the Chernoff bound has a closed form. The historic
         method uses the empirical moment generating function of the returns instead, so it reflects their skewness and
@@ -1487,7 +1486,7 @@ class ValueAtRiskRisk:
         - Ahmadi-Javid, A. (2012). "Entropic Value-at-Risk: A New Coherent Risk Measure." Journal of
         Optimization Theory and Applications, 155(3), 1105-1123.
 
-        Also known as: EVaR, historical EVaR, entropic VaR, Chernoff bound.
+        Also known as: EVaR, entropic VaR.
 
         Referenced against:
         - skfolio, evar (historic): https://skfolio.org/generated/skfolio.measures.evar.html
@@ -2211,7 +2210,7 @@ class ValueAtRiskRisk:
         - Jorion, P. (2006). "Value at Risk: The New Benchmark for Managing Financial
         Risk." 3rd ed., McGraw-Hill, Chapter 7.
 
-        Also known as: Component VaR, risk contribution, portfolio VaR, portfolio value at risk.
+        Also known as: VaR contribution, Euler VaR allocation, portfolio VaR.
 
         Shares similar logic:
         - PerformanceAnalytics (R), VaR: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/VaR.R#L329
@@ -2376,8 +2375,7 @@ class ValueAtRiskRisk:
         on Option Pricing, Utility Function, Value-at-Risk, and Predictive Likelihood." International Journal
         of Forecasting, 20(4), 629-645.
 
-        Also known as: VaR validation, VaR backtest, POF test, conditional coverage test, duration test,
-        exceedance residual test, quantile loss.
+        Also known as: VaR validation.
 
         Shares similar logic:
         - rugarch (R), VaRTest (Kupiec, Christoffersen, conditional coverage): https://github.com/cran/rugarch/blob/1.5-6/R/rugarch-tests.R#L418
@@ -2446,7 +2444,7 @@ class ValueAtRiskRisk:
         - The formula shows the default historic method, an alpha of 0.05 and daily returns, for which the window is
         252.
         - With the GARCH method the model is garch_method with innovations garch_distribution, refitted every
-        refit_every returns on the window returns before it (see get_value_at_risk). The McNeil-Frey p-value uses
+        refit_every returns on the window returns before it, as for the GARCH Value at Risk. The McNeil-Frey p-value uses
         n_bootstrap resamples.
 
         As an example:

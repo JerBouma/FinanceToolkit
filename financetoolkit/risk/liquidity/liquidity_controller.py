@@ -121,8 +121,7 @@ class LiquidityRisk:
         - Brennan, M. J., Huh, S.-W. and Subrahmanyam, A. (2013). "An Analysis of the Amihud Illiquidity
         Premium." The Review of Asset Pricing Studies, 3(1), 133-176.
 
-        Also known as: Amihud illiquidity ratio, ILLIQ, price impact ratio, up and down Amihud, downside
-        illiquidity.
+        Also known as: Amihud illiquidity ratio, ILLIQ, price impact ratio.
 
         Args:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
@@ -498,7 +497,7 @@ class LiquidityRisk:
         - Hasbrouck Lambda: Hasbrouck's lambda, square-root price impact
         - Roll Impact: Roll price impact
         - Pastor-Stambaugh Liquidity: Pastor-Stambaugh gamma, return reversal, liquidity factor
-        - Amivest Liquidity Ratio: Amivest ratio, liquidity ratio
+        - Amivest Liquidity Ratio: Amivest ratio
         - Return-to-Turnover Ratio: return-to-turnover, Florackis price impact ratio
         - Invariance Illiquidity: market microstructure invariance, invariance illiquidity measure
         - Martin Liquidity Index: Martin index
@@ -973,8 +972,7 @@ class LiquidityRisk:
         Liquidity Proxies for Global Research?" Review of Finance, 21(4), 1355-1401.
 
         Also known as:
-        - Efficient Discrete Generalized Estimator: EDGE, EDGE spread, EDGE estimator, OHLC spread estimator, bid-ask
-        spread estimator, effective spread
+        - Efficient Discrete Generalized Estimator: EDGE, EDGE spread, EDGE estimator
         - Corwin-Schultz Spread: CS spread, high-low spread estimator, HL spread
         - Abdi-Ranaldo Spread: AR spread, close-high-low spread estimator, CHL spread
         - Fong-Holden-Trzcinka Spread: FHT spread, zero-return spread
@@ -1138,8 +1136,7 @@ class LiquidityRisk:
         Corwin and Schultz (2012) write the expected squared range of one day and of two days in terms of the spread
         and the volatility; the spread part does not grow with the length of the window while the volatility part does.
         Solving the two equations for the spread gives the Corwin-Schultz spread, and solving them for the volatility
-        gives this estimate, as López de Prado (2018, section 19.3.4 and snippet 19.2) does; RiskLabAI names it the
-        Bekker-Parkinson volatility.
+        gives this estimate (López de Prado, 2018, section 19.3.4), the Bekker-Parkinson volatility.
 
         The formula for the Bekker-Parkinson Volatility is as follows:
 
@@ -1866,8 +1863,7 @@ class LiquidityRisk:
         of Financial Economics, 120(2), 269-285.
         - López de Prado, M. (2018). "Advances in Financial Machine Learning." Wiley, section 19.5.2.
 
-        Also known as: volume-synchronized probability of informed trading, flow toxicity, order flow toxicity,
-        bulk volume classification, BVC.
+        Also known as: volume-synchronized probability of informed trading, flow toxicity, order flow toxicity.
 
         Shares similar logic:
         - RiskLabAI, volume_synchronized_pin: https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/features/microstructural_features/order_flow.py#L157
@@ -2177,8 +2173,7 @@ class LiquidityRisk:
         - Hou, K. and Moskowitz, T. J. (2005). "Market Frictions, Price Delay, and the Cross-Section of
         Expected Returns." The Review of Financial Studies, 18(3), 981-1020.
 
-        Also known as: price delay, Hou-Moskowitz delay, information diffusion, D1 delay, PriceDelayRsq,
-        PriceDelaySlope, PriceDelayTstat.
+        Also known as: Hou-Moskowitz delay, D1 delay, PriceDelayRsq, PriceDelaySlope, PriceDelayTstat.
 
         Args:
             period (str, optional): The period each regression runs over. Options are: "quarterly", "yearly", "all" (one

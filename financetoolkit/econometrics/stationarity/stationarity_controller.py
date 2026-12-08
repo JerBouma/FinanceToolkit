@@ -144,7 +144,7 @@ class StationarityEconometrics:
         version adds beta * t, the version without deterministic terms drops alpha), delta_i the coefficients of the
         lagged changes, epsilon_t the error and SE the standard error. ADF is compared with the critical values and
         p-values of MacKinnon (1994, 2010). The more negative the statistic, the stronger the evidence of mean
-        reversion: the unit root is rejected when the p-value is below the significance level (0.05 for the 5% level),
+        reversion: the unit root is rejected when the p-value is below the significance level,
         which is when ADF lies below the critical value. The test has little power against a stationary series close to
         a unit root, such as a slowly reverting spread, and including a trend the series does not have, or leaving out
         one it has, distorts it.
@@ -182,11 +182,11 @@ class StationarityEconometrics:
         Where Y_t is the level of the series, alpha the constant (the trend version adds beta * t), rho the
         autoregressive coefficient, SE the standard error and n the number of observations. Under the null Z_t has the
         same distribution as the ADF statistic: its p-value is the approximation of MacKinnon (1994), its critical
-        values those of MacKinnon (2010), and the unit root is rejected when the p-value is below the significance level
-        (0.05 for the 5% level), the more negative Z_t the stronger the evidence of mean reversion. The Phillips-Perron
-        Test and the Augmented Dickey-Fuller Test should broadly agree on the same series. It shares the low power of the
-        Augmented Dickey-Fuller Test near a unit root, and with strongly negatively autocorrelated errors (a large
-        negative moving-average term) it rejects the unit root far too often (Schwert, 1989).
+        values those of MacKinnon (2010), and the unit root is rejected when the p-value is below the significance
+        level, the more negative Z_t the stronger the evidence of mean reversion. The Phillips-Perron Test and the
+        Augmented Dickey-Fuller Test should broadly agree on the same series. It shares the low power of the Augmented
+        Dickey-Fuller Test near a unit root, and with strongly negatively autocorrelated errors (a large negative
+        moving-average term) it rejects the unit root far too often (Schwert, 1989).
 
         The Zivot-Andrews Test (ZA) is the Augmented Dickey-Fuller Test with room for one structural break at an unknown
         date. The ordinary test assumes that the constant and trend of a series stay the same throughout the sample. A
@@ -208,12 +208,12 @@ class StationarityEconometrics:
 
         Where Y_t is the level of the series, Delta Y_t its change, mu the constant, DU_t a dummy that is 1 after the
         break date T_B and 0 up to it (a break in the level), beta * t the trend, c_i the coefficients of the p lagged
-        changes, epsilon_t the error and SE the standard error. A break in the trend replaces theta * DU_t by
-        gamma * DT_t, with DT_t = t - T_B after the break and 0 up to it, and a break in both includes both. The minimum
-        runs over every break date outside the first and last 15% of the sample. The unit root is rejected when ZA lies
-        below the critical value of Zivot and Andrews (1992), or its p-value below the significance level (0.05 for the
-        5% level), and the selected date estimates where the break happened. Its null hypothesis is a unit root without
-        a break, so a random walk whose level jumped once can also lead it to reject.
+        changes, epsilon_t the error and SE the standard error. A break in the trend replaces theta * DU_t by gamma *
+        DT_t, with DT_t = t - T_B after the break and 0 up to it, and a break in both includes both. The minimum runs
+        over every break date outside the first and last 15% of the sample. The unit root is rejected when ZA lies below
+        the critical value of Zivot and Andrews (1992), or its p-value below the significance level, and the selected
+        date estimates where the break happened. Its null hypothesis is a unit root without a break, so a random walk
+        whose level jumped once can also lead it to reject.
 
         The DF-GLS Test of Elliott, Rothenberg and Stock (1996) is the Augmented Dickey-Fuller Test on a series whose
         constant and trend were removed by generalised least squares (GLS) instead of OLS. The ordinary tests have
@@ -243,7 +243,7 @@ class StationarityEconometrics:
         Where y_t is the level of the series, T the number of observations, delta_i the coefficients of the p lagged
         changes, chosen by the AIC as in the Augmented Dickey-Fuller Test, epsilon_t the error and SE the standard
         error. The unit root is rejected when the statistic lies below the critical value, or its p-value below the
-        significance level (0.05 for the 5% level). With a constant the p-value and critical values are those of
+        significance level. With a constant the p-value and critical values are those of
         MacKinnon (1994, 2010) for the Dickey-Fuller test without deterministic terms; with a trend the critical values
         come from Elliott, Rothenberg and Stock (1996), Table I, and there is no p-value. Its power gain is largest for a
         series that is only just stationary; like the Augmented Dickey-Fuller Test it rejects too often when the errors
@@ -357,13 +357,12 @@ class StationarityEconometrics:
         Tests with Good Size and Power." Econometrica, 69(6), 1519-1554.
 
         Also known as:
-        - Augmented Dickey-Fuller Test: ADF test, augmented Dickey-Fuller test, Dickey-Fuller test, unit root test,
-        stationarity test, mean reversion test, random walk test, trending or mean-reverting
+        - Augmented Dickey-Fuller Test: ADF test, Said-Dickey test, mean reversion test, trending or mean-reverting
         - Phillips-Perron Test: PP test, Z_t test
         - Zivot-Andrews Test: ZA test, structural break unit root test
         - DF-GLS Test: DFGLS, ERS DF-GLS test, GLS-detrended Dickey-Fuller test
         - ERS Point Optimal Test: ERS test, point-optimal test, P_T test
-        - Ng-Perron Test: Ng-Perron tests, MZa, MZt, MSB, MPT, modified unit root tests
+        - Ng-Perron Test: Ng-Perron M tests, MZa, MZt, MSB, MPT
 
         Referenced against:
         - statsmodels, adfuller (Augmented Dickey-Fuller Test): https://www.statsmodels.org/stable/generated/statsmodels.tsa.stattools.adfuller.html
@@ -585,7 +584,7 @@ class StationarityEconometrics:
         - Hobijn, B., Franses, P.H. and Ooms, M. (2004). "Generalizations of the KPSS-test for
         Stationarity." Statistica Neerlandica, 58(4), 483-502.
 
-        Also known as: KPSS test, stationarity test.
+        Also known as: Kwiatkowski-Phillips-Schmidt-Shin test.
 
         Args:
             period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
@@ -715,10 +714,11 @@ class StationarityEconometrics:
         ratio, Delta u_t the change of the residual, delta_i the coefficients of the p lagged changes (chosen by the
         Akaike information criterion, AIC), epsilon_t the error and SE the standard error. EG is compared with the
         cointegration critical values and p-values of MacKinnon (1994, 2010) for two variables. The more negative EG,
-        the faster the spread reverts: no cointegration is rejected when the p-value is below the significance level
-        (0.05 for the 5% level). The test inherits the low power of the unit root test, so a slowly reverting spread is
-        often not recognised as cointegrated on a short sample, and the hedge ratio's OLS standard errors are not valid
-        for inference.
+        the stronger the evidence of cointegration: no cointegration is rejected when the p-value is below the
+        significance level. How fast the spread reverts follows from gamma itself, not from the statistic: with no
+        lagged changes its half-life is ln(0.5) / ln(1 + gamma) periods. The test inherits the low power of the unit
+        root test, so a slowly reverting spread is often not recognised as cointegrated on a short sample, and the hedge
+        ratio's OLS standard errors are not valid for inference.
 
         The Phillips-Ouliaris Test (PO) is the residual-based test of Phillips and Ouliaris (1990), which corrects the
         autocorrelation of the residuals nonparametrically, with a long-run variance, as the Phillips-Perron test does
@@ -804,8 +804,7 @@ class StationarityEconometrics:
         Models with Regime Shifts." Journal of Econometrics, 70(1), 99-126.
 
         Also known as:
-        - Engle-Granger Test: EG test, Engle-Granger cointegration test, residual-based cointegration test, pairs-trading
-        test
+        - Engle-Granger Test: EG test, Engle-Granger cointegration test, residual-based cointegration test
         - Phillips-Ouliaris Test: PO test, Phillips-Ouliaris cointegration test, Pu, Pz
         - Gregory-Hansen Test: GH test, cointegration with a structural break, regime shift cointegration
 
@@ -974,6 +973,14 @@ class StationarityEconometrics:
         cointegrated, rank N means the whole system is already stationary in levels, and a rank in between means that
         many independent stationary combinations exist among the N individually non-stationary price series.
 
+        The trace and the maximum eigenvalue statistic test the same ranks against different alternatives. The trace
+        test sets "rank <= r" against any larger rank, so it weighs all remaining eigenvalues together, and the
+        maximum eigenvalue test against exactly one more relation, so it looks only at the next one. The rank is
+        read from the first r that is not rejected, going up from 0. When the two disagree, the trace test is the
+        more robust to non-normal errors (Cheung and Lai, 1993), and the disagreement itself says the evidence for the
+        extra relation is weak. Both have low power in short samples and depend on the lag length and the
+        deterministic terms, so a rank found in one window may not hold in the next.
+
         For more information about the method, see the following papers:
 
         - Johansen, S. (1988). "Statistical Analysis of Cointegration Vectors." Journal of
@@ -983,8 +990,10 @@ class StationarityEconometrics:
         - MacKinnon, J.G., Haug, A.A., & Michelis, L. (1999). "Numerical Distribution
         Functions of Likelihood Ratio Tests for Cointegration." Journal of Applied
         Econometrics, 14(5), 563-577.
+        - Cheung, Y.-W. and Lai, K.S. (1993). "Finite-Sample Sizes of Johansen's Likelihood Ratio Tests for
+        Cointegration." Oxford Bulletin of Economics and Statistics, 55(3), 313-328.
 
-        Also known as: Johansen test, Johansen procedure, VECM rank test.
+        Also known as: Johansen procedure, trace test, maximum eigenvalue test, cointegration rank test.
 
         Args:
             period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
@@ -1079,7 +1088,7 @@ class StationarityEconometrics:
         regression, but its standard errors and t-statistics are not valid: the regression errors are autocorrelated and
         correlated with the shocks of the regressor, which biases the slope in finite samples and makes its distribution
         non-standard. A cointegrating regression estimator corrects this. The estimators assume that the pair is
-        cointegrated; a cointegration test comes first (see get_engle_granger_cointegration).
+        cointegrated; a cointegration test, such as the Engle-Granger test, comes first.
 
         The Dynamic OLS (DOLS) of Stock and Watson (1993) corrects the regression by adding leads and lags of the
         changes of the regressor. These soak up the correlation between the regression errors and the regressor's
@@ -1100,8 +1109,8 @@ class StationarityEconometrics:
         long-run slope (the hedge ratio), Delta B_t the change of B_t, gamma_j the coefficients of the leads and lags, e_t
         the error, X the matrix of all the regressors and hat(omega)^2 the Newey-West long-run variance of the residuals.
         The number of leads and lags p minimises the Bayesian information criterion (BIC) when it is not given. The
-        slope's t-statistic is standard normal, with a two-sided p-value: a p-value below the significance level (0.05
-        for the 5% level) means the hedge ratio differs from 0, and the standard error gives its confidence interval. Too
+        slope's t-statistic is standard normal, with a two-sided p-value: a p-value below the significance level
+        means the hedge ratio differs from 0, and the standard error gives its confidence interval. Too
         few leads and lags leave part of the bias, too many cost observations at both ends of the sample.
 
         The Fully Modified OLS (FMOLS) of Phillips and Hansen (1990) corrects the OLS regression afterwards instead of
@@ -1140,7 +1149,7 @@ class StationarityEconometrics:
         long-run slope (the hedge ratio), T the number of observations and n = T - 1, l the truncation lag,
         hat(omega_{i,j}) and hat(Delta_{i,j}) the elements of hat(Omega) and hat(Delta), hat(theta) the estimates of the
         constant and the slope, Z_t the regressors 1 and B_t and e_2 the vector (0, 1)'. The slope's t-statistic is
-        standard normal, with a two-sided p-value: a p-value below the significance level (0.05 for the 5% level) means
+        standard normal, with a two-sided p-value: a p-value below the significance level means
         the hedge ratio differs from 0. The estimate depends on the truncation lag l, and in small samples it can keep
         part of the bias that it corrects asymptotically.
 
@@ -1182,7 +1191,7 @@ class StationarityEconometrics:
         n = T - 1, l the truncation lag, hat(omega_{i,j}) and hat(Delta_{i,j}) the elements of hat(Omega) and hat(Delta),
         hat(Gamma_2) the second column of hat(Delta)', e_2 the vector (0, 1)', Z_{star,t} the regressors 1 and
         B_{star,t} and hat(theta) the estimates of the constant and the slope. The slope's t-statistic is standard
-        normal, with a two-sided p-value: a p-value below the significance level (0.05 for the 5% level) means the hedge
+        normal, with a two-sided p-value: a p-value below the significance level means the hedge
         ratio differs from 0. It shares the asymptotic properties of the Fully Modified OLS and, like it, depends on the
         truncation lag l.
 
@@ -1360,8 +1369,7 @@ class StationarityEconometrics:
         Approach to Cointegration Analysis." In Strøm, S. (ed.), Econometrics and Economic
         Theory in the 20th Century, Cambridge University Press.
 
-        Also known as: ARDL bounds test, PSS bounds test, ARDL cointegration, UECM, conditional error correction
-        model, autoregressive distributed lag.
+        Also known as: PSS bounds test, Pesaran-Shin-Smith bounds test.
 
         Referenced against:
         - statsmodels, UECMResults.bounds_test: https://www.statsmodels.org/stable/generated/statsmodels.tsa.ardl.UECMResults.bounds_test.html
@@ -1484,11 +1492,11 @@ class StationarityEconometrics:
 
         Where R_{0,t} and R_{1,t} are the residuals of Delta Y_t and Y(t-1) on Delta Y(t-1), ..., Delta Y(t-k) and the
         deterministic terms, Y the price levels, k the number of lags and Det the determinant. The unrestricted
-        eigenvalues lambda_{U,1} >= ... >= lambda_{U,N} solve the first problem; the third line is the exclusion of
-        ticker i (beta = H * phi, H the identity without column i). For the weak exogeneity of ticker i (alpha = A *
-        psi, A the identity without column i), the restricted eigenvalues lambda_R solve the same problem with
-        S_{0,0}, S_{0,1} and S_{1,1} corrected for R_{0,t} of ticker i, and S_{0,0} and S_{0,1} reduced to the other
-        tickers.
+        eigenvalues lambda_{U,1} >= ... >= lambda_{U,N} solve the first problem; the restricted eigenvalues lambda_R of
+        the exclusion of ticker i solve the second (beta = H * phi, H the identity without column i). For the weak
+        exogeneity of ticker i (alpha = A * psi, A the identity without column i), the restricted eigenvalues lambda_R
+        solve the same problem with S_{0,0}, S_{0,1} and S_{1,1} corrected for R_{0,t} of ticker i, and S_{0,0} and
+        S_{0,1} reduced to the other tickers.
 
         LR is chi-squared with r degrees of freedom under the restriction, so a low p-value rejects it: the ticker
         belongs in the relations, or it does adjust to them.
@@ -1501,8 +1509,7 @@ class StationarityEconometrics:
         - Johansen, S. (1991). "Estimation and Hypothesis Testing of Cointegration Vectors in
         Gaussian Vector Autoregressive Models." Econometrica, 59(6), 1551-1580.
 
-        Also known as: weak exogeneity test, exclusion test, alpha restriction, beta restriction, Johansen restriction
-        test, long-run exclusion, price leadership.
+        Also known as: weak exogeneity test, long-run exclusion test.
 
         Args:
             period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
@@ -1614,7 +1621,7 @@ class StationarityEconometrics:
         - Granger, C.W.J. (1969). "Investigating Causal Relations by Econometric Models
         and Cross-Spectral Methods." Econometrica, 37(3), 424-438.
 
-        Also known as: Granger causality test, predictive causality, lead-lag test.
+        Also known as: Granger non-causality test.
 
         Referenced against:
         - statsmodels, grangercausalitytests: https://www.statsmodels.org/stable/generated/statsmodels.tsa.stattools.grangercausalitytests.html
@@ -1740,8 +1747,7 @@ class StationarityEconometrics:
         (Snippets 5.1 to 5.3).
         - Hosking, J.R.M. (1981). "Fractional Differencing." Biometrika, 68(1), 165-176.
 
-        Also known as: fractional differentiation, fractionally differenced prices, FFD, fixed-width window fracdiff,
-        memory-preserving stationarity transform.
+        Also known as: fractional differentiation, FFD, fixed-width window fracdiff.
 
         Referenced against:
         - RiskLabAI, fractional_difference_std: https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/data/differentiation/differentiation.py#L85
@@ -1906,7 +1912,7 @@ class StationarityEconometrics:
         Time Series with a Unit Root." Journal of the American Statistical Association, 74(366a),
         427-431.
 
-        Also known as: minimum d, optimal fractional differentiation, minimum FFD, memory-preserving stationarity.
+        Also known as: minimum FFD, optimal fractional differentiation.
 
         Referenced against:
         - RiskLabAI, find_optimal_ffd_simple: https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/data/differentiation/differentiation.py#L273
@@ -2083,8 +2089,7 @@ class StationarityEconometrics:
         - López de Prado, M. (2018). "Advances in Financial Machine Learning." Wiley, section
         17.4.2 (Snippets 17.1 to 17.4).
 
-        Also known as: GSADF test, SADF test, sup ADF, generalized sup ADF, PSY test, PWY test, explosive root test,
-        right-tailed unit root test, bubble detection.
+        Also known as: GSADF test, SADF test, PSY test, PWY test, right-tailed unit root test.
 
         Referenced against:
         - RiskLabAI, get_gsadf_statistic: https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/features/structural_breaks/structural_breaks.py#L486
@@ -2243,8 +2248,7 @@ class StationarityEconometrics:
         - Phillips, P.C.B., Wu, Y. and Yu, J. (2011). "Explosive Behavior in the 1990s Nasdaq: When
         Did Exuberance Escalate Asset Values?" International Economic Review, 52(1), 201-226.
 
-        Also known as: BSADF, backward sup ADF, PSY date-stamping, bubble dating, explosive episodes, exuberance
-        periods.
+        Also known as: BSADF, backward sup ADF, PSY date-stamping.
 
         Referenced against:
         - RiskLabAI, get_bsadf_sequence: https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/features/structural_breaks/structural_breaks.py#L434
@@ -2433,7 +2437,7 @@ class StationarityEconometrics:
         Unknown Change Point." Econometrica, 61(4), 821-856.
         - López de Prado, M. (2018). "Advances in Financial Machine Learning." Wiley, section 17.4.1.
 
-        Also known as: DFC, SDFC, Chow-type Dickey-Fuller, sup DFC, Homm-Breitung test, explosive break test.
+        Also known as: DFC, SDFC, Chow-type Dickey-Fuller test, sup DFC, Homm-Breitung test.
 
         Args:
             period (str, optional): The data frequency (daily, weekly, monthly, quarterly, or yearly). Defaults to
@@ -2583,7 +2587,7 @@ class StationarityEconometrics:
 
         Where x_t is the series, bar(x) its mean, n the number of observations, a the bandwidth power (0.5 by default),
         i the imaginary unit, c the constant and u_j the error. Without long memory the Statistic is standard normal: the
-        short memory null is rejected when the two-sided p-value is below the significance level (0.05 for the 5% level),
+        short memory null is rejected when the two-sided p-value is below the significance level,
         with d above 0 pointing to persistence and below 0 to anti-persistence. The bandwidth trades bias against
         variance: more frequencies lower the standard error, but let short-run autocorrelation bias d, so a strongly
         autocorrelated short-memory series can look like one with long memory.
@@ -2615,7 +2619,7 @@ class StationarityEconometrics:
 
         Where x_t is the series, bar(x) its mean, n the number of observations, a the bandwidth power (0.5 by default)
         and i the imaginary unit. Without long memory the Statistic is standard normal: the short memory null is rejected
-        when the two-sided p-value is below the significance level (0.05 for the 5% level), with hat(d) above 0 pointing
+        when the two-sided p-value is below the significance level, with hat(d) above 0 pointing
         to persistence and below 0 to anti-persistence. As for the Geweke-Porter-Hudak Estimator, more frequencies lower
         the standard error but let short-run autocorrelation bias the estimate.
 
@@ -2648,7 +2652,7 @@ class StationarityEconometrics:
 
         Where x_j is the series, bar(x) its mean, n the number of observations, the maximum and minimum run over k, and
         hat(gamma_j) are the autocovariances with n in the denominator. The short memory null is rejected when the
-        p-value is below the significance level (0.05 for the 5% level), which at 5% is when V lies below 0.809 or above
+        p-value is below the significance level, which at 5% is when V lies below 0.809 or above
         1.862 (Lo, 1991); a large V points to persistence, a small one to anti-persistence. The correction for short-run
         autocorrelation costs power: the more lags q, the harder it is to detect long memory.
 
@@ -2669,8 +2673,7 @@ class StationarityEconometrics:
         Covariance Matrix Estimation." Econometrica, 59(3), 817-858.
 
         Also known as:
-        - Geweke-Porter-Hudak Estimator: GPH, GPH test, log-periodogram regression, long memory, long-range dependence,
-        fractional integration, ARFIMA d, persistence
+        - Geweke-Porter-Hudak Estimator: GPH, GPH test, log-periodogram regression
         - Local Whittle Estimator: local Whittle, Gaussian semiparametric estimator, Robinson estimator
         - Modified Rescaled Range Test: Lo's modified R/S, modified R/S test, Lo test
 

@@ -1190,7 +1190,7 @@ class Performance:
         768-783.
 
         Also known as:
-        - Ordinary Least Squares Beta: OLS Beta, Beta, market beta, CAPM beta, market sensitivity, systematic risk
+        - Ordinary Least Squares Beta: OLS Beta, market beta, CAPM beta
         - Blume Adjusted Beta: Blume Beta, adjusted Beta, Bloomberg adjusted Beta
         - Vasicek Beta: Bayesian Beta, shrinkage Beta
         - Dimson Beta: aggregated coefficients Beta, lead-lag Beta
@@ -1538,14 +1538,13 @@ class Performance:
 
             - Risk-Free Rate (Rf): This is the theoretical return an investor could earn from an investment
             with no risk of financial loss. The Toolkit takes it from the yield of a government bond.
-            - Market Risk Premium (Rm - Rf): This represents the additional return that investors expect
-            to earn for taking on the risk of investing in the overall market as opposed to a risk-free asset.
-            It is calculated as the difference between the expected return of the market (Rm) and the risk-free
-            rate (Rf).
+            - Market Risk Premium (Rm - Rf): This represents the additional return of the overall market over
+            a risk-free asset, the difference between the return of the market (Rm) and the risk-free rate (Rf).
             - Beta (β): Beta is a measure of an asset's or portfolio's sensitivity to market movements. It
-            quantifies how much an asset's returns are expected to move in relation to changes in the
-            overall market. A beta of 1 indicates that the asset moves in line with the market, while a
-            beta greater than 1 suggests higher volatility, and a beta less than 1 indicates lower volatility.
+            quantifies how much an asset's returns tend to move with the overall market. A beta of 1 indicates
+            that the asset moves in line with the market, above 1 that it tends to amplify market moves and below
+            1 that it tends to dampen them. A low beta can come from a low correlation with the market rather
+            than a low volatility.
 
         The formula for the CAPM is as follows:
 
@@ -1560,7 +1559,7 @@ class Performance:
         the realised one. In periods in which the benchmark
         returns less than the risk-free rate, a high-Beta asset gets a lower required return than a low-Beta one.
 
-        Also known as: CAPM, expected return model, required return for Jensen's alpha.
+        Also known as: CAPM, Sharpe-Lintner CAPM, required return for Jensen's alpha.
 
         For more information, see the following sources:
 
@@ -1779,11 +1778,13 @@ class Performance:
         French model runs a linear regression and reads the exposure to each factor from its R-squared or slope,
         this measure takes the correlation instead.
 
-        To assess the exposure or influence of a stock to external factors, the R-squared (R²) or the Beta is more
-        direct, because it explicitly measures how well the factors explain the stock's returns. A higher R²
-        means the stock's returns are more closely related to the factors, so the factors have a greater influence
-        on its performance. The results are closely related and tend to point in the same direction, so the
-        correlations can serve as well, depending on the level of accuracy required.
+        A correlation close to 1 with the market factor means the asset moves mostly with the market; a positive
+        correlation with the size factor (SMB) points to a small-company tilt, with the value factor (HML) to a value
+        tilt and a negative one to a growth tilt, and likewise for profitability (RMW) and investment (CMA). The
+        square of a correlation is the R-squared of a regression on that factor alone. Unlike the slopes of the Fama
+        and French model, the correlations look at every factor on its own, so factors that move together, such as
+        value and investment, can both show a high correlation where the regression credits only one of them. They
+        say how closely the asset follows a factor, not how much it moves with it: a slope (Beta) gives the size.
 
         The formula for the factor asset correlation is as follows:
 
@@ -1792,8 +1793,6 @@ class Performance:
 
         Where RF is the daily risk free rate of the Fama and French dataset, corr the Pearson correlation and the
         factor returns the daily Fama and French 5 Factor returns, all within each period (such as each year).
-
-        Also known as: factor exposure, asset correlations.
 
         For more information, see the following paper:
 
@@ -1943,17 +1942,10 @@ class Performance:
         other within each period, which shows how much of what one factor captures another one captures
         as well.
 
-        The Fama and French five factors are the returns of portfolios that each capture one source of stock
-        returns:
-
-            - Market Risk Premium (Mkt-RF): Represents the additional return that investors expect to earn for taking
-            on the risk of investing in the overall market as opposed to a risk-free asset.
-            - Size Premium (SMB): Reflects the historical excess return of small-cap stocks over large-cap stocks.
-            - Value Premium (HML): Captures the historical excess return of value stocks over growth stocks.
-            - Profitability (RMW): Measures the historical excess return of high profitability stocks over
-            low profitability stocks.
-            - Investment (CMA): Quantifies the historical excess return of low investment stocks over
-            high investment stocks.
+        The Fama and French five factors are the daily returns of portfolios that each capture one source of stock
+        returns: the market (Mkt-RF, the realized return of the market over the risk-free rate), size (SMB, small
+        minus big companies), value (HML, high minus low book-to-market), profitability (RMW, robust minus weak
+        profitability) and investment (CMA, conservative minus aggressive investment).
 
         Factors that move closely together capture much of the same return, so a high correlation between two of
         them means an exposure to one largely comes with an exposure to the other. The risk-free rate can be
@@ -1965,8 +1957,6 @@ class Performance:
 
         Where corr is the Pearson correlation of the daily Fama and French 5 Factor returns within each period
         (such as each year).
-
-        Also known as: factor model correlations.
 
         For more information, see the following paper:
 
@@ -2115,14 +2105,14 @@ class Performance:
         The Fama and French five factor model explains the excess return of a financial asset, such as a stock or a
         portfolio, with five factors:
 
-            - Market Risk Premium (Mkt-RF): Represents the additional return that investors expect to earn for taking
-            on the risk of investing in the overall market as opposed to a risk-free asset.
-            - Size Premium (SMB): Reflects the historical excess return of small-cap stocks over large-cap stocks.
-            - Value Premium (HML): Captures the historical excess return of value stocks over growth stocks.
-            - Profitability (RMW): Measures the historical excess return of high profitability stocks over
-            low profitability stocks.
-            - Investment (CMA): Quantifies the historical excess return of low investment stocks over
-            high investment stocks.
+            - Market (Mkt-RF): The realized return of the market over the risk-free rate in each period, not
+            the return investors expect.
+            - Size (SMB): The return of small-cap stocks over large-cap stocks.
+            - Value (HML): The return of value stocks (high book-to-market) over growth stocks.
+            - Profitability (RMW): The return of stocks with robust profitability over those with weak
+            profitability.
+            - Investment (CMA): The return of stocks of companies that invest conservatively over those that invest
+            aggressively.
 
         The model is a linear regression of the excess return on the factors, which gives the exposure of each asset
         to each factor over time, together with the residuals. Usually all factors enter one multiple linear
@@ -2178,8 +2168,8 @@ class Performance:
         - Hou, K., Mo, H., Xue, C. and Zhang, L. (2021). "An Augmented q-Factor Model with Expected Growth."
         Review of Finance, 25(1), 1-41.
 
-        Also known as: Fama-French model, three-factor model, five-factor model, FF3, FF5,
-        factor model alpha, multi-factor Jensen's alpha, q-factor model, q5 model, Hou-Xue-Zhang model.
+        Also known as: Fama-French model, three-factor model, five-factor model, FF3, FF5, multi-factor Jensen's alpha, q-factor model, q5 model,
+        Hou-Xue-Zhang model.
 
         Referenced against:
         - pyfolio, rolling_regression: https://github.com/stefan-jansen/pyfolio-reloaded/blob/0.10.2/src/pyfolio/timeseries.py#L550
@@ -2692,10 +2682,10 @@ class Performance:
         momentum factor, based on the observation that stocks with high prior returns (winners)
         tend to keep outperforming stocks with low prior returns (losers) over the medium term:
 
-            - Market Risk Premium (Mkt-RF): The excess return of the market over the risk-free rate.
-            - Size Premium (SMB): The historical excess return of small-cap stocks over large-cap stocks.
-            - Value Premium (HML): The historical excess return of value stocks over growth stocks.
-            - Momentum (MOM): The historical excess return of prior winner stocks over prior loser stocks.
+            - Market (Mkt-RF): The realized return of the market over the risk-free rate in each period.
+            - Size (SMB): The return of small-cap stocks over large-cap stocks.
+            - Value (HML): The return of value stocks over growth stocks.
+            - Momentum (MOM): The return of prior winner stocks over prior loser stocks.
 
         The model is a multiple linear regression (ordinary least squares) of the excess return on all four
         factors, which gives the exposure of each asset to these factors over time.
@@ -2945,8 +2935,7 @@ class Performance:
         - Sharpe, W.F. (1992). "Asset Allocation: Management Style and Performance
           Measurement." The Journal of Portfolio Management, 18(2), 7-19.
 
-        Also known as: returns-based style analysis, RBSA, style regression, effective asset mix,
-        selection return.
+        Also known as: returns-based style analysis, RBSA, Sharpe style analysis.
 
         Args:
             style_tickers (str | list[str] | None, optional): The tickers of the style indices, as a
@@ -3159,9 +3148,9 @@ class Performance:
         of Finance, 23(2), 389-416.
 
         Also known as:
-        - Alpha: excess return, outperformance, active return, relative return
-        - Active Premium: annualized active return, annualized alpha, annualized excess return
-        - Jensen Alpha: Jensen's alpha, jensens alpha, CAPM alpha, risk-adjusted excess return
+        - Alpha: active return, outperformance
+        - Active Premium: annualized active return
+        - Jensen Alpha: Jensen's alpha, CAPM alpha
 
         Referenced against:
         - PerformanceAnalytics (R), Return.annualized (Active Premium): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/Return.annualized.R#L39
@@ -3426,7 +3415,7 @@ class Performance:
         period scaled to the period (SQRT(252) for a year), or the standard deviation of its returns
         over the rolling window.
 
-        Also known as: reward-to-volatility ratio, Treynor's measure.
+        Also known as: Treynor's measure, reward-to-volatility ratio.
 
         For more information, see the following sources:
 
@@ -3434,8 +3423,6 @@ class Performance:
         Review, 43(1), 63-75.
         - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution."
         2nd edition, John Wiley & Sons, p. 77.
-
-        Also known as: reward-to-volatility ratio.
 
         Referenced against:
         - PerformanceAnalytics (R), TreynorRatio (modified): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/TreynorRatio.R#L47
@@ -3716,12 +3703,12 @@ class Performance:
         Selection Bias, Backtest Overfitting, and Non-Normality." Journal of Portfolio Management, 40(5), 94-107.
 
         Also known as:
-        - Sharpe Ratio: SR, reward-to-variability ratio, risk-adjusted return
+        - Sharpe Ratio: SR, reward-to-variability ratio
         - Smart Sharpe Ratio: smart Sharpe, autocorrelation-penalized Sharpe ratio
         - Lo Annualized Sharpe Ratio: Lo Sharpe ratio, Lo adjusted Sharpe ratio, autocorrelation-adjusted Sharpe ratio
         - Adjusted Sharpe Ratio: ASR, Pezier-White adjusted Sharpe ratio, skewness and kurtosis adjusted Sharpe ratio
         - Probabilistic Sharpe Ratio: PSR, Sharpe ratio significance probability
-        - Deflated Sharpe Ratio: DSR, selection-bias-adjusted Sharpe ratio, backtest overfitting Sharpe ratio
+        - Deflated Sharpe Ratio: DSR, selection-bias-adjusted Sharpe ratio
 
         Referenced against:
         - quantstats, smart_sharpe (Smart Sharpe Ratio): https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1000
@@ -4076,7 +4063,7 @@ class Performance:
 
         The Sortino Ratio is the average excess return of an asset over the risk free rate divided by the downside
         deviation of that excess return: the excess return per unit of downside risk. Investors do not mind returns that
-        are higher than expected, yet the standard deviation in the Sharpe ratio (see get_sharpe_ratio) counts them as
+        are higher than expected, yet the standard deviation in the Sharpe ratio counts them as
         risk just as much as losses. Sortino and van der Meer (1991) argued that risk is the chance of falling short of
         a target, the minimum acceptable return, and measured it with the downside deviation, which only counts the
         returns below that target. A ratio built on it rewards an asset whose volatility lies mostly on the upside,
@@ -4166,9 +4153,9 @@ class Performance:
         "The Sharpe Ratio Efficient Frontier." Journal of Risk, 15(2), 3-44.
 
         Also known as:
-        - Sortino Ratio: downside risk-adjusted return, downside Sharpe ratio
+        - Sortino Ratio: downside Sharpe ratio
         - Smart Sortino Ratio: smart Sortino, autocorrelation-penalized Sortino ratio
-        - Adjusted Sortino Ratio: Schwager adjusted Sortino ratio, Sortino over square root of 2
+        - Adjusted Sortino Ratio: Schwager adjusted Sortino ratio
         - Probabilistic Sortino Ratio: PSoR, Sortino ratio significance probability
         - Probabilistic Adjusted Sortino Ratio: probabilistic adjusted Sortino
 
@@ -4720,12 +4707,11 @@ class Performance:
         (Martin's definition), or of a trailing window of days within the period, as a decimal. The Ulcer Index is the
         root mean square of these daily drawdowns over the period.
 
-        Similar to the Sharpe Ratio, a higher UPI is better than a lower one, since investors prefer more return for
-        less risk, and a negative UPI means the asset earned less than the risk free rate. Squaring the drawdowns makes
-        deep declines count much more than shallow ones, and averaging them over every day makes long declines count
-        more than short ones: an asset that drops 20% and recovers within a week has a far lower Ulcer Index than one
-        that stays 10% below its high for months. Days at a new high count as zero, so an asset that only rises has an
-        Ulcer Index of zero and no UPI.
+        Similar to the Sharpe Ratio, a higher UPI is better than a lower one, and a negative UPI means the asset earned
+        less than the risk free rate. Squaring the drawdowns makes deep declines count much more than shallow ones, and
+        averaging them over every day makes long declines count more than short ones: an asset that drops 20% and
+        recovers within a week has a far lower Ulcer Index than one that stays 10% below its high for months. Days at a
+        new high count as zero, so an asset that only rises has an Ulcer Index of zero and no UPI.
 
         The UPI depends on the window the drawdowns are measured in: within one year, a decline that started the year
         before only counts from the high of this year on, so the Ulcer Index of a year can understate the pain of a long
@@ -5069,8 +5055,7 @@ class Performance:
 
         Where both are measured over the daily returns of the whole date range, N is their number and
         the observations per year are 252 (365 for a ticker that trades on weekends). With
-        one largest drawdown, D_Lar is the Maximum Drawdown, which gives the SterlingRatio of
-        PerformanceAnalytics.
+        one largest drawdown, D_Lar is the Maximum Drawdown.
 
         The original form of Deane Sterling Jones, popularised by Kestner (1996), divides the compound annual
         return of the last three years by the average of the maximum drawdown of each of those three years
@@ -5586,8 +5571,8 @@ class Performance:
         The M2 Ratio of Modigliani and Modigliani (1997) rescales the (dimensionless) Sharpe ratio back into
         return-space. It asks what return the portfolio would have earned had it been leveraged or de-leveraged,
         via risk-free borrowing or lending, to match the benchmark's volatility exactly. That produces a number
-        directly comparable to the benchmark's actual return, which helps investors and portfolio managers
-        determine whether the portfolio is delivering returns that justify its level of risk.
+        directly comparable to the benchmark's actual return: an M2 above the benchmark's return means the portfolio
+        earned more for its risk than the benchmark, below it less.
 
         The formula for the M2 Ratio is as follows:
 
@@ -5621,7 +5606,7 @@ class Performance:
         - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution."
         2nd edition, John Wiley & Sons, pp. 68 and 102-103.
 
-        Also known as: Modigliani-Modigliani measure, M2, risk-adjusted performance.
+        Also known as: M-squared, Modigliani-Modigliani measure, RAP.
 
         Referenced against:
         - PerformanceAnalytics (R), MSquared: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/MSquared.R#L33
@@ -5820,7 +5805,7 @@ class Performance:
         - Roll, R. (1992). "A Mean/Variance Analysis of Tracking Error." Journal of Portfolio Management, 18(4), 13-22.
         - Grinold, R.C. and Kahn, R.N. (2000). "Active Portfolio Management." 2nd edition, McGraw-Hill.
 
-        Also known as: active risk, benchmark deviation.
+        Also known as: active risk, tracking risk.
 
         Shares similar logic:
         - PerformanceAnalytics (R), TrackingError: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/TrackingError.R#L32
@@ -5950,18 +5935,17 @@ class Performance:
 
         The Information Ratio can be interpreted as follows:
 
-        - IR > 0: A positive Information Ratio indicates that the portfolio has generated
-        excess returns compared to the benchmark, suggesting that the portfolio manager has added value.
-        - IR = 0: An Information Ratio of zero implies that the portfolio's excess return
-        is in line with the benchmark, meaning the portfolio manager has not added or lost value relative
-        to the benchmark.
-        - IR < 0: A negative Information Ratio suggests that the portfolio has underperformed
-        the benchmark, potentially indicating that the portfolio manager has detracted value.
+        - IR > 0: the asset beat its benchmark on average, more consistently the higher the ratio.
+        - IR = 0: the asset earned the benchmark's return on average, whatever its tracking error.
+        - IR < 0: the asset lagged its benchmark on average.
 
-        On annualized figures, Grinold and Kahn (2000) call an Information Ratio of 0.5 good, 0.75 very good and
-        1.0 exceptional.
+        The ratio is only as meaningful as the benchmark: against one that does not match the asset's style, a tilt
+        towards small or value stocks can show up as a high Information Ratio without any skill. Over a short sample a
+        good ratio is hard to tell from luck, as the t-statistic of the active return is about the annualized ratio
+        times the square root of the number of years. On annualized figures, Grinold and Kahn (2000) call an Information
+        Ratio of 0.5 good, 0.75 very good and 1.0 exceptional.
 
-        Also known as: active return per risk.
+        Also known as: IR.
 
         For more information, see the following sources:
 
@@ -6097,8 +6081,9 @@ class Performance:
 
         Where the up periods are the observations (days within each period) with a positive benchmark
         return and n is their number, following Morningstar's definition. Geometric rather than arithmetic
-        averages make the ratio reflect the compounded return captured, so it does not depend on how
-        volatile the returns within the up periods were.
+        averages make the ratio reflect the compounded return captured, which includes the drag of volatility: of two
+        assets with the same arithmetic average in the up periods, the more volatile one has the lower geometric
+        average and so the lower capture.
 
         The Upside Capture Ratio is read together with the Downside Capture Ratio: an upside capture above the
         downside capture means the asset kept more of the benchmark's gains than of its losses, even with both ratios
@@ -6263,8 +6248,8 @@ class Performance:
         Where the down periods are the observations (days within each period, or the returns of a rolling window such as
         36 months) with a negative benchmark return on which the asset also has a return, and n is their number,
         following Morningstar's definition. The annualized method raises the geometric averages to the number of
-        observations in a year, as empyrical reports it, and the arithmetic method divides the sums of the returns, as
-        PerformanceAnalytics reports it; the three give different numbers for the same data.
+        observations in a year, and the arithmetic method divides the sums of the returns; the three give different
+        numbers for the same data.
 
         A ratio below 1 indicates the asset lost less than the benchmark when it fell, above 1 that it lost more. A
         negative ratio means the asset rose on average while the benchmark fell, which a hedge or an asset uncorrelated
@@ -6774,12 +6759,12 @@ class Performance:
 
         The windows end at every period from the first full window onwards, so consecutive windows overlap and
         a longer window has fewer of them. Measured on its own the window return is compared with 0 instead of
-        the benchmark's, the share of windows with a gain: for 12 monthly returns ffn's "Win 12m %".
+        the benchmark's, the share of windows with a gain.
 
         The measure is defined in PerformanceAnalytics (Peterson and Carl) as table.ProbOutPerformance, and is
         applied here to each ticker against its benchmark.
 
-        Also known as: rolling win rate, hit rate over rolling windows.
+        Also known as: rolling win rate.
 
         Referenced against:
         - PerformanceAnalytics (R), table.ProbOutPerformance: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/table.ProbOutperformance.R#L32
@@ -6894,7 +6879,7 @@ class Performance:
         - Annualized Alpha = (1 + Alpha per Day)^P - 1
 
         Where the excess returns are the daily returns minus the risk free rate, Market (the days the market rose
-        or fell) is the benchmark excess return (PerformanceAnalytics) or the benchmark return (empyrical), and P
+        or fell) is the benchmark excess return (by default) or the benchmark return, and P
         is the number of days in a year (252, 365 for a ticker that trades on weekends).
 
         A Timing Ratio above 1 means the asset moved more with the market when it rose than when it fell, the
@@ -6908,7 +6893,7 @@ class Performance:
         - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution."
         2nd edition, John Wiley & Sons.
 
-        Also known as: up-market and down-market beta, conditional beta, up and down alpha.
+        Also known as: up-market and down-market beta, bull and bear beta.
 
         Referenced against:
         - PerformanceAnalytics (R), CAPM.beta.bull: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/CAPM.beta.R#L133
@@ -7218,7 +7203,7 @@ class Performance:
         The measure is defined in empyrical (Quantopian) as stability_of_timeseries and reported in pyfolio's
         tear sheets; it is applied here to the returns of each ticker and period.
 
-        Also known as: stability of timeseries, R-squared of the equity curve.
+        Also known as: R-squared of the equity curve.
 
         Referenced against:
         - empyrical, stability_of_timeseries: https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L1471
@@ -7511,7 +7496,7 @@ class Performance:
         - Sharpe, W.F. (1966). "Mutual Fund Performance." Journal of Business, 39(1), 119-138.
         - Sharpe, W.F. (1994). "The Sharpe Ratio." Journal of Portfolio Management, 21(1), 49-58.
 
-        Also known as: return to risk ratio, return over volatility, information ratio against cash.
+        Also known as: return to risk ratio.
 
         Referenced against:
         - quantstats, smart_sharpe (with get_autocorrelation_penalty): https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L1000
@@ -7822,7 +7807,7 @@ class Performance:
         - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution."
         2nd edition, John Wiley & Sons, p. 71.
 
-        Also known as: CML, SML, capital allocation line of the market, regression epsilon.
+        Also known as: CML.
 
         Referenced against:
         - PerformanceAnalytics (R), CAPM.CML.slope: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/CAPM.utils.R#L6
@@ -8624,7 +8609,7 @@ class Performance:
         - Kazemi, H., Schneeweis, T., & Gupta, R. (2004). "Omega as a Performance Measure." Journal of Performance
           Measurement, 8(3), 16-25.
 
-        Also known as: Omega-Sharpe ratio.
+        Also known as: GPR, Schwager's gain to pain ratio.
 
         Referenced against:
         - PerformanceAnalytics (R), OmegaSharpeRatio: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/OmegaSharpeRatio.R#L37
@@ -9691,8 +9676,7 @@ class Performance:
         - Geltner, D. (1993). "Estimating Market Values from Appraised Values without Assuming an
         Efficient Market." Journal of Real Estate Research, 8(3), 325-345.
 
-        Also known as: periodic return, log return, continuously compounded return, unsmoothed
-        return, Geltner return, de-smoothed return.
+        Also known as: periodic return, holding period return.
 
         Referenced against:
         - PerformanceAnalytics (R), Return.Geltner: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/Return.Geltner.R#L43
@@ -9856,7 +9840,7 @@ class Performance:
         covers. The compounding starts at 1 at the beginning of the date range, so the first cumulative value is
         1 plus the excess return of the first period.
 
-        Also known as: return minus the risk-free rate.
+        Also known as: risk premium.
 
         Shares similar logic:
         - empyrical, aggregate_returns: https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L316
@@ -9967,8 +9951,8 @@ class Performance:
     ):
         """
         Calculate the full pairwise Correlation Matrix across all assets (and the
-        benchmark) in the Toolkit instance, based on the returns at the frequency given
-        by `period`.
+        benchmark) in the Toolkit instance, based on the returns of the chosen
+        frequency.
 
         A correlation matrix holds the correlation between every pair of assets, and the benchmark, at once, where
         the Beta relates a single asset to the benchmark. It is a prerequisite for portfolio variance calculations
@@ -10061,8 +10045,8 @@ class Performance:
     ):
         """
         Calculate the full pairwise Covariance Matrix across all assets (and the
-        benchmark) in the Toolkit instance, based on the returns at the frequency given
-        by `period`.
+        benchmark) in the Toolkit instance, based on the returns of the chosen
+        frequency.
 
         A covariance matrix holds the covariance between every pair of assets, and the benchmark, at once, where the
         covariance with the benchmark alone relates a single asset to it. It answers how the assets move together, the
@@ -10179,7 +10163,7 @@ class Performance:
         that produced that Alpha.
 
         The Appraisal Ratio of Treynor and Black (1973) is the Jensen Alpha divided by the specific risk, the standard
-        deviation of the residuals of the CAPM regression. The Jensen Alpha (see get_alpha) measures how much an asset
+        deviation of the residuals of the CAPM regression. The Jensen Alpha measures how much an asset
         returned above what the Capital Asset Pricing Model (CAPM) expects for its Beta, but not how much risk was taken
         to earn it: a large Alpha from wildly noisy bets is worth less than the same Alpha earned consistently, and an
         Alpha from a high Beta position is less impressive than one from a low Beta position. Scaling the Jensen Alpha
@@ -10240,8 +10224,8 @@ class Performance:
         Measurement and Attribution." 2nd edition, John Wiley & Sons, p. 77.
 
         Also known as:
-        - Appraisal Ratio: Treynor-Black Appraisal Ratio, Treynor-Black ratio, information ratio of the CAPM regression
-        - Modified Jensen Alpha: modified Jensen's alpha, modified appraisal ratio, Jensen's alpha per unit of Beta
+        - Appraisal Ratio: Treynor-Black Appraisal Ratio, Treynor-Black ratio
+        - Modified Jensen Alpha: modified Jensen's alpha, modified appraisal ratio
         - Alternative Jensen Alpha: alternative Jensen's alpha, alternative appraisal ratio
 
         Referenced against:
@@ -10468,6 +10452,12 @@ class Performance:
         the table (if positive, it is a cost) by taking on unsystematic risk that a fully
         diversified portfolio of the same total risk would not have. Selectivity plus
         Diversification equals Jensen's Alpha.
+
+        A positive Selectivity means the asset earned more than even its total risk calls for, the stronger sign of
+        skill. A positive Jensen's Alpha with a negative Selectivity means the alpha did not cover the diversifiable
+        risk the asset carries: a fully diversified portfolio with the same total risk would have done better. For a
+        well-diversified fund the total risk ratio is close to its Beta, so Diversification is small and Selectivity
+        close to Jensen's Alpha.
 
         For more information, see the following paper:
 
@@ -11289,7 +11279,7 @@ class Performance:
               columns, applied from the end of each period. Make sure each value was known on the
               date it is given for, or the analysis looks ahead.
 
-        Also known as: predictive power, information coefficient, factor testing, alpha signal
+        Also known as: information coefficient analysis, IC analysis.
 
         As an example:
 
@@ -12310,7 +12300,7 @@ class Performance:
         - Ulcer Index: the Ulcer Index, the root mean square drawdown.
 
         A higher ratio means more excess return per unit of the chosen risk. The ratio is per day and not
-        annualized, as skfolio's ratio measures are, so compare it only with ratios of the same measure and
+        annualized, so compare it only with ratios of the same measure and
         frequency.
 
         For more information, see the following sources:
@@ -12320,8 +12310,7 @@ class Performance:
         - Gregoriou, G.N., & Gueyie, J.P. (2003). "Risk-Adjusted Performance of Funds of Hedge Funds Using a
         Modified Sharpe Ratio." Journal of Wealth Management, 6(3), 77-83.
 
-        Also known as: return over risk, risk-adjusted return ratio, generalized Sharpe ratio, conditional Sharpe
-        ratio, VaR ratio, CVaR ratio, EVaR ratio, CDaR ratio, MAD ratio, Gini mean difference ratio.
+        Also known as: generalized Sharpe ratio.
 
         Referenced against:
         - skfolio, RatioMeasure: https://skfolio.org/generated/skfolio.measures.RatioMeasure.html
@@ -12635,7 +12624,7 @@ class Performance:
         - Bali, T.G., Cakici, N. and Whitelaw, R.F. (2011). "Maxing Out: Stocks as Lotteries and the Cross-Section
         of Expected Returns." Journal of Financial Economics, 99(2), 427-446.
 
-        Also known as: MAX, MAX effect, lottery demand, maximum daily return, extreme returns.
+        Also known as: MAX, MAX effect.
 
         Args:
             period (str, optional): The period the largest daily returns are taken within. Options are: "weekly",
@@ -12754,7 +12743,7 @@ class Performance:
         - George, T.J. and Hwang, C.Y. (2004). "The 52-Week High and Momentum Investing." The Journal of Finance,
         59(5), 2145-2176.
 
-        Also known as: 52-week high, 52WH, nearness to the 52-week high, price to 52-week high, anchoring.
+        Also known as: 52-week high, 52WH, nearness to the 52-week high, price to 52-week high.
 
         Args:
             period (str, optional): The period whose last trading day is shown. Options are: "daily", "weekly",
@@ -12875,8 +12864,7 @@ class Performance:
         - Da, Z., Gurun, U.G. and Warachka, M. (2014). "Frog in the Pan: Continuous Information and Momentum." The
         Review of Financial Studies, 27(7), 2171-2218.
 
-        Also known as: information discreteness, ID, frog in the pan, FIP, momentum quality, continuous
-        information.
+        Also known as: ID, frog in the pan, FIP.
 
         Args:
             period (str, optional): The period whose last trading day is shown. Options are: "daily", "weekly",
@@ -13005,7 +12993,7 @@ class Performance:
         - Moskowitz, T.J., Ooi, Y.H. and Pedersen, L.H. (2012). "Time Series Momentum." Journal of Financial
         Economics, 104(2), 228-250.
 
-        Also known as: time series momentum, TSMOM, trend following, absolute momentum, volatility scaled trend.
+        Also known as: TSMOM, absolute momentum.
 
         Args:
             period (str, optional): The period whose last trading day is shown. Options are: "daily", "weekly",
@@ -13736,8 +13724,8 @@ class Performance:
         - Intermediate Momentum: 12-7 momentum, echo momentum, intermediate-horizon momentum
         - Short-Term Reversal: one-month reversal, STR, 1-1 reversal
         - Medium-Term Reversal: medium-run reversal, 18-13 reversal
-        - Long-Term Reversal: long-run reversal, LTR, 60-13 reversal, overreaction
-        - Return Seasonality: seasonality, Heston-Sadka seasonality, same-month return
+        - Long-Term Reversal: long-run reversal, LTR, 60-13 reversal
+        - Return Seasonality: Heston-Sadka seasonality, same-month return
         - Off-Season Return: off-season reversal, other-month return
 
         Args:
@@ -14089,11 +14077,10 @@ class Performance:
         simulation draws a history of as many daily returns as the date range holds, in one of two ways:
 
         - Resampling draws the returns with replacement (Efron's bootstrap), so a day can appear
-          several times or not at all and every statistic varies across resamples, as pyfolio does.
-        - Shuffling puts the same returns in a random order (a permutation), as quantstats' Monte Carlo
-          does: the cumulative return, the volatility and the Sharpe ratio stay those of the history and only
-          the path, so the maximum drawdown, varies. It shows how much of a drawdown was the order of the
-          returns rather than their size.
+          several times or not at all and every statistic varies across resamples.
+        - Shuffling puts the same returns in a random order (a permutation): the cumulative return, the volatility and
+          the Sharpe ratio stay those of the history and only the path, so the maximum drawdown, varies. It shows how
+          much of a drawdown was the order of the returns rather than their size.
 
         The formula for the statistics of every simulation is as follows:
 
@@ -14117,7 +14104,7 @@ class Performance:
         - Efron, B. (1979). "Bootstrap Methods: Another Look at the Jackknife." The Annals of Statistics, 7(1),
         1-26.
 
-        Also known as: Monte Carlo simulation, bootstrapped performance statistics, resampled returns.
+        Also known as: bootstrapped performance statistics.
 
         Shares similar logic:
         - pyfolio, perf_stats_bootstrap: https://github.com/quantopian/pyfolio/blob/0.9.2/pyfolio/timeseries.py#L742
@@ -14246,7 +14233,7 @@ class Performance:
         - Efron, B. (1979). "Bootstrap Methods: Another Look at the Jackknife." The Annals of Statistics, 7(1),
         1-26.
 
-        Also known as: bootstrap cone, probability cone, Bayesian cone (pyfolio's tear sheet).
+        Also known as: bootstrap cone, probability cone.
 
         Referenced against:
         - pyfolio, summarize_paths: https://github.com/quantopian/pyfolio/blob/0.9.2/pyfolio/timeseries.py#L1111
@@ -14487,7 +14474,7 @@ class Performance:
         - Getmansky, M., Lo, A.W., & Makarov, I. (2004). "An Econometric Model of Serial Correlation and
         Illiquidity in Hedge Fund Returns." Journal of Financial Economics, 74(3), 529-609.
 
-        Also known as: Getmansky-Lo-Makarov smoothing index, return smoothing, serial correlation of returns.
+        Also known as: Getmansky-Lo-Makarov smoothing index.
 
         Referenced against:
         - statsmodels, ARIMA (order (0, 0, k), without a mean): https://www.statsmodels.org/stable/generated/statsmodels.tsa.arima.model.ARIMA.html
@@ -14607,7 +14594,7 @@ class Performance:
         deviation (with n - 1 in the denominator). The Annualized Return compounds continuously from the average log
         return, which equals the compounded annual growth over the returns.
 
-        Also known as: Variability-Weighted Return, VWR, log return Sharpe alternative.
+        Also known as: VWR.
 
         Shares similar logic:
         - backtrader, VWR: https://github.com/backtrader/backtrader/blob/1.9.74.123/backtrader/analyzers/vwr.py#L32
@@ -14879,8 +14866,7 @@ class Performance:
         - Bailey, D.H. and López de Prado, M. (2014). "The Sharpe Ratio Efficient Frontier." Journal of Risk,
         15(2), 3-44.
 
-        Also known as: implied precision, implied betting frequency, binomial Sharpe ratio, probability of
-        strategy failure.
+        Also known as: probability of strategy failure.
 
         Shares similar logic:
         - RiskLabAI, implied_precision: https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/backtest/strategy_risk.py#L82

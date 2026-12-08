@@ -120,7 +120,7 @@ class TestingEconometrics:
 
         Where bar(x_a) and bar(x_b) are the means, s_a^2 and s_b^2 the sample variances (with n - 1 in the denominator)
         and n_a and n_b the sizes of the two samples. t follows the t-distribution with DF degrees of freedom: the equal
-        means null is rejected when the two-sided p-value is below the significance level (0.05 for the 5% level), with
+        means null is rejected when the two-sided p-value is below the significance level, with
         a positive t meaning the first sample has the higher mean. Student's version is slightly more powerful, but only
         valid when the variances are truly equal. When returns are volatile compared with their mean, even large
         differences in average return need many observations to be significant, and returns that are correlated over
@@ -143,10 +143,10 @@ class TestingEconometrics:
         - z_U = (U - n_a * n_b / 2 - 0.5 * sign(U - n_a * n_b / 2)) / sigma_U
 
         Where n_a and n_b are the sizes of the two samples, n = n_a + n_b and t the size of every group of tied values.
-        z_U is standard normal under the null: it is rejected when the two-sided p-value is below the significance level
-        (0.05 for the 5% level), with U above its mean n_a * n_b / 2 meaning the first sample tends to the larger
-        values. It detects a shift in location, not a difference in spread: two samples with the same median but
-        different volatility can pass it.
+        z_U is standard normal under the null: it is rejected when the two-sided p-value is below the significance
+        level, with U above its mean n_a * n_b / 2 meaning the first sample tends to the larger values. It detects a
+        shift in location, not a difference in spread: two samples with the same median but different volatility can
+        pass it.
 
         The Wilcoxon Signed-Rank Test of Wilcoxon (1945) compares two samples paired by date, through the ranks of their
         differences. It tests the null hypothesis that the differences are distributed symmetrically around zero against
@@ -167,7 +167,7 @@ class TestingEconometrics:
         Where a_t and b_t are the two samples on date t, m the number of non-zero differences and t the size of every
         group of tied absolute differences. Rank(abs(d_t)) is the rank of abs(d_t) among the non-zero differences, with
         ties at their average rank, and the sum runs over those differences. z_W is standard normal under the null: it is
-        rejected when the two-sided p-value is below the significance level (0.05 for the 5% level), with W_pos above its
+        rejected when the two-sided p-value is below the significance level, with W_pos above its
         mean meaning the first sample tends to be the larger. Dropping zero differences and ties lowers its power for data
         with many equal values.
 
@@ -183,7 +183,7 @@ class TestingEconometrics:
         Where F_a(x) and F_b(x) are the shares of each sample at or below x. D lies between 0 and 1: the larger the gap,
         the stronger the evidence that the distributions differ. Its p-value comes from the Kolmogorov distribution for
         n_a * n_b / (n_a + n_b) observations, with n_a and n_b the sizes of the samples, and the null is rejected when it
-        is below the significance level (0.05 for the 5% level). The test is most sensitive near the middle of the
+        is below the significance level. The test is most sensitive near the middle of the
         distributions and has little power against differences in the tails.
 
         The Levene Test of Levene (1960) asks whether two samples are equally dispersed: the null hypothesis is equal
@@ -201,7 +201,7 @@ class TestingEconometrics:
 
         Where x_{i,j} is value j of sample i, bar(x_i) the mean of sample i, n_i its size, n = n_1 + n_2, bar(z_i) the
         mean of the deviations in sample i and bar(z) their overall mean. W is F(1, n - 2) distributed under the null:
-        equal variances are rejected when the p-value is below the significance level (0.05 for the 5% level). With fat
+        equal variances are rejected when the p-value is below the significance level. With fat
         tails the mean is a poor centre, and the test then rejects equal variances too often; the Brown-Forsythe Test
         corrects this.
 
@@ -220,7 +220,7 @@ class TestingEconometrics:
 
         Where x_{i,j} is value j of sample i, Median_i the median of sample i, n_i its size, n = n_1 + n_2, bar(z_i) the
         mean of the deviations in sample i and bar(z) their overall mean. W is F(1, n - 2) distributed under the null:
-        equal variances are rejected when the p-value is below the significance level (0.05 for the 5% level), with the
+        equal variances are rejected when the p-value is below the significance level, with the
         larger standard deviation pointing to the more volatile sample.
 
         The Bartlett Test of Bartlett (1937) asks whether two samples have equal variances by comparing the log of the
@@ -234,7 +234,7 @@ class TestingEconometrics:
         - T = ((n - 2) * ln(s_p^2) - sum(i=1..2, (n_i - 1) * ln(s_i^2))) / C
 
         Where n_i is the size of sample i and n = n_1 + n_2. T is chi-squared distributed with 1 degree of freedom under
-        the null: equal variances are rejected when the p-value is below the significance level (0.05 for the 5% level).
+        the null: equal variances are rejected when the p-value is below the significance level.
         It assumes normal data and rejects far too often for fat-tailed returns, where the Levene Test or the
         Brown-Forsythe Test is the safer choice.
 
@@ -257,14 +257,13 @@ class TestingEconometrics:
         Proceedings of the Royal Society A, 160(901), 268-282.
 
         Also known as:
-        - Two-Sample t-Test: independent samples t-test, Welch's t-test, Student's t-test, unequal variances t-test,
-        difference in means test
+        - Two-Sample t-Test: independent samples t-test, Welch's t-test, Student's t-test, unequal variances t-test
         - Mann-Whitney U Test: Mann-Whitney test, Wilcoxon rank-sum test, U test
         - Wilcoxon Signed-Rank Test: signed-rank test, paired Wilcoxon test
         - Kolmogorov-Smirnov Test: KS test, two-sample Kolmogorov-Smirnov test, Smirnov test
-        - Levene Test: Levene's test, equal variance test
+        - Levene Test: Levene's test
         - Brown-Forsythe Test: median Levene test, Brown-Forsythe test of equal variances
-        - Bartlett Test: Bartlett's test, homogeneity of variances test
+        - Bartlett Test: Bartlett's test
 
         Referenced against:
         - statsmodels, ttest_ind (Two-Sample t-Test): https://www.statsmodels.org/stable/generated/statsmodels.stats.weightstats.ttest_ind.html
@@ -408,7 +407,7 @@ class TestingEconometrics:
         A low p-value means the extra regressors meaningfully improve the fit as a group, even when none of them is
         significant individually.
 
-        Also known as: nested F-test, restricted vs. unrestricted F-test, partial F-test.
+        Also known as: nested F-test, partial F-test.
 
         Referenced against:
         - statsmodels, RegressionResults.compare_f_test: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.RegressionResults.compare_f_test.html
@@ -856,7 +855,7 @@ class TestingEconometrics:
         - Hausman, J.A. (1978). "Specification Tests in Econometrics." Econometrica, 46(6),
         1251-1271.
 
-        Also known as: Hausman test, Durbin-Wu-Hausman test, regression test for endogeneity.
+        Also known as: Durbin-Wu-Hausman test, DWH test, regression test for endogeneity.
 
         Shares similar logic:
         - linearmodels, IVResults.wu_hausman: https://bashtage.github.io/linearmodels/iv/iv/linearmodels.iv.results.IVResults.wu_hausman.html
@@ -1023,12 +1022,12 @@ class TestingEconometrics:
 
         - LM = n * R_aux^2
 
-        Where e_t are the residuals of the regression, x_t the regressors, a_0 and a the coefficients and v_t the error of
-        the auxiliary regression, n the number of observations and R_aux^2 its R-squared. LM is asymptotically
+        Where e_t are the residuals of the regression, x_t the regressors, a_0 and a the coefficients and v_t the error
+        of the auxiliary regression, n the number of observations and R_aux^2 its R-squared. LM is asymptotically
         chi-squared with k - 1 degrees of freedom under the null, with k the number of parameters of the auxiliary
-        regression: homoskedasticity is rejected when the p-value is below the significance level (0.05 for the 5%
-        level), the larger LM the more of the residual variance the regressors explain. It only detects a variance that
-        moves linearly with the regressors.
+        regression: homoskedasticity is rejected when the p-value is below the significance level, the larger LM the
+        more of the residual variance the regressors explain. It only detects a variance that moves linearly with the
+        regressors.
 
         The White Test of White (1980) generalises the Breusch-Pagan Test: its auxiliary regression adds the squares and
         cross-products of the regressors, so it also detects a residual variance that moves non-linearly with them,
@@ -1047,7 +1046,7 @@ class TestingEconometrics:
         Where e_t are the residuals of the regression, x_{i,t} regressor i, a_i, b_i and c_{i,j} the coefficients (the
         cross-products over i < j), v_t the error of the auxiliary regression, n the number of observations and R_aux^2
         its R-squared. LM is chi-squared with as many degrees of freedom as the auxiliary regression has terms besides
-        a_0: homoskedasticity is rejected when the p-value is below the significance level (0.05 for the 5% level). It
+        a_0: homoskedasticity is rejected when the p-value is below the significance level. It
         makes fewer assumptions than the Breusch-Pagan Test, at the cost of power with many regressors, as the number of
         auxiliary terms grows quadratically; a rejection can also come from a misspecified mean instead of
         heteroskedasticity.
@@ -1068,7 +1067,7 @@ class TestingEconometrics:
 
         Where SSR_1 and SSR_2 are the residual sums of squares of the two fits and k the number of parameters. F is
         F-distributed with n_2 - k and n_1 - k degrees of freedom under the null: homoskedasticity is rejected when the
-        two-sided p-value, twice the smaller tail probability, is below the significance level (0.05 for the 5% level).
+        two-sided p-value, twice the smaller tail probability, is below the significance level.
         F above 1 means the second half was more volatile, below 1 the first. It only detects a variance that differs
         between the two halves, and a change in the coefficients between them also moves it.
 
@@ -1084,8 +1083,7 @@ class TestingEconometrics:
         the American Statistical Association, 60(310), 539-547.
 
         Also known as:
-        - Breusch-Pagan Test: BP test, Breusch-Pagan-Godfrey test, Koenker test, studentized Breusch-Pagan test,
-        heteroscedasticity test
+        - Breusch-Pagan Test: BP test, Breusch-Pagan-Godfrey test, Koenker test, studentized Breusch-Pagan test
         - White Test: White's test, White's general test
         - Goldfeld-Quandt Test: GQ test, split-sample variance test
 
@@ -1244,7 +1242,7 @@ class TestingEconometrics:
         of the auxiliary regression, SSR its residual sum of squares, SSR_0 that of the fit without the lags (the sum of
         e_t^2 when the regression has a constant), n the number of observations and k the number of regressors. LM is
         chi-squared with p degrees of freedom and F is F(p, n - k - p) distributed under the null: no autocorrelation is
-        rejected when the p-value is below the significance level (0.05 for the 5% level). The test says that the
+        rejected when the p-value is below the significance level. The test says that the
         residuals are autocorrelated, not at which lag; with too few lags it misses autocorrelation at longer lags, and
         too many lags cost power.
 
@@ -1260,8 +1258,7 @@ class TestingEconometrics:
         Error Models when the Regressors Include Lagged Dependent Variables." Econometrica, 46(6), 1293-1301.
 
         Also known as:
-        - Durbin-Watson Test: DW statistic, Durbin-Watson statistic, d statistic, first-order autocorrelation test,
-        autocorrelation test of residuals
+        - Durbin-Watson Test: DW statistic, Durbin-Watson statistic, d statistic
         - Breusch-Godfrey Test: BG test, serial correlation LM test, Godfrey test
 
         Referenced against:
@@ -1402,7 +1399,7 @@ class TestingEconometrics:
         Where y is the dependent series, X_A the regressors of model A with a constant, a their coefficients, hat(y_B) the
         fitted values of model B, u the error and SE the standard error. Under the null that model A is right, t is
         asymptotically standard normal and here taken as Student-t with the regression's degrees of freedom: model A is
-        rejected when the two-sided p-value is below the significance level (0.05 for the 5% level), as model B's fit
+        rejected when the two-sided p-value is below the significance level, as model B's fit
         adds to it. In small samples the test rejects a correct model too often, most of all
         when the rival has many regressors or the models fit poorly.
 
@@ -1423,9 +1420,9 @@ class TestingEconometrics:
         Where y is the dependent series, X_A the regressors of model A with a constant, Z_B the regressors of model B
         that model A does not have, a and b their coefficients, u the error, SSR_A and SSR the residual sums of squares
         of model A and of the combined model, q the number of columns of Z_B, n the number of observations and k the
-        number of parameters of the combined model. F is F(q, n - k) distributed under the null that model A
-        encompasses model B: model A is rejected when the p-value is below the significance level (0.05 for the 5%
-        level). With many added regressors it spends more degrees of freedom than the J Test, which adds only one.
+        number of parameters of the combined model. F is F(q, n - k) distributed under the null that model A encompasses
+        model B: model A is rejected when the p-value is below the significance level. With many added regressors it
+        spends more degrees of freedom than the J Test, which adds only one.
 
         The Cox Test of Cox (1961, 1962), in the form of Pesaran (1974) for linear regressions, compares the
         log-likelihoods of the two models with the difference expected if the tested model were right. It is the
@@ -1452,7 +1449,7 @@ class TestingEconometrics:
         Where SSR_A and SSR_B are the residual sums of squares of the two models, n the number of observations, X_A and
         X_B their regressors with a constant, hat(beta_A) the coefficients of model A, M_A the projection on the residual
         space of model A and I the identity matrix. q is asymptotically standard normal under the null that model A is
-        right: model A is rejected when the two-sided p-value is below the significance level (0.05 for the 5% level).
+        right: model A is rejected when the two-sided p-value is below the significance level.
         Like the J Test it rejects a correct model too often in small samples.
 
         For more information about the methods, see the following papers:
@@ -1471,7 +1468,7 @@ class TestingEconometrics:
         Sample Adjustments and Monte Carlo Evidence." Journal of Econometrics, 21(1), 133-154.
 
         Also known as:
-        - J Test: Davidson-MacKinnon J test, non-nested model test, model comparison test
+        - J Test: Davidson-MacKinnon J test
         - Encompassing Test: encompassing F-test, artificial nesting test
         - Cox Test: Cox-Pesaran test, Cox likelihood ratio test
 
@@ -1738,7 +1735,7 @@ class TestingEconometrics:
         error, RSS_r and RSS_u the residual sums of squares of the original and the augmented model, q = P - 1 the number
         of added terms, n the number of observations and k_u the number of parameters of the augmented model. F follows
         an F(q, n - k_u) distribution under the null: the linear form is rejected when the p-value is below the
-        significance level (0.05 for the 5% level). The powers of the fitted values are strongly correlated with each
+        significance level. The powers of the fitted values are strongly correlated with each
         other, so higher powers add little, and heteroskedasticity can also lead the test to reject.
 
         The Rainbow Test of Utts (1982) fits the regression on the central half of the sample and asks whether that fit
@@ -1754,11 +1751,11 @@ class TestingEconometrics:
 
         - F = ((SSR - SSR_c) / (n - n_c)) / (SSR_c / (n_c - k))
 
-        Where n is the number of observations, SSR and SSR_c the residual sums of squares of the regression fitted on the
-        full sample and on the central part, and k the number of parameters. F follows an F(n - n_c, n_c - k)
-        distribution under the null: the linear form is rejected when the p-value is below the significance level (0.05
-        for the 5% level). Here the centre is a span of time, so the test also rejects when the relation changed over
-        the sample, and a variance that is higher at the ends moves it too.
+        Where n is the number of observations, SSR and SSR_c the residual sums of squares of the regression fitted on
+        the full sample and on the central part, and k the number of parameters. F follows an F(n - n_c, n_c - k)
+        distribution under the null: the linear form is rejected when the p-value is below the significance level. Here
+        the centre is a span of time, so the test also rejects when the relation changed over the sample, and a variance
+        that is higher at the ends moves it too.
 
         The Harvey-Collier Test of Harvey and Collier (1977) uses the recursive residuals, the one-step-ahead forecast
         errors of the regression fitted on everything before each date. When the linear form is right these are
@@ -1779,7 +1776,7 @@ class TestingEconometrics:
         observations X(t-1), n the number of observations, k the number of parameters, m the number of recursive
         residuals (for t = k + 1, ..., n), bar(w) their mean and s_w their standard deviation. t is Student-t with m - 1
         degrees of freedom under the null: the linear form is rejected when the two-sided p-value is below the
-        significance level (0.05 for the 5% level). The order of the observations matters: it detects a misspecification
+        significance level. The order of the observations matters: it detects a misspecification
         that shows up along the time order of the sample, such as a curve in a trending regressor or a drifting relation.
 
         For more information about the methods, see the following papers:
@@ -1792,9 +1789,8 @@ class TestingEconometrics:
         Regression Analysis." Journal of Econometrics, 6(1), 103-119.
 
         Also known as:
-        - Ramsey RESET Test: RESET test, Ramsey RESET, regression specification error test, linearity test, functional
-        form test
-        - Rainbow Test: Utts test, Utts rainbow test, lack of fit test
+        - Ramsey RESET Test: RESET test, Ramsey RESET, regression specification error test
+        - Rainbow Test: Utts test, Utts rainbow test
         - Harvey-Collier Test: recursive residuals test, Harvey-Collier t-test
 
         Referenced against:
@@ -1927,7 +1923,7 @@ class TestingEconometrics:
         Where RSS_pooled is the residual sum of squares of the full-sample regression, RSS_1 and RSS_2 those of the
         regressions before and after the break date, k the number of parameters (including the constant) and n the total
         number of observations. F follows an F(k, n - 2 * k) distribution under the null of no break: a break at the
-        date is found when the p-value is below the significance level (0.05 for the 5% level). The date must be chosen
+        date is found when the p-value is below the significance level. The date must be chosen
         before looking at the data; testing many candidate dates and keeping the most significant overstates the
         evidence, which is what the Quandt-Andrews Test corrects. The test also assumes the same residual variance in
         both periods, and a change in variance alone can lead it to reject.
@@ -1950,7 +1946,7 @@ class TestingEconometrics:
 
         Where F(tau) is the Chow F-statistic with the break at date tau, searched over every date outside the first and
         last pi_0 of the sample (0.15 by default), k the number of parameters and Gamma the gamma function. No break is
-        rejected when the p-value is below the significance level (0.05 for the 5% level), or Sup F above the critical
+        rejected when the p-value is below the significance level, or Sup F above the critical
         values of Andrews (1993), which depend on k and pi_0. The test cannot find a break close to the ends of the
         sample, and with several breaks it points to one of them only.
 
@@ -1964,8 +1960,8 @@ class TestingEconometrics:
         Unknown Change Point." Econometrica, 61(4), 821-856.
 
         Also known as:
-        - Chow Test: Chow breakpoint test, structural break test, known break date test
-        - Quandt-Andrews Test: sup-F test, Quandt likelihood ratio test, QLR test, Andrews test, unknown break date test
+        - Chow Test: Chow breakpoint test
+        - Quandt-Andrews Test: sup-F test, Quandt likelihood ratio test, QLR test, Andrews test
 
         Args:
             break_date (str | None, optional): The date (e.g. "2021-06-30") at which to split the

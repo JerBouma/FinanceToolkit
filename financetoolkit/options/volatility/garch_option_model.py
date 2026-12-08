@@ -96,7 +96,7 @@ def get_heston_nandi_log_likelihood(
     ```
     """
     returns = np.asarray(excess_returns, dtype=float)
-    # (z_t — γ√h_t)² = (y_t — (λ + γ)h_t)² / h_t, so the recursion needs no square root, and
+    # (z_t - γ√h_t)² = (y_t - (λ + γ)h_t)² / h_t, so the recursion needs no square root, and
     # with ω > 0 and α, β ≥ 0 every variance is positive.
     shift = risk_premium + gamma
     variances = [first_variance]
@@ -297,7 +297,7 @@ def get_heston_nandi_price(
     get_heston_nandi_parameters), and the price follows from the moment generating function
     of the log price by Fourier inversion.
 
-    Under the risk-neutral measure the price of risk λ becomes —½ and the asymmetry γ becomes
+    Under the risk-neutral measure the price of risk λ becomes -½ and the asymmetry γ becomes
     γ* = γ + λ + ½. The moment generating function f(φ) = E[S_T^φ] = S^φ * exp(A + B * h)
     then follows from a backward recursion over the periods to expiration, and the
     characteristic function of X = ln(S_T / F) is priced with the Fourier pricer of the
@@ -315,7 +315,7 @@ def get_heston_nandi_price(
 
     Where S is the stock price, K is the strike price, r is the continuously compounded annual
     risk-free rate, q is the continuous dividend yield, T = periods_to_expiration /
-    periods_per_year, F = S * e^((r — q)T) the forward price, h the variance of the next
+    periods_per_year, F = S * e^((r - q)T) the forward price, h the variance of the next
     period, ω, α, β, γ and λ the parameters of get_heston_nandi_parameters (per period) and
     φ_X(u) = f(iu) / F^(iu), Re the real part, i the imaginary unit and Integral(0, Infinity, f) the integral
     of f over u from 0 to infinity. With α = 0 and β = 0 the variance is the constant ω, and the

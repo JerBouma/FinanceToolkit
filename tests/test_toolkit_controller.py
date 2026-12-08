@@ -2703,24 +2703,49 @@ def test_a_euro_risk_free_rate_is_the_semi_annual_aaa_spot_rate_on_the_trading_d
     assert monthly_rate.iloc[-1] == pytest.approx(semi_annual)
 
 
-def test_a_bond_market_closed_at_the_start_of_the_range_is_no_later_start(caplog):
+def test_the_first_days_of_a_range_take_the_last_quote_before_it(monkeypatch, caplog):
     """
-    A currency pair trades on the Sunday a range starts on, when the bond market is closed:
-    the first quote on the Monday covers that day as any closed day, without a warning.
+    A range that starts on a day without a quote (a weekend, a holiday of the bond market)
+    takes the last quote before it, so the rate of a day does not depend on where the range
+    starts, and there is no warning: the rate does not start later.
     """
+    from financetoolkit.economics.sources import ecb_model  # noqa: PLC0415
+
+    trading_days = historical_dataset.index
+    # A quote before the range, none on its first three days, then 0.02 from the fourth.
+    before = trading_days[0] - 3
+    continuous_rate = pd.concat(
+        [
+            pd.Series(0.04, index=pd.PeriodIndex([before], freq="D")),
+            pd.Series(0.02, index=trading_days[3:]),
+        ]
+    )
+    requests = []
+
+    def aaa_curve(start_date, end_date, aaa_only=False):
+        requests.append(start_date)
+        return pd.DataFrame({"10Y": continuous_rate})
+
+    monkeypatch.setattr(ecb_model, "get_yield_curve", aaa_curve)
+
     toolkit = Toolkit(
         tickers=["AAPL", "MSFT"],
         historical=historical_dataset,
-        start_date=str(historical_dataset.index[0]),
-        end_date=str(historical_dataset.index[-1]),
+        start_date=str(trading_days[0]),
+        end_date=str(trading_days[-1]),
+        risk_free_rate="eur_10y",
         sleep_timer=False,
     )
-    rate = pd.DataFrame({"Adj Close": 0.04}, index=historical_dataset.index[1:])
-
     with caplog.at_level("WARNING"):
-        toolkit._warn_before_first_rate(rate, "Treasury yield")
-        assert "starts on" not in caplog.text
+        toolkit.get_historical_data()
+    daily_rate = toolkit._daily_risk_free_rate["Adj Close"]
 
-        # A rate that starts weeks into the range still warns, counting the days before it.
-        toolkit._warn_before_first_rate(rate.iloc[10:], "Treasury yield")
-        assert "the 11 trading days before it" in caplog.text
+    # Looked up from two weeks before the range, and returned from its start on.
+    assert requests == [
+        str(trading_days[0].to_timestamp().date() - pd.Timedelta(days=14))
+    ]
+    assert daily_rate.index[0] == trading_days[0]
+    on_trading_days = daily_rate.reindex(trading_days)
+    assert np.allclose(on_trading_days.iloc[:3], 2 * np.expm1(0.04 / 2))
+    assert np.allclose(on_trading_days.iloc[3:], 2 * np.expm1(0.02 / 2))
+    assert "starts on" not in caplog.text

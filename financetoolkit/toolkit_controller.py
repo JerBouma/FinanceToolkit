@@ -127,9 +127,10 @@ if TYPE_CHECKING:
 logger_model.setup_logger()
 logger = logger_model.get_logger()
 
-# The longest a bond market is closed (a long weekend around a holiday), in calendar days:
-# a risk free rate that starts later than this after the first trading day starts later.
-MARKET_CLOSURE_DAYS = 7
+# How far before the date range the risk free rate is looked up, in calendar days, so the
+# first days of the range take the last quote before it: longer than a bond market is closed
+# (a long weekend around a holiday).
+RATE_LOOKBACK_DAYS = 14
 # The price columns that hold the rate in the risk free rate data, as in the Treasury data.
 RATE_COLUMNS = ["Open", "High", "Low", "Close", "Adj Close"]
 
@@ -6854,8 +6855,17 @@ class Toolkit:
                     self._daily_treasury_data
                 )
                 if risk_free_rate is not None:
-                    self._daily_risk_free_rate = self._daily_treasury_data.xs(
-                        risk_free_rate, level=1, axis=1
+                    self._daily_risk_free_rate = self._carry_in_last_quote(
+                        pd.concat(
+                            [
+                                self._get_treasury_quotes_before_start(
+                                    risk_free_rate, treasury_names, divide_ohlc_by
+                                ),
+                                self._daily_treasury_data.xs(
+                                    risk_free_rate, level=1, axis=1
+                                ),
+                            ]
+                        )
                     )
 
             if self._daily_treasury_data.empty:
@@ -9666,7 +9676,14 @@ class Toolkit:
         start_date = self._start_date or "2004-09-06"
         end_date = self._end_date or datetime.today().strftime("%Y-%m-%d")
 
-        curve = ecb_model.get_yield_curve(start_date, end_date, aaa_only=True)
+        # From before the range, so its first days take the last quote before it.
+        curve = ecb_model.get_yield_curve(
+            (pd.Timestamp(start_date) - pd.Timedelta(days=RATE_LOOKBACK_DAYS)).strftime(
+                "%Y-%m-%d"
+            ),
+            end_date,
+            aaa_only=True,
+        )
         continuous_rate = (
             curve[maturity].dropna()
             if not curve.empty and maturity in curve.columns
@@ -9696,20 +9713,18 @@ class Toolkit:
         rate = rate.reindex(rate.index.union(trading_days)).ffill()
         rate.index.name = "Date"
 
-        return rate
+        return self._carry_in_last_quote(rate)
 
     def _warn_before_first_rate(self, rate: pd.DataFrame, name: str) -> None:
         """
         Warns when the risk free rate starts after the first trading day of the historical
         data, counting the trading days before its first quote. The calculations give those
         days the first quote (see `align_annualized_rate` in the risk helpers), so the warning
-        says which part of the results rests on a rate from a later date.
+        says which part of the results rests on a rate from a later date. The rate starts with
+        the last quote before the range (`_carry_in_last_quote`), so only a rate whose history
+        starts later warns, such as the euro area curve before 6 September 2004.
 
-        Only a rate whose history starts later warns, such as the euro area curve before
-        6 September 2004. A bond market that is closed at the start of the range (a weekend
-        a currency pair trades on, a holiday) leaves a few days without a quote, which the
-        first quote covers as it covers any closed day, so a first quote within a week of the
-        first trading day does not warn.
+        The warning qualifies the answers of the MCP server, which names it beside the results.
 
         Args:
             rate (pd.DataFrame): The daily risk free rate, with the rate in the Adj Close column.
@@ -9729,13 +9744,91 @@ class Toolkit:
             ]
         days_before = int((trading_days < first_quote).sum())
 
-        if days_before and (first_quote - trading_days.min()).n > MARKET_CLOSURE_DAYS:
+        if days_before:
             logger.warning(
                 "The %s starts on %s, so the %d trading days before it take its first rate.",
                 name,
                 first_quote,
                 days_before,
+                extra=logger_model.QUALIFIES_ANSWER,
             )
+
+    def _carry_in_last_quote(self, rate: pd.DataFrame) -> pd.DataFrame:
+        """
+        Starts the daily risk free rate on the start date of the Toolkit with the last quote
+        before it, when the start date has no quote of its own (a weekend, a holiday of the
+        bond market). The rate on the first days of the range is then the one that held on
+        them, whatever date the range starts on, as on every later day without a quote.
+
+        Args:
+            rate (pd.DataFrame): The daily risk free rate, looked up from up to
+                `RATE_LOOKBACK_DAYS` before the start date.
+
+        Returns:
+            pd.DataFrame: The rate from the start date on. Return and Cumulative Return stay
+            empty on the carried day, as no return was realized on it.
+        """
+        if rate.empty or not self._start_date:
+            return rate
+
+        start = pd.Period(self._start_date, freq="D")
+        earlier = rate.loc[rate.index < start].ffill()
+        rate = rate.loc[rate.index >= start]
+
+        if earlier.empty or start in rate.index:
+            return rate
+
+        carried = earlier.iloc[[-1]].set_axis(
+            pd.PeriodIndex([start], freq="D", name=rate.index.name)
+        )
+        carried[
+            [column for column in ("Return", "Cumulative Return") if column in carried]
+        ] = np.nan
+
+        return pd.concat([carried, rate])
+
+    def _get_treasury_quotes_before_start(
+        self,
+        maturity: str,
+        treasury_names: dict[str, str],
+        divide_ohlc_by: int | float | None,
+    ) -> pd.DataFrame:
+        """
+        The Treasury yield of the Toolkit's risk free rate over the `RATE_LOOKBACK_DAYS` before
+        its start date, whose last quote the first days of the range take
+        (`_carry_in_last_quote`).
+
+        Args:
+            maturity (str): The maturity, such as "10 Year".
+            treasury_names (dict[str, str]): The maturity of each Treasury ticker.
+            divide_ohlc_by (int | float | None): As for the Treasury data, 100 for decimals.
+
+        Returns:
+            pd.DataFrame: The yields before the start date, empty without a start date.
+        """
+        if not self._start_date:
+            return pd.DataFrame()
+
+        ticker = next(
+            ticker for ticker, name in treasury_names.items() if name == maturity
+        )
+        start = pd.Timestamp(self._start_date)
+        earlier, _ = _get_historical_data(
+            tickers=[ticker],
+            api_key=self._api_key,
+            enforce_source=self._enforce_source,
+            start=(start - pd.Timedelta(days=RATE_LOOKBACK_DAYS)).strftime("%Y-%m-%d"),
+            end=(start - pd.Timedelta(days=1)).strftime("%Y-%m-%d"),
+            divide_ohlc_by=divide_ohlc_by,
+            rounding=None,
+            show_errors=False,
+            sleep_timer=self._sleep_timer,
+            log_message="Obtaining treasury data",
+            user_subscription=self._fmp_plan,
+            cache=self._cache,
+        )
+
+        return earlier.xs(ticker, level=1, axis=1) if not earlier.empty else earlier
 
     def _align_treasury_data_to_trading_days(
         self, treasury_data: pd.DataFrame

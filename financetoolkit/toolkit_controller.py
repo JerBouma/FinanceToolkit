@@ -9,6 +9,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
+import numpy as np
 import pandas as pd
 
 from financetoolkit import currencies_model, earnings_model, finra_model
@@ -100,6 +101,10 @@ from financetoolkit.utilities.transform_model import (
     transform_result,
     transform_time_series,
 )
+from financetoolkit.utilities.validation_model import (
+    EURO_RISK_FREE_RATES,
+    TREASURY_RISK_FREE_RATES,
+)
 
 if TYPE_CHECKING:
     # TYPE_CHECKING only: the module controllers are imported when first used, so that
@@ -121,6 +126,9 @@ if TYPE_CHECKING:
 # Displays messages, warnings and errors when the Finance Toolkit hits issues.
 logger_model.setup_logger()
 logger = logger_model.get_logger()
+
+# The price columns that hold the rate in the risk free rate data, as in the Treasury data.
+RATE_COLUMNS = ["Open", "High", "Low", "Close", "Adj Close"]
 
 # ruff: noqa: E501
 
@@ -255,8 +263,13 @@ class Toolkit:
             server reads and writes, False retrieves everything every time and a string is the path to a dedicated
             cache folder or database file. Defaults to None, which caches unless the FINANCE_TOOLKIT_CACHE_ENABLED environment
             variable is set to 0.
-            risk_free_rate (str): The risk-free rate identifier ('13w', '5y', '10y', '30y'). Based on US Treasury Yields.
-            Used for calculations like Excess Returns. Defaults to "10y".
+            risk_free_rate (str): The risk free rate of the calculations that use one, such as excess returns, the
+            Sharpe ratio, the CAPM and option prices. Options are: "13w", "5y", "10y" and "30y" (the US Treasury
+            yields of those maturities) and "eur_3m", "eur_6m", "eur_1y", "eur_2y", "eur_3y", "eur_5y", "eur_7y",
+            "eur_10y", "eur_15y", "eur_20y" and "eur_30y" (the spot rate of that maturity on the ECB's euro area
+            yield curve of the AAA-rated central governments, available from 6 September 2004). The euro spot
+            rates are continuously compounded at the source and converted to semi-annual compounding, the
+            convention of the Treasury yields, so every calculation reads them the same way. Defaults to "10y".
             benchmark_ticker (str | None): The benchmark ticker (e.g., 'SPY' for S&P 500). Used for comparative analysis
             (CAPM, Alpha, Beta). Defaults to "SPY". Set to None to disable benchmark comparison.
             enforce_source (str | None): Enforce data source ('FinancialModelingPrep' or 'YahooFinance').
@@ -507,6 +520,13 @@ class Toolkit:
             tickers="AMZN",
             benchmark_ticker="^DJI",
             risk_free_rate="30y",
+            api_key="FINANCIAL_MODELING_PREP_KEY")
+
+        # A European stock against the euro area's 10-year AAA spot rate
+        toolkit = Toolkit(
+            tickers="ASML.AS",
+            benchmark_ticker="^STOXX50E",
+            risk_free_rate="eur_10y",
             api_key="FINANCIAL_MODELING_PREP_KEY")
         ```
         """
@@ -3208,7 +3228,12 @@ class Toolkit:
                 "The enforce_source parameter must be either 'FinancialModelingPrep' or 'YahooFinance'."
             )
 
-        if self._daily_risk_free_rate.empty or overwrite:
+        # A euro rate is built after the prices below, on their trading days.
+        risk_free_rate_retrieved = self._daily_risk_free_rate.empty or overwrite
+        if (
+            risk_free_rate_retrieved
+            and self._risk_free_rate not in EURO_RISK_FREE_RATES
+        ):
             self.get_treasury_data(
                 risk_free_rate=self._risk_free_rate,
                 show_errors=False,
@@ -3298,6 +3323,19 @@ class Toolkit:
                 "Date"
             )
 
+        if risk_free_rate_retrieved:
+            if self._risk_free_rate in EURO_RISK_FREE_RATES:
+                self._daily_risk_free_rate = self._get_euro_risk_free_rate()
+            # Once per retrieval, now that the trading days are known.
+            self._warn_before_first_rate(
+                self._daily_risk_free_rate,
+                (
+                    "euro area AAA spot rate"
+                    if self._risk_free_rate in EURO_RISK_FREE_RATES
+                    else "Treasury yield"
+                ),
+            )
+
         if period == "daily":
             historical_data = self._daily_historical_data.loc[
                 self._start_date : self._end_date, :
@@ -3306,9 +3344,26 @@ class Toolkit:
 
         elif period in ("weekly", "monthly", "quarterly", "yearly"):
             if getattr(self, f"_{period}_risk_free_rate").empty or overwrite:
-                self.get_treasury_data(
-                    period=period, risk_free_rate=self._risk_free_rate
-                )
+                if self._risk_free_rate in EURO_RISK_FREE_RATES:
+                    # The rate of a period is the average of its daily rates, as for the
+                    # Treasury yields (see _average_risk_free_rate).
+                    setattr(
+                        self,
+                        f"_{period}_risk_free_rate",
+                        (
+                            _calculate_period_average(
+                                period=period,
+                                daily_data=self._daily_risk_free_rate,
+                                columns=RATE_COLUMNS,
+                            )
+                            if not self._daily_risk_free_rate.empty
+                            else pd.DataFrame()
+                        ),
+                    )
+                else:
+                    self.get_treasury_data(
+                        period=period, risk_free_rate=self._risk_free_rate
+                    )
 
             # Every module (risk, performance, models, ...) asks for a period again each
             # time it is accessed, so the conversion is kept until the daily data it was made
@@ -6711,12 +6766,7 @@ class Toolkit:
         | 2025-11 |    0.037  |   0.036  |    0.0402 |    0.0466 |
         | 2025-12 |    0.0355 |   0.0372 |    0.0416 |    0.0484 |
         """
-        risk_free_names = {
-            "13w": "13 Week",
-            "5y": "5 Year",
-            "10y": "10 Year",
-            "30y": "30 Year",
-        }
+        risk_free_names = TREASURY_RISK_FREE_RATES
         treasury_names = {
             "^IRX": "13 Week",
             "^FVX": "5 Year",
@@ -6733,7 +6783,9 @@ class Toolkit:
         # available; risk_free_rate only narrows what is returned.
         requested_maturity = risk_free_names[risk_free_rate] if risk_free_rate else None
         risk_free_rate_tickers = list(treasury_names)
-        risk_free_rate = risk_free_names[self._risk_free_rate]
+        # The Toolkit's own risk free rate is set from the Treasury data only when it is a
+        # Treasury yield; a euro rate comes from the ECB (see _get_euro_risk_free_rate).
+        risk_free_rate = risk_free_names.get(self._risk_free_rate)
 
         specific_rates = (
             [
@@ -6785,9 +6837,10 @@ class Toolkit:
                 self._daily_treasury_data = self._align_treasury_data_to_trading_days(
                     self._daily_treasury_data
                 )
-                self._daily_risk_free_rate = self._daily_treasury_data.xs(
-                    risk_free_rate, level=1, axis=1
-                )
+                if risk_free_rate is not None:
+                    self._daily_risk_free_rate = self._daily_treasury_data.xs(
+                        risk_free_rate, level=1, axis=1
+                    )
 
             if self._daily_treasury_data.empty:
                 logger.debug(
@@ -6809,15 +6862,16 @@ class Toolkit:
                 rounding=None,
             )
             setattr(self, f"_{period}_treasury_data", treasury_data)
-            setattr(
-                self,
-                f"_{period}_risk_free_rate",
-                self._average_risk_free_rate(
-                    period=period,
-                    treasury_data=treasury_data,
-                    risk_free_rate=risk_free_rate,
-                ),
-            )
+            if risk_free_rate is not None:
+                setattr(
+                    self,
+                    f"_{period}_risk_free_rate",
+                    self._average_risk_free_rate(
+                        period=period,
+                        treasury_data=treasury_data,
+                        risk_free_rate=risk_free_rate,
+                    ),
+                )
         else:
             raise ValueError(
                 "Please choose from daily, weekly, monthly, quarterly or yearly as period."
@@ -9500,6 +9554,96 @@ class Toolkit:
         ]
 
         return period_rate
+
+    def _get_euro_risk_free_rate(self) -> pd.DataFrame:
+        """
+        Builds the daily risk free rate from the euro area AAA government curve of the ECB, at
+        the maturity of the Toolkit's risk_free_rate, in the shape of the Treasury rate: the
+        rate in the price columns, a decimal.
+
+        The ECB's spot rates are continuously compounded. They are converted to semi-annual
+        compounding, y = 2 * (exp(r / 2) - 1), the convention of the Treasury yields, so every
+        module reads the rate the same way whichever one is chosen (the option models convert
+        it back to the continuous rate exactly). The rate is carried forward over the trading
+        days of the historical data the euro bond market was closed. The dates before its first
+        quote (6 September 2004) take that first quote in the calculations, as for the Treasury
+        yields, with a warning that counts them.
+
+        Returns:
+            pd.DataFrame: The rate in the Open, High, Low, Close and Adj Close columns, indexed
+            by day, unrounded; empty when the ECB has no rate in the date range.
+        """
+        # Imported when first used, as the economics sources are.
+        from financetoolkit.economics.sources import ecb_model  # noqa: PLC0415
+
+        maturity = EURO_RISK_FREE_RATES[self._risk_free_rate]
+        start_date = self._start_date or "2004-09-06"
+        end_date = self._end_date or datetime.today().strftime("%Y-%m-%d")
+
+        curve = ecb_model.get_yield_curve(start_date, end_date, aaa_only=True)
+        continuous_rate = (
+            curve[maturity].dropna()
+            if not curve.empty and maturity in curve.columns
+            else pd.Series(dtype=float)
+        )
+
+        if continuous_rate.empty:
+            logger.warning(
+                "The ECB has no %s spot rate of the euro area AAA curve between %s and %s (the "
+                "curve starts on 6 September 2004), so the calculations that use the risk free "
+                "rate are empty.",
+                maturity,
+                start_date,
+                end_date,
+            )
+            return pd.DataFrame()
+
+        semi_annual_rate = 2 * np.expm1(continuous_rate / 2)
+        rate = pd.DataFrame({column: semi_annual_rate for column in RATE_COLUMNS})
+
+        # Carried over the trading days the euro bond market was closed, as the Treasury yields
+        # are (see _align_treasury_data_to_trading_days).
+        trading_days = self._daily_historical_data.index
+        trading_days = trading_days[
+            (trading_days >= rate.index.min()) & (trading_days <= rate.index.max())
+        ]
+        rate = rate.reindex(rate.index.union(trading_days)).ffill()
+        rate.index.name = "Date"
+
+        return rate
+
+    def _warn_before_first_rate(self, rate: pd.DataFrame, name: str) -> None:
+        """
+        Warns when the risk free rate starts after the first trading day of the historical
+        data, counting the trading days before its first quote. The calculations give those
+        days the first quote (see align_annualized_rate in the risk helpers), so the warning
+        says which part of the results rests on a rate from a later date.
+
+        Args:
+            rate (pd.DataFrame): The daily risk free rate, with the rate in the Adj Close column.
+            name (str): The rate as the warning names it, e.g. "10 Year Treasury yield".
+        """
+        if rate.empty or self._daily_historical_data.empty:
+            return
+
+        first_quote = rate["Adj Close"].first_valid_index()
+        if first_quote is None:
+            return
+
+        trading_days = self._daily_historical_data.index
+        if self._start_date:
+            trading_days = trading_days[
+                trading_days >= pd.Period(self._start_date, freq="D")
+            ]
+        days_before = int((trading_days < first_quote).sum())
+
+        if days_before:
+            logger.warning(
+                "The %s starts on %s, so the %d trading days before it take its first rate.",
+                name,
+                first_quote,
+                days_before,
+            )
 
     def _align_treasury_data_to_trading_days(
         self, treasury_data: pd.DataFrame

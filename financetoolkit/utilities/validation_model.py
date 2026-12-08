@@ -12,7 +12,28 @@ from financetoolkit.utilities import logger_model
 
 logger = logger_model.get_logger()
 
-RISK_FREE_RATE_OPTIONS = ["13w", "5y", "10y", "30y"]
+# The risk free rates a Toolkit can use: the US Treasury yields, by their Yahoo Finance
+# names, and the spot rates of the euro area AAA government curve of the ECB, by maturity.
+TREASURY_RISK_FREE_RATES = {
+    "13w": "13 Week",
+    "5y": "5 Year",
+    "10y": "10 Year",
+    "30y": "30 Year",
+}
+EURO_RISK_FREE_RATES = {
+    "eur_3m": "3M",
+    "eur_6m": "6M",
+    "eur_1y": "1Y",
+    "eur_2y": "2Y",
+    "eur_3y": "3Y",
+    "eur_5y": "5Y",
+    "eur_7y": "7Y",
+    "eur_10y": "10Y",
+    "eur_15y": "15Y",
+    "eur_20y": "20Y",
+    "eur_30y": "30Y",
+}
+RISK_FREE_RATE_OPTIONS = [*TREASURY_RISK_FREE_RATES, *EURO_RISK_FREE_RATES]
 ENFORCE_SOURCE_OPTIONS = [None, "FinancialModelingPrep", "YahooFinance"]
 INTRADAY_PERIOD_OPTIONS = ["1min", "5min", "15min", "30min", "1hour"]
 
@@ -137,7 +158,10 @@ def validate_toolkit_parameters(
         )
 
     if risk_free_rate not in RISK_FREE_RATE_OPTIONS:
-        raise ValueError("Please select a valid risk free rate (13w, 5y, 10y or 30y)")
+        raise ValueError(
+            "Please select a valid risk free rate: "
+            f"{', '.join(RISK_FREE_RATE_OPTIONS)}."
+        )
 
     if enforce_source not in ENFORCE_SOURCE_OPTIONS:
         raise ValueError(

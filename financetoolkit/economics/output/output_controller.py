@@ -237,14 +237,13 @@ class OutputEconomics:
         Statistics report it, or against the same quarter a year earlier. It is not annualized, so a US figure is about a
         quarter of the annualized rate the Bureau of Economic Analysis headlines.
 
-        The formula is as follows, quarter on quarter (the default) against Real GDP(t-1) and year over year against
-        Real GDP(t-4):
+        The formula is as follows:
 
         - GDP Growth = Real GDP / Real GDP(t-1) - 1
-        - GDP Growth = Real GDP / Real GDP(t-4) - 1
 
-        Where Real GDP is the seasonally and calendar adjusted GDP in chain-linked volumes. The growth is a decimal
-        fraction (0.006 for 0.6%).
+        Where Real GDP is the seasonally and calendar adjusted GDP in chain-linked volumes and Real GDP(t-1) that of the
+        quarter before. The growth is a decimal fraction (0.006 for 0.6%). The year-on-year growth compares a quarter
+        with the same quarter a year earlier, four quarters back, in place of the quarter before.
 
         For more information, see the following source:
 

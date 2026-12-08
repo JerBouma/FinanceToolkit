@@ -57,6 +57,39 @@ SECURITIES_URL = "https://www.treasurydirect.gov/TA_WS/securities/search"
 # The kinds of security the service is asked for, as it names them.
 AUCTIONED_TYPES = ("Bill", "Note", "Bond", "TIPS", "FRN")
 
+# The results of an auction, with the names the Fiscal Data API's auctions dataset gives the
+# same fields, so that both sources of the Treasury's auction results read alike. The amounts
+# are the competitive awards per class of bidder and the totals over every bidder, the Federal
+# Reserve included, as in the auctions dataset.
+AUCTION_RESULT_FIELDS = {
+    "competitiveAuctionCloseDate": "auction_date",
+    "securityType": "security_type",
+    "securityTerm": "security_term",
+    "cusip": "cusip",
+    "issueDate": "issue_date",
+    "maturityDate": "maturity_date",
+    "reopening": "reopening",
+    "interestRate": "int_rate",
+    "highYield": "high_yield",
+    "investmentRate": "high_investment_rate",
+    "highRate": "high_discnt_rate",
+    "bidToCoverRatio": "bid_to_cover_ratio",
+    "offeringAmount": "offering_amt",
+    "grandTotalParRecognized": "total_tendered",
+    "grandTotalParAwarded": "total_accepted",
+    "primaryDealersCompetitiveParAwarded": "primary_dealer_accepted",
+    "directBiddersCompetitiveParAwarded": "direct_bidder_accepted",
+    "indirectBiddersCompetitiveParAwarded": "indirect_bidder_accepted",
+    "cashManagementBill": "cash_management_bill_cmb",
+    "inflationProtected": "inflation_index_security",
+    "floatingRate": "floating_rate",
+}
+
+# The search selects auctions by issue date, which follows the auction by at most 16 days
+# (a bond or TIPS settled mid-month) since 1979, so the issue dates asked for run a month past
+# the last auction date.
+ISSUE_LAG_DAYS = 31
+
 ROW = re.compile(r"<tr>(.*?)</tr>", re.S)
 CELL = re.compile(r"<td[^>]*>(.*?)</td>", re.S)
 TOKEN = re.compile(r'name="_csrf"\s+value="([^"]+)"')
@@ -320,4 +353,67 @@ def get_auctioned_securities(
         entity=f"{security_type}:{security_term or 'all'}",
         fetch=fetch,
         description=description,
+    )
+
+
+def get_auction_results(
+    start_date: str, end_date: str, failures: dict[str, str] | None = None
+) -> pd.DataFrame:
+    """
+    Retrieves the Treasury auctions held between two dates, with their results, from
+    TreasuryDirect's securities service, which publishes an auction's results as soon as it
+    closes. Auctions that are announced but not yet held have no results. The answer changes
+    with each auction, so it is cached for a day.
+
+    Args:
+        start_date (str): The first auction date (YYYY-MM-DD).
+        end_date (str): The last auction date (YYYY-MM-DD).
+        failures (dict[str, str] | None): Where a failed request is recorded instead of
+            logged, with its reason (such as "USTreasury answered HTTP 500"), for a caller
+            that reports it with what it returns instead. Defaults to None.
+
+    Returns:
+        pd.DataFrame: One row per auction with the fields of AUCTION_RESULT_FIELDS under the
+        names the Fiscal Data API gives them, as published (text, rates in percent, dates as
+        YYYY-MM-DD), empty when no auction falls between the dates.
+
+    Raises:
+        ValueError: When the answer is not a list of auctions, which means the service
+            changed its format.
+    """
+    issued_until = (
+        date.fromisoformat(end_date) + timedelta(days=ISSUE_LAG_DAYS)
+    ).isoformat()
+    query = f"?format=json&startDate={start_date}&endDate={issued_until}"
+    description = f"TreasuryDirect auction results from {start_date} to {end_date}"
+
+    def fetch() -> pd.DataFrame:
+        records = get_request(
+            f"{SECURITIES_URL}{query}", timeout=120, extra_headers=TOOLKIT_HEADERS
+        ).json()
+        if not isinstance(records, list):
+            raise ValueError(f"The {description} came back without a list of auctions.")
+        if not records:
+            return pd.DataFrame(columns=list(AUCTION_RESULT_FIELDS.values()))
+
+        frame = pd.DataFrame(records)
+        require_columns(frame, set(AUCTION_RESULT_FIELDS), description)
+        frame = frame[list(AUCTION_RESULT_FIELDS)].rename(columns=AUCTION_RESULT_FIELDS)
+        frame = frame.replace("", pd.NA)
+        for column in ["auction_date", "issue_date", "maturity_date"]:
+            frame[column] = frame[column].str[:10]
+
+        auction_dates = frame["auction_date"].astype(str)
+        return frame[
+            (auction_dates >= start_date) & (auction_dates <= end_date)
+        ].reset_index(drop=True)
+
+    return collect_cached_data(
+        source=policy_model.US_TREASURY,
+        dataset="securities",
+        entity=f"auctions:{start_date}:{end_date}",
+        fetch=fetch,
+        description=description,
+        expect_empty=True,
+        failures=failures,
     )

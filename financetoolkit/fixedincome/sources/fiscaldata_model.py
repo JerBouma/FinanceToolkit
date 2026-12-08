@@ -2,7 +2,7 @@
 
 __docformat__ = "google"
 
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from urllib.parse import urlencode
 
 import pandas as pd
@@ -10,7 +10,12 @@ import pandas as pd
 from financetoolkit import helpers
 from financetoolkit.cache import policy_model
 from financetoolkit.economics.helpers import collect_cached_data, require_columns
+from financetoolkit.fixedincome.sources import treasurydirect_model
+from financetoolkit.utilities import logger_model
+from financetoolkit.utilities.logger_model import QUALIFIES_ANSWER
 from financetoolkit.utilities.requests_model import get_request
+
+logger = logger_model.get_logger()
 
 # The US Treasury's Fiscal Data API publishes the announcement and results of every
 # Treasury auction from 1979 on, without an API key.
@@ -77,6 +82,30 @@ def _security_type(record: pd.DataFrame) -> pd.Series:
     return security_type
 
 
+def _format_auctions(frame: pd.DataFrame, description: str) -> pd.DataFrame:
+    """
+    Gives the auctions as published, with the Fiscal Data API's field names, the names,
+    units and types of FIELDS: the kind of security, rates as decimals and amounts in dollars.
+
+    Args:
+        frame (pd.DataFrame): One row per auction with the fields as published, missing
+            values as NA.
+        description (str): What the auctions are, used when a field is missing.
+
+    Returns:
+        pd.DataFrame: One row per auction with the fields in FIELDS.
+    """
+    require_columns(frame, {"auction_date", "security_type", "cusip"}, description)
+    frame = frame.assign(security_type=_security_type(frame))
+
+    frame = frame.reindex(columns=list(FIELDS)).rename(columns=FIELDS)
+    for column in PERCENT_FIELDS:
+        frame[column] = pd.to_numeric(frame[column], errors="coerce") / 100
+    for column in [*AMOUNT_FIELDS, "Bid-to-Cover Ratio"]:
+        frame[column] = pd.to_numeric(frame[column], errors="coerce")
+    return frame.reset_index(drop=True)
+
+
 def _get_year(year: int) -> pd.DataFrame:
     """
     Retrieves the auctions of one year. A past year no longer changes once its results are
@@ -114,16 +143,9 @@ def _get_year(year: int) -> pd.DataFrame:
         if not records:
             return pd.DataFrame()
 
-        frame = pd.DataFrame(records).replace("null", pd.NA)
-        require_columns(frame, {"auction_date", "security_type", "cusip"}, description)
-        frame["security_type"] = _security_type(frame)
-
-        frame = frame.reindex(columns=list(FIELDS)).rename(columns=FIELDS)
-        for column in PERCENT_FIELDS:
-            frame[column] = pd.to_numeric(frame[column], errors="coerce") / 100
-        for column in [*AMOUNT_FIELDS, "Bid-to-Cover Ratio"]:
-            frame[column] = pd.to_numeric(frame[column], errors="coerce")
-        return frame.reset_index(drop=True)
+        return _format_auctions(
+            pd.DataFrame(records).replace("null", pd.NA), description
+        )
 
     return collect_cached_data(
         source=policy_model.US_TREASURY,
@@ -135,11 +157,60 @@ def _get_year(year: int) -> pd.DataFrame:
     )
 
 
+def _get_recent_auctions(start_date: str, end_date: str) -> pd.DataFrame:
+    """
+    Retrieves the auctions the Fiscal Data API has not published the results of yet from
+    TreasuryDirect, which publishes the same results of the Treasury as soon as an auction
+    closes. When TreasuryDirect cannot be reached either, that is logged as a warning that
+    qualifies the answer.
+
+    Args:
+        start_date (str): The first auction date (YYYY-MM-DD).
+        end_date (str): The last auction date (YYYY-MM-DD).
+
+    Returns:
+        pd.DataFrame: One row per auction with the fields in FIELDS, empty when there is
+        none or TreasuryDirect cannot be reached.
+    """
+    description = f"Treasury auction results from {start_date} to {end_date}"
+    failures: dict[str, str] = {}
+
+    try:
+        results = treasurydirect_model.get_auction_results(
+            start_date, end_date, failures
+        )
+    except ValueError as error:
+        failures["format"] = str(error)
+        results = pd.DataFrame()
+
+    if failures:
+        logger.warning(
+            "No Treasury auction data is available for %s to %s: the Fiscal Data API has not "
+            "published these auctions yet and TreasuryDirect could not be used (%s).",
+            start_date,
+            end_date,
+            "; ".join(failures.values()),
+            extra=QUALIFIES_ANSWER,
+        )
+        return pd.DataFrame(columns=list(FIELDS.values()))
+
+    if results.empty:
+        return pd.DataFrame(columns=list(FIELDS.values()))
+
+    return _format_auctions(results, description)
+
+
 def get_treasury_auctions(start_date: str, end_date: str) -> pd.DataFrame:
     """
     Retrieves the US Treasury auctions (bills, notes, bonds, TIPS and floating rate notes)
     held between two dates from the Treasury's Fiscal Data API, one request per year.
     Auctions that are announced but not yet held have no results.
+
+    The Fiscal Data API publishes the results some days after an auction, and at times
+    stops adding them for weeks. The auctions after the last one it has results for come
+    from TreasuryDirect, the Treasury's auction service the Fiscal Data API takes them from,
+    with the same fields, units and spelling. An auction both have keeps the Fiscal Data
+    API's row, unless only TreasuryDirect has its results.
 
     Args:
         start_date (str): The first auction date (YYYY-MM-DD).
@@ -164,12 +235,44 @@ def get_treasury_auctions(start_date: str, end_date: str) -> pd.DataFrame:
         for frame in helpers.run_in_parallel(_get_year, [(year,) for year in years])
         if not frame.empty
     ]
+
+    # The auctions after the last one with results, in the years retrieved, which covers
+    # both the auctions the Fiscal Data API lists without results and those it lacks.
+    published = [
+        frame.loc[frame["Total Accepted"].notna(), "Auction Date"].max()
+        for frame in frames
+        if frame["Total Accepted"].notna().any()
+    ]
+    recent_start = (
+        max(
+            start_date,
+            (date.fromisoformat(max(published)) + timedelta(days=1)).isoformat(),
+        )
+        if published
+        else start_date
+    )
+    if recent_start <= end_date:
+        recent = _get_recent_auctions(recent_start, end_date)
+        if not recent.empty:
+            frames.append(recent)
+
     if not frames:
         return pd.DataFrame(columns=list(FIELDS.values()))
 
     auctions = pd.concat(frames, ignore_index=True)
     dates = auctions["Auction Date"].astype(str)
     auctions = auctions[(dates >= start_date) & (dates <= end_date)]
+
+    # Rows with results come first, the Fiscal Data API's before TreasuryDirect's, so the
+    # one kept of an auction both list is the Fiscal Data API's unless only TreasuryDirect
+    # has its results.
+    auctions = (
+        auctions.sort_values(
+            "Total Accepted", key=lambda values: values.isna(), kind="stable"
+        )
+        .drop_duplicates(subset=["CUSIP", "Auction Date"])
+        .sort_index()
+    )
     return auctions.sort_values("Auction Date", kind="stable").reset_index(drop=True)
 
 

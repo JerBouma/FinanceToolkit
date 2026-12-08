@@ -1,12 +1,18 @@
 """US Treasury Fiscal Data Auction Model Tests"""
 
+import json
 from datetime import datetime
+from pathlib import Path
 
 import pandas as pd
 import pytest
+import requests
 
 from financetoolkit.cache.cache_controller import clear_active_cache
-from financetoolkit.fixedincome.sources import fiscaldata_model
+from financetoolkit.fixedincome.sources import fiscaldata_model, treasurydirect_model
+from financetoolkit.mcp_server.registry.diagnostics_model import MISSING_DATA_PATTERN
+
+DATASETS = Path(__file__).resolve().parents[1] / "datasets"
 
 
 @pytest.fixture(autouse=True)
@@ -84,6 +90,11 @@ def test_auctions_are_converted_and_classified(monkeypatch):
         return FakeResponse({"data": data, "meta": {"total-pages": 2}})
 
     monkeypatch.setattr(fiscaldata_model, "get_request", fake_request)
+    monkeypatch.setattr(
+        treasurydirect_model,
+        "get_request",
+        lambda url, timeout, extra_headers: FakeResponse([]),
+    )
 
     auctions = fiscaldata_model.get_treasury_auctions(f"{year}-01-01", f"{year}-01-31")
 
@@ -114,6 +125,146 @@ def test_years_without_auctions(monkeypatch):
         "get_request",
         lambda url, timeout: FakeResponse({"data": [], "meta": {"total-pages": 0}}),
     )
+    monkeypatch.setattr(
+        treasurydirect_model,
+        "get_request",
+        lambda url, timeout, extra_headers: FakeResponse([]),
+    )
 
     assert fiscaldata_model.get_treasury_auctions("1950-01-01", "1960-12-31").empty
     assert fiscaldata_model.get_treasury_auctions("1979-01-01", "1979-12-31").empty
+
+
+# Real records of the same auctions from both sources, from September and October 2026:
+# a TIPS, a floating rate note, a note, a bond reopening and two bills with their results in
+# both, a 5-year TIPS the Fiscal Data API lists without results and a cash management bill
+# only TreasuryDirect lists.
+FISCALDATA_RECORDS = json.loads(
+    (DATASETS / "treasury_auctions_fiscaldata.json").read_text()
+)
+TREASURYDIRECT_RECORDS = json.loads(
+    (DATASETS / "treasury_auctions_treasurydirect.json").read_text()
+)
+
+
+def fiscaldata_answer(url, timeout):
+    return FakeResponse({"data": FISCALDATA_RECORDS, "meta": {"total-pages": 1}})
+
+
+def test_both_sources_give_the_same_auctions(monkeypatch):
+    monkeypatch.setattr(
+        treasurydirect_model,
+        "get_request",
+        lambda url, timeout, extra_headers: FakeResponse(TREASURYDIRECT_RECORDS),
+    )
+
+    fiscaldata = fiscaldata_model._format_auctions(
+        pd.DataFrame(FISCALDATA_RECORDS).replace("null", pd.NA), "Fiscal Data"
+    )
+    fiscaldata = fiscaldata[fiscaldata["Total Accepted"].notna()]
+    treasurydirect = fiscaldata_model._format_auctions(
+        treasurydirect_model.get_auction_results("2026-09-01", "2026-10-31"),
+        "TreasuryDirect",
+    )
+    treasurydirect = (
+        treasurydirect.set_index(["CUSIP", "Auction Date"])
+        .loc[fiscaldata.set_index(["CUSIP", "Auction Date"]).index]
+        .reset_index()[fiscaldata.columns]
+    )
+
+    # Every field of the six auctions with results in both matches, in name, unit and spelling.
+    assert len(fiscaldata) == 6
+    assert set(fiscaldata["Security Type"]) == {"TIPS", "FRN", "Note", "Bond", "Bill"}
+    pd.testing.assert_frame_equal(
+        treasurydirect.reset_index(drop=True),
+        fiscaldata.reset_index(drop=True),
+        check_dtype=False,
+    )
+
+
+def test_recent_auctions_come_from_treasurydirect(monkeypatch):
+    requested = []
+
+    def treasurydirect_answer(url, timeout, extra_headers):
+        requested.append(url)
+        return FakeResponse(TREASURYDIRECT_RECORDS)
+
+    monkeypatch.setattr(fiscaldata_model, "get_request", fiscaldata_answer)
+    monkeypatch.setattr(treasurydirect_model, "get_request", treasurydirect_answer)
+
+    auctions = fiscaldata_model.get_treasury_auctions("2026-09-01", "2026-10-31")
+
+    # TreasuryDirect is asked for the auctions after the last one the Fiscal Data API has
+    # results for, by issue date up to a month after the end date.
+    assert len(requested) == 1
+    assert "startDate=2026-10-16&endDate=2026-12-01" in requested[0]
+
+    # Each auction once: the six of the Fiscal Data API, the 5-year TIPS with the results of
+    # TreasuryDirect and the cash management bill only TreasuryDirect has.
+    assert len(auctions) == 8
+    assert not auctions.duplicated(["CUSIP", "Auction Date"]).any()
+    assert list(auctions["Auction Date"]) == sorted(auctions["Auction Date"])
+    tips = auctions[auctions["CUSIP"] == "91282CRR4"].iloc[0]
+    assert tips["Security Type"] == "TIPS"
+    assert tips["High Yield"] == pytest.approx(0.02367)
+    assert tips["Bid-to-Cover Ratio"] == pytest.approx(2.41)
+    assert tips["Total Accepted"] == 26_000_028_500
+    bill = auctions[auctions["Auction Date"] == "2026-10-22"]
+    assert "Cash Management Bill" in set(bill["Security Type"])
+
+
+def test_the_fiscal_data_row_is_kept_when_both_have_results(monkeypatch):
+    # TreasuryDirect answers with the 4-week bill of 2026-10-15 as well, with another rate.
+    bill = next(
+        record
+        for record in FISCALDATA_RECORDS
+        if record["auction_date"] == "2026-10-15"
+    )
+    other = {
+        treasurydirect: bill[fiscaldata]
+        for treasurydirect, fiscaldata in treasurydirect_model.AUCTION_RESULT_FIELDS.items()
+    }
+    other.update(competitiveAuctionCloseDate="2026-10-15T00:00:00", highRate="9.000")
+
+    monkeypatch.setattr(fiscaldata_model, "get_request", fiscaldata_answer)
+    monkeypatch.setattr(
+        treasurydirect_model,
+        "get_request",
+        lambda url, timeout, extra_headers: FakeResponse([other]),
+    )
+
+    auctions = fiscaldata_model.get_treasury_auctions("2026-10-15", "2026-10-15")
+
+    assert len(auctions) == 1
+    assert auctions.loc[0, "High Discount Rate"] == pytest.approx(
+        float(bill["high_discnt_rate"]) / 100
+    )
+
+
+def test_treasurydirect_failing_returns_the_fiscal_data_auctions(monkeypatch, caplog):
+    def treasurydirect_down(url, timeout, extra_headers):
+        response = requests.Response()
+        response.status_code = 403
+        raise requests.exceptions.HTTPError("403 Forbidden", response=response)
+
+    monkeypatch.setattr(fiscaldata_model, "get_request", fiscaldata_answer)
+    monkeypatch.setattr(treasurydirect_model, "get_request", treasurydirect_down)
+
+    with caplog.at_level("WARNING"):
+        auctions = fiscaldata_model.get_treasury_auctions("2026-09-01", "2026-10-31")
+
+    # What the Fiscal Data API has, the 5-year TIPS without results, with a note.
+    assert len(auctions) == len(FISCALDATA_RECORDS)
+    assert pd.isna(
+        auctions.loc[auctions["CUSIP"] == "91282CRR4", "Total Accepted"].iloc[0]
+    )
+    message = next(
+        record.getMessage()
+        for record in caplog.records
+        if "TreasuryDirect" in record.getMessage()
+    )
+    assert message.startswith(
+        "No Treasury auction data is available for 2026-10-16 to 2026-10-31"
+    )
+    assert "answered HTTP 403" in message
+    assert MISSING_DATA_PATTERN.search(message)

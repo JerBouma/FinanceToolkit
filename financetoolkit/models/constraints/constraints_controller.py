@@ -196,7 +196,7 @@ class ConstraintsModels:
               capital, so the levels of this index (ratios to net PP&E) are not comparable to
               theirs; compare firms by their rank.
 
-        Also known as: KZ index, Kaplan-Zingales, financing constraints, external finance.
+        Also known as: KZ index, Kaplan-Zingales index.
 
         Args:
             rounding (int, optional): The number of decimals to round the results to. Defaults to None.
@@ -239,8 +239,8 @@ class ConstraintsModels:
               jumps in every fiscal fourth quarter). The ratios to capital are lower where it does.
             - The index has been criticized as a measure of constraints: Whited and Wu (2006) and
               Hadlock and Pierce (2010) find that it classifies firms with characteristics of
-              unconstrained firms as constrained, which get_whited_wu_index and
-              get_size_age_index address.
+              unconstrained firms as constrained, which the Whited-Wu index and
+              the size age index address.
 
         References:
         - Lamont, Owen, Christopher Polk and Jesus Saa-Requejo. "Financial Constraints and Stock
@@ -416,7 +416,7 @@ class ConstraintsModels:
               for a firm with $100 million of assets and -0.51 for one with $100 billion, so the
               index of most listed firms lies between about -0.6 and -0.1 on yearly data.
 
-        Also known as: WW index, Whited-Wu, financing constraints, shadow cost of external funds.
+        Also known as: WW index, Whited-Wu index.
 
         Args:
             rounding (int, optional): The number of decimals to round the results to. Defaults to None.
@@ -602,7 +602,7 @@ class ConstraintsModels:
             - As with the other indices, the top third of firms ranked on it each year can be called
               constrained and the bottom third unconstrained; the index has no absolute cut-off.
 
-        Also known as: SA index, Hadlock-Pierce index, HP index, financing constraints.
+        Also known as: SA index, Hadlock-Pierce index, HP index.
 
         Args:
             rounding (int, optional): The number of decimals to round the results to. Defaults to None.

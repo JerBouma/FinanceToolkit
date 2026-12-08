@@ -1222,7 +1222,7 @@ class MomentumTechnicals:
 
         - Ehlers, J.F. (2002). "Relative Vigor Index." Technical Analysis of Stocks & Commodities, 20(1), 16-20.
 
-        Also known as: RVI, RVGI, vigor index.
+        Also known as: RVGI, vigor index.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -1699,8 +1699,7 @@ class MomentumTechnicals:
         - Signal Line = EMA(PVO, `signal_window`)
         - Histogram = PVO - Signal Line
 
-        Where MA is the Exponential Moving Average. With the Simple Moving Average it is the Volume Oscillator (VOSC)
-        of StockCharts, pandas-ta-classic and Tulip Indicators.
+        Where MA is the Exponential Moving Average. With the Simple Moving Average it is the Volume Oscillator (VOSC).
 
         A positive PVO means recent volume runs above its longer-term average, which gives weight to
         a breakout or a trend in price; a PVO below zero in a rising market says the move happens on
@@ -1888,8 +1887,6 @@ class MomentumTechnicals:
         Referenced against:
         - TA-Lib, DPO: https://ta-lib.org/functions/dpo.html
 
-        Also known as: DPO, detrended price oscillator.
-
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
                 "intraday" (intraday prices), "daily" (daily prices), "weekly" (weekly prices),
@@ -2069,7 +2066,7 @@ class MomentumTechnicals:
         - TA-Lib, ADXR (ADXR): https://ta-lib.org/functions/adxr.html
 
         Also known as:
-        - Average Directional Index: ADX, Average Directional Movement Index, trend strength indicator
+        - Average Directional Index: ADX, Average Directional Movement Index
         - Average Directional Movement Index Rating: Average Directional Movement Rating, ADXR
 
         Args:
@@ -2109,7 +2106,7 @@ class MomentumTechnicals:
             Movement Index Rating (ADXR) values, between 0 and 100.
 
         Notes:
-        - The +DI, -DI and DX the ADX is built from are returned by `get_directional_movement_index`.
+        - The +DI, -DI and DX the ADX is built from are returned by the directional movement index.
           `window` is n of every Wilder's moving average and of the ADXR's lag.
         - Wilder's smoothing is seeded with the average of the first `window` values, while TA-Lib's
           ADX seeds its running sums with `window` - 1 values, so the first values differ from
@@ -2235,8 +2232,7 @@ class MomentumTechnicals:
         - TA-Lib, MINUS_DI: https://ta-lib.org/functions/minus_di.html
         - TA-Lib, DX: https://ta-lib.org/functions/dx.html
 
-        Also known as: DMI, Directional Movement System, +DM, -DM, +DI, -DI, DX, PLUS_DM, MINUS_DM,
-        PLUS_DI, MINUS_DI, directional indicators.
+        Also known as: DMI, Directional Movement System, +DM, -DM, +DI, -DI, DX, directional indicators.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -2271,8 +2267,8 @@ class MomentumTechnicals:
             (between 0 and 100).
 
         Notes:
-        - Related measures: get_average_directional_index for the ADX and the ADXR.
-        - The columns are the inputs of `get_average_directional_index`, whose ADX is Wilder's
+        - Related measures: the average directional index for the ADX and the ADXR.
+        - The columns are the inputs of the average directional index, whose ADX is Wilder's
           average of this DX, so the two are consistent. Wilder's smoothing is seeded with the sum of
           the first `window` values (from the second period, the first with a previous one), so every
           column starts `window` periods after the first price and the ADX 2 * `window` — 1 periods
@@ -2376,8 +2372,8 @@ class MomentumTechnicals:
         Where the Upward Change and Downward Change are the gains and losses of the close from period to period.
         Chande sums the changes over the window, so every change in the window counts equally and the
         CMO jumps when a large change leaves the window. The Smoothed CMO averages the changes
-        with Wilder's moving average (Wilder MA), as in the RSI, which gives TA-Lib's CMO: a smoother line that
-        equals 2 * RSI - 100. Chande reads readings above 50 as overbought and below -50 as oversold.
+        with Wilder's moving average (Wilder MA), as in the RSI, which gives a smoother line that equals
+        2 * RSI - 100. Chande reads readings above 50 as overbought and below -50 as oversold.
 
         For more information, see the following sources:
 
@@ -2508,9 +2504,9 @@ class MomentumTechnicals:
         Calculate the Ichimoku Cloud: the midpoints of the highs and lows over three windows, which show the trend,
         the momentum and the support and resistance of the prices at a glance.
 
-        The Ichimoku Cloud, also known as the Ichimoku Kinko Hyo, of Goichi Hosoda (1969) is a versatile indicator
-        that defines support and resistance, identifies trend direction, gauges momentum, and provides trading
-        signals.
+        The Ichimoku Cloud, also known as the Ichimoku Kinko Hyo, of Goichi Hosoda (1969) draws the balance points of
+        the price over a short, a medium and a long window, from which a chart reads the trend, its momentum and the
+        levels of support and resistance.
 
         The formula for the Ichimoku Cloud is as follows:
 
@@ -2525,6 +2521,14 @@ class MomentumTechnicals:
 
         Price above the cloud is read as an uptrend and below it as a downtrend, with the cloud itself
         as support or resistance; a thick cloud is stronger support than a thin one.
+
+        The Conversion Line (Tenkan-sen) is the short-term balance point and the Base Line (Kijun-sen) the
+        medium-term one: the Conversion Line crossing above the Base Line is read as a buy signal and crossing below
+        it as a sell signal, strongest when it happens on the side of the cloud that agrees with it. The two Leading
+        Spans (Senkou Span A and B) are the edges of the cloud (Kumo); Span A above Span B makes a rising cloud and
+        the reverse a falling one, and a crossing of the two spans is an early sign that the trend turns. The fifth
+        line of an Ichimoku chart, the Lagging Span (Chikou Span), is the close plotted 26 periods back; it adds no
+        new value, so it is not part of the result.
 
         For more information, see the following sources:
 
@@ -3388,7 +3392,7 @@ class MomentumTechnicals:
         - finta, DYMI (Dynamic Momentum Index): https://github.com/peerchemist/finta/blob/1.3/finta/finta.py#L752
 
         Also known as:
-        - Relative Strength Index: RSI, Wilder's RSI, momentum oscillator
+        - Relative Strength Index: RSI, Wilder's RSI
         - ConnorsRSI: CRSI, Connors RSI
         - Laguerre RSI: LRSI, Ehlers' Laguerre RSI
         - Dynamic Momentum Index: DYMI, Chande's Dynamic Momentum Index, variable-term RSI
@@ -3468,7 +3472,7 @@ class MomentumTechnicals:
           between `minimum_window` and `maximum_window`. The period changes every period, which leaves
           no single period for Wilder's recursive average, so each period's RSI sums the gains and losses of its own last
           `Period` changes (Cutler's RSI), the summed form Chande also uses for his Momentum
-          Oscillator (`get_chande_momentum_oscillator`). The standard deviation is the sample
+          Oscillator (the Chande momentum oscillator). The standard deviation is the sample
           standard deviation (ddof=1). finta's DYMI rounds the Volatility Index before the
           division and takes an exponentially smoothed RSI over the periods before the current
           one, so it differs from this by up to 50 points.
@@ -3835,7 +3839,7 @@ class MomentumTechnicals:
         shows whether buyers or sellers control the period.
 
         The Balance of Power (BOP) indicator of Igor Livshin measures the strength of buyers versus sellers in the
-        market. It relates the price change to the change in the asset's trading range.
+        market. It relates the move from the open to the close of one period to the high-low range of that same period.
 
         The formula for the Balance of Power is as follows:
 
@@ -3865,7 +3869,7 @@ class MomentumTechnicals:
         Referenced against:
         - TA-Lib, BOP: https://ta-lib.org/functions/bop.html
 
-        Also known as: BOP, bull bear power.
+        Also known as: BOP.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -4509,7 +4513,7 @@ class MomentumTechnicals:
 
         - Botes, E. and Siepman, D. (2010). "The Vortex Indicator." Technical Analysis of Stocks & Commodities, 28(1).
 
-        Also known as: VI, Vortex Indicator +/-, trend direction indicator.
+        Also known as: VI, Vortex Indicator +/-.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -4824,7 +4828,7 @@ class MomentumTechnicals:
         - TA-Lib, MOM (Momentum): https://ta-lib.org/functions/mom.html
 
         Also known as:
-        - Rate of Change: ROC, Price Rate of Change, momentum oscillator
+        - Rate of Change: ROC, Price Rate of Change
         - Momentum: MOM, price momentum
 
         Args:
@@ -4967,10 +4971,15 @@ class MomentumTechnicals:
         - CHOP = 100 * log(Sum(True Range, `window`) / (Max(High, `window`) - Min(Low, `window`))) / log(`window`)
 
         Where Sum(x, n), Max(x, n) and Min(x, n) are the sum, highest and lowest value of x over the last n periods.
-        The logarithms have base 10 in the source, which cancels out in the ratio. With the true range as the box,
-        the net range is that of the true highs and lows, Max(High, Previous Close) and Min(Low, Previous Close), the
-        range the summed True Ranges span, so a gap between periods counts in both the path and the net range
-        (TA-Lib's CHOPTR).
+        The logarithms have base 10 in the source, which cancels out in the ratio. The net range can also be measured
+        on the true highs and lows, Max(High, Previous Close) and Min(Low, Previous Close), the range the summed True
+        Ranges span, so a gap between periods counts in both the path and the net range.
+
+        Values above 61.8 are commonly read as a choppy market and values below 38.2 as a trending one, two
+        Fibonacci levels. A high value after a trend often precedes a new move, as the price
+        consolidates before it, and a low value marks a trend that has run far and may pause. The index shows whether
+        the market trends, not in which direction, so it is used to choose between trend-following and range
+        strategies rather than as a signal on its own.
 
         For more information, see the following sources:
 
@@ -5023,7 +5032,7 @@ class MomentumTechnicals:
         - Developed by Australian commodities trader Bill Dreiss; there is no formal journal
           citation. The standard textbook treatment is Kaufman, P.J. (2013). "Trading Systems
           and Methods." 5th ed. Wiley.
-        - The Choppiness Index agrees with TA-Lib's CHOP, and with the true range as the box TA-Lib's
+        - The Choppiness Index agrees with TA-Lib's CHOP, and with the net range on the true highs and lows TA-Lib's
           CHOPTR. The first period counts with its High — Low range, so the index starts on period
           `window`, one period before TA-Lib's.
 
@@ -5211,7 +5220,7 @@ class MomentumTechnicals:
             Efficiency values as a decimal between -1 and 1.
 
         Notes:
-        - Kaufman's Adaptive Moving Average is the Kaufman adaptive method of `get_moving_average`. n is
+        - Kaufman's Adaptive Moving Average is the Kaufman adaptive method of the moving average. n is
           `window` and m `smooth_window`.
         - The Efficiency Ratio agrees with TA-Lib's ER, pandas-ta-classic's er and finta's ER, except on a
           window without any change (flat prices), which has no ratio (NaN) where TA-Lib returns 1.
@@ -5471,7 +5480,7 @@ class MomentumTechnicals:
 
         Where ROC Window_i, SMA Window_i and Weight_i are the i-th rate of change window, smoothing window and weight,
         and ROC(x, n) is the rate of change of x over n periods. Pring smooths with Simple Moving Averages; another
-        moving average can smooth the Rates of Change and the signal line instead, as TA-Lib's KSTEXT does.
+        moving average can smooth the Rates of Change and the signal line instead.
 
         For more information, see the following sources:
 
@@ -6023,7 +6032,7 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: IFT RSI values, between -1 and 1.
 
         Notes:
-        - The RSI is that of `get_relative_strength_index` (Wilder's smoothing, seeded with a simple average,
+        - The RSI is calculated as in the relative strength index (Wilder's smoothing, seeded with a simple average,
           as TA-Lib's RSI), so the IFT RSI starts `rsi_window` + `wma_window` - 1 periods after the
           first price.
         - finta's IFT_RSI returns (Value 2² - 1) / (Value 2² + 1) instead of the hyperbolic tangent, with an
@@ -6180,7 +6189,7 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: K, D and J values; K and D between 0 and 100, J unbounded.
 
         Notes:
-        - Related measures: get_stochastic_oscillator.
+        - Related measures: the stochastic oscillator.
         - K, D and J agree with TA-Lib's KDJ (with its default RMA averages) and pandas-ta-classic's kdj. Every
           Wilder average is seeded with the simple average of its first values, so K starts `window`
           + `k_window` - 2 periods after the first price and D and J `d_window` - 1 periods later;
@@ -6285,9 +6294,10 @@ class MomentumTechnicals:
         - PSO = (exp(Smoothed Stochastic) - 1) / (exp(Smoothed Stochastic) + 1)
 
         Where K is the Fast Stochastic %K of the window, the Lowest Low and Highest High the lowest low and highest high
-        of the last n periods, EMA the exponential moving average and exp the exponential function, so the last line is
-        the inverse Fisher transform. Leibfarth uses an 8-period stochastic and a smoothing of 5 periods (the square root
-        of 25), the defaults here. With the dividend-adjusted close, the high and the low are adjusted by the same factor.
+        of the last n periods, EMA the exponential moving average and exp the exponential function, so the PSO is the
+        inverse Fisher transform of the smoothed stochastic. Leibfarth uses an 8-period stochastic and a double
+        smoothing of 5 periods, the defaults here. With the dividend-adjusted close, the high and the low are adjusted
+        by the same factor.
 
         The rescaling maps the stochastic's 0 to 100 onto -5 to 5 before the transform, so a stochastic near the top of
         its range ends close to 1 and one near the bottom close to -1, while the middle of the range passes through zero
@@ -6698,7 +6708,7 @@ class MomentumTechnicals:
 
         Notes:
         - The EMAs of the MACD are seeded with the simple average of their first values with an empty warm-up,
-          as in `get_moving_average_convergence_divergence`. TA-Lib's STC starts the short EMA on
+          as in the MACD. TA-Lib's STC starts the short EMA on
           the same period as the long one, so the two differ in the first values (up to 50 points)
           and agree within 0.01 after about 200 periods and within 1e-5 after about 250 at the
           default windows; on the same MACD line the two stochastic stages agree with TA-Lib's.
@@ -6706,7 +6716,7 @@ class MomentumTechnicals:
           first values, and ta's STCIndicator, which smooths with a 3-period EMA (a factor of 0.5)
           without a seed, within 1e-6 after about 500 periods. finta's STC smooths with 3-period
           simple averages, a different series.
-        - The EVSTC takes the eVWMA of `get_moving_average` (the volume sum over the window stands in for Fries'
+        - The EVSTC takes the eVWMA of the moving average (the volume sum over the window stands in for Fries'
           number of shares outstanding). finta's EVSTC smooths its stochastic with simple averages, as its STC, so
           it differs by design.
 
@@ -7361,7 +7371,7 @@ class MomentumTechnicals:
             pd.Series or pd.DataFrame: QQE and RSI Moving Average values, in RSI points.
 
         Notes:
-        - The RSI is that of `get_relative_strength_index` and every EMA is seeded with the simple average of
+        - The RSI is calculated as in the relative strength index and every EMA is seeded with the simple average of
           its first values with an empty warm-up, so the RSI Moving Average starts `window` +
           `smooth_window` - 1 periods after the first price and the QQE 2 * (2 * `window` - 1) - 1
           periods later, at the RSI Moving Average minus the distance.
@@ -7692,9 +7702,9 @@ class MomentumTechnicals:
 
         Notes:
         - n, r and s are `window`, `rvi_window` and `std_window`; method="refined" uses the refined RVI.
-          The RVI is that of `get_relative_volatility_index` and the regression that of
-          `get_linear_regression`.
-        - Equals the linear regression of `get_relative_volatility_index` with the same parameters,
+          The RVI is calculated as in the relative volatility index and the regression as in
+          the linear regression.
+        - Equals the linear regression of the relative volatility index with the same parameters,
           and pandas-ta-classic's inertia with Wilder's smoothing and `std_window` equal to `rvi_window`. By
           default pandas-ta-classic smooths its RVI with an EMA and takes the standard deviation over
           the RVI window. The linear regression can overshoot the 0 to 100 range of the RVI.
@@ -7963,7 +7973,7 @@ class MomentumTechnicals:
         Psychological Line counts rising periods rather than measuring the size of the moves, and the Ultimate Oscillator
         relates the close to the true low and the true range in a similar spirit.
 
-        Also known as: BRAR, AR and BR, popularity and willingness indicators, sentiment indicator.
+        Also known as: BRAR, AR and BR, popularity and willingness indicators.
 
         Referenced against:
         - pandas-ta-classic, brar: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/momentum/brar.py#L18
@@ -8722,7 +8732,7 @@ class MomentumTechnicals:
         Referenced against:
         - pandas-ta-classic, ttm_trend: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/trend/ttm_trend.py#L12
 
-        Also known as: TTM Trend, TTM_TRND.
+        Also known as: TTM Trend.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -9025,7 +9035,7 @@ class MomentumTechnicals:
         - pandas-ta-classic, fosc: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/momentum/fosc.py#L12
         - pandas-ta-classic, cfo: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/momentum/cfo.py#L17
 
-        Also known as: FOSC, Chande Forecast Oscillator, CFO, forecast error.
+        Also known as: FOSC, Chande Forecast Oscillator, CFO.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -9205,7 +9215,7 @@ class MomentumTechnicals:
         - Widner gives the oscillator from 0 to 100; the Toolkit gives a decimal from 0 to 1.
         - pandas-ta-classic's po is a simpler measure under the same name, the distance of the close from the
           end point of its linear regression in percent, 100 * (Close - Linear Regression) / Linear Regression,
-          which follows from `get_linear_regression`.
+          which follows from the linear regression.
         - With the dividend-adjusted close (the default), the high and low are adjusted by the same factor, so
           the close stays within the high and low of its period.
 
@@ -9434,7 +9444,8 @@ class MomentumTechnicals:
         Calculate David Varadi's DV Intermediate Oscillator (DVI), from 0 to 1, which shows how stretched the price
         is.
 
-        The DVI is a smooth oscillator between 0 and 1 that combines two rankings over a window,
+        The DV Intermediate Oscillator (DVI) of David Varadi is a smooth oscillator between 0 and 1 that combines two
+        rankings over a window,
         a year of daily prices by default. The magnitude ranks how far the price stands above or below its
         3-period average, smoothed over a short and a long window; the stretch ranks the number
         of up days against down days over a short and a long window. Varadi weights the magnitude
@@ -9498,7 +9509,7 @@ class MomentumTechnicals:
             between 0 and 1.
 
         Notes:
-        - Related measures: get_percent_rank, which uses the same Percent Rank.
+        - Related measures: the percent rank, which uses the same Percent Rank.
         - The Percent Rank lies between 0 (a new low of the window) and 1 (a new high). TTR's DVI
           ranks within a window of `n` values that includes the latest one and counts it, and
           equal values, as lower, so its rank lies between 1/n and 1. Without equal values, TTR's
@@ -9798,7 +9809,7 @@ class MomentumTechnicals:
             pd.DataFrame or pd.Series: The impulse: 1 (up), -1 (down) or 0 (neutral).
 
         Notes:
-        - The EMAs are seeded with their simple average, as in `get_moving_average_convergence_divergence`, so the
+        - The EMAs are seeded with their simple average, as in the MACD, so the
           impulse starts once the MACD signal line has a slope.
 
         As an example:

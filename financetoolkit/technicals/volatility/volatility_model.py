@@ -1197,7 +1197,7 @@ def get_chande_kroll_stop(
     - High Stop = Highest(First High Stop, `stop_window`)
     - Low Stop = Lowest(First Low Stop, `stop_window`)
 
-    Chande and Kroll call the high stop the "stop short" and the low stop the "stop long".
+    The high stop is the stop long, for a long position, and the low stop the stop short.
 
     Also known as: CKSP, Chande Kroll stop loss.
 

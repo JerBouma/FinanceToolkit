@@ -81,7 +81,7 @@ class ModelsBase:
             quarterly (bool, optional): Whether to use quarterly or yearly data. Defaults to False.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to 4.
             peer_function (Callable | None, optional): Compares the companies with their peers,
-                used by get_peer_comparison. Defaults to None.
+                used by the peer comparison. Defaults to None.
             country_risk_premiums (pd.Series | Callable[[], pd.Series] | None, optional): The
                 annual equity risk premium of each company's country (Damodaran's Total Equity
                 Risk Premium), indexed by ticker, which the Cost of Equity uses unless a
@@ -96,11 +96,11 @@ class ModelsBase:
             filing_dates (pd.DataFrame | Callable[[], pd.DataFrame], optional): The first day the
                 figures of each statement column were public, with the tickers as index and the
                 periods as columns, as the Toolkit determines it (the filing day, else the period
-                end plus the filing deadline). get_factor_analysis applies each period's model
+                end plus the filing deadline). The factor analysis applies each period's model
                 values from that day on, so that no return uses figures that were not public yet.
                 Defaults to None, which uses period_end_dates.
             sp500_function (Callable | None, optional): Retrieves the S&P 500 between two
-                dates for get_campbell_hilscher_szilagyi_score: its daily price and total
+                dates for the Campbell-Hilscher-Szilagyi score: its daily price and total
                 return index (the columns "Price Index" and "Total Return Index", with a
                 DatetimeIndex) and the latest total market value of its companies (a Series
                 with the date as index). Defaults to None, which leaves the excess returns
@@ -108,17 +108,17 @@ class ModelsBase:
             corporate_bond_yield_function (Callable | None, optional): Retrieves the daily
                 yield of Moody's seasoned Aaa corporate bonds between two dates, as decimals
                 with a DatetimeIndex or PeriodIndex, the bond yield of
-                get_graham_intrinsic_value. Defaults to None, which requires that method to
+                the Graham intrinsic value. Defaults to None, which requires that method to
                 be given a bond_yield.
             profile (pd.DataFrame | Callable | None, optional): The company profiles, with
                 the tickers as columns and the "IPO Date" and "Industry" rows that
-                get_size_age_index and get_whited_wu_index use, or a function that retrieves
+                the size age index and the Whited-Wu index use, or a function that retrieves
                 them when a model first needs them. Defaults to None, which leaves the firm
                 age and the industry averages NaN.
             analyst_estimates (pd.DataFrame | Callable[[], pd.DataFrame] | None, optional): The
                 analyst consensus estimates per ticker and estimate row (index) and fiscal period
                 (columns), as the forward ratios of the Ratios module use them, for
-                get_implied_cost_of_capital. Defaults to None, which leaves it NaN.
+                the implied cost of capital. Defaults to None, which leaves it NaN.
 
         As an example:
 

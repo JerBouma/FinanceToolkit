@@ -41,7 +41,12 @@ logger = get_logger()
 @track_sources
 class BreadthTechnicals:
     """
-    Breadth and volume indicators: the McClellan oscillator, advancers and decliners, on-balance volume (and Archer's version), the price volume trend, the accumulation/distribution line (Chaikin's and Williams'), the Chaikin oscillator and money flow (and Twiggs money flow), the Klinger volume oscillator, the market facilitation index, the ease of movement, the negative and positive volume index (`get_volume_index`), relative volume, the volume flow indicator, finite volume elements, the volume zone oscillator, the cumulative force index (`get_force_index(method="cumulative")`), price-volume and its rank, buying and selling pressure, the volume profile, TRIN, new highs and lows and the market breadth.
+    Breadth and volume indicators: the McClellan oscillator, advancers and decliners, on-balance volume (and Archer's
+    version), the price volume trend, the accumulation/distribution line (Chaikin's and Williams'), the Chaikin
+    oscillator and money flow (and Twiggs money flow), the Klinger volume oscillator, the market facilitation index, the
+    ease of movement, the negative and positive volume index, relative volume, the volume flow indicator, finite volume
+    elements, the volume zone oscillator, the cumulative force index, price-volume and its rank, buying and selling
+    pressure, the volume profile, TRIN, new highs and lows and the market breadth.
     """
 
     @handle_errors
@@ -326,10 +331,10 @@ class BreadthTechnicals:
 
         The formula for the McClellan Oscillator is as follows:
 
-        - McClellan Oscillator = EMA(Advance/Decline Signal, `short_ema_window`) - EMA(Advance/Decline Signal,
+        - McClellan Oscillator = EMA(Advance-Decline Signal, `short_ema_window`) - EMA(Advance-Decline Signal,
           `long_ema_window`)
 
-        Where the Advance/Decline Signal is +1 on a period the ticker closed higher, -1 on one it closed lower and 0
+        Where the Advance-Decline Signal is +1 on a period the ticker closed higher, -1 on one it closed lower and 0
         otherwise, and EMA(x, n) the exponential moving average of x over n periods, 19 and 39 periods by default. These
         windows give the smoothing constants of 0.10 and 0.05 of the McClellans' 10% and 5% trends, as 2 / (n + 1). The
         first close has no previous one and is left out. Above zero the ticker has been rising more persistently of late
@@ -352,7 +357,7 @@ class BreadthTechnicals:
         - McClellan, S. and McClellan, M. (1970). "Patterns for Profit: The McClellan Oscillator and Summation
           Index." Trade Levels Inc.
 
-        Also known as: McClellan oscillator, market breadth.
+        Also known as: McClellan breadth oscillator.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -388,7 +393,7 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: McClellan Oscillator values.
 
         Notes:
-        - Related measures: get_market_breadth, which gives the McClellan Oscillator across the tickers.
+        - Related measures: the market breadth, which gives the McClellan Oscillator across the tickers.
 
         As an example:
 
@@ -530,7 +535,7 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: Advance/decline signal values (+1, 0 or -1).
 
         Notes:
-        - Related measures: get_trin and get_new_highs_new_lows, which measure breadth across all tickers.
+        - Related measures: the TRIN and the new highs new lows, which measure breadth across all tickers.
 
         As an example:
 
@@ -605,10 +610,10 @@ class BreadthTechnicals:
         Calculate the On-Balance Volume (OBV): a running total of volume that adds the volume of up periods and
         subtracts that of down periods, to show whether volume flows into or out of a security.
 
-        The On-Balance Volume (OBV) of Joseph Granville (1963) is a technical indicator that uses volume flow to
-        predict changes in stock price. It adds the volume when the close rose, subtracts it when the close fell and
-        stays the same when the close was unchanged. The resulting line shows the buying and selling pressure behind
-        price movements.
+        The On-Balance Volume (OBV) of Joseph Granville (1963) is a running total of volume signed by the direction of
+        the close: it adds the volume when the close rose, subtracts it when the close fell and stays the same when the
+        close was unchanged. Granville's premise is that volume moves before price, so the line shows whether buying or
+        selling pressure builds up behind a move.
 
         The formula for the On-Balance Volume is as follows:
 
@@ -892,7 +897,7 @@ class BreadthTechnicals:
         Referenced against:
         - TA-Lib, AD: https://ta-lib.org/functions/ad.html
 
-        Also known as: ADL, Chaikin ADL, volume-price trend.
+        Also known as: ADL, A/D line, Chaikin ADL.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -1006,9 +1011,9 @@ class BreadthTechnicals:
         Calculate the Chaikin Oscillator: the momentum of the Accumulation/Distribution Line, as the difference
         between its fast and slow exponential moving averages.
 
-        The Chaikin Oscillator of Marc Chaikin is a momentum-based indicator that combines price and volume to help
-        identify potential trends and reversals in the market. It is the difference between the 3-day and 10-day
-        exponential moving averages of the Accumulation/Distribution Line.
+        The Chaikin Oscillator of Marc Chaikin measures the momentum of the Accumulation/Distribution Line: the
+        difference between its 3-day and 10-day exponential moving averages. Where the line shows whether volume flows
+        into or out of a security, the oscillator shows whether that flow speeds up or slows down.
 
         The formula for the Chaikin Oscillator is as follows:
 
@@ -2531,8 +2536,8 @@ class BreadthTechnicals:
 
         - Z = (Volume - SMA(Volume(t-1), n)) / StdDev(Volume(t-1), n)
 
-        The Heatmap Volume study of xdecow on TradingView colours the z-score into a heat map: below -0.5 extremely
-        cold, up to 1 cold, up to 2.5 medium, up to 4 hot and above 4 extremely hot.
+        A common heat map reading of the z-score (the Heatmap Volume study) is: below -0.5 extremely cold, up to 1
+        cold, up to 2.5 medium, up to 4 hot and above 4 extremely hot.
 
         For more information, see the following sources:
 
@@ -3760,7 +3765,7 @@ class BreadthTechnicals:
         Referenced against:
         - pandas-ta-classic, vp: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/volume/vp.py#L13
 
-        Also known as: VP, Volume by Price, Volume at Price, Market Profile.
+        Also known as: VP, Volume by Price, Volume at Price.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -3898,8 +3903,7 @@ class BreadthTechnicals:
         - McClellan, S. and McClellan, M. (1970). "Patterns for Profit: The McClellan
           Oscillator and Summation Index." Trade Levels Inc.
 
-        Also known as: market breadth, advance-decline line, McClellan oscillator, percentage
-        above 200-day moving average, new highs new lows.
+        Also known as: market internals, breadth statistics.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:

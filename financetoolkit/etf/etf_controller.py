@@ -473,18 +473,18 @@ class ETF:
 
         A fund's holdings are the assets it owns, each with the number of shares, the market value and its weight in
         the fund (as a decimal). They show what the fund is actually exposed to and how concentrated it is;
-        get_concentration and get_overlap summarize the weights.
+        the concentration and the overlap summarize the weights.
 
         Financial Modeling Prep publishes the latest holdings of ETFs and other funds, whatever the Toolkit's dates.
         The date it updated them is not the date of the positions: those can be weeks older, and differ between funds
-        updated on the same day. Tickers that are not an ETF or fund have no holdings and return no data; they are not
-        removed from the Toolkit instance.
+        updated on the same day. Tickers that are not an ETF or fund have no holdings and return no data; they stay
+        among the Toolkit's tickers.
 
         Every line of a fund is kept, also the lines that are not a security: cash, collateral, pending dividends,
         margin, futures with an expiry, the contra lines that offset a future or stand in for a contingent value
         right, and cash sweep funds (such as "US DOLLAR", "CASH & EQUIVALENTS", "CME E-Mini NASDAQ 100 Index Future
         12/18/2026" or "MKTLIQ 12/31/2049"). They are recognized by their name and CUSIP with narrow rules, so "Dollar
-        General Corp", "Future plc" and "Cash America International" stay securities; get_concentration measures the
+        General Corp", "Future plc" and "Cash America International" stay securities; the concentration measures the
         securities only.
 
         Every fund lists its holdings largest first, with the cumulative weight: the running sum of the weights from
@@ -514,7 +514,7 @@ class ETF:
             limit (int | None, optional): The number of largest holdings (by weight) to keep per
                 fund, e.g. 10 for the top 10, or of the smallest for a negative number, e.g.
                 -10. Defaults to None, which keeps every holding. The holdings carry no sector or
-                country; get_sector_weightings and get_country_weightings break the fund down by
+                country; the sector weightings and the country weightings break the fund down by
                 those.
             merge_share_classes (bool, optional): Whether to merge the share classes of one issuer
                 (e.g. GOOGL and GOOG) into one holding, by the issuer code of their CUSIP (its first
@@ -650,7 +650,7 @@ class ETF:
         Get the ETFs and funds that hold each ticker: the shares and market value each holds and how much of it the
         ticker makes up, the most shares first.
 
-        The holders of a ticker are the ETFs and funds that own it, the reverse of a fund's holdings (get_holdings):
+        The holders of a ticker are the ETFs and funds that own it, the reverse of a fund's holdings:
         each with the shares and market value it holds and how much of the fund the ticker makes up, the most shares
         first. They show how much of a company is held through index and other exchange traded funds, and so how much
         of its trading follows their flows rather than news about the company itself: stocks held more by ETFs are
@@ -658,9 +658,9 @@ class ETF:
 
         The holders are those of the latest holdings Financial Modeling Prep publishes, whatever the Toolkit's dates.
         The tickers are the holdings here (companies, or funds held by other funds), not the funds: a ticker that no
-        ETF or fund holds returns no data, which is logged. They are not removed from the Toolkit instance.
+        ETF or fund holds returns no data and stays among the Toolkit's tickers.
 
-        Also known as: ETF holders, ETF exposure, ETF ownership, which ETFs hold a stock, reverse ETF lookup.
+        Also known as: ETF holders, ETF ownership.
 
         For more information, see the following paper:
 
@@ -748,11 +748,11 @@ class ETF:
         so the tracking difference can be larger or smaller than the expense ratio. Small and young funds carry the risk
         of being closed, which a low assets under management figure flags.
 
-        The figures are as of Financial Modeling Prep's last update, not of the price date, so the assets under
+        The figures are as of the data provider's last update, not of the price date, so the assets under
         management and the net asset value can lag. The asset class and the description come from the fund's own
         documents and are not checked against its holdings; the holdings, the sector and country weightings and the
-        concentration show what the fund actually owns. Tickers that are not an ETF or fund return no data. They are not
-        removed from the Toolkit instance. Ben-David, Franzoni and Moussawi (2017) describe how ETFs are structured and
+        concentration show what the fund actually owns. Tickers that are not an ETF or fund return no data and stay
+        among the Toolkit's tickers. Ben-David, Franzoni and Moussawi (2017) describe how ETFs are structured and
         priced, which explains why an ETF's price can differ from its net asset value.
 
         For more information, see the following paper:
@@ -761,7 +761,7 @@ class ETF:
           Economics, 9, 169-189.
           https://doi.org/10.1146/annurev-financial-110716-032538
 
-        Also known as: fund profile, ETF profile, fund information.
+        Also known as: fund information, ETF information.
 
         Data source:
         - FinancialModelingPrep, ETF & Mutual Fund Information (etf/info):
@@ -829,7 +829,7 @@ class ETF:
         The weightings are those Financial Modeling Prep publishes for ETFs and funds, a weight per country as a decimal
         of the fund. Every country another fund holds is listed for each fund, with a weight of 0 where the fund holds
         none, and the rows are sorted by the weights of the first fund, the largest first. Tickers that are not an ETF
-        or fund return no data, which is logged. They are not removed from the Toolkit instance.
+        or fund return no data and stay among the Toolkit's tickers.
 
         Read the weightings next to the fund's benchmark and the other funds of the same category: a large weight in one
         country is a bet on that country's market and currency, and two funds with the same holdings count can differ a
@@ -912,7 +912,7 @@ class ETF:
 
         Every sector another fund holds is listed for each fund, with a weight of 0 where the fund holds none, and the
         rows are sorted by the weights of the first fund, the largest first. Tickers that are not an ETF or fund return
-        no data, which is logged. They are not removed from the Toolkit instance.
+        no data and stay among the Toolkit's tickers.
 
         Compare the weightings with the fund's benchmark and with other funds of the same category: an overweight in a
         sector is a bet on it, and two dividend or value funds can hold very different sector mixes. A fund with half
@@ -1003,15 +1003,17 @@ class ETF:
         latest price and the premium or discount of that price to the NAV, the number of holdings and the average
         daily volume and dollar volume (in US dollars).
 
-        The expense ratio is what holding the fund costs every year. A premium means buying the fund costs more than
-        its holdings are worth, and a discount that it costs less.
+        Where the fund information describes the fund itself (its identifiers, description and website), the profile
+        adds how it trades: the latest price, the premium or discount and the volume. The expense ratio is what holding
+        the fund costs every year. A premium means buying the fund costs more than its holdings are worth, and a
+        discount that it costs less.
 
-        The NAV is the latest Financial Modeling Prep publishes, struck at a New York close (the last 16:00 close
+        The NAV is the latest one published, struck at a New York close (the last 16:00 close
         before its update), so the premium compares the close on that date with the NAV (SEC Rule 6c-11), not the
         latest price. A NAV days older than the close mostly shows how the market moved since, not what the fund
         trades at.
 
-        Also known as: ETF profile, expense ratio, assets under management, premium discount.
+        Also known as: ETF profile.
 
         Data source:
         - FinancialModelingPrep, ETF & Mutual Fund Information (etf/info):
@@ -1260,13 +1262,11 @@ class ETF:
         tracking difference can also be given per calendar year, the return of the fund minus that of the benchmark in
         each year.
 
-        The daily closes of two funds can differ by the timing of their last trade, which adds noise to a daily
-        tracking error; a tracking error from monthly returns avoids most of it.
-
         A fund listed in another currency than the benchmark (a London listing of an S&P 500 fund in pounds against
         SPY in dollars) is compared with the benchmark converted into the fund's currency at the exchange rate of each
-        date, as the fund's own returns include the move of that currency. The fund and the benchmark still close at
-        different hours, which adds noise to the daily measures; monthly returns are less affected.
+        date, as the fund's own returns include the move of that currency. The daily closes of the fund and the
+        benchmark can differ by the timing of their last trade or the hours of their exchanges, which adds noise to a
+        daily tracking error; a tracking error from monthly returns avoids most of it.
 
         Also known as: tracking difference, tracking error, index tracking.
 
@@ -1412,12 +1412,12 @@ class ETF:
         holdings: how many equally weighted holdings would give the same concentration.
 
         The measures cover the fund's securities only: cash, collateral, pending dividends, margin, futures, contra
-        lines and cash sweep funds (the lines get_holdings marks as not a Security) are left out, so they neither
+        lines and cash sweep funds (the lines the holdings mark as not a Security) are left out, so they neither
         count as holdings nor carry weight. Their signed total is the cash and derivatives weight, so nothing is
         hidden: a future and the contra line that offsets it add up to about zero.
 
         The holdings are the latest Financial Modeling Prep publishes, whatever the Toolkit's dates; the date
-        Financial Modeling Prep updated them (see get_holdings) can be weeks after the positions.
+        Financial Modeling Prep updated them can be weeks after the positions.
 
         The formula for the Herfindahl-Hirschman index is as follows, with w_i the weight of each of the N holdings,
         scaled to sum to one so that cash and holdings without a weight do not dilute it:
@@ -1425,8 +1425,7 @@ class ETF:
         - Herfindahl Hirschman Index = sum(i=1..N, (w_i / sum(j=1..N, w_j))^2)
         - Effective Number of Holdings = 1 / Herfindahl Hirschman Index
 
-        Also known as: fund concentration, top 10 weight, Herfindahl index, effective number of
-        holdings.
+        Also known as: fund concentration, portfolio concentration.
 
         For more information, see the following papers:
 
@@ -1516,7 +1515,7 @@ class ETF:
 
         The overlap of two funds is how much of them is the same: the sum, over the holdings they share, of the
         smaller of the two weights. An overlap of 0.8 means 80% of the two portfolios is the same, so holding both
-        adds little diversification. One minus the overlap equals the active share (see get_active_share, which scales
+        adds little diversification. One minus the overlap equals the active share (see the active share, which scales
         the weights) only for funds whose listed weights each add up to one.
 
         The weights are taken as listed, not scaled to add up to one, so the overlap of a fund whose list of holdings
@@ -1526,7 +1525,7 @@ class ETF:
         listed under two tickers, is one holding.
 
         The holdings are the latest Financial Modeling Prep publishes, whatever the Toolkit's dates. The date
-        Financial Modeling Prep updated them (see get_holdings) can be weeks after the positions, which can be of
+        Financial Modeling Prep updated them can be weeks after the positions, which can be of
         different dates per fund, so two funds can be compared on positions some weeks apart.
 
         Also known as: ETF overlap, portfolio overlap, holdings overlap.
@@ -1622,7 +1621,7 @@ class ETF:
           72(2), 14-21.
           https://doi.org/10.2469/faj.v72.n2.2
 
-        Also known as: active share, portfolio difference, deviation from the benchmark.
+        Also known as: active share.
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to.
@@ -1645,7 +1644,7 @@ class ETF:
           two tickers is one holding when its ISIN is given; a company that two funds hold
           through different share classes counts as two holdings.
         - For two funds that each hold all of their weight, the active share equals one minus
-          their overlap (see get_overlap).
+          their overlap.
 
         As an example:
 
@@ -1692,8 +1691,7 @@ class ETF:
         with a usable, non-zero price-to-earnings ratio (or, without price-to-earnings ratios, the first other
         multiple there is).
 
-        Also known as: look-through valuation, fund P/E, weighted average P/E, portfolio
-        valuation.
+        Also known as: look-through valuation, fund P/E, weighted average P/E.
 
         For more information, see the following paper:
 
@@ -1822,7 +1820,7 @@ class ETF:
           Economics, 9, 169-189.
           https://doi.org/10.1146/annurev-financial-110716-032538
 
-        Also known as: ETF liquidity, dollar volume, Amihud illiquidity, price impact.
+        Also known as: ETF liquidity.
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to.
@@ -2130,13 +2128,13 @@ class ETF:
         The contributions add up to the fund's own price return. A remainder holds what the priced holdings do not
         explain: cash, holdings without a symbol or price (bonds, futures) and that drift. Each contribution's share
         of the total says how much of the fund's move it delivered, e.g. 0.18 for a holding that delivered 18%; a
-        share above one or below zero is a holding that moved against the rest.
+        share above one means the holding delivered more than the whole move, which the rest of the fund offset, and a
+        share below zero means the holding moved against the fund.
 
         The prices of holdings listed in another currency than the fund are converted into the fund's currency at the
         exchange rate of every date, so their returns include the currency's move, as the fund earns them.
 
-        Also known as: contribution to return, index contribution, attribution of an index
-        move, points contribution, sector contribution.
+        Also known as: contribution to return, index contribution, points contribution.
 
         For more information, see the following book:
 
@@ -2179,11 +2177,11 @@ class ETF:
 
         Notes:
         - The sectors are those of the companies' profiles, which can differ a little from the
-          index provider's classification (and from get_sector_weightings).
+          index provider's classification (and from the fund's sector weightings).
         - A broad fund holds hundreds of stocks, each a request for its prices; holdings=
           limits that to the largest.
         - The holdings date is the last close 16 hours or more before the update, as for the NAV. The "Updated At" of
-          the holdings (see get_holdings) is the date Financial Modeling Prep updated them, and the positions it
+          the holdings is the date the data provider updated them, and the positions it
           publishes can be weeks older than that update, so the weights can be of an earlier close than the one taken
           here.
         - The Remainder row holds what the priced holdings do not explain and the Total row is the fund's own price
@@ -2288,18 +2286,17 @@ class ETF:
         remain, so the rest of the fund reweighted to a whole. It answers "what did the S&P 500 do without
         technology?" or "without Nvidia?", and shows how much of an index move comes from a few stocks.
 
-        The contributions are those of get_contribution: weights rolled back from the fund's current holdings to the
-        start of the period, and price returns from the close before the start date to the close on the end date. The
-        same caveat applies: the longer the period, the more the rolled back weights drift from the fund's actual
+        The contributions are calculated as in the contribution: weights rolled back from the fund's current holdings to
+        the start of the period, and price returns from the close before the start date to the close on the end date.
+        The same caveat applies: the longer the period, the more the rolled back weights drift from the fund's actual
         weights.
 
-        Only the priced holdings count. What get_contribution puts in the remainder (cash, holdings without a price and
+        Only the priced holdings count. What the contribution puts in the remainder (cash, holdings without a price and
         the drift of the rolled back weights) would otherwise all fall on the holdings that remain and, once most of the
         fund is excluded, dominate their return. The return of all priced holdings, the same calculation without excluding
         anything, is therefore the like-for-like comparison; for a stock index fund it is close to the fund's own return.
 
-        Also known as: index ex technology, equal footing return, return without the largest
-        holdings, ex-sector return.
+        Also known as: ex-sector return, return excluding holdings.
 
         For more information, see the following book:
 

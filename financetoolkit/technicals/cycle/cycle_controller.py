@@ -36,7 +36,12 @@ from financetoolkit.utilities.statistics_model import (
 @track_sources
 class CycleTechnicals:
     """
-    Cycle indicators of John Ehlers: those built on his Hilbert transform (the dominant cycle period and phase, the phasor components, the sine wave and the MESA Sine Wave, the trend vs cycle mode and the MESA adaptive moving average, MAMA and FAMA) and his filters and cycle oscillators (the Swiss Army Knife filters, the Even Better Sinewave, the Detrended Synthetic Price and the Center of Gravity Oscillator). His instantaneous trendline and SuperSmoother filter are methods of `get_moving_average` and his Laguerre RSI a method of `get_relative_strength_index`, which `collect_cycle_indicators` includes.
+    Cycle indicators of John Ehlers: those built on his Hilbert transform (the dominant cycle period and phase, the
+    phasor components, the sine wave and the MESA Sine Wave, the trend vs cycle mode and the MESA adaptive moving
+    average, MAMA and FAMA) and his filters and cycle oscillators (the Swiss Army Knife filters, the Even Better
+    Sinewave, the Detrended Synthetic Price and the Center of Gravity Oscillator). His instantaneous trendline and
+    SuperSmoother filter are methods of the moving average and his Laguerre RSI a method of the relative strength index,
+    which the cycle indicators includes.
 
     The indicators are John Ehlers' (his books MESA and Trading Market Cycles, 1992, Rocket Science for Traders,
     2001, Cybernetic Analysis for Stocks and Futures, 2004, and Cycle Analytics for Traders, 2013, and his articles
@@ -432,6 +437,10 @@ class CycleTechnicals:
         When Imag is zero the Angle is the Angle of the period before plus 90 * sign(Real), and the Dominant Cycle Phase
         is reduced by 360 when it is above 315.
 
+        The sine of the phase is the Hilbert sine wave, so a phase near 90 degrees marks the top of the cycle and one
+        near 270 (or -90) degrees its bottom. A phase that advances steadily shows a market in a cycle, where
+        oscillators work; a phase that stalls or runs backwards shows the cycle giving way to a trend.
+
         For more information, see the following sources:
 
         - Ehlers, J.F. (2001). "Rocket Science for Traders: Digital Signal Processing Applications."
@@ -826,7 +835,7 @@ class CycleTechnicals:
         - pandas-ta-classic, ht_sine (Hilbert Transform SineWave): https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/cycles/ht_sine.py#L14
 
         Also known as:
-        - Hilbert Transform SineWave: HT_SINE, sine wave, sinewave indicator, lead sine
+        - Hilbert Transform SineWave: sine wave, sinewave indicator, lead sine
         - MESA Sine Wave: MSW, MESA sinewave
 
         Args:
@@ -985,6 +994,10 @@ class CycleTechnicals:
         SineWave), while the Days in Trend, the periods since that crossing, are fewer than half the Dominant Cycle
         Period, or when the Phase Change is between 0.67 and 1.5 times the Cycle Rate. Otherwise it is 1 (a trend),
         and it is always 1 when the smoothed price is at least 1.5% away from the Instantaneous Trendline.
+
+        A value of 1 points to trend-following tools, such as moving averages and breakouts, and a value of 0 to
+        oscillators that buy the lows and sell the highs of the cycle. In a market without a clear cycle the mode can
+        switch often, so a run of the same value says more than a single period.
 
         For more information, see the following sources:
 
@@ -1423,11 +1436,11 @@ class CycleTechnicals:
         - TA-Lib, SWAK_GAUSS (Gaussian Filter): https://ta-lib.org/functions/swak_gauss.html
 
         Also known as:
-        - Band-Pass Filter: SWAK_BP, Swiss Army Knife band-pass filter, bandpass filter
-        - High-Pass Filter: SWAK_HP, one-pole high-pass filter, highpass filter
-        - Two-Pole High-Pass Filter: SWAK_2PHP, two-pole highpass filter
-        - Butterworth Filter: SWAK_BUTTER, two-pole Butterworth filter, Butterworth low-pass filter
-        - Gaussian Filter: SWAK_GAUSS, Gaussian low-pass filter
+        - Band-Pass Filter: Swiss Army Knife band-pass filter, bandpass filter
+        - High-Pass Filter: one-pole high-pass filter, highpass filter
+        - Two-Pole High-Pass Filter: two-pole highpass filter
+        - Butterworth Filter: two-pole Butterworth filter, Butterworth low-pass filter
+        - Gaussian Filter: Gaussian low-pass filter
         - Decycler: Ehlers decycler, simple decycler
         - Roofing Filter: Ehlers roofing filter
 

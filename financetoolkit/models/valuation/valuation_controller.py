@@ -109,7 +109,8 @@ class ValuationModels:
             enter as their own component below, so that they are counted once rather than twice.
             - Debt: The sum of long-term and short-term debt on the company's balance sheet.
             - Preferred Equity: The value of preferred shares, if applicable.
-            - Minority Interest: The equity value of a subsidiary with less than 50% ownership.
+            - Minority Interest: The share of outside shareholders in the equity of subsidiaries the company
+            controls (usually owns more than 50% of) and consolidates in full.
             - Cash and Cash Equivalents: The cash and the investments that are readily convertible to cash
             within three months, such as money market funds and Treasury bills.
             - Short Term Investments: The marketable securities that are not cash equivalents.
@@ -519,7 +520,7 @@ class ValuationModels:
         debt_maturity: float = 5.0,
     ) -> pd.DataFrame:
         """
-        The full results of get_weighted_average_cost_of_capital per ticker and line item,
+        The full results of the weighted average cost of capital per ticker and line item,
         unrounded and for every period of the statements. The valuation models discount with
         it directly, so that a missing input (such as the benchmark) raises to their own error
         handling rather than handing them an empty result.
@@ -529,9 +530,9 @@ class ValuationModels:
             trailing (int | None, optional): The trailing period. The window counts calendar
                 periods, so a period without a report makes it NaN. Defaults to None.
             market_risk_premium (float | None, optional): The annual equity risk premium.
-                Defaults to None, see get_weighted_average_cost_of_capital.
+                Defaults to None, see the weighted average cost of capital.
             debt_value (str, optional): "book" or "market", see
-                get_weighted_average_cost_of_capital. Defaults to "book".
+                the weighted average cost of capital. Defaults to "book".
             debt_maturity (float, optional): The average maturity of the debt in years, for
                 the market value of the debt. Defaults to 5.0.
 
@@ -601,7 +602,7 @@ class ValuationModels:
         """
         The market value of the debt and the pre-tax cost of debt over the span of the flows,
         from the cost of debt of each period's synthetic credit rating (the risk free rate plus
-        the default spread of the interest coverage ratio's rating, get_synthetic_credit_rating).
+        the default spread of the interest coverage ratio's rating, the synthetic credit rating).
         The debt is valued as one bond with a yearly coupon of the interest expense of a year.
         """
         periods_per_year = 4 if self._quarterly else 1
@@ -716,7 +717,7 @@ class ValuationModels:
                 calendar periods, so a period without a report makes it NaN. Defaults to None.
             market_risk_premium (float | None, optional): The annual equity risk premium the Cost of Equity
                 uses. Defaults to None, which takes the equity risk premium of each company's country
-                (Damodaran's Total Equity Risk Premium, see get_market_risk_premium) and, where that is
+                (Damodaran's Total Equity Risk Premium, see the market risk premium) and, where that is
                 not available, the benchmark's average return above the risk-free rate over the company's periods.
             debt_value (str, optional): The value of the debt in the weights. Options are: "book" (the Total Debt,
                 with the Interest Expense over it as the Cost of Debt), "market" (the debt valued as a coupon bond
@@ -761,7 +762,7 @@ class ValuationModels:
           returns of the trailing periods. With quarterly data and four trailing quarters, every
           rate is an annual rate on a year of daily returns.
         - The Market Value of Debt is approximated as the Total Debt, unless the debt is valued at market
-        value. Its synthetic rating (see get_synthetic_credit_rating) uses Damodaran's table of this year
+        value. Its synthetic rating (see the synthetic credit rating) uses Damodaran's table of this year
         for every period and the risk free rate of each period, and a period without a rating keeps the
         book value of its debt with a Cost of Debt and WACC of NaN.
         - The capital weights are taken at the end of the fiscal period, also with `trailing` set: the
@@ -901,9 +902,9 @@ class ValuationModels:
                 Defaults to "auto".
             tax_rate (float | None, optional): The tax rate the interest saves. Defaults to None, which is
                 the latest effective tax rate of each company (the Corporate Tax Rate of
-                get_weighted_average_cost_of_capital).
+                the weighted average cost of capital).
             market_risk_premium (float | None, optional): The annual equity risk premium. Defaults to None,
-                which is the premium of get_weighted_average_cost_of_capital: the equity risk premium of each
+                which is the premium of the weighted average cost of capital: the equity risk premium of each
                 company's country and, where that is not available, the benchmark's average return above the
                 risk-free rate.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None,
@@ -1407,11 +1408,11 @@ class ValuationModels:
         - Without daily data from a year before the start date, the dividends of the first periods
         cover less than a year, which is logged.
         - The estimates are the analysts' consensus from FinancialModelingPrep, the same estimates
-        as `get_forward_price_earnings_ratio` of the Ratios module uses, which requires an
+        as the forward price earnings ratio of the Ratios module uses, which requires an
         `api_key` and a Premium FMP subscription. They are fetched once per Toolkit instance.
         These are the current analyst estimates, also for past periods, so the result of every
         period, the example below included, changes as analysts revise their estimates.
-        - The Cost of Equity of `get_weighted_average_cost_of_capital` is the CAPM counterpart of
+        - The Cost of Equity of the weighted average cost of capital is the CAPM counterpart of
         these rates.
 
         As an example:
@@ -1604,7 +1605,7 @@ class ValuationModels:
         Args:
             cost_of_equity (float | dict[str, float] | None, optional): The cost of equity (r), one
                 number or a number per ticker. Defaults to None, which uses each company's Cost of
-                Equity of the period (the CAPM of `get_weighted_average_cost_of_capital`, over a
+                Equity of the period (the CAPM of the weighted average cost of capital, over a
                 year with quarterly data).
             min_analysts (int | None, optional): The minimum number of analysts behind the EPS
                 consensus of an estimate period; a period that relies on one covered by fewer is
@@ -1632,10 +1633,10 @@ class ValuationModels:
 
         Notes:
         - The estimates are the analysts' consensus from FinancialModelingPrep, as in
-          get_implied_cost_of_capital, which requires an api_key and a Premium FMP subscription.
+          the implied cost of capital, which requires an api_key and a Premium FMP subscription.
         - EPS₁ to EPS₃ are the consensus estimates of the three fiscal years after the period (on
         quarterly data each the sum of four quarters), the Payout Ratio and the book value as in
-        `get_implied_cost_of_capital`: dividends over the net income of the year (over 6% of the
+        the implied cost of capital: dividends over the net income of the year (over 6% of the
         total assets when it is not positive), kept within 0 and 1.
         - Frankel and Lee divide the forecast earnings by the average book value of the year;
         this takes the book value at its start, so that the residual income of every year is the
@@ -2253,7 +2254,7 @@ class ValuationModels:
                 it NaN. Defaults to None.
             market_risk_premium (float | None, optional): The annual equity risk premium the Cost of Equity
                 uses. Defaults to None, which takes the equity risk premium of each company's country
-                (Damodaran's Total Equity Risk Premium, see get_market_risk_premium) and, where that is
+                (Damodaran's Total Equity Risk Premium, see the market risk premium) and, where that is
                 not available, the benchmark's average return above the risk-free rate over the company's periods.
             method (str, optional): The measures to show. Options are: "standard" (Economic Value Added, the
                 EVA and its components), "momentum" (Economic Value Added Momentum, also the Revenue of a year
@@ -2281,14 +2282,14 @@ class ValuationModels:
         EBIT based ratios of the Ratios module.
         - The Corporate Tax Rate is the effective tax rate (Income Tax Expense / Income Before Tax)
         kept within 0 and 1, and 0 for a period without a pre-tax profit, the same rate the
-        Weighted Average Cost of Capital uses (see `get_weighted_average_cost_of_capital`).
+        Weighted Average Cost of Capital uses.
         - Invested Capital is the sum of the average Total Equity and the average Total Debt over
         the period ends that open and close the period (the trailing + 1 period ends with
         `trailing` set), i.e. the capital employed over the course of the period rather than its
         closing balance, consistent with the Return on Invested Capital calculation in the Ratios
         module.
         - The Weighted Average Cost of Capital comes from
-          `get_weighted_average_cost_of_capital`, with the market risk premium given by
+          the weighted average cost of capital, with the market risk premium given by
           `market_risk_premium` (by default the equity risk premium of the company's country)
           and the same `trailing`, so that it covers the span of the NOPAT (an annual rate for
           four trailing quarters).
@@ -2670,7 +2671,7 @@ class ValuationModels:
 
         Notes:
         - The span of n years is set with years.
-        - NOPAT and the Invested Capital are those of `get_economic_value_added` (the effective tax
+        - NOPAT and the Invested Capital are calculated as in the economic value added (the effective tax
         rate kept within 0 and 1, EBIT the reported Operating Income), with the Invested Capital at
         the period end rather than averaged, as its change is what was invested.
         - The ROIIC is NaN where the invested capital did not grow: a ratio on shrinking capital
@@ -2997,7 +2998,7 @@ class ValuationModels:
         - Each mean covers the window up to and including the period, so no period uses later
           figures.
         - The Operating Income is the reported operating income, as in the other models of this module.
-        - The Invested Capital is the Total Equity plus the Total Debt, as in `get_economic_value_added`,
+        - The Invested Capital is the Total Equity plus the Total Debt, as in the economic value added,
           and the Shareholder Equity excludes the minority interests, as the Net Income is the income
           of the shareholders. A margin or return on a revenue or capital that is not positive counts
           as missing.
@@ -3255,7 +3256,7 @@ class ValuationModels:
         - Predicted Multiple_i = a + sum(j=1..k, b_j * Fundamental_{j,i})
         - Mispricing_i = (Multiple_i - Predicted Multiple_i) / Predicted Multiple_i
 
-        The first line is fitted by least squares across the companies of each period.
+        The regression of the Multiple_i is fitted by least squares across the companies of each period.
 
         A negative mispricing means the company trades below what the others' pricing of its
         fundamentals implies. The regression is only as good as its universe: Damodaran runs it on
@@ -3306,7 +3307,7 @@ class ValuationModels:
           P/B, so it is left out of the fit of that period; it still gets a predicted multiple where
           its fundamentals are known.
         - The Beta is that of the daily returns within the period against the benchmark, as in
-          `get_weighted_average_cost_of_capital`.
+          the weighted average cost of capital.
         - A period needs more companies with every value than coefficients plus one; with fewer the
           fit and predictions are NaN.
 
@@ -3592,7 +3593,7 @@ class ValuationModels:
             method (str, optional): The unlevering formula. Options are: "hamada" (Hamada Unlevered Beta, a
                 fixed amount of debt), "harris_pringle" (Harris-Pringle Unlevered Beta, debt at a fixed share of
                 the value), "miles_ezzell" (Miles-Ezzell Unlevered Beta, debt rebalanced yearly, with the Cost of
-                Debt of `get_weighted_average_cost_of_capital`). Defaults to "hamada".
+                Debt of the weighted average cost of capital). Defaults to "hamada".
             debt_beta (float, optional): The beta of the debt. Defaults to 0, debt without market
                 risk.
             rounding (int, optional): The number of decimals to round the results to. Defaults to None.
@@ -3619,7 +3620,7 @@ class ValuationModels:
 
         Notes:
         - The Levered Beta, the market value of equity and the tax rate are those of
-        `get_weighted_average_cost_of_capital`: the beta of the daily returns within the period
+        the weighted average cost of capital: the beta of the daily returns within the period
         against the benchmark, the closing price at the fiscal period end times the diluted
         weighted average shares, and the effective tax rate kept within 0 and 1 (0 without a
         pre-tax profit). The debt is the book value of Total Debt, the usual stand-in for its
@@ -3775,14 +3776,14 @@ class ValuationModels:
         before January 2014 are named differently) is NaN.
         - The industry of each company is the one Damodaran assigns it in his current company list,
         also for the earlier years.
-        - The debt to equity and the tax rate are those of `get_unlevered_beta`: the book value of
+        - The debt to equity and the tax rate are calculated as in the unlevered beta: the book value of
         Total Debt over the closing price at the fiscal period end times the diluted shares, and
         the effective tax rate kept within 0 and 1 (over the trailing year with quarterly data).
         Damodaran relevers with the marginal tax rate of the country.
         - The industry and region found for each ticker are logged. A ticker the company list does
         not hold (by listing or name) is NaN, which is logged as well.
         - Damodaran publishes his data sets openly on his Current Data page, the same source as the
-        industry statistics of `get_industry_statistics` in Discovery, and the earlier years on his
+        industry statistics in Discovery, and the earlier years on his
         Archived Data page; they are retrieved from his website when first needed and cached for 30
         days (the company list is about 22 MB), the archive files for a year.
 
@@ -4017,7 +4018,7 @@ class ValuationModels:
           of Kenneth French's data library (the market's total return and the one-month Treasury
           bill rate compounded apart, their difference the market factor). The risk-free rate is the
           Toolkit's risk-free rate (the 10-year Treasury yield unless set otherwise) at the fiscal
-          period end, as in the Cost of Equity of the CAPM in get_weighted_average_cost_of_capital.
+          period end, as in the Cost of Equity of the CAPM in the weighted average cost of capital.
         - The loadings need months of returns before the start date: the Toolkit's daily data
         reaches a year before it at most, so set the start date `window` months before the first
         period wanted (five years by default), or a smaller window.
@@ -4216,7 +4217,7 @@ class ValuationModels:
         amortization are those of the years ending with the quarter, and the adjusted incomes are
         trailing twelve months figures.
         - The tax rate is the effective tax rate kept within 0 and 1 (0 without a pre-tax profit),
-        as in `get_economic_value_added`. Damodaran notes that the tax benefit of R&D stays that of
+        as in the economic value added. Damodaran notes that the tax benefit of R&D stays that of
         the expense, which these adjustments keep by not changing the taxes.
 
         As an example:
@@ -4583,7 +4584,7 @@ class ValuationModels:
 
         Notes:
         - The balance sheet items are averaged over the period ends that open and close the year,
-        as the invested capital of `get_economic_value_added`. On quarterly data the flows are
+        as the invested capital of the economic value added. On quarterly data the flows are
         those of the trailing twelve months, so the CFROI stays a yearly rate.
         - FinancialModelingPrep reports the property, plant and equipment net of depreciation. The
         net amount understates the original cost and its life (Net PP&E / Depreciation) is the
@@ -4783,14 +4784,14 @@ class ValuationModels:
             ticker. Defaults to None, which uses the Weighted Average Cost of Capital of each company of the
             period valued, calculated over a year (the last 4 quarters with quarterly data, with a beta of
             their daily returns). With the Free Cash Flow to Equity it is the cost of equity instead, which
-            defaults to the Cost of Equity of `get_weighted_average_cost_of_capital` (the Capital Asset
+            defaults to the Cost of Equity of the weighted average cost of capital (the Capital Asset
             Pricing Model) of the period valued.
             periods (int, optional): The number of periods to use for the cash flow projections, at least 1.
                 Defaults to 5.
             cash_flow_type (str, optional): The type of cash flow to use for the cash flow projections. Both
                 reported cash flows are after interest, so discounting them at the WACC and subtracting the debt
                 counts the cost of debt twice. Options are: "Free Cash Flow to Firm", "Free Cash Flow to Equity"
-                (see get_free_cash_flow_to_equity, discounted at the cost of equity into the equity value),
+                (see the free cash flow to equity, discounted at the cost of equity into the equity value),
                 "Free Cash Flow" (as reported on the cash flow statement), "Operating Cash Flow" (as reported
                 on the cash flow statement), "Economic Profit" (the economic profit valuation from the NOPAT
                 and the invested capital, not historically and with its own continuing value). Defaults to
@@ -4833,7 +4834,7 @@ class ValuationModels:
 
         Notes:
         - N is the periods argument. The Free Cash Flow to the Firm and to Equity are those of
-          get_free_cash_flow_to_firm and get_free_cash_flow_to_equity.
+          the free cash flow to firm and the free cash flow to equity.
         - The results are highly dependent on the input. Therefore, think carefully about each input parameter to
         ensure the results are accurate (given your beliefs)
         - The growth rate, perpetual growth rate and WACC are annual rates, so the base cash flow is an annual
@@ -4850,7 +4851,7 @@ class ValuationModels:
         carries.
         - The Total Debt, Cash and Cash Equivalents and Short Term Investments are those of the most
         recent period. Short Term Investments are added back with the cash, the same cash and marketable
-        securities `get_enterprise_value_breakdown` deducts, and count as 0 when the balance sheet has no
+        securities the enterprise value breakdown deducts, and count as 0 when the balance sheet has no
         such row.
         - The Equity Value is divided by the Weighted Average Shares Diluted of the most recent period.
         - With the Free Cash Flow to Equity no cash, debt, minority interest or preferred stock is added or
@@ -4860,7 +4861,7 @@ class ValuationModels:
         growth rate keeps one year's borrowing from driving the projection. The growth rate defaults to
         the reinvestment growth of the operating income, as for the other cash flows.
         - The economic profit valuation starts from the NOPAT of the latest year (EBIT after the
-          effective tax rate, as in `get_economic_value_added`) and the Invested Capital (Total Equity
+          effective tax rate, as in the economic value added) and the Invested Capital (Total Equity
           plus Total Debt) at its end. With the RONIC equal to the WACC, its default, the growth after
           the projection adds no value and the continuing value is the next economic profit as a
           perpetuity.
@@ -5126,7 +5127,7 @@ class ValuationModels:
         rounding: int | None,
     ) -> pd.DataFrame:
         """
-        The economic profit valuation of get_intrinsic_valuation for every ticker, from the
+        The economic profit valuation of the intrinsic valuation for every ticker, from the
         latest NOPAT and invested capital and the rates given or of each company, as the DCF
         takes them.
         """
@@ -5206,7 +5207,7 @@ class ValuationModels:
     ) -> dict:
         """
         Per ticker a function of the growth rate, perpetual growth rate and WACC that gives the
-        value driver or exit multiple terminal value of get_intrinsic_valuation, from the latest
+        value driver or exit multiple terminal value of the intrinsic valuation, from the latest
         (trailing) NOPAT or EBITDA.
         """
         if terminal_method == "value_driver":
@@ -5488,13 +5489,13 @@ class ValuationModels:
         Added calculations elsewhere in this module.
         - The Corporate Tax Rate is the effective tax rate (Income Tax Expense / Income Before Tax)
         kept within 0 and 1, and 0 for a period without a pre-tax profit, the same rate the
-        Weighted Average Cost of Capital uses (see `get_weighted_average_cost_of_capital`).
+        Weighted Average Cost of Capital uses.
         - The Capital Expenditure and Change in Working Capital line items from the cash flow
         statement are stored using a cash-flow-impact sign convention (a use of cash is
         negative). This method negates them internally so that they represent positive
         magnitudes (amount spent / amount of the increase), matching the FCFF formula above.
-        See `get_free_cash_flow_to_firm` in the Intrinsic module for details.
-        - FCFF is the default base cash flow of `get_intrinsic_valuation`, which discounts it
+        See the free cash flow to firm in the Intrinsic module for details.
+        - FCFF is the default base cash flow of the intrinsic valuation, which discounts it
         at the Weighted Average Cost of Capital.
 
         As an example:
@@ -5663,7 +5664,7 @@ class ValuationModels:
         Net Borrowing) is already reported using the cash-flow-impact convention (a positive
         value means the company was a net borrower) and is therefore used as-is.
         - FCFE is the natural cash-flow-based counterpart to Residual Income
-        (`get_residual_income`) for equity-only valuation, in the same way FCFF is the
+        for equity-only valuation, in the same way FCFF is the
         counterpart to Economic Value Added for firm-level valuation.
 
         As an example:
@@ -5926,7 +5927,7 @@ class ValuationModels:
                 number, or a list or dict with a rate per ticker. Defaults to None, which uses
                 each company's Cost of Equity of the period valued (the last one for the
                 projections): the CAPM with the equity risk premium of its country and a beta
-                of a year of daily returns, as in `get_weighted_average_cost_of_capital`.
+                of a year of daily returns, as in the weighted average cost of capital.
             growth_rate (float, list or dict, optional): The growth rate of the dividends,
                 which holds forever. Defaults to None, which uses the compound annual growth of
                 the company's Dividends per Share up to the period valued, kept within 0 and the
@@ -6144,7 +6145,7 @@ class ValuationModels:
             (discount rate) used to discount both phases. Can be one number to use for all
             tickers, or a list or dict that contains a rate of return for each ticker. Defaults
             to None, which uses the latest Cost of Equity of each company: the CAPM with the
-            equity risk premium of its country, as in `get_weighted_average_cost_of_capital`.
+            equity risk premium of its country, as in the weighted average cost of capital.
             high_growth_rate (float, list or dict, optional): The constant growth rate applied
             to dividends during the explicit high-growth phase. Can be one number to use for all
             tickers, or a list or dict that contains a high growth rate for each ticker.
@@ -6332,7 +6333,7 @@ class ValuationModels:
                 must be greater than the stable growth rate; one number, or a list or dict with a
                 rate per ticker. Defaults to None, which uses each company's Cost of Equity of
                 the period valued: the CAPM with the equity risk premium of its country, as in
-                `get_weighted_average_cost_of_capital`.
+                the weighted average cost of capital.
             high_growth_rate (float, list or dict, optional): The growth rate of the dividends
                 at the start of the decline. Defaults to None, which uses the compound annual
                 growth of the company's Dividends per Share up to the period valued.
@@ -6360,7 +6361,7 @@ class ValuationModels:
             (columns).
 
         Notes:
-        - The three-stage dividend discount model is get_two_stage_dividend_discount_model with
+        - The three-stage dividend discount model is the two stage dividend discount model with
           transition_periods.
         - Like the Gordon Growth Model, each period is valued off that period's actual annual
           Dividends per Share, which gives the intrinsic value over time.
@@ -6475,8 +6476,8 @@ class ValuationModels:
         The justified multiples are the Price-to-Earnings, Price-to-Book and Price-to-Sales ratios
         that a company's fundamentals justify.
 
-        The justified multiples are the Price-to-Earnings, Price-to-Book and Price-to-Sales ratios that a
-        company's fundamentals justify: the multiples the dividend discount and residual income models imply
+        A justified multiple is the Price-to-Earnings, Price-to-Book or Price-to-Sales ratio that follows from a
+        company's own fundamentals: the multiple the dividend discount and residual income models imply
         for a constant payout ratio, Return on Equity and growth rate. Comparing them with the actual multiples
         shows whether the market prices a company above or below what its profitability, payout and growth
         justify at a given required rate of return. They turn the constant growth dividend discount model of
@@ -6570,7 +6571,7 @@ class ValuationModels:
             rate_of_return (float, list or dict, optional): The required rate of return on
                 equity, one number, or a list or dict with a rate per ticker. Defaults to None,
                 which uses each company's Cost of Equity of each period: the CAPM with the equity
-                risk premium of its country, as in `get_weighted_average_cost_of_capital`.
+                risk premium of its country, as in the weighted average cost of capital.
             growth_rate (float | None, optional): The constant growth rate of the earnings,
                 dividends and book value. Defaults to None, which uses the sustainable growth
                 rate of each period kept within 0 and the long-run growth rate of 2.5%, as a
@@ -6778,7 +6779,7 @@ class ValuationModels:
                 calendar periods, so a period without a report makes it NaN. Defaults to None.
             market_risk_premium (float | None, optional): The annual equity risk premium the Cost of Equity
                 uses. Defaults to None, which takes the equity risk premium of each company's country
-                (Damodaran's Total Equity Risk Premium, see get_market_risk_premium) and, where that is
+                (Damodaran's Total Equity Risk Premium, see the market risk premium) and, where that is
                 not available, the benchmark's average return above the risk-free rate over the company's periods.
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
@@ -6795,7 +6796,7 @@ class ValuationModels:
 
         Notes:
         - The Cost of Equity follows from the Capital Asset Pricing Model (CAPM), as in
-          `get_weighted_average_cost_of_capital`: the risk-free rate of the period plus Beta
+          the weighted average cost of capital: the risk-free rate of the period plus Beta
           times the market risk premium, by default the equity risk premium of the company's
           country (see `market_risk_premium`). It covers the span of the Net Income: a quarter
           with quarterly data, and the per-period rate times `trailing` when the Net Income is a
@@ -6968,7 +6969,7 @@ class ValuationModels:
                 calendar periods, so a period without a report makes it NaN. Defaults to None.
             market_risk_premium (float | None, optional): The annual equity risk premium the Cost of Equity
                 uses. Defaults to None, which takes the equity risk premium of each company's country
-                (Damodaran's Total Equity Risk Premium, see get_market_risk_premium) and, where that is
+                (Damodaran's Total Equity Risk Premium, see the market risk premium) and, where that is
                 not available, the benchmark's average return above the risk-free rate over the company's periods.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -6994,7 +6995,7 @@ class ValuationModels:
         - The no-growth value (Earnings per Share / r) is discounted at the Cost of Equity, since both
         the share price and the Earnings per Share are equity-only, per-share quantities (Brealey, Myers
         and Allen, "Principles of Corporate Finance"; Bodie, Kane and Marcus, "Investments"). The Cost of
-        Equity is the CAPM Cost of Equity of `get_weighted_average_cost_of_capital`.
+        Equity is the CAPM Cost of Equity of the weighted average cost of capital.
         - The Cost of Equity uses the same `trailing` as the Earnings per Share, so both cover
           the same span (with quarterly data, a quarter without `trailing` and a year with four
           trailing quarters).
@@ -7339,7 +7340,7 @@ class ValuationModels:
         - Graham's formula takes the earnings of the last twelve months, so with quarterly data
           the Earnings per Share are the sum of the last four quarters by default; it is the Net
           Income divided by the Weighted Average Shares Diluted (or the Weighted Average Shares
-          without dilution), as in `get_graham_number`.
+          without dilution), as in the Graham number.
         - The default growth rate looks back, while Graham's g is the growth expected ahead: pass a
         growth_rate (e.g. from analyst estimates, see `toolkit.get_analyst_estimates`) to value on a
         forecast. Each period only uses the earnings up to it, and the bond yield of the end of that
@@ -7569,7 +7570,7 @@ class ValuationModels:
         The Cost of Equity per ticker (rows) and period (columns), the required return of the
         dividend discount models and justified multiples when none is given: the CAPM with
         each company's country equity risk premium and a beta of a year of daily returns, as
-        in `get_weighted_average_cost_of_capital`.
+        in the weighted average cost of capital.
         """
         return (
             self._weighted_average_cost_of_capital(
@@ -7684,7 +7685,7 @@ class ValuationModels:
         """
         The latest cash, short term investments, total debt, minority interest, preferred
         stock and diluted shares of a ticker, as a DCF takes them: the claims and assets
-        get_intrinsic_valuation adds to and deducts from the Enterprise Value, so that every
+        the intrinsic valuation adds to and deducts from the Enterprise Value, so that every
         valuation on it arrives at the same Equity Value. A short term investment, minority
         interest or preferred stock that is not reported counts as zero.
         """
@@ -7717,7 +7718,7 @@ class ValuationModels:
     ) -> pd.DataFrame:
         """
         The market-implied competitive advantage period of every ticker, see
-        get_reverse_discounted_cash_flow: from the NOPAT of the latest year, the growth, RONIC
+        the reverse discounted cash flow: from the NOPAT of the latest year, the growth, RONIC
         and WACC given or of each company, and the latest share price and capital.
         """
         trailing, _ = self._annual_trailing(trailing)
@@ -7784,7 +7785,7 @@ class ValuationModels:
         (columns), summed over `trailing` periods where set. A missing period leaves the
         sums that include it NaN instead of letting them span more periods.
 
-        The Free Cash Flow to Firm is built as in `get_free_cash_flow_to_firm` of the
+        The Free Cash Flow to Firm is built as in the free cash flow to firm of the
         Intrinsic module, NOPAT + Depreciation and Amortization - Capital Expenditure -
         Change in Net Working Capital, with the Operating Income as EBIT: the cash flow to
         all providers of capital, which the WACC discounts into an enterprise value. The
@@ -7830,7 +7831,7 @@ class ValuationModels:
         """
         The unlevered cost of capital per ticker (rows) and period (columns), the discount rate of
         the Adjusted Present Value when none is given: the Capital Asset Pricing Model with the
-        unlevered beta of `get_unlevered_beta` (over a year, the last 4 quarters with quarterly
+        unlevered beta (over a year, the last 4 quarters with quarterly
         data) and the risk-free rate and equity risk premium of the Cost of Equity.
         """
         trailing = 4 if self._quarterly else None
@@ -7919,17 +7920,17 @@ class ValuationModels:
             growth_rate (float, list or dict, optional): The yearly growth of the Free Cash Flow to
                 Firm over the projection periods, one number or a list or dict with a rate per
                 ticker. Defaults to None, which uses the growth the company's reinvestment supports,
-                as in `get_intrinsic_valuation`.
+                as in the intrinsic valuation.
             perpetual_growth_rate (float, list or dict, optional): The growth of the cash flow and the
                 debt after the projection periods. Defaults to None, which uses the company's growth
-                kept within 0 and the long-run growth rate of 2.5%, as in `get_intrinsic_valuation`.
+                kept within 0 and the long-run growth rate of 2.5%, as in the intrinsic valuation.
             unlevered_cost_of_capital (float, list or dict, optional): The return required on the
                 assets without debt, which discounts the cash flows. Defaults to None, which uses
-                the risk-free rate plus the latest unlevered beta of `get_unlevered_beta` (over a
+                the risk-free rate plus the latest unlevered beta (over a
                 year) times the equity risk premium of the Cost of Equity.
             market_risk_premium (float | None, optional): The annual equity risk premium of the
                 unlevered cost of capital. Defaults to None, which takes the equity risk premium of
-                each company's country, as the Cost of Equity of `get_weighted_average_cost_of_capital`.
+                each company's country, as the Cost of Equity of the weighted average cost of capital.
             periods (int, optional): The number of projection periods, at least 1. Defaults to 5.
             trailing (int | None, optional): The number of trailing periods to sum for the base cash
                 flow. The window counts calendar periods, so a period without a report makes it NaN.
@@ -7950,9 +7951,9 @@ class ValuationModels:
         Notes:
         - N is the periods argument.
         - The Cost of Debt (Interest Expense over Total Debt) and the Tax Rate (the effective rate,
-        within 0 and 1) are the latest of `get_weighted_average_cost_of_capital`, over a year with
+        within 0 and 1) are the latest of the weighted average cost of capital, over a year with
         quarterly data. The Total Debt, cash, short term investments, minority interest, preferred
-        stock and diluted shares are the latest reported, as in `get_intrinsic_valuation`.
+        stock and diluted shares are the latest reported, as in the intrinsic valuation.
         - The expected cost of financial distress, which Damodaran subtracts as the probability of
         default times the cost of bankruptcy, is left out: it rests on assumptions the statements do
         not give. The APV therefore counts the full tax benefit of debt, which is an upper bound for
@@ -8128,7 +8129,7 @@ class ValuationModels:
         - Equity Value / Shares Outstanding = Share Price
 
         Where Cash Flow Projection_0 is the base cash flow, N the number of projection periods and the Implied
-        Growth Rate the growth rate that solves the last line.
+        Growth Rate the growth rate at which the Equity Value per share equals the Share Price.
 
         The market-implied competitive advantage period of Mauboussin and Johnson (1997) asks instead
         how long the company must keep investing at a return above its cost of capital for the share
@@ -8146,8 +8147,8 @@ class ValuationModels:
         - (Steady State Value + sum(t=1..T, Value Created_t) + Net Cash) / Shares Outstanding = Share Price
         - Net Cash = Cash + Short Term Investments - Total Debt - Minority Interest - Preferred Stock
 
-        The Competitive Advantage Period is the T that solves the fourth line, interpolated within the year
-        in which the value reaches the share price.
+        The Competitive Advantage Period is the T at which the value per share equals the Share Price, interpolated
+        within the year in which the value reaches the share price.
 
         For more information, see the following book:
 
@@ -8171,7 +8172,7 @@ class ValuationModels:
             periods (int, optional): The number of projection periods, at least 1. Defaults to 5.
             cash_flow_type (str, optional): The cash flow to project. The reported cash flows are after interest
                 (cash flows to equity), so that discounting them at the WACC and subtracting the debt counts the
-                cost of debt twice. Options are: "Free Cash Flow to Firm" (see get_free_cash_flow_to_firm, the cash
+                cost of debt twice. Options are: "Free Cash Flow to Firm" (see the free cash flow to firm, the cash
                 flow to debt and equity holders that the WACC discounts into an enterprise value), "Free Cash Flow"
                 (as reported), "Operating Cash Flow" (as reported). Defaults to "Free Cash Flow to Firm".
             trailing (int | None, optional): Sum the cash flow over this many periods (e.g.
@@ -8185,7 +8186,7 @@ class ValuationModels:
             growth_rate (float | dict[str, float] | None, optional): The yearly growth of the NOPAT
                 during the competitive advantage period, one number or a number per ticker. Defaults
                 to None, which uses the growth the company's reinvestment supports, as in
-                `get_intrinsic_valuation`.
+                the intrinsic valuation.
             return_on_new_invested_capital (float | dict[str, float] | None, optional): The return on
                 the investments of the competitive advantage period, one number or a number per
                 ticker. Defaults to None, which uses the latest Return on Invested Capital (NOPAT over
@@ -8209,7 +8210,7 @@ class ValuationModels:
             Steady-State Value per share and the Competitive Advantage Period in years.
 
         Notes:
-        - The DCF is that of get_intrinsic_valuation.
+        - The DCF is calculated as in the intrinsic valuation.
         - The column Steady-State Value is the value per share without the competitive advantage
           period, (Steady State Value + Net Cash) / Shares Outstanding.
         - A negative cash flow, or a discount rate at or below the perpetual growth rate,
@@ -8621,7 +8622,7 @@ class ValuationModels:
             growth_rate (float | dict[str, float] | None, optional): The expected yearly
                 growth over the projection periods, one number or a number per ticker. Defaults
                 to None, which uses the growth the company's reinvestment supports, as in
-                `get_intrinsic_valuation`.
+                the intrinsic valuation.
             growth_rate_volatility (float, optional): The standard deviation of the growth
                 rate, 0 or more. Defaults to 0.02.
             perpetual_growth_rate (float | dict[str, float] | None, optional): The expected
@@ -8640,7 +8641,7 @@ class ValuationModels:
             simulations (int, optional): The number of simulations. Defaults to 10,000.
             cash_flow_type (str, optional): The cash flow to project. The reported cash flows are after interest
                 (cash flows to equity), so that discounting them at the WACC and subtracting the debt counts the
-                cost of debt twice. Options are: "Free Cash Flow to Firm" (see get_free_cash_flow_to_firm, the cash
+                cost of debt twice. Options are: "Free Cash Flow to Firm" (see the free cash flow to firm, the cash
                 flow to debt and equity holders that the WACC discounts into an enterprise value), "Free Cash Flow"
                 (as reported), "Operating Cash Flow" (as reported). Defaults to "Free Cash Flow to Firm".
             trailing (int | None, optional): Sum the cash flow over this many periods (e.g.

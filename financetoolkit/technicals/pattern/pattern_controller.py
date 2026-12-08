@@ -91,7 +91,7 @@ class PatternTechnicals:
         - High-Wave Candle: a short real body with very long upper and lower shadows.
         - Long Line Candle and Short Line Candle: a long (short) real body with short shadows.
         - Inside Bar: a candle whose high is below and low is above the previous candle's, a
-          price-action pattern (pandas-ta-classic's cdl_inside) and the start of a hikkake.
+          price-action pattern and the start of a hikkake.
         - Counterattack: two long real bodies of opposite colour that close at the same price, in
           the direction of the second.
         - Doji Star: a long real body followed by a doji that gaps away from it, opposite to the
@@ -245,17 +245,7 @@ class PatternTechnicals:
         Shares similar logic:
         - pandas-ta-classic, cdl_inside: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/candles/cdl_inside.py#L11
 
-        Also known as: candlestick patterns, candle patterns, CDL, Japanese candlesticks, belt
-        hold, dragonfly doji, gravestone doji, long-legged doji, rickshaw man, takuri, high wave,
-        inside bar, counterattack lines, meeting lines, doji star, harami cross, homing pigeon,
-        in neck, on neck, thrusting line, kicker, matching low, separating lines, three inside up,
-        three inside down, three outside up, three outside down, morning doji star, evening doji
-        star, two crows, three stars in the south, abandoned baby, advance block, deliberation,
-        stalled pattern, upside gap side-by-side white lines, downside gap side-by-side white
-        lines, identical three crows, stick sandwich, upside tasuki gap, downside tasuki gap, tri
-        star, unique three river bottom, upside gap two crows, upside gap three methods, downside
-        gap three methods, three line strike, concealing baby swallow, breakaway, ladder bottom, mat
-        hold, rising three methods, falling three methods, hikkake, modified hikkake.
+        Also known as: candle patterns, Japanese candlesticks, CDL.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -304,7 +294,7 @@ class PatternTechnicals:
         - A pattern only describes the candles. The trend before it, which candlestick analysis
           requires for a reversal (a hammer after a decline, a hanging man after a rise), is not
           checked, as in TA-Lib; combine a pattern with a trend measure such as
-          `get_moving_average` or `get_signals`. The direction follows TA-Lib: separating lines, a
+          the moving average or the signals. The direction follows TA-Lib: separating lines, a
           continuation pattern in candlestick analysis, follow the second candle, the in-neck,
           on-neck and thrusting, bearish continuation patterns after a decline, are -1 whatever
           the trend, and the tasuki gap, side-by-side white lines and gap three methods follow
@@ -708,8 +698,7 @@ class PatternTechnicals:
         Referenced against:
         - pandas-ta-classic, td_seq: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/momentum/td_seq.py#L31
 
-        Also known as: TD Sequential, DeMark Sequential, Tom DeMark, TD Setup, TD Countdown, TDST,
-        TD9, TD13, DeMark 9 13, td_seq.
+        Also known as: TD Sequential, DeMark Sequential, TD Setup, TD Countdown, TDST, TD9, TD13.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -827,11 +816,9 @@ class PatternTechnicals:
         Body; a Bearish Sweep (-1) needs High > Swing High, Close < Swing High, Close < Open and an Upper Shadow
         above m times the Real Body, with m the wick multiple.
 
-        The measurable form with a swing over the previous 15 bars and a wick longer than 1.5 times the body is
-        pandas-ta-classic's.
+        The measurable form takes a swing over the previous 15 bars and a wick longer than 1.5 times the body.
 
-        Also known as: liquidity sweep, liquidity grab, stop hunt, stop run, smart money concepts,
-        SMC, ICT, swing failure, smc_sweep.
+        Also known as: liquidity grab, stop hunt, stop run, swing failure.
 
         Referenced against:
         - pandas-ta-classic, smc_sweep: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/momentum/smc_sweep.py#L12
@@ -862,7 +849,7 @@ class PatternTechnicals:
         - The values agree with pandas-ta-classic's smc_sweep, also in its first `window` bars, which
           are empty.
         - Smart Money Concepts traders often take the swing low and high from swing points (see
-          `get_williams_fractal`) rather than from the extremes of a fixed window.
+          the Williams fractal) rather than from the extremes of a fixed window.
 
         As an example:
 
@@ -960,8 +947,7 @@ class PatternTechnicals:
         Shares similar logic:
         - pandas-ta, smc: https://github.com/twopirllc/pandas-ta/blob/0.4.71b0/pandas_ta/momentum/smc.py#L18
 
-        Also known as: fair value gap, FVG, imbalance, price imbalance, order block, smart money concepts, SMC,
-        ICT.
+        Also known as: FVG, imbalance, price imbalance.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -1146,8 +1132,8 @@ class PatternTechnicals:
             upwards), -1 (crossed downwards) or 0.
 
         Notes:
-        - Related measures: get_moving_average, get_moving_average_convergence_divergence,
-          get_relative_strength_index and get_bollinger_bands, which give the same indicator values.
+        - Related measures: the moving average, the MACD,
+          the relative strength index and the Bollinger bands, which give the same indicator values.
         - A signal is empty until its indicator has two values to compare, e.g. 200 periods
           for the default long moving average, counted from the ticker's own first price; start
           the Toolkit early enough for the signals of interest.
@@ -1280,8 +1266,7 @@ class PatternTechnicals:
         - Murphy, J.J. (1999). "Technical Analysis of the Financial Markets." New York Institute
           of Finance.
 
-        Also known as: indicator statistics, indicator percentile, oversold history, event
-        study, forward returns after a signal, RSI below 30.
+        Also known as: indicator statistics, indicator percentile.
 
         Args:
             metric (str, optional): The indicator method name, e.g. "get_stochastic_oscillator"
@@ -1317,7 +1302,7 @@ class PatternTechnicals:
             Crossing Below. With show_crossings a row per ticker and crossing date.
 
         Notes:
-            - Related measures: get_signals, which marks the same crossings.
+            - Related measures: the signals, which marks the same crossings.
             - The history is the Toolkit's date range, after the warm-up the indicator needs
               (e.g. 14 periods for the RSI), so start early enough for the comparison you are
               after.

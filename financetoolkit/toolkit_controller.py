@@ -315,7 +315,7 @@ class Toolkit:
             With currency="EUR", everything the Toolkit gives in money is in euros, as an investor in
             euros sees it:
 
-            - Historical data (get_historical_data, every period): Open, High, Low, Close, Adj Close and
+            - Historical data (the historical data, every period): Open, High, Low, Close, Adj Close and
               Dividends at the exchange rate of each day, from the currency each ticker and the Benchmark
               is listed in (prices in pence are divided by 100 first). The Return and Cumulative Return
               are calculated again from the converted prices, so a fund listed in US dollars earns the
@@ -436,7 +436,7 @@ class Toolkit:
             the last one filed, and the implied cost of capital and the Frankel-Lee value only the last
             statement period, every earlier period being empty. With an earlier end_date the analyst
             estimates, and everything calculated from them, are empty. The monthly analyst
-            recommendations (get_analyst_recommendations) do have a history and are point in time.
+            recommendations (the analyst recommendations) do have a history and are point in time.
 
             Macroeconomic data is revised for months after it is first published. toolkit.economics gets
             point_in_time from the Toolkit and then gives the US series that come from FRED as they were
@@ -444,8 +444,8 @@ class Toolkit:
             every other indicator and country is left out with a warning, as their publishers keep only
             their revised figures. This needs a FRED API key.
 
-            The factor backtests (get_factor_analysis of the ratios and the models, and
-            get_factor_portfolios) apply each period's figures from its filing day whether or not
+            The factor backtests (the factor analysis of the ratios and the models, and
+            the factor portfolios) apply each period's figures from its filing day whether or not
             point_in_time is set, and a period without one from the latest common deadline for filing
             it: four months after the end of a fiscal year, three months after a quarter.
 
@@ -1918,7 +1918,7 @@ class Toolkit:
         Prep publishes it. It holds key figures such as the beta, market capitalization, currency, ISIN, industry and
         IPO date, which together give an overall understanding of the company.
 
-        Also known as: company description, sector, industry, CEO, employee count.
+        Also known as: company profile, company overview.
 
         Data source:
         - FinancialModelingPrep, Company Profile Data (profile):
@@ -2214,7 +2214,7 @@ class Toolkit:
 
         This data requires a Premium FMP subscription.
 
-        Also known as: earnings estimates, revenue estimates, analyst consensus.
+        Also known as: earnings estimates, revenue estimates, consensus estimates.
 
         Data source:
         - FinancialModelingPrep, Financial Estimates (analyst-estimates):
@@ -2249,7 +2249,7 @@ class Toolkit:
         end date are kept, and only with an end date within the last 7 days; with an earlier end
         date the estimates are empty (see "Point in time" on the Toolkit).
         - The analyst counts are "Number of Analysts Revenue" and "Number of Analysts EPS". The forward ratios are
-          functions such as get_forward_price_earnings_ratio.
+          functions such as the forward price earnings ratio.
 
         As an example:
 
@@ -2364,7 +2364,7 @@ class Toolkit:
         yet.
 
         The surprise is the reported EPS against the estimate, usually as a percentage of the estimate. The size of
-        the surprise and the share price reaction to it come from get_earnings_surprise.
+        the surprise and the share price reaction to it come from the earnings surprise.
 
         This data requires a Premium FMP subscription.
 
@@ -2522,9 +2522,7 @@ class Toolkit:
 
         This data requires a Premium FMP subscription.
 
-        Also known as: earnings surprise, earnings beat or miss, standardized unexpected
-        earnings, SUE, earnings reaction, post-earnings announcement drift (PEAD), analyst
-        optimism, forecast error, forecast accuracy, earnings streak, beat streak.
+        Also known as: earnings beat or miss, standardized unexpected earnings, SUE, forecast error.
 
         For more information, see the following papers:
 
@@ -3731,7 +3729,7 @@ class Toolkit:
         them to identify socially responsible investments and to guide capital towards companies that prioritize
         long-term sustainability and responsible business practices.
 
-        Also known as: environmental social governance, sustainability, ESG rating.
+        Also known as: environmental, social and governance scores, sustainability scores.
 
         Data source:
         - FinancialModelingPrep, ESG Investment Search (esg-disclosures):
@@ -3836,7 +3834,7 @@ class Toolkit:
         and its rank within that industry.
 
         An ESG risk rating places a company on a letter scale and ranks it against the companies of its own industry.
-        Where get_esg_scores gives the Environmental, Social and Governance scores themselves, the rating compares the
+        Where the ESG scores give the Environmental, Social and Governance scores themselves, the rating compares the
         company within its industry, which is how ESG scores are best compared: what counts as a good environmental
         record differs between an oil producer and a software company. Financial Modeling Prep publishes the rating
         per fiscal year, and the ratings here cover the fiscal years of the Toolkit's start and end date.
@@ -3867,8 +3865,8 @@ class Toolkit:
         Notes:
             The ratings are Financial Modeling Prep's, so they can differ from other ESG rating providers' ratings,
             which often disagree (Berg, Kölbel and Rigobon, 2022, "Aggregate Confusion: The Divergence of ESG
-            Ratings"). The average scores per sector come from Discovery's get_esg_benchmark. A company
-            without a rating returns no data, which is logged; it is not removed from the Toolkit instance.
+            Ratings"). The average scores per sector come from Discovery's ESG benchmark. A company
+            without a rating returns no data and stays among the Toolkit's tickers.
 
         As an example:
 
@@ -3929,15 +3927,15 @@ class Toolkit:
         The equity risk premium is the extra return investors require for holding equities. For a country it is the
         equity risk premium of a mature market plus a country risk premium, the country's default spread scaled by the
         volatility of its equities relative to its bonds, following Aswath Damodaran (2012), and it gives
-        country-specific costs of equity and discount rates in a multi-country setting. Financial Modeling Prep
-        publishes the premium for every country.
+        country-specific costs of equity and discount rates in a multi-country setting. The table gives the country
+        risk premium and the total equity risk premium, which already includes it, for every country.
 
         In a cost of equity the premium can be applied in one of two ways: beta times the total equity risk premium,
         or beta times the mature market premium with the country risk premium added on top. For a company that earns
         its revenue in several countries the premium can be weighted by where the revenue comes from rather than by
         where the company is listed.
 
-        Also known as: country risk premium, Damodaran equity risk premium.
+        Also known as: market risk premium, MRP.
 
         For more information, see the following book:
 
@@ -4053,7 +4051,7 @@ class Toolkit:
     def _get_country_risk_premiums(self) -> pd.Series:
         """
         Returns the annual equity risk premium of each company's country: Damodaran's Total
-        Equity Risk Premium (get_market_risk_premium) of the country in the company profile.
+        Equity Risk Premium (the market risk premium) of the country in the company profile.
         The Cost of Equity of the Models uses it as the market risk premium. Tickers without
         a profile country, a country the table does not cover or no API key are NaN.
 
@@ -4584,7 +4582,7 @@ class Toolkit:
         return counts.loc[counts.index >= pd.Period(self._start_date[:4], freq="Y")]
 
     def _collect_employee_count(self, overwrite: bool = False) -> pd.DataFrame | None:
-        """The employee counts from the start of the year before the start date, see get_employee_count."""
+        """The employee counts from the start of the year before the start date, see the employee count."""
         if not self._api_key:
             self._missing_api_key_message()
             return None
@@ -4887,7 +4885,7 @@ class Toolkit:
         (Lakonishok and Lee, 2001). Many disposals are routine, such as sales to cover taxes on vested stock awards.
         The statistics cover the Toolkit's start and end date.
 
-        Also known as: insider trading, insider transactions, Form 4 statistics.
+        Also known as: insider trading statistics, Form 4 statistics.
 
         For more information, see the following paper:
 
@@ -5137,7 +5135,7 @@ class Toolkit:
 
         The trades cover the Toolkit's start and end date, by the transaction date.
 
-        Also known as: congress trades, senate trades, house trades, politician trades, STOCK Act disclosures.
+        Also known as: congressional trading disclosures, STOCK Act disclosures, politician trades.
 
         For more information, see the following papers:
 
@@ -5170,8 +5168,8 @@ class Toolkit:
             bound (NaN).
 
         Notes:
-            A company no member traded in the date range returns no data, which is logged; it is not removed from
-            the Toolkit instance.
+            A company no member traded in the date range returns no data and stays
+            among the Toolkit's tickers.
 
             Amount Low and Amount High give the disclosed range as numbers.
 
@@ -5298,8 +5296,8 @@ class Toolkit:
 
         Notes:
             A filing names one reporting person per row; a group that files together has a row per member. A
-            company without filings in the date range returns no data, which is logged; it is not removed from the
-            Toolkit instance.
+            company without filings in the date range returns no data and stays among
+            the Toolkit's tickers.
 
         As an example:
 
@@ -5364,7 +5362,7 @@ class Toolkit:
         disclosure and how much of the fund the company makes up.
 
         Registered funds disclose their portfolio holdings every quarter in Form N-PORT. Where
-        get_institutional_ownership sums up the 13F filings of every investment manager, the mutual fund holders are
+        the institutional ownership sums up the 13F filings of every investment manager, the mutual fund holders are
         the funds themselves, largest holding first, with the change in shares since each fund's previous report
         showing which funds are buying and which are selling.
 
@@ -5392,8 +5390,8 @@ class Toolkit:
             (a decimal), the Date Reported and the fund's CIK.
 
         Notes:
-            A company without fund holders returns no data, which is logged; it is not removed from the Toolkit
-            instance. The ETFs that hold a company come from toolkit.etf.get_holders.
+            A company without fund holders returns no data and stays among the Toolkit's
+            tickers. The ETFs that hold a company come from the ETF holders.
 
             Date Reported is the date of each fund's positions.
 
@@ -5469,7 +5467,7 @@ class Toolkit:
         large share of the day's selling was short selling.
 
         Short sale volume is not short interest, the short positions still open, which FINRA publishes twice a month
-        through api.finra.org (see get_short_interest). Market makers also sell short to fill buy orders, so short
+        through api.finra.org. Market makers also sell short to fill buy orders, so short
         volume is part of ordinary trading. Heavy short selling predicts lower returns in the following weeks
         (Boehmer, Jones and Zhang, 2008; Diether, Lee and Werner, 2009).
 
@@ -5630,7 +5628,7 @@ class Toolkit:
         long and can drive the price up sharply (a short squeeze).
 
         Short interest counts the positions still open at the settlement date, unlike the daily short sale volume of
-        get_short_volume, which counts every short sale of the day, also those closed again soon after.
+        the short volume, which counts every short sale of the day, also those closed again soon after.
 
         The formulas are as follows:
 
@@ -5671,7 +5669,7 @@ class Toolkit:
         - The average daily volume is FINRA's: the consolidated volume of the business days
           since the previous settlement date, without trades that are not reported to the
           tape, so the days to cover match FINRA's own figure.
-        - The float is today's (get_shares_float holds no history), so on earlier settlement
+        - The float is today's (the shares float holds no history), so on earlier settlement
           dates the share of the float uses the current number of float shares, which differs
           after share issues, buybacks and splits. Without an API key, or for a company the
           float is unknown for, the Short Interest to Float is NaN.
@@ -5904,7 +5902,7 @@ class Toolkit:
           window and their average.
 
         The targets are today's, whatever the Toolkit's dates. The targets as they were published over time come from
-        get_price_target_history.
+        the price target history.
 
         Also known as: analyst price target, consensus price target, target upside, stale
         price targets.
@@ -6171,7 +6169,7 @@ class Toolkit:
 
         The counts cover the Toolkit's start and end date.
 
-        Also known as: analyst consensus, buy/hold/sell ratings, recommendation trends.
+        Also known as: buy/hold/sell ratings, recommendation trends.
 
         For more information, see the following papers:
 
@@ -6201,7 +6199,7 @@ class Toolkit:
         Notes:
             The mean recommendation is (1 × Strong Buy + 2 × Buy + 3 × Hold + 4 × Sell +
             5 × Strong Sell) / Analysts. The individual grade changes behind the counts come
-            from get_stock_grades.
+            from the stock grades.
 
         As an example:
 
@@ -6288,7 +6286,7 @@ class Toolkit:
         recommendations, and the changes in them, predict returns (Womack, 1996; Barber, Lehavy, McNichols and Trueman,
         2001).
 
-        The consensus is today's, whatever the Toolkit's dates; get_analyst_recommendations gives the counts per
+        The consensus is today's, whatever the Toolkit's dates; the analyst recommendations give the counts per
         month.
 
         The formula is as follows:
@@ -6297,7 +6295,7 @@ class Toolkit:
         - Buy Share = (Strong Buy + Buy) / Analysts
         - Mean Recommendation = (1 * Strong Buy + 2 * Buy + 3 * Hold + 4 * Sell + 5 * Strong Sell) / Analysts
 
-        Also known as: analyst ratings, consensus rating, buy/hold/sell counts, street consensus.
+        Also known as: consensus rating, street consensus.
 
         For more information, see the following papers:
 
@@ -6325,8 +6323,8 @@ class Toolkit:
 
         Notes:
             The counts are those of the analysts covered by Financial Modeling Prep, so they can differ from other
-            data providers' counts. A company without analyst coverage returns no data, which is logged; it is
-            not removed from the Toolkit instance.
+            data providers' counts. A company without analyst coverage returns no data
+            and stays among the Toolkit's tickers.
 
         As an example:
 
@@ -6383,8 +6381,8 @@ class Toolkit:
     ) -> pd.DataFrame | None:
         """
         Collect a fund dataset of the tickers from Financial Modeling Prep, once per instance.
-        `toolkit.etf` presents them (get_holdings, get_information, get_country_weightings and
-        get_sector_weightings) and builds its analyses on them.
+        `toolkit.etf` presents them (the holdings, the information, the country weightings and
+        the sector weightings) and builds its analyses on them.
 
         Args:
             dataset (str): The dataset: holdings, holders (the funds that hold each ticker),
@@ -6639,7 +6637,7 @@ class Toolkit:
         the daily yields within it, which approximates what a holder earned over the period rather than where the
         yield happened to close at its end.
 
-        Also known as: US Treasury yields, yield curve, treasury rates.
+        Also known as: US Treasury yields, Treasury rates.
 
         Data source:
         - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
@@ -7441,7 +7439,7 @@ class Toolkit:
         Yahoo Finance's own operating income, which leaves out items it considers unusual such as restructuring, for
         the periods without it.
 
-        Also known as: profit and loss, revenue, net income, earnings, P&L statement.
+        Also known as: profit and loss statement, P&L statement, statement of operations.
 
         For more information, see the following source:
 
@@ -8227,7 +8225,7 @@ class Toolkit:
         first asks for that period. The daily data is downloaded once and the weekly, monthly,
         quarterly and yearly data is converted from it; the intraday data is only downloaded
         when the Toolkit has an intraday_period. Every period covers the start to the end date
-        of the Toolkit, as get_historical_data returns it, also when the historical data was
+        of the Toolkit, as the historical data returns it, also when the historical data was
         supplied over a longer range.
 
         Args:
@@ -8316,7 +8314,7 @@ class Toolkit:
         any other listing in the currency the company reports in: AZN.L and SHEL.L in dollars and
         BARC.L in pounds, while the prices of the three are in pence. The close is converted with
         the exchange rates and minor units (GBp, ZAc, ILA) that convert the financial statements
-        to the currency of the prices (see get_exchange_rates), at the rate of each day. A
+        to the currency of the prices, at the rate of each day. A
         company that changed the currency it reports in has each day converted from the
         currency of the period an announcement on that day reports on: the latest quarter ended
         by then or, with yearly statements, the year in which the quarter before the day ended.
@@ -8699,7 +8697,7 @@ class Toolkit:
         not trade and a date only the exchange rates have. A ticker that needs no exchange
         rate (and a yield) keeps its own dates.
 
-        The historical data (see get_historical_data) keeps the rate of the last trading day
+        The historical data keeps the rate of the last trading day
         on a date a ticker did not trade, as its returns are those between trading days;
         valued at such a date, a holding has moved with the rate.
 

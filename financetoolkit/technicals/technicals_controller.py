@@ -89,7 +89,7 @@ class TechnicalsBase:
             profile (pd.DataFrame | Callable | None, optional): The company profiles, with
                 the tickers as columns and the profile items (such as "Sector" and
                 "Industry") as rows, or a function that retrieves them when first needed,
-                for the groups of get_factor_analysis. Defaults to None, which leaves
+                for the groups of the factor analysis. Defaults to None, which leaves
                 group="sector" and group="industry" unavailable.
 
         As an example:
@@ -458,7 +458,7 @@ class TechnicalsBase:
             period (str): The period, e.g. "daily".
             close_column (str): The close column, "Close" for intraday data.
             traded_only (bool, optional): Whether the closes are NaN on the dates a ticker
-                did not trade while another did (see `get_non_trading_days`) rather than the
+                did not trade while another did (see the non-trading days) rather than the
                 carried-forward close. Defaults to False.
 
         Returns:
@@ -635,7 +635,7 @@ class TechnicalsBase:
               the Hilbert phasor components, the high-pass and band-pass filters of the Swiss Army
               Knife and the detrended synthetic price.
             - The collections evaluate every variant of an indicator with variants, such as each
-              method of get_moving_average, labelled with the method name and its parameters.
+              method of the moving average, labelled with the method name and its parameters.
             - Each ticker keeps its own history: a ticker without a value or a return in a period is
               left out of that period only.
             - The IC is reported as measured: an overbought RSI that goes on to underperform

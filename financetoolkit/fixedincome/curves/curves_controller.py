@@ -98,7 +98,7 @@ class CurvesFixedIncome:
         The zero-coupon curve of a country on a day, see `_zero_curve`.
 
         Args:
-            country (str): The country, see get_zero_coupon_curve.
+            country (str): The country, see the zero coupon curve.
             date (str | None): The day (YYYY-MM-DD), or the last day before it with a curve.
                 Defaults to None, the end date.
             coupon_grid (bool): Whether to return the zero rate of every coupon date, or only
@@ -118,7 +118,7 @@ class CurvesFixedIncome:
     ) -> pd.Series:
         """
         The zero-coupon curve of one day of a country's yield curve, bootstrapped from its
-        par yields as `get_zero_coupon_curve` does, with the zero rate of every coupon date
+        par yields as the zero coupon curve does, with the zero rate of every coupon date
         rather than only those of the quoted maturities. Interpolating between the quoted
         maturities alone would misprice par bonds at long maturities (a 20-year par bond at
         about 99.95), as the bootstrap interpolates the par yields, not the zero rates.
@@ -296,12 +296,12 @@ class CurvesFixedIncome:
                 maturities), in years or as labels such as '10Y'. Defaults to None, 5 to 10 years.
                 A forward rate with a maturity beyond the shortest or longest the curve quotes that
                 day is NaN, with a warning.
-            country (str, optional): The country, see `get_zero_coupon_curve`. Defaults to
+            country (str, optional): The country, see the zero coupon curve. Defaults to
                 "United States".
             date (str | None, optional): The day of the curve (YYYY-MM-DD), or the last day
                 before it with a curve. Defaults to None, the end date.
             interpolation (str, optional): How the zero-coupon curve is read between its maturities, see
-                `get_zero_coupon_curve`. Options are: "linear_par" (linear annually compounded zero rates on every
+                the zero coupon curve. Options are: "linear_par" (linear annually compounded zero rates on every
                 coupon date), "linear_zero" (linear zero rates), "log_linear" (linear log discount factors),
                 "natural_cubic" (a natural cubic spline), "monotone_cubic" (a monotone cubic spline), "monotone_convex"
                 (Hagan and West's monotone convex method). Defaults to "linear_par".
@@ -318,7 +318,7 @@ class CurvesFixedIncome:
             not greater than the near maturity are NaN.
 
         Notes:
-        - The curve is the zero-coupon curve of get_zero_coupon_curve. By default (linear par interpolation) it holds
+        - The curve is the zero coupon curve. By default (linear par interpolation) it holds
           the zero rate of every coupon date the bootstrap solves for, not only those of the quoted maturities, and is
           linear between them; another interpolation bootstraps the curve with that interpolation.
         - For a curve of your own, use yieldcurve_model.get_forward_rate.
@@ -474,12 +474,12 @@ class CurvesFixedIncome:
             years_to_maturity (float | str | list | None, optional): The maturities, in years
                 or as labels such as '15Y'. Defaults to None, 1 to 30 years. A maturity beyond
                 the shortest or longest the curve quotes that day is NaN, with a warning.
-            country (str, optional): The country, see `get_zero_coupon_curve`. Defaults to
+            country (str, optional): The country, see the zero coupon curve. Defaults to
                 "United States".
             date (str | None, optional): The day of the curve (YYYY-MM-DD), or the last day
                 before it with a curve. Defaults to None, the end date.
             interpolation (str, optional): How the zero-coupon curve is read between its maturities, see
-                `get_zero_coupon_curve`. Options are: "linear_par" (linear annually compounded zero rates on every
+                the zero coupon curve. Options are: "linear_par" (linear annually compounded zero rates on every
                 coupon date), "linear_zero" (linear zero rates), "log_linear" (linear log discount factors),
                 "natural_cubic" (a natural cubic spline), "monotone_cubic" (a monotone cubic spline), "monotone_convex"
                 (Hagan and West's monotone convex method). Defaults to "linear_par".
@@ -494,7 +494,7 @@ class CurvesFixedIncome:
             pd.Series: The par yield (decimal) by maturity in years.
 
         Notes:
-        - The zero-coupon curve is that of get_zero_coupon_curve. With an interpolation other than linear par the
+        - The zero-coupon curve is calculated as in the zero coupon curve. With an interpolation other than linear par the
           zero-coupon curve is bootstrapped with that interpolation, so every quoted par yield reprices exactly and
           the maturities in between follow the interpolation.
         - For a curve of your own, use yieldcurve_model.get_par_yield.
@@ -603,19 +603,19 @@ class CurvesFixedIncome:
         - QuantLib, MonotonicCubicZeroCurve (monotone_cubic): https://www.quantlib.org/reference/class_quant_lib_1_1_interpolated_zero_curve.html
         - QuantLib, PiecewiseYieldCurve with ConvexMonotone (monotone_convex): https://www.quantlib.org/reference/class_quant_lib_1_1_convex_monotone.html
 
-        Also known as: instantaneous forward rate, forward curve, short forward curve.
+        Also known as: instantaneous forward rate curve, short forward curve.
 
         Args:
             maturities (float | str | list | None, optional): The maturities, in years or as
                 labels such as '6M' (a list or a comma-separated string). Defaults to None,
                 3 and 6 months and 1 to 30 years. A maturity beyond the shortest or longest
                 the curve quotes that day is NaN, with a warning.
-            country (str, optional): The country, see `get_zero_coupon_curve`. Defaults to
+            country (str, optional): The country, see the zero coupon curve. Defaults to
                 "United States".
             date (str | None, optional): The day of the curve (YYYY-MM-DD), or the last day
                 before it with a curve. Defaults to None, the end date.
             interpolation (str, optional): How the zero-coupon curve is read between its maturities, see
-                `get_zero_coupon_curve`. Options are: "linear_par" (linear annually compounded zero rates on every
+                the zero coupon curve. Options are: "linear_par" (linear annually compounded zero rates on every
                 coupon date), "linear_zero" (linear zero rates), "log_linear" (linear log discount factors),
                 "natural_cubic" (a natural cubic spline), "monotone_cubic" (a monotone cubic spline), "monotone_convex"
                 (Hagan and West's monotone convex method). Defaults to "monotone_convex".
@@ -628,12 +628,12 @@ class CurvesFixedIncome:
 
         Returns:
             pd.DataFrame: The Instantaneous Forward Rate (continuously compounded) and the Zero
-            Rate (annually compounded, as `get_zero_coupon_curve`) by maturity in years.
+            Rate (annually compounded, as the zero coupon curve) by maturity in years.
 
         Notes:
-        - The zero-coupon curve is that of get_zero_coupon_curve.
+        - The zero-coupon curve is calculated as in the zero coupon curve.
         - The default interpolation is the monotone convex method, for its continuous forward curve (the other curve
-          methods default to linear par, the curve of get_zero_coupon_curve).
+          methods default to linear par, the curve of the zero coupon curve).
         - At a maturity of the curve itself the forward is that of the interval that starts there; beyond the last
           maturity the zero rate, and so the forward, is held at the last zero rate.
 
@@ -745,14 +745,13 @@ class CurvesFixedIncome:
         Referenced against:
         - rateslib, SmithWilsonCurve: https://rateslib.com/py/en/3.0.x/api/rateslib.curves.SmithWilsonCurve.html
 
-        Also known as: Smith-Wilson extrapolation, UFR curve, Solvency II curve extrapolation,
-        ultimate forward rate.
+        Also known as: Smith-Wilson extrapolation, Smith-Wilson method.
 
         Args:
             maturities (float | str | list | None, optional): The maturities, in years or as
                 labels such as '50Y' (a list or a comma-separated string). Defaults to None,
                 1, 2, 3, 5, 7, 10, 20, 30, 40, 50, 60, 80, 100 and 150 years.
-            country (str, optional): The country, see `get_zero_coupon_curve`. Defaults to
+            country (str, optional): The country, see the zero coupon curve. Defaults to
                 "United States".
             date (str | None, optional): The day of the curve (YYYY-MM-DD), or the last day
                 before it with a curve. Defaults to None, the end date.
@@ -776,7 +775,7 @@ class CurvesFixedIncome:
 
         Notes:
         - By default alpha is set as EIOPA does (smith_wilson_model.get_smith_wilson_alpha). The zero rates are
-          annually compounded as get_zero_coupon_curve returns them.
+          annually compounded as the zero coupon curve returns them.
         - EIOPA's October 2026 euro curve, its Smith-Wilson coefficients, alpha (0.068369) and rates are reproduced
           from the same par swaps.
 
@@ -940,8 +939,7 @@ class CurvesFixedIncome:
 
         A positive butterfly means the body yields more than the wings on average.
 
-        Also known as: term spread, yield curve slope, 10Y-2Y spread, 2s10s, 2y-10y spread,
-        inverted yield curve, curve inversion, fly, 2s5s10s.
+        Also known as: 10Y-2Y spread, 2s10s, 2y-10y spread, butterfly spread, fly, 2s5s10s.
 
         For more information, see the following sources:
 
@@ -980,7 +978,7 @@ class CurvesFixedIncome:
             short_maturity (float | str | list | None, optional): The shorter maturity (or
                 maturities), in years or as labels such as '3M'. Defaults to None, 3 months
                 and 2 years, or 2 years for a butterfly.
-            country (str, optional): The country, see `get_government_bond_yield_curve`.
+            country (str, optional): The country, see the government bond yield curve.
                 Defaults to "United States".
             date (str | None, optional): The day of the curve (YYYY-MM-DD), or the last day
                 before it with a curve. Defaults to None, the end date.
@@ -1007,7 +1005,7 @@ class CurvesFixedIncome:
             maturity does not lie between the wings.
 
         Notes:
-        - The yields are those of get_government_bond_yield_curve.
+        - The yields come from the government bond yield curve.
         - With period the spreads come per date between the start and end date instead, a column per pair
           ("10Y-2Y"), for the history of the slope; for yields of your own, use
           yieldcurve_model.get_yield_curve_spread.
@@ -1127,11 +1125,11 @@ class CurvesFixedIncome:
         rounding: int | None,
     ) -> pd.DataFrame:
         """
-        The yield curve spreads (or butterflies) of get_yield_curve_spread per date, from the
+        The yield curve spreads (or butterflies) of the yield curve spread per date, from the
         par yields of every date interpolated as on a single day.
 
         Args:
-            country (str): The country, see get_government_bond_yield_curve.
+            country (str): The country, see the government bond yield curve.
             period (str): "daily", "weekly" or "monthly".
             long_maturity (float | str | list | None): The longer maturities.
             short_maturity (float | str | list | None): The shorter maturities.
@@ -1267,7 +1265,7 @@ class CurvesFixedIncome:
             by maturity, with the date of the yields.
 
         Notes:
-        - The daily history, with the 5-year, 5-year forward rate, is get_inflation_expectations in the Economics
+        - The daily history, with the 5-year, 5-year forward rate, is the inflation expectations in the Economics
           module; for yields of your own, use yieldcurve_model.get_breakeven_inflation_rate.
 
         As an example:
@@ -1351,19 +1349,15 @@ class CurvesFixedIncome:
         countries, as a long-term rate, the yield of government bonds maturing in ten years, and a short-term rate,
         the 3-month money market rate.
 
-        The long-term (10-year) government bond yield is the yield of government bonds maturing in ten years whose
-        capital repayment is guaranteed by governments. It is implied by the prices at which the government bonds are
-        traded on financial markets, not the interest rates at which the loans were issued, and is mainly determined
-        by the price charged by the lender, the risk from the borrower and the fall in the capital value. It is the
-        bond yield as each market quotes it, compounded with the coupon frequency of the country's bonds. Long-term
-        interest rates are one of the determinants of business investment: low long-term interest rates encourage
-        investment in new equipment and high interest rates discourage it. Investment is, in turn, a major source of
-        economic growth.
+        The long-term (10-year) government bond yield is the yield of government bonds with ten years to maturity, as
+        priced in the market rather than the coupon at which they were issued. It is the bond yield as each market
+        quotes it, compounded with the coupon frequency of the country's bonds. It holds the expected path of
+        short-term rates over the decade, a term premium for lending that long and, for some governments, a premium
+        for credit risk, and it sets the cost of long-term borrowing in the country.
 
-        The short-term (3-month) interest rate is the rate at which short-term borrowings are effected between
-        financial institutions or at which short-term government paper is issued or traded in the market. It is based
-        on three-month money market rates where available, which are simple interest rates. The OECD source
-        specifically gives the 3-month interbank offered rate rather than a government bill yield.
+        The short-term (3-month) interest rate is the three-month interbank offered rate, such as EURIBOR for the euro
+        area, a simple interest rate; where a country has no such rate, the OECD uses a three-month money market or
+        Treasury bill rate. It follows the central bank's policy rate and the market's expectation of it.
 
         For more information, see the following sources:
 
@@ -1480,7 +1474,7 @@ class CurvesFixedIncome:
 
         The government bond yield curve is the yield of every maturity a country's government borrows at,
         from treasury bills to bonds of 30 years and more. It is the basis for discounting cash flows and
-        pricing bonds, and its slope, measured by get_yield_curve_spread, shows whether short rates lie above or
+        pricing bonds, and its slope, measured by the yield curve spread, shows whether short rates lie above or
         below long rates.
 
         Every curve comes from the official source:
@@ -1516,8 +1510,8 @@ class CurvesFixedIncome:
         coupon rate at which a bond prices at par, which differs from the zero rate of the same maturity
         whenever the curve is not flat.
 
-        Also known as: yield curve, term structure of interest rates, sovereign curve,
-        treasury curve, bund curve, gilt curve, JGB curve.
+        Also known as: yield curve, term structure of interest rates, sovereign curve, Treasury curve, Bund
+        curve, JGB curve.
 
         Data source:
         - U.S. Department of the Treasury, Daily Treasury Par Yield Curve Rates (par-yield-curve-rates):
@@ -1574,7 +1568,7 @@ class CurvesFixedIncome:
             column per country and maturity.
 
         Notes:
-        - For other countries, see get_government_bond_yield for the monthly 3-month and 10-year rates of around
+        - For other countries, see the government bond yield for the monthly 3-month and 10-year rates of around
           forty countries from the OECD.
         - Only the requested countries are retrieved, and only the days that are not cached yet.
         - The yields are returned as decimal fractions per annum (0.0419 for 4.19%), with one column per country and
@@ -1823,11 +1817,11 @@ class CurvesFixedIncome:
 
             The U.S. Department of the Treasury publishes these rates in percentage points (a
             ten-year yield of 3.95%), but they are converted to decimals here (0.0395) so that
-            they match every other rate method in this module -- `get_euribor_rates`,
-            `get_european_central_bank_rates`, `get_federal_reserve_rates`,
-            `get_government_bond_yield` and the ICE BofA yield methods -- as well as the risk-free
+            they match every other rate method in this module -- the Euribor rates,
+            the European Central Bank rates, the Federal Reserve rates,
+            the government bond yield and the ICE BofA yield methods -- as well as the risk-free
             rate returned by `Toolkit.get_treasury_data`. They can therefore be passed directly
-            into `get_present_value`, `get_z_spread`, `get_par_yield` and `get_key_rate_duration`,
+            into the present value, the Z-spread, the par yield and the key rate duration,
             each of which is documented as taking a rate in decimal form.
 
             The rates are decimal fractions, so they feed straight into the bond-pricing methods
@@ -1928,7 +1922,7 @@ class CurvesFixedIncome:
         weeks rather than the full history.
 
         Args:
-            country (str): The country, see get_government_bond_yield_curve.
+            country (str): The country, see the government bond yield curve.
             date (str | None): The day to take the curve of (YYYY-MM-DD), or the last day
                 before it with a curve. Defaults to None, the end date.
 
@@ -1958,7 +1952,7 @@ class CurvesFixedIncome:
         maturity label (columns), between the start and end date.
 
         Args:
-            countries (list[str] | str): The countries, see get_government_bond_yield_curve.
+            countries (list[str] | str): The countries, see the government bond yield curve.
             period (str): "daily", "weekly" or "monthly".
 
         Returns:
@@ -2043,7 +2037,7 @@ class CurvesFixedIncome:
     ) -> pd.DataFrame:
         """
         The zero-coupon rates of every date of a country's par curve, bootstrapped with an
-        interpolation and read at the maturities, see get_zero_coupon_curve. Each date uses
+        interpolation and read at the maturities, see the zero coupon curve. Each date uses
         its own yields only.
 
         Args:
@@ -2179,7 +2173,7 @@ class CurvesFixedIncome:
 
         Args:
             countries (list[str] | str, optional): The countries, see
-                `get_government_bond_yield_curve`. Defaults to "United States".
+                the government bond yield curve. Defaults to "United States".
             period (str, optional): The frequency of the curves. Options are: "daily", "weekly", "monthly". Defaults to
                 "daily".
             interpolation (str, optional): How the curve is read between the quoted maturities. Options are:
@@ -2353,12 +2347,12 @@ class CurvesFixedIncome:
           Curve: 1961 to the Present." Journal of Monetary Economics, 54(8), 2291-2304.
 
         Also known as:
-        - Nelson-Siegel-Svensson Model: NSS, Svensson model, Svensson curve, yield curve fitting
+        - Nelson-Siegel-Svensson Model: NSS, Svensson model, Svensson curve
         - Nelson-Siegel Model: NS, Nelson-Siegel curve, level slope curvature factors
 
         Args:
             countries (list[str] | str, optional): The countries, see
-                `get_zero_coupon_curve`. Defaults to "United States".
+                the zero coupon curve. Defaults to "United States".
             period (str, optional): The frequency of the curves. Options are: "daily", "weekly", "monthly". Defaults to
                 "daily".
             method (str, optional): The model to fit. Options are: "svensson" (Nelson-Siegel-Svensson
@@ -2388,7 +2382,7 @@ class CurvesFixedIncome:
             parameter (or maturity).
 
         Notes:
-        - The curve is the zero-coupon curve of `get_zero_coupon_curve`, so the countries are those it covers that
+        - The curve is the zero coupon curve, so the countries are those it covers that
         have at least as many maturities as the model has parameters. Its annually compounded rates are converted to
         continuous compounding before the fit, and the yields at `maturities` back to annual compounding.
         - Given the decays the betas follow exactly from least squares, so the decays are searched on a grid and
@@ -2547,11 +2541,11 @@ class CurvesFixedIncome:
         - Ilmanen, A. (2011). "Expected Returns: An Investor's Guide to Harvesting Market
           Rewards." Wiley, chapter 9.
 
-        Also known as: bond carry, rolldown, roll yield, horizon return on an unchanged curve.
+        Also known as: bond carry, rolldown, horizon return on an unchanged curve.
 
         Args:
             countries (list[str] | str, optional): The countries, see
-                `get_zero_coupon_curve`. Defaults to "United States".
+                the zero coupon curve. Defaults to "United States".
             period (str, optional): The frequency of the curves. Options are: "daily", "weekly", "monthly". Defaults to
                 "daily".
             horizon (float | str, optional): The holding period, in years or as a label such
@@ -2579,10 +2573,10 @@ class CurvesFixedIncome:
             Canada before its bill yields of the day are published) is left out.
 
         Notes:
-        - The curve is the zero-coupon curve of get_zero_coupon_curve, bootstrapped from the government bond par
+        - The curve is the zero coupon curve, bootstrapped from the government bond par
           yields of the day (or published as zero-coupon rates for the Euro Area and Germany) and annually
           compounded, with the zero rate of every coupon date the bootstrap solves for.
-        - z(T - h) and z(h) are interpolated linearly on it, as for get_forward_rate, and held flat below the
+        - z(T - h) and z(h) are interpolated linearly on it, as for the forward rate, and held flat below the
           shortest maturity, so where the curve starts beyond the horizon (Germany at one year) the financing rate
           is the shortest rate. Beyond the longest maturity L the curve is held flat as well, so a bond with T - h at
           or beyond L has a roll-down of 0 and only the carry (1 + z(L))^h - (1 + z(h))^h. Germany and Japan quote
@@ -2724,7 +2718,7 @@ class CurvesFixedIncome:
         Also known as: PCA of the yield curve, level slope curvature, term structure factors.
 
         Args:
-            country (str, optional): The country, see `get_government_bond_yield_curve`.
+            country (str, optional): The country, see the government bond yield curve.
                 Defaults to "United States".
             period (str, optional): The frequency of the curves. Options are: "daily", "weekly", "monthly". Defaults to
                 "daily".
@@ -3062,8 +3056,7 @@ class CurvesFixedIncome:
         - Svensson, L. E. O. (1994). Estimating and Interpreting Forward Interest Rates: Sweden 1992-1994. NBER Working
           Paper 4871. https://doi.org/10.3386/w4871
 
-        Also known as: GSW yield curve, Gürkaynak-Sack-Wright curve, Fed zero-coupon curve, TIPS real yield curve,
-        Svensson curve.
+        Also known as: GSW yield curve, Gürkaynak-Sack-Wright curve, Fed zero-coupon curve.
 
         Data source:
         - Federal Reserve Board, The U.S. Treasury Yield Curve: 1961 to the Present (feds200628):
@@ -3102,7 +3095,7 @@ class CurvesFixedIncome:
         Notes:
         - The Board updates the files every week. Weekly and monthly periods take the curve on the last day of each
           period.
-        - Related measures: get_zero_coupon_curve, get_federal_reserve_svensson_parameters.
+        - Related measures: the zero coupon curve, the Federal Reserve Svensson parameters.
 
         As an example:
 
@@ -3230,7 +3223,7 @@ class CurvesFixedIncome:
             date with a column per parameter ("Beta 0" to "Beta 3", "Tau 1" and "Tau 2").
 
         Notes:
-        - The yields of whole years, annually compounded, are those of get_federal_reserve_yield_curve.
+        - The yields of whole years, annually compounded, come from the Federal Reserve yield curve.
         - The Board updates the files every week. Weekly and monthly periods take the parameters of the last day of
           each period.
 
@@ -3525,7 +3518,7 @@ class CurvesFixedIncome:
         Notes:
         - Every value is a decimal fraction (0.0771 for 7.71%). Weekly and monthly periods take the value on the last
           day of each period, which is the value insurers apply at that reporting date.
-        - Related measures: get_eiopa_risk_free_rate.
+        - Related measures: the EIOPA risk-free rate.
 
         As an example:
 
@@ -3660,7 +3653,7 @@ class CurvesFixedIncome:
             maturity in years, in steps of half a year.
 
         Notes:
-        - The par yields are those of get_government_bond_yield_curve. The Bank of England's real and implied
+        - The par yields come from the government bond yield curve. The Bank of England's real and implied
           inflation curves are part of economics.get_real_yield_curve and
           economics.get_breakeven_inflation_expectations for the United Kingdom.
         - The archive is a set of large files, of which only those covering the requested years are read, and they

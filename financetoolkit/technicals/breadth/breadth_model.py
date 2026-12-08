@@ -1637,7 +1637,7 @@ def get_volume_profile(
 
     - Bin Edge_k = Min(Close) + k * (Max(Close) - Min(Close)) / `bins`
 
-    Also known as: VP, Volume by Price, Volume at Price, Market Profile (in its volume form).
+    Also known as: VP, Volume by Price, Volume at Price.
 
     Reference: Steidlmayer, J.P. and Koy, K. (1986). "Markets and Market Logic." Porcupine
     Press, for the Market Profile.

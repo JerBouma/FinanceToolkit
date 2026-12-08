@@ -67,9 +67,9 @@ class SwapsFixedIncome(MarketsFixedIncome):
             curve (str): "eiopa" for the EIOPA risk-free rate term structure (basic spot
                 curve, without volatility adjustment) of the last month that ended on or
                 before the day, or "government" for the zero-coupon curve of the government
-                bond yield curve of the day (see get_zero_coupon_curve).
+                bond yield curve of the day (see the zero coupon curve).
             country (str): The country or currency area, as EIOPA or
-                get_government_bond_yield_curve names it.
+                the government bond yield curve names it.
             date (str | None): The day (YYYY-MM-DD). Defaults to None, the end date.
 
         Returns:
@@ -183,11 +183,11 @@ class SwapsFixedIncome(MarketsFixedIncome):
                 swaps, in years or as labels such as '10Y'. Defaults to None, 1, 2, 3, 5, 7, 10,
                 15, 20 and 30 years.
             country (str, optional): The country or currency area of the curve, as EIOPA
-                (for the EIOPA curve) or `get_government_bond_yield_curve` (for the government
+                (for the EIOPA curve) or the government bond yield curve (for the government
                 curve) names it. Defaults to "United States".
             curve (str, optional): The discount curve. Options are: "eiopa" (EIOPA's risk-free rate term structure of
                 the last month end on or before the date), "government" (the zero-coupon curve of the government bond
-                yield curve of the date, see `get_zero_coupon_curve`). Defaults to "eiopa".
+                yield curve of the date, see the zero coupon curve). Defaults to "eiopa".
             fixed_frequency (int, optional): The number of fixed payments per year. Defaults to
                 1 (annual, as euro and US dollar overnight index swaps pay).
             forward_start (float | str, optional): The start of the swaps, in years or as a
@@ -307,18 +307,18 @@ class SwapsFixedIncome(MarketsFixedIncome):
         - FinancePy, IborFRA: https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/products/rates/ibor_fra.py#L23
         - rateslib, FRA: https://rateslib.com/py/en/3.0.x/api/rateslib.instruments.FRA.html
 
-        Also known as: FRA, forward rate agreement, forward-forward rate, simple forward rate.
+        Also known as: FRA.
 
         Args:
             fras (str | list[str] | None, optional): The FRAs as "start x end" in months, as a
                 list or comma-separated, e.g. "3x6,6x12". Defaults to None, 1x4, 3x6, 6x9, 6x12,
                 9x12, 12x18 and 12x24.
             country (str, optional): The country or currency area of the curve, see
-                `get_government_bond_yield_curve` (or EIOPA's names for the EIOPA curve).
+                the government bond yield curve (or EIOPA's names for the EIOPA curve).
                 Defaults to "United States".
             curve (str, optional): The discount curve. Options are: "eiopa" (EIOPA's risk-free rate term structure of
                 the last month end on or before the date), "government" (the zero-coupon curve of the government bond
-                yield curve of the date, see `get_zero_coupon_curve`). Defaults to "government".
+                yield curve of the date, see the zero coupon curve). Defaults to "government".
             day_count (str, optional): The day count of the FRA rate. Options are: "act/360" (actual/360), "act/365"
                 (actual/365). Defaults to "act/360".
             date (str | None, optional): The day of the curve (YYYY-MM-DD). Defaults to None,
@@ -338,7 +338,7 @@ class SwapsFixedIncome(MarketsFixedIncome):
         - Government bill and bond yields differ from the interbank and overnight rates FRAs
           are settled on (the swap spread), so on the government curve these are risk-free
           forward rates rather than market FRA quotes.
-        - The government zero-coupon curve is that of get_zero_coupon_curve.
+        - The government zero-coupon curve is calculated as in the zero coupon curve.
         - The value of a FRA of your own follows from forward_model.get_forward_rate_agreement.
 
         As an example:
@@ -402,12 +402,12 @@ class SwapsFixedIncome(MarketsFixedIncome):
         bonds: list[str] | str | None,
     ) -> tuple[pd.DataFrame, list[pd.Series]]:
         """
-        The bonds of get_bond_universe with their years to maturity, and the US dollar zero
+        The bonds of the bond universe with their years to maturity, and the US dollar zero
         curve of each bond's Price Date.
 
         Args:
             curve (str): The curve, see _swap_zero_curve.
-            etfs, issuer, maturity_start, maturity_end, bonds: See get_bond_universe.
+            etfs, issuer, maturity_start, maturity_end, bonds: See the bond universe.
 
         Returns:
             tuple[pd.DataFrame, list[pd.Series]]: The bonds, unrounded, and the zero curve
@@ -520,7 +520,7 @@ class SwapsFixedIncome(MarketsFixedIncome):
             maturity_end (str | None, optional): Keeps the bonds maturing on or before this
                 date (YYYY-MM-DD). Defaults to None.
             etfs (list[str] | str | None, optional): The bond ETFs to read the bonds from (see
-                `get_bond_universe`). Defaults to None, LQD, IGSB and USHY.
+                the bond universe). Defaults to None, LQD, IGSB and USHY.
             curve (str, optional): The swap curve. Options are: "eiopa" (EIOPA's US dollar risk-free rate term
                 structure), "government" (the Treasury zero-coupon curve). Defaults to "eiopa".
             float_frequency (int, optional): The number of floating payments per year of the
@@ -540,10 +540,10 @@ class SwapsFixedIncome(MarketsFixedIncome):
         Notes:
         - EIOPA publishes its curve at each month end, so the curve can be up to a month and
           a half older than the bond prices; the government curve is that of the same day.
-        - The bonds and their prices are those of `get_bond_universe`; a callable bond is
+        - The bonds and their prices come from the bond universe; a callable bond is
           treated as a bullet bond to maturity.
         - Requires a FinancialModelingPrep API key for the holdings.
-        - The coupon dates and the 30/360 Bond Basis are those with which get_bond_universe prices the bonds, and the
+        - The coupon dates and the 30/360 Bond Basis are those with which the bond universe prices the bonds, and the
           number of floating payments a year m is float_frequency.
         - For a bond and curve of your own, use swap_model.get_asset_swap_spread.
 
@@ -676,7 +676,7 @@ class SwapsFixedIncome(MarketsFixedIncome):
             maturity_end (str | None, optional): Keeps the bonds maturing on or before this
                 date (YYYY-MM-DD). Defaults to None.
             etfs (list[str] | str | None, optional): The bond ETFs to read the bonds from (see
-                `get_bond_universe`). Defaults to None, LQD, IGSB and USHY.
+                the bond universe). Defaults to None, LQD, IGSB and USHY.
             curve (str, optional): The swap curve. Options are: "eiopa" (EIOPA's US dollar risk-free rate term
                 structure), "government" (the Treasury zero-coupon curve). Defaults to "eiopa".
             rounding (int | None, optional): The number of decimals to round the results to.
@@ -697,7 +697,7 @@ class SwapsFixedIncome(MarketsFixedIncome):
         - The yield is to maturity: a callable bond priced above its call price yields less
           to its call date.
         - Requires a FinancialModelingPrep API key for the holdings.
-        - The Yield to Maturity is that of get_bond_universe and the Swap Rate(T) that of get_swap_rate.
+        - The Yield to Maturity comes from the bond universe and the Swap Rate(T) from the swap rate.
         - For a bond and curve of your own, use swap_model.get_i_spread.
 
         As an example:
@@ -837,7 +837,7 @@ class SwapsFixedIncome(MarketsFixedIncome):
         - Covered interest parity leaves out the cross-currency basis, which Du, Tepper and
           Verdelhan (2018) find moves US dollar forwards away from the parity rate.
         - The spot rate is that of the last day with a rate on or before the date.
-        - The government zero-coupon curves are those of get_zero_coupon_curve.
+        - The government zero-coupon curves are calculated as in the zero coupon curve.
         - The value of a forward you hold follows from forward_model.get_fx_forward_rate.
 
         As an example:

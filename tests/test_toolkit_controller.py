@@ -2701,3 +2701,26 @@ def test_a_euro_risk_free_rate_is_the_semi_annual_aaa_spot_rate_on_the_trading_d
     monthly_rate = toolkit._get_module_risk_free_rate("monthly")["Adj Close"]
     assert monthly_rate.notna().all()
     assert monthly_rate.iloc[-1] == pytest.approx(semi_annual)
+
+
+def test_a_bond_market_closed_at_the_start_of_the_range_is_no_later_start(caplog):
+    """
+    A currency pair trades on the Sunday a range starts on, when the bond market is closed:
+    the first quote on the Monday covers that day as any closed day, without a warning.
+    """
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        historical=historical_dataset,
+        start_date=str(historical_dataset.index[0]),
+        end_date=str(historical_dataset.index[-1]),
+        sleep_timer=False,
+    )
+    rate = pd.DataFrame({"Adj Close": 0.04}, index=historical_dataset.index[1:])
+
+    with caplog.at_level("WARNING"):
+        toolkit._warn_before_first_rate(rate, "Treasury yield")
+        assert "starts on" not in caplog.text
+
+        # A rate that starts weeks into the range still warns, counting the days before it.
+        toolkit._warn_before_first_rate(rate.iloc[10:], "Treasury yield")
+        assert "the 11 trading days before it" in caplog.text

@@ -127,6 +127,9 @@ if TYPE_CHECKING:
 logger_model.setup_logger()
 logger = logger_model.get_logger()
 
+# The longest a bond market is closed (a long weekend around a holiday), in calendar days:
+# a risk free rate that starts later than this after the first trading day starts later.
+MARKET_CLOSURE_DAYS = 7
 # The price columns that hold the rate in the risk free rate data, as in the Treasury data.
 RATE_COLUMNS = ["Open", "High", "Low", "Close", "Adj Close"]
 
@@ -9702,6 +9705,12 @@ class Toolkit:
         days the first quote (see `align_annualized_rate` in the risk helpers), so the warning
         says which part of the results rests on a rate from a later date.
 
+        Only a rate whose history starts later warns, such as the euro area curve before
+        6 September 2004. A bond market that is closed at the start of the range (a weekend
+        a currency pair trades on, a holiday) leaves a few days without a quote, which the
+        first quote covers as it covers any closed day, so a first quote within a week of the
+        first trading day does not warn.
+
         Args:
             rate (pd.DataFrame): The daily risk free rate, with the rate in the Adj Close column.
             name (str): The rate as the warning names it, e.g. "10 Year Treasury yield".
@@ -9720,7 +9729,7 @@ class Toolkit:
             ]
         days_before = int((trading_days < first_quote).sum())
 
-        if days_before:
+        if days_before and (first_quote - trading_days.min()).n > MARKET_CLOSURE_DAYS:
             logger.warning(
                 "The %s starts on %s, so the %d trading days before it take its first rate.",
                 name,

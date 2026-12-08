@@ -1318,6 +1318,9 @@ class Toolkit:
             returns_function=self._other_returns,
             market_cap_function=lambda: self.ratios.get_market_cap(show_daily=True),
             profile=self._get_statement_profile,
+            currency_returns_function=(
+                self._get_currency_returns if self._currency else None
+            ),
         )
 
         if self._portfolio_weights:
@@ -8513,6 +8516,76 @@ class Toolkit:
                 1
             ],
         ).loc[self._start_date : self._end_date]
+
+    def _get_currency_returns(
+        self,
+    ) -> tuple[pd.DataFrame, pd.DataFrame, list[str]]:
+        """
+        Returns what the currency contribution of the Performance module splits, for a
+        Toolkit with a currency: the daily returns in the currency each ticker is listed in
+        and in the currency of the Toolkit, read together so that both are of the same
+        prices, and the tickers listed in the currency of the Toolkit itself or a unit of
+        it (pence for pounds), whose exchange rate is fixed. A ticker without a known
+        currency (an index such as ^STOXX50E) or that is a rate (a currency pair) is not
+        converted, so its return is in neither list; a logged warning names it and says
+        which of the two it is.
+
+        Returns:
+            tuple[pd.DataFrame, pd.DataFrame, list[str]]: The daily returns as listed, the
+                daily returns in the currency of the Toolkit and the tickers listed in it.
+        """
+        returns = self._get_module_historical_data("daily")["Return"]
+        listed_returns = self._get_listed_historical_data("daily")["Return"]
+        currencies = self._get_price_currencies(list(returns.columns))
+        unknown = {
+            ticker: str(self._benchmark_ticker if ticker == "Benchmark" else ticker)
+            for ticker in returns.columns
+            if ticker not in currencies
+        }
+        # Left as they are on purpose (see _get_price_currencies), which is no missing data.
+        rates = [
+            symbol
+            for symbol in unknown.values()
+            if symbol in TREASURY_YIELD_TICKERS
+            or currencies_model.is_currency_pair(symbol)
+        ]
+
+        # Worded as the warnings on unconverted prices, which the MCP server shows.
+        for symbols, one, several in (
+            (
+                rates,
+                "is a rate rather than a price in a currency",
+                "are rates rather than prices in a currency",
+            ),
+            (
+                [symbol for symbol in unknown.values() if symbol not in rates],
+                "has no known currency",
+                "have no known currency",
+            ),
+        ):
+            if symbols:
+                single = len(symbols) == 1
+                logger.warning(
+                    "%s %s, so %s not converted to %s and %s no currency contribution.",
+                    ", ".join(symbols),
+                    one if single else several,
+                    "its returns are" if single else "their returns are",
+                    self._currency,
+                    "it has" if single else "they have",
+                )
+
+        return (
+            listed_returns.drop(columns=list(unknown), errors="ignore"),
+            returns.drop(columns=list(unknown)),
+            [
+                ticker
+                for ticker, currency in currencies.items()
+                # In pence (GBp) is in pounds, as cents (ZAc) are in rand: the exchange
+                # rate between a currency and a unit of it is fixed.
+                if currencies_model.get_major_currency(str(currency)).upper()
+                == str(self._currency).upper()
+            ],
+        )
 
     def _get_price_currencies(self, tickers: list[str]) -> dict[str, str]:
         """

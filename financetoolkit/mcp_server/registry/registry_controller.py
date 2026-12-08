@@ -131,6 +131,7 @@ PERIOD_BLOCK_EXEMPT = frozenset(
         "get_strategy_risk",
         "get_outperformance_probability",
         "get_returns",
+        "get_currency_contribution",
     }
 )
 # The indicators whose own limit also takes a negative number, for the last rows.

@@ -1857,6 +1857,244 @@ def test_toolkit_currency_names_prices_from_before_the_exchange_rate(
     )
 
 
+def test_the_currency_contribution_splits_a_return_in_the_currency(monkeypatch, caplog):
+    listing = {"US": "USD", "EU": "EUR"}
+    prices = {"US": [100.0, 102.0, 105.0, 107.0, 110.0], "EU": 50.0}
+    listed, _ = _currency_toolkit(monkeypatch, None, listing, prices=prices)
+    local_returns = listed.performance.get_returns(period="weekly", rounding=None)
+    with caplog.at_level("ERROR", logger="financetoolkit"):
+        assert listed.performance.get_currency_contribution().empty
+    assert "it needs a Toolkit with a currency" in caplog.text
+
+    # A fund gains 10% in dollars while the dollar loses 5% against the euro.
+    toolkit, rates = _currency_toolkit(monkeypatch, "EUR", listing, prices=prices)
+    monkeypatch.setitem(rates.rates, "EURUSD=X", [1.0, 1.01, 1.02, 1.04, 1 / 0.95])
+
+    weekly = toolkit.performance.get_currency_contribution(
+        period="weekly", rounding=None
+    )
+    yearly = toolkit.performance.get_currency_contribution(rounding=None)
+    daily = toolkit.performance.get_currency_contribution(
+        period="daily", rounding=None
+    )["US"]
+
+    assert weekly.columns.tolist() == [
+        (ticker, measure)
+        for ticker in ("US", "EU")
+        for measure in (
+            "Local Return",
+            "Currency Return",
+            "Return",
+            "Currency Contribution",
+        )
+    ]
+    # 110 dollars at 0.95 euros against 100 dollars at 1 euro: 4.5%, of which the dollar
+    # took 5.5 percentage points.
+    assert weekly["US"].iloc[0].to_dict() == pytest.approx(
+        {
+            "Local Return": 0.10,
+            "Currency Return": -0.05,
+            "Return": 0.045,
+            "Currency Contribution": -0.055,
+        }
+    )
+    assert yearly["US"].iloc[0].to_dict() == pytest.approx(
+        weekly["US"].iloc[0].to_dict()
+    )
+    # The fund listed in euros has its local return and nothing from the currency.
+    assert weekly["EU"].iloc[0].tolist() == pytest.approx([0, 0, 0, 0])
+    # The returns are those of get_returns with and without the currency, and every day
+    # reconciles.
+    assert weekly[("US", "Local Return")].tolist() == pytest.approx(
+        local_returns["US"].tolist()
+    )
+    assert weekly[("US", "Return")].tolist() == pytest.approx(
+        toolkit.performance.get_returns(period="weekly", rounding=None)["US"].tolist()
+    )
+    assert (
+        (1 + daily["Local Return"]) * (1 + daily["Currency Return"]) - 1
+    ).tolist() == pytest.approx(daily["Return"].tolist())
+    assert daily["Currency Return"].tolist() == pytest.approx(
+        [1 / 1.01 - 1, 1.01 / 1.02 - 1, 1.02 / 1.04 - 1, 1.04 * 0.95 - 1]
+    )
+
+
+def test_the_currency_contribution_covers_the_same_dates_for_each_return(monkeypatch):
+    toolkit, rates = _currency_toolkit(
+        monkeypatch,
+        "EUR",
+        {"US": "USD", "EU": "EUR"},
+        prices={"US": [80.0, 150.0, 100.0, 105.0, 110.0], "EU": 50.0},
+    )
+    # The rate starts on the third day, so the first return in euros is that of the fourth.
+    monkeypatch.setitem(
+        rates.rates, "EURUSD=X", [float("nan"), float("nan"), 1.0, 1.0, 1 / 0.95]
+    )
+
+    table = toolkit.performance.get_currency_contribution(
+        period="weekly", rounding=None
+    )["US"].iloc[0]
+
+    # From the 100 dollars of the third day to 110, not the 37.5% from the first day.
+    assert table.to_dict() == pytest.approx(
+        {
+            "Local Return": 0.10,
+            "Currency Return": -0.05,
+            "Return": 0.045,
+            "Currency Contribution": -0.055,
+        }
+    )
+
+
+def test_the_currency_contribution_reads_both_returns_from_the_same_prices(
+    monkeypatch,
+):
+    from financetoolkit import toolkit_controller
+
+    toolkit, _ = _currency_toolkit(
+        monkeypatch,
+        "EUR",
+        {"US": "USD", "EU": "EUR"},
+        prices={"US": 100.0, "EU": [50.0, 51.0, 52.0, 54.0, 55.0]},
+    )
+    performance = toolkit.performance
+    assert performance.get_returns(period="weekly", rounding=None)["EU"].iloc[
+        0
+    ] == pytest.approx(0.10)
+
+    # The provider corrects the last price, and a module that was kept from before the
+    # prices were retrieved again splits the corrected return: 20% in euros, all local.
+    corrected = _currency_frame({"US": 100.0, "EU": [50.0, 51.0, 52.0, 54.0, 60.0]})
+    monkeypatch.setattr(
+        toolkit_controller,
+        "_get_historical_data",
+        lambda **kwargs: (corrected.copy(), []),
+    )
+    toolkit.get_historical_data(overwrite=True)
+
+    for module in (performance, toolkit.performance):
+        table = module.get_currency_contribution(period="weekly", rounding=None)
+        assert table["EU"].iloc[0].to_dict() == pytest.approx(
+            {
+                "Local Return": 0.20,
+                "Currency Return": 0.0,
+                "Return": 0.20,
+                "Currency Contribution": 0.0,
+            }
+        )
+
+
+def test_the_currency_contribution_has_the_tickers_and_periods_of_the_returns(
+    monkeypatch,
+):
+    toolkit, _ = _currency_toolkit(
+        monkeypatch,
+        "EUR",
+        {"US": "USD", "EU": "EUR"},
+        prices={"US": [100.0, 102.0, 105.0, 107.0, 110.0], "EU": 50.0, "SPY": 400.0},
+        benchmark="SPY",
+    )
+    monkeypatch.setitem(_Rates.rates, "EURUSD=X", [1.0, 1.01, 1.02, 1.04, 1 / 0.95])
+
+    weekly = toolkit.performance.get_currency_contribution(
+        period="weekly", rounding=None
+    )
+    whole = toolkit.performance.get_currency_contribution(period="all", rounding=None)
+    returns = toolkit.performance.get_returns(period="weekly", rounding=None)
+
+    # The Benchmark is a column of the returns, so it is split as well: flat in dollars,
+    # it lost the 5% the dollar lost.
+    assert weekly.columns.get_level_values(0).unique().tolist() == list(returns.columns)
+    assert weekly["Benchmark"].iloc[0].to_dict() == pytest.approx(
+        {
+            "Local Return": 0.0,
+            "Currency Return": -0.05,
+            "Return": -0.05,
+            "Currency Contribution": -0.05,
+        }
+    )
+    # The whole date range as one period, as get_returns has it.
+    assert len(whole) == 1
+    assert whole["US"].iloc[0].to_dict() == pytest.approx(
+        weekly["US"].iloc[0].to_dict()
+    )
+
+
+def test_the_currency_contribution_says_what_it_cannot_split(monkeypatch, caplog):
+    from financetoolkit.mcp_server.registry import diagnostics_model
+
+    # A ticker without a known currency is not converted, so its return is not one in
+    # euros: it is left out and named, where a 5% gain would read as one without currency.
+    toolkit, _ = _currency_toolkit(
+        monkeypatch,
+        "EUR",
+        {"US": "USD", "EU": "EUR"},
+        prices={
+            "US": 100.0,
+            "EU": [11.0, 11.0, 11.0, 11.0, 0.0],
+            "INDEX.L": [100.0, 101.0, 102.0, 104.0, 105.0],
+            "EURUSD=X": [1.0, 1.0625, 1.125, 1.1875, 1.25],
+        },
+    )
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        table = toolkit.performance.get_currency_contribution(
+            period="weekly", rounding=None
+        )
+
+    assert table.columns.get_level_values(0).unique().tolist() == ["US", "EU"]
+    messages = [
+        record.getMessage()
+        for record in caplog.records
+        if "currency contribution" in record.getMessage()
+    ]
+    # A currency pair is left as it is quoted on purpose, which is no missing currency.
+    assert messages == [
+        "EURUSD=X is a rate rather than a price in a currency, so its returns are not "
+        "converted to EUR and it has no currency contribution.",
+        "INDEX.L has no known currency, so its returns are not converted to EUR and it "
+        "has no currency contribution.",
+    ]
+    assert diagnostics_model.missing_data_notes(messages) == messages
+    # A ticker listed in euros has no currency return, also when it loses everything, where
+    # the two returns alone do not show one.
+    assert table["EU"].iloc[0].to_dict() == pytest.approx(
+        {
+            "Local Return": -1.0,
+            "Currency Return": 0.0,
+            "Return": -1.0,
+            "Currency Contribution": 0.0,
+        }
+    )
+
+
+@pytest.mark.parametrize(
+    "currency, unit", [("GBP", "GBp"), ("ZAR", "ZAc"), ("ILS", "ILA")]
+)
+def test_a_unit_of_the_currency_has_no_currency_return(monkeypatch, currency, unit):
+    # Pence in pounds, cents in rand and agorot in shekels are a fixed number to one, so
+    # the currency return is zero, also after a total loss, where the returns do not show it.
+    toolkit, _ = _currency_toolkit(
+        monkeypatch,
+        currency,
+        {"UNIT": unit, "WHOLE": currency},
+        prices={"UNIT": [1100.0, 1100.0, 1100.0, 1100.0, 0.0], "WHOLE": 11.0},
+    )
+
+    table = toolkit.performance.get_currency_contribution(
+        period="weekly", rounding=None
+    )
+
+    assert table["UNIT"].iloc[0].to_dict() == pytest.approx(
+        {
+            "Local Return": -1.0,
+            "Currency Return": 0.0,
+            "Return": -1.0,
+            "Currency Contribution": 0.0,
+        }
+    )
+
+
 def test_toolkit_currency_names_the_date_of_each_ticker_without_an_exchange_rate(
     monkeypatch, caplog
 ):

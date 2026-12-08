@@ -528,3 +528,30 @@ def test_point_in_time_reaches_economics(captured, given, expected):
 
     assert "error" not in text.lower()
     assert captured[-1]["point_in_time"] is expected
+
+
+def test_the_performance_tool_shows_the_currency_contribution(captured):
+    call(
+        "performance",
+        {
+            "indicator": "get_currency_contribution",
+            "tickers": "AAPL,ASML.AS",
+            "currency": "eur",
+            "period": "monthly",
+        },
+    )
+
+    assert captured[-1]["toolkit_currency"] == "EUR"
+    assert captured[-1]["period"] == "monthly"
+
+    # It reads the returns of the period itself, so a daily period needs no rolling window.
+    call(
+        "performance",
+        {
+            "indicator": "get_currency_contribution",
+            "tickers": "AAPL",
+            "currency": "EUR",
+            "period": "daily",
+        },
+    )
+    assert captured[-1]["period"] == "daily"

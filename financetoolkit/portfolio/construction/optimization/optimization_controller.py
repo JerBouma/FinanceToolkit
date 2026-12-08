@@ -3,7 +3,6 @@
 __docformat__ = "google"
 
 import functools
-from contextvars import ContextVar
 from typing import Literal
 
 import numpy as np
@@ -55,50 +54,6 @@ DEFAULT_STACKING_METHODS = (
     "hierarchical_risk_parity",
     "minimum_cvar",
 )
-
-# The assets the look-through bounds of the optimizer that is running count by their
-# company profile, per classification (see _get_group_shares); None outside an optimizer.
-_COUNTED_BY_PROFILE: ContextVar[dict[str, list[str]] | None] = ContextVar(
-    "counted_by_profile", default=None
-)
-
-
-def note_profile_fallback(method):
-    """
-    Names, once the optimizer has its weights, the assets its look-through bounds counted
-    by their company profile for want of fund data: a fund whose data is missing is not
-    told from a stock, and its profile holds where it is registered and the sector of its
-    manager, not what it holds. One warning, which says for which of the sector and the
-    country bounds each asset was counted this way (a fund can have the weights of one and
-    not of the other) and which the MCP server shows among its notes; an optimizer that is
-    refused leaves without it, so its answer keeps the reason of the refusal.
-    """
-
-    @functools.wraps(method)
-    def wrapper(self, *args, **kwargs):
-        token = _COUNTED_BY_PROFILE.set({})
-        try:
-            result = method(self, *args, **kwargs)
-            counted = _COUNTED_BY_PROFILE.get()
-        finally:
-            _COUNTED_BY_PROFILE.reset(token)
-        if counted:
-            # The classifications that share their assets are named together.
-            kinds: dict[tuple[str, ...], list[str]] = {}
-            for classification, names in counted.items():
-                kinds.setdefault(tuple(names), []).append(classification.lower())
-            logger.warning(
-                "No fund data is available for %s: the bounds read the company profile "
-                "instead, as for a stock. Of a fund, the profile holds where it is "
-                "registered and the sector of its manager, not what it holds.",
-                " and ".join(
-                    f"the {' and '.join(together)} of {', '.join(names)}"
-                    for names, together in kinds.items()
-                ),
-            )
-        return result
-
-    return wrapper
 
 
 @filter_shown_columns
@@ -236,7 +191,7 @@ class OptimizationConstruction:
         The weight constraints of the optimizers: the per-asset bounds as given and the
         sector and country bounds with the sector and country of each asset from the
         company profiles, which are only retrieved when a sector or country is bounded.
-        Countries can be named in full or by their two-letter code. With look_through the
+        Countries can be named in full or by their two-letter code. With `look_through` the
         bounds are on what the assets hold: the share of each asset in every sector or
         country, a fund by its sector or country weights (see _get_group_shares).
         """
@@ -293,14 +248,16 @@ class OptimizationConstruction:
         """
         The share of each asset in every sector or country with the funds looked through,
         as the look-through exposure spreads its weight (see
-        attribution_model.get_exposure_shares): a fund by its sector or country weights,
+        `attribution_model.get_exposure_shares`): a fund by its sector or country weights,
         scaled down when they sum to more than one and with the part they leave out as
         "Other", a stock fully towards its own, and the benchmark as the fund it is. An
         asset without them (a fund without such weights, a stock without a profile) is
         "Unclassified", so the bounds on the sectors or countries cannot be checked for its
         weight, which a logged warning says. An asset without any fund data counts by its
-        company profile, as a stock does: whether it is a fund cannot be told then, which
-        the optimizer says once it has its weights (see note_profile_fallback).
+        company profile, as a stock does. That is right for a stock; an asset the profile
+        marks as a fund, or does not tell from one (see `_get_known_stocks`), is named in
+        a logged warning, as the profile of a fund holds where it is registered and the
+        sector of its manager, not what it holds.
         """
         tickers = {
             asset: (
@@ -318,11 +275,20 @@ class OptimizationConstruction:
             alternative,
             by_profile,
         )
-        counted = _COUNTED_BY_PROFILE.get()
-        if by_profile and counted is not None:
-            counted[classification] = [
-                asset for asset, ticker in tickers.items() if ticker in by_profile
-            ]
+        stocks = self._get_known_stocks(by_profile) if by_profile else []
+        unverified = [
+            asset
+            for asset, ticker in tickers.items()
+            if ticker in by_profile and ticker not in stocks
+        ]
+        if unverified:
+            logger.warning(
+                "No fund data is available for %s: the %s bounds read the company profile "
+                "instead, as for a stock. Of a fund, the profile holds where it is "
+                "registered and the sector of its manager, not what it holds.",
+                ", ".join(unverified),
+                classification.lower(),
+            )
         unknown = [
             asset for asset, ticker in tickers.items() if ticker not in exposures
         ]
@@ -376,7 +342,6 @@ class OptimizationConstruction:
         return self._round(table, rounding)
 
     @handle_errors
-    @note_profile_fallback
     def get_minimum_variance_weights(
         self,
         period: str = "daily",
@@ -536,8 +501,8 @@ class OptimizationConstruction:
           more than one scaled down, the part a fund leaves out as "Other"), the benchmark
           included when it is a fund, and an asset without such data as "Unclassified",
           which a logged warning names. An asset without any fund data counts by its
-          profile, as a stock; with the weights a logged warning names those too, as a
-          fund whose data is missing is among them. A gross
+          profile, as a stock does; a logged warning names it when the profile marks it
+          as a fund or does not tell it from one. A gross
           exposure limit is linearized with one extra variable $$t_i >= abs(w_i)$$ per asset
           ($$t_i >= w_i$$, $$t_i >= -w_i$$ and $$sum(i=1..N, t_i)$$ at most the limit), so the solution stays exact. A
           maximum turnover from the current weights is linearized the same way, with one
@@ -602,7 +567,6 @@ class OptimizationConstruction:
         return self._round(self._add_turnover(table, weights, current), rounding)
 
     @handle_errors
-    @note_profile_fallback
     def get_maximum_sharpe_weights(
         self,
         period: str = "daily",
@@ -840,7 +804,6 @@ class OptimizationConstruction:
         )
 
     @handle_errors
-    @note_profile_fallback
     def get_mean_variance_weights(
         self,
         target_return: float | None = None,
@@ -1100,7 +1063,6 @@ class OptimizationConstruction:
         )
 
     @handle_errors
-    @note_profile_fallback
     def get_efficient_frontier(
         self,
         points: int = 20,
@@ -1340,7 +1302,6 @@ class OptimizationConstruction:
         return self._round(frontier, rounding)
 
     @handle_errors
-    @note_profile_fallback
     def get_risk_parity_weights(
         self,
         risk_budget: dict[str, float] | None = None,
@@ -2418,7 +2379,6 @@ class OptimizationConstruction:
         return self._round(table, rounding)
 
     @handle_errors
-    @note_profile_fallback
     def get_hierarchical_equal_risk_contribution_weights(
         self,
         linkage_method: str = "ward",
@@ -3074,7 +3034,6 @@ class OptimizationConstruction:
         )
 
     @handle_errors
-    @note_profile_fallback
     def get_maximum_omega_weights(
         self,
         minimum_acceptable_return: float = 0.0,
@@ -3264,7 +3223,6 @@ class OptimizationConstruction:
         return self._round(self._add_turnover(table, weights, current), rounding)
 
     @handle_errors
-    @note_profile_fallback
     def get_mean_risk_weights(
         self,
         risk_measure: Literal[
@@ -3984,7 +3942,6 @@ class OptimizationConstruction:
         return self._round(corners, rounding)
 
     @handle_errors
-    @note_profile_fallback
     def get_worst_case_mean_variance_weights(
         self,
         uncertainty: str = "box",
@@ -4288,7 +4245,6 @@ class OptimizationConstruction:
         return self._round(self._add_turnover(table, weights, current), rounding)
 
     @handle_errors
-    @note_profile_fallback
     def get_distributionally_robust_cvar_weights(
         self,
         alpha: float = 0.05,
@@ -4496,7 +4452,6 @@ class OptimizationConstruction:
         return self._round(self._add_turnover(table, weights, current), rounding)
 
     @handle_errors
-    @note_profile_fallback
     def get_maximum_diversification_weights(
         self,
         period: str = "daily",
@@ -4686,7 +4641,6 @@ class OptimizationConstruction:
         return self._round(self._add_turnover(table, weights, current), rounding)
 
     @handle_errors
-    @note_profile_fallback
     def get_minimum_tracking_error_weights(
         self,
         objective: str = "tracking_error",
@@ -4930,7 +4884,6 @@ class OptimizationConstruction:
         )
 
     @handle_errors
-    @note_profile_fallback
     def get_growth_optimal_weights(
         self,
         method: str = "exact",
@@ -5151,7 +5104,6 @@ class OptimizationConstruction:
         return self._round(table, rounding)
 
     @handle_errors
-    @note_profile_fallback
     def get_resampled_efficient_weights(
         self,
         objective: str = "maximum_sharpe",
@@ -5400,7 +5352,6 @@ class OptimizationConstruction:
         return self._round(self._add_turnover(table, weights, current), rounding)
 
     @handle_errors
-    @note_profile_fallback
     def get_black_litterman_weights(
         self,
         views: dict[str, float] | None = None,
@@ -5877,6 +5828,8 @@ class OptimizationConstruction:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
         Check weights against the limits the optimizers take: per limit the value the weights
@@ -5946,6 +5899,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                get_look_through_exposure shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per limit the Value the weights give it, its Minimum and Maximum
@@ -5967,7 +5925,10 @@ class OptimizationConstruction:
         - Limits that cannot be read (a value that is not a finite number, a minimum above
           its maximum) are refused.
         - The sector and country of each asset are those of its company profile, as for
-          the optimizers (an asset without one, such as the benchmark, is in none).
+          the optimizers (an asset without one, such as the benchmark, is in none). With
+          `look_through=True` they are what the assets hold, also as for the optimizers:
+          the Value of a sector or country is $$sum(i=1..N, s_{i,g} * w_i)$$, a fund by its
+          share $$s_{i,g}$$ in it and a stock fully towards its own.
 
         As an example:
 
@@ -6056,7 +6017,12 @@ class OptimizationConstruction:
         table = optimization_model.get_weight_limit_check(
             given,
             **self._get_constraints(
-                assets, minimum_weight, maximum_weight, sector_bounds, country_bounds
+                assets,
+                minimum_weight,
+                maximum_weight,
+                sector_bounds,
+                country_bounds,
+                look_through,
             ),
             net_exposure=net_exposure,
             gross_exposure=gross_exposure,

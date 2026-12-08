@@ -874,6 +874,14 @@ def test_group_bounds_take_the_share_of_each_asset_in_a_group():
             groups=shares,
             group_bounds={"Country": {"United States": (0, 0.05)}},
         )
+    # The check of given weights reads the same shares: 85.5 percentage points over.
+    check = optimization_model.get_weight_limit_check(
+        pd.Series(held),
+        groups=shares,
+        group_bounds={"Country": {"United States": (0, 0.05)}},
+    )
+    assert check.loc["Country United States", "Value"] == pytest.approx(0.905)
+    assert check.loc["Country United States", "Difference"] == pytest.approx(0.855)
     # A group no asset has a share in is named with the groups there are.
     with pytest.raises(ValueError, match="have Japan, United States"):
         optimization_model.get_weight_constraints(

@@ -216,6 +216,19 @@ def test_the_sector_and_country_bounds_can_look_through_funds(schemas, captured)
 
     assert captured[-1]["look_through"] is True
     assert captured[-1]["country_bounds"] == {"US": (0, 0.6)}
+    # The check of given weights takes it as well.
+    call(
+        "portfolio",
+        {
+            "indicator": "get_weight_limit_check",
+            "tickers": "AAPL,MSFT",
+            "weights": {"AAPL": 0.4, "MSFT": 0.6},
+            "country_bounds": {"US": [0, 0.6]},
+            "look_through": True,
+        },
+    )
+
+    assert captured[-1]["look_through"] is True
 
 
 def test_the_tools_with_a_risk_free_rate_take_the_toolkit_setting(schemas):

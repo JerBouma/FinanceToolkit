@@ -722,15 +722,23 @@ def test_sector_and_country_bounds_come_from_the_profiles(test_toolkit, method, 
     assert by_sector.loc["Portfolio", "Weight"] == pytest.approx(1)
 
 
-def _construction_with_a_fund(test_toolkit, fund: dict) -> PortfolioConstruction:
-    """AAPL as a US stock and MSFT standing in for a fund registered in Ireland."""
+def _construction_with_a_fund(
+    test_toolkit, fund: dict, funds: tuple[str, ...] | None = None
+) -> PortfolioConstruction:
+    """
+    AAPL as a US stock and MSFT standing in for a fund registered in Ireland. With funds,
+    the profiles mark those tickers as an ETF and the others as a stock, as the provider's
+    isEtf and isFund do; without, they do not tell a stock from a fund.
+    """
     construction = _offline_construction(test_toolkit)
-    construction._profile_function = lambda: pd.DataFrame(
-        {
-            "AAPL": {"Sector": "Technology", "Country": "US"},
-            "MSFT": {"Sector": "Financial Services", "Country": "IE"},
-        }
-    )
+    profiles = {
+        "AAPL": {"Sector": "Technology", "Country": "US"},
+        "MSFT": {"Sector": "Financial Services", "Country": "IE"},
+    }
+    if funds is not None:
+        for ticker, profile in profiles.items():
+            profile.update({"isEtf": ticker in funds, "isFund": False})
+    construction._profile_function = lambda: pd.DataFrame(profiles)
     construction._fund_function = lambda kind, tickers: pd.DataFrame(
         {
             ticker: fund[ticker][kind]
@@ -845,7 +853,8 @@ def test_look_through_leaves_the_positions_of_the_arguments(test_toolkit):
     assert weights[["AAPL", "MSFT"]].sum() == pytest.approx(0.6, abs=1e-3)
     assert weights["Cash"] == pytest.approx(0.4, abs=1e-3)
 
-    # Which holds for every optimizer: look_through is passed by name only.
+    # Which holds for every optimizer and for the check of given weights: look_through
+    # is passed by name only.
     optimizers = [
         signature
         for name in dir(PortfolioConstruction)
@@ -858,7 +867,7 @@ def test_look_through_leaves_the_positions_of_the_arguments(test_toolkit):
             )
         ).parameters
     ]
-    assert len(optimizers) == 15  # noqa: PLR2004
+    assert len(optimizers) == 16  # noqa: PLR2004
     assert all(
         signature.parameters["look_through"].kind is inspect.Parameter.KEYWORD_ONLY
         for signature in optimizers
@@ -973,15 +982,22 @@ def test_the_exposure_report_names_a_country_and_other_once(test_toolkit, caplog
         assert (report["Active Exposure"] == 0).all()
 
 
-def test_look_through_bounds_name_the_assets_counted_by_their_profile(
+def test_look_through_bounds_name_the_funds_counted_by_their_profile(
     test_toolkit, caplog
 ):
-    # No fund data at all for the fund registered in Ireland: it is not told from a stock,
-    # so the bounds count it as Irish and a cap on the United States holds, which the
-    # answer says: the MCP server shows the warning among its notes.
-    construction = _construction_with_a_fund(test_toolkit, {})
-    held = {"MSFT": 0.95, "AAPL": 0.05}
+    def profile_notes():
+        return [
+            record.getMessage()
+            for record in caplog.records
+            if "company profile" in record.getMessage()
+        ]
 
+    # No fund data at all for the fund registered in Ireland, which its profile marks as an
+    # ETF: the bounds count it as Irish and a cap on the United States holds, which the
+    # answer says: the MCP server shows the warning among its notes. The stock counts by
+    # its profile, which is right, so it is not named.
+    construction = _construction_with_a_fund(test_toolkit, {}, funds=("MSFT",))
+    held = {"MSFT": 0.95, "AAPL": 0.05}
     with caplog.at_level("WARNING", logger="financetoolkit"):
         weights = construction.get_minimum_variance_weights(
             minimum_weight=held,
@@ -991,19 +1007,14 @@ def test_look_through_bounds_name_the_assets_counted_by_their_profile(
         )
 
     assert not weights.empty
-    message = next(
-        record.getMessage()
-        for record in caplog.records
-        if "company profile" in record.getMessage()
-    )
-    assert message == (
-        "No fund data is available for the country of AAPL, MSFT: the bounds read the "
-        "company profile instead, as for a stock. Of a fund, the profile holds where it "
-        "is registered and the sector of its manager, not what it holds."
-    )
-    assert diagnostics_model.missing_data_notes([message]) == [message]
+    assert profile_notes() == [
+        "No fund data is available for MSFT: the country bounds read the company profile "
+        "instead, as for a stock. Of a fund, the profile holds where it is registered and "
+        "the sector of its manager, not what it holds."
+    ]
+    assert diagnostics_model.missing_data_notes(profile_notes()) == profile_notes()
 
-    # Sector and country bounds together are one note, not one each.
+    # One note per kind of bound, where its data is read.
     caplog.clear()
     with caplog.at_level("WARNING", logger="financetoolkit"):
         construction.get_minimum_variance_weights(
@@ -1011,37 +1022,38 @@ def test_look_through_bounds_name_the_assets_counted_by_their_profile(
             country_bounds={"US": (0, 1)},
             look_through=True,
         )
-    assert [
-        record.getMessage().split(":")[0]
-        for record in caplog.records
-        if "company profile" in record.getMessage()
-    ] == ["No fund data is available for the sector and country of AAPL, MSFT"]
+    assert [note.split(" read ")[0] for note in profile_notes()] == [
+        "No fund data is available for MSFT: the sector bounds",
+        "No fund data is available for MSFT: the country bounds",
+    ]
 
-    # Still one note when the fund has the weights of one kind only, which says for which
-    # bounds each asset was read from its profile: the country of the fund was not.
+    # Profiles without the marks do not tell a stock from a fund, so both are named.
     caplog.clear()
-    partial = _construction_with_a_fund(
-        test_toolkit, {"MSFT": {"country": {"United States": 0.9, "Japan": 0.1}}}
-    )
+    unmarked = _construction_with_a_fund(test_toolkit, {})
     with caplog.at_level("WARNING", logger="financetoolkit"):
-        partial.get_minimum_variance_weights(
-            sector_bounds={"Technology": (0, 1)},
-            country_bounds={"US": (0, 1)},
-            look_through=True,
+        unmarked.get_minimum_variance_weights(
+            country_bounds={"US": (0, 1)}, look_through=True
         )
-    notes = [
-        record.getMessage()
-        for record in caplog.records
-        if "company profile" in record.getMessage()
+    assert [note.split(":")[0] for note in profile_notes()] == [
+        "No fund data is available for AAPL, MSFT"
     ]
-    assert [note.split(":")[0] for note in notes] == [
-        "No fund data is available for the sector of AAPL, MSFT and the country of AAPL"
-    ]
-    assert diagnostics_model.missing_data_notes(notes) == notes
 
-    # A refusal keeps its own reason: 60% in the United States cannot meet a cap of 50%,
-    # and the note, which belongs to weights, is not there to stand in for that reason
-    # in an answer of the MCP server.
+    # Nothing is said of stocks only, of a fund with weights or without look_through.
+    caplog.clear()
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        _construction_with_a_fund(
+            test_toolkit, {}, funds=()
+        ).get_minimum_variance_weights(country_bounds={"US": (0, 1)}, look_through=True)
+        _construction_with_a_fund(
+            test_toolkit,
+            {"MSFT": {"country": {"United States": 1.0}}},
+            funds=("MSFT",),
+        ).get_minimum_variance_weights(country_bounds={"US": (0, 1)}, look_through=True)
+        construction.get_minimum_variance_weights(country_bounds={"US": (0, 1)})
+    assert profile_notes() == []
+
+    # A refusal keeps its own reason next to the note, which is logged where the data is
+    # read: 60% in the United States cannot meet a cap of 50%.
     caplog.clear()
     held = {"MSFT": 0.4, "AAPL": 0.6}
     with caplog.at_level("WARNING", logger="financetoolkit"):
@@ -1052,31 +1064,35 @@ def test_look_through_bounds_name_the_assets_counted_by_their_profile(
             look_through=True,
         )
     assert refused.empty
-    messages = [record.getMessage() for record in caplog.records]
-    assert not [message for message in messages if "company profile" in message]
-    assert "No weights meet all the constraints together" in (
-        diagnostics_model.summarize_reasons(messages) or ""
+    assert len(profile_notes()) == 1
+    reason = diagnostics_model.summarize_reasons(
+        [record.getMessage() for record in caplog.records]
     )
+    assert "No weights meet all the constraints together" in reason
+    assert "company profile" not in reason
 
-    # A fund with weights is not among them, and without look_through nothing is said.
-    caplog.clear()
+
+def test_the_weight_limit_check_can_look_through_funds(test_toolkit):
     construction = _construction_with_a_fund(
-        test_toolkit, {"MSFT": {"sector": {"Technology": 1.0}}}
+        test_toolkit, {"MSFT": {"country": {"United States": 0.9, "Japan": 0.1}}}
     )
-    with caplog.at_level("WARNING", logger="financetoolkit"):
-        construction.get_minimum_variance_weights(
-            sector_bounds={"Technology": (0, 1)}, look_through=True
-        )
-        construction.get_minimum_variance_weights(country_bounds={"US": (0, 1)})
-    assert [
-        record.getMessage()
-        for record in caplog.records
-        if "company profile" in record.getMessage()
-    ] == [
-        "No fund data is available for the sector of AAPL: the bounds read the company "
-        "profile instead, as for a stock. Of a fund, the profile holds where it is "
-        "registered and the sector of its manager, not what it holds."
-    ]
+    held = {"MSFT": 0.95, "AAPL": 0.05}
+
+    # By its profile the fund is Irish: only the stock's 5% counts, within a cap of 5%.
+    by_profile = construction.get_weight_limit_check(
+        held, country_bounds={"US": (0, 0.05)}, rounding=10
+    )
+    assert by_profile.loc["Country United States", "Value"] == pytest.approx(0.05)
+    assert by_profile.loc["Country United States", "Result"] == "Within"
+    # Looked through, the weights hold 0.95 * 0.9 + 0.05 = 90.5% there.
+    looked_through = construction.get_weight_limit_check(
+        held, country_bounds={"US": (0, 0.05)}, rounding=10, look_through=True
+    )
+    assert looked_through.loc["Country United States", "Value"] == pytest.approx(0.905)
+    assert (
+        looked_through.loc["Country United States", "Result"]
+        == "85.5 percentage points over"
+    )
 
 
 def test_look_through_keeps_a_holding_that_is_also_the_benchmark(test_toolkit, caplog):

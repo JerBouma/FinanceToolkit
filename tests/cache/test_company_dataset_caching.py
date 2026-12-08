@@ -55,6 +55,37 @@ def test_profile_only_requests_the_newly_added_ticker(cache_location, monkeypatc
     assert profile.loc["Company Name", "AAPL"] == "AAPL Inc"
 
 
+def test_profile_keeps_the_fund_marks_out_of_the_public_table(
+    cache_location, monkeypatch
+):
+    """Test that isEtf and isFund reach the Portfolio module, also from the cache, and not get_profile."""
+
+    def fake_get_profile(tickers, api_key, user_subscription):  # noqa: ARG001
+        return (
+            pd.DataFrame(
+                {
+                    ticker: [f"{ticker} Inc", ticker == "SPY", False]
+                    for ticker in tickers
+                },
+                index=["Company Name", "isEtf", "isFund"],
+            ),
+            [],
+        )
+
+    monkeypatch.setattr(toolkit_controller, "_get_profile", fake_get_profile)
+
+    for _ in range(2):  # retrieved, then read from the cache
+        toolkit = create_toolkit(["AAPL", "SPY"], cache_location)
+
+        assert toolkit.get_profile().index.tolist() == ["Company Name"]
+        assert toolkit._get_profile_with_fund_marks().index.tolist() == [
+            "Company Name",
+            "isEtf",
+            "isFund",
+        ]
+        assert toolkit.portfolio._get_known_stocks(["AAPL", "SPY", "TSLA"]) == ["AAPL"]
+
+
 def test_profile_repeated_request_makes_no_call(cache_location, monkeypatch):
     """Test that asking for the same tickers again contacts nothing."""
     calls: list[list[str]] = []

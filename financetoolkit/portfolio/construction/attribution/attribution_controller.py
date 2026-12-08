@@ -295,7 +295,7 @@ class AttributionConstruction:
         The sector, country or holding exposure of every asset; the alternative is named
         when the company profiles the sectors and countries of stocks come from are missing.
         The assets that have no fund data, and so the sector or country of their company
-        profile as a stock has, are added to by_profile when it is given.
+        profile as a stock has, are added to `by_profile` when it is given.
         """
         if self._fund_function is None:
             raise InvalidArgumentError(

@@ -36,9 +36,9 @@ SECTOR_ETFS: dict[str, str] = {
     "Communication Services": "XLC",
 }
 
-# The other names funds give their sectors (those of GICS, which an index provider uses) for
-# the sectors of SECTOR_ETFS, which a stock's profile and other funds use, so a fund's sector
-# weightings read the same whichever set its provider has.
+# The other names funds give their sectors (those of the Global Industry Classification Standard,
+# which an index provider uses) for the sectors of SECTOR_ETFS, which a stock's profile and other
+# funds use, so a fund's sector weightings read the same whichever set its provider has.
 SECTOR_NAMES: dict[str, str] = {
     "Information Technology": "Technology",
     "Financials": "Financial Services",

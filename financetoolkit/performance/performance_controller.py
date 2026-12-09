@@ -11930,10 +11930,10 @@ class Performance:
 
         | Date   |      SPY |    TLT |      GLD |   BTCUSD |
         |:-------|---------:|-------:|---------:|---------:|
-        | 2021   |  176.677 |    nan |  nan     | 1102.59  |
+        | 2021   |  176.677 |        |          | 1102.59  |
         | 2023   |  282.7   | 756450 | 1474.93  |  178.459 |
-        | 2024   |  320.115 |    nan |  380.965 |  344.55  |
-        | 2025   | 1227.17  | 195222 |  134.903 |  nan     |
+        | 2024   |  320.115 |        |  380.965 |  344.55  |
+        | 2025   | 1227.17  | 195222 |  134.903 |          |
         """
         period = period if period else "quarterly" if self._quarterly else "yearly"
         check_rolling(rolling, self._historical_data, period)

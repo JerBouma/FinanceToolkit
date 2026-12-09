@@ -657,17 +657,17 @@ class AttributionConstruction:
 
         | Sector                 |   Portfolio Weight |   Benchmark Weight |   Portfolio Return |   Benchmark Return |   Allocation Effect |   Selection Effect |   Interaction Effect |   Total Effect |
         |:-----------------------|-------------------:|-------------------:|-------------------:|-------------------:|--------------------:|-------------------:|---------------------:|---------------:|
-        | Basic Materials        |                0   |             0.017  |           nan      |             0.1115 |              0.0012 |             0      |              -0      |         0.0012 |
-        | Communication Services |                0   |             0.0923 |           nan      |             0.2249 |             -0.0042 |             0      |              -0      |        -0.0042 |
-        | Consumer Cyclical      |                0   |             0.0896 |           nan      |             0.0881 |              0.0082 |             0      |              -0      |         0.0082 |
-        | Consumer Defensive     |                0   |             0.0495 |           nan      |             0.0183 |              0.008  |             0      |              -0      |         0.008  |
+        | Basic Materials        |                0   |             0.017  |                    |             0.1115 |              0.0012 |             0      |              -0      |         0.0012 |
+        | Communication Services |                0   |             0.0923 |                    |             0.2249 |             -0.0042 |             0      |              -0      |        -0.0042 |
+        | Consumer Cyclical      |                0   |             0.0896 |                    |             0.0881 |              0.0082 |             0      |              -0      |         0.0082 |
+        | Consumer Defensive     |                0   |             0.0495 |                    |             0.0183 |              0.008  |             0      |              -0      |         0.008  |
         | Energy                 |                0.2 |             0.0373 |             0.1625 |             0.0661 |             -0.0185 |             0.0036 |               0.0157 |         0.0008 |
         | Financial Services     |                0.2 |             0.1208 |             0.371  |             0.152  |             -0.0022 |             0.0265 |               0.0173 |         0.0416 |
         | Healthcare             |                0.2 |             0.0994 |             0.4809 |             0.1447 |             -0.0035 |             0.0334 |               0.0338 |         0.0637 |
-        | Industrials            |                0   |             0.0803 |           nan      |             0.1976 |             -0.0014 |             0      |              -0      |        -0.0014 |
-        | Real Estate            |                0   |             0.0175 |           nan      |             0.036  |              0.0025 |             0      |              -0      |         0.0025 |
+        | Industrials            |                0   |             0.0803 |                    |             0.1976 |             -0.0014 |             0      |              -0      |        -0.0014 |
+        | Real Estate            |                0   |             0.0175 |                    |             0.036  |              0.0025 |             0      |              -0      |         0.0025 |
         | Technology             |                0.4 |             0.3758 |             0.1419 |             0.2489 |              0.0017 |            -0.0402 |              -0.0026 |        -0.0411 |
-        | Utilities              |                0   |             0.0204 |           nan      |             0.1511 |              0.0006 |             0      |              -0      |         0.0006 |
+        | Utilities              |                0   |             0.0204 |                    |             0.1511 |              0.0006 |             0      |              -0      |         0.0006 |
         | Total                  |                1   |             1      |             0.2596 |             0.1798 |             -0.0077 |             0.0233 |               0.0642 |         0.0798 |
         """
         if period is not None and period not in SUB_PERIODS:

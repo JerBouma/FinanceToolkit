@@ -2959,7 +2959,7 @@ class DistressModels:
 
         |      |                         | 2021     | 2022    | 2023    | 2024     | 2025    |
         |:-----|:------------------------|:---------|:--------|:--------|:---------|:--------|
-        | AAPL | Interest Coverage Ratio | 41.1905  | 40.7496 | 29.062  | nan      | nan     |
+        | AAPL | Interest Coverage Ratio | 41.1905  | 40.7496 | 29.062  |          |         |
         | AAPL | Rating                  | Aaa/AAA  | Aaa/AAA | Aaa/AAA | Aaa/AAA  | Aaa/AAA |
         | AAPL | Default Spread          | 0.004    | 0.004   | 0.004   | 0.004    | 0.004   |
         | AAPL | Risk Free Rate          | 0.0144   | 0.0296  | 0.0397  | 0.0421   | 0.0429  |

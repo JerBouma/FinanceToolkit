@@ -4247,35 +4247,35 @@ class Portfolio:
         | Short Trades             |      0      |      0      |       0 |
         | Winning Trades           |     72      |     72      |       0 |
         | Losing Trades            |     37      |     37      |       0 |
-        | Win Rate                 |      0.6606 |      0.6606 |     nan |
+        | Win Rate                 |      0.6606 |      0.6606 |         |
         | Gross PnL                |   3490.68   |   3490.68   |       0 |
         | Costs                    |    165.025  |    165.025  |       0 |
         | Net PnL                  |   3325.66   |   3325.66   |       0 |
         | Open PnL                 | 735822      | 735822      |       0 |
-        | Best Trade               |    636.562  |    636.562  |     nan |
-        | Worst Trade              |    -16.2095 |    -16.2095 |     nan |
-        | Average Trade            |     14.2837 |     14.2837 |     nan |
-        | Average Winning Trade    |     22.2973 |     22.2973 |     nan |
-        | Average Losing Trade     |     -1.3103 |     -1.3103 |     nan |
-        | Average PnL              |     30.5106 |     30.5106 |     nan |
-        | Average Winning PnL      |     61.8463 |     61.8463 |     nan |
-        | Average Losing PnL       |    -30.4669 |    -30.4669 |     nan |
-        | Payoff Ratio             |      2.0299 |      2.0299 |     nan |
-        | Profit Factor            |      3.9502 |      3.9502 |     nan |
-        | Expectancy               |     30.5106 |     30.5106 |     nan |
-        | Expectancy Ratio         |      1.0014 |      1.0014 |     nan |
-        | SQN                      |      3.4601 |      3.4601 |     nan |
-        | Kelly Criterion          |      0.4933 |      0.4933 |     nan |
-        | Average Duration         |   3021.09   |   3021.09   |     nan |
-        | Average Winning Duration |   3541.26   |   3541.26   |     nan |
-        | Average Losing Duration  |   2008.86   |   2008.86   |     nan |
-        | Maximum Duration         |   8598      |   8598      |     nan |
-        | Minimum Duration         |      8      |      8      |     nan |
+        | Best Trade               |    636.562  |    636.562  |         |
+        | Worst Trade              |    -16.2095 |    -16.2095 |         |
+        | Average Trade            |     14.2837 |     14.2837 |         |
+        | Average Winning Trade    |     22.2973 |     22.2973 |         |
+        | Average Losing Trade     |     -1.3103 |     -1.3103 |         |
+        | Average PnL              |     30.5106 |     30.5106 |         |
+        | Average Winning PnL      |     61.8463 |     61.8463 |         |
+        | Average Losing PnL       |    -30.4669 |    -30.4669 |         |
+        | Payoff Ratio             |      2.0299 |      2.0299 |         |
+        | Profit Factor            |      3.9502 |      3.9502 |         |
+        | Expectancy               |     30.5106 |     30.5106 |         |
+        | Expectancy Ratio         |      1.0014 |      1.0014 |         |
+        | SQN                      |      3.4601 |      3.4601 |         |
+        | Kelly Criterion          |      0.4933 |      0.4933 |         |
+        | Average Duration         |   3021.09   |   3021.09   |         |
+        | Average Winning Duration |   3541.26   |   3541.26   |         |
+        | Average Losing Duration  |   2008.86   |   2008.86   |         |
+        | Maximum Duration         |   8598      |   8598      |         |
+        | Minimum Duration         |      8      |      8      |         |
         | Longest Winning Streak   |     21      |     21      |       0 |
         | Longest Losing Streak    |      8      |      8      |       0 |
         | Current Streak           |     -2      |     -2      |       0 |
         | Coverage                 |      1      |      1      |       0 |
-        | Overlap Coverage         |      1      |      1      |     nan |
+        | Overlap Coverage         |      1      |      1      |         |
         """
         method = method.upper()
         check_option("method", method, ("FIFO", "LIFO"))
@@ -4381,7 +4381,7 @@ class Portfolio:
         | AVGO  |             0 |       0 |      1 |                 1460.42  |
         | MCHI  |             0 |       0 |      1 |                 1280     |
         | VOO   |             0 |       0 |      1 |                  978.32  |
-        | META  |             0 |       0 |      1 |                  nan     |
+        | META  |             0 |       0 |      1 |                          |
         | KHC   |             0 |       0 |      1 |                  608.288 |
         | EMXC  |             0 |       0 |      1 |                  960.277 |
         """

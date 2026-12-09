@@ -395,8 +395,8 @@ class MarketOptions:
 
         |      |     |   Days to Expiration |   Call Volume |   Put Volume |   Volume Put-Call Ratio |   Call Open Interest |   Put Open Interest |   Open Interest Put-Call Ratio |
         |:-----|:----|---------------------:|--------------:|-------------:|------------------------:|---------------------:|--------------------:|-------------------------------:|
-        | AAPL | All |                  nan |        117895 |       172939 |                  1.4669 |               467397 |              454917 |                         0.9733 |
-        | TSLA | All |                  nan |        222838 |       192067 |                  0.8619 |               383562 |              508747 |                         1.3264 |
+        | AAPL | All |                      |        117895 |       172939 |                  1.4669 |               467397 |              454917 |                         0.9733 |
+        | TSLA | All |                      |        222838 |       192067 |                  0.8619 |               383562 |              508747 |                         1.3264 |
         """
         table = self._per_expiry(
             lambda calls, puts, *_: market_metrics_model.get_put_call_ratio(

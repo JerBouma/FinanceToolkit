@@ -232,3 +232,20 @@ def test_the_last_periods_are_kept_when_no_period_has_most_rows():
         "2025Q3",
         "2025Q4",
     ]
+
+
+def test_series_that_skip_the_same_periods_are_named_together_in_words():
+    from financetoolkit.mcp_server.registry.formatting_model import skipped_periods_note
+
+    result = pd.DataFrame(
+        {
+            ("Germany", "1Y"): [1.0, None, 2.0],
+            ("Germany", "2Y"): [1.0, None, 2.0],
+            ("France", "1Y"): [1.0, 1.5, 2.0],
+        },
+        index=pd.period_range("2026-09", periods=3, freq="M"),
+    )
+
+    assert skipped_periods_note(result).startswith(
+        "No value for Germany 1Y, Germany 2Y (2026-10): the source skipped them"
+    )

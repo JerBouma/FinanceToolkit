@@ -72,6 +72,7 @@ from financetoolkit.mcp_server.registry.diagnostics_model import (
     current_call_qualifiers,
     missing_data_notes,
     summarize_reasons,
+    with_tool_arguments,
 )
 from financetoolkit.mcp_server.registry.formatting_model import (
     SAMPLE_PERIOD_NAMES,
@@ -81,6 +82,7 @@ from financetoolkit.mcp_server.registry.formatting_model import (
     filled_day_notes,
     format_result,
     has_period_columns,
+    is_maturity_table,
     is_price_table,
     is_time_index_of,
     is_yearly,
@@ -1974,7 +1976,9 @@ def _python_default(method: Any, name: str) -> str:
     ).get(name, "")
     match = re.search(r"Defaults to (?:None, which (?:is|uses) )?(.*?)\.?$", documented)
 
-    return match.group(1).replace('"', "'") if match else "None"
+    # The value only: a clause after a semicolon says how the package treats it (what it
+    # logs, when it refuses), which is no part of the default.
+    return match.group(1).split("; ")[0].replace('"', "'") if match else "None"
 
 
 def _formula_variants(method: Any) -> tuple[Any, ...]:
@@ -4353,6 +4357,27 @@ class ToolRegistry:
                         else []
                     )
                     others = [ticker for ticker in absent if ticker not in pairs]
+                    # A ticker the package logged why it left out (too short a history for
+                    # the method, say) gets that reason rather than a guess at one.
+                    logged = {
+                        ticker: [
+                            redact(message.strip().splitlines()[0])
+                            for message in call_messages
+                            if message.strip()
+                            and re.search(
+                                rf"(?<![\w.^=-]){re.escape(ticker)}(?![\w=-]|\.\w)",
+                                message.strip().splitlines()[0],
+                            )
+                        ]
+                        for ticker in others
+                    }
+                    for ticker in others:
+                        notes.extend(
+                            message
+                            for message in logged[ticker]
+                            if message not in notes
+                        )
+                    others = [ticker for ticker in others if not logged[ticker]]
                     if pairs and len(absent) < len(tickers):
                         notes.append(
                             f"{', '.join(pairs)} {'is' if len(pairs) == 1 else 'are'} left "
@@ -4361,15 +4386,19 @@ class ToolRegistry:
                         )
                     # A symbol that is listed (a fund) has prices but no financial statements
                     # either, which is no reason to check the symbol.
+                    # A company (EQUITY) that is listed is no fund, and no reason to check
+                    # the symbol either.
                     listed = (
                         provider.get_listings(**toolkit_arguments)
-                        if others and spec.basket and len(absent) < len(tickers)
+                        if others and len(absent) < len(tickers)
                         else {}
                     )
                     funds = [
                         f"{ticker} ({listed[ticker]['Instrument Type']})"
                         for ticker in others
-                        if listed.get(ticker, {}).get("Instrument Type")
+                        if spec.basket
+                        and listed.get(ticker, {}).get("Instrument Type")
+                        not in (None, "EQUITY")
                     ]
                     if funds:
                         # Not every indicator of these tools reads the statements (the
@@ -4398,12 +4427,19 @@ class ToolRegistry:
                         others = [
                             ticker
                             for ticker in others
-                            if not listed.get(ticker, {}).get("Instrument Type")
+                            if not any(fund.startswith(f"{ticker} (") for fund in funds)
                         ]
-                    if others and len(absent) < len(tickers):
+                    known = [ticker for ticker in others if listed.get(ticker)]
+                    unknown = [ticker for ticker in others if not listed.get(ticker)]
+                    if known and len(absent) < len(tickers):
                         notes.append(
-                            f"No data is available for {', '.join(others)}, so "
-                            f"{'it is' if len(others) == 1 else 'they are'} left out. "
+                            f"No data is available for {', '.join(known)}, so "
+                            f"{'it is' if len(known) == 1 else 'they are'} left out."
+                        )
+                    if unknown and len(absent) < len(tickers):
+                        notes.append(
+                            f"No data is available for {', '.join(unknown)}, so "
+                            f"{'it is' if len(unknown) == 1 else 'they are'} left out. "
                             "Please check the symbol (e.g. ASML.AS for Amsterdam)."
                         )
                 # The listing an ISIN was read as, and the currency of prices that are not
@@ -4639,6 +4675,11 @@ class ToolRegistry:
                             f"limit={row_selection} was not applied: the answer has one row "
                             "per ticker rather than one per period."
                         )
+                    elif is_maturity_table(result):
+                        notes.append(
+                            f"limit={row_selection} was not applied: the answer has one row "
+                            "per maturity rather than one per period."
+                        )
                     else:
                         reported = (
                             result.index[result.notna().any(axis=1)]
@@ -4658,7 +4699,9 @@ class ToolRegistry:
                             notes.append(
                                 f"{', '.join(map(str, skipped))} "
                                 f"{'is' if len(skipped) == 1 else 'are'} left out: most rows "
-                                "with values have none for it yet. limit=0 shows every period."
+                                "with values have no value in "
+                                f"{'it' if len(skipped) == 1 else 'them'}. limit=0 shows every "
+                                "period."
                             )
                         # A column per country or ticker over dated rows: the last rows are those of the series published latest, so a series that lags behind (a month not published yet) is empty in them, while it has a value just before.  # noqa: E501
                         if (
@@ -4696,8 +4739,17 @@ class ToolRegistry:
                                         if len(names) <= MAXIMUM_NAMED_ROWS
                                         else f"{len(names):,} columns have no "
                                     )
-                                    + "value for the selected periods (e.g. not published "
-                                    "yet); a larger limit or start_date/end_date shows the "
+                                    + "value for the selected periods"
+                                    # A country's statistic can lag behind its publication;
+                                    # a series calculated from prices ends earlier for
+                                    # what it is (a value on event days, a window ahead).
+                                    + (
+                                        " (e.g. not published yet)"
+                                        if dispatch_category
+                                        not in ("ticker", "toolkit")
+                                        else ""
+                                    )
+                                    + "; a larger limit or start_date/end_date shows the "
                                     "latest value."
                                 )
                         result = selected
@@ -4955,7 +5007,8 @@ class ToolRegistry:
                 # the call (data errors are an empty answer through handle_errors).
                 record_outcome("invalid", tool_name, method_name)
                 raise ToolError(
-                    f"Invalid input for `{tool_name}` (`{method_name}`): {redact(exc)}"
+                    f"Invalid input for `{tool_name}` (`{method_name}`): "
+                    f"{with_tool_arguments(redact(exc))}"
                 )
             except TypeError as exc:
                 # The inputs an indicator requires are checked above, so this is unexpected.

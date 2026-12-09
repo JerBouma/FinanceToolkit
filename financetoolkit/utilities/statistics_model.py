@@ -834,7 +834,7 @@ def finalize_dataset(
             ]
             logger.warning(
                 f"The following countries are not available for {indicator_name}: "
-                f"{', '.join(suggestions)}{euro_area_hint(missing_countries, dataset)}"
+                f"{', '.join(suggestions)}.{euro_area_hint(missing_countries, dataset)}"
             )
         dataset = dataset[
             [

@@ -1060,6 +1060,13 @@ def test_an_unknown_indicator_suggests_close_names_of_other_tools(captured):
             "scale=1000000000 is this server's default (the Python default is 1000000); "
             "pass scale to change it.",
         ),
+        (
+            "performance",
+            "get_correlation_matrix",
+            "period='monthly' is this server's default (the Python default is 'quarterly' "
+            "if the Toolkit is initialised with quarterly=True, otherwise 'yearly'); pass "
+            "period to change it.",
+        ),
     ],
 )
 def test_a_server_default_of_a_calculation_is_named(captured, tool, indicator, note):

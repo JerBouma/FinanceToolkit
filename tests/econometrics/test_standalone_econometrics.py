@@ -219,11 +219,10 @@ def test_spreads_and_streaks_on_any_data():
     # An unknown series or a spread without a second series is explained.
     with pytest.raises(InvalidArgumentError, match="not one of the series"):
         econometrics.get_streaks(spread_over="Unemployment")
-    assert (
-        Econometrics(data=prices[["Inflation Rate YoY"]])
-        .get_level_significance(spread_over="Inflation Rate YoY")
-        .empty
-    )
+    with pytest.raises(InvalidArgumentError, match="second series"):
+        Econometrics(data=prices[["Inflation Rate YoY"]]).get_level_significance(
+            spread_over="Inflation Rate YoY"
+        )
 
 
 def test_move_significance_counts_a_year_in_the_series_own_observations(monthly_rates):

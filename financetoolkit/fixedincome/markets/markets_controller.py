@@ -38,7 +38,11 @@ from financetoolkit.fixedincome.sources import (
 )
 from financetoolkit.utilities import logger_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
-from financetoolkit.utilities.error_model import check_option, handle_errors
+from financetoolkit.utilities.error_model import (
+    InvalidArgumentError,
+    check_option,
+    handle_errors,
+)
 from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import apply_rounding
 
@@ -226,7 +230,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
             requested = helpers.split_values(security_type)
             types = {kind.lower(): kind for kind in TREASURY_SECURITY_TYPES}
             if unknown := [kind for kind in requested if kind.lower() not in types]:
-                raise ValueError(
+                raise InvalidArgumentError(
                     f"The security type {', '.join(unknown)} does not exist. Choose from "
                     f"{', '.join(TREASURY_SECURITY_TYPES)}."
                 )
@@ -1319,7 +1323,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
             types = {kind.lower(): kind for kind in TREASURY_PRICE_TYPES}
             requested = helpers.split_values(security_type)
             if unknown := [kind for kind in requested if kind.lower() not in types]:
-                raise ValueError(
+                raise InvalidArgumentError(
                     f"The security type {', '.join(unknown)} does not exist. Choose from "
                     f"{', '.join(TREASURY_PRICE_TYPES)}."
                 )
@@ -2079,7 +2083,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
         if unknown := [
             kind for kind in types if kind.lower() not in ("bill", "note", "bond")
         ]:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"Forward prices are calculated for bills, notes and bonds, not {', '.join(unknown)}."
             )
         prices, price_date = self._treasury_prices(
@@ -2091,7 +2095,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
             else price_date + relativedelta(months=3)
         )
         if end <= price_date:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"The forward date {end} must be after the price date {price_date}."
             )
         repo = self._repo_rate(price_date) if repo_rate is None else float(repo_rate)
@@ -2295,7 +2299,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
         """
         key = contract.strip().upper()
         if key not in TREASURY_FUTURES:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"The contract {contract} is not a Treasury futures contract. Choose from "
                 f"{', '.join(TREASURY_FUTURES)}."
             )
@@ -2310,7 +2314,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
         else:
             first_day = datetime.strptime(contract_month, "%Y-%m").date()
             if first_day.month not in (3, 6, 9, 12):
-                raise ValueError(
+                raise InvalidArgumentError(
                     f"Treasury futures deliver in March, June, September and December, not in "
                     f"{contract_month}."
                 )
@@ -2328,8 +2332,9 @@ class MarketsFixedIncome(CurvesFixedIncome):
                 if delivery.weekday() < 5:  # noqa: PLR2004
                     remaining -= 1
         if delivery <= price_date:
-            raise ValueError(
-                f"The {key} contract of {first_day:%Y-%m} has delivered by {price_date}."
+            raise InvalidArgumentError(
+                f"The {key} contract of {first_day:%Y-%m} has delivered by {price_date}. Choose a later "
+                "contract_month, or leave it empty for the next contract."
             )
 
         maturities = prices["Maturity"].dt.date

@@ -1368,7 +1368,7 @@ class DrawdownRisk:
 
         check_period(period, ["daily", "weekly", "monthly", "quarterly", "yearly"])
         if top < 1:
-            raise ValueError("top must be at least 1.")
+            raise InvalidArgumentError("top must be at least 1.")
 
         # The first row holds the first close of the window, see get_drawdown_series.
         returns = self._historical_data[period]["Return"]

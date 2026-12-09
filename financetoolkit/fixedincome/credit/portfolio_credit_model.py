@@ -43,7 +43,7 @@ from financetoolkit.fixedincome.credit.credit_curve_model import (
     DEFAULT_RECOVERY_RATE,
     get_survival_probability,
 )
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 COPULAS = ("gaussian", "student_t")
 # The finest default loss unit is a hundredth of the smallest loss given default: losses that
@@ -59,11 +59,13 @@ def _check_vasicek(
 ) -> None:
     """Check the inputs of the large homogeneous portfolio formulas."""
     if not 0 < default_probability < 1:
-        raise ValueError("The default probability must lie strictly between 0 and 1.")
+        raise InvalidArgumentError(
+            "The default probability must lie strictly between 0 and 1."
+        )
     if not 0 < correlation < 1:
-        raise ValueError("The correlation must lie strictly between 0 and 1.")
+        raise InvalidArgumentError("The correlation must lie strictly between 0 and 1.")
     if not 0 <= recovery_rate < 1:
-        raise ValueError("The recovery rate must lie between 0 and 1.")
+        raise InvalidArgumentError("The recovery rate must lie between 0 and 1.")
 
 
 def get_vasicek_loss_distribution(
@@ -295,7 +297,7 @@ def get_vasicek_tranche_loss(
     """
     _check_vasicek(default_probability, correlation, recovery_rate)
     if not 0 <= attachment < detachment <= 1:
-        raise ValueError("The tranche needs 0 ≤ attachment < detachment ≤ 1.")
+        raise InvalidArgumentError("The tranche needs 0 ≤ attachment < detachment ≤ 1.")
     threshold = norm.ppf(default_probability)
     severity = 1 - recovery_rate
 
@@ -337,13 +339,15 @@ def _factor_nodes(
     """
     check_option("copula", copula, COPULAS)
     if integration_points <= 1:
-        raise ValueError("Use at least 2 integration points.")
+        raise InvalidArgumentError("Use at least 2 integration points.")
     factor, factor_weights = roots_hermitenorm(integration_points)
     factor_weights = factor_weights / np.sqrt(2 * np.pi)
     if copula == "gaussian":
         return factor, np.ones_like(factor), factor_weights
     if degrees_of_freedom is None or degrees_of_freedom <= 0:
-        raise ValueError("The Student-t copula needs positive degrees of freedom.")
+        raise InvalidArgumentError(
+            "The Student-t copula needs positive degrees of freedom."
+        )
     gamma_nodes, gamma_weights = roots_genlaguerre(
         integration_points, degrees_of_freedom / 2 - 1
     )
@@ -404,12 +408,16 @@ def _check_portfolio(
         or np.any(probabilities < 0)
         or np.any(probabilities > 1)
     ):
-        raise ValueError("Pass one default probability per name, between 0 and 1.")
+        raise InvalidArgumentError(
+            "Pass one default probability per name, between 0 and 1."
+        )
     correlations = np.broadcast_to(
         np.asarray(correlation, dtype=float), probabilities.shape
     ).copy()
     if np.any(correlations < 0) or np.any(correlations >= 1):
-        raise ValueError("The correlations must lie between 0 and 1 (excluded).")
+        raise InvalidArgumentError(
+            "The correlations must lie between 0 and 1 (excluded)."
+        )
     return probabilities, correlations
 
 
@@ -530,7 +538,7 @@ def get_portfolio_loss_distribution(
     )
     notionals = np.broadcast_to(np.asarray(notionals, dtype=float), probabilities.shape)
     if np.any(recoveries < 0) or np.any(recoveries > 1) or np.any(notionals <= 0):
-        raise ValueError(
+        raise InvalidArgumentError(
             "The recovery rates must lie between 0 and 1 and the notionals be positive."
         )
     losses = notionals * (1 - recoveries)
@@ -546,7 +554,7 @@ def get_portfolio_loss_distribution(
                 loss_unit = smallest / divisor
                 break
     if loss_unit <= 0:
-        raise ValueError("The loss unit must be positive.")
+        raise InvalidArgumentError("The loss unit must be positive.")
     units = np.rint(losses / loss_unit).astype(int)
 
     distribution = _conditional_loss_recursion(
@@ -628,7 +636,7 @@ def get_tranche_expected_loss(
     ```
     """
     if not 0 <= attachment < detachment <= 1:
-        raise ValueError("The tranche needs 0 ≤ attachment < detachment ≤ 1.")
+        raise InvalidArgumentError("The tranche needs 0 ≤ attachment < detachment ≤ 1.")
     losses = loss_distribution.index.to_numpy(dtype=float)
     tranche = np.clip(losses - attachment, 0.0, detachment - attachment)
     return float(
@@ -708,7 +716,9 @@ def get_nth_to_default_probability(
     """
     probabilities, correlations = _check_portfolio(default_probabilities, correlation)
     if not 1 <= n <= len(probabilities):
-        raise ValueError(f"n must lie between 1 and the {len(probabilities)} names.")
+        raise InvalidArgumentError(
+            f"n must lie between 1 and the {len(probabilities)} names."
+        )
     counts = _conditional_loss_recursion(
         probabilities,
         correlations,
@@ -831,7 +841,7 @@ def get_nth_to_default_swap(
     """
     hazard_rates = np.atleast_2d(np.asarray(hazard_rates, dtype=float))
     if maturity <= 0:
-        raise ValueError("The maturity must be positive.")
+        raise InvalidArgumentError("The maturity must be positive.")
     dates = get_cash_flow_periods(maturity, frequency) / frequency
     dates = dates[dates > 0]
     survival = np.array(

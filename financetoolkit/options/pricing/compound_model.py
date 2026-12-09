@@ -14,7 +14,7 @@ from financetoolkit.options.helpers import (
     validate_numeric_inputs,
 )
 from financetoolkit.options.pricing.black_scholes_model import get_black_scholes
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 # The critical stock prices are searched between these many e-folds below and above a first
 # guess (1e-26 to 1e26 times it), beyond which an option value no longer moves.
@@ -300,7 +300,7 @@ def get_chooser_option(
         np.all(np.asarray(choice_time) >= 0)
         and np.all(choice_time <= np.minimum(time_to_expiration, put_expiration))
     ):
-        raise ValueError(
+        raise InvalidArgumentError(
             "choice_time must be at least 0 and at most the earliest expiration, "
             f"received {choice_time!r}."
         )
@@ -528,7 +528,7 @@ def get_compound_option(
         ("call_on_call", "call_on_put", "put_on_call", "put_on_put"),
     )
     if not 0 <= compound_time_to_expiration <= time_to_expiration:
-        raise ValueError(
+        raise InvalidArgumentError(
             "compound_time_to_expiration must be at least 0 and at most time_to_expiration, "
             f"received {compound_time_to_expiration!r}."
         )
@@ -687,9 +687,11 @@ def get_forward_start_option(
     )
     _validate_volatility(volatility)
     if moneyness <= 0:
-        raise ValueError(f"moneyness must be positive, received {moneyness!r}.")
+        raise InvalidArgumentError(
+            f"moneyness must be positive, received {moneyness!r}."
+        )
     if not 0 <= start_time <= time_to_expiration:
-        raise ValueError(
+        raise InvalidArgumentError(
             "start_time must be at least 0 and at most time_to_expiration, "
             f"received {start_time!r}."
         )
@@ -797,14 +799,14 @@ def get_cliquet_option(
     """
     times = [float(time) for time in reset_times]
     if not times:
-        raise ValueError("reset_times must hold at least one reset time.")
+        raise InvalidArgumentError("reset_times must hold at least one reset time.")
     validate_numeric_inputs(
         time_to_expiration=time_to_expiration,
         **{f"reset_times[{index}]": time for index, time in enumerate(reset_times)},
     )
     ends = [*times[1:], time_to_expiration]
     if times[0] < 0 or any(end <= start for start, end in zip(times, ends)):
-        raise ValueError(
+        raise InvalidArgumentError(
             "reset_times must be increasing, at least 0 and below time_to_expiration, "
             f"received {list(reset_times)!r}."
         )
@@ -947,11 +949,11 @@ def get_extendible_option(
     _validate_volatility(volatility)
     check_option("method", method, ("holder", "writer"))
     if extension_fee < 0:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"extension_fee must be at least 0, received {extension_fee!r}."
         )
     if not 0 < time_to_expiration <= extended_time_to_expiration:
-        raise ValueError(
+        raise InvalidArgumentError(
             "The times must satisfy 0 < time_to_expiration <= extended_time_to_expiration, "
             f"received {time_to_expiration!r} and {extended_time_to_expiration!r}."
         )
@@ -1191,12 +1193,12 @@ def get_quanto_option(
     )
     _validate_volatility(volatility)
     if exchange_rate_volatility < 0:
-        raise ValueError(
+        raise InvalidArgumentError(
             "exchange_rate_volatility must be at least 0, "
             f"received {exchange_rate_volatility!r}."
         )
     if not -1 <= correlation <= 1:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"correlation must be between -1 and 1, received {correlation!r}."
         )
 

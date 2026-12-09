@@ -3019,7 +3019,7 @@ class Performance:
         returns = self._historical_data[period].loc[:, "Return"]
         if missing := [ticker for ticker in style_tickers if ticker not in returns]:
             if self._returns_function is None:
-                raise ValueError(
+                raise InvalidArgumentError(
                     f"The style tickers {', '.join(missing)} are not part of the Toolkit; add "
                     "them to its tickers."
                 )
@@ -3037,8 +3037,9 @@ class Performance:
             if ticker not in style_tickers
         ]
         if not funds:
-            raise ValueError(
-                "Every ticker is a style ticker, so there is nothing to analyze."
+            raise InvalidArgumentError(
+                "Every ticker is a style ticker, so there is nothing to analyze; add the fund "
+                "tickers to the Toolkit or pass fewer style_tickers."
             )
 
         returns = returns.loc[
@@ -5707,8 +5708,9 @@ class Performance:
         check_option("method", method, ("standard", "sortino"))
         check_option("excess", excess, (None, "arithmetic", "geometric"))
         if rolling and method == "sortino":
-            raise ValueError(
-                "The M2 for Sortino is calculated per period, not rolling."
+            raise InvalidArgumentError(
+                "The M2 for Sortino is calculated per period, not rolling; leave out rolling or "
+                "pass method='standard'."
             )
 
         period = period if period else "quarterly" if self._quarterly else "yearly"
@@ -9928,7 +9930,7 @@ class Performance:
         )
 
         if self._currency_returns_function is None:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "The currency contribution compares the returns in the currency of the Toolkit "
                 "with those in the currency each ticker is listed in, so it needs a Toolkit with "
                 "a currency, e.g. Toolkit(..., currency='EUR')."

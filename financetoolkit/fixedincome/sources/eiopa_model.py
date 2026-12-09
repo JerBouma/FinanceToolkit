@@ -117,7 +117,7 @@ def _parse_term_structures(
     try:
         data = read_excel(workbook, sheet_name=sheet, header=None)
     except ValueError as error:
-        raise ValueError(
+        raise type(error)(
             f"The {description} has no worksheet '{sheet}', which means EIOPA changed its layout."
         ) from error
 

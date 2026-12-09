@@ -745,7 +745,7 @@ def parse_base_window(text: str) -> tuple[pd.Period, pd.Period]:
             for part, how in zip(parts, ("start", "end"), strict=True)
         )
     except ValueError as exc:  # a month 13 or a day 32
-        raise ValueError(usage) from exc
+        raise type(exc)(usage) from exc
     if start.ordinal > end.ordinal:  # both daily periods
         raise ValueError(
             f"rebase_to={text!r} ends before it starts; give the earlier date first."

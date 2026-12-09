@@ -7,7 +7,7 @@ from functools import lru_cache
 import numpy as np
 import pandas as pd
 
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 # The critical value levels every test reports, as confidence levels (right-tailed tests).
 CONFIDENCE_LEVELS = (0.90, 0.95, 0.99)
@@ -238,7 +238,7 @@ def get_recursive_adf_statistics(
     )
 
     if window < 2 * lags + 5:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The minimum window of {window} observations cannot hold an ADF regression with {lags} "
             f"lags; it needs at least {2 * lags + 5}."
         )
@@ -483,7 +483,7 @@ def get_bubble_episodes(
     """
     check_option("method", method, ("gsadf", "sadf"))
     if not 0 < confidence < 1:
-        raise ValueError("confidence must be between 0 and 1, e.g. 0.95.")
+        raise InvalidArgumentError("confidence must be between 0 and 1, e.g. 0.95.")
 
     data = series.dropna()
     values = data.to_numpy(dtype=float)
@@ -573,7 +573,7 @@ def get_chow_dickey_fuller_statistics(
         ValueError: If trim is not in [0, 0.5).
     """
     if not 0 <= trim < 0.5:  # noqa: PLR2004
-        raise ValueError("trim must be in [0, 0.5), e.g. 0.15.")
+        raise InvalidArgumentError("trim must be in [0, 0.5), e.g. 0.15.")
 
     data = series.dropna()
     statistics = _chow_dickey_fuller(data.to_numpy(dtype=float)[None, :], trim)[0]

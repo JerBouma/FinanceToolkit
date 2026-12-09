@@ -1325,7 +1325,7 @@ class DynamicsEconometrics:
 
         if log_prices:
             if (prices <= 0).any().any():
-                raise ValueError(
+                raise InvalidArgumentError(
                     "The logarithm needs positive values; pass log_prices=False for a series "
                     "that can be zero or negative, such as a spread."
                 )

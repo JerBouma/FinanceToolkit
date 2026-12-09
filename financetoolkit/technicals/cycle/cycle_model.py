@@ -645,9 +645,9 @@ def get_swiss_army_knife_filter(
         decycler and centred on zero for the high-pass, band-pass and roofing filters.
     """
     if window < 5:  # noqa: PLR2004
-        raise ValueError("The window must be at least 5 periods.")
+        raise InvalidArgumentError("The window must be at least 5 periods.")
     if not 0 < delta <= 0.5:  # noqa: PLR2004
-        raise ValueError("The delta must be above 0 and at most 0.5.")
+        raise InvalidArgumentError("The delta must be above 0 and at most 0.5.")
 
     if method == "decycler":
         return prices - get_swiss_army_knife_filter(prices, window, "high_pass")
@@ -915,7 +915,7 @@ def get_detrended_synthetic_price(prices: pd.Series, window: int = 20) -> pd.Ser
         pd.Series: The Detrended Synthetic Price in price units.
     """
     if window < 4:  # noqa: PLR2004
-        raise ValueError("The window must be at least 4 periods.")
+        raise InvalidArgumentError("The window must be at least 4 periods.")
 
     quarter_cycle = overlap_model.get_exponential_moving_average(prices, window // 4)
     half_cycle = overlap_model.get_exponential_moving_average(prices, window // 2)
@@ -1101,7 +1101,7 @@ def get_laguerre_relative_strength_index(
         pd.Series: The Laguerre RSI, between 0 and 1.
     """
     if not 0 <= gamma < 1:
-        raise ValueError("Gamma must be at least 0 and below 1.")
+        raise InvalidArgumentError("Gamma must be at least 0 and below 1.")
 
     clean = prices.dropna()
     price = clean.to_numpy(dtype=float)
@@ -1250,7 +1250,7 @@ def get_cyber_cycle(prices: pd.Series, alpha: float = 0.07) -> pd.DataFrame:
         pd.DataFrame: The "Cyber Cycle" and its "Trigger", centred on zero in price units.
     """
     if not 0 < alpha < 1:
-        raise ValueError("Alpha must be above 0 and below 1.")
+        raise InvalidArgumentError("Alpha must be above 0 and below 1.")
 
     clean = prices.dropna()
     price = clean.to_numpy(dtype=float)

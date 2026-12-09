@@ -58,7 +58,7 @@ class LiquidityRisk:
         point-in-time Toolkit), NaN before the first.
         """
         if self._shares_outstanding_function is None:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "This measure needs the shares outstanding of the financial statements, "
                 "which toolkit.risk of a Toolkit provides."
             )

@@ -1393,7 +1393,7 @@ class AnalysisConstruction:
         methods = list(methods or DEFAULT_BACKTEST_METHODS)
         unknown = [method for method in methods if method not in BACKTEST_METHODS]
         if unknown:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"Unknown methods: {', '.join(unknown)}; choose from "
                 f"{', '.join(BACKTEST_METHODS)}."
             )
@@ -1402,15 +1402,21 @@ class AnalysisConstruction:
 
         returns = self._get_returns("daily", include_benchmark=False)
         if lookback < returns.shape[1] + 2:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"A lookback of {lookback} days is too short to estimate the covariance "
-                f"of {returns.shape[1]} assets."
+                f"of {returns.shape[1]} assets; pass a lookback of at least {returns.shape[1] + 2} days."
             )
         benchmark = self._get_benchmark_returns("daily")
         if expected_returns == "capm" and benchmark is None:
-            raise ValueError("The CAPM expected returns need a benchmark.")
+            raise InvalidArgumentError(
+                "The CAPM expected returns need a benchmark: set benchmark_ticker in the Toolkit or "
+                "pass other expected_returns."
+            )
         if covariance == "ledoit_wolf_single_factor" and benchmark is None:
-            raise ValueError("The single factor covariance needs a benchmark.")
+            raise InvalidArgumentError(
+                "The single factor covariance needs a benchmark: set benchmark_ticker in the Toolkit "
+                "or pass another covariance."
+            )
         periods_per_year = self._get_periods_per_year("daily", returns.index)
         # The portfolios earn every day's return up to the end of the data: a day on
         # which only some markets traded is a 0% return for the others, whose next return
@@ -4024,7 +4030,7 @@ class AnalysisConstruction:
             *optimization_model.HISTORICAL_RISK_MEASURES,
             *optimization_model.FINITE_DIFFERENCE_RISK_MEASURES,
         )
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The risk measure must be one of {', '.join(measures)}, not "
             f"'{risk_measure}'."
         )
@@ -4343,7 +4349,7 @@ class AnalysisConstruction:
 
         if opinions:
             if views or volatility_views or correlation_views or ranking:
-                raise ValueError(
+                raise InvalidArgumentError(
                     "Pass the views either directly or as opinions, not both."
                 )
             probabilities = estimation_model.get_opinion_pooling(

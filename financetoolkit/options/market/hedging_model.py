@@ -7,6 +7,7 @@ import pandas as pd
 
 from financetoolkit.options.greeks import greeks_model
 from financetoolkit.options.pricing import black_scholes_model
+from financetoolkit.utilities.error_model import InvalidArgumentError
 
 
 def get_delta_hedging_profit_and_loss(
@@ -87,9 +88,11 @@ def get_delta_hedging_profit_and_loss(
             "The hedge needs at least a price at the sale and at expiration."
         )
     if transaction_cost < 0:
-        raise ValueError("The transaction cost can not be negative.")
+        raise InvalidArgumentError("The transaction cost can not be negative.")
     if rebalancing_interval < 1:
-        raise ValueError("The rebalancing interval must be at least one observation.")
+        raise InvalidArgumentError(
+            "The rebalancing interval must be at least one observation."
+        )
     if np.any(~np.isfinite(prices)) or np.any(prices <= 0):
         raise ValueError("Every price of the hedge must be positive.")
 
@@ -229,7 +232,9 @@ def get_delta_hedging_simulation(
         Loss of get_delta_hedging_profit_and_loss, and the Final Stock Price.
     """
     if steps < 1 or simulations < 1:
-        raise ValueError("The simulation needs at least one step and one path.")
+        raise InvalidArgumentError(
+            "The simulation needs at least one step and one path."
+        )
     if volatility < 0:
         raise ValueError("The volatility can not be negative.")
 

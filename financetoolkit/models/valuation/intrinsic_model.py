@@ -8,6 +8,8 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import brentq
 
+from financetoolkit.utilities.error_model import InvalidArgumentError
+
 
 def get_intrinsic_value(
     cash_flow: float,
@@ -99,7 +101,7 @@ def get_intrinsic_value(
     mirror image of the Enterprise Value that adds them.
     """
     if weighted_average_cost_of_capital <= perpetual_growth_rate:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The Weighted Average Cost of Capital ({weighted_average_cost_of_capital}) must be greater "
             f"than the Perpetual Growth Rate ({perpetual_growth_rate}): the Terminal Value of a cash flow "
             "growing at or above the discount rate forever is infinite."
@@ -209,7 +211,7 @@ def get_gordon_growth_model(
     Statistics, Vol. 41, No. 2, 1959, pp. 99-105.
     """
     if rate_of_return <= growth_rate:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The Rate of Return ({rate_of_return}) must be greater than the Growth Rate ({growth_rate}): "
             "dividends growing at or above the discount rate forever have an infinite value."
         )
@@ -285,12 +287,12 @@ def get_economic_profit_value(
     """
     wacc = weighted_average_cost_of_capital
     if wacc <= perpetual_growth_rate:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The Weighted Average Cost of Capital ({wacc}) must be greater than the Perpetual "
             f"Growth Rate ({perpetual_growth_rate}): the continuing value is infinite otherwise."
         )
     if not return_on_new_invested_capital > 0:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The return on new invested capital ({return_on_new_invested_capital}) must be positive."
         )
 
@@ -633,7 +635,7 @@ def get_two_stage_dividend_discount_model(
         )
 
     if rate_of_return <= stable_growth_rate:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The Rate of Return ({rate_of_return}) must be greater than the Stable Growth Rate "
             f"({stable_growth_rate}): dividends growing at or above the discount rate forever have an "
             "infinite Terminal Value."
@@ -761,7 +763,7 @@ def get_h_model(
     Analysts Journal 40(5), 1984, pp. 49-56.
     """
     if rate_of_return <= stable_growth_rate:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The Rate of Return ({rate_of_return}) must be greater than the Stable Growth Rate "
             f"({stable_growth_rate}): dividends growing at or above the discount rate forever "
             "have an infinite value."
@@ -1290,7 +1292,7 @@ def get_monte_carlo_intrinsic_value(
             int(invalid.sum()),
         )
     else:
-        raise ValueError(
+        raise InvalidArgumentError(
             "The discount rate is too often below the perpetual growth rate; lower the "
             "volatilities or widen the gap between the two."
         )

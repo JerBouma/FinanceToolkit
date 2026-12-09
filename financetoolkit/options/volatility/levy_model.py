@@ -14,6 +14,7 @@ from financetoolkit.options.volatility.fourier_model import (
     get_fourier_price,
 )
 from financetoolkit.utilities import logger_model
+from financetoolkit.utilities.error_model import InvalidArgumentError
 
 logger = logger_model.get_logger()
 
@@ -206,9 +207,13 @@ def get_merton_jump_diffusion_price(
         dividend_yield=dividend_yield,
     )
     if volatility <= 0:
-        raise ValueError(f"volatility must be positive, received {volatility!r}.")
+        raise InvalidArgumentError(
+            f"volatility must be positive, received {volatility!r}."
+        )
     if jump_intensity < 0 or jump_volatility < 0:
-        raise ValueError("jump_intensity and jump_volatility must be 0 or above.")
+        raise InvalidArgumentError(
+            "jump_intensity and jump_volatility must be 0 or above."
+        )
 
     if method != "series" or time_to_expiration <= 0:
         return get_fourier_price(
@@ -442,9 +447,9 @@ def get_variance_gamma_price(
         dividend_yield=dividend_yield,
     )
     if volatility <= 0 or variance_rate <= 0:
-        raise ValueError("volatility and variance_rate must be positive.")
+        raise InvalidArgumentError("volatility and variance_rate must be positive.")
     if 1 - drift * variance_rate - 0.5 * volatility**2 * variance_rate <= 0:
-        raise ValueError(
+        raise InvalidArgumentError(
             "1 - drift * variance_rate - volatility^2 * variance_rate / 2 must be positive."
         )
     if (

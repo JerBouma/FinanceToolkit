@@ -311,14 +311,14 @@ def get_arima_forecast(
             f"series must be a pd.Series, received {type(series).__name__}."
         )
     if p < 0 or d < 0 or q < 0:
-        raise ValueError("p, d and q must all be non-negative integers.")
+        raise InvalidArgumentError("p, d and q must all be non-negative integers.")
     if p == 0 and q == 0:
-        raise ValueError(
+        raise InvalidArgumentError(
             "p and q cannot both be 0 -- an ARIMA(0, d, 0) has no dynamics to "
             "estimate; difference the series d times directly instead."
         )
     if forecast_steps < 1:
-        raise ValueError("forecast_steps must be a positive integer.")
+        raise InvalidArgumentError("forecast_steps must be a positive integer.")
 
     clean_series = series.dropna()
     minimum_observations = d + p + q + MINIMUM_ARIMA_OBSERVATIONS_BUFFER
@@ -401,7 +401,7 @@ def _build_lagged_design(
         `target` is simply `data.iloc[lags:]`.
     """
     if lags < 1:
-        raise ValueError("lags must be a positive integer.")
+        raise InvalidArgumentError("lags must be a positive integer.")
 
     blocks = []
     for lag in range(1, lags + 1):
@@ -552,16 +552,18 @@ def get_var_forecast(data: pd.DataFrame, lags: int, forecast_steps: int = 1) -> 
     if not isinstance(data, pd.DataFrame):
         raise TypeError(f"data must be a pd.DataFrame, received {type(data).__name__}.")
     if lags < 1:
-        raise ValueError("lags must be a positive integer.")
+        raise InvalidArgumentError("lags must be a positive integer.")
     if forecast_steps < 1:
-        raise ValueError("forecast_steps must be a positive integer.")
+        raise InvalidArgumentError("forecast_steps must be a positive integer.")
 
     aligned = data.dropna()
     variable_names = list(aligned.columns)
     k = len(variable_names)
 
     if k < MINIMUM_VAR_SERIES:
-        raise ValueError("data must have at least 2 columns (series) for a VAR model.")
+        raise InvalidArgumentError(
+            "data must have at least 2 columns (series) for a VAR model."
+        )
 
     design, target = _build_lagged_design(aligned, lags)
 
@@ -672,7 +674,7 @@ def get_var_lag_order(data: pd.DataFrame, max_lags: int = 10) -> pd.DataFrame:
     aligned = data.dropna()
     k = aligned.shape[1]
     if max_lags < 1:
-        raise ValueError("max_lags must be a positive integer.")
+        raise InvalidArgumentError("max_lags must be a positive integer.")
     if len(aligned) - max_lags <= k * max_lags + 1 + MINIMUM_VAR_OBSERVATIONS_BUFFER:
         raise ValueError(
             f"Not enough observations ({len(aligned)}) for VAR lag orders up to {max_lags}."
@@ -784,7 +786,7 @@ def get_var_diagnostics(
     _require_var_result(var_result)
     order = var_result["lags"]
     if lags <= order:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The portmanteau lags ({lags}) must exceed the lags of the VAR ({order})."
         )
 
@@ -1051,7 +1053,7 @@ def get_impulse_response_function(
     """
     _require_var_result(var_result)
     if periods < 1:
-        raise ValueError("periods must be a positive integer.")
+        raise InvalidArgumentError("periods must be a positive integer.")
 
     variable_names = var_result["variable_names"]
     psi = _wold_ma_matrices(
@@ -1182,7 +1184,7 @@ def get_variance_decomposition(var_result: dict, periods: int = 10) -> dict:
     """
     _require_var_result(var_result)
     if periods < 1:
-        raise ValueError("periods must be a positive integer.")
+        raise InvalidArgumentError("periods must be a positive integer.")
 
     variable_names = var_result["variable_names"]
     k = len(variable_names)
@@ -1304,7 +1306,7 @@ def get_generalized_variance_decomposition(
     """
     _require_var_result(var_result)
     if periods < 1:
-        raise ValueError("periods must be a positive integer.")
+        raise InvalidArgumentError("periods must be a positive integer.")
 
     variable_names = var_result["variable_names"]
     psi = _wold_ma_matrices(
@@ -1525,7 +1527,7 @@ def get_rolling_connectedness(
     target = target.to_numpy()
 
     if window - lags <= k * lags + 1 + MINIMUM_VAR_OBSERVATIONS_BUFFER:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"A window of {window} leaves too few observations to fit a VAR({lags}) model across {k} series -- "  # noqa: E501
             f"need a window above {k * lags + 1 + MINIMUM_VAR_OBSERVATIONS_BUFFER + lags}."
         )
@@ -1679,12 +1681,12 @@ def get_vecm_forecast(
     if not isinstance(data, pd.DataFrame):
         raise TypeError(f"data must be a pd.DataFrame, received {type(data).__name__}.")
     if lags < 1:
-        raise ValueError(
+        raise InvalidArgumentError(
             "lags must be a positive integer -- with 0 lags there is no short-run "
             "dynamics term to estimate."
         )
     if forecast_steps < 1:
-        raise ValueError("forecast_steps must be a positive integer.")
+        raise InvalidArgumentError("forecast_steps must be a positive integer.")
     if significance not in JOHANSEN_TRACE_CRITICAL_VALUE_COLUMNS:
         raise InvalidArgumentError(
             "significance must be one of 0.01, 0.05 or 0.10 -- the only levels "

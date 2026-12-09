@@ -1308,9 +1308,10 @@ def test_get_srisk_takes_the_market_by_its_ticker(risk_module, monkeypatch):
     )
     assert requested == [(["^GSPC"], "daily")]
 
-    # Without a way to retrieve it, the missing market is reported.
+    # Without a way to retrieve it, the missing market is refused.
     monkeypatch.setattr(risk_module, "_other_returns_function", None)
-    assert risk_module.get_srisk(market_ticker="^GSPC").empty
+    with pytest.raises(InvalidArgumentError, match="is not part of the Toolkit"):
+        risk_module.get_srisk(market_ticker="^GSPC")
 
 
 def test_get_srisk_takes_a_fiscal_period_that_ends_on_a_weekend(risk_module):

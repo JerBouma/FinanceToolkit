@@ -10,7 +10,7 @@ from scipy import optimize, signal
 
 from financetoolkit.econometrics.helpers import import_optional
 from financetoolkit.risk.volatility import garch_model
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 
 def _time_varying_regression(endog: np.ndarray, exog: np.ndarray):
@@ -200,7 +200,9 @@ def get_dcc_garch(returns: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, float]
     """
     data = returns.dropna()
     if data.shape[1] < 2:  # noqa: PLR2004
-        raise ValueError("The DCC model needs at least two series.")
+        raise InvalidArgumentError(
+            "The DCC model needs at least two series; pass two or more tickers."
+        )
     if len(data) < 100:  # noqa: PLR2004
         raise ValueError("At least 100 observations are needed for the DCC model.")
 

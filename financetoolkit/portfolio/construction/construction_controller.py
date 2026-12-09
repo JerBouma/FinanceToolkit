@@ -24,7 +24,7 @@ from financetoolkit.portfolio.helpers import (
 )
 from financetoolkit.risk.helpers import trades_on_weekends
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
-from financetoolkit.utilities.error_model import check_period
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_period
 from financetoolkit.utilities.logger_model import get_logger
 from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import PERIODS_PER_YEAR, apply_rounding
@@ -454,7 +454,7 @@ class PortfolioConstructionBase:
             resolved = pd.Series(weights, dtype=float)
             unknown = [asset for asset in resolved.index if asset not in assets]
             if unknown:
-                raise ValueError(
+                raise InvalidArgumentError(
                     f"The weights name assets that are not loaded: {', '.join(unknown)}."
                 )
             resolved = resolved.reindex(assets).fillna(0)
@@ -477,11 +477,13 @@ class PortfolioConstructionBase:
 
         total = resolved.sum()
         if total == 0:
-            raise ValueError("The weights sum to zero.")
+            raise InvalidArgumentError(
+                "The weights sum to zero; pass weights that sum to a positive number."
+            )
         # A negative net weight is a portfolio that is net short with more than its value in
         # cash, which the measures of a long portfolio do not describe.
         if total < 0:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"The weights sum to {total:.4f}; a portfolio needs a positive net weight."
             )
         if abs(total - 1) <= WEIGHT_SUM_TOLERANCE:

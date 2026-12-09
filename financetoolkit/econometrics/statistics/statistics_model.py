@@ -7,7 +7,7 @@ import pandas as pd
 from numpy.lib.stride_tricks import sliding_window_view
 
 from financetoolkit.econometrics.helpers import latest_unless_rolling
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 
 def get_linear_regression(prices: pd.Series, window: int = 14) -> pd.DataFrame:
@@ -59,7 +59,9 @@ def get_linear_regression(prices: pd.Series, window: int = 14) -> pd.DataFrame:
         pd.DataFrame: Linear Regression, Slope, Intercept, Angle and Time Series Forecast.
     """
     if window < 2:  # noqa: PLR2004
-        raise ValueError("The window of a linear regression is at least 2 periods.")
+        raise InvalidArgumentError(
+            f"window must be at least 2 periods for a linear regression, not {window}."
+        )
 
     values = prices.to_numpy(dtype=float)
     slope = np.full(len(values), np.nan)
@@ -281,7 +283,9 @@ def get_percentile(
     """
     check_option("method", method, ["linear", "nearest_rank"])
     if not 0 <= percentile <= 1:
-        raise ValueError("The percentile is a decimal between 0 and 1.")
+        raise InvalidArgumentError(
+            f"percentile must be a decimal between 0 and 1, such as 0.5 for the median, not {percentile}."
+        )
 
     values = prices.to_numpy(dtype=float)
     length = window if window is not None else len(values)

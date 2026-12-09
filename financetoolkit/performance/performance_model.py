@@ -596,7 +596,7 @@ def get_beta_estimate(
     check_option("method", method, BETA_METHODS)
 
     if lags < 1:
-        raise ValueError("The number of lags must be at least 1.")
+        raise InvalidArgumentError("The number of lags must be at least 1.")
 
     if method != "vasicek":
         return _get_beta_of_samples(
@@ -740,7 +740,7 @@ def get_frazzini_pedersen_beta(
     validate_window("volatility_window", volatility_window, 2)
     validate_window("correlation_window", correlation_window, 3)
     if not 0 <= shrinkage <= 1:
-        raise ValueError("The shrinkage weight is between 0 and 1.")
+        raise InvalidArgumentError("The shrinkage weight is between 0 and 1.")
 
     frame = returns.to_frame() if isinstance(returns, pd.Series) else returns
     asset_log_returns = np.log1p(frame)
@@ -2293,7 +2293,7 @@ def get_upside_potential_ratio(
     if not isinstance(excess_returns, pd.Series | pd.DataFrame):
         raise TypeError("Expects pd.DataFrame, pd.Series inputs, no other value.")
     if upside_order <= 0 or downside_order <= 0:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The orders are positive, not {upside_order} and {downside_order}."
         )
 
@@ -2436,7 +2436,9 @@ def get_m2_ratio(
     validate_window("window", window, 2)
     if window is not None:
         if benchmark_returns is None:
-            raise ValueError("A rolling M2 Ratio needs the benchmark_returns.")
+            raise InvalidArgumentError(
+                "A rolling M2 Ratio needs the benchmark_returns."
+            )
 
         excess_returns = asset_returns.sub(risk_free_rate, axis=0)
 
@@ -2452,7 +2454,7 @@ def get_m2_ratio(
         )
 
     if asset_standard_deviation is None or benchmark_standard_deviation is None:
-        raise ValueError(
+        raise InvalidArgumentError(
             "The M2 Ratio needs the asset_standard_deviation and the "
             "benchmark_standard_deviation, or a window with the benchmark_returns."
         )
@@ -2773,7 +2775,7 @@ def get_average_largest_drawdown(
     check_option("method", method, ("return", "level"))
     validate_window("window", window, 1)
     if largest_drawdowns < 1:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"largest_drawdowns must be at least 1, received {largest_drawdowns}."
         )
 
@@ -4475,7 +4477,7 @@ def get_compound_growth_rate(
         ValueError: If `periods` is not greater than zero.
     """
     if periods <= 0:
-        raise ValueError("The number of periods must be greater than zero.")
+        raise InvalidArgumentError("The number of periods must be greater than zero.")
 
     return (prices.iloc[-1] / prices.iloc[0]) ** (1 / periods) - 1
 
@@ -4985,7 +4987,7 @@ def get_appraisal_ratio(
     validate_window("window", window, 2)
     if window is not None:
         if excess_returns is None or benchmark_excess_returns is None:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "A rolling Appraisal Ratio needs the excess_returns and the "
                 "benchmark_excess_returns."
             )
@@ -5003,7 +5005,7 @@ def get_appraisal_ratio(
         )
 
     if capm_residuals is None:
-        raise ValueError(
+        raise InvalidArgumentError(
             "The Appraisal Ratio needs the capm_residuals, or a window with the "
             "excess_returns and the benchmark_excess_returns."
         )
@@ -5975,7 +5977,7 @@ def get_morningstar_risk_adjusted_return(
     """
     validate_window("window", window, 1)
     if gamma < 0:
-        raise ValueError("The risk aversion gamma cannot be negative.")
+        raise InvalidArgumentError("The risk aversion gamma cannot be negative.")
 
     if window is not None:
         # A window with a missing return is not a full window of the fund's history.
@@ -6467,7 +6469,7 @@ def get_minimum_track_record_length(
         pd.Series | pd.DataFrame | float: The minimum number of return observations.
     """
     if not 0 < confidence_level < 1:
-        raise ValueError("The confidence level must be between 0 and 1.")
+        raise InvalidArgumentError("The confidence level must be between 0 and 1.")
 
     z_score = stats.norm.ppf(confidence_level)
     difference = sharpe_ratio - benchmark_sharpe_ratio
@@ -7405,7 +7407,7 @@ def get_smoothing_index(returns: pd.Series, order: int = 2) -> pd.Series:
         Index". Fewer than 2(k + 1) returns, or returns without variation, give NaN.
     """
     if order < 1 or int(order) != order:
-        raise ValueError("The order must be a positive integer.")
+        raise InvalidArgumentError("The order must be a positive integer.")
 
     labels = [f"Theta {lag}" for lag in range(order + 1)] + ["Smoothing Index"]
     values = returns.dropna().to_numpy(dtype=float)
@@ -7942,7 +7944,7 @@ def get_bootstrap_samples(
     """
     check_option("method", method, BOOTSTRAP_METHODS)
     if simulations < 1:
-        raise ValueError("The number of simulations must be at least 1.")
+        raise InvalidArgumentError("The number of simulations must be at least 1.")
 
     rng = np.random.default_rng(seed)
 
@@ -7972,7 +7974,7 @@ def _get_bootstrap_chunks(
     """
     check_option("method", method, BOOTSTRAP_METHODS)
     if simulations < 1:
-        raise ValueError("The number of simulations must be at least 1.")
+        raise InvalidArgumentError("The number of simulations must be at least 1.")
 
     rng = np.random.default_rng(seed)
 
@@ -8174,7 +8176,7 @@ def get_forecast_cone(
     values = returns.dropna().to_numpy(dtype=float)
 
     if horizon < 1:
-        raise ValueError("The horizon must be at least 1.")
+        raise InvalidArgumentError("The horizon must be at least 1.")
     if len(values) < 2:  # noqa: PLR2004
         return pd.DataFrame(np.nan, index=range(1, horizon + 1), columns=labels)
 
@@ -8282,7 +8284,9 @@ def get_probability_of_backtest_overfitting(
         Probability of Loss, Performance Degradation and Combinations.
     """
     if blocks < 2 or blocks % 2 or int(blocks) != blocks:  # noqa: PLR2004
-        raise ValueError("The number of blocks must be an even integer of 2 or more.")
+        raise InvalidArgumentError(
+            "The number of blocks must be an even integer of 2 or more."
+        )
 
     rows = (len(returns) // blocks) * blocks
 
@@ -8463,7 +8467,7 @@ def get_factor_regression(
     )
 
     if window is not None and window <= len(factors) + 1:
-        raise ValueError(
+        raise InvalidArgumentError(
             "The rolling window needs more observations than the factors plus one."
         )
 

@@ -544,7 +544,8 @@ def test_treasury_rates_keep_the_maturities_asked_for(monkeypatch):
     ]
     assert len(fixedincome.get_treasury_rates().columns) == 5  # noqa: PLR2004
     # A maturity the curve does not have is an error, not every maturity.
-    assert fixedincome.get_treasury_rates(maturities="4Y").empty
+    with pytest.raises(InvalidArgumentError):
+        fixedincome.get_treasury_rates(maturities="4Y")
 
 
 class FredBody:

@@ -1163,9 +1163,8 @@ def test_a_start_date_without_prices_uses_the_last_trading_day_before_it(
 def test_a_start_date_before_the_data_or_not_a_date_is_refused(options_module, caplog):
     assert options_module.get_black_scholes_model(start_date="2019-01-01").empty
     assert "lies before the historical data" in caplog.text
-    caplog.clear()
-    assert options_module.get_delta(start_date="not a date").empty
-    assert "is not a valid date" in caplog.text
+    with pytest.raises(InvalidArgumentError, match="is not a valid date"):
+        options_module.get_delta(start_date="not a date")
 
 
 def test_the_time_to_expiration_runs_to_the_close_on_the_expiration_date(
@@ -1487,16 +1486,15 @@ def test_the_expiration_dates_are_shown_per_ticker(options_module, chains):
 
 
 def test_an_expiration_date_no_ticker_lists_names_the_dates_of_each(
-    options_module, chains, caplog
+    options_module, chains
 ):
-    with caplog.at_level("ERROR"):
-        result = options_module.get_option_chains(expiration_date="2030-01-18")
+    with pytest.raises(
+        InvalidArgumentError,
+        match="AAPL: 2026-11-27, 2026-12-04, 2026-12-18; MSFT: 2026-12-18, 2027-01-15",
+    ):
+        options_module.get_option_chains(expiration_date="2030-01-18")
 
-    assert result.empty
     assert chains == []
-    assert "AAPL: 2026-11-27, 2026-12-04, 2026-12-18; MSFT: 2026-12-18, 2027-01-15" in (
-        caplog.text
-    )
 
 
 def test_a_ticker_without_options_is_left_out_by_name(
@@ -2024,7 +2022,10 @@ def test_the_spread_option_at_a_strike_of_zero_is_the_exchange_option(
 
 
 def test_the_two_asset_options_reject_an_unknown_second_asset(options_module):
-    assert options_module.get_exchange_option(second_ticker="TSLA").empty
+    with pytest.raises(
+        InvalidArgumentError, match="TSLA is not in the historical data"
+    ):
+        options_module.get_exchange_option(second_ticker="TSLA")
 
 
 def test_get_variance_swap(recorder, option_market):

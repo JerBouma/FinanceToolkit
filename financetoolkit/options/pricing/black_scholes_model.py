@@ -13,7 +13,7 @@ from financetoolkit.options.helpers import (
     validate_numeric_inputs,
     validate_positive_inputs,
 )
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 # The volatility range the implied volatility is solved within.
 MINIMUM_IMPLIED_VOLATILITY = 1e-6
@@ -1693,7 +1693,7 @@ def _dividends_before_expiration(
     times = np.asarray(dividend_times, dtype=float)
     amounts = np.asarray(dividend_amounts, dtype=float)
     if times.shape != amounts.shape:
-        raise ValueError(
+        raise InvalidArgumentError(
             "dividend_times and dividend_amounts must have the same length, received "
             f"{times.size} and {amounts.size}."
         )
@@ -1897,7 +1897,7 @@ def get_black_scholes_cash_dividends(
         times = np.asarray(dividend_times, dtype=float)
         amounts = np.asarray(dividend_amounts, dtype=float)
         if times.shape != amounts.shape:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "dividend_times and dividend_amounts must have the same length, received "
                 f"{times.size} and {amounts.size}."
             )

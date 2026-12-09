@@ -496,7 +496,7 @@ def bootstrap_zero_rates(
             f"maturities and {par_yields.size} par yields."
         )
     if not frequency >= 1:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The frequency must be at least 1 coupon a year, got {frequency}."
         )
     order = np.argsort(maturities)
@@ -575,7 +575,7 @@ def get_principal_components(
     """
     # The covariance of a single maturity is a number, which has no eigenvectors to rank.
     if not 1 <= components <= curves.shape[1] or curves.shape[1] <= 1:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"A principal component analysis needs at least two maturities and between 1 and "
             f"as many components as maturities, received {curves.shape[1]} maturities and "
             f"{components} components."

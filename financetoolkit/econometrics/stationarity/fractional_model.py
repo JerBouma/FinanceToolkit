@@ -9,7 +9,7 @@ from financetoolkit.econometrics.stationarity.unitroot_model import (
     MINIMUM_TEST_OBSERVATIONS,
     get_augmented_dickey_fuller,
 )
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 # The weight thresholds of López de Prado (2018): the expanding window skips the first values
 # until the relative weight loss is at most 1%, the fixed-width window drops the weights
@@ -58,9 +58,9 @@ def get_fractional_weights(
         ValueError: If d is negative, or neither a size nor a threshold is given.
     """
     if d < 0:
-        raise ValueError("The order of differentiation d must be at least 0.")
+        raise InvalidArgumentError("The order of differentiation d must be at least 0.")
     if size is None and threshold is None:
-        raise ValueError("Pass the number of weights (size) or a threshold.")
+        raise InvalidArgumentError("Pass the number of weights (size) or a threshold.")
 
     if threshold is None and size is not None:
         return np.cumprod(
@@ -211,9 +211,9 @@ def get_minimum_fractional_difference(
         ValueError: If confidence is not between 0 and 1 or the step not between 0 and 1.
     """
     if not 0 < confidence < 1:
-        raise ValueError("confidence must be between 0 and 1, e.g. 0.95.")
+        raise InvalidArgumentError("confidence must be between 0 and 1, e.g. 0.95.")
     if not 0 < step <= 1:
-        raise ValueError("step must be above 0 and at most 1, e.g. 0.1.")
+        raise InvalidArgumentError("step must be above 0 and at most 1, e.g. 0.1.")
 
     values = series.dropna()
     significance = 1 - confidence

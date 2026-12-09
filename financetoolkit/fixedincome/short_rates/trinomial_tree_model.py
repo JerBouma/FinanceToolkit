@@ -8,7 +8,7 @@ from scipy.optimize import brentq
 
 from financetoolkit.fixedincome.bonds.bond_model import get_cash_flow_periods
 from financetoolkit.fixedincome.helpers import discount_factors
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 # Ho-Lee and Hull-White model the short rate itself (r = α + x, normal), Black-Karasinski and
 # Black-Derman-Toy its logarithm (r = e^(α + x), lognormal). Ho-Lee and Black-Derman-Toy (with
@@ -33,10 +33,12 @@ def _check_tree_inputs(model: str, speed: float, volatility: float) -> float:
     """
     check_option("model", model, TREE_MODELS)
     if not volatility > 0:
-        raise ValueError("The volatility must be positive.")
+        raise InvalidArgumentError("The volatility must be positive.")
     if model in MEAN_REVERTING_MODELS:
         if speed < 0:
-            raise ValueError("The speed of mean reversion cannot be negative.")
+            raise InvalidArgumentError(
+                "The speed of mean reversion cannot be negative."
+            )
         return speed
     return 0.0
 
@@ -48,18 +50,18 @@ def _time_grid(event_times: np.ndarray, steps_per_year: int) -> np.ndarray:
     step of the tree exactly.
     """
     if steps_per_year < 1:
-        raise ValueError("The steps per year must be at least 1.")
+        raise InvalidArgumentError("The steps per year must be at least 1.")
     events = np.sort(np.asarray(event_times, dtype=float))
     events = events[events > TIME_TOLERANCE]
     events = events[np.diff(events, prepend=0.0) > TIME_TOLERANCE]
     if events.size == 0:
-        raise ValueError("The tree needs at least one date after today.")
+        raise InvalidArgumentError("The tree needs at least one date after today.")
     bounds = np.concatenate([[0.0], events])
     steps = np.maximum(
         1, np.ceil(np.diff(bounds) * steps_per_year - TIME_TOLERANCE).astype(int)
     )
     if steps.sum() > MAX_TREE_STEPS:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"A tree of {steps.sum():,} steps is too large; keep the years times the steps "
             f"per year under {MAX_TREE_STEPS:,}."
         )
@@ -88,7 +90,7 @@ def _fit_lognormal_shift(
     """
     total = arrow.sum()
     if not 0 < discount < total:
-        raise ValueError(
+        raise InvalidArgumentError(
             "A lognormal short-rate model needs a positive forward rate at every step of the "
             "tree; the curve has a zero or negative one. Use 'hull_white' or 'ho_lee'."
         )
@@ -397,7 +399,7 @@ def _coupon_schedule(
     passed, with the schedule running back from maturity in whole periods.
     """
     if years_to_maturity <= 0:
-        raise ValueError("The bond must have at least one coupon left.")
+        raise InvalidArgumentError("The bond must have at least one coupon left.")
     periods = get_cash_flow_periods(years_to_maturity, frequency)
     return periods / frequency, 1 - periods[0]
 
@@ -748,7 +750,9 @@ def swap_payment_times(
         np.ndarray: The fixed payment dates in years.
     """
     if option_expiry <= 0 or tenor <= 0:
-        raise ValueError("The expiry and the tenor of the swaption must be positive.")
+        raise InvalidArgumentError(
+            "The expiry and the tenor of the swaption must be positive."
+        )
     return (
         option_expiry + get_cash_flow_periods(tenor, fixed_frequency) / fixed_frequency
     )
@@ -926,7 +930,7 @@ def get_bond_option(
     check_option("option_type", option_type, ("call", "put"))
     check_option("exercise", exercise, ("american", "european"))
     if not 0 < option_expiry < years_to_maturity:
-        raise ValueError(
+        raise InvalidArgumentError(
             "The option must expire after today and before the bond matures."
         )
 

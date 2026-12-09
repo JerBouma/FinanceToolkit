@@ -1550,7 +1550,9 @@ def get_variance_swap_value(
         float: The present value of the swap to the buyer of variance.
     """
     if not 0 <= elapsed_fraction <= 1:
-        raise ValueError("The elapsed fraction of the swap must be between 0 and 1.")
+        raise InvalidArgumentError(
+            "The elapsed fraction of the swap must be between 0 and 1."
+        )
     realized_part = (
         elapsed_fraction * realized_variance if elapsed_fraction > 0 else 0.0
     )

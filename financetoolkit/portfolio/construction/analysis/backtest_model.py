@@ -130,9 +130,9 @@ def get_walk_forward_backtest(
             "or a shorter lookback."
         )
     if transaction_cost < 0:
-        raise ValueError("The transaction cost cannot be negative.")
+        raise InvalidArgumentError("The transaction cost cannot be negative.")
     if maximum_turnover is not None and maximum_turnover < 0:
-        raise ValueError("The maximum turnover cannot be negative.")
+        raise InvalidArgumentError("The maximum turnover cannot be negative.")
 
     holding_returns = returns if holding_returns is None else holding_returns
     data = holding_returns[returns.columns].to_numpy(dtype=float)

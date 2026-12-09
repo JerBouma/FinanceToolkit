@@ -6,6 +6,8 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import brentq
 
+from financetoolkit.utilities.error_model import InvalidArgumentError
+
 # EIOPA's convergence criterion: the forward intensity at the convergence point lies
 # within a basis point of the ultimate forward intensity, with alpha at least 0.05. The
 # search for alpha stops at 1, far beyond the values EIOPA publishes (about 0.05 to 0.2).
@@ -123,16 +125,16 @@ def get_smith_wilson_curve(
             prices and times.
     """
     if convergence_speed <= 0:
-        raise ValueError("The convergence speed must be greater than 0.")
+        raise InvalidArgumentError("The convergence speed must be greater than 0.")
     cash_flow_times = np.asarray(cash_flow_times, dtype=float)
     cash_flows = np.atleast_2d(np.asarray(cash_flows, dtype=float))
     prices = np.atleast_1d(np.asarray(prices, dtype=float))
     if cash_flows.shape != (len(prices), len(cash_flow_times)):
-        raise ValueError(
+        raise InvalidArgumentError(
             "The cash flows need a row per instrument (price) and a column per cash flow time."
         )
     if np.any(cash_flow_times <= 0):
-        raise ValueError("The cash flow times must be after today.")
+        raise InvalidArgumentError("The cash flow times must be after today.")
     years = np.atleast_1d(np.asarray(years, dtype=float))
     omega = np.log1p(ultimate_forward_rate)
 

@@ -743,24 +743,26 @@ def _validate_monte_carlo(
     """
     check_option("sequence", sequence, MONTE_CARLO_SEQUENCES)
     if not isinstance(simulations, numbers.Integral) or isinstance(simulations, bool):
-        raise ValueError(f"simulations must be an integer, received {simulations!r}.")
+        raise InvalidArgumentError(
+            f"simulations must be an integer, received {simulations!r}."
+        )
     if not isinstance(time_steps, numbers.Integral) or time_steps <= 0:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"time_steps must be a positive integer, received {time_steps!r}."
         )
     if antithetic and simulations % 2:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"Antithetic paths come in pairs, so simulations must be even, received "
             f"{simulations!r}."
         )
     minimum = 2 * SOBOL_REPLICATIONS if sequence == "sobol" else 2 if antithetic else 1
     if simulations < minimum:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"simulations must be at least {minimum} with sequence={sequence!r}, received "
             f"{simulations!r}."
         )
     if sequence == "sobol" and time_steps * dimensions > MAX_SOBOL_DIMENSIONS:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"Sobol points have at most {MAX_SOBOL_DIMENSIONS:,} dimensions, received "
             f"{time_steps:,} time steps of {dimensions} assets."
         )

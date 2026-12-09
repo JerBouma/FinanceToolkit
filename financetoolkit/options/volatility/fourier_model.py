@@ -9,7 +9,7 @@ import numpy as np
 from scipy.integrate import quad_vec
 from scipy.interpolate import CubicSpline
 
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 FOURIER_METHODS = ("lewis", "cos", "fft")
 
@@ -204,7 +204,7 @@ def get_fourier_price(
 
     strikes = np.atleast_1d(np.asarray(strike_price, dtype=float))
     if np.any(strikes <= 0):
-        raise ValueError("Every strike price must be positive.")
+        raise InvalidArgumentError("Every strike price must be positive.")
 
     discounted_stock = stock_price * np.exp(-dividend_yield * time_to_expiration)
     discounted_strikes = strikes * np.exp(-risk_free_rate * time_to_expiration)

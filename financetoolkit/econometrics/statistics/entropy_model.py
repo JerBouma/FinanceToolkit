@@ -677,7 +677,9 @@ def encode_series(
         return (values > 0).astype(np.int64)
     if encoding == "quantile":
         if bins < 2:  # noqa: PLR2004
-            raise ValueError("The quantile encoding needs at least 2 bins.")
+            raise InvalidArgumentError(
+                f"bins must be at least 2 for the quantile encoding, not {bins}."
+            )
         edges = np.quantile(values, np.linspace(0, 1, bins + 1)[1:-1])
         return np.searchsorted(edges, values, side="right").astype(np.int64)
     if encoding == "sigma":

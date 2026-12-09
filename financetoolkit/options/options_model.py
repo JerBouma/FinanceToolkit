@@ -16,7 +16,7 @@ from financetoolkit.options.helpers import (
     simulation_groups,
     validate_numeric_inputs,
 )
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 from financetoolkit.utilities.logger_model import get_logger
 from financetoolkit.utilities.statistics_model import by_own_trading_days
 
@@ -495,12 +495,12 @@ def get_monte_carlo_option_price(
     )
 
     if not isinstance(simulations, numbers.Integral) or simulations <= 0:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"simulations must be a positive integer, received {simulations!r}."
         )
 
     if not isinstance(time_steps, numbers.Integral) or time_steps <= 0:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"time_steps must be a positive integer, received {time_steps!r}."
         )
 
@@ -554,7 +554,7 @@ def _simulate_terminal_shocks(
         np.ndarray: The standardised terminal shock of every path.
     """
     if simulations * time_steps > MAX_SIMULATED_VALUES:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"{simulations:,} simulations of {time_steps:,} time steps is too large; keep "
             f"simulations times time steps under {MAX_SIMULATED_VALUES:,}."
         )

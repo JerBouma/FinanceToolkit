@@ -29,6 +29,7 @@ from scipy.optimize import brentq
 
 from financetoolkit.fixedincome.bonds import bond_model
 from financetoolkit.fixedincome.helpers import discount_factors
+from financetoolkit.utilities.error_model import InvalidArgumentError
 
 # The share of the face value a defaulted senior unsecured bond recovers on average, the
 # ISDA standard recovery rate of senior unsecured CDS.
@@ -245,7 +246,7 @@ def get_risky_bond_price(
             and 1.
     """
     if not 0 <= recovery_rate < 1:
-        raise ValueError("The recovery rate must lie between 0 and 1.")
+        raise InvalidArgumentError("The recovery rate must lie between 0 and 1.")
 
     times = bond_model.get_cash_flow_periods(maturity, frequency) / frequency
     risky_discount = discount_factors(zero_curve, times) * get_survival_probability(

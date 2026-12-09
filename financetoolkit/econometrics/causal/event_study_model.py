@@ -7,6 +7,7 @@ import pandas as pd
 from scipy import stats
 
 from financetoolkit.econometrics.regression import regression_model
+from financetoolkit.utilities.error_model import InvalidArgumentError
 
 
 def get_event_study(
@@ -107,13 +108,13 @@ def get_event_study(
     if returns.empty:
         raise ValueError("There are no returns to study the event with.")
     if not timestamps[0] <= event <= timestamps[-1]:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"event_date {event_date} is outside the returns, which run from "
             f"{returns.index[0]} to {returns.index[-1]}."
         )
 
     if pre_event_days > gap_days:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"pre_event_days ({pre_event_days}) must not exceed gap_days "
             f"({gap_days}) -- otherwise the estimation window (which ends "
             "gap_days before the event) would overlap the event window (which "

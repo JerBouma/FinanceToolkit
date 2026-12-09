@@ -434,7 +434,9 @@ def get_fixed_horizon_labels(
         returns = forward_returns.sub(forward_returns.median(axis=1), axis=0)
     elif relative_to == "benchmark":
         if benchmark_returns is None:
-            raise ValueError("relative_to='benchmark' needs the benchmark returns.")
+            raise InvalidArgumentError(
+                "relative_to='benchmark' needs the benchmark returns."
+            )
         returns = forward_returns.sub(benchmark_returns, axis=0)
     else:
         raise InvalidArgumentError(
@@ -491,7 +493,7 @@ def get_trend_scanning_labels(
         whose longest window runs beyond the data.
     """
     if minimum_window < 3 or maximum_window < minimum_window:  # noqa: PLR2004
-        raise ValueError(
+        raise InvalidArgumentError(
             "The windows need 3 <= minimum_window <= maximum_window, as the t-value of the slope "
             "needs at least one degree of freedom."
         )
@@ -575,7 +577,9 @@ def get_tail_set_labels(scores: pd.DataFrame, quantile: float = 0.1) -> pd.DataF
         than two scores.
     """
     if not 0 < quantile <= 0.5:  # noqa: PLR2004
-        raise ValueError(f"The quantile must lie in (0, 0.5], not {quantile}.")
+        raise InvalidArgumentError(
+            f"The quantile must lie in (0, 0.5], not {quantile}."
+        )
     ranks = scores.rank(axis=1, method="average")
     counts = scores.count(axis=1)
     spread = (counts - 1).where(counts > 1)
@@ -636,14 +640,16 @@ def get_matrix_flag_labels(
         pd.DataFrame: The Score per date, with the Label when a threshold is given.
     """
     if window < 10:  # noqa: PLR2004
-        raise ValueError(f"The window needs at least 10 prices, not {window}.")
+        raise InvalidArgumentError(
+            f"The window needs at least 10 prices, not {window}."
+        )
     if isinstance(template, str):
         check_option("template", template, MATRIX_FLAG_TEMPLATES)
         weights = MATRIX_FLAG_TEMPLATES[template]
     else:
         weights = np.asarray(template, dtype=float)
         if weights.shape != (10, 10):
-            raise ValueError("A template needs 10 x 10 weights.")
+            raise InvalidArgumentError("A template needs 10 x 10 weights.")
 
     values = prices.to_numpy(dtype=float)
     count = len(values)
@@ -860,7 +866,7 @@ def get_time_decay_weights(
         pd.Series: The weight of the label at each date, NaN without a label.
     """
     if not -1 < decay <= 1:
-        raise ValueError(f"The decay must lie in (-1, 1], not {decay}.")
+        raise InvalidArgumentError(f"The decay must lie in (-1, 1], not {decay}.")
     cumulative = average_uniqueness.dropna().sort_index().cumsum()
     if cumulative.empty:
         return average_uniqueness * np.nan

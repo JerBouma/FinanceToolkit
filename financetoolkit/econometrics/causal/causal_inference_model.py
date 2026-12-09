@@ -15,7 +15,7 @@ from financetoolkit.econometrics.regression.regression_model import (
     get_ols,
     get_wls,
 )
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 MINIMUM_LOCAL_OBSERVATIONS = 3
 MINIMUM_DONORS = 2
@@ -150,7 +150,7 @@ def get_iv_2sls(
         and instrument_values.shape[0] == n
         and exogenous_values.shape[0] == n
     ):
-        raise ValueError(
+        raise InvalidArgumentError(
             "y, x_endogenous, instruments and x_exogenous must all have the same "
             "number of observations."
         )
@@ -158,7 +158,7 @@ def get_iv_2sls(
     n_endogenous = endogenous_values.shape[1]
     n_instruments = instrument_values.shape[1]
     if n_instruments < n_endogenous:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The model is underidentified: {n_endogenous} endogenous regressor(s) "
             f"require at least as many excluded instruments, received {n_instruments}."
         )
@@ -317,13 +317,13 @@ def get_difference_in_differences(
 
     n = len(y_values)
     if len(treated_values) != n or len(post_values) != n:
-        raise ValueError(
+        raise InvalidArgumentError(
             "y, treated and post must all have the same number of observations."
         )
     if not np.all(np.isin(treated_values, [0, 1])):
-        raise ValueError("treated must contain only 0/1 values.")
+        raise InvalidArgumentError("treated must contain only 0/1 values.")
     if not np.all(np.isin(post_values, [0, 1])):
-        raise ValueError("post must contain only 0/1 values.")
+        raise InvalidArgumentError("post must contain only 0/1 values.")
 
     interaction_values = treated_values * post_values
 
@@ -340,7 +340,7 @@ def get_difference_in_differences(
             x_controls, add_constant=False
         )
         if control_values.shape[0] != n:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "x_controls must have the same number of observations as y."
             )
         for name, column in zip(control_names, control_values.T):
@@ -498,7 +498,7 @@ def get_regression_discontinuity(
     running_values = _to_target_vector(running_variable)
 
     if len(running_values) != len(y_values):
-        raise ValueError(
+        raise InvalidArgumentError(
             "y and running_variable must have the same number of observations."
         )
 
@@ -506,7 +506,7 @@ def get_regression_discontinuity(
         bandwidth = 0.5 * (running_values.max() - running_values.min())
 
     if bandwidth <= 0:
-        raise ValueError("bandwidth must be strictly positive.")
+        raise InvalidArgumentError("bandwidth must be strictly positive.")
 
     centered = running_values - cutoff
     within_bandwidth = np.abs(centered) < bandwidth
@@ -732,11 +732,11 @@ def get_propensity_score_matching(
 
     n = len(treatment_values)
     if len(outcome_values) != n or covariate_values.shape[0] != n:
-        raise ValueError(
+        raise InvalidArgumentError(
             "treatment, outcome and covariates must all have the same number of observations."
         )
     if not np.all(np.isin(treatment_values, [0, 1])):
-        raise ValueError("treatment must contain only 0/1 values.")
+        raise InvalidArgumentError("treatment must contain only 0/1 values.")
 
     treated_indices = np.flatnonzero(treatment_values == 1)
     control_indices = np.flatnonzero(treatment_values == 0)

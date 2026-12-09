@@ -55,7 +55,7 @@ class SignificanceEconometrics:
         base = names[str(spread_over).lower()]
         others = levels.drop(columns=[base])
         if others.empty:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "A spread needs a second series next to the spread_over series."
             )
 

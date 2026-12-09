@@ -21,7 +21,7 @@ import pandas as pd
 
 from financetoolkit.fixedincome.bonds import bond_model
 from financetoolkit.fixedincome.helpers import discount_factors
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 MONTHS_PER_YEAR = 12
 
@@ -130,7 +130,9 @@ def get_zero_coupon_inflation_swap_rate(
     """
     maturities = np.atleast_1d(np.asarray(maturities, dtype=float))
     if np.any(maturities <= 0):
-        raise ValueError("The maturities of inflation swaps must be positive.")
+        raise InvalidArgumentError(
+            "The maturities of inflation swaps must be positive."
+        )
 
     nominal_discount = discount_factors(zero_curve, maturities)
     real_discount = discount_factors(real_zero_curve, maturities)
@@ -294,7 +296,7 @@ def get_year_on_year_inflation_swap_rate(
     """
     maturities = np.atleast_1d(np.asarray(maturities, dtype=float))
     if np.any(maturities < 1) or not np.all(np.mod(maturities, 1) == 0):
-        raise ValueError(
+        raise InvalidArgumentError(
             "A year-on-year inflation swap pays once a year: its maturities must be "
             "positive whole numbers of years."
         )
@@ -502,7 +504,9 @@ def get_forward_inflation_index(
     ```
     """
     if not 1 <= base_month <= MONTHS_PER_YEAR:
-        raise ValueError(f"The base month must be between 1 and 12, not {base_month}.")
+        raise InvalidArgumentError(
+            f"The base month must be between 1 and 12, not {base_month}."
+        )
 
     steps = np.arange(1, int(months) + 1)
     forward_index = base_index * _index_growth(
@@ -514,7 +518,7 @@ def get_forward_inflation_index(
             dtype=float
         )
         if not np.all(np.isfinite(factors) & (factors > 0)):
-            raise ValueError(
+            raise InvalidArgumentError(
                 "The seasonal factors must hold a positive factor for every calendar month "
                 "(1 to 12)."
             )
@@ -621,7 +625,7 @@ def get_inflation_swap_value(
     """
     check_option("method", method, SWAP_TYPES)
     if years_to_maturity <= 0:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The years to maturity of a swap must be positive, not {years_to_maturity}."
         )
 

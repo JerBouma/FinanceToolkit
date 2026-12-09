@@ -12,6 +12,7 @@ from financetoolkit.econometrics.least_squares_model import (
     get_wald_statistic,
 )
 from financetoolkit.econometrics.regression import regression_model
+from financetoolkit.utilities.error_model import InvalidArgumentError
 
 # The conventional 5% level for the boolean 'reject' flags in this module.
 SIGNIFICANCE_LEVEL = 0.05
@@ -69,7 +70,7 @@ def _get_heteroskedasticity_lm(
     column (the square of a 0/1 dummy) is not counted twice.
     """
     if auxiliary_design.shape[1] < MINIMUM_HETEROSKEDASTICITY_REGRESSORS:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The {test_name} test requires exog to have at least two columns where "
             "one is a constant."
         )
@@ -452,13 +453,13 @@ def get_ramsey_reset_test(result: dict, power: int = 3) -> pd.Series:
     - Equals statsmodels' `linear_reset` on the powers of the fitted values, in its F form.
     """
     if power < MINIMUM_RESET_POWER:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"power must be at least {MINIMUM_RESET_POWER}, received {power}."
         )
 
     cov_type = result.get("cov_type", "nonrobust")
     if cov_type in UNSUPPORTED_RESET_COV_TYPES:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"get_ramsey_reset_test cannot honour a {cov_type!r} covariance "
             "estimator -- the regression result does not keep the "
             "clusters/lags it needs. Refit with an 'HC0'..'HC3' covariance (or "
@@ -477,7 +478,7 @@ def get_ramsey_reset_test(result: dict, power: int = 3) -> pd.Series:
     try:
         regression_model._validate_design(augmented, target)
     except ValueError as error:
-        raise ValueError(
+        raise type(error)(
             "Could not fit the RESET-augmented regression -- the augmented design "
             "may be rank-deficient or have too few observations relative to its "
             "parameters."
@@ -573,7 +574,7 @@ def get_chow_test(
     n_observations = x_values.shape[0]
 
     if not 0 < break_index < n_observations:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"break_index must leave at least one observation on each side of the "
             f"split -- received break_index={break_index} for {n_observations} "
             f"observations."
@@ -667,7 +668,7 @@ def get_breusch_godfrey_test(result: dict, lags: int = 1) -> pd.Series:
         whether no serial correlation is rejected at the 5% level (by the LM test).
     """
     if lags < 1:
-        raise ValueError(f"lags must be at least 1, received {lags}.")
+        raise InvalidArgumentError(f"lags must be at least 1, received {lags}.")
 
     residuals = np.asarray(result["residuals"], dtype=float)
     design = np.asarray(result["design_matrix"], dtype=float)
@@ -987,7 +988,7 @@ def get_quandt_andrews_test(
         observation after it) and whether no structural break is rejected at the 5% level.
     """
     if not 0 < trim < 0.5:  # noqa: PLR2004
-        raise ValueError("trim must be between 0 and 0.5, such as 0.15.")
+        raise InvalidArgumentError("trim must be between 0 and 0.5, such as 0.15.")
 
     observations, parameters = design.shape
     pooled = fit_least_squares(target, design)["sum_of_squared_residuals"]
@@ -1092,7 +1093,7 @@ def get_non_nested_test(
         pd.Series: The statistic, its p-value and whether model A is rejected at the 5% level.
     """
     if method not in ("j_test", "encompassing", "cox"):
-        raise ValueError("method must be 'j_test', 'encompassing' or 'cox'.")
+        raise InvalidArgumentError("method must be 'j_test', 'encompassing' or 'cox'.")
 
     observations = len(target)
     fit_a = fit_least_squares(target, design_a)

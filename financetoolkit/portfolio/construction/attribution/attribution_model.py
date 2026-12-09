@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import brentq
 
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 # Peak-to-trough dates of the S&P 500 in well-known market stress episodes, used as the
 # default historical scenarios of a stress test.
@@ -217,7 +217,7 @@ def get_linking_coefficients(
 
     if linking == "carino":
         if (returns <= -1).any() or (benchmark <= -1).any():
-            raise ValueError(
+            raise InvalidArgumentError(
                 "Cariño linking needs sub-period returns above -100%; use linking='menchero'."
             )
         with np.errstate(divide="ignore", invalid="ignore"):

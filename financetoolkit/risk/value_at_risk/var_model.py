@@ -8,7 +8,11 @@ from scipy.optimize import brentq
 from financetoolkit.risk import risk_model
 from financetoolkit.risk.helpers import as_float
 from financetoolkit.risk.volatility import garch_model
-from financetoolkit.utilities.error_model import InvalidArgumentError, validate_window
+from financetoolkit.utilities.error_model import (
+    InvalidArgumentError,
+    validate_alpha,
+    validate_window,
+)
 from financetoolkit.utilities.logger_model import get_logger
 from financetoolkit.utilities.statistics_model import by_own_trading_days
 
@@ -335,8 +339,7 @@ def get_var_kernel(
     Returns:
         pd.Series | pd.DataFrame | float: The VaR as a return, negative for a loss.
     """
-    if not 0 < alpha < 1:
-        raise ValueError("Alpha must lie between 0 and 1.")
+    validate_alpha(alpha)
 
     return risk_model.apply_to_observations(
         returns, lambda samples: get_var_kernel_samples(samples, alpha)
@@ -876,7 +879,7 @@ def validate_evt_alpha(alpha: float, threshold_percentile: float) -> None:
         ValueError: If `alpha` is larger than 1 - `threshold_percentile`.
     """
     if alpha > 1 - threshold_percentile + ALPHA_TOLERANCE:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"An alpha of {alpha} lies outside the tail fitted above the "
             f"{threshold_percentile} threshold percentile. Use an alpha of at most "
             f"{1 - threshold_percentile:.4g} or lower the threshold_percentile."
@@ -1271,7 +1274,9 @@ def get_marginal_var(
     weights = weights.reindex(returns.columns)
 
     if weights.isna().any():
-        raise ValueError("weights must be provided for every column in returns.")
+        raise InvalidArgumentError(
+            "weights must be provided for every column in returns."
+        )
 
     weights = weights / weights.sum()
 
@@ -1592,7 +1597,7 @@ def get_var_garch(
 
     if window < MINIMUM_GARCH_OBSERVATIONS or len(returns) < window:
         if window_size is not None and window_size < MINIMUM_GARCH_OBSERVATIONS:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"A GARCH fit needs a window of at least {MINIMUM_GARCH_OBSERVATIONS} returns, "
                 f"received window_size={window_size}."
             )

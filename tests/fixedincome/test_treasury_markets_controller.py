@@ -19,6 +19,7 @@ from financetoolkit.fixedincome.markets import (
     frn_model,
 )
 from financetoolkit.fixedincome.sources import fed_model, treasurydirect_model
+from financetoolkit.utilities.error_model import InvalidArgumentError
 
 PRICE_DATE = date(2026, 11, 19)
 
@@ -305,8 +306,10 @@ def test_forward_prices_use_the_repo_rate_of_the_price_date(fixedincome):
     assert bill["Forward Price"] == pytest.approx(98.9653 * (1 + 0.0388 * 42 / 360))
     assert bill["Carry"] == pytest.approx(bill["Price"] - bill["Forward Price"])
 
-    assert fixedincome.get_treasury_forward_prices(forward_date="2026-11-01").empty
-    assert fixedincome.get_treasury_forward_prices(security_type="TIPS").empty
+    with pytest.raises(InvalidArgumentError):
+        fixedincome.get_treasury_forward_prices(forward_date="2026-11-01")
+    with pytest.raises(InvalidArgumentError):
+        fixedincome.get_treasury_forward_prices(security_type="TIPS")
 
 
 def test_get_treasury_futures_basis(recorder, fixedincome):
@@ -362,10 +365,13 @@ def test_futures_basket_follows_the_contract_rules(fixedincome):
 
 
 def test_futures_basis_invalid(fixedincome):
-    assert fixedincome.get_treasury_futures_basis(contract="ZQ").empty
-    assert fixedincome.get_treasury_futures_basis(contract_month="2026-11").empty
+    with pytest.raises(InvalidArgumentError):
+        fixedincome.get_treasury_futures_basis(contract="ZQ")
+    with pytest.raises(InvalidArgumentError):
+        fixedincome.get_treasury_futures_basis(contract_month="2026-11")
     # The September contract has delivered by 19 November.
-    assert fixedincome.get_treasury_futures_basis(contract_month="2026-09").empty
+    with pytest.raises(InvalidArgumentError):
+        fixedincome.get_treasury_futures_basis(contract_month="2026-09")
 
 
 def test_floating_rate_note_index_is_not_locked_out_on_a_price_date(

@@ -17,7 +17,7 @@ from financetoolkit.options.options_model import (
     SIMULATION_CHUNK_SIZE,
 )
 from financetoolkit.options.pricing.american_model import get_qd_plus
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 # Below this volatility (of the ratio of two prices, or of a spread) the two-asset formulas, which
 # divide by it, have no meaning: the prices move as one.
@@ -40,11 +40,11 @@ def _validate_two_assets(
             f"{first_volatility!r} and {second_volatility!r}."
         )
     if not -1 <= correlation <= 1:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"correlation must be between -1 and 1, received {correlation!r}."
         )
     if time_to_expiration < 0:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"time_to_expiration must be at least 0, received {time_to_expiration!r}."
         )
 
@@ -877,23 +877,25 @@ def _validate_basket(
     """
     assets = stock_prices.size
     if assets == 0:
-        raise ValueError("The basket needs at least one asset.")
+        raise InvalidArgumentError("The basket needs at least one asset.")
     if not weights.size == volatilities.size == dividend_yields.size == assets:
-        raise ValueError(
+        raise InvalidArgumentError(
             "stock_prices, weights, volatilities and dividend_yields must have the same "
             "length."
         )
     if correlation_matrix.shape != (assets, assets):
-        raise ValueError(
+        raise InvalidArgumentError(
             f"correlation_matrix must be {assets} by {assets}, received the shape "
             f"{correlation_matrix.shape}."
         )
     if not np.allclose(correlation_matrix, correlation_matrix.T, atol=1e-12):
-        raise ValueError("correlation_matrix must be symmetric.")
+        raise InvalidArgumentError("correlation_matrix must be symmetric.")
     if not np.allclose(np.diag(correlation_matrix), 1.0, atol=1e-12):
-        raise ValueError("correlation_matrix must have ones on its diagonal.")
+        raise InvalidArgumentError("correlation_matrix must have ones on its diagonal.")
     if np.abs(correlation_matrix).max() > 1 + 1e-12:
-        raise ValueError("correlation_matrix must hold correlations between -1 and 1.")
+        raise InvalidArgumentError(
+            "correlation_matrix must hold correlations between -1 and 1."
+        )
     if (stock_prices <= 0).any() or (volatilities <= 0).any():
         raise ValueError("The stock prices and volatilities must be positive.")
     if not np.isfinite(
@@ -901,7 +903,7 @@ def _validate_basket(
     ).all():
         raise ValueError("The basket inputs must be finite numbers.")
     if time_to_expiration < 0:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"time_to_expiration must be at least 0, received {time_to_expiration!r}."
         )
 
@@ -1159,7 +1161,7 @@ def get_basket_option(
         )
     else:
         if (weights < 0).any():
-            raise ValueError(
+            raise InvalidArgumentError(
                 'method="gentle" needs weights of at least 0, as the geometric basket has '
                 "no meaning for a short position."
             )
@@ -1299,9 +1301,11 @@ def get_monte_carlo_basket_option(
         time_to_expiration,
     )
     if simulations <= 1:
-        raise ValueError(f"simulations must be at least 2, received {simulations!r}.")
+        raise InvalidArgumentError(
+            f"simulations must be at least 2, received {simulations!r}."
+        )
     if simulations * forwards.size > MAX_SIMULATED_VALUES:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"{simulations:,} simulations of {forwards.size:,} assets is too large; keep "
             f"simulations times assets under {MAX_SIMULATED_VALUES:,}."
         )
@@ -1316,7 +1320,9 @@ def get_monte_carlo_basket_option(
     try:
         cholesky = np.linalg.cholesky(correlation_matrix)
     except np.linalg.LinAlgError as error:
-        raise ValueError("correlation_matrix must be positive definite.") from error
+        raise InvalidArgumentError(
+            "correlation_matrix must be positive definite."
+        ) from error
 
     discount_factor = float(np.exp(-risk_free_rate * time_to_expiration))
     deviations = volatilities * np.sqrt(time_to_expiration)

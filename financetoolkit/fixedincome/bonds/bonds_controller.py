@@ -1971,7 +1971,7 @@ class BondsFixedIncome(MarketsFixedIncome):
         | 912810UW6 | Bond            |   0.0512 | 2056-08-15 |  98.125  |        -0.1321 |
         """
         if yield_change is not None and from_date is not None:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "Pass a yield_change to estimate the price change for, or a from_date to use "
                 "each bond's own yield change since that day, not both."
             )
@@ -2002,7 +2002,7 @@ class BondsFixedIncome(MarketsFixedIncome):
         )
         treasuries = earlier.index[earlier["Issuer"] == "United States Treasury"]
         if treasuries.empty:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "Only Treasuries have prices on earlier days, so a from_date needs Treasuries."
             )
         if len(treasuries) < len(earlier):
@@ -2014,7 +2014,7 @@ class BondsFixedIncome(MarketsFixedIncome):
             list(treasuries), None, None, None, None, date
         ).reindex(earlier.index)
         if (later["Price Date"].dropna() <= earlier["Price Date"].max()).any():
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"The from_date {earlier['Price Date'].max()} must be a business day before "
                 f"the price date {later['Price Date'].max()}."
             )

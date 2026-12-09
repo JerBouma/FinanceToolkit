@@ -10,6 +10,7 @@ from scipy import sparse, stats
 from scipy.optimize import linprog
 
 from financetoolkit.helpers import get_non_trading_days
+from financetoolkit.utilities.error_model import InvalidArgumentError
 from financetoolkit.utilities.excel_model import read_excel as read_workbook
 from financetoolkit.utilities.statistics_model import drop_non_finite
 
@@ -40,7 +41,7 @@ def read_excel(location: str):
 
         return csv_dataset
 
-    raise ValueError("File type not supported. Please use .xlsx or .csv")
+    raise InvalidArgumentError("File type not supported. Please use .xlsx or .csv")
 
 
 def read_yaml_file(location: str):
@@ -67,13 +68,13 @@ def read_yaml_file(location: str):
             data = yaml.safe_load(yaml_file)
         return data
     except FileNotFoundError as exc:
-        raise ValueError(f"The file '{location}' does not exist.") from exc
+        raise InvalidArgumentError(f"The file '{location}' does not exist.") from exc
     except yaml.YAMLError as exc:
-        raise ValueError(f"Error parsing '{location}': {exc}") from exc
+        raise InvalidArgumentError(f"Error parsing '{location}': {exc}") from exc
     except KeyError as exc:
         raise ValueError(f"An error occurred: {exc}") from exc
     except ValueError as exc:
-        raise ValueError(f"An error occurred: {exc}") from exc
+        raise type(exc)(f"An error occurred: {exc}") from exc
 
 
 def convert_to_float(value: str, decimal_comma: bool = True):
@@ -313,9 +314,11 @@ def get_view_vector(view: str, names: pd.Index) -> np.ndarray:
         and view[position + 1 :] in names
     ]
     if len(legs) > 1:
-        raise ValueError(f"The view {view!r} can be read as more than one pair.")
+        raise InvalidArgumentError(
+            f"The view {view!r} can be read as more than one pair."
+        )
     if not legs:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The view {view!r} names no asset or factor; use 'NAME' or 'NAME-NAME'."
         )
     row[names.get_loc(legs[0][0])] = 1
@@ -353,7 +356,7 @@ def get_risk_budget(risk_budget: pd.Series | None, assets: pd.Index) -> np.ndarr
         if len(names)
     ]
     if problems:
-        raise ValueError(
+        raise InvalidArgumentError(
             "The risk budget needs a positive share for every asset of the portfolio and "
             f"no other; assets {'; assets '.join(problems)}."
         )
@@ -378,7 +381,7 @@ def get_regularized_covariance(
         np.ndarray: The matrix Σ + γI.
     """
     if l2_regularization < 0:
-        raise ValueError("The L2 regularization cannot be negative.")
+        raise InvalidArgumentError("The L2 regularization cannot be negative.")
     return covariance + l2_regularization * np.eye(len(covariance))
 
 

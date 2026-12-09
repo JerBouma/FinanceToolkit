@@ -6,7 +6,7 @@ from scipy.optimize import brentq
 from scipy.special import logsumexp
 
 from financetoolkit.risk import risk_model
-from financetoolkit.utilities.error_model import validate_alpha
+from financetoolkit.utilities.error_model import InvalidArgumentError, validate_alpha
 
 ALPHA_CONSTRAINT = 0.5
 
@@ -222,7 +222,7 @@ def get_entropic_risk_measure(
     validate_alpha(alpha)
 
     if risk_aversion <= 0:
-        raise ValueError("The risk aversion must be larger than 0.")
+        raise InvalidArgumentError("The risk aversion must be larger than 0.")
 
     return risk_model.apply_to_observations(
         returns,

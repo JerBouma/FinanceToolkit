@@ -63,7 +63,7 @@ class DependenceRisk:
     ) -> list[tuple[str, str]]:
         if ticker_a is None and ticker_b is None:
             if len(self._tickers) < MINIMUM_TICKERS_FOR_ALL_PAIRS:
-                raise ValueError(
+                raise InvalidArgumentError(
                     "At least 2 tickers are required in the Toolkit instance to "
                     "calibrate a copula between every pair."
                 )
@@ -96,7 +96,7 @@ class DependenceRisk:
         )
         if counterpart is None:
             if "Benchmark" not in self._tickers:
-                raise ValueError(
+                raise InvalidArgumentError(
                     "Without a benchmark (benchmark_ticker=None) both tickers of the pair are required."
                 )
             counterpart = "Benchmark"
@@ -121,7 +121,7 @@ class DependenceRisk:
         if not missing:
             return returns
         if self._other_returns_function is None:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"{', '.join(missing)} is not part of the Toolkit; add it to the tickers or "
                 "set it as the benchmark_ticker."
             )
@@ -1303,7 +1303,7 @@ class DependenceRisk:
         check_period(period, ["monthly", "quarterly", "yearly", "all"])
         check_rolling(rolling, self._historical_data, period)
         if self._capital_shortfall_function is None:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "SRISK needs the Total Liabilities and share count of the financial statements, "
                 "which toolkit.risk of a Toolkit provides."
             )

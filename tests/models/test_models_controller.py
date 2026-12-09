@@ -2702,7 +2702,8 @@ def test_graham_intrinsic_value_without_a_bond_yield_source(models_module, monke
     monkeypatch.setattr(models_module, "_corporate_bond_yield_function", None)
 
     # Without a source the bond yield must be given.
-    assert models_module.get_graham_intrinsic_value().empty
+    with pytest.raises(InvalidArgumentError, match="pass a bond_yield"):
+        models_module.get_graham_intrinsic_value()
     assert not models_module.get_graham_intrinsic_value(bond_yield=0.05).empty
 
 

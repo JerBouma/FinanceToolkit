@@ -7,7 +7,11 @@ import pandas as pd
 from numpy.lib.stride_tricks import sliding_window_view
 
 from financetoolkit.risk.helpers import get_days_per_period, get_observed_span
-from financetoolkit.utilities.error_model import check_option, validate_window
+from financetoolkit.utilities.error_model import (
+    InvalidArgumentError,
+    check_option,
+    validate_window,
+)
 from financetoolkit.utilities.statistics_model import (
     by_own_trading_days,
     drop_non_finite,
@@ -190,7 +194,7 @@ def apply_to_observations(
     """
     if window_size:
         if window_size < minimum_observations:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"The rolling window needs at least {minimum_observations} observations."
             )
 
@@ -392,7 +396,7 @@ def get_ui(
 
     if window_size is not None:
         if method == "level":
-            raise ValueError(
+            raise InvalidArgumentError(
                 'A rolling window of the Ulcer Index takes returns, so use method="return".'
             )
 
@@ -1171,7 +1175,7 @@ def get_max_drawdown_duration(
 
     if window_size is not None:
         if method == "level":
-            raise ValueError(
+            raise InvalidArgumentError(
                 'A rolling window of the drawdown duration takes returns, so use method="return".'
             )
 
@@ -1286,7 +1290,7 @@ def get_max_drawdown_recovery_time(
 
     if window_size is not None:
         if method == "level":
-            raise ValueError(
+            raise InvalidArgumentError(
                 'A rolling window of the drawdown recovery time takes returns, so use method="return".'
             )
 
@@ -1765,14 +1769,16 @@ def get_partial_moment(
     """
     check_option("side", side, ["lower", "upper"])
     if order < 0 or (root and order == 0):
-        raise ValueError(
+        raise InvalidArgumentError(
             "The order must be 0 or higher, and higher than 0 to take its root."
         )
     if (
         isinstance(minimum_acceptable_return, str)
         and minimum_acceptable_return != "mean"
     ):
-        raise ValueError("The minimum acceptable return must be a number or 'mean'.")
+        raise InvalidArgumentError(
+            "The minimum acceptable return must be a number or 'mean'."
+        )
 
     def partial_moment(samples: np.ndarray) -> np.ndarray:
         target = (

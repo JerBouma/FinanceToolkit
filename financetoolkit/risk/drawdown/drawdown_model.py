@@ -6,7 +6,7 @@ from numpy.lib.stride_tricks import sliding_window_view
 
 from financetoolkit.risk import risk_model
 from financetoolkit.risk.value_at_risk import evar_model
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 from financetoolkit.utilities.statistics_model import by_own_trading_days
 
 AVERAGE_DRAWDOWN_METHODS = ["episode", "observation"]
@@ -317,7 +317,7 @@ def get_conditional_expected_drawdown(
     evar_model.validate_alpha(alpha)
 
     if window < 1:
-        raise ValueError("The window must be at least 1.")
+        raise InvalidArgumentError("The window must be at least 1.")
 
     def conditional_expected_drawdown(samples: np.ndarray) -> np.ndarray:
         paths = sliding_window_view(samples, window, axis=1)

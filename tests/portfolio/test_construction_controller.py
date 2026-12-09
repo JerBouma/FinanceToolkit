@@ -52,7 +52,8 @@ def test_get_mean_variance_weights(recorder, portfolio_module):
 
 
 def test_get_mean_variance_weights_unreachable_target(portfolio_module):
-    assert portfolio_module.get_mean_variance_weights(target_return=5.0).empty
+    with pytest.raises(InvalidArgumentError, match="cannot be reached"):
+        portfolio_module.get_mean_variance_weights(target_return=5.0)
 
 
 def test_get_efficient_frontier(recorder, portfolio_module):
@@ -268,9 +269,13 @@ def test_get_mean_risk_weights(recorder, portfolio_module):
         )
 
     # Holding nothing has no drawdown, so a net exposure of 0 is refused.
-    assert portfolio_module.get_mean_risk_weights(
-        risk_measure="cdar", net_exposure=0, minimum_weight=-1, include_benchmark=True
-    ).empty
+    with pytest.raises(InvalidArgumentError, match="Holding nothing has no drawdown"):
+        portfolio_module.get_mean_risk_weights(
+            risk_measure="cdar",
+            net_exposure=0,
+            minimum_weight=-1,
+            include_benchmark=True,
+        )
     with pytest.raises(InvalidArgumentError, match="risk_measure must be one of"):
         portfolio_module.get_mean_risk_weights(risk_measure="cvaR")
 
@@ -370,7 +375,8 @@ def test_get_risk_contributions(recorder, portfolio_module):
 
 
 def test_get_risk_contributions_unknown_asset(portfolio_module):
-    assert portfolio_module.get_risk_contributions(weights={"TSLA": 1.0}).empty
+    with pytest.raises(InvalidArgumentError, match="not loaded: TSLA"):
+        portfolio_module.get_risk_contributions(weights={"TSLA": 1.0})
 
 
 def _offline_construction(test_toolkit) -> PortfolioConstruction:
@@ -749,7 +755,7 @@ def _construction_with_a_fund(
     return construction
 
 
-def test_sector_and_country_bounds_can_look_through_funds(test_toolkit, caplog):
+def test_sector_and_country_bounds_can_look_through_funds(test_toolkit):
     construction = _construction_with_a_fund(
         test_toolkit,
         {
@@ -777,18 +783,13 @@ def test_sector_and_country_bounds_can_look_through_funds(test_toolkit, caplog):
         ["AAPL", "MSFT"], country_bounds={"US": (0, 0.05)}, look_through=True
     )["groups"]["Country"]["United States"]
     assert shares @ pd.Series(held) == pytest.approx(0.905)
-    with caplog.at_level("ERROR", logger="financetoolkit"):
-        assert construction.get_minimum_variance_weights(
-            look_through=True, **capped
-        ).empty
-        assert construction.get_minimum_variance_weights(
+    infeasible = "No weights meet all the constraints together"
+    with pytest.raises(InvalidArgumentError, match=infeasible):
+        construction.get_minimum_variance_weights(look_through=True, **capped)
+    with pytest.raises(InvalidArgumentError, match=infeasible):
+        construction.get_minimum_variance_weights(
             look_through=True, country_bounds={"US": (0, 0.05)}
-        ).empty
-    errors = [
-        record.getMessage() for record in caplog.records if record.levelname == "ERROR"
-    ]
-    assert len(errors) == 2  # noqa: PLR2004
-    assert all("No weights meet all the constraints together" in e for e in errors)
+        )
 
     # A cap the fund can meet binds on what the portfolio holds: 0.9 w_fund + w_stock.
     weights = construction.get_minimum_variance_weights(
@@ -807,11 +808,12 @@ def test_sector_and_country_bounds_can_look_through_funds(test_toolkit, caplog):
     )["Weight"]
     assert 0.7 * weights["MSFT"] + 0.6 * weights["Benchmark"] <= 0.3 + 1e-8
     # The sector of the fund's manager is no sector of the portfolio.
-    with caplog.at_level("ERROR", logger="financetoolkit"):
-        assert construction.get_minimum_variance_weights(
+    with pytest.raises(
+        InvalidArgumentError, match="No asset has the Sector 'Financial Services'"
+    ):
+        construction.get_minimum_variance_weights(
             look_through=True, sector_bounds={"Financial Services": (0, 0.5)}
-        ).empty
-    assert "No asset has the Sector 'Financial Services'" in caplog.text
+        )
 
 
 def test_look_through_bounds_name_the_assets_they_cannot_check(test_toolkit, caplog):
@@ -874,9 +876,7 @@ def test_look_through_leaves_the_positions_of_the_arguments(test_toolkit):
     )
 
 
-def test_look_through_bounds_count_a_fund_as_the_exposure_report_does(
-    test_toolkit, caplog
-):
+def test_look_through_bounds_count_a_fund_as_the_exposure_report_does(test_toolkit):
     held = {"MSFT": 0.95, "AAPL": 0.05}
     fixed = {
         "minimum_weight": held,
@@ -895,10 +895,10 @@ def test_look_through_bounds_count_a_fund_as_the_exposure_report_does(
         test_toolkit, {"MSFT": {"country": {"US": 0.9, "Ireland": 0.1}}}
     )
     assert united_states(construction) == pytest.approx(0.905)
-    with caplog.at_level("ERROR", logger="financetoolkit"):
-        assert construction.get_minimum_variance_weights(
+    with pytest.raises(InvalidArgumentError, match="No weights meet all"):
+        construction.get_minimum_variance_weights(
             country_bounds={"United States": (0, 0.05)}, **fixed
-        ).empty
+        )
     assert not construction.get_minimum_variance_weights(
         country_bounds={"United States": (0, 0.91)}, **fixed
     ).empty
@@ -911,10 +911,10 @@ def test_look_through_bounds_count_a_fund_as_the_exposure_report_does(
     assert not construction.get_minimum_variance_weights(
         country_bounds={"United States": (0, 0.55)}, **fixed
     ).empty
-    with caplog.at_level("ERROR", logger="financetoolkit"):
-        assert construction.get_minimum_variance_weights(
+    with pytest.raises(InvalidArgumentError, match="No weights meet all"):
+        construction.get_minimum_variance_weights(
             country_bounds={"United States": (0, 0.5)}, **fixed
-        ).empty
+        )
 
     # The part of a fund its weights leave out is "Other", 0.95 * 0.2, which has bounds too.
     construction = _construction_with_a_fund(
@@ -924,13 +924,13 @@ def test_look_through_bounds_count_a_fund_as_the_exposure_report_does(
     assert not construction.get_minimum_variance_weights(
         country_bounds={"Other": (0, 0.2)}, **fixed
     ).empty
-    with caplog.at_level("ERROR", logger="financetoolkit"):
-        assert construction.get_minimum_variance_weights(
+    with pytest.raises(InvalidArgumentError, match="No weights meet all"):
+        construction.get_minimum_variance_weights(
             country_bounds={"Other": (0, 0.18)}, **fixed
-        ).empty
+        )
 
 
-def test_the_exposure_report_names_a_country_and_other_once(test_toolkit, caplog):
+def test_the_exposure_report_names_a_country_and_other_once(test_toolkit):
     # A fund and a benchmark that give the same country by its code hold the same: there
     # is no difference between the "United States" of the one and the "US" of the other.
     construction = _construction_with_a_fund(
@@ -959,10 +959,10 @@ def test_the_exposure_report_names_a_country_and_other_once(test_toolkit, caplog
     assert not construction.get_minimum_variance_weights(
         country_bounds={"Other": (0, 0.351)}, **fixed
     ).empty
-    with caplog.at_level("ERROR", logger="financetoolkit"):
-        assert construction.get_minimum_variance_weights(
+    with pytest.raises(InvalidArgumentError, match="No weights meet all"):
+        construction.get_minimum_variance_weights(
             country_bounds={"Other": (0, 0.349)}, **fixed
-        ).empty
+        )
 
     # A fund against itself as the benchmark has no active exposure: the weights of the
     # benchmark are spread as those of the fund, the part they leave out as "Other" and
@@ -1052,24 +1052,23 @@ def test_look_through_bounds_name_the_funds_counted_by_their_profile(
         construction.get_minimum_variance_weights(country_bounds={"US": (0, 1)})
     assert profile_notes() == []
 
-    # A refusal keeps its own reason next to the note, which is logged where the data is
+    # A refusal raises its own reason, and the note is still logged where the data is
     # read: 60% in the United States cannot meet a cap of 50%.
     caplog.clear()
     held = {"MSFT": 0.4, "AAPL": 0.6}
-    with caplog.at_level("WARNING", logger="financetoolkit"):
-        refused = construction.get_minimum_variance_weights(
+    with (
+        caplog.at_level("WARNING", logger="financetoolkit"),
+        pytest.raises(InvalidArgumentError) as refusal,
+    ):
+        construction.get_minimum_variance_weights(
             minimum_weight=held,
             maximum_weight=held,
             country_bounds={"US": (0, 0.5)},
             look_through=True,
         )
-    assert refused.empty
     assert len(profile_notes()) == 1
-    reason = diagnostics_model.summarize_reasons(
-        [record.getMessage() for record in caplog.records]
-    )
-    assert "No weights meet all the constraints together" in reason
-    assert "company profile" not in reason
+    assert "No weights meet all the constraints together" in str(refusal.value)
+    assert "company profile" not in str(refusal.value)
 
 
 def test_the_weight_limit_check_can_look_through_funds(test_toolkit):
@@ -1095,7 +1094,7 @@ def test_the_weight_limit_check_can_look_through_funds(test_toolkit):
     )
 
 
-def test_look_through_keeps_a_holding_that_is_also_the_benchmark(test_toolkit, caplog):
+def test_look_through_keeps_a_holding_that_is_also_the_benchmark(test_toolkit):
     # A fund that is both a holding and the benchmark is two positions of the same fund.
     construction = _construction_with_a_fund(
         test_toolkit, {"MSFT": {"country": {"United States": 1.0}}}
@@ -1109,11 +1108,12 @@ def test_look_through_keeps_a_holding_that_is_also_the_benchmark(test_toolkit, c
         "look_through": True,
     }
 
-    with caplog.at_level("ERROR", logger="financetoolkit"):
-        assert construction.get_minimum_variance_weights(
+    with pytest.raises(
+        InvalidArgumentError, match="No weights meet all the constraints together"
+    ):
+        construction.get_minimum_variance_weights(
             country_bounds={"US": (0, 0.05)}, **fixed
-        ).empty
-    assert "No weights meet all the constraints together" in caplog.text
+        )
     assert not construction.get_minimum_variance_weights(
         country_bounds={"US": (0, 1)}, **fixed
     ).empty
@@ -1152,23 +1152,25 @@ def test_per_asset_bounds_and_long_short_exposures(test_toolkit):
 def test_unsupported_or_impossible_constraints_are_refused(test_toolkit):
     construction = _offline_construction(test_toolkit)
 
-    # handle_errors turns the ValueError into an empty result and logs the reason.
-    assert construction.get_minimum_variance_weights(
-        sector_bounds={"Energy": (0, 0.5)}
-    ).empty
-    assert construction.get_minimum_variance_weights(
-        maximum_weight={"AAPL": 0.3, "MSFT": 0.3}
-    ).empty
-    assert construction.get_risk_parity_weights(minimum_weight=-0.1).empty
+    # Constraints that cannot hold are a mistake in the call, so they raise.
+    with pytest.raises(InvalidArgumentError, match="No asset has the Sector 'Energy'"):
+        construction.get_minimum_variance_weights(sector_bounds={"Energy": (0, 0.5)})
+    with pytest.raises(InvalidArgumentError, match="cannot sum to one"):
+        construction.get_minimum_variance_weights(
+            maximum_weight={"AAPL": 0.3, "MSFT": 0.3}
+        )
+    with pytest.raises(InvalidArgumentError, match="long positions only"):
+        construction.get_risk_parity_weights(minimum_weight=-0.1)
     with pytest.raises(TypeError, match="gross_exposure"):
         construction.get_hierarchical_risk_parity_weights(gross_exposure=1.5)
     with pytest.raises(TypeError, match="sector_bounds"):
         construction.get_hierarchical_risk_parity_weights(
             sector_bounds={"Technology": (0, 0.5)}
         )
-    assert construction.get_hierarchical_equal_risk_contribution_weights(
-        minimum_weight=-0.1
-    ).empty
+    with pytest.raises(InvalidArgumentError, match="long positions only"):
+        construction.get_hierarchical_equal_risk_contribution_weights(
+            minimum_weight=-0.1
+        )
     with pytest.raises(TypeError, match="maximum_weight"):
         construction.get_nested_clustered_optimization_weights(maximum_weight=0.5)
 
@@ -1210,7 +1212,8 @@ def test_l2_regularization(recorder, portfolio_module):
         for gamma in (0.0, 0.05, 1.0)
     ]
     assert distances == sorted(distances, reverse=True)
-    assert portfolio_module.get_minimum_variance_weights(l2_regularization=-1).empty
+    with pytest.raises(InvalidArgumentError, match="cannot be negative"):
+        portfolio_module.get_minimum_variance_weights(l2_regularization=-1)
 
 
 def test_get_optimization_backtest(recorder, portfolio_module):
@@ -1272,8 +1275,10 @@ def test_the_backtest_runs_the_mean_risk_and_random_portfolios(
 
 
 def test_get_optimization_backtest_refuses_unknown_methods(portfolio_module):
-    assert portfolio_module.get_optimization_backtest(methods="best").empty
-    assert portfolio_module.get_optimization_backtest(lookback=2).empty
+    with pytest.raises(InvalidArgumentError, match="Unknown methods: best"):
+        portfolio_module.get_optimization_backtest(methods="best")
+    with pytest.raises(InvalidArgumentError, match="too short"):
+        portfolio_module.get_optimization_backtest(lookback=2)
 
 
 def test_get_risk_contributions_to_the_expected_shortfall(recorder, portfolio_module):
@@ -1338,8 +1343,10 @@ def test_current_weights_add_the_turnover_and_limit_it(portfolio_module):
     )
     assert "Turnover" not in portfolio_module.get_minimum_variance_weights().columns
     # A turnover limit or cost without current weights or a Portfolio to take them from.
-    assert portfolio_module.get_minimum_variance_weights(maximum_turnover=0.1).empty
-    assert portfolio_module.get_maximum_sharpe_weights(transaction_cost=0.01).empty
+    with pytest.raises(InvalidArgumentError, match="needs the current weights"):
+        portfolio_module.get_minimum_variance_weights(maximum_turnover=0.1)
+    with pytest.raises(InvalidArgumentError, match="needs the current weights"):
+        portfolio_module.get_maximum_sharpe_weights(transaction_cost=0.01)
 
 
 def test_a_transaction_cost_trades_less(portfolio_module):
@@ -1570,10 +1577,12 @@ def test_get_mean_variance_weights_with_a_target_volatility(portfolio_module):
     assert table.loc["Portfolio", "Weight"] == pytest.approx(1)
 
     # A target below the lowest volatility, or with a target return, is refused.
-    assert portfolio_module.get_mean_variance_weights(target_volatility=0.01).empty
-    assert portfolio_module.get_mean_variance_weights(
-        target_return=0.25, target_volatility=0.35
-    ).empty
+    with pytest.raises(InvalidArgumentError, match="below the lowest volatility"):
+        portfolio_module.get_mean_variance_weights(target_volatility=0.01)
+    with pytest.raises(InvalidArgumentError, match="not both"):
+        portfolio_module.get_mean_variance_weights(
+            target_return=0.25, target_volatility=0.35
+        )
 
 
 @pytest.mark.parametrize(
@@ -1623,9 +1632,10 @@ def test_black_litterman_with_the_market_risk_aversion(portfolio_module):
     assert np.allclose(
         table["Posterior Volatility"], np.sqrt(1.05 * np.diag(covariance))
     )
-    assert portfolio_module.get_black_litterman_weights(
-        market_weights=market, risk_aversion="equilibrium"
-    ).empty
+    with pytest.raises(InvalidArgumentError, match="a number or 'market'"):
+        portfolio_module.get_black_litterman_weights(
+            market_weights=market, risk_aversion="equilibrium"
+        )
 
 
 def test_an_asset_without_weight_does_not_shorten_the_sample(test_toolkit):
@@ -2013,9 +2023,10 @@ def test_get_black_litterman_weights_with_factor_views(
         )
     )
     # Factor views need the augmented or Bayesian method.
-    assert portfolio_module.get_black_litterman_weights(
-        market_weights=market, factor_views={"HML": 0.03}
-    ).empty
+    with pytest.raises(InvalidArgumentError, match="Factor views need"):
+        portfolio_module.get_black_litterman_weights(
+            market_weights=market, factor_views={"HML": 0.03}
+        )
 
 
 def test_get_critical_line_weights(recorder, portfolio_module):
@@ -2304,19 +2315,16 @@ def test_the_backtest_runs_to_the_end_of_the_data(caplog):
     assert "C has no returns after" in caplog.text
 
 
-def test_a_backtest_strategy_whose_bounds_cannot_be_met_has_no_returns(caplog):
+def test_a_backtest_strategy_whose_bounds_cannot_be_met_is_refused():
     construction, _ = _synthetic_construction(
         pd.bdate_range("2022-01-03", periods=200).to_period("D")
     )
     options = {"methods": "minimum_variance", "lookback": 40, "maximum_weight": 0.3}
 
-    summary = construction.get_optimization_backtest(**options)
-    weights = construction.get_optimization_backtest(output="weights", **options)
-
-    assert summary.loc["Minimum Variance"].isna().all()
-    assert weights["Minimum Variance"].isna().all().all()
-    assert summary.loc["Equal Weight"].notna().any()
-    assert "Minimum Variance found no weights on any of the" in caplog.text
+    # Bounds no weights can meet fail every rebalancing date alike: a mistake in the call.
+    for output in ("summary", "weights"):
+        with pytest.raises(InvalidArgumentError, match="cannot sum to one"):
+            construction.get_optimization_backtest(output=output, **options)
 
 
 def test_get_covariance_estimate_split_and_robust(recorder, portfolio_module):
@@ -2416,9 +2424,10 @@ def test_get_asset_clusters_onc(recorder, portfolio_module):
     )
     recorder.capture(weights)
     assert (weights["Cluster"].drop("Portfolio") == clusters["Cluster"]).all()
-    assert portfolio_module.get_hierarchical_equal_risk_contribution_weights(
-        cluster_criterion="onc"
-    ).empty
+    with pytest.raises(InvalidArgumentError, match="HERC splits its weight"):
+        portfolio_module.get_hierarchical_equal_risk_contribution_weights(
+            cluster_criterion="onc"
+        )
 
 
 def test_get_entropy_pooling_ranking(recorder, portfolio_module):
@@ -2949,7 +2958,7 @@ def test_given_weights_are_checked_against_the_limits_of_the_optimizers(test_too
     }
 
 
-def test_a_weight_check_does_not_scale_or_complete_the_weights(test_toolkit, caplog):
+def test_a_weight_check_does_not_scale_or_complete_the_weights(test_toolkit):
     construction = _offline_construction(test_toolkit)
 
     # An asset left out has a weight of 0 and the rest is not scaled to one.
@@ -2964,27 +2973,19 @@ def test_a_weight_check_does_not_scale_or_complete_the_weights(test_toolkit, cap
     # Without weights, those of the Portfolio the Toolkit came from. Without such a
     # Portfolio there are none: equal weights would pass a cap of 60% for holdings
     # nobody has, so the check is refused, whatever the limits.
-    with caplog.at_level("ERROR", logger="financetoolkit"):
-        assert construction.get_weight_limit_check(maximum_weight=0.6).empty
-        assert construction.get_weight_limit_check().empty
-    refusals = [
-        record
-        for record in caplog.records
-        if "there are no weights to check: pass the weights" in record.getMessage()
-    ]
-    assert len(refusals) == 2  # noqa: PLR2004
-    caplog.clear()
-    with caplog.at_level("ERROR", logger="financetoolkit"):
-        assert construction.get_weight_limit_check(weights={"TSLA": 1.0}).empty
-        assert construction.get_weight_limit_check(
-            weights={"AAPL": None, "MSFT": 1.0}
-        ).empty
-        assert construction.get_weight_limit_check(
-            weights={"AAPL": 1.0}, maximum_turnover=0.1
-        ).empty
-    assert "The weights name assets that are not loaded: TSLA" in caplog.text
-    assert "The weights of AAPL are not numbers" in caplog.text
-    assert "A maximum turnover needs the current weights" in caplog.text
+    no_weights = "there are no weights to check: pass the weights"
+    with pytest.raises(InvalidArgumentError, match=no_weights):
+        construction.get_weight_limit_check(maximum_weight=0.6)
+    with pytest.raises(InvalidArgumentError, match=no_weights):
+        construction.get_weight_limit_check()
+    with pytest.raises(InvalidArgumentError, match="not loaded: TSLA"):
+        construction.get_weight_limit_check(weights={"TSLA": 1.0})
+    with pytest.raises(
+        InvalidArgumentError, match="The weights of AAPL are not numbers"
+    ):
+        construction.get_weight_limit_check(weights={"AAPL": None, "MSFT": 1.0})
+    with pytest.raises(InvalidArgumentError, match="needs the current weights"):
+        construction.get_weight_limit_check(weights={"AAPL": 1.0}, maximum_turnover=0.1)
 
 
 def test_a_weight_check_reads_the_weights_of_the_portfolio_as_they_are(test_toolkit):
@@ -3061,7 +3062,7 @@ def test_a_weight_check_does_not_read_an_unknown_weight_of_the_portfolio_as_zero
     assert "are unknown for SPY" in caplog.text
 
 
-def test_a_weight_check_compares_as_the_optimizers_do(test_toolkit, caplog):
+def test_a_weight_check_compares_as_the_optimizers_do(test_toolkit):
     construction = _offline_construction(test_toolkit)
 
     # Within the tolerance of the optimizers at the limit itself, outside just beyond it.
@@ -3112,10 +3113,9 @@ def test_a_weight_check_compares_as_the_optimizers_do(test_toolkit, caplog):
         ),
     ]
     for limits, reason in unreadable:
-        caplog.clear()
-        with caplog.at_level("ERROR", logger="financetoolkit"):
-            assert construction.get_weight_limit_check(weights=halves, **limits).empty
-        assert reason in caplog.text
+        with pytest.raises(InvalidArgumentError) as refusal:
+            construction.get_weight_limit_check(weights=halves, **limits)
+        assert reason in str(refusal.value)
 
 
 def test_the_weights_of_an_optimizer_pass_a_check_of_its_limits(test_toolkit):

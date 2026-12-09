@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 
 from financetoolkit.mcp_server import mcp_controller
+from financetoolkit.mcp_server.registry.diagnostics_model import set_call_state_notes
 from financetoolkit.mcp_server.registry.provider_model import ToolkitProvider
 from tests.mcp_server.answers import read_answer
 
@@ -27,14 +28,11 @@ def answer(monkeypatch):
     def call_method(self, module_name, method_name, category, **kwargs):  # noqa: ARG001
         for message in table["log"]:
             logging.getLogger("financetoolkit").warning(message)
+        # The notes the provider makes from the Toolkit that answered.
+        set_call_state_notes(list(table["notes"]))
         return table["result"]
 
     monkeypatch.setattr(ToolkitProvider, "call_method", call_method)
-    monkeypatch.setattr(
-        ToolkitProvider,
-        "get_transformation_notes",
-        lambda self, **kwargs: list(table["notes"]),
-    )
     return table
 
 
@@ -367,7 +365,8 @@ def test_a_listed_ticker_without_statements_is_named_as_such(answer, monkeypatch
 
     assert (
         "BND (ETF) is left out: listed, but without financial statements (as funds are), "
-        "which `get_dividend_yield` is calculated from." in result["_notes"]
+        "and `get_dividend_yield` is answered only for tickers with them. Its dividends are "
+        "in `get_dividend_calendar` of `market_data`." in result["_notes"]
     )
     assert any(
         note.startswith("No data is available for NOPE,") for note in result["_notes"]
@@ -472,7 +471,6 @@ def test_amounts_as_published_are_not_called_converted(answer, monkeypatch):
             "ULVR.L": {"Currency": "GBp"},
         },
     )
-    answer["notes"] = ["Amounts of money are converted to EUR: prices and dividends."]
     answer["result"] = pd.DataFrame(
         {"Price": [324.35, 59.85]}, index=pd.Index(["AAPL", "ULVR.L"])
     )
@@ -490,8 +488,127 @@ def test_amounts_as_published_are_not_called_converted(answer, monkeypatch):
         },
     )
 
-    # The prices of the quote are in euros, so no note says they are in the listing currency.
-    assert quote["_notes"] == [
-        "Amounts of money are converted to EUR: prices and dividends."
-    ]
+    # The prices of the quote are in euros (the note of the request's currency says so), so
+    # no note says they are in the listing currency.
+    assert len(quote["_notes"]) == 1
+    assert quote["_notes"][0].startswith(
+        "Amounts of money are converted to EUR: prices"
+    )
     assert calendar["_notes"] == ["The amounts are as published, not converted to EUR."]
+
+
+def test_show_columns_finds_line_items_with_a_list_of_lags(answer):
+    answer["result"] = pd.DataFrame(
+        [[0.1, 0.2], [0.3, 0.4], [0.5, 0.6], [0.7, 0.8], [0.9, 1.0], [1.1, 1.2]],
+        index=pd.MultiIndex.from_product(
+            [["Revenue", "Cost of Goods Sold", "Net Income"], ["Lag 1", "Lag 4"]]
+        ),
+        columns=pd.period_range("2025Q3", periods=2, freq="Q"),
+    )
+
+    result = call(
+        "market_data",
+        {
+            "indicator": "get_income_statement",
+            "tickers": "AAPL",
+            "quarterly": True,
+            "growth": True,
+            "lag": [1, 4],
+            "show_columns": "Revenue,Net Income",
+        },
+    )
+
+    # A table alone, without a note on names it did not find.
+    assert isinstance(result, list)
+    assert [(row["metric"], row["lag"]) for row in result] == [
+        ("Revenue", "Lag 1"),
+        ("Revenue", "Lag 4"),
+        ("Net Income", "Lag 1"),
+        ("Net Income", "Lag 4"),
+    ]
+
+
+def test_a_call_answered_by_another_tool_keeps_every_argument_sent(answer, monkeypatch):
+    asked = []
+
+    def call_method(self, module_name, method_name, category, **kwargs):  # noqa: ARG001
+        asked.append(kwargs)
+        return pd.DataFrame(
+            {"AAPL": [1.0]}, index=pd.period_range("2025", periods=1, freq="Y")
+        )
+
+    monkeypatch.setattr(ToolkitProvider, "call_method", call_method)
+
+    # Three years is the default of models, not of quality_models, which answers it.
+    result = call(
+        "models",
+        {"indicator": "get_quality_score", "tickers": "AAPL", "growth_years": 3},
+    )
+
+    assert "quality_models" in " ".join(result["_notes"])
+    assert asked[-1]["growth_years"] == 3  # noqa: PLR2004
+
+
+def fmp_prices_without_a_holiday(
+    ticker, api_key, start=None, end=None, **kwargs
+):  # noqa: ARG001
+    """The FinancialModelingPrep prices of a ticker from the offline dataset, where AAPL has
+    no price on 25 November 2022 while MSFT and the benchmark have one."""
+    historical = pd.read_pickle("tests/datasets/historical_dataset.pickle")
+    prices = historical.xs("Benchmark" if ticker == "SPY" else ticker, axis=1, level=1)
+    prices = prices[
+        ["Open", "High", "Low", "Close", "Adj Close", "Volume", "Dividends"]
+    ]
+    if ticker == "AAPL":
+        prices = prices.drop(pd.Period("2022-11-25", "D"))
+    return prices.loc[start:end].copy()
+
+
+def test_a_transform_of_prices_keeps_the_note_on_repeated_closes(monkeypatch):
+    from financetoolkit import fmp_model, yfinance_model
+    from financetoolkit.mcp_server.registry import provider_model
+
+    # The key a client sends with its request, as the hosted server reads it.
+    monkeypatch.setattr(provider_model, "resolve_api_key", lambda: "offline")
+    monkeypatch.setattr(fmp_model, "get_historical_data", fmp_prices_without_a_holiday)
+    # Every other request (the FinancialModelingPrep plan and profiles, the Treasury rates
+    # and the listings from Yahoo Finance) answers without data.
+    monkeypatch.setattr(
+        fmp_model, "get_financial_data", lambda *args, **kwargs: pd.DataFrame()
+    )
+    for request in ("get_historical_data", "get_historical_statistics"):
+        monkeypatch.setattr(
+            yfinance_model, request, lambda *args, **kwargs: pd.DataFrame()
+        )
+    arguments = {
+        "indicator": "get_historical_data",
+        "tickers": "AAPL,MSFT",
+        "show_columns": "Close",
+        "start_date": "2022-11-21",
+        "end_date": "2022-11-30",
+        "limit": 0,
+    }
+
+    plain = call("market_data", arguments)
+    smoothed = call("market_data", {**arguments, "transform": "sma:3"})
+    for_msft = call(
+        "market_data", {**arguments, "transform": "sma:3", "show_columns": "MSFT"}
+    )
+
+    assert any(
+        note.startswith("AAPL did not trade on 2022-11-25 (")
+        for note in plain["_notes"]
+    )
+    assert (
+        "AAPL did not trade on 2022-11-25 (a holiday on its exchange, while another ticker or the "
+        "benchmark traded): those rows repeat the last close with a Volume of 0 and no Return, and "
+        "transform='sma:3' ran over them as they are. fill_nan=false leaves them empty."
+        in smoothed["_notes"]
+    )
+    # The Return, which show_columns leaves out, is not named; neither is AAPL in an answer
+    # that shows only MSFT.
+    assert not any("'Return'" in note for note in smoothed["_notes"])
+    assert not any(
+        "AAPL" in note
+        for note in (for_msft.get("_notes", []) if isinstance(for_msft, dict) else [])
+    )

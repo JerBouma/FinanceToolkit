@@ -78,6 +78,10 @@ def test_invalid_risk_free_rate_raises():
         validate(risk_free_rate="7y")
 
 
+def test_a_euro_risk_free_rate_is_valid():
+    validate(risk_free_rate="eur_10y")
+
+
 def test_invalid_enforce_source_raises():
     with pytest.raises(ValueError, match="enforced source"):
         validate(enforce_source="Bloomberg")

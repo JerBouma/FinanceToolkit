@@ -19,11 +19,11 @@ from financetoolkit.risk.helpers import (
 )
 from financetoolkit.utilities.error_model import validate_window
 from financetoolkit.utilities.statistics_model import (
-    PERIOD_TRANSLATION,
     VOLATILITY_WINDOW_TRANSLATION,
+    WHOLE_RANGE_PERIOD,
     by_own_trading_days,
     drop_non_finite,
-    to_period_index,
+    get_period_labels,
     validate_period,
 )
 
@@ -543,7 +543,7 @@ def get_abdi_ranaldo_spread(
     prices = pd.concat([high_prices, low_prices, close_prices], axis=1)
     # A bad bar (a price of 0 or below) has no logarithm, and a day without a High, Low or Close is not a trading day of the asset, so both leave the pairs.  # noqa: E501
     prices = np.log(prices.where(prices > 0).dropna())
-    periods = to_period_index(prices.index).asfreq(PERIOD_TRANSLATION[period])
+    periods = get_period_labels(prices.index, period)
 
     high, low, close = (prices.iloc[:, number].to_numpy() for number in range(3))
     mid_range = (high + low) / 2
@@ -585,10 +585,10 @@ def get_edge_spread(
     - S^2 = w_1 * E[x_1] + w_2 * E[x_2]
     - S = √(max(S^2, 0))
 
-    The returns η_t - o_t, η_t - c_(t-1) and o_t - c_(t-1) in the first factor of each
-    product are de-meaned over the days with τ_t = 1, as in the authors' implementation,
+    The returns $$eta_t - o_t$$, $$eta_t - c_{t-1}$$ and $$o_t - c_{t-1}$$ in the first factor of each
+    product are de-meaned over the days with $$tau_t = 1$$, as in the authors' implementation,
     and the probabilities, expectations and (population) variances are the averages over
-    the pairs of the period. When Var[x_1] + Var[x_2] is not positive, the two expectations
+    the pairs of the period. When $$var(x_1) + var(x_2)$$ is not positive, the two expectations
     get equal weights.
 
     A squared spread below zero is set to 0 after the estimate of the period, as the paper
@@ -652,7 +652,7 @@ def get_edge_spread(
     prices = pd.concat([open_prices, high_prices, low_prices, close_prices], axis=1)
     # A bad bar (a price of 0 or below) has no logarithm, and a day without all four prices is not a trading day of the asset, so both leave the pairs.  # noqa: E501
     prices = np.log(prices.where(prices > 0).dropna())
-    periods = to_period_index(prices.index).asfreq(PERIOD_TRANSLATION[period])
+    periods = get_period_labels(prices.index, period)
 
     open_, high, low, close = (prices.iloc[:, number].to_numpy() for number in range(4))
     mid_range = (high + low) / 2
@@ -839,7 +839,7 @@ def get_share_turnover(
         raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
 
     daily_turnover = volume / shares_outstanding.where(shares_outstanding > 0)
-    dates = to_period_index(volume.index).asfreq(PERIOD_TRANSLATION[period])
+    dates = get_period_labels(volume.index, period)
 
     turnover = daily_turnover.groupby(dates).sum(min_count=1)
     complete = (
@@ -881,7 +881,7 @@ def get_idiosyncratic_volatility(
     - Excess Return_t = α + β_1 * (Mkt-RF)_t + β_2 * SMB_t + β_3 * HML_t + ε_t
     - Idiosyncratic Volatility = Std(ε_t) * √(Trading Days per Period)
 
-    Where Std is the sample standard deviation (with n - 1 in the denominator) of the residuals and the trading
+    Where Std is the sample standard deviation (with $$n - 1$$ in the denominator) of the residuals and the trading
     days per period are 252 / 12 (monthly), 252 / 4 (quarterly) or 252 (yearly), the
     scaling of the Volatility of the Risk module; with `annualize` the scaling is √252 for
     every period. Any set of factors works the same way, e.g. the excess return of a
@@ -938,7 +938,12 @@ def get_idiosyncratic_volatility(
     if not isinstance(excess_returns, pd.Series):
         raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
 
-    scale = np.sqrt(VOLATILITY_WINDOW_TRANSLATION["yearly" if annualize else period])
+    # The whole date range is scaled to a year, as get_days_per_period scales it.
+    scale = np.sqrt(
+        VOLATILITY_WINDOW_TRANSLATION[
+            "yearly" if annualize or period == WHOLE_RANGE_PERIOD else period
+        ]
+    )
     residuals = get_factor_residuals_per_period(
         excess_returns, factors, period, rolling, minimum_observations
     )
@@ -974,7 +979,7 @@ def get_idiosyncratic_skewness(
     - Excess Return_t = α + β_1 * Factor_1,t + ... + β_K * Factor_K,t + ε_t
     - Idiosyncratic Skewness = n / ((n - 1) * (n - 2)) * Σ (ε_t / Std(ε))^3
 
-    Where n is the number of days and Std the sample standard deviation (with n - 1 in the
+    Where n is the number of days and Std the sample standard deviation (with $$n - 1$$ in the
     denominator) of the residuals, whose mean is 0: the bias-adjusted sample skewness (G1) the
     Skewness of the Risk module uses.
 
@@ -1082,7 +1087,7 @@ def get_kyle_lambda(
     19.4.1.
 
     The lambda is the regression slope of the book rather than the mean of the ratio
-    ΔP_t / (b_t * V_t), which would weigh every day equally however small its volume.
+    $$Delta P_t / (b_t * V_t)$$, which would weigh every day equally however small its volume.
 
     Args:
         close_prices (pd.Series | pd.DataFrame): A Series or Dataframe of daily Close prices.
@@ -1167,7 +1172,7 @@ def get_amihud_lambda(
     - López de Prado, M. (2018). "Advances in Financial Machine Learning." Wiley, section
     19.4.2.
 
-    The lambda is the regression slope of the book; the mean of the ratio |r_t| / DV_t is
+    The lambda is the regression slope of the book; the mean of the ratio $$abs(r_t) / DV_t$$ is
     Amihud's ratio instead (`get_amihud_illiquidity`).
 
     Args:
@@ -1254,7 +1259,7 @@ def get_hasbrouck_lambda(
     19.4.3.
 
     The lambda is the regression slope of the book rather than the mean of the ratio
-    r_t / (b_t * √DV_t), and it regresses the signed log return r_t, as in the book, rather
+    $$r_t / (b_t * sqrt(DV_t))$$, and it regresses the signed log return $$r_t$$, as in the book, rather
     than its absolute value.
 
     Args:
@@ -1327,7 +1332,7 @@ def get_roll_impact(
     - Roll Impact = Roll Spread / Mean(DV_t)
 
     Where P is the Close, DV the dollar volume of a day, Cov the sample autocovariance
-    (with n - 1 in the denominator) of the consecutive price changes within the period and the mean runs over the
+    (with $$n - 1$$ in the denominator) of the consecutive price changes within the period and the mean runs over the
     days of the period. A period with an autocovariance of zero or above has no Roll spread
     and is NaN, as in `get_roll_spread`, and so is a period with fewer than three pairs of
     consecutive price changes. The changes are those between the prices within the period,
@@ -1381,7 +1386,7 @@ def get_roll_impact(
 
     data = pd.concat([close_prices, dollar_volume], axis=1)
     data = data[(data.iloc[:, 0] > 0) & (data.iloc[:, 1] >= 0)]
-    periods = to_period_index(data.index).asfreq(PERIOD_TRANSLATION[period])
+    periods = get_period_labels(data.index, period)
 
     if len(data) <= MINIMUM_ROLL_OBSERVATIONS:
         return pd.Series(dtype=float, name=close_prices.name)
@@ -1665,7 +1670,9 @@ def get_amivest_liquidity(
     sum over the days of a period. A high ratio is a liquid asset, which absorbs a lot of
     trading for a given price move (the opposite direction of the Amihud ratio).
 
-    - Amivest Liquidity = Σ DV_t / Σ |r_t|
+    The formula is as follows, over the T days of a period:
+
+    - Amivest Liquidity = sum(t=1..T, DV_t) / sum(t=1..T, abs(r_t))
 
     - Cooper, S.K., Groth, J.C. and Avera, W.E. (1985). "Liquidity, Exchange Listing, and
       Common Stock Performance." Journal of Economics and Business, 37(1), 19-33.
@@ -1695,7 +1702,7 @@ def get_amivest_liquidity(
         )
 
     data = pd.concat([returns.abs(), dollar_volume], axis=1).dropna()
-    periods = to_period_index(data.index).asfreq(PERIOD_TRANSLATION[period])
+    periods = get_period_labels(data.index, period)
     sums = sum_per_period(
         pd.DataFrame(data.to_numpy(), index=periods, columns=["Move", "Dollars"]),
         rolling,
@@ -1720,8 +1727,10 @@ def get_return_to_turnover(
     ratio with the turnover of the day in place of its dollar volume, so that it does not
     rise with a smaller market capitalization by construction.
 
-    - Return-to-Turnover = mean over the days of |r_t| / TO_t, with TO_t = Volume_t / Shares
-      Outstanding_t
+    The formula is as follows, over the T days of a period:
+
+    - Return to Turnover = sum(t=1..T, abs(r_t) / TO_t) / T
+    - TO_t = Volume_t / Shares Outstanding_t
 
     - Florackis, C., Gregoriou, A. and Kostakis, A. (2011). "Trading Frequency and Asset
       Pricing on the London Stock Exchange: Evidence from a New Price Impact Ratio." Journal
@@ -1746,7 +1755,7 @@ def get_return_to_turnover(
         )
 
     ratio = drop_non_finite(returns.abs() / turnover.where(turnover > 0)).dropna()
-    periods = to_period_index(ratio.index).asfreq(PERIOD_TRANSLATION[period])
+    periods = get_period_labels(ratio.index, period)
     sums = sum_per_period(
         pd.DataFrame({"Ratio": ratio.to_numpy(), "Days": 1.0}, index=periods), rolling
     )
@@ -1771,7 +1780,7 @@ def get_invariance_illiquidity(
 
     - Invariance Illiquidity = (σ² / (P V))^(1/3)
 
-    with σ the standard deviation of the daily returns of the period (ddof = 1) and P V the
+    with σ the standard deviation of the daily returns of the period (with $$n - 1$$ in the denominator) and P V the
     mean daily dollar volume. Kyle and Obizhaeva's 1/L multiplies this by calibration
     constants that are the same for every asset, so the measure ranks assets and periods as
     theirs does.
@@ -1800,7 +1809,7 @@ def get_invariance_illiquidity(
         )
 
     data = pd.concat([returns, dollar_volume], axis=1).dropna()
-    periods = to_period_index(data.index).asfreq(PERIOD_TRANSLATION[period])
+    periods = get_period_labels(data.index, period)
     values = data.iloc[:, 0].to_numpy()
     sums = sum_per_period(
         pd.DataFrame(
@@ -1841,7 +1850,9 @@ def get_martin_liquidity(
     The Martin (1975) liquidity index: the squared price changes of the days per share
     traded, summed over the period. A high index is an illiquid asset.
 
-    - Martin Index = Σ (C_t - C_(t-1))² / V_t
+    The formula is as follows, over the T days of a period:
+
+    - Martin Index = sum(t=1..T, (C_t - C_{t-1})^2 / V_t)
 
     - Martin, P. (1975). "Analysis of the Impact of Competitive Rates on the Liquidity of
       NYSE Stocks." Economic Staff Paper 75-3, Securities and Exchange Commission.
@@ -1868,7 +1879,7 @@ def get_martin_liquidity(
     data = pd.concat([close_prices, volume], axis=1).dropna()
     data = data[(data.iloc[:, 0] > 0) & (data.iloc[:, 1] > 0)]
     daily = (data.iloc[:, 0].diff() ** 2 / data.iloc[:, 1]).dropna()
-    periods = to_period_index(daily.index).asfreq(PERIOD_TRANSLATION[period])
+    periods = get_period_labels(daily.index, period)
     sums = sum_per_period(
         pd.DataFrame({"Index": daily.to_numpy()}, index=periods), rolling
     )
@@ -1891,10 +1902,12 @@ def get_hui_heubel_liquidity(
     The Hui-Heubel liquidity ratio: the price range of a period over its turnover. A high
     ratio is an illiquid asset, whose price swings widely for the shares that change hands.
 
-    - Hui-Heubel Ratio = [(P_max - P_min) / P_min] / [Σ C_t V_t / (S × P̄)]
+    The formula is as follows, over the T days of a period:
 
-    with P_max and P_min the highest high and lowest low of the period, S the shares
-    outstanding and P̄ the mean close of the period. Hui and Heubel use five trading days,
+    - Hui Heubel Ratio = ((P_max - P_min) / P_min) / (sum(t=1..T, C_t * V_t) / (S * bar(P)))
+
+    with $$P_max$$ and $$P_min$$ the highest high and lowest low of the period, S the shares
+    outstanding and $$bar(P)$$ the mean close of the period. Hui and Heubel use five trading days,
     the weekly period.
 
     - Hui, B. and Heubel, B. (1984). "Comparative Liquidity Advantages Among Major U.S.
@@ -1931,7 +1944,7 @@ def get_hui_heubel_liquidity(
     data.columns = ["High", "Low", "Close", "Volume", "Shares"]
     data = data[(data["Low"] > 0) & (data["Shares"] > 0)]
     data["Dollars"] = data["Close"] * data["Volume"]
-    periods = to_period_index(data.index).asfreq(PERIOD_TRANSLATION[period])
+    periods = get_period_labels(data.index, period)
     grouped = data.groupby(periods)
     price_range = grouped["High"].max() / grouped["Low"].min() - 1
     turnover = grouped["Dollars"].sum() / (
@@ -1952,15 +1965,16 @@ def get_pastor_stambaugh_liquidity(
     """
     The liquidity of Pastor and Stambaugh (2003): how much of a day's order flow, signed by
     the day's excess return, reverses the next day. In an illiquid asset a day of heavy
-    buying pushes the price above its value and it falls back, so γ is negative and larger
+    buying pushes the price above its value and it falls back, so $$gamma$$ is negative and larger
     in size the less liquid the asset.
 
-    The regression over the pairs of consecutive days within the period is
+    The formula of the regression over the pairs of consecutive days within the period is as
+    follows:
 
-    - r^e_(t+1) = θ + φ r_t + γ sign(r^e_t) DV_t + ε_(t+1)
+    - R_{t+1} = theta + phi * r_t + gamma * sign(R_t) * DV_t + epsilon_{t+1}
 
-    with r_t the return, r^e_t = r_t - r_m,t the excess return over the market and DV_t the
-    dollar volume of day t, and the liquidity is γ (per `scale` dollars).
+    with $$r_t$$ the return, $$R_t = r_t - r_{m,t}$$ the excess return over the market and $$DV_t$$ the
+    dollar volume of day t, and the liquidity is $$gamma$$ (per `scale` dollars).
 
     - Pastor, L. and Stambaugh, R.F. (2003). "Liquidity Risk and Expected Stock Returns."
       Journal of Political Economy, 111(3), 642-685.
@@ -1999,7 +2013,7 @@ def get_pastor_stambaugh_liquidity(
     ).dropna()
     excess = (data.iloc[:, 0] - data.iloc[:, 1]).to_numpy()
     current = data.iloc[:, 0].to_numpy()
-    periods = to_period_index(data.index).asfreq(PERIOD_TRANSLATION[period])
+    periods = get_period_labels(data.index, period)
     # A pair is a day and the trading day after it within the same period.
     same_period = np.asarray(periods[1:] == periods[:-1])
     regressors = np.column_stack(
@@ -2055,7 +2069,7 @@ def get_fong_holden_trzcinka_spread(
     - FHT Spread = 2 σ Φ^(-1)((1 + z) / 2)
 
     with z the share of the period's days with a return of zero and σ the standard deviation
-    of the daily returns (ddof = 1).
+    of the daily returns (with $$n - 1$$ in the denominator).
 
     - Fong, K.Y.L., Holden, C.W. and Trzcinka, C.A. (2017). "What Are the Best Liquidity
       Proxies for Global Research?" Review of Finance, 21(4), 1355-1401.
@@ -2078,7 +2092,7 @@ def get_fong_holden_trzcinka_spread(
         )
 
     values = returns.dropna()
-    periods = to_period_index(values.index).asfreq(PERIOD_TRANSLATION[period])
+    periods = get_period_labels(values.index, period)
     array = values.to_numpy()
     sums = sum_per_period(
         pd.DataFrame(
@@ -2118,12 +2132,15 @@ def get_zero_trading_days(
     a period with a return of zero (Lesmond, Ogden and Trzcinka, 1999) or without volume,
     or Liu's (2006) turnover-adjusted number of zero-volume days.
 
-    - Zero Return Days = #(r_t = 0) / N
-    - Zero Volume Days = #(V_t = 0) / N
-    - Liu's LM_x = [#(V_t = 0) + (1 / TO_x) / Deflator] × 21 x / N
+    The formula is as follows, with $$Z_r$$ the number of days with $$r_t = 0$$ and $$Z_V$$ the number
+    of days with $$V_t = 0$$:
 
-    with N the trading days of the x months, TO_x the sum of the daily turnover over them and
-    the Deflator 480,000 for one month and 11,000 for longer.
+    - Zero Return Days = Z_r / N
+    - Zero Volume Days = Z_V / N
+    - LM_x = (Z_V + (1 / TO_x) / Deflator) * 21 * x / N
+
+    with $$LM_x$$ Liu's measure, N the trading days of the x months, $$TO_x$$ the sum of the daily
+    turnover over them and the Deflator 480,000 for one month and 11,000 for longer.
 
     - Lesmond, D.A., Ogden, J.P. and Trzcinka, C.A. (1999). "A New Estimate of Transaction
       Costs." The Review of Financial Studies, 12(5), 1113-1141.
@@ -2173,7 +2190,7 @@ def get_zero_trading_days(
     )
     # The asset's trading days: a price on the day (a day without volume still has a close).
     data = data[data.iloc[:, 0].notna()]
-    periods = to_period_index(data.index).asfreq(PERIOD_TRANSLATION[period])
+    periods = get_period_labels(data.index, period)
     sums = sum_per_period(
         pd.DataFrame(
             {
@@ -2221,7 +2238,7 @@ def get_turnover_variability(
 ) -> pd.Series | pd.DataFrame:
     """
     The variability of the trading activity of Chordia, Subrahmanyam and Anshuman (2001):
-    the standard deviation of the turnover of the periods over a window (ddof = 1), or that
+    the standard deviation of the turnover of the periods over a window (with $$n - 1$$ in the denominator), or that
     over its mean. Stocks whose trading activity varies more earn lower returns.
 
     - Turnover Volatility = σ(TO) over the last `window` periods
@@ -2306,7 +2323,7 @@ def get_price_delay(
         [market.shift(lag) for lag in range(PRICE_DELAY_LAGS + 1)], axis=1
     )
     data = pd.concat([returns, lagged], axis=1).dropna()
-    periods = to_period_index(data.index).asfreq(PERIOD_TRANSLATION[period])
+    periods = get_period_labels(data.index, period)
     delay = {}
 
     for label in periods.unique():

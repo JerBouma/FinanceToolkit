@@ -49,11 +49,11 @@ def set_active_cache(cache: "Cache | None") -> None:
     """
     Publish the cache that free functions across the toolkit should use.
 
-    A disabled cache never replaces an enabled one. Controllers are constructed
-    freely and often, including inside a long running server that set up caching
-    once at startup, and one of them opting out must not silently switch caching
-    off for everything else in the process. Use ``clear_active_cache`` to actually
-    withdraw one.
+    The active cache is the one cache that functions outside a controller read from and write
+    to. A disabled cache never replaces an enabled one: controllers are constructed freely and
+    often, including inside a long running server that set up caching once at startup, and one
+    of them opting out must not silently switch caching off for everything else in the process.
+    Withdrawing the active cache is a separate, deliberate step.
 
     Args:
         cache (Cache | None): The cache to make active. None, or a disabled cache,
@@ -71,7 +71,8 @@ def clear_active_cache() -> None:
     """
     Withdraw the published cache so free functions stop caching.
 
-    Separate from ``set_active_cache`` so that withdrawing is always deliberate.
+    Withdrawing the active cache stops the functions outside a controller from caching. It is
+    separate from publishing a cache so that withdrawing is always deliberate.
     """
     global _ACTIVE_CACHE  # noqa: PLW0603
     _ACTIVE_CACHE = None
@@ -80,6 +81,9 @@ def clear_active_cache() -> None:
 def get_active_cache() -> "Cache | None":
     """
     Return the cache published by the most recently initialized controller.
+
+    The active cache is the cache the most recently initialized controller published, which the
+    functions outside a controller use. A disabled cache is never returned.
 
     Returns:
         Cache | None: The active cache, or None when caching is disabled or when no
@@ -95,16 +99,15 @@ def get_default_cache_location() -> Path:
     """
     Return the platform-specific path of the shared cache database.
 
-    The database lives in the same user configuration directory the MCP server
-    already uses for its global ``.env`` file, so a Toolkit run and a running MCP
-    server warm the same cache instead of each maintaining their own copy:
+    The shared cache database lives in the same user configuration directory the MCP server
+    already uses for its global .env file, so a Toolkit run and a running MCP server warm the
+    same cache instead of each maintaining their own copy:
 
-    * **Windows** — ``%APPDATA%\\financetoolkit\\financetoolkit_cache.db``
-    * **macOS / Linux** — ``$XDG_CONFIG_HOME/financetoolkit/financetoolkit_cache.db``
-      (falling back to ``~/.config/financetoolkit/`` when the variable is unset)
+    * Windows: `%APPDATA%\\financetoolkit\\financetoolkit_cache.db`
+    * macOS / Linux: `$XDG_CONFIG_HOME/financetoolkit/financetoolkit_cache.db`
+      (falling back to ~/.config/financetoolkit/ when the variable is unset)
 
-    The location can be overridden with the ``FINANCE_TOOLKIT_CACHE_DB``
-    environment variable.
+    The `FINANCE_TOOLKIT_CACHE_DB` environment variable overrides the location.
 
     Returns:
         Path: Absolute path to the cache database file.
@@ -129,9 +132,9 @@ def resolve_cache_location(location: str | Path | None) -> Path:
     """
     Turn a user supplied cache location into a database file path.
 
-    Accepts None for the shared default, a directory (the database is placed
-    inside it, which is what ``use_cached_data="my_folder"`` means), or a direct
-    path to a ``.db`` file.
+    A cache location can be given in three ways: as None for the shared default, as a directory,
+    in which the database is placed (what a folder name for `use_cached_data` means), or as a
+    direct path to a .db file.
 
     Args:
         location (str | Path | None): The requested location.
@@ -173,7 +176,10 @@ class CachePlan:
     @property
     def entities_to_fetch(self) -> list[str]:
         """
-        The entities that still need at least one call to the external source.
+        Return the entities that still need at least one call to the external source.
+
+        An entity, such as a ticker or a country, needs a call when part of the requested range
+        is not cached or has expired.
 
         Returns:
             list[str]: Entity identifiers with outstanding gaps.
@@ -182,8 +188,11 @@ class CachePlan:
 
     def cached_frame(self, entity: str) -> pd.DataFrame | None:
         """
-        The cached data for `entity` narrowed to a DataFrame, for the datasets that
+        Return the cached data for an entity narrowed to a DataFrame, for the datasets that
         only ever store frames; None when nothing is cached for it.
+
+        A dataset that only ever stores frames holds a DataFrame per entity. A cached Series
+        instead means that the code paths writing and reading the dataset disagree on its shape.
 
         Args:
             entity (str): The entity (ticker, series id, country) to look up.
@@ -208,7 +217,9 @@ class CachePlan:
     @property
     def fully_cached(self) -> bool:
         """
-        Whether the request can be served entirely from the cache.
+        Return whether the request can be served entirely from the cache.
+
+        A request is fully cached when no entity has a gap or an expired range left to fetch.
 
         Returns:
             bool: True when no entity has an outstanding gap.
@@ -219,10 +230,11 @@ class CachePlan:
         """
         Return a single interval covering every gap for an entity.
 
-        Most financial APIs accept one date range per request, so fetching the
-        hull of the outstanding gaps in one call is cheaper than issuing a
-        separate request per gap. Any already cached data inside that hull is
-        simply overwritten by the fresher response when it is merged back in.
+        The fetch span is the hull of the gaps that are still missing for an entity. Most
+        financial APIs accept one date range per request, so fetching the hull of the
+        outstanding gaps in one call is cheaper than issuing a separate request per gap. Any
+        already cached data inside that hull is simply overwritten by the fresher response when
+        it is merged back in.
 
         Args:
             entity (str): The entity to compute the span for.
@@ -354,7 +366,9 @@ class Cache:
     @property
     def enabled(self) -> bool:
         """
-        Whether this cache actually reads from and writes to storage.
+        Return whether this cache actually reads from and writes to storage.
+
+        A disabled cache passes every request through to the source and stores nothing.
 
         Returns:
             bool: True when caching is active.
@@ -364,7 +378,10 @@ class Cache:
     @property
     def location(self) -> Path:
         """
-        The database file this cache is backed by.
+        Return the database file this cache is backed by.
+
+        Every cache is a single SQLite database file, shared by every part of the toolkit that
+        uses the same location.
 
         Returns:
             Path: Absolute path to the cache database.
@@ -373,7 +390,10 @@ class Cache:
 
     def serves(self, source: str) -> bool:
         """
-        Whether data from a source is read from and written to this cache.
+        Return whether data from a source is read from and written to this cache.
+
+        A cache can be limited to some sources, so that data of the others is always fetched
+        afresh.
 
         Args:
             source (str): The external data source.
@@ -392,6 +412,10 @@ class Cache:
     ) -> str:
         """
         Build the key identifying a dataset variant.
+
+        A dataset variant is a dataset of a source with one combination of the parameters that
+        change the returned data, so that each variant is cached on its own. Entities and date
+        ranges are not part of the key.
 
         Args:
             source (str): The external data source, e.g. "fmp".
@@ -418,13 +442,13 @@ class Cache:
         """
         Work out what is already cached and what still has to be fetched.
 
-        Two things make a range worth requesting. It was never fetched at all, or
-        it was fetched so long ago that the dataset's time-to-live has lapsed. The
-        first always has to be requested; the second is narrowed to the dataset's
-        revision window, the days before today a source still revises, so a daily
-        rerun asks for the volatile tail rather than the whole history and a closed
-        range that ends before the window is not asked for again. A rerun inside the
-        time-to-live makes no request at all.
+        A cache plan splits a request into what is cached and what has to be requested. Two
+        things make a range worth requesting. It was never fetched at all, or it was fetched so
+        long ago that the dataset's time-to-live has lapsed. The first always has to be
+        requested; the second is narrowed to the dataset's revision window, the days before
+        today a source still revises, so a daily rerun asks for the volatile tail rather than the
+        whole history and a closed range that ends before the window is not asked for again. A
+        rerun inside the time-to-live makes no request at all.
 
         Args:
             source (str): The external data source.
@@ -554,10 +578,10 @@ class Cache:
         """
         Merge a freshly fetched frame into the cache and record its coverage.
 
-        The requested range rather than the returned range is recorded, so that a
-        window in which the source genuinely has no observations (before a listing,
-        after a delisting, or a reporting gap) is remembered as answered and is not
-        requested over and over again.
+        Storing a frame merges it with what is cached and records which range was answered. The
+        requested range rather than the returned range is recorded, so that a window in which the
+        source genuinely has no observations (before a listing, after a delisting, or a reporting
+        gap) is remembered as answered and is not requested over and over again.
 
         Args:
             source (str): The external data source.
@@ -639,9 +663,9 @@ class Cache:
         """
         Read a cached value that has no date dimension.
 
-        Used for point-in-time data such as company profiles, quotes and ratings,
-        and for the small pieces of metadata a fetch produces as a side effect,
-        where there is nothing to append to and only the time-to-live applies.
+        Values without a date dimension are point-in-time data such as company profiles, quotes
+        and ratings, and the small pieces of metadata a fetch produces as a side effect. There is
+        nothing to append to, so only the time-to-live applies.
 
         Args:
             source (str): The external data source.
@@ -702,6 +726,9 @@ class Cache:
         """
         Write a cached value that has no date dimension.
 
+        Values without a date dimension, such as company profiles, quotes and ratings, are
+        replaced as a whole rather than merged by date.
+
         Args:
             source (str): The external data source.
             dataset (str): The dataset within that source.
@@ -738,6 +765,8 @@ class Cache:
         """
         Drop cached data for a dataset, optionally for a single entity.
 
+        Invalidating a dataset makes the next request fetch it again from the source.
+
         Args:
             source (str): The external data source.
             dataset (str): The dataset within that source.
@@ -763,9 +792,9 @@ class Cache:
         """
         Remove cached data by source, dataset and entity.
 
-        Every argument left as None widens the scope, so calling this with no
-        arguments at all removes everything. Nothing here is ever triggered
-        automatically; removal is always something the caller asked for.
+        Removal narrows by source, dataset and entity: every argument left as None widens the
+        scope, so calling this with no arguments at all removes everything. Nothing here is ever
+        triggered automatically; removal is always something the caller asked for.
 
         Args:
             source (str | None): Only remove entries from this source, e.g. "oecd". Defaults to None, every source.
@@ -785,6 +814,9 @@ class Cache:
         """
         Remove every entry from the cache.
 
+        Clearing the cache empties the database, so every next request is fetched from its
+        source.
+
         Returns:
             int: The number of rows removed across all tables.
         """
@@ -796,6 +828,9 @@ class Cache:
     def get_contents(self) -> list[dict]:
         """
         List what the cache holds, grouped by source and dataset.
+
+        The contents of the cache are listed per source and dataset, which shows what a run can
+        serve without calling a source.
 
         Returns:
             list[dict]: One entry per source and dataset combination.
@@ -815,6 +850,9 @@ class Cache:
     ) -> int:
         """
         Delete entries older than a given age, regardless of their dataset policy.
+
+        Expired entries take up space without being served. Removing them by age frees that
+        space whatever time-to-live their dataset has.
 
         Args:
             ttl (int): Maximum age in seconds.
@@ -843,6 +881,9 @@ class Cache:
         """
         Summarize the contents of the cache.
 
+        The statistics of the cache are its row counts, the size of the database in bytes and the
+        location of the database file: how much the cache holds at a glance.
+
         Returns:
             dict[str, Any]: Row counts, database size in bytes and the location of
                 the database file.
@@ -866,9 +907,8 @@ def get_cache(
     """
     Return the shared cache instance for a location.
 
-    Instances are reused per resolved database path so that every part of the
-    toolkit, and a co-located MCP server, talk to the same cache rather than each
-    opening their own.
+    Cache instances are reused per resolved database path, so that every part of the toolkit,
+    and a co-located MCP server, talk to the same cache rather than each opening their own.
 
     Args:
         location (str | Path | None): Directory or database file to use. None
@@ -904,8 +944,8 @@ def reset_cache_registry() -> None:
     """
     Forget every cached instance, forcing the next call to reopen the database.
 
-    Mainly useful in tests, where each test points the cache at its own temporary
-    database file.
+    The registry holds one cache instance per database path. Clearing it is mainly useful in
+    tests, where each test points the cache at its own temporary database file.
     """
     with _REGISTRY_LOCK:
         _CACHE_REGISTRY.clear()
@@ -921,7 +961,10 @@ CACHE_ENVIRONMENT_VARIABLE = "FINANCE_TOOLKIT_CACHE_ENABLED"
 
 def is_cached_by_default() -> bool:
     """
-    Whether external data is cached when use_cached_data is not given.
+    Return whether external data is cached when `use_cached_data` is not given.
+
+    By default external data is cached, unless the `FINANCE_TOOLKIT_CACHE_ENABLED` environment
+    variable turns the default off.
 
     Returns:
         bool: False when FINANCE_TOOLKIT_CACHE_ENABLED is 0, false, no or off, otherwise True.
@@ -938,11 +981,12 @@ def parse_use_cached_data(
     use_cached_data: bool | str | None = None,
 ) -> tuple[bool, str | None]:
     """
-    Interpret the ``use_cached_data`` argument of the Toolkit and the other modules.
+    Interpret the `use_cached_data` argument of the Toolkit and the other modules.
 
-    ``None``, the default, caches in the shared location unless FINANCE_TOOLKIT_CACHE_ENABLED
-    turns the default off, ``True`` and ``False`` switch caching on or off and a string
-    caches in that directory or database file.
+    The `use_cached_data` argument chooses whether and where data is cached. None, the default,
+    caches in the shared location unless `FINANCE_TOOLKIT_CACHE_ENABLED` turns the default off,
+    True and False switch caching on or off and a string caches in that directory or database
+    file.
 
     Args:
         use_cached_data (bool | str | None): The value passed to the Toolkit.
@@ -964,7 +1008,10 @@ def resolve_cache(
     use_cached_data: "bool | str | Cache | None" = None, cache: "Cache | None" = None
 ) -> "Cache":
     """
-    The cache a module uses: the one passed to it, or the one use_cached_data selects.
+    Return the cache a module uses: the one passed to it, or the one `use_cached_data` selects.
+
+    A module either receives a cache to use as is or selects one from its `use_cached_data`
+    argument; a cache passed in takes precedence.
 
     Args:
         use_cached_data (bool | str | Cache | None): See parse_use_cached_data. A Cache
@@ -988,6 +1035,9 @@ def resolve_cache(
 def format_timestamp(timestamp: float) -> str:
     """
     Render a Unix timestamp as a readable local time.
+
+    A Unix timestamp counts the seconds since 1 January 1970. Written as a local date and time
+    (YYYY-MM-DD HH:MM:SS), it can be read at a glance.
 
     Args:
         timestamp (float): The Unix timestamp to format.

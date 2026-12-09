@@ -19,6 +19,16 @@ CREDENTIAL_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
+# Passed as `extra` with a warning that qualifies whatever answer the call gives, such as a
+# cached copy standing in for a source that could not be reached, so the MCP server names it
+# beside the rows (an error always does; see mcp_server/registry/diagnostics_model.py).
+QUALIFIES_ANSWER = {"qualifies_answer": True}
+
+# Passed as `extra` with a message meant for users of the package itself, such as where to
+# get a FinancialModelingPrep key, which the MCP server leaves out of its answers: it says what
+# its own users can do in its own words (see mcp_server/registry/diagnostics_model.py).
+FOR_PACKAGE_USERS = {"for_package_users": True}
+
 # Renders the traceback of a record before it is redacted.
 _TRACEBACK_FORMATTER = logging.Formatter()
 
@@ -146,7 +156,7 @@ def setup_logger(log_level=logging.INFO):
 
 def get_logger():
     """
-    Get the "financetoolkit" logger, set up through setup_logger when it is first asked
+    Get the "financetoolkit" logger, set up through `setup_logger` when it is first asked
     for. Every module that logs gets it here, so its records are redacted whichever module
     is imported first (Economics, Fixed Income or Econometrics on their own included).
 
@@ -167,7 +177,7 @@ _written_messages: ContextVar[set[tuple[int, str]] | None] = ContextVar(
 
 def _first_time(record: logging.LogRecord) -> bool:
     """
-    Lets a record through unless the current log_each_message_once block already wrote it.
+    Lets a record through unless the current `log_each_message_once` block already wrote it.
 
     Args:
         record (logging.LogRecord): The record to write.

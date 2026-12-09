@@ -66,7 +66,7 @@ def get_monthly_returns(
 ) -> list[pd.DataFrame]:
     """
     The simple returns of every month before a set of dates, where month k is the month that
-    ends k months before the date (k = 0 being the month that ends on the date itself).
+    ends k months before the date ($$k = 0$$ being the month that ends on the date itself).
 
     A price is the last one on or before a day, at most ten days earlier.
 
@@ -100,7 +100,7 @@ def get_excess_return(
     The past excess return of Shumway (2001).
 
     It is the return of the company over the months (cumulated from the monthly returns)
-    minus the return of the market over the same months, with r_m and Market Return_m the
+    minus the return of the market over the same months, with $$r_m$$ and $$Market Return_m$$ the
     returns of the company and the market in month m of the M months.
 
     The formula is as follows:
@@ -132,8 +132,8 @@ def get_residual_sigma(
 
     It is the standard deviation of the residual of a regression of the company's monthly
     returns on the market's monthly returns over the months, the standard error of the
-    regression, with r_m and Market Return_m the returns of the company and the market in month
-    m of the N months and e_m the residuals.
+    regression, with $$r_m$$ and $$Market Return_m$$ the returns of the company and the market in month
+    m of the N months and $$e_m$$ the residuals.
 
     The formula is as follows:
 
@@ -223,7 +223,7 @@ def get_shumway_score(
 def get_shumway_bankruptcy_probability(score: pd.DataFrame) -> pd.DataFrame:
     """
     The probability of bankruptcy in the following year from the hazard score:
-    e^H / (1 + e^H).
+    $$e^H / (1 + e^H)$$.
 
     Args:
         score (pd.DataFrame): The hazard score H.

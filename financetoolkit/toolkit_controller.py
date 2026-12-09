@@ -9,6 +9,7 @@ from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import TYPE_CHECKING, Any
 
+import numpy as np
 import pandas as pd
 
 from financetoolkit import currencies_model, earnings_model, finra_model
@@ -58,9 +59,12 @@ from financetoolkit.fmp_model import (
     get_shares_float as _get_shares_float,
     get_stock_grades as _get_stock_grades,
     get_stock_splits as _get_stock_splits,
+    report_refused_api_key as _report_refused_api_key,
 )
 from financetoolkit.fundamentals_model import collect_financial_statements
 from financetoolkit.helpers import (
+    ANNUAL_FILING_DEADLINE_MONTHS,
+    QUARTERLY_FILING_DEADLINE_MONTHS,
     LazyDict,
     add_basket_total,
     determine_availability_dates,
@@ -85,15 +89,21 @@ from financetoolkit.normalization_model import (
 from financetoolkit.utilities import logger_model, validation_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import check_period, validate_window
-from financetoolkit.utilities.sources_model import track_sources
+from financetoolkit.utilities.sources_model import track_sources, without_sources
 from financetoolkit.utilities.statistics_model import (
+    WHOLE_RANGE_PERIOD,
     apply_rounding,
     calculate_growth,
+    get_period_labels,
     shift_periods,
 )
 from financetoolkit.utilities.transform_model import (
     transform_result,
     transform_time_series,
+)
+from financetoolkit.utilities.validation_model import (
+    EURO_RISK_FREE_RATES,
+    TREASURY_RISK_FREE_RATES,
 )
 
 if TYPE_CHECKING:
@@ -117,6 +127,13 @@ if TYPE_CHECKING:
 logger_model.setup_logger()
 logger = logger_model.get_logger()
 
+# How far before the date range the risk free rate is looked up, in calendar days, so the
+# first days of the range take the last quote before it: longer than a bond market is closed
+# (a long weekend around a holiday).
+RATE_LOOKBACK_DAYS = 14
+# The price columns that hold the rate in the risk free rate data, as in the Treasury data.
+RATE_COLUMNS = ["Open", "High", "Low", "Close", "Adj Close"]
+
 # ruff: noqa: E501
 
 # The calendar days of prices before the start date that the technical indicators and daily
@@ -132,6 +149,9 @@ MINIMUM_DAILY_OBSERVATIONS = 3
 # FinancialModelingPrep keeps only today's analyst estimates, so with point_in_time they count for an end
 # date at most this many days ago: a weekend and a few holidays, never an earlier quarter.
 ANALYST_ESTIMATES_POINT_IN_TIME_DAYS = 7
+# The days of a quarter: with yearly statements, an earnings announcement belongs to the year in
+# which the quarter before it ended.
+QUARTER_DAYS = 92
 
 # The Treasury yields: rates in percent, which a currency conversion leaves as they are.
 TREASURY_YIELD_TICKERS = ("^IRX", "^FVX", "^TNX", "^TYX")
@@ -216,7 +236,7 @@ class Toolkit:
         be able to collect quarterly data. Next to that, you can define the start and end date to specify
         a specific range. Data retrieved from an external source (statements, prices, economic indicators and so on)
         is cached by default, so it is only retrieved again once it may have changed; what the Finance Toolkit
-        calculates itself is never cached. Set use_cached_data to False to switch this off, or to a string, e.g.
+        calculates itself is never cached. Set `use_cached_data` to False to switch this off, or to a string, e.g.
         "datasets", to store the cache in a specific location.
 
         The cache keeps track of what it already holds per ticker and per date range, so changing a parameter
@@ -226,7 +246,7 @@ class Toolkit:
         It is good to note that the Finance Toolkit will always attempt to acquire data from Financial Modeling Prep
         if an API key is set. If this isn't the case, the data comes from Yahoo Finance. In case you have an API key
         set and the current plan doesn't allow for the data to be collected, the Toolkit will automatically switch to
-        Yahoo Finance. You can disable this behaviour by setting the enforce_source variable to "FinancialModelingPrep".
+        Yahoo Finance. You can disable this behaviour by setting the `enforce_source` variable to "FinancialModelingPrep".
 
         For more information on the capabilities of the Finance Toolkit see here: https://www.jeroenbouma.com/projects/financetoolkit
 
@@ -247,8 +267,13 @@ class Toolkit:
             server reads and writes, False retrieves everything every time and a string is the path to a dedicated
             cache folder or database file. Defaults to None, which caches unless the FINANCE_TOOLKIT_CACHE_ENABLED environment
             variable is set to 0.
-            risk_free_rate (str): The risk-free rate identifier ('13w', '5y', '10y', '30y'). Based on US Treasury Yields.
-            Used for calculations like Excess Returns. Defaults to "10y".
+            risk_free_rate (str): The risk free rate of the calculations that use one, such as excess returns, the
+            Sharpe ratio, the CAPM and option prices. Options are: "13w", "5y", "10y" and "30y" (the US Treasury
+            yields of those maturities) and "eur_3m", "eur_6m", "eur_1y", "eur_2y", "eur_3y", "eur_5y", "eur_7y",
+            "eur_10y", "eur_15y", "eur_20y" and "eur_30y" (the spot rate of that maturity on the ECB's euro area
+            yield curve of the AAA-rated central governments, available from 6 September 2004). The euro spot
+            rates are continuously compounded at the source and converted to semi-annual compounding, the
+            convention of the Treasury yields, so every calculation reads them the same way. Defaults to "10y".
             benchmark_ticker (str | None): The benchmark ticker (e.g., 'SPY' for S&P 500). Used for comparative analysis
             (CAPM, Alpha, Beta). Defaults to "SPY". Set to None to disable benchmark comparison.
             enforce_source (str | None): Enforce data source ('FinancialModelingPrep' or 'YahooFinance').
@@ -307,7 +332,7 @@ class Toolkit:
             With currency="EUR", everything the Toolkit gives in money is in euros, as an investor in
             euros sees it:
 
-            - Historical data (get_historical_data, every period): Open, High, Low, Close, Adj Close and
+            - Historical data (the historical data, every period): Open, High, Low, Close, Adj Close and
               Dividends at the exchange rate of each day, from the currency each ticker and the Benchmark
               is listed in (prices in pence are divided by 100 first). The Return and Cumulative Return
               are calculated again from the converted prices, so a fund listed in US dollars earns the
@@ -316,10 +341,10 @@ class Toolkit:
               flat and the move of the rate lands in the return of its next trading day; a value at a
               date, such as the start and end of a stress scenario or of an attribution, takes the rate of
               that date.
-            - Financial statements: converted from the currency they are reported in, as convert_currency
+            - Financial statements: converted from the currency they are reported in, as `convert_currency`
               does to the listing currency, at the closing rate of each fiscal period for the balance
               sheet and the average rate of the fiscal period for the income and cash flow statement.
-              A currency always converts the statements, also when convert_currency is False or the FMP
+              A currency always converts the statements, also when `convert_currency` is False or the FMP
               plan is Free.
             - Company profiles, quotes and price targets (prices, market caps, dividends, ranges and
               averages), which are those of today, at the latest exchange rate, and the analyst
@@ -338,7 +363,8 @@ class Toolkit:
             yields stay rates), factor returns such as those of Fama and French, the Economics and Fixed
             Income modules, the Options module (it calculates on the prices as listed, so its strikes, option
             prices and Greeks are those of the contracts in its option chains),
-            intraday data (named in a warning), the exchange rates themselves and the other datasets of
+            intraday data (named in a warning), the exchange rates themselves (also a currency pair passed
+            as a ticker, such as EURUSD, which keeps its rate in USD) and the other datasets of
             the Toolkit that hold amounts as published (the price target history, the dividend and earnings
             calendars, earnings surprises, insider and institutional figures, executive compensation,
             segment revenues). A ticker whose listing currency is unknown is taken to be listed in the
@@ -359,7 +385,7 @@ class Toolkit:
             companies and stay empty, and so do the ratios built on them (P/E, EPS growth); ratios built
             on the market cap (EV/EBITDA, free cash flow yield) use the summed market cap of the tickers.
             The figures are only summed when they are in one currency (the currency of the historical
-            data with convert_currency, otherwise the reported currency); for tickers in different
+            data with `convert_currency`, otherwise the reported currency); for tickers in different
             currencies no Total is added and a warning says so.
 
         Fiscal periods and calendar periods:
@@ -398,7 +424,7 @@ class Toolkit:
         Point in time:
 
             A company files its figures weeks after a period ends, so a backtest that uses them from the
-            period end knows them before the market did. With point_in_time=True, a period counts from the
+            period end knows them before the market did. With `point_in_time`=True, a period counts from the
             first day its figures were public, which takes the filing dates FinancialModelingPrep reports:
 
                 - The Accepted Date of the SEC filing: that day, or the next day when the filing was
@@ -413,27 +439,32 @@ class Toolkit:
             used (a filing date within a week of the period end). Of five tickers of which three have
             filing dates, the results hold those three. A ticker with filing dates for some periods only
             keeps those periods; the periods without one are left empty, as are periods filed after
-            end_date. Prices and other data that do not come from the statements keep every ticker.
+            `end_date`. Prices and other data that do not come from the statements keep every ticker.
 
             The statements, and every ratio and model calculated from them, then hold only the periods
-            that were public on end_date, so end_date acts as the "as of" date. Daily ratios (show_daily)
+            that were public on `end_date`, so `end_date` acts as the "as of" date. Daily ratios (`show_daily`)
             apply each period's figures from that first day, so every day only sees what was public on
             it. The figures themselves are the ones the source reports today: a later restatement
             replaces the originally filed figures, as no source in the Toolkit keeps earlier versions.
 
             Analyst estimates have no history either: FinancialModelingPrep gives today's consensus for
-            every fiscal year. With point_in_time=True they only count when end_date lies within the last
+            every fiscal year. With `point_in_time`=True they only count when `end_date` lies within the last
             7 days, and then only for the latest period: the forward ratios keep the fiscal years after
             the last one filed, and the implied cost of capital and the Frankel-Lee value only the last
-            statement period, every earlier period being empty. With an earlier end_date the analyst
+            statement period, every earlier period being empty. With an earlier `end_date` the analyst
             estimates, and everything calculated from them, are empty. The monthly analyst
-            recommendations (get_analyst_recommendations) do have a history and are point in time.
+            recommendations (the analyst recommendations) do have a history and are point in time.
 
             Macroeconomic data is revised for months after it is first published. toolkit.economics gets
-            point_in_time from the Toolkit and then gives the US series that come from FRED as they were
+            `point_in_time` from the Toolkit and then gives the US series that come from FRED as they were
             first published (FRED's real-time archive, ALFRED), indexed by the day each was published;
             every other indicator and country is left out with a warning, as their publishers keep only
             their revised figures. This needs a FRED API key.
+
+            The factor backtests (the factor analysis of the ratios and the models, and
+            the factor portfolios) apply each period's figures from its filing day whether or not
+            `point_in_time` is set, and a period without one from the latest common deadline for filing
+            it: four months after the end of a fiscal year, three months after a quarter.
 
             ```python
             from financetoolkit import Toolkit
@@ -493,6 +524,13 @@ class Toolkit:
             tickers="AMZN",
             benchmark_ticker="^DJI",
             risk_free_rate="30y",
+            api_key="FINANCIAL_MODELING_PREP_KEY")
+
+        # A European stock against the euro area's 10-year AAA spot rate
+        toolkit = Toolkit(
+            tickers="ASML.AS",
+            benchmark_ticker="^STOXX50E",
+            risk_free_rate="eur_10y",
             api_key="FINANCIAL_MODELING_PREP_KEY")
         ```
         """
@@ -586,17 +624,16 @@ class Toolkit:
         if api_key:
             # Determines the plan, which drives the sleep timer, what is requested per call
             # and the currency conversion default. sleep_timer only decides on sleeping.
-            self._fmp_plan, invalid_api_key = _determine_subscription_plan(
-                api_key=api_key
-            )
+            # The check is no data of an answer, so it names no source.
+            with without_sources():
+                self._fmp_plan, invalid_api_key = _determine_subscription_plan(
+                    api_key=api_key
+                )
 
             if invalid_api_key:
                 self._enforce_source = "YahooFinance"
-                logger.error(
-                    "You have entered an invalid API key from Financial Modeling Prep. Obtain your API key for free "
-                    "and get 15% off the Premium plans by using the following affiliate link.\nThis also supports "
-                    "the project: https://www.jeroenbouma.com/fmp\nUsing Yahoo Finance as data source instead."
-                )
+                _report_refused_api_key()
+                logger.info("Using Yahoo Finance as data source instead.")
         else:
             # Without a key there is no plan to probe, and nothing paid is requested.
             self._fmp_plan = "Free"
@@ -685,6 +722,9 @@ class Toolkit:
         # and what every calculation on the converted data is told.
         self._listed_daily_historical_data: pd.DataFrame = pd.DataFrame()
         self._price_currencies: dict[str, str] | None = None
+        # The currency per symbol found so far, shared with the Toolkits of _other_toolkit, so
+        # a stress test's scenarios look each one up once and convert it alike.
+        self._known_price_currencies: dict[str, str] = {}
         self._price_exchange_rates: pd.DataFrame = pd.DataFrame()
         self._currency_warnings: list[str] = []
         # The prices from PRICE_LOOKBACK_DAYS before the start date that the technical
@@ -736,6 +776,8 @@ class Toolkit:
         self._balance_sheet_statement_growth: pd.DataFrame = pd.DataFrame()
         self._income_statement_growth: pd.DataFrame = pd.DataFrame()
         self._cash_flow_statement_growth: pd.DataFrame = pd.DataFrame()
+        # Collected only when a ratio needs a balance sheet item the statements lack.
+        self._yahoo_balance_sheet_statement: pd.DataFrame | None = None
         self._currencies: list = []
         self._statement_currencies: pd.Series = pd.Series()
         self._fiscal_year_adjustments: dict[str, list[dict]] = {}
@@ -806,18 +848,18 @@ class Toolkit:
         Give access to the Ratios module, the ratios that show the valuation, profitability, solvency, liquidity and
         efficiency of companies.
 
-        These ratios are divided into 5 categories which are efficiency, liquidity, profitability, solvency and
-        valuation. Each ratio is calculated using the data from the Toolkit module.
+        Financial ratios relate the figures of a company's financial statements to each other and to its share price,
+        so companies of different sizes and over different years can be compared. The Ratios module calculates them
+        from the financial statements and prices of the Toolkit, in five categories: efficiency, liquidity,
+        profitability, solvency and valuation.
 
-        Some examples of ratios are the Current Ratio, Debt to Equity Ratio, Return on Assets (ROA),
-        Return on Equity (ROE), Return on Invested Capital (ROIC), Return on Capital Employed (ROCE),
-        Price to Earnings Ratio (P/E), Price to Book Ratio (P/B), Price to Sales Ratio (P/S), Price
-        to Cash Flow Ratio (P/CF), Price to Free Cash Flow Ratio (P/FCF), Dividend Yield and
-        Dividend Payout Ratio.
+        Well-known examples are the Current Ratio, Debt to Equity Ratio, Return on Assets (ROA), Return on Equity
+        (ROE), Return on Invested Capital (ROIC), Return on Capital Employed (ROCE), Price to Earnings Ratio (P/E),
+        Price to Book Ratio (P/B), Price to Sales Ratio (P/S), Price to Cash Flow Ratio (P/CF), Price to Free Cash
+        Flow Ratio (P/FCF), Dividend Yield and Dividend Payout Ratio. Custom ratios can be defined next to them.
 
-        Next to that, it is also possible to define custom ratios.
-
-        See the following link for more information: https://www.jeroenbouma.com/projects/financetoolkit/docs/ratios
+        More information is in the [Ratios
+        documentation](https://www.jeroenbouma.com/projects/financetoolkit/docs/ratios).
 
         As an example:
 
@@ -860,6 +902,21 @@ class Toolkit:
         | Tax Rate Divergence                         |  0.0994 |  0.0023 |  0.017  |  -0.0295 |   0.1706 |
 
         """
+        return self._get_ratios()
+
+    def _get_ratios(self, as_filed: bool = False) -> "Ratios":
+        """
+        Builds the Ratios module on the data of the Toolkit.
+
+        Args:
+            as_filed (bool, optional): Whether the daily ratios apply each period's figures from
+                the day they were public (the filing day, else the period end plus the filing
+                deadline), as the factor backtests need, instead of from the day the Toolkit uses
+                elsewhere. Defaults to False.
+
+        Returns:
+            Ratios: The Ratios module.
+        """
         # Imported when first used, so the Finance Toolkit loads only what is needed.
         from financetoolkit.ratios.ratios_controller import Ratios  # noqa: PLC0415
         from financetoolkit.ratios.sources import (  # noqa: PLC0415
@@ -897,8 +954,18 @@ class Toolkit:
             analyst_estimates_conversion=lambda estimates: self._point_in_time_analyst_estimates(
                 self._convert_analyst_estimates(estimates)
             ),
-            period_end_dates=lambda: self._get_daily_start_dates(
-                self._get_module_statement("balance_sheet_statement", "Ratios")
+            period_end_dates=lambda: (
+                self._get_availability_dates(
+                    self._get_module_statement("balance_sheet_statement", "Ratios"),
+                    filing_deadline=True,
+                )
+                if as_filed
+                else self._get_daily_start_dates(
+                    self._get_module_statement("balance_sheet_statement", "Ratios")
+                )
+            ),
+            as_filed_function=(
+                None if as_filed else lambda: self._get_ratios(as_filed=True)
             ),
             currency_function=self._get_listing_currencies,
             gross_domestic_product_function=lambda: economics_model.get_gross_domestic_product(
@@ -915,6 +982,7 @@ class Toolkit:
                 quarterly=self._quarterly,
             ),
             profile=self._get_statement_profile,
+            yahoo_balance_function=self._get_yahoo_balance_sheet_statement,
         )
 
         if self._portfolio_weights:
@@ -928,10 +996,13 @@ class Toolkit:
         Give access to the Models module, the valuation and decomposition models of companies, such as DuPont and the
         discounted cash flow.
 
-        The Models module is meant to execute well-known models such as DUPONT and the Discounted Cash Flow (DCF)
-        model. These models are also directly related to the data retrieved from the Toolkit module.
+        The Models module applies well-known financial models to the data of the Toolkit: valuation models such as the
+        Discounted Cash Flow (DCF), the Gordon Growth Model and residual income, decompositions such as the DuPont
+        analysis, distress and earnings quality scores such as the Altman Z-Score, the Piotroski Score and the Beneish
+        M-Score, and measures of value creation such as the Economic Value Added.
 
-        See the following link for more information: https://www.jeroenbouma.com/projects/financetoolkit/docs/models
+        More information is in the [Models
+        documentation](https://www.jeroenbouma.com/projects/financetoolkit/docs/models).
 
         As an example:
 
@@ -1007,6 +1078,10 @@ class Toolkit:
             period_end_dates=lambda: self._get_daily_start_dates(
                 self._get_module_statement("balance_sheet_statement", "Models")
             ),
+            filing_dates=lambda: self._get_availability_dates(
+                self._get_module_statement("balance_sheet_statement", "Models"),
+                filing_deadline=True,
+            ),
             sp500_function=lambda start, end: market_model.get_sp500_data(
                 start, end, self._other_toolkit, self._api_key, self._fmp_plan
             ),
@@ -1023,15 +1098,18 @@ class Toolkit:
         """
         Give access to the Options module, the option prices and Greeks of the tickers.
 
-        The Options Module is meant to provide Options valuations based on real market data. This includes the
-        Black-Scholes model and in the future the Binomial model and the Monte Carlo model. It also includes all
-        available first-order, second-order and third-order Greeks such as Delta, Gamma, Theta, Vega, Rho, Charm,
-        Vanna, Vomma, Veta, Speed and Zomma.
+        The Options module values options on the tickers from real market data. It prices them with the Black-Scholes
+        model, the Binomial model, Monte Carlo simulation and models such as Heston-Nandi and CEV, values exotic
+        options such as barrier, Asian and lookback options, and calculates the first-order, second-order and
+        third-order Greeks such as Delta, Gamma, Theta, Vega, Rho, Charm, Vanna, Vomma, Veta, Speed and Zomma.
 
-        It gives insights in the sensitivity of an option to changes in the underlying asset price, volatility,
-        years to maturity, dividend yilds and interest rates and several derivatives of these sensitivities.
+        The Greeks show how sensitive an option is to changes in the underlying asset price, the volatility, the years
+        to maturity, the dividend yield and the interest rate, and how those sensitivities change in turn. Next to
+        that, the module reads the market's option chains for implied volatility, its skew and surface, the put-call
+        ratio and the risk-neutral density.
 
-        See the following link for more information: https://www.jeroenbouma.com/projects/financetoolkit/docs/options
+        More information is in the [Options
+        documentation](https://www.jeroenbouma.com/projects/financetoolkit/docs/options).
 
         As an example:
 
@@ -1106,21 +1184,22 @@ class Toolkit:
         """
         Give access to the Technicals module, the technical indicators of the tickers' prices.
 
-        The Technicals Module contains nearly 50 Technical Indicators that can be used to analyse companies. These
-        indicators are divided into 3 categories: breadth, overlap and volatility. Each indicator is calculated using
-        the data from the Toolkit module, from a year of prices before the start date onwards, so that averages
-        smoothed over a window (RSI, ATR, ADX, MACD and moving averages) have their full history on the start date and
-        an indicator's value on a day doesn't depend on the start date. Running totals (On-Balance Volume,
-        Accumulation/Distribution Line, Negative and Positive Volume Index and the market breadth totals) start at the
-        start date.
+        Technical indicators are calculated from prices and volumes to describe trends, momentum, volatility and the
+        breadth of the market. The Technicals module groups them into breadth, momentum, overlap, volatility, cycle
+        and pattern indicators, with tools for seasonality and labeling next to them. Well-known examples are the
+        Average Directional Index (ADX), the Accumulation/Distribution Line (ADL), the Average True Range (ATR), the
+        Bollinger Bands (BBANDS), the Commodity Channel Index (CCI), the Chaikin Oscillator (CHO), the Chaikin Money
+        Flow (CMF), the Double Exponential Moving Average (DEMA), the Exponential Moving Average (EMA) and the Moving
+        Average Convergence Divergence (MACD).
 
-        Some examples of technical indicators are the Average Directional Index (ADX), the
-        Accumulation/Distribution Line (ADL), the Average True Range (ATR), the Bollinger Bands (BBANDS),
-        the Commodity Channel Index (CCI), the Chaikin Oscillator (CHO), the Chaikin Money Flow (CMF),
-        the Double Exponential Moving Average (DEMA), the Exponential Moving Average (EMA) and
-        the Moving Average Convergence Divergence (MACD).
+        Each indicator is calculated from the prices of the Toolkit, from a year of prices before the start date
+        onwards, so that averages smoothed over a window (RSI, ATR, ADX, MACD and moving averages) have their full
+        history on the start date and an indicator's value on a day doesn't depend on the start date. Running totals
+        (On-Balance Volume, Accumulation/Distribution Line, Negative and Positive Volume Index and the market breadth
+        totals) start at the start date.
 
-        See the following link for more information: https://www.jeroenbouma.com/projects/financetoolkit/docs/technicals
+        More information is in the [Technicals
+        documentation](https://www.jeroenbouma.com/projects/financetoolkit/docs/technicals).
 
         As an example:
 
@@ -1173,14 +1252,14 @@ class Toolkit:
         """
         Give access to the Performance module, the risk-adjusted returns of the tickers against a benchmark.
 
-        The Performance Module is meant to calculate metrics related to the risk-return relationship. These are things
-        such as Beta, Sharpe Ratio, Sortino Ratio, CAPM, Alpha and the Treynor Ratio.
+        Performance measures relate the return of an investment to the risk taken for it, often against a benchmark,
+        which raw returns alone don't show. The Performance module calculates them for the tickers of the Toolkit:
+        Beta, the Sharpe Ratio, the Sortino Ratio, the Capital Asset Pricing Model (CAPM), Alpha, the Treynor Ratio
+        and factor models such as those of Fama and French. It is closely related to the Risk module, which measures
+        the risk itself, such as the Value at Risk (VaR) and the Maximum Drawdown.
 
-        It gives insights in the performance a stock has to e.g. a benchmark that is not easily identified by
-        looking at the raw data. This class is closely related to the Risk class which highlights things
-        such as Value at Risk (VaR) and Maximum Drawdown.
-
-        See the following link for more information: https://www.jeroenbouma.com/projects/financetoolkit/docs/performance
+        More information is in the [Performance
+        documentation](https://www.jeroenbouma.com/projects/financetoolkit/docs/performance).
 
         As an example:
 
@@ -1243,6 +1322,9 @@ class Toolkit:
             returns_function=self._other_returns,
             market_cap_function=lambda: self.ratios.get_market_cap(show_daily=True),
             profile=self._get_statement_profile,
+            currency_returns_function=(
+                self._get_currency_returns if self._currency else None
+            ),
         )
 
         if self._portfolio_weights:
@@ -1255,18 +1337,18 @@ class Toolkit:
         """
         Give access to the Risk module, the measures of the downside and volatility of the tickers' returns.
 
-        The Risk Module is meant to calculate metrics related to risk such as Value at Risk (VaR), Conditional Value
-        at Risk (cVaR), EMWA/GARCH models and similar models. It also houses cross-asset systemic risk and liquidity
-        measures (CoVaR, Marginal Expected Shortfall, SRISK, Tail Dependence, Amihud Illiquidity, Roll Spread).
+        Risk measures describe how much and how badly an investment can lose, which is not easily seen from its
+        prices. The Risk module calculates them for the tickers of the Toolkit: the Value at Risk (VaR), the
+        Conditional Value at Risk (CVaR), drawdowns, EWMA and GARCH volatility models and similar measures. It also
+        holds cross-asset systemic risk and liquidity measures (CoVaR, Marginal Expected Shortfall, SRISK, Tail
+        Dependence, Amihud Illiquidity, Roll Spread).
 
-        Note that the time-series diagnostic and econometric tests (unit root tests, cointegration, Granger
-        causality, ARCH-LM, Jarque-Bera and similar tests) live in the separate Econometrics module instead.
+        The Risk module is closely related to the Performance module, which relates returns to risk with measures such
+        as the Sharpe Ratio and Sortino Ratio. The time-series diagnostic and econometric tests (unit root tests,
+        cointegration, Granger causality, ARCH-LM, Jarque-Bera and similar tests) are in the Econometrics module.
 
-        It gives insights in the risk a stock composes that is not perceived as easily by looking at the data.
-        This class is closely related to the Performance class which highlights things such as Sharpe Ratio and
-        Sortino Ratio.
-
-        See the following link for more information: https://www.jeroenbouma.com/projects/financetoolkit/docs/risk
+        More information is in the [Risk
+        documentation](https://www.jeroenbouma.com/projects/financetoolkit/docs/risk).
 
         As an example:
 
@@ -1354,24 +1436,25 @@ class Toolkit:
         """
         Give access to the Econometrics module, the regressions and statistical tests of the tickers' returns.
 
-        The module runs this Toolkit's price/return data through least
-        squares and test statistics of its own and the estimators of `statsmodels` and `linearmodels` -- regression
+        Econometrics applies statistical methods to economic and financial data to estimate relationships and test
+        them. The Econometrics module runs the prices and returns of the Toolkit through least squares and test
+        statistics of its own and the estimators of statsmodels and linearmodels: regression
         (OLS/WLS/GLS/Logit/Probit/Quantile), panel data (Fixed/Random Effects, Hausman), causal inference (IV-2SLS,
-        Difference-in-Differences, Regression Discontinuity, Propensity Score Matching), specification/hypothesis
+        Difference-in-Differences, Regression Discontinuity, Propensity Score Matching), specification and hypothesis
         tests (Breusch-Pagan, White, Durbin-Watson, VIF, RESET, Chow, t/F/LR/Wald tests), stationarity (Augmented
         Dickey-Fuller, KPSS, Phillips-Perron, Zivot-Andrews unit root tests), long-run equilibrium relationships
-        (Engle-Granger and Johansen cointegration), predictive lead-lag relationships (Granger causality), model/
+        (Engle-Granger and Johansen cointegration), predictive lead-lag relationships (Granger causality), model and
         residual diagnostics (ARCH-LM, Jarque-Bera, Ljung-Box, Variance Ratio, CUSUM), forecast comparison
-        (Diebold-Mariano), and time series forecasting (ARIMA, VAR, VECM).
+        (Diebold-Mariano) and time series forecasting (ARIMA, VAR, VECM).
 
-        This class is closely related to the Risk class, which houses the risk measures (VaR,
-        CVaR, GARCH) that these tests often inform the choice of.
+        It is closely related to the Risk module, which holds the risk measures (VaR, CVaR, GARCH) that these tests
+        often inform the choice of.
 
-        The module works without further installs. The methods built on `statsmodels` or
-        `linearmodels` need the optional extra, `pip install financetoolkit[econometrics]`, and
-        say so in their docstrings.
+        The module works without further installs. The methods built on statsmodels or linearmodels need the optional
+        extra, `pip install financetoolkit[econometrics]`, and say so in their docstrings.
 
-        See the following link for more information: https://www.jeroenbouma.com/projects/financetoolkit/docs/econometrics
+        More information is in the [Econometrics
+        documentation](https://www.jeroenbouma.com/projects/financetoolkit/docs/econometrics).
 
         As an example:
 
@@ -1417,7 +1500,7 @@ class Toolkit:
         calculations that are rounded once at the end. With a currency, its prices are in
         that currency.
         """
-        return Toolkit(
+        toolkit = Toolkit(
             tickers=tickers,
             api_key=self._api_key,
             start_date=start,
@@ -1429,6 +1512,9 @@ class Toolkit:
             rounding=None,
             currency=currency,
         )
+        toolkit._known_price_currencies = self._known_price_currencies  # noqa: SLF001
+
+        return toolkit
 
     def _other_returns(self, tickers: list[str], period: str) -> pd.DataFrame:
         """
@@ -1449,11 +1535,12 @@ class Toolkit:
         """
         Give access to the ETF module, the analysis of the funds of the Toolkit.
 
-        The ETF module analyzes the Toolkit's exchange traded funds (and other funds): their holdings, sector and
+        Exchange traded funds and other funds hold a basket of assets, so analyzing one means looking through to what
+        it holds and how well it does its job. The ETF module covers the Toolkit's funds: their holdings, sector and
         country weightings, profile and premium or discount to NAV, how closely they track the Benchmark, how
         concentrated and how much alike they are, what their holdings are valued at and how liquid they are.
 
-        See the following link for more information: https://www.jeroenbouma.com/projects/financetoolkit/docs/etf
+        More information is in the [ETF documentation](https://www.jeroenbouma.com/projects/financetoolkit/docs/etf).
 
         As an example:
 
@@ -1507,21 +1594,22 @@ class Toolkit:
     @property
     def portfolio(self) -> "PortfolioConstruction":
         """
-        Give access to the Portfolio Construction module, the optimal weights and analysis of portfolios of the tickers.
+        Give access to the Portfolio Construction module, the optimal weights and analysis of portfolios of the
+        tickers.
 
-        The module builds and examines portfolios from the assets
-        of this Toolkit: optimal weights (minimum variance, maximum Sharpe ratio, mean-variance, risk parity,
-        Hierarchical Risk Parity, inverse volatility, minimum CVaR, Black-Litterman, maximum diversification, minimum
-        tracking error and growth optimal), the efficient frontier, risk contributions, historical stress tests,
-        look-through exposure of funds and a Brinson-Fachler attribution against the benchmark.
+        Portfolio construction decides how much of each asset to hold. The Portfolio Construction module builds and
+        examines portfolios from the assets of the Toolkit: optimal weights (minimum variance, maximum Sharpe ratio,
+        mean-variance, risk parity, Hierarchical Risk Parity, inverse volatility, minimum CVaR, Black-Litterman,
+        maximum diversification, minimum tracking error and growth optimal), the efficient frontier, risk
+        contributions, historical stress tests, look-through exposure of funds and a Brinson-Fachler attribution
+        against the benchmark.
 
-        When the Toolkit comes from a Portfolio (`Portfolio.toolkit`), the methods that take
-        weights use the Portfolio's latest weights by default.
+        When the Toolkit comes from a Portfolio (`Portfolio.toolkit`), the methods that take weights use the
+        Portfolio's latest weights by default. The value and returns of a portfolio you hold, from its transactions,
+        holdings or weights over time, come from the `Portfolio` class instead.
 
-        To follow the value and returns of a portfolio you hold, from its transactions,
-        holdings or weights over time, use the `Portfolio` class instead.
-
-        See the following link for more information: https://www.jeroenbouma.com/projects/financetoolkit/docs/portfolio-optimization
+        More information is in the [Portfolio Optimization
+        documentation](https://www.jeroenbouma.com/projects/financetoolkit/docs/portfolio-optimization).
 
         As an example:
 
@@ -1560,7 +1648,10 @@ class Toolkit:
             price_function=lambda tickers, start, end: funds_model.get_prices(
                 tickers, start, end, self._other_toolkit, self._currency
             ),
-            profile_function=self.get_profile if self._api_key else lambda: None,
+            profile_function=(
+                self._get_profile_with_fund_marks if self._api_key else lambda: None
+            ),
+            market_cap_function=self._get_market_caps if self._api_key else None,
             fund_function=lambda kind, tickers: funds_model.get_fund_weights(
                 kind,
                 tickers,
@@ -1589,18 +1680,19 @@ class Toolkit:
         """
         Give access to the Fixed Income module, the bond prices, yields and rates.
 
-        This module contains a wide variety of fixed income related calculations such as the Effective Yield, the
-        Macaulay Duration, the Modified Duration, the Convexity, the Yield to Maturity and models such as Black and
-        Bachelier to valuate derivative instruments such as Swaptions.
+        Fixed income covers bonds, loans and the interest rates they are priced from. The Fixed Income module
+        calculates bond measures such as the Effective Yield, the Macaulay Duration, the Modified Duration, the
+        Convexity and the Yield to Maturity, builds and fits yield curves, and values derivatives such as swaptions
+        with models such as Black and Bachelier. It also collects market data from central banks, governments and
+        index providers: central bank rates, government bond yields and yield curves, swap and inflation rates, and
+        the ICE BofA indices such as the ICE BofA US High Yield Index, the ICE BofA US Corporate Index and the ICE
+        BofA US Treasury Index.
 
-        Next to that, it is also possible to acquire Central Bank Rates and ICE BofA Indices such as the
-        ICE BofA US High Yield Index, the ICE BofA US Corporate Index and the ICE BofA US Treasury Index.
+        The module is also available on its own, with `from financetoolkit import FixedIncome`, without the rest of
+        the Toolkit.
 
-        Note that this class can also be directly accessed by importing the FixedIncome class directly via
-        from financetoolkit import FixedIncome. This is useful if you only want to use the FixedIncome class
-        and not the other classes within the Toolkit module.
-
-        See the following link for more information: https://www.jeroenbouma.com/projects/financetoolkit/docs/fixedincome
+        More information is in the [Fixed Income
+        documentation](https://www.jeroenbouma.com/projects/financetoolkit/docs/fixedincome).
 
         As an example:
 
@@ -1652,19 +1744,22 @@ class Toolkit:
         """
         Give access to the Economics module, the macroeconomic data of countries.
 
-        This module contains a wide variety of economic data obtained from OECD. These include things such as the
-        Consumer Price Index (CPI), the Producer Price Index (PPI), the Unemployment Rate, the GDP Growth Rate, the
-        Long and Short Term Interest Rate and the Consumer Confidence Index.
+        Macroeconomic data describes the economy of a country as a whole: its output, prices, jobs, trade, government
+        finances and financial conditions. The Economics module collects this data from the statistical offices,
+        central banks and international organizations that publish it, such as the OECD, the IMF, the World Bank, the
+        BIS, Eurostat and FRED. It covers series such as the Consumer Price Index (CPI), the Producer Price Index
+        (PPI), the Unemployment Rate, the GDP Growth Rate, the Long and Short Term Interest Rate and the Consumer
+        Confidence Index.
 
-        Note that this class can also be directly accessed by importing the Economics class directly via
-        from financetoolkit import Economics. This is useful if you only want to use the Economics class
-        and not the other classes within the Toolkit module.
+        The module is also available on its own, with `from financetoolkit import Economics`, without the rest of the
+        Toolkit.
 
-        A Toolkit created with point_in_time=True gives an Economics module with point_in_time=True: the US
-        series from FRED as first published, indexed by the day they were published, and the other methods
-        left out (see the Economics class).
+        A Toolkit created with `point_in_time`=True gives an Economics module with `point_in_time`=True: the US series
+        from FRED as first published, indexed by the day they were published, and the other methods left out (see the
+        Economics class).
 
-        See the following link for more information: https://www.jeroenbouma.com/projects/financetoolkit/docs/economics
+        More information is in the [Economics
+        documentation](https://www.jeroenbouma.com/projects/financetoolkit/docs/economics).
 
         As an example:
 
@@ -1708,7 +1803,7 @@ class Toolkit:
     def _add_basket_total(self, statement: pd.DataFrame) -> pd.DataFrame:
         """
         Adds the "Total" of the tickers to a financial statement when the Toolkit analyses them
-        as a basket, see helpers.add_basket_total.
+        as a basket, see `helpers.add_basket_total`.
 
         The figures are summed in the currency they are in: the currency of the historical data
         when the statements are converted to it, otherwise the reported currency. When the tickers
@@ -1828,7 +1923,10 @@ class Toolkit:
         Returns:
             pd.Series: The currency per ticker, empty when it is unknown.
         """
-        statistics = self.get_historical_statistics()
+        # The currency is a detail of the lookup, not data of the answer, so the answer
+        # names only the source of its own data.
+        with without_sources():
+            statistics = self.get_historical_statistics()
         if isinstance(statistics, pd.Series):
             currencies = pd.Series({self._tickers[0]: statistics.get("Currency")})
         elif statistics.empty or "Currency" not in statistics.index:
@@ -1845,10 +1943,11 @@ class Toolkit:
         """
         Get the profile of every ticker: what the company is, where it is listed and how large it is.
 
-        These include important metrics such as the beta, market capitalization, currency, isin, industry, and ipo
-        date that give an overall understanding about the company.
+        A company profile sums up what a company is, where it is listed and how large it is, as Financial Modeling
+        Prep publishes it. It holds key figures such as the beta, market capitalization, currency, ISIN, industry and
+        IPO date, which together give an overall understanding of the company.
 
-        Also known as: company description, sector, industry, CEO, employee count.
+        Also known as: company profile, company overview.
 
         Data source:
         - FinancialModelingPrep, Company Profile Data (profile):
@@ -1923,15 +2022,24 @@ class Toolkit:
                 if ticker not in self._invalid_tickers
             ]
 
-        return self._profile
+        return self._profile.drop(index=["isEtf", "isFund"], errors="ignore")
+
+    def _get_profile_with_fund_marks(self) -> pd.DataFrame | None:
+        """
+        The profile with the two rows `get_profile` leaves out, `isEtf` and `isFund` as the
+        provider gives them, which tell a stock from a fund for the look-through bounds
+        of the Portfolio module.
+        """
+        return None if self.get_profile() is None else self._profile
 
     def get_quote(self, show_columns: str | list[str] | None = None):
         """
         Get the latest quote of every ticker, its price and trading statistics.
 
-        Get the quote of the specified tickers: the price and its change, the day's open, low and high, the previous
-        close, the year low and high, the 50 and 200 day average prices, the volume, the market capitalization, the
-        exchange and the time of the quote.
+        A quote is the latest price of a ticker with its trading statistics, as Financial Modeling Prep publishes it:
+        the price and its change, the day's open, low and high, the previous close, the year low and high, the 50 and
+        200 day average prices, the volume, the market capitalization, the exchange and the time of the quote.
+        Together they show where a ticker trades right now and how that compares with its recent range and averages.
 
         Also known as: real-time price, current stock price, live quote.
 
@@ -2021,12 +2129,12 @@ class Toolkit:
 
     def get_rating(self, show_columns: str | list[str] | None = None):
         """
-        Get the rating of the specified tickers: a letter rating and an overall score based on six scores from 1
-        (weak) to 5 (strong).
+        Get the rating of every ticker: a letter rating and an overall score based on six scores from 1 (weak) to 5
+        (strong).
 
-        These scores are:
+        The rating is Financial Modeling Prep's quantitative assessment of a company: a letter rating and an overall
+        score (the Rating Score), built from six scores that each run from 1 (weak) to 5 (strong). The six scores are:
 
-        - An overall rating (the letter rating and the Rating Score)
         - Discounted Cash Flow (DCF)
         - Return on Equity (ROE)
         - Return on Assets (ROA)
@@ -2126,22 +2234,24 @@ class Toolkit:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Obtain analyst estimates regarding revenues, EBITDA, EBIT, Net Income SGA Expenses and EPS, with the number of
-        analysts behind the revenue ("Number of Analysts Revenue") and the EPS ("Number of Analysts EPS") consensus.
+        Get the analyst estimates of revenues, EBITDA, EBIT, Net Income, SGA Expenses and EPS, with the number of
+        analysts behind the consensus.
 
-        The estimates are the current consensus for each fiscal period, labelled like the
-        financial statements with the calendar year (or quarter) holding most of the fiscal
-        period: NVIDIA's fiscal year ending in January 2029 is 2028. The source has no
-        date on which each estimate was made.
-        The analyst counts show how much an estimate rests on: far-out years are often
-        covered by a few analysts for EPS while many more still give a revenue estimate,
-        and a consensus of one or two analysts is an opinion rather than a consensus. The
-        forward ratios (e.g. `get_forward_price_earnings_ratio`) take a minimum number of analysts to
-        leave such periods out.
+        Analyst estimates are the forecasts of the analysts who follow a company, combined into a consensus for each
+        fiscal period. Financial Modeling Prep publishes the current consensus for revenues, EBITDA, EBIT, net income,
+        SGA expenses and EPS, with the number of analysts behind the revenue and the EPS consensus. The periods are
+        labelled like the financial statements, with the calendar year (or quarter) holding most of the fiscal period:
+        NVIDIA's fiscal year ending in January 2025 is labelled 2024. The source has no date on which each estimate was
+        made.
 
-        Note that this information requires a Premium FMP subscription.
+        The analyst counts show how much an estimate rests on: far-out years are often covered by a few analysts for
+        EPS while many more still give a revenue estimate, and a consensus of one or two analysts is an opinion rather
+        than a consensus. The forward ratios, such as the forward price-to-earnings ratio, take a minimum number of
+        analysts to leave such periods out.
 
-        Also known as: earnings estimates, revenue estimates, analyst consensus.
+        This data requires a Premium FMP subscription.
+
+        Also known as: earnings estimates, revenue estimates, consensus estimates.
 
         Data source:
         - FinancialModelingPrep, Financial Estimates (analyst-estimates):
@@ -2172,9 +2282,11 @@ class Toolkit:
         - FinancialModelingPrep keeps the latest estimate for every fiscal year, so the fiscal
         years already reported show today's estimates and look ahead: they are not the estimates
         known before those years were reported.
-        - With point_in_time, only the fiscal years after each ticker's last period filed by the
+        - With `point_in_time`, only the fiscal years after each ticker's last period filed by the
         end date are kept, and only with an end date within the last 7 days; with an earlier end
         date the estimates are empty (see "Point in time" on the Toolkit).
+        - The analyst counts are "Number of Analysts Revenue" and "Number of Analysts EPS". The forward ratios are
+          functions such as the forward price earnings ratio.
 
         As an example:
 
@@ -2193,14 +2305,14 @@ class Toolkit:
 
         Which returns:
 
-        |                                    |    2026 |    2027 |    2028 |   2029 |   2030 |
-        |:-----------------------------------|--------:|--------:|--------:|-------:|-------:|
-        | ('NVDA', 'Estimated EPS Average')  |  9.2906 | 15.8077 | 21.3755 | 25.6   | 33.19  |
-        | ('NVDA', 'Number of Analysts EPS') | 33      | 32      | 20      |  9     | 10     |
-        | ('AMD', 'Estimated EPS Average')   |  7.9762 | 17.4457 | 25.6269 | 34.46  | 44.395 |
-        | ('AMD', 'Number of Analysts EPS')  | 28      | 31      | 22      | 10     | 10     |
-        | ('AVGO', 'Estimated EPS Average')  | 11.6843 | 19.3182 | 30.6326 | 47.325 | 64.01  |
-        | ('AVGO', 'Number of Analysts EPS') | 27      | 28      | 17      |  3     |  1     |
+        |      |                        |    2026 |    2027 |    2028 |    2029 |   2030 |
+        |:-----|:-----------------------|--------:|--------:|--------:|--------:|-------:|
+        | NVDA | Estimated EPS Average  |  9.6308 | 16.5757 | 21.919  | 25.1343 | 27     |
+        | NVDA | Number of Analysts EPS | 31      | 34      | 21      | 11      | 16     |
+        | AMD  | Estimated EPS Average  |  8.0814 | 17.8075 | 26.117  | 33.9157 | 45.124 |
+        | AMD  | Number of Analysts EPS | 30      | 32      | 22      | 10      | 10     |
+        | AVGO | Estimated EPS Average  | 11.6809 | 19.2777 | 30.3502 | 40.4831 | 64.01  |
+        | AVGO | Number of Analysts EPS | 28      | 29      | 17      |  2      |  1     |
         """
         if not self._api_key:
             logger.error(
@@ -2281,18 +2393,17 @@ class Toolkit:
         """
         Get the earnings releases of the tickers, the reported and expected earnings per share and revenue.
 
-        You have the option to obtain the actual dates or to convert to the corresponding quarters.
+        The earnings calendar of Financial Modeling Prep holds every earnings release of the tickers with the reported
+        and the estimated earnings per share (EPS) and revenue, either on the actual release dates or on the quarters
+        they belong to. Companies release their earnings every quarter, and analysts estimate the EPS and revenue
+        beforehand. The releases cover the Toolkit's start and end date; when the end date is today or later (the
+        default), the scheduled releases after today are included too, with the estimates and without reported figures
+        yet.
 
-        Filtered to this Toolkit instance's start and end date; when the end date is
-        today or later (the default), the scheduled releases after today are included too,
-        with the estimates and without reported figures yet.
+        The surprise is the reported EPS against the estimate, usually as a percentage of the estimate. The size of
+        the surprise and the share price reaction to it come from the earnings surprise.
 
-        Note that this information requires a Premium FMP subscription.
-
-        The surprise is the reported EPS against the estimate, usually as a percentage of the
-        estimate. Most companies report above the consensus, so a small beat is the norm, and
-        the share price tends to react to the size of the surprise, to revenue against its
-        estimate and to the guidance given on the call rather than to a beat as such.
+        This data requires a Premium FMP subscription.
 
         Also known as: earnings dates, earnings schedule, reporting date.
 
@@ -2408,48 +2519,47 @@ class Toolkit:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Calculate how far each reported EPS and revenue came in above or below the analyst
-        consensus, and how the share price reacted to it, in one table per announcement.
+        Calculate how far each reported EPS and revenue came in above or below the analyst consensus, and how the
+        share price reacted to it, in one table per announcement.
+
+        An earnings surprise is how far a company's reported earnings per share (EPS) or revenue came in above or
+        below what analysts expected, and the share price reaction shows how the market took it. Each announcement is
+        measured as follows:
 
         - The EPS Surprise and Revenue Surprise are (reported - estimate) / |estimate|.
-        - The SUE (standardized unexpected earnings) divides the EPS surprise (reported -
-          estimate) by the sample standard deviation of the EPS surprises of the
-          announcements in the SUE window before it. Only surprises known at the time are used, so it can be
-          compared across companies and over time. This follows Livnat and Mendenhall (2006),
-          "Comparing the Post-Earnings Announcement Drift for Surprises Calculated from Analyst
-          and Time Series Forecasts", with the analyst consensus as the expectation. Bernard
-          and Thomas (1989), "Post-Earnings-Announcement Drift: Delayed Price Response or Risk
-          Premium?", scale a time-series surprise the same way and show that shares keep
-          drifting in the direction of the SUE for weeks after the announcement.
-        - The Reaction compounds the share's (dividend-adjusted) returns over the trading days
-          from window days before to window days after the announcement. Day 0 is the
-          announcement date or, when that isn't a trading day, the next one.
-        - The Benchmark Reaction is the benchmark's return between the same dates, and the
-          Abnormal Reaction is the Reaction minus the Benchmark Reaction (a market-adjusted
-          return). Both need the Toolkit's benchmark_ticker.
-        - The Analyst Optimism is (estimate - reported) / P and the Forecast Error |estimate -
-          reported| / P, with P the share price at the close before day 0 (Frankel and Lee,
-          1998). A positive optimism is a consensus that was too high; scaled by the price, both
-          compare across companies.
-        - The Surprise Streak counts the announcements in a row that beat (+1, +2, ...) or missed
-          (-1, -2, ...) the consensus, the earnings streak of Loh and Warachka (2012), who find
-          that investors underreact to a streak of surprises of the same sign.
+        - The SUE (standardized unexpected earnings) divides the EPS surprise (reported - estimate) by the sample
+          standard deviation of the EPS surprises of the announcements in the SUE window before it. Only surprises
+          known at the time are used, so it can be compared across companies and over time. This follows Livnat and
+          Mendenhall (2006), "Comparing the Post-Earnings Announcement Drift for Surprises Calculated from Analyst and
+          Time Series Forecasts", with the analyst consensus as the expectation. Bernard and Thomas (1989),
+          "Post-Earnings-Announcement Drift: Delayed Price Response or Risk Premium?", scale a time-series surprise
+          the same way and show that shares keep drifting in the direction of the SUE for weeks after the
+          announcement.
+        - The Reaction compounds the share's (dividend-adjusted) returns over the trading days from window days before
+          to window days after the announcement. Day 0 is the announcement date or, when that isn't a trading day, the
+          next one.
+        - The Benchmark Reaction is the benchmark's return between the same dates, and the Abnormal Reaction is the
+          Reaction minus the Benchmark Reaction (a market-adjusted return). Both need the Toolkit's `benchmark_ticker`.
+        - The Analyst Optimism is (estimate - reported) / P and the Forecast Error |estimate - reported| / P, with P
+          the share price at the close before day 0 (Frankel and Lee, 1998). A positive optimism is a consensus that
+          was too high; scaled by the price, both compare across companies. P is the close as traded, as the EPS of
+          that day is: the dividend-adjusted close falls with every later dividend. It is taken in the currency and
+          unit of the EPS, which FinancialModelingPrep publishes in dollars for a listing in dollars and in the
+          currency the company reports in for any other listing (pounds or dollars for a London share quoted in
+          pence), so both measures are the same with any currency of the Toolkit. A company that changed the
+          currency it reports in has each announcement taken in the currency of the period it reports on.
+        - The Surprise Streak counts the announcements in a row that beat (+1, +2, ...) or missed (-1, -2, ...) the
+          consensus, the earnings streak of Loh and Warachka (2012), who find that investors underreact to a streak of
+          surprises of the same sign.
 
-        The source doesn't say whether a company reported before the open or after the close.
-        The default window of 1 covers days -1, 0 and +1, so the reaction is captured either
-        way: on day 0 for a report before the open and on day +1 for one after the close. This
-        is the three-day window of the post-earnings drift literature.
+        The source doesn't say whether a company reported before the open or after the close. A window of one day on
+        either side, the default, covers days -1, 0 and +1, so the reaction is captured either way: on day 0 for a
+        report before the open and on day +1 for one after the close. This is the three-day window of the
+        post-earnings drift literature.
 
-        Each ticker's own trading days are used. An announcement too close to the start date
-        or end date of the Toolkit for its window has no reaction, and the SUE needs as many
-        earlier announcements as its window. The full reporting history is retrieved for this, so it is
-        usually available.
+        This data requires a Premium FMP subscription.
 
-        Note that this information requires a Premium FMP subscription.
-
-        Also known as: earnings surprise, earnings beat or miss, standardized unexpected
-        earnings, SUE, earnings reaction, post-earnings announcement drift (PEAD), analyst
-        optimism, forecast error, forecast accuracy, earnings streak, beat streak.
+        Also known as: earnings beat or miss, standardized unexpected earnings, SUE, forecast error.
 
         For more information, see the following papers:
 
@@ -2459,6 +2569,8 @@ class Toolkit:
           Premium?" Journal of Accounting Research, 27 (Supplement), 1-36.
         - Loh, R. K., and Warachka, M. (2012). "Streaks in Earnings Surprises and the Cross-Section of Stock Returns."
           Management Science, 58(7), 1305-1321.
+        - Frankel, R., and Lee, C. M. C. (1998). "Accounting Valuation, Market Expectation, and Cross-Sectional Stock
+          Returns." Journal of Accounting and Economics, 25(3), 283-319.
 
         Data source:
         - FinancialModelingPrep, Earnings Report (earnings):
@@ -2487,6 +2599,11 @@ class Toolkit:
                 Revenue, Estimated Revenue, Revenue Surprise, SUE, Reaction, Analyst Optimism,
                 Forecast Error, Surprise Streak, Benchmark Reaction and Abnormal Reaction. The
                 surprises, reactions, optimism and error are decimals (0.05 is 5%).
+
+        Notes:
+            - Each ticker's own trading days are used. An announcement too close to the start date or end date of the
+              Toolkit for its window has no reaction, and the SUE needs as many earlier announcements as its window.
+              The full reporting history is retrieved for this, so it is usually available.
 
         As an example:
 
@@ -2555,6 +2672,7 @@ class Toolkit:
             return pd.DataFrame()
 
         prices = historical_data["Adj Close"]
+        closes = self._get_close_in_eps_currency(historical_data.get("Close", prices))
         # A date only another ticker traded on is filled with volume 0; leaving it out keeps
         # each ticker's own trading days.
         traded = historical_data["Volume"] != 0
@@ -2574,6 +2692,7 @@ class Toolkit:
                 benchmark_prices=benchmark_prices,
                 window=window,
                 sue_window=sue_window,
+                close_prices=closes[ticker].where(traded[ticker]),
             )
             surprises[ticker] = surprise.loc[self._start_date : self._end_date]
 
@@ -2597,16 +2716,16 @@ class Toolkit:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Obtain the latest news articles for the tickers of this Toolkit instance, whether they are stocks,
+        Get the latest news articles for the tickers of this Toolkit instance, whether they are stocks,
         cryptocurrencies or currency pairs.
 
-        Qualitative companion to the toolkit's quantitative data. Automatically filtered to this Toolkit instance's
-        start and end date.
+        News articles are the qualitative companion to the Toolkit's quantitative data. Financial Modeling Prep
+        collects the articles of financial publishers per ticker, and the articles here cover the Toolkit's start and
+        end date.
 
-        Each ticker is matched with the right news feed. A currency pair such as EURUSD or
-        EURUSD=X is searched in the forex news. Any other ticker is searched in both the
-        stock and the crypto news, since a ticker such as BTCUSD cannot be told apart from
-        a stock by its format; the feed it does not belong to simply returns nothing.
+        Each ticker is matched with the right news feed. A currency pair such as EURUSD or EURUSD=X is searched in the
+        forex news. Any other ticker is searched in both the stock and the crypto news, since a ticker such as BTCUSD
+        cannot be told apart from a stock by its format; the feed it does not belong to simply returns nothing.
 
         Also known as: ticker news, company news feed, crypto news, forex news.
 
@@ -2723,10 +2842,12 @@ class Toolkit:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Obtain the latest official company press releases for the tickers of this Toolkit instance, such as earnings
+        Get the latest official company press releases for the tickers of this Toolkit instance, such as earnings
         announcements and corporate communications.
 
-        Automatically filtered to this Toolkit instance's start and end date.
+        A press release is an official statement a company issues itself, for example to announce its earnings or
+        another corporate event. Financial Modeling Prep collects the releases of the tickers, and the releases here
+        cover the Toolkit's start and end date.
 
         Also known as: corporate announcements, company press release feed.
 
@@ -2793,9 +2914,13 @@ class Toolkit:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Obtain revenue by geographic segmentation (e.g. United States, Europe, Asia).
+        Get the revenue by geographic segmentation (e.g. United States, Europe, Asia).
 
-        Note that this information requires a Premium FMP subscription.
+        The geographic segments are the split of a company's revenue over the regions it sells in (e.g. United States,
+        Europe, Asia), as companies report them in their filings. The split shows where a company earns its money, and
+        so how exposed it is to each region.
+
+        This data requires a Premium FMP subscription.
 
         Also known as: revenue by region, geographic revenue breakdown.
 
@@ -2899,9 +3024,13 @@ class Toolkit:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Obtain revenue by product segmentation (e.g. iPad, Advertisement, Windows).
+        Get the revenue by product segmentation (e.g. iPad, Advertisement, Windows).
 
-        Note that this information requires a Premium FMP subscription.
+        The product segments are the split of a company's revenue over its products or business lines (e.g. iPad,
+        Advertisement, Windows), as companies report them in their filings. The split shows which products drive the
+        revenue and how much a company depends on each of them.
+
+        This data requires a Premium FMP subscription.
 
         Also known as: revenue by product, product segment revenue.
 
@@ -3014,31 +3143,21 @@ class Toolkit:
         """
         Get the historical prices, volumes, dividends and returns of the tickers.
 
-        This contains the following columns:
-            - Open: The opening price for the period.
-            - High: The highest price for the period.
-            - Low: The lowest price for the period.
-            - Close: The closing price for the period.
-            - Adj Close: The adjusted closing price for the period.
-            - Volume: The volume for the period.
-            - Dividends: The dividends for the period.
-            - Return: The return for the period.
-            - Cumulative Return: The growth of 1 invested at the start, the product of (1 + Return):
-              1.0 on the first date and 1.25 after a 25% gain.
+        Historical data is the record of how a ticker traded over time: for each period its open, high, low, close and
+        adjusted close price, its volume and dividends, and the return and cumulative return that follow from them.
+        The cumulative return is the growth of 1 invested at the start: 1.0 on the first date and 1.25 after a 25%
+        gain.
 
-        Volatility, Excess Return and Excess Volatility are not included here. These are available
-        as dedicated calculations in the Risk module (e.g. toolkit.risk.get_volatility,
-        toolkit.risk.get_excess_volatility) and the Performance module (e.g.
-        toolkit.performance.get_excess_return) instead.
+        The benchmark ticker comes along with the results, SPY (the S&P 500) by default but any ticker can be chosen,
+        as models such as CAPM, Alpha and Beta measure a ticker against it.
 
-        If a benchmark ticker is selected, it also calculates the benchmark ticker together with the results.
-        By default this is set to "SPY" (S&P 500 Index) but can be any ticker. This is relevant for calculations
-        for models such as CAPM, Alpha and Beta.
+        With an API key in the Toolkit, the data comes from Financial Modeling Prep, a more stable source that uses
+        the subscription. Yahoo Finance can be enforced as the source instead, and is used automatically when the
+        collection from Financial Modeling Prep fails.
 
-        Important to note is that when an API key is included in the Toolkit initialization that the data
-        collection defaults to FinancialModelingPrep which is a more stable source and utilises your subscription.
-        However, if this is undesired, it can be disabled by enforcing Yahoo Finance as the source. If
-        data collection fails from FinancialModelingPrep it automatically reverts back to YahooFinance.
+        Volatility, Excess Return and Excess Volatility are dedicated calculations in the Risk module (e.g.
+        `toolkit.risk.get_volatility`, `toolkit.risk.get_excess_volatility`) and the Performance module (e.g.
+        `toolkit.performance.get_excess_return`).
 
         Also known as: OHLCV, price history, open high low close volume.
 
@@ -3088,6 +3207,11 @@ class Toolkit:
         Returns:
             pandas.DataFrame: The historical data for the specified tickers.
 
+        Notes:
+            - The columns are: Open (the opening price for the period), High (the highest price), Low (the lowest
+              price), Close (the closing price), Adj Close (the adjusted closing price), Volume, Dividends, Return
+              (the return for the period) and Cumulative Return (the product of ($$1 + Return$$)).
+
         As an example:
 
         ```python
@@ -3121,7 +3245,12 @@ class Toolkit:
                 "The enforce_source parameter must be either 'FinancialModelingPrep' or 'YahooFinance'."
             )
 
-        if self._daily_risk_free_rate.empty or overwrite:
+        # A euro rate is built after the prices below, on their trading days.
+        risk_free_rate_retrieved = self._daily_risk_free_rate.empty or overwrite
+        if (
+            risk_free_rate_retrieved
+            and self._risk_free_rate not in EURO_RISK_FREE_RATES
+        ):
             self.get_treasury_data(
                 risk_free_rate=self._risk_free_rate,
                 show_errors=False,
@@ -3211,6 +3340,19 @@ class Toolkit:
                 "Date"
             )
 
+        if risk_free_rate_retrieved:
+            if self._risk_free_rate in EURO_RISK_FREE_RATES:
+                self._daily_risk_free_rate = self._get_euro_risk_free_rate()
+            # Once per retrieval, now that the trading days are known.
+            self._warn_before_first_rate(
+                self._daily_risk_free_rate,
+                (
+                    "euro area AAA spot rate"
+                    if self._risk_free_rate in EURO_RISK_FREE_RATES
+                    else "Treasury yield"
+                ),
+            )
+
         if period == "daily":
             historical_data = self._daily_historical_data.loc[
                 self._start_date : self._end_date, :
@@ -3219,9 +3361,26 @@ class Toolkit:
 
         elif period in ("weekly", "monthly", "quarterly", "yearly"):
             if getattr(self, f"_{period}_risk_free_rate").empty or overwrite:
-                self.get_treasury_data(
-                    period=period, risk_free_rate=self._risk_free_rate
-                )
+                if self._risk_free_rate in EURO_RISK_FREE_RATES:
+                    # The rate of a period is the average of its daily rates, as for the
+                    # Treasury yields (see _average_risk_free_rate).
+                    setattr(
+                        self,
+                        f"_{period}_risk_free_rate",
+                        (
+                            _calculate_period_average(
+                                period=period,
+                                daily_data=self._daily_risk_free_rate,
+                                columns=RATE_COLUMNS,
+                            )
+                            if not self._daily_risk_free_rate.empty
+                            else pd.DataFrame()
+                        ),
+                    )
+                else:
+                    self.get_treasury_data(
+                        period=period, risk_free_rate=self._risk_free_rate
+                    )
 
             # Every module (risk, performance, models, ...) asks for a period again each
             # time it is accessed, so the conversion is kept until the daily data it was made
@@ -3288,31 +3447,29 @@ class Toolkit:
         """
         Get the intraday prices, volumes and returns of the tickers.
 
-        This contains the following columns:
-            - Open: The opening price for the period.
-            - High: The highest price for the period.
-            - Low: The lowest price for the period.
-            - Close: The closing price for the period.
-            - Volume: The volume for the period.
-            - Return: The return for the period.
-            - Cumulative Return: The growth of 1 invested at the start, the product of (1 + Return):
-              1.0 on the first date and 1.25 after a 25% gain.
+        Intraday data is the record of how a ticker traded within the day, in intervals from one minute to four hours:
+        for each interval its open, high, low and close price and its volume, and the return and cumulative return
+        that follow from them. The cumulative return is the growth of 1 invested at the start: 1.0 on the first date
+        and 1.25 after a 25% gain.
 
-        Volatility is not included here. This is available as a dedicated calculation in the
-        Risk module instead (e.g. toolkit.risk.get_volatility).
+        The data comes from Financial Modeling Prep only, so it requires an API key. It covers the start date to the
+        end date of the Toolkit, both days included, but intraday data is available for a shorter period than daily
+        data: the start date is ignored when the difference between the start and end date is bigger than the maximum
+        period.
 
-        Keep in mind that this data is available for a shorter period. This means that the start date is
-        ignored if the difference between the start and end date is bigger than the maximum period.
+        The times are in UTC, each bar at the minute it starts, so the bars of tickers on different exchanges line up
+        by the moment they traded: New York's first hourly bar of the day, from 09:30 local time, is at 14:30 (13:30
+        in summer) and Amsterdam's, from 09:00, at 08:00 (07:00 in summer). A cryptocurrency, currency pair or
+        commodity trades around the clock, with hourly bars from the full hour. The start and end date are UTC days as
+        well. A ticker without a bar at a time another ticker has one, as it is outside the trading hours of its
+        exchange or its bars start at other minutes (New York's hourly bars at 30 minutes past the hour, those of
+        Amsterdam or a cryptocurrency at the full hour), repeats its last close there with a Volume of 0 and no
+        Return (see `fill_nan`).
 
-        The data covers the start date to the end date of the Toolkit, both days included. It is retrieved
-        once per period, return column and NaN filling, so calling again with other values retrieves it again.
+        The benchmark ticker comes along with the results, SPY (the S&P 500) by default but any ticker can be chosen,
+        as models such as CAPM, Alpha and Beta measure a ticker against it.
 
-        If a benchmark ticker is selected, it also calculates the benchmark ticker together with the results.
-        By default this is set to "SPY" (S&P 500 Index) but can be any ticker. This is relevant for calculations
-        for models such as CAPM, Alpha and Beta.
-
-        Please note that this functionality is only available through Financial Modeling Prep. Therefore, an
-        API key is required to use this functionality.
+        Volatility is a dedicated calculation in the Risk module (e.g. `toolkit.risk.get_volatility`).
 
         Also known as: tick data, minute data, intraday price history.
 
@@ -3348,7 +3505,17 @@ class Toolkit:
                 exist the result is returned in full. Defaults to None, which keeps every column.
 
         Returns:
-            pandas.DataFrame: The intraday data for the specified tickers.
+            pandas.DataFrame: The intraday data for the specified tickers, indexed by the minute each bar starts, in
+            UTC.
+
+        Notes:
+            - The time zone of each ticker's exchange comes from Yahoo Finance's description of the listing; a ticker
+              whose exchange time zone is not known keeps the exchange's own time, with a warning.
+            - The columns are: Open (the opening price for the period), High (the highest price), Low (the lowest
+              price), Close (the closing price), Volume, Return (the return for the period) and Cumulative Return (the
+              product of ($$1 + Return$$)).
+            - The data is retrieved once per period, return column and NaN filling, so calling again with other values
+              retrieves it again.
 
         As an example:
 
@@ -3367,13 +3534,13 @@ class Toolkit:
 
         Which returns:
 
-        | date             |   ('Close', 'NVDA') |   ('Close', 'Benchmark') |
-        |:-----------------|--------------------:|-------------------------:|
-        | 2025-12-31 11:00 |              188.92 |                   685    |
-        | 2025-12-31 12:00 |              188.97 |                   685.35 |
-        | 2025-12-31 13:00 |              188.05 |                   685.04 |
-        | 2025-12-31 14:00 |              187.13 |                   682.69 |
-        | 2025-12-31 15:00 |              186.53 |                   681.87 |
+        | date             |   NVDA |   Benchmark |
+        |:-----------------|-------:|------------:|
+        | 2025-12-31 16:30 | 188.92 |      685    |
+        | 2025-12-31 17:30 | 188.97 |      685.35 |
+        | 2025-12-31 18:30 | 188.05 |      685.04 |
+        | 2025-12-31 19:30 | 187.13 |      682.69 |
+        | 2025-12-31 20:30 | 186.53 |      681.87 |
         """
         if not self._api_key:
             logger.error(
@@ -3478,21 +3645,14 @@ class Toolkit:
         """
         Get the dividends of the tickers with their declaration, record and payment dates.
 
-        It includes the following columns:
-            - Date: The date of the dividend.
-            - Adj Dividend: The adjusted dividend amount.
-            - Dividend: The dividend amount.
-            - Yield: The annualized dividend yield at the time of the dividend, as a decimal
-            (0.0054 is 0.54%).
-            - Record Date: The record date of the dividend.
-            - Payment Date: The payment date of the dividend.
-            - Declaration Date: The declaration date of the dividend.
+        A dividend is a payment a company makes to its shareholders, and each comes with a few dates: the declaration
+        date on which the company announces it, the record date on which a shareholder must be registered to receive
+        it and the payment date. Financial Modeling Prep lists every dividend of the tickers with the amount, the
+        adjusted amount and the annualized dividend yield at the time of the dividend, as a decimal (0.0054 is 0.54%).
 
-        If a company does not pay any dividend, the function will mention that it was not able
-        to find any dividend data for that company.
-
-        Filtered to this Toolkit instance's start and end date; when the end date is
-        today or later (the default), the dividends scheduled after today are included too.
+        The dividends cover the Toolkit's start and end date; when the end date is today or later (the default), the
+        dividends scheduled after today are included too. A company that pays no dividend is logged as having no
+        dividend data.
 
         Also known as: dividend dates, ex-dividend date, dividend history.
 
@@ -3511,6 +3671,11 @@ class Toolkit:
 
         Returns:
             pd.DataFrame: The dividend calendar for the specified tickers.
+
+        Notes:
+            - The columns are: Date (the date of the dividend), Adj Dividend (the adjusted dividend amount), Dividend
+              (the dividend amount), Yield (the annualized dividend yield), Record Date, Payment Date and Declaration
+              Date.
 
         As an example:
 
@@ -3618,37 +3783,25 @@ class Toolkit:
         """
         Get the Environmental, Social and Governance (ESG) scores of the tickers.
 
-        ESG scores, which stands for Environmental, Social, and Governance scores, are a crucial metric used by
-        investors and organizations to assess a company's sustainability and ethical practices. These scores provide
-        valuable insights into a company's performance in three key areas:
+        Environmental, Social and Governance (ESG) scores are a metric investors and organizations use to assess a
+        company's sustainability and ethical practices. They rate a company's performance in three areas:
 
-        - Environmental (E): The environmental component evaluates a company's
-        impact on the planet and its efforts to mitigate environmental risks. It includes
-        factors like carbon emissions, energy efficiency, water management, and waste
-        reduction. A high environmental score indicates a company's commitment to eco-friendly
-        practices and reducing its ecological footprint.
+        - Environmental (E): how the company affects the planet and how it mitigates environmental risks, with factors
+          such as carbon emissions, energy efficiency, water management and waste reduction. A high environmental
+          score indicates a commitment to eco-friendly practices and a smaller ecological footprint.
+        - Social (S): how the company treats its employees, customers, suppliers and the communities in which it
+          operates, with factors such as labor practices, diversity and inclusion, human rights, product safety and
+          community engagement. A strong social score reflects positive relationships and a positive contribution to
+          society.
+        - Governance (G): the company's internal structures, policies and leadership, such as board independence,
+          executive compensation, transparency and anti-corruption measures. A high governance score signifies strong
+          leadership and a commitment to high ethical standards and accountability.
 
-        - Social (S): The social component focuses on how a company interacts with its employees,
-        customers, suppliers, and the communities in which it operates. Key factors in the
-        social score include labor practices, diversity and inclusion, human rights,
-        product safety, and community engagement. A strong social score reflects a company's
-        dedication to fostering positive relationships and contributing positively to society.
+        Together the scores give a holistic view of a company's sustainability and ethical practices. Investors use
+        them to identify socially responsible investments and to guide capital towards companies that prioritize
+        long-term sustainability and responsible business practices.
 
-        - Governance (G): Governance examines a company's internal structures, policies, and
-        leadership. It assesses aspects such as board independence, executive compensation,
-        transparency, and the presence of anti-corruption measures. A high governance score
-        signifies strong leadership and a commitment to maintaining high ethical standards
-        and accountability
-
-        ESG scores provide investors with a holistic view of a company's sustainability and
-        ethical practices, allowing them to make more informed investment decisions. These scores
-        are increasingly used to identify socially responsible investments and guide capital towards
-        companies that prioritize long-term sustainability and responsible business practices. As
-        the importance of ESG considerations continues to grow, companies are motivated to improve
-        their ESG scores, not only for ethical reasons but also to attract investors who value
-        sustainable and responsible business practices.
-
-        Also known as: environmental social governance, sustainability, ESG rating.
+        Also known as: environmental, social and governance scores, sustainability scores.
 
         Data source:
         - FinancialModelingPrep, ESG Investment Search (esg-disclosures):
@@ -3688,13 +3841,13 @@ class Toolkit:
 
         Which returns:
 
-        | date   |   ('ESG Score', 'XOM') |   ('ESG Score', 'SHEL') |   ('ESG Score', 'BP') |
-        |:-------|-----------------------:|------------------------:|----------------------:|
-        | 2021   |                  66.43 |                  nan    |                 66.14 |
-        | 2022   |                  68.75 |                   65.39 |                 67.54 |
-        | 2023   |                  69.98 |                   60.49 |                 70.49 |
-        | 2024   |                  68    |                   64.17 |                 62.26 |
-        | 2025   |                  68.75 |                   61.74 |                 64.47 |
+        | date   |   XOM |   SHEL |    BP |
+        |:-------|------:|-------:|------:|
+        | 2021   | 66.2  |        | 66.14 |
+        | 2022   | 66.13 |  65.39 | 67.54 |
+        | 2023   | 66.55 |  64.16 | 67.86 |
+        | 2024   | 66.31 |  64.17 | 66.14 |
+        | 2025   | 66.26 |  61.74 | 65.49 |
         """
         if not self._api_key:
             logger.error(
@@ -3749,17 +3902,21 @@ class Toolkit:
         self, overwrite: bool = False, show_columns: str | list[str] | None = None
     ):
         """
-        Get the ESG risk rating of each company per fiscal year: a letter rating, the industry the company is rated
-        in and its rank within that industry.
+        Get the ESG risk rating of each company per fiscal year: a letter rating, the industry the company is rated in
+        and its rank within that industry.
 
-        Where get_esg_scores gives the Environmental, Social and Governance scores themselves, the rating places the
-        company on a letter scale and ranks it against the companies of its own industry, which is how ESG scores are
-        best compared: what counts as a good environmental record differs between an oil producer and a software
-        company.
-
-        Automatically filtered to this Toolkit instance's start and end date, by fiscal year.
+        An ESG risk rating places a company on a letter scale and ranks it against the companies of its own industry.
+        Where the ESG scores give the Environmental, Social and Governance scores themselves, the rating compares the
+        company within its industry, which is how ESG scores are best compared: what counts as a good environmental
+        record differs between an oil producer and a software company. Financial Modeling Prep publishes the rating
+        per fiscal year, and the ratings here cover the fiscal years of the Toolkit's start and end date.
 
         Also known as: ESG rating, ESG risk rating, sustainability rating, ESG industry rank.
+
+        For more information, see the following paper:
+
+        - Berg, F., Kölbel, J. F., and Rigobon, R. (2022). "Aggregate Confusion: The Divergence of ESG Ratings." Review
+          of Finance, 26(6), 1315-1344.
 
         Data source:
         - FinancialModelingPrep, ESG Ratings (esg-ratings):
@@ -3780,8 +3937,8 @@ class Toolkit:
         Notes:
             The ratings are Financial Modeling Prep's, so they can differ from other ESG rating providers' ratings,
             which often disagree (Berg, Kölbel and Rigobon, 2022, "Aggregate Confusion: The Divergence of ESG
-            Ratings"). The average scores per sector come from Discovery's get_esg_benchmark. A company
-            without a rating returns no data, which is logged; it is not removed from the Toolkit instance.
+            Ratings"). The average scores per sector come from Discovery's ESG benchmark. A company
+            without a rating returns no data and stays among the Toolkit's tickers.
 
         As an example:
 
@@ -3839,17 +3996,23 @@ class Toolkit:
         """
         Get the equity risk premium of every country, the extra return investors require there for holding equities.
 
-        Obtains the equity risk premium by country -- the equity risk premium of a mature market plus a country risk
-        premium, the country's default spread scaled by the volatility of its equities relative to its bonds,
-        following the approach popularized by Aswath Damodaran -- which is widely used to calibrate country-specific
-        costs of equity and discount rates in a multi-country setting.
+        The equity risk premium is the extra return investors require for holding equities. For a country it is the
+        equity risk premium of a mature market plus a country risk premium, the country's default spread scaled by the
+        volatility of its equities relative to its bonds, following Aswath Damodaran (2012), and it gives
+        country-specific costs of equity and discount rates in a multi-country setting. The table gives the country
+        risk premium and the total equity risk premium, which already includes it, for every country.
 
-        In a cost of equity the premium is applied in one of two common ways: beta times the Total
-        Equity Risk Premium, or beta times the mature market premium with the Country Risk Premium
-        added on top. For a company that earns its revenue in several countries the premium is
-        often weighted by where the revenue comes from rather than by where the company is listed.
+        In a cost of equity the premium can be applied in one of two ways: beta times the total equity risk premium,
+        or beta times the mature market premium with the country risk premium added on top. For a company that earns
+        its revenue in several countries the premium can be weighted by where the revenue comes from rather than by
+        where the company is listed.
 
-        Also known as: country risk premium, Damodaran equity risk premium.
+        Also known as: market risk premium, MRP.
+
+        For more information, see the following book:
+
+        - Damodaran, A. (2012). "Investment Valuation: Tools and Techniques for Determining the Value of Any Asset."
+          Wiley, 3rd edition.
 
         Data source:
         - FinancialModelingPrep, Market Risk Premium (market-risk-premium):
@@ -3960,7 +4123,7 @@ class Toolkit:
     def _get_country_risk_premiums(self) -> pd.Series:
         """
         Returns the annual equity risk premium of each company's country: Damodaran's Total
-        Equity Risk Premium (get_market_risk_premium) of the country in the company profile.
+        Equity Risk Premium (the market risk premium) of the country in the company profile.
         The Cost of Equity of the Models uses it as the market risk premium. Tickers without
         a profile country, a country the table does not cover or no API key are NaN.
 
@@ -4030,28 +4193,25 @@ class Toolkit:
         transform: str | list[str] | None = None,
     ):
         """
-        Obtains the CFTC Commitment of Traders (COT) report for the tickers the Toolkit was initialized with.
+        Get the CFTC Commitment of Traders (COT) report for the tickers the Toolkit was initialized with.
 
-        Published weekly by the U.S. Commodity Futures Trading Commission, it breaks down open interest in futures
-        markets by trader type -- Non-Commercial (large speculators), Commercial (hedgers) and Non-Reportable (small
-        traders) -- and is widely used to gauge positioning and sentiment in commodity, currency, interest rate and
-        stock index futures markets.
-
-        Note that this data is only available for CFTC-tracked futures markets. Tickers without a
+        The Commitment of Traders (COT) report, published weekly by the U.S. Commodity Futures Trading Commission
+        (CFTC), breaks down the open interest in futures markets by trader type: Non-Commercial (large speculators),
+        Commercial (hedgers) and Non-Reportable (small traders), which shows the positioning in commodity, currency,
+        interest rate and stock index futures markets. The report shows the positions of
+        Tuesday and is published on Friday. It covers only the futures markets the CFTC tracks, so tickers without a
         corresponding futures contract (e.g. most individual equities) return no data.
 
-        Positioning is usually read from the net position of the non-commercial traders (long
-        minus short), often as a share of open interest and against its own history: an extreme
-        reading means a crowded trade. Commercial traders are mostly hedgers whose positions mirror
-        their physical business, so a large commercial net short in a commodity is normal rather
-        than a bearish view. The report shows the positions of Tuesday and is published on Friday.
+        Positioning can be read from the net position of the non-commercial traders (long minus short), as a share of
+        open interest and against its own history: an extreme reading points to a crowded trade. The CFTC classifies
+        as commercial the traders who use futures to hedge their business, so a large commercial net short in a
+        commodity reflects the hedging of physical supply rather than a bearish view.
 
-        Next to the long and short positions of every group, the report gives each group's net
-        position and the net of the non-commercial and commercial traders as a share of open
-        interest. The shares of open interest are decimals (0.559 is 55.9%). The spread positions
-        of the non-commercial traders (long and short in the same market) cancel out, so they are
-        not part of the net, and the three net positions add up to zero, as every long contract
-        has a short side.
+        Next to the long and short positions of every group, the report gives each group's net position and the net of
+        the non-commercial and commercial traders as a share of open interest. The shares of open interest are
+        decimals (0.559 is 55.9%). The spread positions of the non-commercial traders (long and short in the same
+        market) cancel out, so they are not part of the net, and the three net positions add up to zero, as every long
+        contract has a short side.
 
         The formula is as follows, with the names spaced where the columns have a hyphen (Non-Commercial Net) and
         OI Non Commercial Net and OI Commercial Net the columns % OI Non-Commercial Net and % OI Commercial Net:
@@ -4161,7 +4321,7 @@ class Toolkit:
         )
 
     def _remove_invalid(self) -> None:
-        """Drops the tickers without data when remove_invalid_tickers is set, as the other getters do."""
+        """Drops the tickers without data when `remove_invalid_tickers` is set, as the other getters do."""
         if self._remove_invalid_tickers:
             self._tickers = [
                 ticker
@@ -4173,11 +4333,13 @@ class Toolkit:
         self, overwrite: bool = False, show_columns: str | list[str] | None = None
     ):
         """
-        Obtain the key executives of each company: their title, pay, gender, year of birth and whether they are still
+        Get the key executives of each company: their title, pay, gender, year of birth and whether they are still
         active.
 
-        This shows who leads the company and how the leadership team is composed, which is useful when assessing
-        management quality or when following a change at the top.
+        A company's key executives are the officers who lead it. Financial Modeling Prep lists them with their title,
+        pay, gender, year of birth and whether they are still active. The list shows who leads the company and how the
+        leadership team is composed, which is useful when assessing management quality or when following a change at
+        the top.
 
         Also known as: management team, company officers, leadership.
 
@@ -4256,13 +4418,13 @@ class Toolkit:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Obtain the compensation of each company's executives per year as reported in the proxy statement (DEF 14A):
+        Get the compensation of each company's executives per year as reported in the proxy statement (DEF 14A):
         salary, bonus, stock and option awards, incentive plan compensation, other compensation and the total.
 
-        Comparing pay with the company's performance shows how well management incentives are aligned with
-        shareholders.
-
-        Automatically filtered to the years of this Toolkit instance's start and end date.
+        Executive compensation is what a company pays its executives each year, as it reports in the proxy statement
+        (DEF 14A) it files with the SEC: the salary, bonus, stock and option awards, incentive plan compensation, other
+        compensation and the total. Comparing pay with the company's performance shows how well management incentives
+        are aligned with shareholders. The years cover the Toolkit's start and end date.
 
         Also known as: executive pay, management compensation, proxy statement compensation.
 
@@ -4297,13 +4459,13 @@ class Toolkit:
 
         Which returns:
 
-        |                                                               |   Salary |   Incentive Plan Compensation |
-        |:--------------------------------------------------------------|---------:|------------------------------:|
-        | (2025, 'Douglas Petno Co-CEO, Commercial & Investment Bank')  |  1000000 |                      26500000 |
-        | (2025, 'James Dimon Chairman and CEO')                        |  1500000 |                      41500000 |
-        | (2025, 'Jeremy Barnum CFO')                                   |  1000000 |                      18500000 |
-        | (2025, 'Mary Callahan Erdoes CEO, Asset & Wealth Management') |  1000000 |                      30000000 |
-        | (2025, 'Troy Rohrbaugh Co-CEO, Commercial & Investment Bank') |  1000000 |                      26500000 |
+        |      |                                                     |   Salary |   Incentive Plan Compensation |
+        |:-----|:----------------------------------------------------|---------:|------------------------------:|
+        | 2025 | Douglas Petno Co-CEO, Commercial & Investment Bank  |  1000000 |                      26500000 |
+        | 2025 | James Dimon Chairman and CEO                        |  1500000 |                      41500000 |
+        | 2025 | Jeremy Barnum CFO                                   |  1000000 |                      18500000 |
+        | 2025 | Mary Callahan Erdoes CEO, Asset & Wealth Management |  1000000 |                      30000000 |
+        | 2025 | Troy Rohrbaugh Co-CEO, Commercial & Investment Bank |  1000000 |                      26500000 |
         """
         if not self._api_key:
             self._missing_api_key_message()
@@ -4340,11 +4502,14 @@ class Toolkit:
         self, overwrite: bool = False, show_columns: str | list[str] | None = None
     ):
         """
-        Obtain the securities other than common stock that each company has registered for listing, mostly notes with
+        Get the securities other than common stock that each company has registered for listing, mostly notes with
         their coupon and maturity in the title (e.g. "1.625% Notes due 2026") and the exchange they are listed on.
 
-        The list can include notes that have since matured or been redeemed and other securities such as depositary
-        shares of preferred stock, so it shows which debt a company has listed rather than what is outstanding today.
+        Besides its common stock, a company can register other securities for listing on an exchange, mostly notes
+        with their coupon and maturity in the title (e.g. "1.625% Notes due 2026"). Financial Modeling Prep lists them
+        with the exchange they are listed on. The list can include notes that have since matured or been redeemed and
+        other securities such as depositary shares of preferred stock, so it shows which debt a company has listed
+        rather than what is outstanding today.
 
         Also known as: listed debt, bonds issued, debt securities.
 
@@ -4422,12 +4587,11 @@ class Toolkit:
         transform: str | list[str] | None = None,
     ):
         """
-        Obtain the number of employees each company reported in its annual filings over time.
+        Get the number of employees each company reported in its annual filings over time.
 
-        The most recent row is the current employee count and the rows before it show how the workforce developed,
-        which can be set against revenue or profit to see how productive the workforce is.
-
-        Automatically filtered to this Toolkit instance's start and end date.
+        The employee count is the number of employees a company reports in its annual filings. The most recent figure is
+        the current one and the earlier ones show how the workforce developed, which can be set against revenue or
+        profit to see how productive the workforce is. The figures cover the Toolkit's start and end date.
 
         Also known as: headcount, number of employees, workforce size.
 
@@ -4490,7 +4654,7 @@ class Toolkit:
         return counts.loc[counts.index >= pd.Period(self._start_date[:4], freq="Y")]
 
     def _collect_employee_count(self, overwrite: bool = False) -> pd.DataFrame | None:
-        """The employee counts from the start of the year before the start date, see get_employee_count."""
+        """The employee counts from the start of the year before the start date, see the employee count."""
         if not self._api_key:
             self._missing_api_key_message()
             return None
@@ -4528,10 +4692,12 @@ class Toolkit:
         self, overwrite: bool = False, show_columns: str | list[str] | None = None
     ):
         """
-        Obtain the free float of each company: the number of shares available for public trading, the number of shares
+        Get the free float of each company: the number of shares available for public trading, the number of shares
         outstanding and the free float as the share of the outstanding shares that can be traded (as a decimal).
 
-        A low free float means few shares change hands, which tends to make a stock less liquid and more volatile.
+        The free float is the number of a company's shares available for public trading. Financial Modeling Prep
+        publishes it next to the number of shares outstanding and as a share of those outstanding shares, as a
+        decimal. A low free float means few shares are available to trade.
 
         Also known as: free float, float shares, public float, share liquidity.
 
@@ -4594,16 +4760,13 @@ class Toolkit:
         self, overwrite: bool = False, show_columns: str | list[str] | None = None
     ):
         """
-        Obtain the mergers and acquisitions each company took part in, as the acquirer or as the target, based on the
+        Get the mergers and acquisitions each company took part in, as the acquirer or as the target, based on the
         merger filings (S-4) with the SEC.
 
-        Every deal comes with the other party, the filing date and a link to the filing.
-
-        The search uses the company name from the profile, so the profile is retrieved
-        first when it is not available yet. Deals of companies with a similar name are
-        left out: only the deals in which the ticker itself is involved are kept.
-
-        Automatically filtered to this Toolkit instance's start and end date.
+        A merger or an acquisition is a deal in which one company takes over another, or two companies combine, and the
+        deal is registered with the SEC in a merger filing (S-4). Financial Modeling Prep lists every deal a company
+        took part in, as the acquirer or as the target, with the other party, the filing date and a link to the filing.
+        The deals cover the Toolkit's start and end date.
 
         Also known as: M&A, acquisitions, mergers, takeovers.
 
@@ -4622,6 +4785,11 @@ class Toolkit:
 
         Returns:
             pd.DataFrame: The deals per ticker, indexed by their transaction date.
+
+        Notes:
+            - The search uses the company name from the profile, so the profile is retrieved first when it is not
+              available yet. Deals of companies with a similar name are left out: only the deals in which the ticker
+              itself is involved are kept.
 
         As an example:
 
@@ -4690,13 +4858,12 @@ class Toolkit:
         self, overwrite: bool = False, show_columns: str | list[str] | None = None
     ):
         """
-        Obtain the stock splits of each company, with the split ratio as a numerator and denominator: a 4-for-1 split
-        has numerator 4 and denominator 1, while a reverse split has a numerator smaller than its denominator.
+        Get the stock splits of each company, with the split ratio as a numerator and denominator.
 
-        Splits change the number of shares but not the value of the company, which is why historical prices are
-        adjusted for them.
-
-        Automatically filtered to this Toolkit instance's start and end date.
+        A stock split divides each share into several, or in a reverse split combines several into one. It changes the
+        number of shares but not the value of the company, which is why historical prices are adjusted for splits. The
+        split ratio is a numerator and a denominator: a 4-for-1 split has numerator 4 and denominator 1, while a
+        reverse split has a numerator smaller than its denominator. The splits cover the Toolkit's start and end date.
 
         Also known as: share splits, reverse splits, split history.
 
@@ -4731,15 +4898,15 @@ class Toolkit:
 
         Which returns:
 
-        |                         |   Numerator |   Denominator |
-        |:------------------------|------------:|--------------:|
-        | ('NVDA', '2021-07-20')  |           4 |             1 |
-        | ('NVDA', '2024-06-10')  |          10 |             1 |
-        | ('AAPL', '2020-08-31')  |           4 |             1 |
-        | ('TSLA', '2020-08-31')  |           5 |             1 |
-        | ('TSLA', '2022-08-25')  |           3 |             1 |
-        | ('GOOGL', '2022-07-18') |          20 |             1 |
-        | ('AMZN', '2022-06-06')  |          20 |             1 |
+        |       | Date       |   Numerator |   Denominator |
+        |:------|:-----------|------------:|--------------:|
+        | NVDA  | 2021-07-20 |           4 |             1 |
+        | NVDA  | 2024-06-10 |          10 |             1 |
+        | AAPL  | 2020-08-31 |           4 |             1 |
+        | TSLA  | 2020-08-31 |           5 |             1 |
+        | TSLA  | 2022-08-25 |           3 |             1 |
+        | GOOGL | 2022-07-18 |          20 |             1 |
+        | AMZN  | 2022-06-06 |          20 |             1 |
         """
         if not self._api_key:
             self._missing_api_key_message()
@@ -4782,17 +4949,20 @@ class Toolkit:
         """
         Get quarterly statistics on the trades of each company's insiders.
 
-        Obtain quarterly statistics on the trades of each company's insiders (officers, directors and large
-        shareholders), based on their Form 4 filings: the number of acquisitions and disposals, their ratio, the
-        number of shares acquired and disposed of, and the number of open market purchases and sales.
+        Company insiders (officers, directors and large shareholders) report their trades in the company's shares on
+        Form 4. Financial Modeling Prep sums these filings up per quarter: the number of acquisitions and disposals,
+        their ratio, the number of shares acquired and disposed of, and the number of open market purchases and sales.
 
-        Insiders know their company best, so heavy buying can signal confidence while
-        persistent selling can be worth a closer look. Note that many disposals are
-        routine, such as sales to cover taxes on vested stock awards.
+        Purchases by insiders have been followed by higher returns, while their sales say less about the future
+        (Lakonishok and Lee, 2001). Many disposals are routine, such as sales to cover taxes on vested stock awards.
+        The statistics cover the Toolkit's start and end date.
 
-        Automatically filtered to this Toolkit instance's start and end date.
+        Also known as: insider trading statistics, Form 4 statistics.
 
-        Also known as: insider trading, insider transactions, Form 4 statistics.
+        For more information, see the following paper:
+
+        - Lakonishok, J., and Lee, I. (2001). "Are Insider Trades Informative?" The Review of Financial Studies, 14(1),
+          79-111.
 
         Data source:
         - FinancialModelingPrep, Insider Trade Statistics (insider-trading/statistics):
@@ -4890,23 +5060,29 @@ class Toolkit:
         """
         Get the institutional ownership of each company per quarter.
 
-        Obtain the institutional ownership of each company per quarter, based on the Form 13F filings of institutional
-        investment managers (those managing over $100 million in US equities): the number of holders and its change,
-        the shares and value they hold, their share of the shares outstanding (Ownership) and its change, the
-        positions opened, increased, reduced and closed, the put/call ratio of the options they report and the share
-        of the shares outstanding held by the ten largest holders (Top 10 Ownership).
+        Institutional investment managers that manage over $100 million in US equities report their holdings every
+        quarter in Form 13F. Financial Modeling Prep sums these filings up per company and quarter: the number of
+        holders and its change, the shares and value they hold, their share of the shares outstanding and its change,
+        the positions opened, increased, reduced and closed, the put/call ratio of the options they report and the
+        share of the shares outstanding held by the ten largest holders.
 
-        Institutional ownership shows how widely professional investors hold a company. A
-        rising number of holders and ownership points to growing interest, while many closed
-        and reduced positions can signal the opposite. A high Top 10 Ownership means a few
-        holders can move the share price when they buy or sell, and crowding in a share
-        increases the risk of forced selling (Sias, Starks and Titman, 2006; Gompers and
-        Metrick, 2001, "Institutional Investors and Equity Prices").
+        Institutional ownership shows how widely professional investors hold a company. A rising number of holders and
+        ownership points to growing interest, while many closed and reduced positions can signal the opposite. A high
+        ownership of the ten largest holders means a few holders own much of the company. The demand of institutions
+        moves share prices (Gompers and Metrick, 2001), and changes in institutional ownership go together with
+        returns (Sias, Starks and Titman, 2006).
 
-        Automatically filtered to this Toolkit instance's start and end date.
+        The ownership covers the Toolkit's start and end date.
 
         Also known as: 13F holdings, institutional holders, institutional investors, ownership
         concentration.
+
+        For more information, see the following papers:
+
+        - Gompers, P. A., and Metrick, A. (2001). "Institutional Investors and Equity Prices." The Quarterly Journal
+          of Economics, 116(1), 229-259.
+        - Sias, R. W., Starks, L. T., and Titman, S. (2006). "Changes in Institutional Ownership and Stock Returns:
+          Assessment and Methodology." The Journal of Business, 79(6), 2869-2910.
 
         Data source:
         - FinancialModelingPrep, Positions Summary (institutional-ownership/symbol-positions-summary):
@@ -5019,17 +5195,26 @@ class Toolkit:
         Get the trades members of the United States Congress disclosed in each company: who traded, when, which way
         and for how much.
 
-        Under the STOCK Act of 2012, members of the Senate and the House of Representatives, their spouses and
-        dependent children disclose every trade over $1,000 in a Periodic Transaction Report within 45 days. The
-        amount is disclosed as a range (such as $1,001 - $15,000), which Amount Low and Amount High give as numbers.
+        Congressional trades are the trades that members of the Senate and the House of Representatives, their spouses
+        and dependent children disclose under the STOCK Act of 2012: every trade over $1,000, in a Periodic Transaction
+        Report within 45 days. Financial Modeling Prep collects these disclosures per company: who traded, when, which
+        way and for how much. The amount is disclosed as a range, such as $1,001 - $15,000.
+
         Studies of these trades disagree on whether they beat the market: Ziobrowski, Cheng, Boyd and Ziobrowski
         (2004) found that senators' purchases outperformed by about 12% a year in 1993-1998, while Eggers and
         Hainmueller (2013) found that the portfolios of members of Congress lagged the market in 2004-2008. They do
         show which companies lawmakers, who vote on the rules those companies work under, buy and sell.
 
-        Automatically filtered to this Toolkit instance's start and end date, by the transaction date.
+        The trades cover the Toolkit's start and end date, by the transaction date.
 
-        Also known as: congress trades, senate trades, house trades, politician trades, STOCK Act disclosures.
+        Also known as: congressional trading disclosures, STOCK Act disclosures, politician trades.
+
+        For more information, see the following papers:
+
+        - Ziobrowski, A. J., Cheng, P., Boyd, J. W., and Ziobrowski, B. J. (2004). "Abnormal Returns from the Common
+          Stock Investments of the U.S. Senate." Journal of Financial and Quantitative Analysis, 39(4), 661-676.
+        - Eggers, A. C., and Hainmueller, J. (2013). "Capitol Losses: The Mediocre Performance of Congressional Stock
+          Portfolios." The Journal of Politics, 75(2), 535-551.
 
         Data source:
         - FinancialModelingPrep, Senate Trading Activity (senate-trades):
@@ -5055,8 +5240,10 @@ class Toolkit:
             bound (NaN).
 
         Notes:
-            A company no member traded in the date range returns no data, which is logged; it is not removed from
-            the Toolkit instance.
+            A company no member traded in the date range returns no data and stays
+            among the Toolkit's tickers.
+
+            Amount Low and Amount High give the disclosed range as numbers.
 
         As an example:
 
@@ -5144,17 +5331,21 @@ class Toolkit:
         Get the major shareholders of each company: the investors that own more than 5% of a class of its shares, from
         their Schedule 13D and 13G filings.
 
-        Anyone who comes to own more than 5% of a class of a company's voting shares files with the SEC within days
-        (Section 13(d) of the Securities Exchange Act): a Schedule 13D, or the short Schedule 13G for passive investors
-        such as index funds, and an amendment when the holding changes materially. Each filing gives the shares the
-        investor owns, the power to vote and to sell them, alone or shared with others, and its percentage of the
-        class. A new 13D in particular can announce an activist investor, which comes with positive abnormal returns
-        around the filing (Brav, Jiang, Partnoy and Thomas, 2008, "Hedge Fund Activism, Corporate Governance, and Firm
-        Performance").
+        Beneficial ownership filings are the Schedule 13D, or the short Schedule 13G for passive investors such as index
+        funds, that anyone who comes to own more than 5% of a class of a company's voting shares files with the SEC
+        within days (Section 13(d) of the Securities Exchange Act), with an amendment when the holding changes
+        materially. Each filing gives the shares the investor owns, the power to vote and to sell them, alone or shared
+        with others, and its percentage of the class. A new 13D in particular can announce an activist investor, which
+        comes with positive abnormal returns around the filing (Brav, Jiang, Partnoy and Thomas, 2008).
 
-        Automatically filtered to this Toolkit instance's start and end date, by the filing date.
+        The filings cover the Toolkit's start and end date, by the filing date.
 
         Also known as: 13D filings, 13G filings, major holders, 5% holders, blockholders, activist stakes.
+
+        For more information, see the following paper:
+
+        - Brav, A., Jiang, W., Partnoy, F., and Thomas, R. (2008). "Hedge Fund Activism, Corporate Governance, and
+          Firm Performance." The Journal of Finance, 63(4), 1729-1775.
 
         Data source:
         - FinancialModelingPrep, Acquisition Ownership (acquisition-of-beneficial-ownership):
@@ -5177,8 +5368,8 @@ class Toolkit:
 
         Notes:
             A filing names one reporting person per row; a group that files together has a row per member. A
-            company without filings in the date range returns no data, which is logged; it is not removed from the
-            Toolkit instance.
+            company without filings in the date range returns no data and stays among
+            the Toolkit's tickers.
 
         As an example:
 
@@ -5242,13 +5433,13 @@ class Toolkit:
         Get the mutual funds that hold each company: the shares each fund holds, how that changed since its previous
         disclosure and how much of the fund the company makes up.
 
-        Registered funds disclose their portfolio holdings every quarter in Form N-PORT. Where get_institutional_ownership
-        sums up the 13F filings of every investment manager, this lists the funds themselves, largest holding first,
-        with the change in shares since the fund's previous report showing which funds are buying and which are
-        selling.
+        Registered funds disclose their portfolio holdings every quarter in Form N-PORT. Where
+        the institutional ownership sums up the 13F filings of every investment manager, the mutual fund holders are
+        the funds themselves, largest holding first, with the change in shares since each fund's previous report
+        showing which funds are buying and which are selling.
 
-        The holders are those of each fund's latest disclosure, whatever this Toolkit instance's dates; Date Reported
-        is the date of the positions, which differs between funds.
+        The holders are those of each fund's latest disclosure, whatever the Toolkit's dates, so the date of the
+        positions differs between funds.
 
         Also known as: fund holders, mutual fund ownership, N-PORT holdings.
 
@@ -5271,8 +5462,10 @@ class Toolkit:
             (a decimal), the Date Reported and the fund's CIK.
 
         Notes:
-            A company without fund holders returns no data, which is logged; it is not removed from the Toolkit
-            instance. The ETFs that hold a company come from toolkit.etf.get_holders.
+            A company without fund holders returns no data and stays among the Toolkit's
+            tickers. The ETFs that hold a company come from the ETF holders.
+
+            Date Reported is the date of each fund's positions.
 
         As an example:
 
@@ -5337,38 +5530,28 @@ class Toolkit:
         """
         Get the daily short sale volume of each company.
 
-        Obtain the daily short sale volume of each company from FINRA's Reg SHO files: the number of shares sold
-        short, of which short exempt, the total number of shares reported to FINRA, the short volume ratio (short
-        volume divided by total volume, as a decimal) and the z-score of that ratio against the trading days of the
-        window before it. A ratio well above its usual level means an unusually large share of the day's selling was short
-        selling.
+        Short sale volume is the number of shares sold short during a day. FINRA publishes it in its Reg SHO files,
+        one per trading day from August 2018, for securities listed in the United States. Next to the shares sold
+        short come the short exempt shares among them, the total number of shares reported to FINRA and the short
+        volume ratio, the short volume divided by the total volume as a decimal. The z-score of that ratio, (ratio −
+        mean) / sample standard deviation over the trading days of the window before each day, shows how unusual a day
+        is without the day being part of its own comparison. A ratio well above its usual level means an unusually
+        large share of the day's selling was short selling.
 
-        This is short sale VOLUME, the shares sold short during a day, not short interest,
-        the short positions still open (which FINRA publishes twice a month through
-        api.finra.org). Most short sales are closed again within days, and market makers
-        sell short to fill buy orders, so a ratio around 0.4 to 0.5 is normal for liquid
-        stocks. The total volume is only the volume reported to FINRA's facilities (the
-        Trade Reporting Facilities, where off-exchange trades are reported, and the
-        Alternative Display Facility), not the consolidated volume of all exchanges, so it
-        is lower than the volume of the historical data. The short volume includes the short
-        exempt volume, and volumes include fractional shares.
-
-        FINRA publishes one file per trading day, from August 2018, covering securities
-        listed in the United States only: a ticker with an exchange suffix (such as ASML.AS)
-        has no data. Each day is a separate download of about half a megabyte, so only the
-        days of history before the Toolkit's end date are retrieved, by default about three months
-        (some 65 files, a few seconds). The days are cached per ticker, so a rerun only
-        downloads the days that are new.
-
-        The z-score is (ratio − mean) / sample standard deviation of the trading
-        days of the window before each day, so a day is not part of its own comparison, and it is empty
-        for the first days of the window. Research finds that heavy short selling predicts lower
-        returns in the following weeks, see Boehmer, Jones and Zhang (2008), "Which Shorts
-        Are Informed?", Journal of Finance 63(2), and Diether, Lee and Werner (2009),
-        "Short-Sale Strategies and Return Predictability", Review of Financial Studies 22(2).
+        Short sale volume is not short interest, the short positions still open, which FINRA publishes twice a month
+        through api.finra.org. Market makers also sell short to fill buy orders, so short
+        volume is part of ordinary trading. Heavy short selling predicts lower returns in the following weeks
+        (Boehmer, Jones and Zhang, 2008; Diether, Lee and Werner, 2009).
 
         Also known as: short sale volume, short volume ratio, daily short volume, Reg SHO
         short volume.
+
+        For more information, see the following papers:
+
+        - Boehmer, E., Jones, C. M., and Zhang, X. (2008). "Which Shorts Are Informed?" The Journal of Finance, 63(2),
+          491-527.
+        - Diether, K. B., Lee, K.-H., and Werner, I. M. (2009). "Short-Sale Strategies and Return Predictability."
+          The Review of Financial Studies, 22(2), 575-607.
 
         Data source:
         - FINRA, Daily Short Sale Volume Files, Consolidated NMS (CNMSshvol):
@@ -5399,6 +5582,18 @@ class Toolkit:
         Notes:
             Short Volume Ratio = Short Volume / Total Volume. A ticker FINRA has no data for
             is left out with a warning.
+
+            The total volume is only the volume reported to FINRA's facilities (the Trade Reporting Facilities, where
+            off-exchange trades are reported, and the Alternative Display Facility), not the consolidated volume of
+            all exchanges, so it is lower than the volume of the historical data. The short volume includes the short
+            exempt volume, and volumes include fractional shares.
+
+            A ticker with an exchange suffix (such as ASML.AS) has no data. Each day is a separate download of about
+            half a megabyte, so only the days of history before the Toolkit's end date are retrieved, by default about
+            three months (some 65 files, a few seconds). The days are cached per ticker, so a rerun only downloads the
+            days that are new.
+
+            The z-score is empty for the first days of the window.
 
         As an example:
 
@@ -5490,24 +5685,22 @@ class Toolkit:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Get the short interest of each company: the shares sold short and not yet bought back,
-        twice a month, with the days to cover and the short interest as a share of the float.
+        Get the short interest of each company: the shares sold short and not yet bought back, twice a month, with the
+        days to cover and the short interest as a share of the float.
 
-        Obtain the short interest FINRA collects from its member firms under Rule 4560, for the
-        settlement dates in the middle and at the end of each month: the Short Interest (the
-        open short positions in shares), the Average Daily Volume over the reporting cycle up
-        to the settlement date, the Days to Cover (how many days of that volume the short
-        positions amount to) and the Short Interest to Float (the part of the shares available
-        for public trading that is sold short, as a decimal). A high and rising short interest
-        shows that many investors bet on a fall; with many days to cover, buying back the
-        shares takes long and can drive the price up sharply (a short squeeze).
+        Short interest is the number of shares sold short and not yet bought back. FINRA collects it from its member
+        firms under Rule 4560 for the settlement dates in the middle and at the end of each month, and publishes each
+        settlement date about a week and a half later, so the latest figure lags today. Its history starts at the end
+        of 2017 and covers securities listed in the United States only.
 
-        This is short INTEREST, the positions still open at the settlement date, not the
-        daily short sale volume of get_short_volume, most of which is closed again within
-        days. FINRA publishes each settlement date about a week and a half later, so the
-        last row lags today, and its history starts at the end of 2017. It covers securities
-        listed in the United States only: a ticker with an exchange suffix (such as ASML.AS)
-        has no data.
+        Next to the short interest come the average daily volume over the reporting cycle up to the settlement date,
+        the days to cover (how many days of that volume the short positions amount to) and the short interest to float
+        (the part of the shares available for public trading that is sold short, as a decimal). A high and rising
+        short interest shows that many investors bet on a fall; with many days to cover, buying back the shares takes
+        long and can drive the price up sharply (a short squeeze).
+
+        Short interest counts the positions still open at the settlement date, unlike the daily short sale volume of
+        the short volume, which counts every short sale of the day, also those closed again soon after.
 
         The formulas are as follows:
 
@@ -5548,11 +5741,12 @@ class Toolkit:
         - The average daily volume is FINRA's: the consolidated volume of the business days
           since the previous settlement date, without trades that are not reported to the
           tape, so the days to cover match FINRA's own figure.
-        - The float is today's (get_shares_float holds no history), so on earlier settlement
+        - The float is today's (the shares float holds no history), so on earlier settlement
           dates the share of the float uses the current number of float shares, which differs
           after share issues, buybacks and splits. Without an API key, or for a company the
           float is unknown for, the Short Interest to Float is NaN.
         - A ticker FINRA has no short interest for is left out with a warning.
+        - A ticker with an exchange suffix (such as ASML.AS) has no data.
 
         As an example:
 
@@ -5655,13 +5849,13 @@ class Toolkit:
         self, overwrite: bool = False, show_columns: str | list[str] | None = None
     ):
         """
-        Obtain the grades analysts gave each company: per date and grading company the previous and the new grade, and
+        Get the grades analysts gave each company: per date and grading company the previous and the new grade, and
         whether the grade was upgraded, downgraded or maintained.
 
-        Following how the grades change over time shows how sentiment among analysts develops, with upgrades and
-        downgrades by well-followed firms often moving the share price.
-
-        Automatically filtered to this Toolkit instance's start and end date.
+        Stock grades are the grades analysts give the companies they follow, changed as their view changes. Financial
+        Modeling Prep lists every grade per date and grading company, with the previous and the new grade and whether
+        the grade was upgraded, downgraded or maintained. Following how the grades change over time shows how sentiment
+        among analysts develops. The grades cover the Toolkit's start and end date.
 
         Also known as: analyst ratings, upgrades and downgrades, analyst grades.
 
@@ -5696,34 +5890,34 @@ class Toolkit:
 
         Which returns:
 
-        |                                         | Previous Grade   | New Grade      | Action   |
-        |:----------------------------------------|:-----------------|:---------------|:---------|
-        | ('2025-10-01', 'Barclays')              | Equal Weight     | Equal Weight   | Maintain |
-        | ('2025-10-01', 'JP Morgan')             | Overweight       | Overweight     | Maintain |
-        | ('2025-10-01', 'Morgan Stanley')        | Equal Weight     | Equal Weight   | Maintain |
-        | ('2025-10-01', 'Needham')               | Buy              | Buy            | Maintain |
-        | ('2025-10-01', 'Piper Sandler')         | Overweight       | Overweight     | Maintain |
-        | ('2025-10-01', 'Stifel')                | Hold             | Hold           | Maintain |
-        | ('2025-10-01', 'Telsey Advisory Group') | Market Perform   | Market Perform | Maintain |
-        | ('2025-10-01', 'Truist Securities')     | Buy              | Buy            | Maintain |
-        | ('2025-10-02', 'Keybanc')               | Sector Weight    | Overweight     | Upgrade  |
-        | ('2025-11-13', 'Wells Fargo')           | Equal Weight     | Overweight     | Upgrade  |
-        | ('2025-12-09', 'Citigroup')             | Neutral          | Neutral        | Maintain |
-        | ('2025-12-10', 'Telsey Advisory Group') | Market Perform   | Market Perform | Maintain |
-        | ('2025-12-12', 'BTIG')                  | Buy              | Buy            | Maintain |
-        | ('2025-12-19', 'B of A Securities')     | Buy              | Buy            | Maintain |
-        | ('2025-12-19', 'Barclays')              | Equal Weight     | Equal Weight   | Maintain |
-        | ('2025-12-19', 'Bernstein')             | Outperform       | Outperform     | Maintain |
-        | ('2025-12-19', 'Citigroup')             | Neutral          | Neutral        | Maintain |
-        | ('2025-12-19', 'Goldman Sachs')         | Buy              | Buy            | Maintain |
-        | ('2025-12-19', 'Guggenheim')            | Buy              | Buy            | Maintain |
-        | ('2025-12-19', 'Needham')               | Buy              | Buy            | Maintain |
-        | ('2025-12-19', 'Piper Sandler')         | Overweight       | Overweight     | Maintain |
-        | ('2025-12-19', 'Stifel')                | Hold             | Hold           | Maintain |
-        | ('2025-12-19', 'Telsey Advisory Group') | Market Perform   | Market Perform | Maintain |
-        | ('2025-12-19', 'Truist Securities')     | Buy              | Buy            | Maintain |
-        | ('2025-12-19', 'UBS')                   | Neutral          | Neutral        | Maintain |
-        | ('2025-12-19', 'Wells Fargo')           | Overweight       | Overweight     | Maintain |
+        |            |                       | Previous Grade   | New Grade      | Action   |
+        |:-----------|:----------------------|:-----------------|:---------------|:---------|
+        | 2025-10-01 | Barclays              | Equal Weight     | Equal Weight   | Maintain |
+        | 2025-10-01 | JP Morgan             | Overweight       | Overweight     | Maintain |
+        | 2025-10-01 | Morgan Stanley        | Equal Weight     | Equal Weight   | Maintain |
+        | 2025-10-01 | Needham               | Buy              | Buy            | Maintain |
+        | 2025-10-01 | Piper Sandler         | Overweight       | Overweight     | Maintain |
+        | 2025-10-01 | Stifel                | Hold             | Hold           | Maintain |
+        | 2025-10-01 | Telsey Advisory Group | Market Perform   | Market Perform | Maintain |
+        | 2025-10-01 | Truist Securities     | Buy              | Buy            | Maintain |
+        | 2025-10-02 | Keybanc               | Sector Weight    | Overweight     | Upgrade  |
+        | 2025-11-13 | Wells Fargo           | Equal Weight     | Overweight     | Upgrade  |
+        | 2025-12-09 | Citigroup             | Neutral          | Neutral        | Maintain |
+        | 2025-12-10 | Telsey Advisory Group | Market Perform   | Market Perform | Maintain |
+        | 2025-12-12 | BTIG                  | Buy              | Buy            | Maintain |
+        | 2025-12-19 | B of A Securities     | Buy              | Buy            | Maintain |
+        | 2025-12-19 | Barclays              | Equal Weight     | Equal Weight   | Maintain |
+        | 2025-12-19 | Bernstein             | Outperform       | Outperform     | Maintain |
+        | 2025-12-19 | Citigroup             | Neutral          | Neutral        | Maintain |
+        | 2025-12-19 | Goldman Sachs         | Buy              | Buy            | Maintain |
+        | 2025-12-19 | Guggenheim            | Buy              | Buy            | Maintain |
+        | 2025-12-19 | Needham               | Buy              | Buy            | Maintain |
+        | 2025-12-19 | Piper Sandler         | Overweight       | Overweight     | Maintain |
+        | 2025-12-19 | Stifel                | Hold             | Hold           | Maintain |
+        | 2025-12-19 | Telsey Advisory Group | Market Perform   | Market Perform | Maintain |
+        | 2025-12-19 | Truist Securities     | Buy              | Buy            | Maintain |
+        | 2025-12-19 | UBS                   | Neutral          | Neutral        | Maintain |
+        | 2025-12-19 | Wells Fargo           | Overweight       | Overweight     | Maintain |
         """
         if not self._api_key:
             self._missing_api_key_message()
@@ -5758,35 +5952,37 @@ class Toolkit:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Obtain the analysts' price targets of each company and the measures they are read with.
+        Get the analysts' price targets of each company and the measures they are read with.
 
-        A price target is the share price an analyst expects in about twelve months; the consensus target relative to
+        A price target is the share price an analyst expects in about twelve months. The consensus target relative to
         today's price shows how much upside analysts see, the range of the targets how much they disagree, and the
         change in the average target whether they have been raising or cutting their targets.
 
-        The rows are:
+        Financial Modeling Prep publishes the current targets, and the measures read from them are:
 
         - Target Consensus, Target Median, Target High and Target Low: the current targets.
         - Price: the latest traded share price (the quote).
         - Upside: Target Consensus / Price − 1.
-        - Dispersion: (Target High − Target Low) / Target Consensus. Dispersion in analysts'
-          forecasts is a measure of disagreement, studied for earnings forecasts by
-          Diether, Malloy and Scherbina (2002).
-        - Revision Momentum: Last Quarter Average / Last Year Average − 1, positive when the
-          targets published over the last quarter are higher than those of the last year.
-        - Latest Target Date and Days Since Latest Target: the date of the most recent target
-          and the calendar days since. The consensus is made of every analyst's current
-          target, so when no target was published for a while it can be months old; the
-          Last Month and Last Quarter Count and Average are the recent consensus.
-        - Last Month, Last Quarter, Last Year and All Time Count and Average: the number of
-          targets published in each window and their average.
+        - Dispersion: (Target High − Target Low) / Target Consensus. Dispersion in analysts' forecasts is a measure of
+          disagreement, studied for earnings forecasts by Diether, Malloy and Scherbina (2002).
+        - Revision Momentum: Last Quarter Average / Last Year Average − 1, positive when the targets published over
+          the last quarter are higher than those of the last year.
+        - Latest Target Date and Days Since Latest Target: the date of the most recent target and the calendar days
+          since. The consensus is made of every analyst's current target, so when no target was published for a while
+          it can be months old; the Last Month and Last Quarter Count and Average are the recent consensus.
+        - Last Month, Last Quarter, Last Year and All Time Count and Average: the number of targets published in each
+          window and their average.
 
-        The targets are today's: they are not filtered to this Toolkit instance's
-        start and end date. The targets as they were published over time come from
-        get_price_target_history.
+        The targets are today's, whatever the Toolkit's dates. The targets as they were published over time come from
+        the price target history.
 
         Also known as: analyst price target, consensus price target, target upside, stale
         price targets.
+
+        For more information, see the following paper:
+
+        - Diether, K. B., Malloy, C. J., and Scherbina, A. (2002). "Differences of Opinion and the Cross Section of
+          Stock Returns." The Journal of Finance, 57(5), 2113-2141.
 
         Data source:
         - FinancialModelingPrep, Price Target Consensus (price-target-consensus):
@@ -5835,24 +6031,24 @@ class Toolkit:
 
         |                          | AAPL       | NVDA       | MSFT       |
         |:-------------------------|:-----------|:-----------|:-----------|
-        | Target Consensus         | 344.46     | 339.17     | 611.74     |
-        | Target Median            | 355.0      | 325.0      | 625.0      |
-        | Target High              | 400.0      | 515.0      | 750.0      |
-        | Target Low               | 245.0      | 210.0      | 440.0      |
-        | Price                    | 342.37     | 186.64     | 530.61     |
-        | Upside                   | 0.0061     | 0.8172     | 0.1529     |
-        | Dispersion               | 0.45       | 0.8993     | 0.5068     |
-        | Revision Momentum        | 0.0557     | 0.0891     | 0.0824     |
-        | Latest Target Date       | 2026-11-04 | 2026-10-05 | 2026-10-29 |
-        | Days Since Latest Target | 3.0        | 33.0       | 9.0        |
-        | Last Month Count         | 12.0       | 0.0        | 20.0       |
-        | Last Month Average       | 349.42     | nan        | 643.95     |
-        | Last Quarter Count       | 18.0       | 25.0       | 30.0       |
-        | Last Quarter Average     | 348.65     | 332.32     | 629.23     |
-        | Last Year Count          | 61.0       | 83.0       | 92.0       |
-        | Last Year Average        | 330.27     | 305.12     | 581.32     |
-        | All Time Count           | 275.0      | 343.0      | 299.0      |
-        | All Time Average         | 239.2      | 152.9      | 466.96     |
+        | Target Consensus         | 341.03     | 252.63     | 617.97     |
+        | Target Median            | 352.5      | 230.0      | 630.0      |
+        | Target High              | 400.0      | 465.0      | 750.0      |
+        | Target Low               | 245.0      | 78.0       | 440.0      |
+        | Price                    | 354.05     | 129.86     | 476.88     |
+        | Upside                   | -0.0368    | 0.9454     | 0.2959     |
+        | Dispersion               | 0.4545     | 1.5319     | 0.5016     |
+        | Revision Momentum        | 0.0702     | -0.1827    | 0.0795     |
+        | Latest Target Date       | 2026-11-04 | 2026-12-07 | 2026-12-08 |
+        | Days Since Latest Target | 35.0       | 2.0        | 1.0        |
+        | Last Month Count         | 0.0        | 28.0       | 4.0        |
+        | Last Month Average       |            | 233.71     | 647.5      |
+        | Last Quarter Count       | 17.0       | 32.0       | 39.0       |
+        | Last Quarter Average     | 354.29     | 238.41     | 632.64     |
+        | Last Year Count          | 59.0       | 97.0       | 101.0      |
+        | Last Year Average        | 331.04     | 291.7      | 586.06     |
+        | All Time Count           | 277.0      | 371.0      | 310.0      |
+        | All Time Average         | 240.05     | 159.08     | 472.93     |
         """
         if not self._api_key:
             self._missing_api_key_message()
@@ -5908,23 +6104,19 @@ class Toolkit:
         """
         Get every price target analysts published for each company.
 
-        Obtain every price target analysts published for each company: per date and analyst company the target
-        (adjusted for stock splits), the share price when it was published and the upside it implied at that moment,
-        and the company's previous target with the change. Following the targets over time shows how analysts revise
-        their expectations, and unlike today's consensus each row only uses what was known on its date.
+        Every price target is a dated forecast of the share price about a year ahead. Financial Modeling Prep lists
+        every target analysts published per date and analyst company: the target (adjusted for stock splits), the
+        share price when it was published and the upside it implied at that moment, and the analyst company's previous
+        target with the change. Following the targets over time shows how analysts revise their expectations, and
+        unlike today's consensus each row only uses what was known on its date.
 
-        - Previous Target and Previous Date: the analyst company's target before this one,
-          when it published one in the year before (a price target looks about a year
-          ahead, so an older one no longer stands). Without one, the target is new
-          coverage (an initiation, or a company returning after more than a year).
-        - Target Change: Price Target / Previous Target − 1.
+        A previous target is the analyst company's target before this one, when it published one in the year before: a
+        price target looks about a year ahead, so an older one no longer stands. Without one, the target is new
+        coverage (an initiation, or a company returning after more than a year). The target change is the price target
+        over the previous target, minus one.
 
-        The median of the latest target per company over a window against the same
-        companies' previous targets follows from these columns, e.g. with
-        history.loc["2026-11-09":].groupby(level="Analyst Company").last().
-
-        Automatically filtered to this Toolkit instance's start and end date; the
-        previous targets are looked up over the year before the start date as well.
+        The targets cover the Toolkit's start and end date; the previous targets are looked up over the year before
+        the start date as well.
 
         Also known as: price target changes, analyst target revisions, price target news.
 
@@ -5955,6 +6147,12 @@ class Toolkit:
             company than the article names; such a target is credited to the company the
             article's title names, or dropped when the article already lists that company.
 
+            Previous Target and Previous Date hold the previous target, and Target Change is Price Target / Previous
+            Target − 1.
+
+            The median of the latest target per company over a window against the same companies' previous targets
+            follows from these columns, e.g. with history.loc["2026-11-09":].groupby(level="Analyst Company").last().
+
         As an example:
 
         ```python
@@ -5974,21 +6172,21 @@ class Toolkit:
 
         Which returns:
 
-        |                                        |   Price Target |   Implied Upside |   Previous Target |   Target Change |
-        |:---------------------------------------|---------------:|-----------------:|------------------:|----------------:|
-        | ('2025-11-03', 'Loop Capital Markets') |            350 |           0.7285 |               250 |          0.4    |
-        | ('2025-11-14', 'Wells Fargo')          |            265 |           0.4208 |               nan |        nan      |
-        | ('2025-11-20', 'Barclays')             |            275 |           0.4163 |               240 |          0.1458 |
-        | ('2025-11-20', 'Bernstein')            |            275 |           0.4744 |               nan |        nan      |
-        | ('2025-11-20', 'Deutsche Bank')        |            215 |           0.1527 |               140 |          0.5357 |
-        | ('2025-11-20', 'Evercore ISI')         |            352 |           0.9067 |               261 |          0.3487 |
-        | ('2025-11-20', 'Jefferies')            |            250 |           0.2814 |               220 |          0.1364 |
-        | ('2025-11-20', 'KeyBanc')              |            275 |           0.4477 |               190 |          0.4474 |
-        | ('2025-11-20', 'Mizuho Securities')    |            245 |           0.3271 |               235 |          0.0426 |
-        | ('2025-11-20', 'Morgan Stanley')       |            235 |           0.2599 |               210 |          0.119  |
-        | ('2025-11-20', 'Raymond James')        |            272 |           0.5058 |               150 |          0.8133 |
-        | ('2025-11-20', 'Robert W. Baird')      |            275 |           0.4744 |               225 |          0.2222 |
-        | ('2025-11-20', 'Susquehanna')          |            250 |           0.3403 |               nan |        nan      |
+        | Date       | Analyst Company      |   Price Target |   Implied Upside |   Previous Target |   Target Change |
+        |:-----------|:---------------------|---------------:|-----------------:|------------------:|----------------:|
+        | 2025-11-03 | Loop Capital Markets |            350 |           0.7285 |               250 |          0.4    |
+        | 2025-11-14 | Wells Fargo          |            265 |           0.4208 |                   |                 |
+        | 2025-11-20 | Barclays             |            275 |           0.4163 |               240 |          0.1458 |
+        | 2025-11-20 | Bernstein            |            275 |           0.4744 |                   |                 |
+        | 2025-11-20 | Deutsche Bank        |            215 |           0.1527 |               140 |          0.5357 |
+        | 2025-11-20 | Evercore ISI         |            352 |           0.9067 |               261 |          0.3487 |
+        | 2025-11-20 | Jefferies            |            250 |           0.2814 |               220 |          0.1364 |
+        | 2025-11-20 | KeyBanc              |            275 |           0.4477 |               190 |          0.4474 |
+        | 2025-11-20 | Mizuho Securities    |            245 |           0.3271 |               235 |          0.0426 |
+        | 2025-11-20 | Morgan Stanley       |            235 |           0.2599 |               210 |          0.119  |
+        | 2025-11-20 | Raymond James        |            272 |           0.5058 |               150 |          0.8133 |
+        | 2025-11-20 | Robert W. Baird      |            275 |           0.4744 |               225 |          0.2222 |
+        | 2025-11-20 | Susquehanna          |            250 |           0.3403 |                   |                 |
         """
         if not self._api_key:
             self._missing_api_key_message()
@@ -6033,21 +6231,24 @@ class Toolkit:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Obtain how many analysts recommend each company as a strong buy, buy, hold, sell or strong sell, per month.
+        Get how many analysts recommend each company as a strong buy, buy, hold, sell or strong sell, per month.
 
-        Next to the counts come the number of analysts, the share of them recommending a (strong) buy and the mean
-        recommendation on the conventional scale from 1 (strong buy) to 5 (strong sell), as used by I/B/E/S and Zacks.
-        A falling mean recommendation means analysts are turning more positive; changes in consensus recommendations
-        predict returns (Jegadeesh, Kim, Krische and Lee, 2004).
+        Analyst recommendations rate the companies analysts follow as a strong buy, buy, hold, sell or strong sell.
+        Financial Modeling Prep counts these recommendations per company and month, with the number of analysts, the
+        share of them recommending a (strong) buy and the mean recommendation on the conventional scale from 1 (strong
+        buy) to 5 (strong sell), as used by I/B/E/S and Zacks. A falling mean recommendation means analysts are turning
+        more positive; changes in consensus recommendations predict returns (Jegadeesh, Kim, Krische and Lee, 2004).
 
-        Automatically filtered to this Toolkit instance's start and end date.
+        The counts cover the Toolkit's start and end date.
 
-        Also known as: analyst consensus, buy/hold/sell ratings, recommendation trends.
+        Also known as: buy/hold/sell ratings, recommendation trends.
 
-        For more information, see the following paper:
+        For more information, see the following papers:
 
         - Barber, B., Lehavy, R., McNichols, M., and Trueman, B. (2001). "Can Investors Profit from the Prophets? Security
           Analyst Recommendations and Stock Returns." Journal of Finance, 56(2), 531-563.
+        - Jegadeesh, N., Kim, J., Krische, S. D., and Lee, C. M. C. (2004). "Analyzing the Analysts: When Do
+          Recommendations Add Value?" The Journal of Finance, 59(3), 1083-1124.
 
         Data source:
         - FinancialModelingPrep, Historical Stock Grades (grades-historical):
@@ -6070,7 +6271,7 @@ class Toolkit:
         Notes:
             The mean recommendation is (1 × Strong Buy + 2 × Buy + 3 × Hold + 4 × Sell +
             5 × Strong Sell) / Analysts. The individual grade changes behind the counts come
-            from get_stock_grades.
+            from the stock grades.
 
         As an example:
 
@@ -6089,20 +6290,20 @@ class Toolkit:
 
         Which returns:
 
-        |                        |   Strong Buy |   Buy |   Hold |   Sell |   Strong Sell |   Analysts |   Buy Share |   Mean Recommendation |
-        |:-----------------------|-------------:|------:|-------:|-------:|--------------:|-----------:|------------:|----------------------:|
-        | ('AAPL', '2025-07-01') |            6 |    23 |     18 |      2 |             1 |         50 |      0.58   |                2.38   |
-        | ('AAPL', '2025-08-01') |            5 |    23 |     15 |      1 |             1 |         45 |      0.6222 |                2.3333 |
-        | ('AAPL', '2025-09-01') |            5 |    23 |     15 |      1 |             3 |         47 |      0.5957 |                2.4468 |
-        | ('AAPL', '2025-10-01') |            6 |    24 |     15 |      2 |             3 |         50 |      0.6    |                2.44   |
-        | ('AAPL', '2025-11-01') |            5 |    24 |     15 |      1 |             3 |         48 |      0.6042 |                2.4375 |
-        | ('AAPL', '2025-12-01') |            5 |    24 |     15 |      1 |             3 |         48 |      0.6042 |                2.4375 |
-        | ('NVDA', '2025-07-01') |           12 |    49 |      7 |      1 |             0 |         69 |      0.8841 |                1.9565 |
-        | ('NVDA', '2025-08-01') |           11 |    49 |      6 |      1 |             1 |         68 |      0.8824 |                2      |
-        | ('NVDA', '2025-09-01') |           11 |    48 |      6 |      1 |             0 |         66 |      0.8939 |                1.9545 |
-        | ('NVDA', '2025-10-01') |           11 |    49 |      5 |      1 |             0 |         66 |      0.9091 |                1.9394 |
-        | ('NVDA', '2025-11-01') |           11 |    50 |      4 |      1 |             0 |         66 |      0.9242 |                1.9242 |
-        | ('NVDA', '2025-12-01') |           11 |    49 |      3 |      1 |             0 |         64 |      0.9375 |                1.9062 |
+        |      | Date       |   Strong Buy |   Buy |   Hold |   Sell |   Strong Sell |   Analysts |   Buy Share |   Mean Recommendation |
+        |:-----|:-----------|-------------:|------:|-------:|-------:|--------------:|-----------:|------------:|----------------------:|
+        | AAPL | 2025-07-01 |            6 |    23 |     18 |      2 |             1 |         50 |      0.58   |                2.38   |
+        | AAPL | 2025-08-01 |            5 |    23 |     15 |      1 |             1 |         45 |      0.6222 |                2.3333 |
+        | AAPL | 2025-09-01 |            5 |    23 |     15 |      1 |             3 |         47 |      0.5957 |                2.4468 |
+        | AAPL | 2025-10-01 |            6 |    24 |     15 |      2 |             3 |         50 |      0.6    |                2.44   |
+        | AAPL | 2025-11-01 |            5 |    24 |     15 |      1 |             3 |         48 |      0.6042 |                2.4375 |
+        | AAPL | 2025-12-01 |            5 |    24 |     15 |      1 |             3 |         48 |      0.6042 |                2.4375 |
+        | NVDA | 2025-07-01 |           12 |    49 |      7 |      1 |             0 |         69 |      0.8841 |                1.9565 |
+        | NVDA | 2025-08-01 |           11 |    49 |      6 |      1 |             1 |         68 |      0.8824 |                2      |
+        | NVDA | 2025-09-01 |           11 |    48 |      6 |      1 |             0 |         66 |      0.8939 |                1.9545 |
+        | NVDA | 2025-10-01 |           11 |    49 |      5 |      1 |             0 |         66 |      0.9091 |                1.9394 |
+        | NVDA | 2025-11-01 |           11 |    50 |      4 |      1 |             0 |         66 |      0.9242 |                1.9242 |
+        | NVDA | 2025-12-01 |           11 |    49 |      3 |      1 |             0 |         64 |      0.9375 |                1.9062 |
         """
         if not self._api_key:
             self._missing_api_key_message()
@@ -6150,13 +6351,15 @@ class Toolkit:
         Get how many analysts recommend each company as a strong buy, buy, hold, sell or strong sell today, and the
         consensus of those recommendations.
 
-        Next to the counts come the number of analysts, the share of them recommending a (strong) buy, the mean
-        recommendation on the conventional scale from 1 (strong buy) to 5 (strong sell), as used by I/B/E/S and Zacks,
-        and the consensus Financial Modeling Prep draws from the counts (such as "Buy"). Analysts' recommendations,
-        and the changes in them, predict returns (Womack, 1996; Barber, Lehavy, McNichols and Trueman, 2001).
+        The analyst consensus sums up the recommendations of the analysts who follow a company, each a strong buy, buy,
+        hold, sell or strong sell. Next to today's counts come the number of analysts, the share of them recommending a
+        (strong) buy, the mean recommendation on the conventional scale from 1 (strong buy) to 5 (strong sell), as used
+        by I/B/E/S and Zacks, and the consensus Financial Modeling Prep draws from the counts (such as "Buy"). Analysts'
+        recommendations, and the changes in them, predict returns (Womack, 1996; Barber, Lehavy, McNichols and Trueman,
+        2001).
 
-        The consensus is today's, whatever this Toolkit instance's dates; get_analyst_recommendations gives the
-        counts per month.
+        The consensus is today's, whatever the Toolkit's dates; the analyst recommendations give the counts per
+        month.
 
         The formula is as follows:
 
@@ -6164,10 +6367,12 @@ class Toolkit:
         - Buy Share = (Strong Buy + Buy) / Analysts
         - Mean Recommendation = (1 * Strong Buy + 2 * Buy + 3 * Hold + 4 * Sell + 5 * Strong Sell) / Analysts
 
-        Also known as: analyst ratings, consensus rating, buy/hold/sell counts, street consensus.
+        Also known as: consensus rating, street consensus.
 
-        For more information, see the following paper:
+        For more information, see the following papers:
 
+        - Womack, K. L. (1996). "Do Brokerage Analysts' Recommendations Have Investment Value?" The Journal of
+          Finance, 51(1), 137-167.
         - Barber, B., Lehavy, R., McNichols, M., and Trueman, B. (2001). "Can Investors Profit from the Prophets? Security
           Analyst Recommendations and Stock Returns." Journal of Finance, 56(2), 531-563.
 
@@ -6190,8 +6395,8 @@ class Toolkit:
 
         Notes:
             The counts are those of the analysts covered by Financial Modeling Prep, so they can differ from other
-            data providers' counts. A company without analyst coverage returns no data, which is logged; it is
-            not removed from the Toolkit instance.
+            data providers' counts. A company without analyst coverage returns no data
+            and stays among the Toolkit's tickers.
 
         As an example:
 
@@ -6248,8 +6453,8 @@ class Toolkit:
     ) -> pd.DataFrame | None:
         """
         Collect a fund dataset of the tickers from Financial Modeling Prep, once per instance.
-        `toolkit.etf` presents them (get_holdings, get_information, get_country_weightings and
-        get_sector_weightings) and builds its analyses on them.
+        `toolkit.etf` presents them (the holdings, the information, the country weightings and
+        the sector weightings) and builds its analyses on them.
 
         Args:
             dataset (str): The dataset: holdings, holders (the funds that hold each ticker),
@@ -6304,19 +6509,17 @@ class Toolkit:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Obtain the earnings call transcripts of each company: the full text of the call, with management's prepared
+        Get the earnings call transcripts of each company: the full text of the call, with management's prepared
         remarks followed by the questions of analysts and the answers.
 
-        Transcripts explain the numbers in the financial statements in management's own words, and with that are a
-        strong input for text analysis and AI models, e.g. to track sentiment, guidance or recurring themes over time.
+        An earnings call transcript is the full text of the call a company holds along with its results, in which
+        management presents the quarter and answers the questions of analysts: management's prepared remarks followed by
+        the questions and the answers. Transcripts explain the numbers in the financial statements in management's own
+        words, and with that are an input for text analysis and AI models, e.g. to track sentiment, guidance or
+        recurring themes over time.
 
-        A transcript is long (often 40,000 to 60,000 characters) and every quarter is a
-        separate request. By default only the most recent transcript is retrieved. With a
-        fiscal period (e.g. 2025Q4) the call of that fiscal quarter is retrieved, and beyond the
-        latest every transcript between this Toolkit instance's start and
-        end date. A fiscal period without a transcript is logged together with the most
-        recent periods that do have one. Each transcript is cached on its own, since a
-        published transcript does not change, so a quarter is only retrieved once.
+        By default only the most recent transcript is retrieved. With a fiscal period (e.g. 2025Q4) it is the call of
+        that fiscal quarter, and beyond the latest it is every transcript between the Toolkit's start and end date.
 
         Also known as: earnings call, conference call transcript, earnings transcript.
 
@@ -6341,6 +6544,12 @@ class Toolkit:
 
         Returns:
             pd.DataFrame: The date and transcript per ticker, indexed by fiscal period.
+
+        Notes:
+            - A transcript is long (often 40,000 to 60,000 characters) and every quarter is a separate request. A
+              fiscal period without a transcript is logged together with the most recent periods that do have one.
+              Each transcript is cached on its own, since a published transcript does not change, so a quarter is only
+              retrieved once.
 
         As an example:
 
@@ -6409,23 +6618,14 @@ class Toolkit:
         """
         Get statistics about each ticker's historical data, such as its currency, exchange and first trading date.
 
-        This is especially useful to understand why certain tickers might fluctuate more than others as it could be
-        due to local regulations or the currency the instrument is denoted in. It returns:
-
-            - Currency: The currency the instrument is denoted in.
-            - Symbol: The symbol of the instrument.
-            - Exchange Name: The name of the exchange the instrument is listed on.
-            - Instrument Type: The type of instrument.
-            - First Trade Date: The date the instrument was first traded.
-            - Regular Market Time: The time the instrument is traded.
-            - GMT Offset: The GMT offset.
-            - Timezone: The timezone the instrument is traded in.
-            - Exchange Timezone Name: The name of the timezone the instrument is traded in.
+        Historical statistics describe where and how a ticker trades: the currency it is denoted in, the exchange it
+        is listed on and its time zone, the type of instrument and the date it was first traded. They help to
+        compare tickers listed on different exchanges and in different currencies.
 
         Also known as: listing details, instrument information, exchange and currency.
 
         Data source:
-        - Yahoo Finance, history metadata (Ticker.get_history_metadata):
+        - Yahoo Finance, history metadata (`Ticker.get_history_metadata`):
           https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.get_history_metadata.html
         - FinancialModelingPrep, Company Profile Data (profile):
           https://site.financialmodelingprep.com/developer/docs/stable/profile-symbol
@@ -6438,6 +6638,12 @@ class Toolkit:
 
         Returns:
             pd.DataFrame: A DataFrame containing the statistics for each ticker.
+
+        Notes:
+            - The rows are: Currency (the currency the instrument is denoted in), Symbol, Exchange Name (the exchange
+              the instrument is listed on), Instrument Type, First Trade Date (the date the instrument was first
+              traded), Regular Market Time (the time the instrument is traded), GMT Offset, Timezone (the timezone the
+              instrument is traded in) and Exchange Timezone Name (the name of that timezone).
 
         As an example:
 
@@ -6494,14 +6700,16 @@ class Toolkit:
         Retrieve daily, weekly, monthly, quarterly or yearly US Treasury yields for four maturities, 13 weeks, 5
         years, 10 years and 30 years, from FinancialModelingPrep or YahooFinance.
 
-        With the default division by 100 the yields are returned as decimals (0.042 is 4.2%).
+        US Treasury yields are the interest rates the United States government pays on its debt. Four maturities are
+        covered, 13 weeks, 5 years, 10 years and 30 years, from Financial Modeling Prep or Yahoo Finance. With the
+        default division by 100 the yields are decimals (0.042 is 4.2%).
 
-        A week, month, quarter or year holds the first (Open), highest, lowest and last (Close) yield of
-        the period. The risk free rate the Performance, Risk and Models modules use for such a period is
-        instead the average of the daily yields within it, which approximates what a holder earned over
-        the period rather than where the yield happened to close at its end.
+        A week, month, quarter or year holds the first (Open), highest, lowest and last (Close) yield of the period.
+        The risk free rate the Performance, Risk and Models modules use for such a period is instead the average of
+        the daily yields within it, which approximates what a holder earned over the period rather than where the
+        yield happened to close at its end.
 
-        Also known as: US Treasury yields, yield curve, treasury rates.
+        Also known as: US Treasury yields, Treasury rates.
 
         Data source:
         - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
@@ -6575,12 +6783,7 @@ class Toolkit:
         | 2025-11 |    0.037  |   0.036  |    0.0402 |    0.0466 |
         | 2025-12 |    0.0355 |   0.0372 |    0.0416 |    0.0484 |
         """
-        risk_free_names = {
-            "13w": "13 Week",
-            "5y": "5 Year",
-            "10y": "10 Year",
-            "30y": "30 Year",
-        }
+        risk_free_names = TREASURY_RISK_FREE_RATES
         treasury_names = {
             "^IRX": "13 Week",
             "^FVX": "5 Year",
@@ -6597,7 +6800,9 @@ class Toolkit:
         # available; risk_free_rate only narrows what is returned.
         requested_maturity = risk_free_names[risk_free_rate] if risk_free_rate else None
         risk_free_rate_tickers = list(treasury_names)
-        risk_free_rate = risk_free_names[self._risk_free_rate]
+        # The Toolkit's own risk free rate is set from the Treasury data only when it is a
+        # Treasury yield; a euro rate comes from the ECB (see _get_euro_risk_free_rate).
+        risk_free_rate = risk_free_names.get(self._risk_free_rate)
 
         specific_rates = (
             [
@@ -6649,9 +6854,19 @@ class Toolkit:
                 self._daily_treasury_data = self._align_treasury_data_to_trading_days(
                     self._daily_treasury_data
                 )
-                self._daily_risk_free_rate = self._daily_treasury_data.xs(
-                    risk_free_rate, level=1, axis=1
-                )
+                if risk_free_rate is not None:
+                    self._daily_risk_free_rate = self._carry_in_last_quote(
+                        pd.concat(
+                            [
+                                self._get_treasury_quotes_before_start(
+                                    risk_free_rate, treasury_names, divide_ohlc_by
+                                ),
+                                self._daily_treasury_data.xs(
+                                    risk_free_rate, level=1, axis=1
+                                ),
+                            ]
+                        )
+                    )
 
             if self._daily_treasury_data.empty:
                 logger.debug(
@@ -6673,15 +6888,16 @@ class Toolkit:
                 rounding=None,
             )
             setattr(self, f"_{period}_treasury_data", treasury_data)
-            setattr(
-                self,
-                f"_{period}_risk_free_rate",
-                self._average_risk_free_rate(
-                    period=period,
-                    treasury_data=treasury_data,
-                    risk_free_rate=risk_free_rate,
-                ),
-            )
+            if risk_free_rate is not None:
+                setattr(
+                    self,
+                    f"_{period}_risk_free_rate",
+                    self._average_risk_free_rate(
+                        period=period,
+                        treasury_data=treasury_data,
+                        risk_free_rate=risk_free_rate,
+                    ),
+                )
         else:
             raise ValueError(
                 "Please choose from daily, weekly, monthly, quarterly or yearly as period."
@@ -6714,21 +6930,17 @@ class Toolkit:
         Get the exchange rates that convert the currency of the historical data into the currency of the financial
         statements.
 
-        Given that these can deviate from each other, e.g. the historical data is in USD but the financial statements
-        are in EUR, it is important to adjust for this. This is especially relevant for models that use the historical
-        data and the financial statements.
+        These exchange rates convert the financial statements of a ticker to the currency of its historical data, as the
+        two can be in different currencies, e.g. the historical data in USD and the financial statements in EUR, and
+        models that use both must adjust for this. In these rates the historical market data is the quote currency and
+        the financial statements are the base currency.
 
-        This function therefore shows the exchange rates that are used to convert the financial statements to the
-        currency of the historical data. The historical market data is quote currency and the financial statements
-        are base currency.
+        The exchange rates between any two currencies are available as well by supplying the pair as a ticker, such as
+        USDEUR=X for the rate between USD and EUR.
 
-        Note that you can get currency data from any currency as well by supplying the currency as a ticker. For example,
-        if you want to get the exchange rates between USD and EUR you can use USDEUR=X as a ticker.
-
-        Important to note is that when an API key is included in the Toolkit initialization that the data
-        collection defaults to FinancialModelingPrep which is a more stable source and utilises your subscription.
-        However, if this is undesired, it can be disabled by enforcing Yahoo Finance as the source. If
-        data collection fails from FinancialModelingPrep it automatically reverts back to YahooFinance.
+        With an API key in the Toolkit, the data comes from Financial Modeling Prep, a more stable source that uses
+        the subscription. Yahoo Finance can be enforced as the source instead, and is used automatically when the
+        collection from Financial Modeling Prep fails.
 
         Also known as: currency exchange, FX rates, foreign exchange rates.
 
@@ -6799,8 +7011,6 @@ class Toolkit:
         | 2025-12 | 1.1594 | 1.1808 | 1.1589 |  1.1746 |        1.17 | 2.67505e+06 |   0.0086 |              0.9669 |
         """
         if not self._currencies or overwrite:
-            if self._historical_statistics.empty:
-                self.get_historical_statistics()
             if self._statistics_statement.empty:
                 self.get_statistics_statement()
 
@@ -6817,7 +7027,7 @@ class Toolkit:
                     historical_currencies=(
                         pd.Series(self._currency, index=reported_currencies.index)
                         if self._currency
-                        else self._historical_statistics.loc["Currency"]
+                        else self._get_listing_currencies(as_listed=True)
                     ),
                 )
 
@@ -7056,22 +7266,20 @@ class Toolkit:
         Get the balance sheet statements of the tickers: their assets, liabilities and equity.
 
         The balance sheet statement is a financial statement that provides a snapshot of a company's financial
-        position at a specific point in time. It shows the company's assets, liabilities, and shareholders' equity.
-        The balance sheet statement is divided into three main sections:
+        position at a specific point in time. It shows the company's assets, liabilities and shareholders' equity in
+        three main sections:
 
-        - Assets: Assets are resources owned by the company that have economic value and can be used to
-        generate revenue. Assets are typically divided into current assets and non-current assets.
-        - Liabilities: Liabilities are obligations that the company owes to external parties. Liabilities
-        are also divided into current liabilities and non-current liabilities.
-        - Shareholders' Equity: Shareholders' equity represents the company's net worth or book value. It
-        is calculated as the difference between the company's assets and liabilities.
+        - Assets: resources owned by the company that have economic value and can be used to generate revenue, divided
+          into current and non-current assets.
+        - Liabilities: obligations the company owes to external parties, also divided into current and non-current
+          liabilities.
+        - Shareholders' Equity: the company's net worth or book value, the difference between its assets and
+          liabilities.
 
-        Note that the balance sheet statement is a financial statement that provides a snapshot of a
-        company's financial position at a specific point in time. Therefore, trailing results are not
-        available for this statement.
+        As a snapshot at a point in time, the balance sheet has no trailing results.
 
-        With currency conversion, the statement is converted to the currency of the historical data at the
-        closing rate, the exchange rate at the end of each period (IAS 21.39).
+        With currency conversion, the statement is converted to the currency of the historical data at the closing
+        rate, the exchange rate at the end of each period (IAS 21.39).
 
         Also known as: assets, liabilities, shareholders equity, financial position.
 
@@ -7083,7 +7291,7 @@ class Toolkit:
         Data source:
         - FinancialModelingPrep, Balance Sheet Statement (balance-sheet-statement):
           https://site.financialmodelingprep.com/developer/docs/stable/balance-sheet-statement
-        - Yahoo Finance, balance sheet (Ticker.get_balance_sheet):
+        - Yahoo Finance, balance sheet (`Ticker.get_balance_sheet`):
           https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.get_balance_sheet.html
         - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
           https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
@@ -7297,17 +7505,21 @@ class Toolkit:
         Get the income statements of the tickers: their revenue, expenses and profit.
 
         The income statement is a financial statement that shows a company's revenues and expenses over a specific
-        period. It is used to calculate a company's net income.
+        period, and with that its net income.
 
-        As the income statement covers a period, trailing results are available for this statement. A
-        trailing result sums each item over the window, except the Weighted Average Shares, Weighted Average Shares Diluted and Tax
-        Rate for Calcs rows, which keep the value of the latest period.
+        As the income statement covers a period, trailing results are available for it: a trailing result sums each
+        item over the window.
 
-        With currency conversion, the statement is converted to the currency of the historical data at the
-        average exchange rate of each period, as IAS 21.39-40 does for income and expenses. EPS and EPS
-        Diluted are converted as well; share counts and ratios are not.
+        With currency conversion, the statement is converted to the currency of the historical data at the average
+        exchange rate of each period, as IAS 21.39-40 does for income and expenses. EPS and EPS Diluted are converted
+        as well; share counts and ratios are not.
 
-        Also known as: profit and loss, revenue, net income, earnings, P&L statement.
+        From Yahoo Finance, the Operating Income is the operating income as the company reports it (Yahoo Finance's
+        Total Operating Income as Reported, which matches FinancialModelingPrep's) wherever Yahoo Finance has it, and
+        Yahoo Finance's own operating income, which leaves out items it considers unusual such as restructuring, for
+        the periods without it.
+
+        Also known as: profit and loss statement, P&L statement, statement of operations.
 
         For more information, see the following source:
 
@@ -7317,7 +7529,7 @@ class Toolkit:
         Data source:
         - FinancialModelingPrep, Income Statement (income-statement):
           https://site.financialmodelingprep.com/developer/docs/stable/income-statement
-        - Yahoo Finance, income statement (Ticker.get_income_stmt):
+        - Yahoo Finance, income statement (`Ticker.get_income_stmt`):
           https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.get_income_stmt.html
         - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
           https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
@@ -7358,6 +7570,10 @@ class Toolkit:
 
         Raises:
             InvalidArgumentError: If trailing is not a whole number of at least one period.
+
+        Notes:
+            - A trailing result keeps the value of the latest period for the Weighted Average Shares, Weighted Average
+              Shares Diluted and Tax Rate for Calcs rows instead of summing them.
 
         As an example:
 
@@ -7552,19 +7768,16 @@ class Toolkit:
         Get the cash flow statements of the tickers: their cash flows from operations, investing and financing.
 
         The cash flow statement is a financial statement that shows how changes in balance sheet accounts and income
-        affect cash and cash equivalents. It breaks the analysis down to operating, investing and financing
-        activities.
+        affect cash and cash equivalents, broken down into operating, investing and financing activities.
 
-        As the cash flow statement covers a period, trailing results are available for this statement. A
-        trailing result sums each cash flow over the window, while Cash Beginning of Period is the cash at
-        the beginning of the first period of the window and Cash End of Period the cash at the end of the
-        last one.
+        As the cash flow statement covers a period, trailing results are available for it: a trailing result sums each
+        cash flow over the window.
 
-        With currency conversion, the cash flows are converted to the currency of the historical data at the
-        average exchange rate of each period (IAS 7.25), Cash End of Period at the closing rate of the
-        period and Cash Beginning of Period at the closing rate of the period before, so it equals the
-        Cash End of Period before it. Net Change in Cash is the change in the converted cash and Forex
-        Changes on Cash holds the effect of the exchange rate changes on the cash held (IAS 7.28).
+        With currency conversion, the cash flows are converted to the currency of the historical data at the average
+        exchange rate of each period (IAS 7.25), Cash End of Period at the closing rate of the period and Cash
+        Beginning of Period at the closing rate of the period before, so it equals the Cash End of Period before it.
+        Net Change in Cash is the change in the converted cash and Forex Changes on Cash holds the effect of the
+        exchange rate changes on the cash held (IAS 7.28).
 
         Also known as: operating cash flow, investing activities, financing activities.
 
@@ -7577,7 +7790,7 @@ class Toolkit:
         Data source:
         - FinancialModelingPrep, Cash Flow Statement (cash-flow-statement):
           https://site.financialmodelingprep.com/developer/docs/stable/cashflow-statement
-        - Yahoo Finance, cash flow statement (Ticker.get_cashflow):
+        - Yahoo Finance, cash flow statement (`Ticker.get_cashflow`):
           https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.get_cashflow.html
         - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
           https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
@@ -7618,6 +7831,10 @@ class Toolkit:
 
         Raises:
             InvalidArgumentError: If trailing is not a whole number of at least one period.
+
+        Notes:
+            - In a trailing result, Cash Beginning of Period is the cash at the beginning of the first period of the
+              window and Cash End of Period the cash at the end of the last one.
 
         As an example:
 
@@ -7815,14 +8032,13 @@ class Toolkit:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Retrieves the filing details of each financial statement period: the reported currency, the CIK, the filing
-        and acceptance dates, the fiscal period and the links to the filing.
+        Get the filing details of each financial statement period: the reported currency, the CIK, the filing and
+        acceptance dates, the fiscal period and the links to the filing.
 
-        With currency conversion, the Toolkit uses the reported currency to convert the financial statements to the
-        currency of the historical data.
-
-        Note that this also obtains the balance sheet statement at the same time given that it's the same
-        API call. This is done to reduce the number of API calls to FinancialModelingPrep.
+        The filing details of a financial statement say what was filed and when, as every financial statement comes from
+        a filing: the reported currency, the company's CIK, the filing and acceptance dates, the fiscal period and the
+        links to the filing. With currency conversion, the Toolkit uses the reported currency to convert the financial
+        statements to the currency of the historical data.
 
         Also known as: filing details, reporting metadata, reported currency.
 
@@ -7833,11 +8049,11 @@ class Toolkit:
           https://site.financialmodelingprep.com/developer/docs/stable/income-statement
         - FinancialModelingPrep, Cash Flow Statement (cash-flow-statement):
           https://site.financialmodelingprep.com/developer/docs/stable/cashflow-statement
-        - Yahoo Finance, balance sheet (Ticker.get_balance_sheet):
+        - Yahoo Finance, balance sheet (`Ticker.get_balance_sheet`):
           https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.get_balance_sheet.html
-        - Yahoo Finance, income statement (Ticker.get_income_stmt):
+        - Yahoo Finance, income statement (`Ticker.get_income_stmt`):
           https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.get_income_stmt.html
-        - Yahoo Finance, cash flow statement (Ticker.get_cashflow):
+        - Yahoo Finance, cash flow statement (`Ticker.get_cashflow`):
           https://ranaroussi.github.io/yfinance/reference/api/yfinance.Ticker.get_cashflow.html
 
         Args:
@@ -7863,6 +8079,10 @@ class Toolkit:
 
         Returns:
             pd.DataFrame: A pandas DataFrame with the retrieved statistics statement data.
+
+        Notes:
+            - The balance sheet statement is obtained at the same time, as it is the same API call. This reduces the
+              number of API calls to FinancialModelingPrep.
 
         As an example:
 
@@ -7952,13 +8172,13 @@ class Toolkit:
         """
         Copy the normalization files, which map the financial statement fields of the data source, to a folder.
 
-        By default, this is the path of the 'Downloads' folder.
+        The normalization files map the financial statement fields of the data source to the line items of the Finance
+        Toolkit. A copy of them is the starting point for supplying your own datasets, as the
+        [external datasets guide](https://www.jeroenbouma.com/projects/financetoolkit/docs/external-datasets)
+        explains.
 
-        This function is relevant if you want to supply your own datasets. See the external
-        datasets guide for how: https://www.jeroenbouma.com/projects/financetoolkit/docs/external-datasets
-
-        The same function is available without a Toolkit instance as
-        `from financetoolkit import get_normalization_files`.
+        By default the files are copied to the 'Downloads' folder. They are also available without a Toolkit instance,
+        with `from financetoolkit import get_normalization_files`.
 
         Args:
             path (str, optional): The folder to save the files to. Defaults to "", which
@@ -8084,12 +8304,13 @@ class Toolkit:
         Returns the historical data of a period for the modules, retrieved when a calculation
         first asks for that period. The daily data is downloaded once and the weekly, monthly,
         quarterly and yearly data is converted from it; the intraday data is only downloaded
-        when the Toolkit has an intraday_period. Every period covers the start to the end date
-        of the Toolkit, as get_historical_data returns it, also when the historical data was
+        when the Toolkit has an `intraday_period`. Every period covers the start to the end date
+        of the Toolkit, as the historical data returns it, also when the historical data was
         supplied over a longer range.
 
         Args:
-            period (str): "intraday", "daily", "weekly", "monthly", "quarterly" or "yearly".
+            period (str): "intraday", "daily", "weekly", "monthly", "quarterly", "yearly" or
+                "all" (the whole date range as one period).
             report (bool, optional): Whether to log a period without data or with a day or two
                 of daily prices. A module reports it when it loads the period for a
                 calculation; a lookup of the tickers does not, so a calculation reports it
@@ -8106,6 +8327,23 @@ class Toolkit:
             if self._intraday_period:
                 self.get_intraday_data(period=self._intraday_period)
             return self._intraday_historical_data
+
+        # The whole date range as one period (period="all" of the modules), converted from the
+        # daily data of the range, which reports what it lacks.
+        if period == WHOLE_RANGE_PERIOD:
+            daily_historical_data = self._get_module_historical_data("daily", report)
+            if daily_historical_data.empty:
+                return daily_historical_data
+            return _convert_daily_to_other_period(
+                period=period,
+                daily_historical_data=daily_historical_data,
+                rounding=None,
+                return_column=(
+                    self._daily_historical_data_params[1]
+                    if self._daily_historical_data_params
+                    else "Adj Close"
+                ),
+            )
 
         # A period outside these is a mistake in the call, not missing data, so it raises.
         check_period(period, ("daily", "weekly", "monthly", "quarterly", "yearly"))
@@ -8148,6 +8386,127 @@ class Toolkit:
 
         return historical_data
 
+    def _get_close_in_eps_currency(self, closes: pd.DataFrame) -> pd.DataFrame:
+        """
+        Returns the traded close of each ticker in the currency and unit FinancialModelingPrep
+        publishes its EPS in, so an EPS can be divided by it. The EPS of a listing in US dollars
+        is in dollars (that of a depositary receipt, such as TM or TSM, per receipt), and that of
+        any other listing in the currency the company reports in: AZN.L and SHEL.L in dollars and
+        BARC.L in pounds, while the prices of the three are in pence. The close is converted with
+        the exchange rates and minor units (GBp, ZAc, ILA) that convert the financial statements
+        to the currency of the prices, at the rate of each day. A
+        company that changed the currency it reports in has each day converted from the
+        currency of the period an announcement on that day reports on: the latest quarter ended
+        by then or, with yearly statements, the year in which the quarter before the day ended.
+        Without the currency a company reports in, its EPS is taken to be in the major unit of
+        the prices.
+
+        Args:
+            closes (pd.DataFrame): The daily close per ticker (columns), in the currency of the
+                Toolkit or, without one, as listed.
+
+        Returns:
+            pd.DataFrame: The close per ticker in the currency and unit of its EPS.
+        """
+        listed = self._get_listing_currencies(as_listed=True)
+        tickers = [ticker for ticker in closes.columns if ticker in self._tickers]
+        in_dollars = [
+            ticker
+            for ticker in tickers
+            if currencies_model.get_major_currency(str(listed.get(ticker))) == "USD"
+        ]
+        others = [ticker for ticker in tickers if ticker not in in_dollars]
+        closes = closes.copy()
+
+        if in_dollars and self._currency:
+            closes[in_dollars] = (
+                self._get_listed_historical_data("daily")["Close"]
+                .reindex(columns=in_dollars)
+                .reindex(closes.index)
+            )
+
+        if not others:
+            return closes
+
+        self.get_exchange_rates()
+        rates = (
+            self._daily_exchange_rate_data["Adj Close"]
+            if not self._daily_exchange_rate_data.empty
+            else pd.DataFrame()
+        )
+
+        period_pairs = self._statement_currencies.attrs.get("pairs")
+        period_end_dates = (
+            self._get_period_end_dates(self._statistics_statement)
+            if isinstance(period_pairs, pd.DataFrame)
+            else pd.DataFrame()
+        )
+
+        for ticker in others:
+            pair = self._statement_currencies.get(ticker)
+            day_pairs = pd.Series(pair, index=closes.index, dtype=object)
+
+            if ticker in period_end_dates.index:
+                # A company that changes its reporting currency publishes the EPS of each period in the currency of that period, so with quarters each day takes the pair of the latest quarter ended by then, the one an announcement reports on. The days before the first period end take the pair of the first period.  # noqa: E501
+                ends = period_end_dates.loc[ticker]
+                pairs = currencies_model.get_period_currencies(
+                    self._statement_currencies, ticker, period_end_dates.columns
+                )
+                known = ends.notna().to_numpy() & pairs.notna().to_numpy()
+                by_end = (
+                    pd.Series(
+                        pairs[known].to_numpy(),
+                        index=pd.PeriodIndex(ends[known], freq="D"),
+                        dtype=object,
+                    )
+                    .sort_index()
+                    .groupby(level=0)
+                    .last()
+                )
+                changed = not by_end.empty and (by_end != by_end.iloc[0]).any()
+                if changed and self._quarterly:
+                    day_pairs = (
+                        by_end.reindex(by_end.index.union(closes.index))
+                        .ffill()
+                        .bfill()
+                        .reindex(closes.index)
+                    )
+                elif changed:
+                    # A year also holds the interim announcements made during it, so a day takes the year in which the quarter before it ended (the first year end on or after the day a quarter earlier): the results of the fourth quarter, announced in February, stay with the year before.  # noqa: E501
+                    quarter_before = closes.index - QUARTER_DAYS
+                    day_pairs = pd.Series(
+                        by_end.reindex(by_end.index.union(quarter_before))
+                        .bfill()
+                        .ffill()
+                        .reindex(quarter_before)
+                        .to_numpy(),
+                        index=closes.index,
+                        dtype=object,
+                    )
+
+            rate = pd.Series(float("nan"), index=closes.index)
+            converted = False
+            for day_pair in day_pairs.dropna().unique():
+                if isinstance(day_pair, str) and day_pair in rates.columns:
+                    converted = True
+                    rate = rate.where(
+                        day_pairs != day_pair,
+                        rates[day_pair]
+                        .reindex(rates.index.union(closes.index))
+                        .ffill()
+                        .reindex(closes.index)
+                        * currencies_model.get_minor_unit_factor(
+                            day_pair[:3], day_pair[3:6]
+                        ),
+                    )
+            if not converted:
+                rate = currencies_model.MINOR_CURRENCY_UNITS.get(
+                    str(self._currency or listed.get(ticker)), ("", 1)
+                )[1]
+            closes[ticker] = closes[ticker] / rate
+
+        return closes
+
     def _get_listed_historical_data(self, period: str) -> pd.DataFrame:
         """
         Returns the daily or yearly historical data in each ticker's listing currency, also when
@@ -8181,14 +8540,84 @@ class Toolkit:
             ],
         ).loc[self._start_date : self._end_date]
 
+    def _get_currency_returns(
+        self,
+    ) -> tuple[pd.DataFrame, pd.DataFrame, list[str]]:
+        """
+        Returns what the currency contribution of the Performance module splits, for a
+        Toolkit with a currency: the daily returns in the currency each ticker is listed in
+        and in the currency of the Toolkit, read together so that both are of the same
+        prices, and the tickers listed in the currency of the Toolkit itself or a unit of
+        it (pence for pounds), whose exchange rate is fixed. A ticker without a known
+        currency (an index such as ^STOXX50E) or that is a rate (a currency pair) is not
+        converted, so its return is in neither list; a logged warning names it and says
+        which of the two it is.
+
+        Returns:
+            tuple[pd.DataFrame, pd.DataFrame, list[str]]: The daily returns as listed, the
+                daily returns in the currency of the Toolkit and the tickers listed in it.
+        """
+        returns = self._get_module_historical_data("daily")["Return"]
+        listed_returns = self._get_listed_historical_data("daily")["Return"]
+        currencies = self._get_price_currencies(list(returns.columns))
+        unknown = {
+            ticker: str(self._benchmark_ticker if ticker == "Benchmark" else ticker)
+            for ticker in returns.columns
+            if ticker not in currencies
+        }
+        # Left as they are on purpose (see _get_price_currencies), which is no missing data.
+        rates = [
+            symbol
+            for symbol in unknown.values()
+            if symbol in TREASURY_YIELD_TICKERS
+            or currencies_model.is_currency_pair(symbol)
+        ]
+
+        # Worded as the warnings on unconverted prices, which the MCP server shows.
+        for symbols, one, several in (
+            (
+                rates,
+                "is a rate rather than a price in a currency",
+                "are rates rather than prices in a currency",
+            ),
+            (
+                [symbol for symbol in unknown.values() if symbol not in rates],
+                "has no known currency",
+                "have no known currency",
+            ),
+        ):
+            if symbols:
+                single = len(symbols) == 1
+                logger.warning(
+                    "%s %s, so %s not converted to %s and %s no currency contribution.",
+                    ", ".join(symbols),
+                    one if single else several,
+                    "its returns are" if single else "their returns are",
+                    self._currency,
+                    "it has" if single else "they have",
+                )
+
+        return (
+            listed_returns.drop(columns=list(unknown), errors="ignore"),
+            returns.drop(columns=list(unknown)),
+            [
+                ticker
+                for ticker, currency in currencies.items()
+                # In pence (GBp) is in pounds, as cents (ZAc) are in rand: the exchange
+                # rate between a currency and a unit of it is fixed.
+                if currencies_model.get_major_currency(str(currency)).upper()
+                == str(self._currency).upper()
+            ],
+        )
+
     def _get_price_currencies(self, tickers: list[str]) -> dict[str, str]:
         """
         Returns the currency the prices of each ticker of the historical data are listed in,
         the Benchmark included. It is the currency of the historical statistics, and for a
         currency or crypto pair without one (FinancialModelingPrep has no profile for BTCUSD)
-        the one its symbol ends in. A ticker without a currency is left out, and so is a
-        Treasury yield, which is a rate rather than a price. The currencies are retrieved
-        once per set of tickers.
+        the one its symbol ends in. A ticker without a currency is left out, and so are a
+        Treasury yield and a currency pair (EURUSD), which are rates rather than prices. The
+        currencies are retrieved once per set of tickers.
 
         Args:
             tickers (list[str]): The tickers of the historical data.
@@ -8205,39 +8634,60 @@ class Toolkit:
                 if ticker in tickers
             }
 
-        listed = self._get_listing_currencies(as_listed=True).to_dict()
-        if self._benchmark_ticker and "Benchmark" in tickers:
-            listed["Benchmark"] = (
-                self._other_toolkit(
-                    [self._benchmark_ticker], self._start_date, self._end_date
+        symbols = {
+            ticker: self._benchmark_ticker if ticker == "Benchmark" else ticker
+            for ticker in tickers
+        }
+        known = self._known_price_currencies
+        if not set(symbols.values()) <= set(known):
+            listed = self._get_listing_currencies(as_listed=True).to_dict()
+            if self._benchmark_ticker and "Benchmark" in tickers:
+                listed["Benchmark"] = (
+                    self._other_toolkit(
+                        [self._benchmark_ticker], self._start_date, self._end_date
+                    )
+                    ._get_listing_currencies()
+                    .get(self._benchmark_ticker)
                 )
-                ._get_listing_currencies()
-                .get(self._benchmark_ticker)
-            )
+            for ticker, symbol in symbols.items():
+                listing = listed.get(ticker)
+                if not isinstance(listing, str) or not listing:
+                    listing = currencies_model.get_quote_currency(symbol)
+                # A currency found earlier stays: a lookup that fails once (a rate limit)
+                # does not leave one scenario of a stress test unconverted.
+                if listing and symbol not in known:
+                    known[symbol] = listing
 
-        currencies = {}
-        for ticker in tickers:
-            symbol = self._benchmark_ticker if ticker == "Benchmark" else ticker
-            listing = listed.get(ticker)
-            if not isinstance(listing, str) or not listing:
-                listing = currencies_model.get_quote_currency(symbol)
-            if listing and symbol not in TREASURY_YIELD_TICKERS:
-                currencies[ticker] = listing
+        # A currency pair is an exchange rate, which stays as it is quoted: converted like a
+        # share quoted in its second currency, EURUSD in euros would be 1.0 on every day.
+        currencies = {
+            ticker: known[symbol]
+            for ticker, symbol in symbols.items()
+            if symbol in known
+            and symbol not in TREASURY_YIELD_TICKERS
+            and not currencies_model.is_currency_pair(symbol)
+        }
 
         self._price_currencies = {"tickers": list(tickers), "currencies": currencies}
 
         return currencies
 
-    def _get_exchange_rates(self, currencies: dict[str, str]) -> pd.DataFrame:
+    def _get_exchange_rates(
+        self, currencies: dict[str, str], currency: str | None = None
+    ) -> pd.DataFrame:
         """
         Returns the daily exchange rates that convert these currencies to the currency of the
-        Toolkit. They start ten days before the prices the technical indicators look back on
-        (PRICE_LOOKBACK_DAYS before the start date), so the first days have the last rate
-        before them, and run up to today, so a quote or profile takes the latest rate. They
-        are retrieved once and again only for a rate that is not among them.
+        Toolkit, or to another currency. They start ten days before the prices the technical
+        indicators look back on (`PRICE_LOOKBACK_DAYS` before the start date), so the first days
+        have the last rate before them, and run up to today, so a quote or profile takes the
+        latest rate. The rates up to the end date and those of the last month are asked apart,
+        as one request from long ago up to today would have more rows than FinancialModelingPrep
+        returns. They are retrieved once and again only for a rate that is not among them.
 
         Args:
             currencies (dict[str, str]): The currency per ticker, e.g. {"VOD.L": "GBp"}.
+            currency (str | None, optional): The currency to convert to. Defaults to None,
+                which uses the currency of the Toolkit.
 
         Returns:
             pd.DataFrame: A column per rate needed (e.g. EURUSD=X), empty for a rate that
@@ -8247,28 +8697,50 @@ class Toolkit:
         from financetoolkit.portfolio import portfolio_model  # noqa: PLC0415
 
         rate_tickers = portfolio_model.get_exchange_rate_tickers(
-            currencies, self._currency
+            currencies, currency or self._currency
         )
         if set(rate_tickers) <= set(self._price_exchange_rates.columns):
             return self._price_exchange_rates[rate_tickers]
 
         exchange_rates = pd.DataFrame(columns=rate_tickers, dtype=float)
-        if rate_tickers:
-            rates = self._other_toolkit(
-                rate_tickers,
+        today = datetime.now().strftime("%Y-%m-%d")
+        # The rates of the prices are asked up to the end date and the latest rates apart: a
+        # request from long ago up to today has more rows than FinancialModelingPrep returns,
+        # which leaves only Yahoo Finance's shorter history (EURUSD from December 2003).
+        ranges = [
+            (
                 (
                     datetime.strptime(self._start_date, "%Y-%m-%d")
                     - timedelta(days=PRICE_LOOKBACK_DAYS + 10)
                 ).strftime("%Y-%m-%d"),
-                max(self._end_date, datetime.now().strftime("%Y-%m-%d")),
-            ).get_historical_data(period="daily")
-            if not rates.empty:
-                # One rate comes back without the ticker level.
-                exchange_rates = (
-                    rates[["Adj Close"]].set_axis(rate_tickers, axis=1)
-                    if len(rate_tickers) == 1
-                    else rates["Adj Close"].reindex(columns=rate_tickers)
+                self._end_date,
+            )
+        ]
+        if self._end_date < today:
+            ranges.append(
+                (
+                    max(
+                        self._end_date,
+                        (datetime.now() - timedelta(days=30)).strftime("%Y-%m-%d"),
+                    ),
+                    today,
                 )
+            )
+        for start, end in ranges if rate_tickers else []:
+            rates = self._other_toolkit(rate_tickers, start, end).get_historical_data(
+                period="daily"
+            )
+            if rates.empty:
+                continue
+            # One rate comes back without the ticker level.
+            rates = (
+                rates[["Adj Close"]].set_axis(rate_tickers, axis=1)
+                if len(rate_tickers) == 1
+                else rates["Adj Close"].reindex(columns=rate_tickers)
+            )
+            exchange_rates = (
+                rates if exchange_rates.empty else exchange_rates.combine_first(rates)
+            )
 
         # Only the rates found are kept, so a rate that was not is retrieved again.
         self._price_exchange_rates = exchange_rates.dropna(axis=1, how="all")
@@ -8284,9 +8756,9 @@ class Toolkit:
         """
         Converts daily historical data from the currency each ticker and the Benchmark is
         listed in to the currency of the Toolkit at the exchange rate of each day (see
-        historical_model.convert_historical_data_currency), as it is retrieved.
+        `historical_model.convert_historical_data_currency`), as it is retrieved.
 
-        A ticker without a currency is taken to be listed in the currency of the Toolkit, and
+        A ticker without a known currency (an index such as ^STOXX50E) is not converted, and
         prices without an exchange rate (from before it starts, or of a rate there is none
         of) are left out; the warnings say both.
 
@@ -8324,12 +8796,15 @@ class Toolkit:
             if ticker not in currencies
             and (self._benchmark_ticker if ticker == "Benchmark" else ticker)
             not in TREASURY_YIELD_TICKERS
+            and not currencies_model.is_currency_pair(
+                self._benchmark_ticker if ticker == "Benchmark" else ticker
+            )
             and listed[ticker].any()
         ]
         if unknown:
             warnings.append(
-                f"No currency found for {', '.join(unknown)}, so their prices are taken to "
-                f"be in {self._currency} and are not converted."
+                f"No currency found for {', '.join(unknown)}: the currency of their prices "
+                f"is unknown, so they are not converted to {self._currency}."
             )
 
         # An exchange rate there is none of leaves a ticker without prices, and one that
@@ -8372,7 +8847,7 @@ class Toolkit:
         not trade and a date only the exchange rates have. A ticker that needs no exchange
         rate (and a yield) keeps its own dates.
 
-        The historical data (see get_historical_data) keeps the rate of the last trading day
+        The historical data keeps the rate of the last trading day
         on a date a ticker did not trade, as its returns are those between trading days;
         valued at such a date, a holding has moved with the rate.
 
@@ -8423,16 +8898,58 @@ class Toolkit:
 
         return converted
 
+    def _get_market_caps(self) -> tuple[pd.Series, str] | None:
+        """
+        Returns today's market capitalization of every ticker from the profiles, in one
+        currency, so they can be added up: the currency of the Toolkit, which the profiles
+        are already in, or otherwise USD, at the latest exchange rate when the tickers are
+        listed in more than one currency (a market cap is in the major unit, pounds for a
+        London listing).
+
+        Returns:
+            tuple[pd.Series, str] | None: The market cap per ticker and its currency, None
+                without profiles.
+        """
+        profile = self.get_profile()
+        if (
+            profile is None
+            or profile.empty
+            or "Market Capitalization" not in profile.index
+        ):
+            return None
+        market_caps = profile.loc[["Market Capitalization"]]
+        listed = (
+            {
+                currencies_model.get_major_currency(currency)
+                for currency in profile.loc["Currency"]
+                if isinstance(currency, str) and currency
+            }
+            if "Currency" in profile.index
+            else set()
+        )
+        if self._currency or len(listed) <= 1:
+            currency = self._currency or (listed.pop() if listed else "")
+        else:
+            currency = "USD"
+            market_caps = self._convert_at_latest_rate(
+                market_caps, [], ("Market Capitalization",), currency
+            )
+        return (
+            pd.to_numeric(market_caps.loc["Market Capitalization"], errors="coerce"),
+            currency,
+        )
+
     def _convert_at_latest_rate(
         self,
         data: pd.DataFrame,
         price_rows: list[str],
         major_rows: tuple[str, ...] = (),
+        currency: str | None = None,
     ) -> pd.DataFrame:
         """
         Converts the amounts of a company profile, quote or price target, which are those of
-        today, from the currency each ticker is listed in to the currency of the Toolkit at
-        the latest exchange rate.
+        today, from the currency each ticker is listed in to the currency of the Toolkit (or
+        another currency) at the latest exchange rate.
 
         Args:
             data (pd.DataFrame): The data, with the tickers as columns.
@@ -8440,31 +8957,34 @@ class Toolkit:
                 listing.
             major_rows (tuple[str, ...], optional): The rows in the major unit of the listing
                 currency, pounds for a London listing, such as the market cap. Defaults to ().
+            currency (str | None, optional): The currency to convert to. Defaults to None,
+                which uses the currency of the Toolkit.
 
         Returns:
-            pd.DataFrame: The data with these rows in the currency of the Toolkit and a
-                "Currency" row naming it; the data as it is without a currency.
+            pd.DataFrame: The data with these rows in the currency and a "Currency" row
+                naming it; the data as it is without a currency.
         """
-        if not self._currency or data is None or data.empty:
+        currency = currency or self._currency
+        if not currency or data is None or data.empty:
             return data
 
         tickers = data.columns.tolist()
         currencies = self._get_price_currencies(tickers)
-        exchange_rates = self._get_exchange_rates(currencies)
+        exchange_rates = self._get_exchange_rates(currencies, currency)
         today = pd.PeriodIndex([datetime.now().strftime("%Y-%m-%d")], freq="D")
         factors = _convert_prices_currency(
             pd.DataFrame(1.0, index=today, columns=tickers),
             currencies,
-            self._currency,
+            currency,
             exchange_rates,
         ).iloc[0]
         major_factors = _convert_prices_currency(
             pd.DataFrame(1.0, index=today, columns=tickers),
             {
-                ticker: currencies_model.get_major_currency(currency)
-                for ticker, currency in currencies.items()
+                ticker: currencies_model.get_major_currency(listing)
+                for ticker, listing in currencies.items()
             },
-            self._currency,
+            currency,
             exchange_rates,
         ).iloc[0]
 
@@ -8485,18 +9005,26 @@ class Toolkit:
                         for bound in bounds
                     )
 
+        # A currency pair keeps the currency it is quoted in, as its rate is not converted.
         if "Currency" in converted.index:
-            converted.loc["Currency"] = self._currency
+            converted.loc[
+                "Currency",
+                [
+                    ticker
+                    for ticker in tickers
+                    if not currencies_model.is_currency_pair(ticker)
+                ],
+            ] = currency
 
         return converted
 
     def _point_in_time_analyst_estimates(self, estimates: pd.DataFrame) -> pd.DataFrame:
         """
-        Keeps the analyst estimates that were known on the end date when point_in_time is set.
+        Keeps the analyst estimates that were known on the end date when `point_in_time` is set.
 
         FinancialModelingPrep has no history of the estimates: it gives today's consensus for
         every fiscal year, including the years already reported. They are therefore only known
-        when the end date lies within ANALYST_ESTIMATES_POINT_IN_TIME_DAYS of today, and then
+        when the end date lies within `ANALYST_ESTIMATES_POINT_IN_TIME_DAYS` of today, and then
         only for the fiscal periods after each ticker's last period filed by the end date: an
         estimate for a period already filed is the one the analysts hold today, not the one
         they held before the filing. A ticker without filed periods (see "Point in time" on the
@@ -8567,7 +9095,7 @@ class Toolkit:
         """
         Converts the analyst estimates from the currency each company reports in to the
         currency of the Toolkit, or without one to the currency of its prices when the
-        financial statements are converted (convert_currency), at the exchange rate of the
+        financial statements are converted (`convert_currency`), at the exchange rate of the
         end date, the rate of the last price of the historical data. A forward P/E then
         divides a price by earnings in the same currency, also for a company listed in
         another currency than it reports in. The numbers of analysts stay as they are.
@@ -8614,7 +9142,7 @@ class Toolkit:
     def _get_lookback_historical_data(self, period: str) -> pd.DataFrame:
         """
         Returns the historical data of a period for the Technicals module and the daily
-        ratios: the prices of the other modules preceded by the PRICE_LOOKBACK_DAYS before the
+        ratios: the prices of the other modules preceded by the `PRICE_LOOKBACK_DAYS` before the
         start date. An indicator smoothed with Wilder's method or an exponential moving
         average (RSI, ATR, ADX, MACD and others) depends on every earlier price and a moving
         average needs its window of prices before it exists, so an indicator calculated from
@@ -8720,7 +9248,8 @@ class Toolkit:
         data of that period when a calculation first asks for it.
 
         Args:
-            period (str): "daily", "weekly", "monthly", "quarterly" or "yearly".
+            period (str): "daily", "weekly", "monthly", "quarterly", "yearly" or "all" (the
+                whole date range as one period).
 
         Returns:
             pd.DataFrame: The risk free rate of the period.
@@ -8728,6 +9257,15 @@ class Toolkit:
         Raises:
             InvalidArgumentError: For any other period, naming the periods.
         """
+        # The whole date range as one period, the average of the daily rate over the range.
+        if period == WHOLE_RANGE_PERIOD:
+            daily_rate = self._get_module_risk_free_rate("daily").loc[
+                self._start_date : self._end_date
+            ]
+            return daily_rate.groupby(
+                get_period_labels(daily_rate.index, period)
+            ).mean()
+
         # A period outside these is a mistake in the call, not missing data, so it raises.
         check_period(period, ("daily", "weekly", "monthly", "quarterly", "yearly"))
 
@@ -8775,7 +9313,7 @@ class Toolkit:
         ratios take, and what the closing and average exchange rates of the statements are taken
         over. They come from the Period End Date statistic
         (FinancialModelingPrep) and otherwise from the latest date the period can end on given
-        its label and _fiscal_year_adjustments (see helpers.determine_period_end_dates).
+        its label and _fiscal_year_adjustments (see `helpers.determine_period_end_dates`).
 
         Args:
             statement (pd.DataFrame | None, optional): The statement whose periods and tickers
@@ -8799,17 +9337,25 @@ class Toolkit:
         )
 
     def _get_availability_dates(
-        self, statement: pd.DataFrame | None = None
+        self, statement: pd.DataFrame | None = None, filing_deadline: bool = False
     ) -> pd.DataFrame:
         """
         Returns the first day the figures of every statement column were public per ticker:
         the filing day FinancialModelingPrep reports, NaT for a period without one (see
-        helpers.determine_availability_dates and "Point in time" on the Toolkit). The Total of a
+        `helpers.determine_availability_dates` and "Point in time" on the Toolkit). The Total of a
         basket is public once every ticker in it has filed, the latest of their days.
+
+        The factor backtests take these days whether or not `point_in_time` is set, with
+        `filing_deadline`: a period without a filing date (Yahoo Finance data, supplied statements
+        and companies that do not file with the SEC) then counts from its period end plus the
+        latest common deadline for filing it, four months after a fiscal year and three after a
+        quarter, so that none of their returns uses figures that were not public yet.
 
         Args:
             statement (pd.DataFrame | None, optional): The statement whose periods and tickers
                 to use. Defaults to None, which uses the balance sheet statement.
+            filing_deadline (bool, optional): Whether a period without a filing date counts from
+                its filing deadline. Defaults to False, which leaves it NaT.
 
         Returns:
             pd.DataFrame: The availability dates with the tickers as index and the periods as
@@ -8823,6 +9369,15 @@ class Toolkit:
         availability = determine_availability_dates(
             period_end_dates=period_end_dates,
             statistics_statement=self._statistics_statement,
+            deadline_months=(
+                (
+                    QUARTERLY_FILING_DEADLINE_MONTHS
+                    if self._quarterly
+                    else ANNUAL_FILING_DEADLINE_MONTHS
+                )
+                if filing_deadline
+                else None
+            ),
         )
 
         if "Total" in availability.index and len(availability.index) > 1:
@@ -8837,7 +9392,7 @@ class Toolkit:
     ) -> pd.DataFrame:
         """
         Returns the day from which daily ratios apply each period's figures: the filing day
-        with point_in_time and otherwise the period end.
+        with `point_in_time` and otherwise the period end.
 
         Args:
             statement (pd.DataFrame | None, optional): The statement whose periods and tickers
@@ -8851,9 +9406,68 @@ class Toolkit:
 
         return self._get_period_end_dates(statement)
 
+    def _get_yahoo_balance_sheet_statement(self) -> pd.DataFrame:
+        """
+        Collects the balance sheet of Yahoo Finance for the items that Financial Modeling Prep
+        statements do not report, such as the accumulated depreciation and the gross property,
+        plant and equipment. It goes through the same normalization, cache, currency conversion
+        and point-in-time filter as the balance sheet itself, so its rows and periods line up
+        with it. Supplied statements and `enforce_source`="FinancialModelingPrep" keep it empty.
+
+        Returns:
+            pd.DataFrame: The Yahoo Finance balance sheet, with the tickers and items as index
+                and the periods as columns, or an empty DataFrame.
+        """
+        if self._yahoo_balance_sheet_statement is not None:
+            return self._yahoo_balance_sheet_statement
+
+        self._yahoo_balance_sheet_statement = pd.DataFrame()
+        if (
+            self._custom_statements["balance_sheet_statement"]
+            or self._enforce_source == "FinancialModelingPrep"
+        ):
+            return self._yahoo_balance_sheet_statement
+
+        statement, _, _, _ = collect_financial_statements(
+            tickers=[ticker for ticker in self._tickers if ticker != "Portfolio"],
+            statement="balance",
+            api_key="",
+            quarter=self._quarterly,
+            start_date=self._lookback_start_date,
+            end_date=self._end_date,
+            rounding=None,
+            yf_statistics_format=self._yf_statistics_statement_generic,
+            yf_statement_format=self._yf_balance_sheet_statement_generic,
+            sleep_timer=self._sleep_timer,
+            enforce_source="YahooFinance",
+            cache=self._cache,
+        )
+        if statement.empty:
+            return self._yahoo_balance_sheet_statement
+
+        if self._convert_currency and not self._statement_currencies.empty:
+            # At the closing rate, as the balance sheet itself (IAS 21.39).
+            statement = currencies_model.convert_currencies(
+                financial_statement_data=statement,
+                financial_statement_currencies=self._statement_currencies,
+                exchange_rate_data=self._get_statement_exchange_rates(
+                    statement, rate="closing"
+                ),
+                items_not_to_adjust=[
+                    "Share Issued",
+                    "Ordinary Shares Number",
+                    "Treasury Shares Number",
+                ],
+                financial_statement_name="balance sheet statement",
+            )
+
+        self._yahoo_balance_sheet_statement = self._remove_unfiled_periods(statement)
+
+        return self._yahoo_balance_sheet_statement
+
     def _remove_unfiled_periods(self, statement: pd.DataFrame) -> pd.DataFrame:
         """
-        Removes the figures that were not yet public on the end date when point_in_time is set:
+        Removes the figures that were not yet public on the end date when `point_in_time` is set:
         each ticker's periods filed after the end date, or without a filing date, become NaN,
         periods no ticker had filed are left out, and tickers without a filing date for any
         period are left out entirely (logged once per ticker).
@@ -8967,12 +9581,27 @@ class Toolkit:
             self.get_exchange_rates(overwrite=True)
 
         # Not rounded: a rate such as JPYUSD needs more decimals than the Toolkit's rounding.
+        daily_rates = self._daily_exchange_rate_data["Adj Close"]
+        if rate == "average" and "Return" in self._daily_exchange_rate_data:
+            # A date another pair has and this one not is filled with the pair's last rate and
+            # no return (see fill_non_trading_days). The average takes each pair's own rates
+            # only, so it does not depend on the other pairs of the request.
+            filled = (
+                self._daily_exchange_rate_data["Return"].isna()
+                & daily_rates.notna()
+                & daily_rates.shift(1).notna()
+            )
+            daily_rates = daily_rates.mask(filled)
+
         return currencies_model.get_statement_exchange_rates(
-            daily_exchange_rates=self._daily_exchange_rate_data["Adj Close"],
+            daily_exchange_rates=daily_rates,
             period_end_dates=self._get_period_end_dates(statement),
             statement_currencies=self._statement_currencies,
             quarter=self._quarterly,
             rate=rate,
+            # A ticker reported the periods it has figures for; in a table with other tickers
+            # it also has columns for theirs.
+            reported_periods=statement.notna().groupby(level=0).any(),
         )
 
     def _average_risk_free_rate(
@@ -9021,6 +9650,185 @@ class Toolkit:
         ]
 
         return period_rate
+
+    def _get_euro_risk_free_rate(self) -> pd.DataFrame:
+        """
+        Builds the daily risk free rate from the euro area AAA government curve of the ECB, at
+        the maturity of the Toolkit's `risk_free_rate`, in the shape of the Treasury rate: the
+        rate in the price columns, a decimal.
+
+        The ECB's spot rates are continuously compounded. They are converted to semi-annual
+        compounding, $$y = 2 * (exp(r / 2) - 1)$$, the convention of the Treasury yields, so every
+        module reads the rate the same way whichever one is chosen (the option models convert
+        it back to the continuous rate exactly). The rate is carried forward over the trading
+        days of the historical data the euro bond market was closed. The dates before its first
+        quote (6 September 2004) take that first quote in the calculations, as for the Treasury
+        yields, with a warning that counts them.
+
+        Returns:
+            pd.DataFrame: The rate in the Open, High, Low, Close and Adj Close columns, indexed
+            by day, unrounded; empty when the ECB has no rate in the date range.
+        """
+        # Imported when first used, as the economics sources are.
+        from financetoolkit.economics.sources import ecb_model  # noqa: PLC0415
+
+        maturity = EURO_RISK_FREE_RATES[self._risk_free_rate]
+        start_date = self._start_date or "2004-09-06"
+        end_date = self._end_date or datetime.today().strftime("%Y-%m-%d")
+
+        # From before the range, so its first days take the last quote before it.
+        curve = ecb_model.get_yield_curve(
+            (pd.Timestamp(start_date) - pd.Timedelta(days=RATE_LOOKBACK_DAYS)).strftime(
+                "%Y-%m-%d"
+            ),
+            end_date,
+            aaa_only=True,
+        )
+        continuous_rate = (
+            curve[maturity].dropna()
+            if not curve.empty and maturity in curve.columns
+            else pd.Series(dtype=float)
+        )
+
+        if continuous_rate.empty:
+            logger.warning(
+                "The ECB has no %s spot rate of the euro area AAA curve between %s and %s (the "
+                "curve starts on 6 September 2004), so the calculations that use the risk free "
+                "rate are empty.",
+                maturity,
+                start_date,
+                end_date,
+            )
+            return pd.DataFrame()
+
+        semi_annual_rate = 2 * np.expm1(continuous_rate / 2)
+        rate = pd.DataFrame({column: semi_annual_rate for column in RATE_COLUMNS})
+
+        # Carried over the trading days the euro bond market was closed, as the Treasury yields
+        # are (see _align_treasury_data_to_trading_days).
+        trading_days = self._daily_historical_data.index
+        trading_days = trading_days[
+            (trading_days >= rate.index.min()) & (trading_days <= rate.index.max())
+        ]
+        rate = rate.reindex(rate.index.union(trading_days)).ffill()
+        rate.index.name = "Date"
+
+        return self._carry_in_last_quote(rate)
+
+    def _warn_before_first_rate(self, rate: pd.DataFrame, name: str) -> None:
+        """
+        Warns when the risk free rate starts after the first trading day of the historical
+        data, counting the trading days before its first quote. The calculations give those
+        days the first quote (see `align_annualized_rate` in the risk helpers), so the warning
+        says which part of the results rests on a rate from a later date. The rate starts with
+        the last quote before the range (`_carry_in_last_quote`), so only a rate whose history
+        starts later warns, such as the euro area curve before 6 September 2004.
+
+        The warning qualifies the answers of the MCP server, which names it beside the results.
+
+        Args:
+            rate (pd.DataFrame): The daily risk free rate, with the rate in the Adj Close column.
+            name (str): The rate as the warning names it, e.g. "10 Year Treasury yield".
+        """
+        if rate.empty or self._daily_historical_data.empty:
+            return
+
+        first_quote = rate["Adj Close"].first_valid_index()
+        if first_quote is None:
+            return
+
+        trading_days = self._daily_historical_data.index
+        if self._start_date:
+            trading_days = trading_days[
+                trading_days >= pd.Period(self._start_date, freq="D")
+            ]
+        days_before = int((trading_days < first_quote).sum())
+
+        if days_before:
+            logger.warning(
+                "The %s starts on %s, so the %d trading days before it take its first rate.",
+                name,
+                first_quote,
+                days_before,
+                extra=logger_model.QUALIFIES_ANSWER,
+            )
+
+    def _carry_in_last_quote(self, rate: pd.DataFrame) -> pd.DataFrame:
+        """
+        Starts the daily risk free rate on the start date of the Toolkit with the last quote
+        before it, when the start date has no quote of its own (a weekend, a holiday of the
+        bond market). The rate on the first days of the range is then the one that held on
+        them, whatever date the range starts on, as on every later day without a quote.
+
+        Args:
+            rate (pd.DataFrame): The daily risk free rate, looked up from up to
+                `RATE_LOOKBACK_DAYS` before the start date.
+
+        Returns:
+            pd.DataFrame: The rate from the start date on. Return and Cumulative Return stay
+            empty on the carried day, as no return was realized on it.
+        """
+        if rate.empty or not self._start_date:
+            return rate
+
+        start = pd.Period(self._start_date, freq="D")
+        earlier = rate.loc[rate.index < start].ffill()
+        rate = rate.loc[rate.index >= start]
+
+        if earlier.empty or start in rate.index:
+            return rate
+
+        carried = earlier.iloc[[-1]].set_axis(
+            pd.PeriodIndex([start], freq="D", name=rate.index.name)
+        )
+        carried[
+            [column for column in ("Return", "Cumulative Return") if column in carried]
+        ] = np.nan
+
+        return pd.concat([carried, rate])
+
+    def _get_treasury_quotes_before_start(
+        self,
+        maturity: str,
+        treasury_names: dict[str, str],
+        divide_ohlc_by: int | float | None,
+    ) -> pd.DataFrame:
+        """
+        The Treasury yield of the Toolkit's risk free rate over the `RATE_LOOKBACK_DAYS` before
+        its start date, whose last quote the first days of the range take
+        (`_carry_in_last_quote`).
+
+        Args:
+            maturity (str): The maturity, such as "10 Year".
+            treasury_names (dict[str, str]): The maturity of each Treasury ticker.
+            divide_ohlc_by (int | float | None): As for the Treasury data, 100 for decimals.
+
+        Returns:
+            pd.DataFrame: The yields before the start date, empty without a start date.
+        """
+        if not self._start_date:
+            return pd.DataFrame()
+
+        ticker = next(
+            ticker for ticker, name in treasury_names.items() if name == maturity
+        )
+        start = pd.Timestamp(self._start_date)
+        earlier, _ = _get_historical_data(
+            tickers=[ticker],
+            api_key=self._api_key,
+            enforce_source=self._enforce_source,
+            start=(start - pd.Timedelta(days=RATE_LOOKBACK_DAYS)).strftime("%Y-%m-%d"),
+            end=(start - pd.Timedelta(days=1)).strftime("%Y-%m-%d"),
+            divide_ohlc_by=divide_ohlc_by,
+            rounding=None,
+            show_errors=False,
+            sleep_timer=self._sleep_timer,
+            log_message="Obtaining treasury data",
+            user_subscription=self._fmp_plan,
+            cache=self._cache,
+        )
+
+        return earlier.xs(ticker, level=1, axis=1) if not earlier.empty else earlier
 
     def _align_treasury_data_to_trading_days(
         self, treasury_data: pd.DataFrame
@@ -9114,14 +9922,12 @@ class Toolkit:
         """
         Show what the cache currently holds, grouped by source and dataset.
 
-        The cache stores data per source, per dataset and per entity (a ticker, a
-        country, a series identifier), which makes it possible to remove part of it
-        rather than all of it. This method is the counterpart to clear_cache: it
-        shows what is there so that removing something is an informed decision.
+        The cache stores data per source, per dataset and per entity (a ticker, a country, a series identifier), which
+        makes it possible to remove part of it rather than all of it. Its contents are the counterpart to `clear_cache`:
+        they show what is there, so that removing something is an informed decision.
 
-        The cache is inspected even when this Toolkit was created without
-        cached data, so a cache filled by an earlier session can always
-        be reviewed.
+        The cache is inspected even when this Toolkit was created without cached data, so a cache filled by an earlier
+        session can always be reviewed.
 
         Args:
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched

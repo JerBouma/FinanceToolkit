@@ -23,9 +23,10 @@ from financetoolkit.utilities.error_model import (
 )
 from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import (
-    PERIOD_TRANSLATION,
     apply_rounding,
     finalize_dataset,
+    get_period_labels,
+    whole_range_period,
 )
 
 # ruff: noqa: E501
@@ -35,6 +36,7 @@ MINIMUM_TICKERS_FOR_ALL_PAIRS = 2
 
 @filter_shown_columns
 @track_sources
+@whole_range_period
 class DependenceRisk:
     """
     Dependence between assets: copula fits, simulations and the best fitting copula, the tail dependence coefficient,
@@ -149,19 +151,30 @@ class DependenceRisk:
         Calculate the Upper and Lower Tail Dependence Coefficients between `ticker_a` and `ticker_b`: how
         likely one asset is in extreme distress given that the other one already is.
 
-        Without a pair, every ticker is paired with the benchmark, which
-        tells how likely each company is to be in distress when the market is.
+        The Tail Dependence Coefficient is the probability that one asset is in extreme distress given that the other one
+        already is. The Upper Tail Dependence Coefficient looks at joint rallies and the Lower Tail Dependence Coefficient
+        at joint crashes. Paired with the market, it tells how likely a company is to be in distress when the market is.
 
-        Correlation only captures the *average* co-movement between two assets -- it
-        says nothing about whether they are more likely to crash together than an
-        equivalent gaussian relationship would imply. The Tail Dependence Coefficient
-        answers that specific question directly: the probability that one asset is in
-        extreme distress, given that the other one already is.
+        Correlation only captures the average co-movement between two assets. It says nothing about whether they are
+        more likely to crash together than an equivalent gaussian relationship would imply, and that is the question the
+        Tail Dependence Coefficient answers.
 
-        The empirical estimate at q = 0.95 rests on the few days on which both assets are
-        in their worst (or best) 5% at the same time, so it needs several years of daily
-        data to be stable. A gaussian dependence of any correlation below 1 implies zero
-        tail dependence, so a Lower Tail Dependence Coefficient well above zero means that
+        The formula for the empirical Tail Dependence Coefficient is as follows:
+
+        - Upper Tail Dependence = N_{AB,U} / N_{A,U}
+        - Lower Tail Dependence = N_{AB,L} / N_{A,L}
+
+        Where A and B are the values of the two assets on their common dates and $$Q_A$$ and $$Q_B$$ their empirical
+        quantiles, $$N_{A,U}$$ the number of dates with $$A > Q_A(q)$$, $$N_{AB,U}$$ the number with both $$A > Q_A(q)$$
+        and $$B > Q_B(q)$$, $$N_{A,L}$$ the number with $$A <= Q_A(1 - q)$$ and $$N_{AB,L}$$ the number with both
+        $$A <= Q_A(1 - q)$$ and $$B <= Q_B(1 - q)$$. With the gaussian copula both coefficients are 0 (1 only for a
+        correlation of exactly 1), and with the Student-T copula both are
+        $$2 * t_{v+1}(-sqrt((v + 1) * (1 - rho) / (1 + rho)))$$, with v the degrees of freedom, $$rho$$ the Pearson
+        correlation and $$t_{v+1}$$ the Student-T distribution function with $$v + 1$$ degrees of freedom.
+
+        The empirical estimate at $$q = 0.95$$ rests on the few days on which both assets are in their worst (or best) 5%
+        at the same time, so it needs several years of daily data to be stable. A gaussian dependence of any correlation
+        below 1 implies zero tail dependence, so a Lower Tail Dependence Coefficient well above zero means that
         diversification between the two assets is weakest exactly when it is needed.
 
         For more information about the method, see the following papers:
@@ -171,18 +184,6 @@ class DependenceRisk:
         - Poon, S.H., Rockinger, M., & Tawn, J. (2004). "Extreme Value Dependence in
         Financial Markets: Diagnostics, Models, and Financial Implications." Review of
         Financial Studies, 17(2), 581-610.
-
-        The formula is as follows (with the default empirical estimate and a q of 0.95):
-
-        - Upper Tail Dependence = N_{AB,U} / N_{A,U}
-        - Lower Tail Dependence = N_{AB,L} / N_{A,L}
-
-        Where A and B are the values of `ticker_a` and `ticker_b` on their common dates and Q_A and Q_B their empirical
-        quantiles, N_{A,U} the number of dates with A > Q_A(q), N_{AB,U} the number with both A > Q_A(q) and B > Q_B(q),
-        N_{A,L} the number with A <= Q_A(1 - q) and N_{AB,L} the number with both A <= Q_A(1 - q) and B <= Q_B(1 - q).
-        With the gaussian copula both coefficients are 0 (1 only for a correlation of exactly 1), and with the Student-T
-        copula both are 2 * t_(v+1)(-√((v + 1) * (1 - rho) / (1 + rho))), with v = `dof`, rho the Pearson correlation
-        and t_(v+1) the Student-T distribution function.
 
         Also known as: tail dependence, extremal dependence coefficient.
 
@@ -223,8 +224,8 @@ class DependenceRisk:
             pair, or a DataFrame with a row per ticker paired with `ticker_b` (or the benchmark) otherwise.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` for each pair of
-        assets and estimates the tail dependence coefficient between them.
+        - Without a pair, every ticker is paired with the benchmark.
+        - The formula shows the default empirical estimate with a q of 0.95.
 
         As an example:
 
@@ -289,53 +290,45 @@ class DependenceRisk:
         Calibrate a bivariate copula between `ticker_a` and `ticker_b`: how their returns move together
         apart from their own distributions, including how often their crashes or rallies coincide.
 
-        It is fitted on the pseudo-observations (ranks) of their returns: the Clayton, Gumbel and Frank
-        parameters by maximum likelihood, the gaussian correlation from the normal
-        scores, and the Student-T correlation from Kendall's tau with the degrees of
-        freedom by maximum likelihood (Demarta & McNeil, 2005).
+        A copula separates the dependence structure between two assets from their individual (marginal) return
+        distributions (Sklar's theorem), so the two can be modelled independently. Calibrating a copula shows how the
+        returns of two assets move together apart from their own distributions, including how often their crashes or
+        rallies coincide. Five families are supported, each capturing a different shape of dependence:
 
-        When `ticker_a`/`ticker_b` are not given, every unique pair among the
-        Toolkit's tickers is calibrated instead.
-
-        A copula separates the dependence structure between two assets from
-        their individual (marginal) return distributions (Sklar's theorem),
-        letting the two be modeled independently. Five families are supported,
-        each capturing a different shape of dependence:
-
-        - Gaussian: zero tail dependence -- crashes and rallies are no more
-        likely to happen together than the correlation alone implies. Included
-        mainly as a baseline, since real asset returns typically show more
-        joint tail risk than this.
+        - Gaussian: zero tail dependence, so crashes and rallies are no more likely to happen together than the
+        correlation alone implies. It is included mainly as a baseline, as asset returns can show more joint tail
+        risk than this (McNeil, Frey and Embrechts, 2015).
         - Student-T: symmetric, nonzero tail dependence in both tails.
-        - Clayton: nonzero *lower* tail dependence only -- assets crash
-        together more than they rally together. The most common choice for
-        equity return pairs.
-        - Gumbel: nonzero *upper* tail dependence only -- assets rally
-        together more than they crash together.
-        - Frank: zero tail dependence in both tails, but (unlike gaussian) can
-        represent negative dependence and is symmetric around independence.
+        - Clayton: nonzero lower tail dependence only, as assets crash together more than they rally together.
+        - Gumbel: nonzero upper tail dependence only, as assets rally together more than they crash together.
+        - Frank: zero tail dependence in both tails, but (unlike the gaussian) it can represent negative dependence and is
+        symmetric around independence.
 
-        See `get_best_fitting_copula` to compare all five by AIC on the same
-        pair of assets, and see `get_copula_simulation` to draw joint scenarios
-        from the fitted copula.
+        Each copula is fitted on the pseudo-observations (ranks) of the returns: the Clayton, Gumbel and Frank parameters
+        by maximum likelihood, the gaussian correlation from the normal scores, and the Student-T correlation from
+        Kendall's tau with the degrees of freedom by maximum likelihood (Demarta & McNeil, 2005).
 
-        The formula is as follows:
+        The formula for the copula parameters is as follows:
 
         - u_i = Rank(A_i) / (n + 1)
         - v_i = Rank(B_i) / (n + 1)
-        - Gaussian Rho = corr(Phi_inv(u), Phi_inv(v))
-        - Student T Rho = sin(pi * Kendall Tau / 2)
-        - Theta = argmax(sum(i=1..n, ln(c(u_i, v_i))))
+        - rho_G = corr(Phi_inv(u), Phi_inv(v))
+        - rho_T = sin(pi * tau / 2)
+        - theta = argmax(sum(i=1..n, ln(c(u_i, v_i))))
         - AIC = 2 * k - 2 * Log Likelihood
 
-        Where A and B are the values of the two assets on their n common dates, Rank the ascending rank, Phi_inv
-        the standard normal quantile, Kendall Tau the rank correlation of Kendall, c the copula density (the
-        Student-T copula maximizes over its Degrees of Freedom too) and k
-        the number of fitted parameters (2 for the Student-T, 1 otherwise). The search bounds are [2.05, 60] for
-        the Degrees of Freedom and, for Theta, [0.0001, 100] (Clayton), [1, 50] (Gumbel) and [-50, 50] (Frank).
-        The implied tail dependence is 2^(-1 / Theta) in the lower tail for Clayton, 2 - 2^(1 / Theta) in the
-        upper tail for Gumbel, 2 * t_(v+1)(-√((v + 1) * (1 - Rho) / (1 + Rho))) in both tails for the Student-T
-        and 0 otherwise.
+        Where A and B are the values of the two assets on their n common dates, Rank the ascending rank, $$Phi_inv$$
+        the standard normal quantile, $$tau$$ the rank correlation of Kendall, $$rho_G$$ and $$rho_T$$ the correlation of
+        the gaussian and the Student-T copula (the Rho of the result), $$theta$$ the parameter of the Clayton, Gumbel
+        and Frank copulas (the Theta of the result), c the copula density (the Student-T copula maximizes over its
+        Degrees of Freedom too) and k the number of fitted parameters (2 for the Student-T, 1 otherwise). The search
+        bounds are [2.05, 60] for the Degrees of Freedom and, for $$theta$$, [0.0001, 100] (Clayton), [1, 50] (Gumbel)
+        and [-50, 50] (Frank).
+
+        The implied tail dependence is $$2^(-1 / theta)$$ in the lower tail for Clayton, $$2 - 2^(1 / theta)$$ in the
+        upper tail for Gumbel, $$2 * t_{v+1}(-sqrt((v + 1) * (1 - rho_T) / (1 + rho_T)))$$ in both tails for the
+        Student-T, with $$t_{v+1}$$ the Student-T distribution function with $$v + 1$$ degrees of freedom, and 0
+        otherwise.
 
         For more information about the method, see:
 
@@ -346,7 +339,7 @@ class DependenceRisk:
         - Demarta, S., & McNeil, A.J. (2005). "The T Copula and Related
         Copulas." International Statistical Review, 73(1), 111-129.
 
-        Also known as: copula calibration, copula fit, dependence modeling.
+        Also known as: copula calibration, copula fit.
 
         Shares similar logic:
         - skfolio, GaussianCopula: https://skfolio.org/generated/skfolio.distribution.GaussianCopula.html
@@ -386,8 +379,8 @@ class DependenceRisk:
             pair when neither ticker is given.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calibrates the
-        requested copula between the given pair, or every pair, of tickers.
+        - Without a pair, every unique pair among the Toolkit's tickers is calibrated.
+        - Related measures: `get_best_fitting_copula`, `get_copula_simulation`.
 
         As an example:
 
@@ -471,33 +464,29 @@ class DependenceRisk:
         Simulate joint return scenarios of `ticker_a` and `ticker_b` from a bivariate copula: draws that keep
         how the two move together, including in their tails.
 
-        The copula is calibrated as in `get_copula_parameters`.
+        A copula simulation draws joint return scenarios of two assets that keep how the two move together, including
+        in their tails. This is what a copula-based portfolio Monte Carlo simulation needs: draws that preserve the
+        calibrated dependence structure, including the tail dependence of the Student-T, Clayton and Gumbel families,
+        which a plain multivariate gaussian simulation, without tail dependence, does not have.
 
-        When `ticker_a`/`ticker_b` are not given, every unique pair among the
-        Toolkit's tickers is calibrated and simulated instead, as columns
-        grouped under a top-level (Ticker A, Ticker B) column per pair.
+        The copula is calibrated on the ranks of the returns as for the copula parameters, and each draw is mapped back
+        to returns through the empirical distribution of each asset's own history.
 
-        This is what a copula-based portfolio Monte Carlo simulation needs: draws
-        that preserve the calibrated dependence structure -- including tail
-        dependence, for the Student-T, Clayton and Gumbel families -- rather
-        than the (typically understated) joint crash risk a plain multivariate
-        gaussian simulation would produce.
-
-        The formula is as follows (with the default gaussian copula and empirical margins):
+        The formula for the copula simulation with a gaussian copula and empirical margins is as follows:
 
         - U = Phi(Z_1)
         - V = Phi(Z_2)
         - Simulated Return A = Quantile(A, U)
         - Simulated Return B = Quantile(B, V)
 
-        Where Z_1 and Z_2 are standard normal draws with correlation Rho, Phi is the standard normal distribution
-        function, Rho is fitted as in `get_copula_parameters` and Quantile is the empirical quantile (linear
-        interpolation) of each asset's own history. The Student-T copula scales (Z_1, Z_2) by √(v / W), with
-        W ~ χ²(v), and maps them with the Student-T distribution function; the Clayton, Gumbel and Frank copulas
-        draw U and T uniformly and solve C(V | U) = T for V.
+        Where $$Z_1$$ and $$Z_2$$ are standard normal draws with correlation $$rho$$, $$Phi$$ is the standard normal
+        distribution function, $$rho$$ is fitted as for the copula parameters and Quantile is the empirical quantile
+        (linear interpolation) of each asset's own history. The Student-T copula scales $$Z_1$$ and $$Z_2$$ by
+        $$sqrt(v / W)$$, with W drawn from the chi-squared distribution with v degrees of freedom, and maps them with the
+        Student-T distribution function; the Clayton, Gumbel and Frank copulas draw U and T uniformly and solve C(V | U) =
+        T for V.
 
-        Also known as: copula Monte Carlo, dependence simulation, scenario
-        generation.
+        Also known as: copula Monte Carlo.
 
         Shares similar logic:
         - skfolio, GaussianCopula: https://skfolio.org/generated/skfolio.distribution.GaussianCopula.html
@@ -542,8 +531,10 @@ class DependenceRisk:
             (Ticker A, Ticker B) pair when neither ticker is given.
 
         Notes:
-        - The method retrieves historical data based on the specified `period`, calibrates the
-        requested copula, and simulates from it, for the given pair or every pair of tickers.
+        - Without a pair, every unique pair among the Toolkit's tickers is calibrated and simulated, as columns
+        grouped under a top-level (Ticker A, Ticker B) column per pair.
+        - The formula shows the default gaussian copula with empirical margins.
+        - Related measures: `get_copula_parameters`, `get_best_fitting_copula`.
 
         As an example:
 
@@ -677,18 +668,47 @@ class DependenceRisk:
         Calculate which copula family best describes how `ticker_a` and `ticker_b` move together, by
         comparing all five supported families on their AIC (Akaike Information Criterion).
 
-        Each family is calibrated as in `get_copula_parameters`. The lower the AIC, the better the fit relative
-        to its number of parameters, so the top row is the best-fitting family.
+        The best-fitting copula is the family, out of the Gaussian, Student-T, Clayton, Gumbel and Frank copulas, that
+        best describes how two assets move together. A copula separates the dependence between two assets from their own
+        distributions, which Sklar's theorem allows, so the choice of family is a choice about the shape of the
+        dependence: symmetric or not, and with or without joint extremes. That shape matters for risk, as
+        diversification fails exactly when two assets crash together, which a correlation coefficient cannot show.
 
-        When `ticker_a`/`ticker_b` are not given, every unique pair among the
-        Toolkit's tickers is compared instead.
+        The families differ in their tails. The Gaussian copula has no tail dependence: extreme moves become independent
+        in the limit. The Student-T copula has equal dependence in both tails, more the fewer its degrees of freedom.
+        The Clayton copula has dependence in the lower tail only (joint crashes), the Gumbel copula in the upper tail
+        only (joint rallies), and the Frank copula in neither, with its dependence in the middle of the distributions.
+        Each family is calibrated as for the copula parameters, on the pseudo-observations, the ranks of the returns
+        divided by their number plus one, the semiparametric approach of Genest, Ghoudi and Rivest (1995).
 
-        The formula is as follows:
+        The families are compared on the Akaike Information Criterion (AIC) of Akaike (1974), which rewards a close fit
+        and penalizes the number of parameters, so a family with an extra parameter has to fit clearly better to win.
+
+        The formula for the Akaike Information Criterion is as follows:
 
         - AIC = 2 * k - 2 * Log Likelihood
 
-        Where the Log-Likelihood is that of each family fitted as in `get_copula_parameters` and k the number of
-        fitted parameters (2 for the Student-T copula, 1 for the others).
+        Where the Log-Likelihood is that of each family fitted on the ranks of the returns and k the number of fitted
+        parameters (2 for the Student-T copula, 1 for the others). The lower the AIC, the better the fit relative to the
+        number of parameters, so the family with the lowest AIC describes the pair best. A Clayton winner points to
+        assets that fall together more than they rise together, which matters most for a portfolio's downside; a
+        Gaussian winner means the data show no sign of joint extremes beyond what the correlation implies.
+
+        The AIC ranks the five candidates; it does not say that the winner fits well in absolute terms, and a pair whose
+        dependence is asymmetric in a way none of the families captures still gets a winner. Differences in AIC of a few
+        points are within the noise of a sample, and tail behaviour rests on few joint extremes, so the choice can
+        change with the date range or the frequency. Clayton and Gumbel only describe positive dependence, so for a
+        negatively related pair they fit poorly by construction. The copula parameters, the tail dependence coefficient
+        and the copula simulation of the risk module build on the same fits.
+
+        For more information, see the following papers:
+
+        - Akaike, H. (1974). "A New Look at the Statistical Model Identification." IEEE Transactions on Automatic
+          Control, 19(6), 716-723.
+          https://doi.org/10.1109/TAC.1974.1100705
+        - Genest, C., Ghoudi, K. and Rivest, L.-P. (1995). "A Semiparametric Estimation Procedure of Dependence
+          Parameters in Multivariate Families of Distributions." Biometrika, 82(3), 543-552.
+          https://doi.org/10.1093/biomet/82.3.543
 
         Also known as: copula selection, copula comparison.
 
@@ -733,8 +753,9 @@ class DependenceRisk:
             with a "Best Copula" column and that family's fitted stats).
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calibrates every
-        supported copula family for the given pair, or every pair, of tickers.
+        - Without a pair, every unique pair among the Toolkit's tickers is compared.
+        - The families are sorted by AIC, so the top row is the best-fitting family.
+        - Related measures: `get_copula_parameters`, `get_copula_simulation`.
 
         As an example:
 
@@ -844,43 +865,36 @@ class DependenceRisk:
         Calculate the (Delta-)CoVaR of `ticker`: how much worse its Value at Risk gets when
         `conditioning_ticker` is in its own distress state, the spillover of tail risk.
 
-        Without a pair, it measures how much each
-        ticker's distress adds to the tail risk of the benchmark (the market as the
-        "system"), as in Adrian & Brunnermeier (2016).
+        The CoVaR is the Value at Risk of one asset given that another asset is in distress, at its own Value at Risk.
+        Ordinary Value at Risk treats each asset in isolation, which misses systemic risk: the distress of one asset can
+        spill over and worsen the risk of another. The CoVaR measures that spillover of tail risk, and the Delta-CoVaR
+        isolates the marginal, distress-specific contribution by subtracting the same construction evaluated in the
+        normal (median) state instead.
 
-        Ordinary Value at Risk treats each asset in isolation, which misses systemic
-        risk -- the fact that one asset's distress can spill over and worsen
-        another's risk. CoVaR directly measures that spillover: it is the VaR of
-        `ticker`, conditional on `conditioning_ticker` itself being at its own
-        `alpha`-VaR, estimated via a linear Quantile Regression of `ticker`'s returns
-        on `conditioning_ticker`'s returns at quantile `alpha`. The Delta-CoVaR
-        isolates the marginal, distress-specific contribution by subtracting the same
-        construction evaluated in the "normal" (median) state instead.
+        CoVaR was introduced to measure systemic risk. In its original application the asset is a financial-system
+        index (or a bank's peers) and the conditioning asset a single institution, so the Delta-CoVaR reads as that
+        institution's contribution to system-wide tail risk. Both are estimated with a linear quantile regression of
+        the returns of the asset on those of the conditioning asset at quantile alpha.
 
-        CoVaR was introduced to measure systemic risk: in its original application `ticker`
-        is a financial-system index (or a bank's peers) and `conditioning_ticker` a single
-        institution, so the Delta-CoVaR reads as that institution's contribution to
-        system-wide tail risk. Because the quantile regression is fitted at the `alpha`
-        quantile, it needs several years of daily data, and the result is a statement about
-        co-movement in the tails, not about causality.
-
-        The formula is as follows (with the default alpha of 0.05):
+        The formula for the CoVaR is as follows:
 
         - Q_alpha(A) = Intercept + Slope * B
         - CoVaR = Intercept + Slope * VaR_B
         - Delta CoVaR = Slope * (VaR_B - Median(B))
 
-        Where Q_alpha(A) is the alpha-quantile of A given B, A are the values of `ticker` and B those of
-        `conditioning_ticker` on their common dates, the
-        Intercept and Slope come from a linear quantile regression at quantile alpha (minimizing the check
-        loss) and VaR_B is the empirical alpha-quantile of B.
+        Where A are the values of the asset and B those of the conditioning asset on their common dates, $$Q_alpha(A)$$ is
+        the alpha-quantile of A given B, the Intercept and Slope come from a linear quantile regression at quantile alpha
+        (minimizing the check loss) and $$VaR_B$$ is the empirical alpha-quantile of B.
+
+        Because the quantile regression is fitted at the alpha quantile, it needs several years of daily data, and the
+        result is a statement about co-movement in the tails, not about causality.
 
         For more information about the method, see the following paper:
 
         - Adrian, T., & Brunnermeier, M.K. (2016). "CoVaR." American Economic Review,
         106(7), 1705-1741.
 
-        Also known as: Conditional Value at Risk (systemic risk sense), Delta-CoVaR.
+        Also known as: Delta-CoVaR.
 
         Args:
             ticker (str | None, optional): The asset whose conditional VaR is being measured (the system),
@@ -913,8 +927,9 @@ class DependenceRisk:
             DataFrame with a row per conditioning ticker otherwise.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` for each pair of
-        assets and estimates the CoVaR of `ticker` conditional on `conditioning_ticker`.
+        - Without a pair, it measures how much each ticker's distress adds to the tail risk of the benchmark (the
+        market as the "system"), as in Adrian & Brunnermeier (2016).
+        - The formula shows the default alpha of 0.05.
 
         As an example:
 
@@ -992,34 +1007,32 @@ class DependenceRisk:
         Calculate the Marginal Expected Shortfall (MES) of each ticker per period: its average
         return on the days the market (the benchmark) is in its worst `alpha` tail.
 
-        Acharya, Pedersen, Philippon and Richardson (2017) show that a financial institution's
-        contribution to the Expected Shortfall of the system is its MES, the return it is expected
-        to make when the system as a whole is in its tail. Measured over a year of daily returns
-        on the 5% worst days of the market, the MES of the financial firms before 2007 predicted
-        which of them lost the most in the crisis. Where the CoVaR asks how much the system
-        suffers when a firm is in distress, the MES asks how much a firm suffers when the system
-        is; it is the market component of SRISK (see `get_srisk`).
+        The Marginal Expected Shortfall (MES) is the average return of an asset on the days the market is in its worst
+        alpha tail. Acharya, Pedersen, Philippon and Richardson (2017) show that a financial institution's contribution
+        to the Expected Shortfall of the system is its MES, the return it is expected to make when the system as a
+        whole is in its tail.
 
-        The formula is as follows (with the default alpha of 0.05):
+        Measured over a year of daily returns on the 5% worst days of the market, the MES of the financial firms before
+        2007 predicted which of them lost the most in the crisis. Where the CoVaR asks how much the system suffers when a
+        firm is in distress, the MES asks how much a firm suffers when the system is. It is the market component of
+        SRISK.
+
+        The formula for the Marginal Expected Shortfall is as follows:
 
         - VaR_alpha = Quantile(Market Return, alpha)
         - MES = sum(t=1..n, I_t * Return_t) / sum(t=1..n, I_t)
         - I_t = 1 if Market Return_t <= VaR_alpha
         - I_t = 0 if Market Return_t > VaR_alpha
 
-        Where VaR_alpha is the alpha-quantile of the market returns within the period, so the MES is the average return
-        on the days the market return is at or below it, and the returns are the daily returns of the Adjusted Close
-        within the period on the days the ticker and the market both have a return, and the quantile interpolates
-        linearly between the two nearest returns. The MES is reported as a return, negative for a loss, like the Value
-        at Risk and the Conditional Value at Risk (the paper reports the loss, -MES). With `rolling`, the days of the
-        last `rolling` periods are used together.
+        Where $$VaR_alpha$$ is the alpha-quantile of the market returns within the period, interpolated linearly between
+        the two nearest returns, so the MES is the average return on the days the market return is at or below it.
 
         For more information about the method, see the following paper:
 
         - Acharya, V.V., Pedersen, L.H., Philippon, T., & Richardson, M. (2017). "Measuring Systemic
         Risk." The Review of Financial Studies, 30(1), 2-47.
 
-        Also known as: MES, marginal expected shortfall, systemic expected shortfall, tail beta.
+        Also known as: MES.
 
         Args:
             ticker (str | None, optional): The ticker whose MES to calculate. Defaults to None, which
@@ -1029,7 +1042,7 @@ class DependenceRisk:
                 the Toolkit (such as ^GSPC), whose returns are retrieved for the same dates. Defaults to None,
                 which uses the benchmark.
             period (str, optional): The period of each estimate. Options are: "monthly", "quarterly",
-                "yearly". Defaults to "yearly", as in the paper.
+                "yearly", "all" (one value over the whole date range). Defaults to "yearly", as in the paper.
             alpha (float, optional): The tail probability of the market returns. Defaults to 0.05, the
                 5% worst days of the market.
             rolling (int, optional): Use the daily returns of the last `rolling` periods instead of one
@@ -1060,16 +1073,22 @@ class DependenceRisk:
             pd.DataFrame: The MES as a return, with the periods as the index and the tickers as columns.
 
         Notes:
+        - The returns are the daily returns of the Adjusted Close within the period on the days the ticker and the
+        market both have a return. With rolling, the days of the last rolling periods are used together.
+        - The MES is reported as a return, negative for a loss, like the Value at Risk and the Conditional Value at
+        Risk (the paper reports the loss, -MES).
+        - The formula shows the default alpha of 0.05.
+        - Related measures: `get_srisk`, `get_covar`.
         - Each ticker is paired with the market on the days both have a return: a market return on a day the
         ticker did not trade is compounded into the next shared date, so the other tickers of the Toolkit (e.g.
         a cryptocurrency that trades every day) do not change a ticker's MES.
-        - A period with fewer than 1 / alpha shared returns (20 at an alpha of 0.05) is NaN, as its tail would hold
+        - A period with fewer than $$1 / alpha$$ shared returns (20 at an alpha of 0.05) is NaN, as its tail would hold
         less than one day on average.
         - The market itself is left out: its MES is the average of its own worst days, its Conditional Value at
         Risk.
         - Closes on different exchanges are not synchronous (BNP.PA closes hours before SPY), so a market fall
         after the ticker's close shows up in its next day and the MES understates the tail dependence; use a
-        local market index as market_ticker for such tickers.
+        local market index as `market_ticker` for such tickers.
 
         As an example:
 
@@ -1099,7 +1118,7 @@ class DependenceRisk:
         validate_alpha(alpha)
         period = period if period else "yearly"
 
-        check_period(period, ["monthly", "quarterly", "yearly"])
+        check_period(period, ["monthly", "quarterly", "yearly", "all"])
         check_rolling(rolling, self._historical_data, period)
 
         tickers, market = self._market_pairs(ticker, market_ticker)
@@ -1150,28 +1169,26 @@ class DependenceRisk:
         the Long-Run Marginal Expected Shortfall (LRMES) it is based on and each firm's share of
         the total.
 
-        Brownlees and Engle (2017) define SRISK as the capital shortfall of a firm conditional
-        on a severe market decline: in a crisis the market falls by 40% over six months, the
-        firm's equity falls by its LRMES, and the firm has to hold a prudential share k of its
-        assets (8% for U.S. firms) as equity. The firms with the largest SRISK contribute most to
-        the undercapitalization of the financial system in a crisis, which NYU Stern's V-Lab
-        publishes as its systemic risk ranking (SRISK%). It is meant for financial firms, whose
-        liabilities are mostly debt; for other firms the liabilities include operating items.
+        SRISK is the capital a firm is expected to need in a crisis. Brownlees and Engle (2017) define it as the capital
+        shortfall of a firm conditional on a severe market decline: in a crisis the market falls by 40% over six
+        months, the firm's equity falls by its Long-Run Marginal Expected Shortfall (LRMES), and the firm has to hold a
+        prudential share k of its assets (8% for U.S. firms) as equity.
 
-        The formula is as follows (with the default decline of 0.4 and capital ratio of 0.08):
+        The firms with the largest SRISK contribute most to the undercapitalization of the financial system in a
+        crisis, which NYU Stern's V-Lab publishes as its systemic risk ranking (SRISK%). It is meant for financial firms,
+        whose liabilities are mostly debt; for other firms the liabilities include operating items.
+
+        The formula for SRISK is as follows:
 
         - Beta = cov(Return, Market Return) / var(Market Return)
         - LRMES = (1 - `decline`)^Beta - 1
         - SRISK = k * Total Liabilities - (1 - k) * (1 + LRMES) * Market Cap
         - SRISK Share = max(SRISK, 0) / sum(i=1..N, max(SRISK_i, 0))
 
-        Where the sum of the SRISK Share runs over the N tickers, Beta is the market beta from the daily returns of the
-        Adjusted Close within the period on the days the ticker and the market (the benchmark) both have a return, k the
-        capital ratio, Total Liabilities those of the balance sheet and Market Cap the Close on the ticker's last
-        trading day of the period times the Weighted Average Shares Diluted. The LRMES is the approximation V-Lab
-        publishes (1 - exp(log(1 - d) * Beta)), reported as a return, negative for a loss, like the Marginal Expected
-        Shortfall; 1 + LRMES is the share of the equity left after the crisis. With `rolling`, the beta uses the days of
-        the last `rolling` periods.
+        Where Beta is the market beta of the firm, decline the fall of the market in the crisis (d), k the capital ratio,
+        Total Liabilities those of the balance sheet, Market Cap the market value of the equity and N the number of
+        tickers. The LRMES is the approximation V-Lab publishes ($$1 - exp(log(1 - d) * Beta)$$), and $$1 + LRMES$$ is the
+        share of the equity left after the crisis.
 
         For more information about the method, see the following papers:
 
@@ -1180,8 +1197,7 @@ class DependenceRisk:
         - Acharya, V.V., Engle, R.F., & Richardson, M. (2012). "Capital Shortfall: A New Approach to Ranking
         and Regulating Systemic Risks." American Economic Review, 102(3), 59-64.
 
-        Also known as: systemic risk, capital shortfall, SRISK%, long-run marginal expected shortfall,
-        LRMES.
+        Also known as: SRISK%, expected capital shortfall.
 
         Shares similar logic:
         - empyrical, beta (Beta): https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L1314
@@ -1194,7 +1210,7 @@ class DependenceRisk:
                 (such as ^GSPC), whose returns are retrieved for the same dates. Defaults to None, which uses
                 the benchmark.
             period (str, optional): The period of each estimate. Options are: "monthly", "quarterly",
-                "yearly". Defaults to "yearly".
+                "yearly", "all" (one value over the whole date range). Defaults to "yearly".
             decline (float, optional): The fall of the market over six months that defines the crisis, as a
                 decimal. Defaults to 0.4, as in V-Lab.
             capital_ratio (float, optional): The prudential capital ratio k, the share of the assets a firm
@@ -1230,11 +1246,19 @@ class DependenceRisk:
             in currency units, the others decimals.
 
         Notes:
+        - The beta is estimated from the daily returns of the Adjusted Close within the period on the days the ticker
+        and the market (the benchmark) both have a return. With rolling, the beta uses the days of the last rolling
+        periods.
+        - The Market Cap is the Close on the ticker's last trading day of the period times the Weighted Average Shares
+        Diluted.
+        - The LRMES is reported as a return, negative for a loss, like the Marginal Expected Shortfall.
+        - The formula shows the default decline of 0.4 and capital ratio of 0.08.
+        - Related measures: `get_marginal_expected_shortfall`.
         - SRISK is positive for a capital shortfall and negative for a surplus. Each firm keeps its signed
         SRISK; the SRISK Share (V-Lab's SRISK%) only adds the shortfalls, as a surplus does not offset another
         firm's shortfall in a crisis, so a firm with a surplus has a share of 0.
         - The liabilities and the share count are those of the last fiscal period that ended on or before the
-        last calendar day of the period (filed on or before it with point_in_time), so a fiscal year that ends
+        last calendar day of the period (filed on or before it with `point_in_time`), so a fiscal year that ends
         on a weekend still belongs to its own year and a period never uses figures that were not yet reported.
         A quarterly Toolkit uses the latest quarter, as V-Lab does. The market cap is the traded
         (split-adjusted) Close times the diluted share count, which for periods that coincide with the fiscal
@@ -1276,7 +1300,7 @@ class DependenceRisk:
         """
         period = period if period else "yearly"
 
-        check_period(period, ["monthly", "quarterly", "yearly"])
+        check_period(period, ["monthly", "quarterly", "yearly", "all"])
         check_rolling(rolling, self._historical_data, period)
         if self._capital_shortfall_function is None:
             raise ValueError(
@@ -1311,7 +1335,7 @@ class DependenceRisk:
 
         # The Close is NaN on the days a ticker did not trade, so this is the close of each ticker's last trading day of the period.  # noqa: E501
         period_close = (
-            close.groupby(close.index.asfreq(PERIOD_TRANSLATION[period]))
+            close.groupby(get_period_labels(close.index, period))
             .last()
             .reindex(beta.index)
         )
@@ -1411,33 +1435,36 @@ class DependenceRisk:
         common drivers (the largest eigenvectors) explain, how tightly they move together and so how fragile
         the market they make up is, with its standardized shift as the early warning signal.
 
-        Kritzman, Li, Page and Rigobon (2011) take the eigenvectors (principal components) of the covariance
-        matrix of a set of assets, such as the industries of a stock market. When a few eigenvectors absorb most
-        of the variance, the assets are tightly coupled and a shock spreads quickly and broadly; when the variance
-        is spread over many, the market is more resilient. The level of the ratio matters less than its change:
-        in the paper all of the 1% worst monthly drawdowns of the U.S. stock market followed a rise of the 15-day
-        average of the ratio by more than one standard deviation above its one-year average.
+        The Absorption Ratio is the share of the total variance of a set of assets that a few common drivers explain. It
+        shows how tightly the assets move together and so how fragile the market they make up is.
 
-        The formula is as follows:
+        Kritzman, Li, Page and Rigobon (2011) take the eigenvectors (principal components) of the covariance matrix of a
+        set of assets, such as the industries of a stock market. When a few eigenvectors absorb most of the variance, the
+        assets are tightly coupled and a shock spreads quickly and broadly; when the variance is spread over many, the
+        market is more resilient. The standardized shift of the ratio serves as the early warning signal.
+
+        The formula for the Absorption Ratio is as follows:
 
         - Absorption Ratio = sum(i=1..n, sigma_{E,i}^2) / sum(j=1..N, sigma_{A,j}^2)
         - n = max(1, Round(0.2 * N))
         - Standardized Shift = (SMA(AR, `short_window`) - SMA(AR, `long_window`)) / StdDev(AR, `long_window`)
 
-        Where sigma_{E,i}^2 is the variance of the i-th eigenvector (its eigenvalue, from the largest down),
-        sigma_{A,j}^2 the variance of ticker j, N the number of tickers, Round the rounding to the nearest whole
+        Where $$sigma_{E,i}^2$$ is the variance of the i-th eigenvector (its eigenvalue, from the largest down),
+        $$sigma_{A,j}^2$$ the variance of ticker j, N the number of tickers, Round the rounding to the nearest whole
         number and n the number of eigenvectors, about one fifth of the tickers as in the paper. AR is the
-        Absorption Ratio, averaged over the last 15 days (`short_window`) and the last year of 252 days
-        (`long_window`). The covariance matrix of every day is estimated from the
-        last 500 daily returns with exponential weights that halve every 250 days into the past, and the
-        standard deviation of the shift is that of the ratio over the last year (with n - 1 in the denominator).
+        Absorption Ratio, averaged over the last 15 days (the short window) and the last year of 252 days
+        (the long window).
+
+        The level of the ratio matters less than its change: in the paper all of the 1% worst monthly drawdowns of the
+        U.S. stock market followed a rise of the 15-day average of the ratio by more than one standard deviation above
+        its one-year average.
 
         For more information, see the following paper:
 
         - Kritzman, M., Li, Y., Page, S. and Rigobon, R. (2011). "Principal Components as a Measure of Systemic
         Risk." The Journal of Portfolio Management, 37(4), 112-126.
 
-        Also known as: absorption ratio, AR, principal components systemic risk, market fragility, AR shift.
+        Also known as: AR.
 
         Args:
             window (int, optional): The number of daily returns of every covariance matrix. Defaults to 500.
@@ -1477,10 +1504,13 @@ class DependenceRisk:
         several countries. The benchmark and a Portfolio are left out.
         - Only the days on which every ticker has a return are used, so a cryptocurrency's weekend returns are
         left out next to stocks.
-        - The first value needs 500 daily returns and the shift another year of values, so set start_date at
+        - The first value needs 500 daily returns and the shift another year of values, so set `start_date` at
         least three years before the dates of interest.
         - With fewer than ten tickers one eigenvector is used and the ratio is the share of the first principal
         component.
+        - The covariance matrix of every day is estimated from the last 500 daily returns with exponential weights
+        that halve every 250 days into the past, and the standard deviation of the shift is that of the ratio over
+        the last year (with $$n - 1$$ in the denominator).
 
         As an example:
 
@@ -1558,29 +1588,32 @@ class DependenceRisk:
         their history, in the size of the moves and in how they move together, split into the Magnitude Surprise
         and the Correlation Surprise.
 
-        Kritzman and Li (2010) measure turbulence as the Mahalanobis distance of the day's returns of a set of
-        assets from their historical mean, which uses the historical covariance matrix: a day is turbulent when
-        the returns are large given the volatilities, or when assets that usually move together move apart (or
-        the other way around). Turbulent days cluster, and the returns of risk premia are lower while they last.
-        Kinlaw and Turkington (2014) split the turbulence into a Magnitude Surprise, the same distance without
-        the correlations, and a Correlation Surprise, the ratio of the two. Periods of high Correlation Surprise
-        were followed by higher volatility and lower returns than periods with the same Magnitude Surprise and
-        usual correlations.
+        Financial Turbulence measures how unusual the returns of a set of assets are on a day given their history, in
+        the size of the moves and in how the assets move together. Kritzman and Li (2010) measure it as the Mahalanobis
+        distance of the day's returns from their historical mean, which uses the historical covariance matrix: a day is
+        turbulent when the returns are large given the volatilities, or when assets that usually move together move
+        apart (or the other way around). Turbulent days cluster, and the returns of risk premia are lower while they
+        last.
 
-        The formula is as follows:
+        Kinlaw and Turkington (2014) split the turbulence into a Magnitude Surprise, the same distance without the
+        correlations, and a Correlation Surprise, the ratio of the two. Periods of high Correlation Surprise were
+        followed by higher volatility and lower returns than periods with the same Magnitude Surprise and usual
+        correlations.
+
+        The formula for the Financial Turbulence is as follows:
 
         - Turbulence = d' * Sigma^(-1) * d / N
         - Magnitude Surprise = d' * D^(-1) * d / N
         - Correlation Surprise = Turbulence / Magnitude Surprise
-        - where d = y - mu
+        - d = y - mu
 
-        Where y are the returns of the N tickers on the day, mu and Sigma the mean and the sample covariance matrix
-        (with n - 1 in the denominator) of their returns before that day and D the diagonal of Σ (the variances,
-        without the correlations). The division by N follows Kinlaw and Turkington, so the Turbulence and the
-        Magnitude Surprise average about 1, and above 1 the day is more unusual than an average day. A
-        Correlation Surprise above 1 means the tickers moved against their usual correlations. The history
-        starts with 756 daily returns (3 years) and grows to the last 2520 (10 years), as in Kinlaw and
-        Turkington.
+        Where y are the returns of the N tickers on the day, $$mu$$ and $$Sigma$$ the mean and the sample covariance
+        matrix (with n - 1 in the denominator) of their returns before that day and D the diagonal of Σ (the variances,
+        without the correlations).
+
+        The division by N follows Kinlaw and Turkington, so the Turbulence and the Magnitude Surprise average about 1,
+        and above 1 the day is more unusual than an average day. A Correlation Surprise above 1 means the tickers moved
+        against their usual correlations.
 
         For more information, see the following papers:
 
@@ -1591,8 +1624,7 @@ class DependenceRisk:
         - Chow, G., Jacquier, E., Kritzman, M. and Lowry, K. (1999). "Optimal Portfolios in Good Times and Bad."
         Financial Analysts Journal, 55(3), 65-73.
 
-        Also known as: financial turbulence, turbulence index, Mahalanobis distance, correlation surprise,
-        magnitude surprise, multivariate unusualness.
+        Also known as: turbulence index, Mahalanobis distance of returns.
 
         Shares similar logic:
         - scipy, mahalanobis: https://github.com/scipy/scipy/blob/v1.18.0/scipy/spatial/distance.py#L994
@@ -1630,10 +1662,12 @@ class DependenceRisk:
         market, asset classes or currencies. The benchmark and a Portfolio are left out.
         - Only the days on which every ticker has a return are used, so a cryptocurrency's weekend returns are
         left out next to stocks.
-        - The first value needs 756 daily returns before it, so set start_date at least three years before the
+        - The first value needs 756 daily returns before it, so set `start_date` at least three years before the
         dates of interest. Kinlaw and Turkington aggregate the days of a month into a monthly signal; a moving
         average through `transform` (such as "sma:21") does the same.
         - The day itself is not part of its history, so every value is out of sample.
+        - The history starts with 756 daily returns (3 years) and grows to the last 2520 (10 years), as in Kinlaw and
+        Turkington.
 
         As an example:
 

@@ -73,18 +73,18 @@ def get_walk_forward_backtest(
     date each strategy sets its weights from the `lookback` returns up to and including
     that date, and the portfolio holds them from the next period on, so no estimate uses
     a return it is then measured on. Between rebalancing dates the weights drift with
-    the returns of the assets, w_i,t+1 = w_i,t (1 + r_i,t+1) / (1 + r_p,t+1), as a
+    the returns of the assets, $$w_{i,t+1} = w_{i,t} * (1 + r_{i,t+1}) / (1 + r_{p,t+1})$$, as a
     portfolio that does not trade does.
 
-    The turnover of a rebalancing is Σ |w_i,new - w_i,drifted|, the weight bought and
-    sold, and its cost is the transaction cost times the turnover, taken from the
-    portfolio's value on the rebalancing date: the next period's return is
-    (1 - c × turnover)(1 + r_p) - 1 (DeMiguel, Garlappi and Uppal, 2009). The first
+    The turnover of a rebalancing is $$Turnover = sum(i=1..N, abs(w_{i,new} - w_{i,drifted}))$$, the
+    weight bought and sold, and its cost is the transaction cost c times the turnover, taken from
+    the portfolio's value on the rebalancing date: the next period's return is
+    $$(1 - c * Turnover) * (1 + r_p) - 1$$ (DeMiguel, Garlappi and Uppal, 2009). The first
     investment is not counted, as in the paper, so every strategy starts from the same
-    value. With a maximum turnover a strategy trades from its drifted weights towards its
-    new weights only as far as the limit allows, w = w_drifted + min(1, τ / turnover)
-    (w_new - w_drifted), which keeps the weights summing to one and every strategy
-    comparable.
+    value. With a maximum turnover $$tau$$ a strategy trades from its drifted weights towards its
+    new weights only as far as the limit allows,
+    $$w = w_drifted + min(1, tau / Turnover) * (w_new - w_drifted)$$, which keeps the weights summing to
+    one and every strategy comparable.
 
     The estimates use the periods in which every asset has a return. The holdings earn
     the returns of every period, so a day on which one market is closed (a 0% return for
@@ -250,7 +250,7 @@ def get_backtest_statistics(
     """
     The performance of the strategies of a backtest.
 
-    These are the annualized (geometric) return, the annualized volatility (ddof=1), the
+    These are the annualized (geometric) return, the annualized volatility (with $$n - 1$$ in the denominator), the
     Sharpe ratio (the annualized average return above the risk free rate over the annualized
     volatility), the maximum drawdown of the compounded returns, the average turnover per
     rebalancing (DeMiguel, Garlappi and Uppal, 2009) and the transaction costs per year.
@@ -311,7 +311,7 @@ def get_in_sample_expectations(weights: pd.DataFrame, estimates: dict) -> pd.Dat
     - In Sample Return = sum(t=1..D, w_t' * mu_t) / D
     - In Sample Sharpe Ratio = sum(t=1..D, (w_t' * mu_t - RF_t) / sqrt(w_t' * Sigma_t * w_t)) / D
 
-    Where w_t are the weights set on date t and mu_t, Sigma_t and RF_t the annualized
+    Where $$w_t$$ are the weights set on date t and $$mu_t$$, $$Sigma_t$$ and $$RF_t$$ the annualized
     expected returns, covariance matrix and risk free rate estimated from the window up to
     and including t, with the estimators of the backtest.
 

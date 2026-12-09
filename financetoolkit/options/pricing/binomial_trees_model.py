@@ -102,14 +102,14 @@ def calculate_risk_neutral_probability(
 def _peizer_pratt_inversion(z: float, time_steps: int) -> tuple[float, float]:
     """
     Helper function with the Peizer-Pratt (method 2) inversion of Leisen and Reimer (1996):
-    the probability p for which a binomial distribution of n (odd) steps exceeds (n — 1) / 2
-    up moves with probability about N(z), and its complement 1 — p. The formula is as follows:
+    the probability p for which a binomial distribution of n (odd) steps exceeds $$(n - 1) / 2$$
+    up moves with probability about $$N(z)$$, and its complement $$1 - p$$. The formula is as follows:
 
     - h(z) = 1 / 2 + sign(z) / 2 * sqrt(1 - exp(-w))
     - w = (z / (n + 1 / 3 + 0.1 / (n + 1)))^2 * (n + 1 / 6)
     - min(h, 1 - h) = 1 / 2 * exp(-w) / (1 + sqrt(1 - exp(-w)))
 
-    The last line keeps the digits of the smaller of h and 1 - h where h itself rounds to 0 or 1 (a large
+    The last line keeps the digits of the smaller of h and $$1 - h$$ where h itself rounds to 0 or 1 (a large
     absolute z).
     """
     exponent = (z / (time_steps + 1 / 3 + 0.1 / (time_steps + 1))) ** 2 * (
@@ -122,15 +122,15 @@ def _peizer_pratt_inversion(z: float, time_steps: int) -> tuple[float, float]:
 def _exact_binomial_inversion(z: float, time_steps: int) -> tuple[float, float]:
     """
     Helper function with the exact inversion of the binomial distribution: the probability
-    p for which a binomial distribution of n (odd) steps has at least (n + 1) / 2 up moves
-    with probability N(z) exactly, and its complement 1 — p. That probability is the
-    regularized incomplete beta function I_p((n + 1) / 2, (n + 1) / 2), so p is its inverse.
+    p for which a binomial distribution of n (odd) steps has at least $$(n + 1) / 2$$ up moves
+    with probability $$N(z)$$ exactly, and its complement $$1 - p$$. That probability is the
+    regularized incomplete beta function $$I_p((n + 1) / 2, (n + 1) / 2)$$, so p is its inverse.
 
-    I_p(a, a) = 1 — I_(1 — p)(a, a), so the smaller of p and 1 — p is the inverse at N(—|z|),
-    which keeps its digits where N(z) itself rounds to 1 (a large z) and p with it.
+    $$I_p(a, a) = 1 - I_{1-p}(a, a)$$, so the smaller of p and $$1 - p$$ is the inverse at $$N(-abs(z))$$,
+    which keeps its digits where $$N(z)$$ itself rounds to 1 (a large z) and p with it.
 
     Below a tail of about 1e-100 with few steps scipy's inverse can give NaN; p is then so small
-    that I_p(a, a) = p^a / (a * B(a, a)) * (1 + O(p)) gives it to machine precision.
+    that $$I_p(a, a) = p^a / (a * B(a, a)) * (1 + O(p))$$ gives it to machine precision.
     """
     half = (time_steps + 1) / 2
     tail = float(betaincinv(half, half, ndtr(-abs(z))))
@@ -197,7 +197,7 @@ def calculate_tree_movements(
     Where h is the Peizer-Pratt inversion. The exact inversion tree is the Leisen-Reimer tree with h the
     exact inversion of the binomial distribution, which Joshi (2010) expands to fourth order. The Leisen-Reimer
     and exact inversion trees need an odd number of steps and a positive strike. Where the
-    option is so far in or out of the money that 1 — p' or p is 0 in floating point, the
+    option is so far in or out of the money that $$1 - p'$$ or p is 0 in floating point, the
     outcome is certain: p is 1 with u = e^(bΔt), or 0 with d = e^(bΔt), so the tree prices
     the option at its value on the forward.
 
@@ -282,7 +282,7 @@ def calculate_tree_movements(
         probability, complement = inversion(d2, time_steps)
         probability_d1, complement_d1 = inversion(d1, time_steps)
 
-        # u = e^(bΔt) * p' / p and d = e^(bΔt) * (1 — p') / (1 — p), each from the probability or its
+        # u = e^(bΔt) * p' / p and d = e^(bΔt) * (1 - p') / (1 - p), each from the probability or its
         # complement as computed, so the move on the unlikely side keeps its digits. So far in or out of the
         # money (|d1| or |d2| in the tens) that the smaller one underflows to 0, the price ends at the forward
         # with certainty, so the tree only takes the likely move, at the cost of carry, and the option is worth
@@ -482,7 +482,7 @@ def get_option_payoffs(
     every node, from the payoffs at expiration back to today.
 
     The tree is that of Cox-Ross-Rubinstein (1979) or one of its variants (see
-    calculate_tree_movements).
+    `calculate_tree_movements`).
 
     Referenced against:
     - QuantLib, BinomialJRVanillaEngine (Jarrow-Rudd): https://www.quantlib.org/reference/class_quant_lib_1_1_binomial_vanilla_engine.html
@@ -566,13 +566,13 @@ def get_option_payoff_trees(
     at once: the value of each option at every node, from the payoffs at expiration back to
     today.
 
-    The trees use numpy backward induction over a strikes × nodes array (see get_option_payoffs
+    The trees use numpy backward induction over a strikes × nodes array (see `get_option_payoffs`
     for the trees).
 
     Row k of a tree holds the node with k down movements: at step i it is the price after
-    min(i, k) downs followed by the ups, S * d^min(i, k) * u^max(i — k, 0), and the option
+    $$min(i, k)$$ downs followed by the ups, $$S * d^min(i, k) * u^max(i - k, 0)$$, and the option
     value there is defined for k ≤ i (NaN beyond, where the node does not exist yet). Going
-    back from expiration, the value at (k, i) is e^(—rΔt) * (p * V(k, i + 1) + (1 — p) *
+    back from expiration, the value at (k, i) is e^(-rΔt) * (p * V(k, i + 1) + (1 - p) *
     V(k + 1, i + 1)), and for an American option at least the exercise value at the node.
 
     Referenced against:
@@ -700,8 +700,8 @@ def get_strategy_payoff(
 
     - For an option leg:
         - "instrument" (str): "option" (this is the default if omitted).
-        - "strike_price" (float): the option's strike price.
-        - "put_option" (bool): whether the leg is a put option. Defaults to False (call).
+        - `"strike_price"` (float): the option's strike price.
+        - `"put_option"` (bool): whether the leg is a put option. Defaults to False (call).
         - "position" (str): "long" or "short". Defaults to "long".
         - "premium" (float): the premium paid (long) or received (short) per option.
           Defaults to 0.
@@ -713,12 +713,12 @@ def get_strategy_payoff(
 
     The net P&L at expiration is the sum, across all legs, of:
 
-    - Long option: max(payoff, 0) — premium
-    - Short option: premium — max(payoff, 0)
-    - Long stock: stock_price — entry_price
-    - Short stock: entry_price — stock_price
+    - Long option: max(payoff, 0) - premium
+    - Short option: premium - max(payoff, 0)
+    - Long stock: `stock_price` - `entry_price`
+    - Short stock: `entry_price` - `stock_price`
 
-    Where payoff is max(S — K, 0) for a call and max(K — S, 0) for a put (see
+    Where payoff is $$max(S - K, 0)$$ for a call and $$max(K - S, 0)$$ for a put (see
     `get_call_option_payoffs` and `get_put_option_payoffs`).
 
     This single, generic building block can express many common strategies by

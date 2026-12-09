@@ -133,16 +133,20 @@ class EconomicsBase:
                 than answered with revised data. See "Point in time" below. Defaults to False.
 
         Point in time:
-            With point_in_time=True, a method of a FRED series returns each observation's first
+            With `point_in_time`=True, a method of a FRED series returns each observation's first
             published value (FRED's output type "initial release only"), and every row is indexed by
             the day it was published rather than by the period it measures. A month of nonfarm
             payrolls appears on the day of its Employment Situation report with the value of that
-            report, not the value after the revisions and benchmarks that followed. Growth, lags,
-            rolling and trailing windows, transforms, the inflation rate from the price index and a
-            quarter averaged from months are calculated on the first releases by period, before the
-            rows are indexed by their publication day: they use only figures that were public on
-            that day, though not always the revised base the publisher used for the growth it
-            reported then. A row computed from several observations counts from the last one
+            report, not the value after the revisions and benchmarks that followed. The start and
+            end dates apply to the publication day as well: every release published between them is
+            kept, whatever period it measures, so December's payrolls report of early January belongs
+            to a range that starts on 1 January. The methods run on the first releases from three
+            years before the start date to find those releases and the earlier periods their growth
+            and lags take. Growth, lags, rolling and trailing windows, transforms, the inflation rate
+            from the price index and a quarter averaged from months are calculated on the first
+            releases by period, before the rows are indexed by their publication day: they use only
+            figures that were public on that day, though not always the revised base the publisher
+            used for the growth it reported then. A row computed from several observations counts from the last one
             published, and of the rows published on one day (the history a series started with in
             the real-time archive, or two months released together) the latest is kept.
 
@@ -281,9 +285,9 @@ class EconomicsBase:
         countries: list[str] | str | None,
     ) -> pd.DataFrame:
         """
-        Retrieves several sources at the same time and combines them with combine_sources,
+        Retrieves several sources at the same time and combines them with `combine_sources`,
         in the order given. A source that only publishes one country is left out when that
-        country is not requested, since it would contribute nothing else. With point_in_time,
+        country is not requested, since it would contribute nothing else. With `point_in_time`,
         only the US source (FRED) is retrieved, as the others keep no first releases.
 
         Args:
@@ -452,7 +456,12 @@ class EconomicsBase:
         history = prices["United States"].dropna()
         shared = history.index.intersection(recent.dropna().index)
 
-        if measure == "consumer_price_index" and not shared.empty:
+        if measure == "consumer_price_index":
+            if shared.empty:
+                # The BLS index has its own base (1982-84 = 100), which only a month both
+                # have can bring to the BIS's 2010 = 100 of the other countries.
+                return prices
+
             # Rebased to the BIS's 2010 = 100 on the latest month both have.
             recent = (
                 recent * history[shared[-1]] / recent.loc[shared[-1], "United States"]
@@ -467,7 +476,7 @@ class EconomicsBase:
         Retrieves the US Consumer Price Index for All Urban Consumers (CPI-U), not
         seasonally adjusted, or its annual rate of change. All items come from the BLS API
         (about the last three years, for the months it publishes before the BIS), or from
-        FRED with point_in_time; the core index and the components from FRED when a FRED API
+        FRED with `point_in_time`; the core index and the components from FRED when a FRED API
         key is set, for the full history, and from the BLS otherwise.
 
         Args:
@@ -595,7 +604,7 @@ class EconomicsBase:
     ) -> pd.DataFrame:
         """
         Retrieves a curve per requested country and combines them with a column per country
-        and maturity, the layout of FixedIncome.get_government_bond_yield_curve.
+        and maturity, the layout of `FixedIncome.get_government_bond_yield_curve`.
 
         Args:
             sources (dict): Per country, a function of the start date that returns its daily

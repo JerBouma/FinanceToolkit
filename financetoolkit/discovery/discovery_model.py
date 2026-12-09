@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, quote, urlparse
 import numpy as np
 import pandas as pd
 
-from financetoolkit import currencies_model
+from financetoolkit import currencies_model, helpers
 from financetoolkit.cache import policy_model
 from financetoolkit.cache.cache_controller import get_active_cache
 from financetoolkit.cache.request_model import redact_credentials
@@ -114,10 +114,10 @@ def get_cached_financial_data(
     if error_model.is_error_response(response):
         # The error frame names why there is no answer; it is logged here and an empty
         # frame returned, so the error's name never reaches a result as a column. A failed
-        # request (a server error, an answer other than JSON, a timeout) was logged where it
-        # failed, so it is not logged twice.
+        # request (a server error, an answer other than JSON, a timeout) and a refused key were
+        # logged where they failed, so they are not logged twice.
         reason = str(response.columns[0])
-        if reason != "REQUEST FAILED":
+        if reason not in ("REQUEST FAILED", "INVALID API KEY"):
             # No data for a query is an answer, not a failure.
             log = logger.warning if reason == "NO DATA" else logger.error
             log(
@@ -172,8 +172,6 @@ ERROR_RESPONSE_MESSAGES = {
     "in your plan. " + _UPGRADE,
     "US STOCKS ONLY": "%s covers US stocks only in your plan of Financial Modeling Prep. "
     + _UPGRADE,
-    "INVALID API KEY": "Financial Modeling Prep did not accept the API key for %s. Please "
-    "check it, or obtain one at https://www.jeroenbouma.com/fmp.",
     "NO DATA": "Financial Modeling Prep has no data for %s with these arguments.",
 }
 
@@ -312,6 +310,15 @@ LOCAL_MARKET_CAP_BOUND_MARGIN = 0.5
 HOME_LISTING = "_home_listing"
 # A helper column: the exchange rate from a listing's currency to the US dollar.
 DOLLAR_RATE = "_dollar_rate"
+
+# The exchanges whose lines trade in several currencies: London has lines in pence, dollars,
+# euros and yen (Toyota's TYT.L), and FinancialModelingPrep gives the market cap and price of
+# each line in its own currency, so the currency of the exchange's country does not apply.
+LINE_CURRENCY_EXCHANGES = ("LSE",)
+# The most lines on those exchanges whose currency is looked up in their profile, a request
+# each. The largest market caps in their own currency go first, where a line in yen or won
+# stands out, and the lines beyond them are taken to be in the currency of the exchange.
+MAXIMUM_LINE_CURRENCY_LOOKUPS = 200
 
 COUNTRY_CURRENCIES = {
     # The Americas.
@@ -476,16 +483,19 @@ def get_stock_screener(
             the screener when the currency of the listings is known (an exchange, or a country
             with primary_only) and otherwise applied to the largest companies the screener
             returns. Defaults to None.
-        price_higher (float, optional): The price higher than. Defaults to None.
-        price_lower (float, optional): The price lower than. Defaults to None.
+        price_higher (float, optional): The price higher than, in the unit each listing is quoted
+            in (pence for most listings in London). Defaults to None.
+        price_lower (float, optional): The price lower than, in the unit each listing is quoted
+            in. Defaults to None.
         beta_higher (float, optional): The beta higher than. Defaults to None.
         beta_lower (float, optional): The beta lower than. Defaults to None.
         volume_higher (int, optional): The volume higher than. Defaults to None.
         volume_lower (int, optional): The volume lower than. Defaults to None.
         dividend_higher (float, optional): The minimum last annual dividend per share, an amount
-            in the listing's currency rather than a yield. Defaults to None.
+            in the unit the listing is quoted in (pence for most listings in London) rather than a
+            yield. Defaults to None.
         dividend_lower (float, optional): The maximum last annual dividend per share, an amount
-            in the listing's currency rather than a yield. Defaults to None.
+            in the unit the listing is quoted in rather than a yield. Defaults to None.
         sector (str, optional): The sector to restrict the screen to, e.g. "Energy".
         industry (str, optional): The industry to restrict the screen to, e.g. "Biotechnology".
         country (str, optional): The country to restrict the screen to, as a two-letter code
@@ -507,8 +517,9 @@ def get_stock_screener(
             "Narrow the criteria or raise the limit to see the remainder."
 
     Returns:
-        pd.DataFrame: DataFrame of instruments matching the query, with each listing's currency
-            and its market cap in US dollars, largest first. An empty DataFrame is returned when
+        pd.DataFrame: DataFrame of instruments matching the query, with the currency of each
+            listing's market cap ("Currency"), the unit of its price and dividend ("Price
+            Currency") and its market cap in US dollars, largest first. An empty DataFrame is returned when
             nothing matches.
 
     Notes:
@@ -528,8 +539,13 @@ def get_stock_screener(
         if market_cap_lower is not None
         else None
     )
+    # On an exchange with lines in several currencies, the screener ranks a line in yen
+    # above every line in pounds, so more lines are asked for to rank them in dollars.
     widened = (
-        market_cap_higher is not None or market_cap_lower is not None or primary_only
+        market_cap_higher is not None
+        or market_cap_lower is not None
+        or primary_only
+        or str(exchange).upper() in LINE_CURRENCY_EXCHANGES
     )
     # One listing per company needs room for the companies listed many times over (ASML
     # has six listings), whose foreign listings can also rank above the home one.
@@ -696,10 +712,10 @@ def _local_upper_market_cap_bound(
 ) -> int | None:
     """
     The upper market cap bound in the currency of the listings, when that currency is known:
-    the currency of the exchange, or of the country for its home listings (primary_only).
+    the currency of the exchange, or of the country for its home listings (`primary_only`).
     Listings elsewhere can trade in any currency, and a bound in the wrong one would leave
     out companies that fit it, so no bound is returned then. The bound is widened by
-    LOCAL_MARKET_CAP_BOUND_MARGIN, and the exact one is applied after converting.
+    `LOCAL_MARKET_CAP_BOUND_MARGIN`, and the exact one is applied after converting.
 
     Args:
         market_cap_lower (float): The upper market cap bound in US dollars.
@@ -714,6 +730,9 @@ def _local_upper_market_cap_bound(
     """
     currency = None
 
+    if exchange is not None and exchange.upper() in LINE_CURRENCY_EXCHANGES:
+        # A bound in pounds would leave out a line in yen of a smaller company.
+        return None
     if exchange is not None:
         exchanges = get_cached_financial_data(
             url=f"https://financialmodelingprep.com/stable/available-exchanges?apikey={api_key}",
@@ -760,9 +779,13 @@ def _add_market_cap_in_dollars(
 ) -> pd.DataFrame:
     """
     Adds each listing's currency and its market cap in US dollars. The currency follows
-    from the country of the listing's exchange, and the exchange rates are the latest
-    quotes. Without them, the listings are returned as they are, with a warning. The rate
-    of every listing is kept in the helper column DOLLAR_RATE.
+    from the country of the listing's exchange, apart from a line on an exchange with lines
+    in several currencies (`LINE_CURRENCY_EXCHANGES`), whose currency is that of its profile:
+    Toyota's line in London is in yen. "Currency" is the currency of the market cap and
+    "Price Currency" the unit of the price and the dividend, pence (GBp) for a London line
+    whose market cap is in pounds. The exchange rates are the latest quotes. Without them,
+    the listings are returned as they are, with a warning. The rate of every listing is kept
+    in the helper column `DOLLAR_RATE`.
 
     Args:
         listings (pd.DataFrame): The listings, with an "Exchange Code" and "Market Cap".
@@ -770,7 +793,8 @@ def _add_market_cap_in_dollars(
         user_subscription (str): The user subscription level.
 
     Returns:
-        pd.DataFrame: The listings with a "Currency" and a "Market Cap (USD)" column.
+        pd.DataFrame: The listings with a "Currency", "Price Currency" and "Market Cap (USD)"
+            column.
     """
     if not {"Exchange Code", "Market Cap"}.issubset(listings.columns):
         return listings
@@ -797,6 +821,14 @@ def _add_market_cap_in_dollars(
         listings["Exchange Code"]
         .map(EXCHANGE_CURRENCIES)
         .fillna(listings["Exchange Code"].map(exchange_currencies))
+    )
+    listings["Price Currency"] = (
+        listings["Exchange Code"].map(MINOR_UNIT_EXCHANGES).fillna(listings["Currency"])
+    )
+    line_currencies = _get_line_currencies(listings, api_key, user_subscription)
+    listings.loc[line_currencies.index, "Price Currency"] = line_currencies
+    listings.loc[line_currencies.index, "Currency"] = line_currencies.map(
+        currencies_model.get_major_currency
     )
     # Whether a listing trades in the company's own country, which marks its home listing.
     exchange_countries = dict(
@@ -860,6 +892,87 @@ def _add_market_cap_in_dollars(
         )
 
     return listings
+
+
+def _get_profile_currency(
+    symbol: str, api_key: str, user_subscription: str
+) -> tuple[str, str | None]:
+    """
+    The currency of a listing as its profile gives it, such as GBp, USD or JPY.
+
+    Args:
+        symbol (str): The symbol of the listing, e.g. "TYT.L".
+        api_key (str): The API key from Financial Modeling Prep.
+        user_subscription (str): The user subscription level.
+
+    Returns:
+        tuple[str, str | None]: The symbol and its currency, None when the profile has none.
+    """
+    profile = get_cached_financial_data(
+        url=f"https://financialmodelingprep.com/stable/profile?symbol={symbol}&apikey={api_key}",
+        user_subscription=user_subscription,
+    )
+
+    if profile.empty or "currency" not in profile.columns:
+        return symbol, None
+
+    currency = profile["currency"].iloc[0]
+
+    return symbol, currency if isinstance(currency, str) and currency else None
+
+
+def _get_line_currencies(
+    listings: pd.DataFrame, api_key: str, user_subscription: str
+) -> pd.Series:
+    """
+    The currency of each line on an exchange with lines in several currencies
+    (`LINE_CURRENCY_EXCHANGES`), from its profile, for the `MAXIMUM_LINE_CURRENCY_LOOKUPS`
+    largest market caps in their own currency; a warning names how many are left as the
+    currency of the exchange.
+
+    Args:
+        listings (pd.DataFrame): The listings, with an "Exchange Code" and "Market Cap".
+        api_key (str): The API key from Financial Modeling Prep.
+        user_subscription (str): The user subscription level.
+
+    Returns:
+        pd.Series: The currency per symbol as quoted, e.g. GBp for pence, for the lines
+            whose profile has one.
+    """
+    lines = (
+        listings[
+            listings["Exchange Code"]
+            .astype(str)
+            .str.upper()
+            .isin(LINE_CURRENCY_EXCHANGES)
+        ]
+        .sort_values("Market Cap", ascending=False, na_position="last")
+        .index
+    )
+    lines = list(dict.fromkeys(lines))
+
+    if len(lines) > MAXIMUM_LINE_CURRENCY_LOOKUPS:
+        logger.warning(
+            "The currencies of %s listings on %s beyond the largest %s are not looked up, so "
+            "their market caps are taken to be in the currency of the exchange. Narrow the "
+            "criteria to look them up.",
+            len(lines) - MAXIMUM_LINE_CURRENCY_LOOKUPS,
+            ", ".join(LINE_CURRENCY_EXCHANGES),
+            MAXIMUM_LINE_CURRENCY_LOOKUPS,
+        )
+
+    currencies = helpers.run_in_parallel(
+        _get_profile_currency,
+        [
+            (symbol, api_key, user_subscription)
+            for symbol in lines[:MAXIMUM_LINE_CURRENCY_LOOKUPS]
+        ],
+    )
+
+    return pd.Series(
+        {symbol: currency for symbol, currency in currencies if currency},
+        dtype=object,
+    )
 
 
 def get_stock_list(api_key: str, user_subscription: str = "Free") -> pd.DataFrame:
@@ -1044,17 +1157,29 @@ def get_sectors_performance(
     return sectors_performance
 
 
-def get_biggest_gainers(api_key: str, user_subscription: str = "Free") -> pd.DataFrame:
+def get_biggest_gainers(
+    api_key: str, user_subscription: str = "Free", index: str | None = None
+) -> pd.DataFrame:
     """
-    Get the biggest gainers.
+    Get the biggest gainers of the market or, with an index, among its members.
 
     Args:
         api_key (str): the API key from Financial Modeling Prep.
         user_subscription (str, optional): The user subscription level. Defaults to "Free".
+        index (str | None, optional): The index whose members are ranked, one of
+            INDEX_CONSTITUENTS. Defaults to None, the market-wide list.
 
     Returns:
         pd.DataFrame: DataFrame of biggest gainers.
     """
+    if index is not None:
+        return get_index_movers(
+            api_key=api_key,
+            index=index,
+            ranking="gainers",
+            user_subscription=user_subscription,
+        )
+
     url = f"https://financialmodelingprep.com/stable/biggest-gainers?apikey={api_key}"
 
     biggest_gainers = get_cached_financial_data(
@@ -1089,17 +1214,29 @@ def get_biggest_gainers(api_key: str, user_subscription: str = "Free") -> pd.Dat
     return biggest_gainers
 
 
-def get_biggest_losers(api_key: str, user_subscription: str = "Free") -> pd.DataFrame:
+def get_biggest_losers(
+    api_key: str, user_subscription: str = "Free", index: str | None = None
+) -> pd.DataFrame:
     """
-    Get the biggest losers.
+    Get the biggest losers of the market or, with an index, among its members.
 
     Args:
         api_key (str): the API key from Financial Modeling Prep.
         user_subscription (str, optional): The user subscription level. Defaults to "Free".
+        index (str | None, optional): The index whose members are ranked, one of
+            INDEX_CONSTITUENTS. Defaults to None, the market-wide list.
 
     Returns:
         pd.DataFrame: DataFrame of biggest losers.
     """
+    if index is not None:
+        return get_index_movers(
+            api_key=api_key,
+            index=index,
+            ranking="losers",
+            user_subscription=user_subscription,
+        )
+
     url = f"https://financialmodelingprep.com/stable/biggest-losers?apikey={api_key}"
 
     biggest_losers = get_cached_financial_data(
@@ -1135,18 +1272,28 @@ def get_biggest_losers(api_key: str, user_subscription: str = "Free") -> pd.Data
 
 
 def get_most_active_stocks(
-    api_key: str, user_subscription: str = "Free"
+    api_key: str, user_subscription: str = "Free", index: str | None = None
 ) -> pd.DataFrame:
     """
-    Get the most active stocks.
+    Get the most active stocks of the market or, with an index, among its members.
 
     Args:
         api_key (str): the API key from Financial Modeling Prep.
         user_subscription (str, optional): The user subscription level. Defaults to "Free".
+        index (str | None, optional): The index whose members are ranked, one of
+            INDEX_CONSTITUENTS. Defaults to None, the market-wide list.
 
     Returns:
         pd.DataFrame: DataFrame of most active stocks.
     """
+    if index is not None:
+        return get_index_movers(
+            api_key=api_key,
+            index=index,
+            ranking="most_active",
+            user_subscription=user_subscription,
+        )
+
     url = f"https://financialmodelingprep.com/stable/most-actives?apikey={api_key}"
 
     most_active = get_cached_financial_data(
@@ -1177,6 +1324,117 @@ def get_most_active_stocks(
     most_active = most_active.set_index("Symbol")
 
     return most_active
+
+
+# How the members of an index are ranked: the column sorted on and whether the lowest come
+# first. Most active follows the market-wide list of Financial Modeling Prep, which ranks by
+# the number of shares traded.
+INDEX_MOVER_RANKINGS = {
+    "gainers": ("Change %", False),
+    "losers": ("Change %", True),
+    "most_active": ("Volume", False),
+}
+
+# The columns of the market-wide gainers, losers and most active lists, in their order.
+MOVER_COLUMNS = ["Price", "Name", "Change", "Change %", "Exchange"]
+
+
+def get_index_movers(
+    api_key: str,
+    index: str = "S&P 500",
+    ranking: str = "gainers",
+    user_subscription: str = "Free",
+) -> pd.DataFrame:
+    """
+    Get today's biggest gainers, biggest losers or most active stocks among the members of an
+    index, ranked from the members' own quotes rather than the market-wide lists, which are
+    mostly small companies outside any index.
+
+    Args:
+        api_key (str): the API key from Financial Modeling Prep.
+        index (str, optional): The index. Options are: "S&P 500" (the S&P 500), "NASDAQ 100" (the
+            NASDAQ 100), "Dow Jones" (the Dow Jones Industrial Average). Defaults to "S&P 500".
+        ranking (str, optional): The ranking. Options are: "gainers" (the largest rise first),
+            "losers" (the largest fall first), "most_active" (the most shares traded first).
+            Defaults to "gainers".
+        user_subscription (str, optional): The user subscription level. Defaults to "Free".
+
+    Returns:
+        pd.DataFrame: The members indexed by symbol with their price, name, change, change as a
+        decimal and exchange, in the order of the ranking. Members without a quote are left out
+        with a warning.
+    """
+    error_model.check_option("ranking", ranking, tuple(INDEX_MOVER_RANKINGS))
+
+    constituents = get_index_constituents(
+        api_key=api_key, index=index, user_subscription=user_subscription
+    )
+
+    if constituents.empty:
+        return pd.DataFrame()
+
+    symbols = list(constituents.index)
+    quotes = pd.concat(
+        [
+            get_cached_financial_data(
+                url=(
+                    "https://financialmodelingprep.com/stable/batch-quote?symbols="
+                    f"{','.join(symbols[i : i + QUOTE_BATCH_SIZE])}&apikey={api_key}"
+                ),
+                user_subscription=user_subscription,
+            )
+            for i in range(0, len(symbols), QUOTE_BATCH_SIZE)
+        ]
+    )
+
+    if quotes.empty or "symbol" not in quotes.columns:
+        logger.warning(
+            "No quote data is available for the members of the %s, so they cannot be ranked.",
+            index,
+        )
+        return pd.DataFrame()
+
+    quotes = (
+        quotes.drop_duplicates("symbol")
+        .rename(
+            columns={
+                "symbol": "Symbol",
+                "name": "Name",
+                "change": "Change",
+                "price": "Price",
+                "changePercentage": "Change %",
+                "exchange": "Exchange",
+                "volume": "Volume",
+            }
+        )
+        .set_index("Symbol")
+        .reindex(columns=[*MOVER_COLUMNS, "Volume"])
+    )
+
+    column, ascending = INDEX_MOVER_RANKINGS[ranking]
+    quotes[column] = pd.to_numeric(quotes[column], errors="coerce")
+    # Only members of the index, each ranked on a value of its own today.
+    movers = quotes[quotes.index.isin(symbols) & quotes[column].notna()]
+
+    if missing := sorted(set(symbols) - set(movers.index)):
+        logger.warning(
+            "No quote data is available for %d members of the %s (%s), so they are left out of the ranking.",
+            len(missing),
+            index,
+            ", ".join(missing),
+        )
+
+    # The change is published in percent and returned as a decimal (0.0125 is +1.25%), rounded
+    # beyond the quoted precision to remove the float residue of the division.
+    movers = movers.assign(
+        **{
+            "Change %": (
+                pd.to_numeric(movers["Change %"], errors="coerce") / 100
+            ).round(10)
+        }
+    )
+
+    return movers.sort_values(column, ascending=ascending, kind="stable")[MOVER_COLUMNS]
 
 
 def get_crypto_list(api_key: str, user_subscription: str = "Free") -> pd.DataFrame:
@@ -2043,7 +2301,7 @@ def _get_calendar(
     user_subscription: str,
 ) -> pd.DataFrame:
     """
-    Retrieve a calendar over a date range, in parts of at most CALENDAR_RANGE_DAYS days
+    Retrieve a calendar over a date range, in parts of at most `CALENDAR_RANGE_DAYS` days
     when both dates are given, as the endpoint answers a longer range with its first months
     only.
 
@@ -2885,13 +3143,10 @@ def get_earnings_calendar(
     # The price of a listing quoted in a minor unit is converted to the major unit its
     # market cap, and so its exchange rate, is in: a price in pence is 100 times too large.
     minor_units = (
-        listings["Exchange Code"]
-        .map(
-            {
-                exchange: currencies_model.MINOR_CURRENCY_UNITS[currency][1]
-                for exchange, currency in MINOR_UNIT_EXCHANGES.items()
-            }
+        listings.get(
+            "Price Currency", listings["Exchange Code"].map(MINOR_UNIT_EXCHANGES)
         )
+        .map(lambda unit: currencies_model.MINOR_CURRENCY_UNITS.get(unit, ("", 1))[1])
         .fillna(1)
     )
     traded_value = (

@@ -127,6 +127,54 @@ def _per_asset(
     )
 
 
+def _group_members(
+    assets: pd.Index,
+    groups: pd.DataFrame | None,
+    group_bounds: dict[str, dict[str, tuple[float, float]]] | None,
+):
+    """
+    Per bounded group its classification, name, minimum, maximum and which of the assets
+    are in it (1 or 0 per asset, or the share of each asset in it when the groups hold
+    those), after checking that the bounds can be read.
+    """
+    for classification, bounds_per_group in (group_bounds or {}).items():
+        if groups is None or classification not in groups.columns:
+            raise ValueError(f"The assets have no {classification} to group them by.")
+        membership = groups[classification].reindex(assets)
+        # With a column per group the table holds the share of each asset in every group
+        # (a fund counted by what it holds) rather than the one group an asset is in.
+        shares = membership.fillna(0) if isinstance(membership, pd.DataFrame) else None
+        known = sorted(
+            (
+                membership.dropna().unique()
+                if shares is None
+                else shares.columns[(shares != 0).any()]
+            ).astype(str)
+        )
+        for group, group_bound in bounds_per_group.items():
+            if (
+                not isinstance(group_bound, list | tuple)
+                or len(group_bound) != 2  # noqa: PLR2004
+            ):
+                raise ValueError(
+                    f"The bounds of {classification} {group!r} must be a (minimum, "
+                    f"maximum) pair, not {group_bound!r}."
+                )
+            low, high = (float(value) for value in group_bound)
+            if group not in known:
+                raise ValueError(
+                    f"No asset has the {classification} {group!r}; the assets have "
+                    f"{', '.join(known) or 'none'}."
+                )
+            if low > high:
+                raise ValueError(
+                    f"The minimum of {classification} {group!r} is above its maximum."
+                )
+            yield classification, group, low, high, (
+                membership == group if shares is None else shares[group]
+            ).to_numpy(dtype=float)
+
+
 def get_weight_constraints(
     assets: pd.Index,
     minimum_weight: float | dict[str, float] = 0.0,
@@ -144,22 +192,26 @@ def get_weight_constraints(
     They are checked for feasibility so that an impossible combination fails with a clear
     message before any optimization runs.
 
-    - Per asset, minimum_weight ≤ w_i ≤ maximum_weight; a bound given as {asset: bound}
-      applies to the assets it names, the others keep 0 (minimum) or 1 (maximum).
+    - Per asset, $$w_i >= `minimum_weight`$$ and $$w_i <= `maximum_weight`$$; a bound given as
+      {asset: bound} applies to the assets it names, the others keep 0 (minimum) or 1 (maximum).
     - Per group (e.g. a sector or country), the weights of its assets sum to between the
-      group's minimum and maximum, Σ_{i ∈ g} w_i.
-    - The net exposure Σ w_i equals net_exposure (1 for a fully invested portfolio, 0 for
-      a market neutral one). A net exposure of 0 or below needs a negative minimum_weight
+      group's minimum and maximum, $$sum(i=1..n_g, w_i)$$ over the $$n_g$$ assets of the group.
+      When the groups hold the share $$s_{i,g}$$ of each asset in every group (a fund that is
+      looked through to its sector or country weights), the bounds are on
+      $$sum(i=1..N, s_{i,g} * w_i)$$ instead.
+    - The net exposure $$sum(i=1..N, w_i)$$ equals `net_exposure` (1 for a fully invested portfolio,
+      0 for a market neutral one). A net exposure of 0 or below needs a negative `minimum_weight`
       for at least one asset.
-    - The gross exposure Σ |w_i| is at most gross_exposure, e.g. 1.6 for a 130/30
-      portfolio. |w_i| is linearized with one variable t_i per asset: t_i ≥ w_i,
-      t_i ≥ -w_i and Σ t_i ≤ gross_exposure, which is exact because a smaller Σ t_i is
-      always allowed (the same polyhedron as the split w = w⁺ - w⁻ with Σ (w⁺ + w⁻) ≤ L).
-      Without short positions Σ |w_i| equals the net exposure, so no variables are added.
-    - The turnover Σ |w_i - w0_i| from the current weights w0 is at most
-      maximum_turnover, linearized the same way with one variable d_i per asset:
-      d_i ≥ w_i - w0_i, d_i ≥ w0_i - w_i and Σ d_i ≤ maximum_turnover (Lobo, Fazel and
-      Boyd, 2007). The variables are added whenever current weights are given, so that
+    - The gross exposure $$sum(i=1..N, abs(w_i))$$ is at most `gross_exposure`, e.g. 1.6 for a
+      130/30 portfolio. $$abs(w_i)$$ is linearized with one variable $$t_i$$ per asset: $$t_i >= w_i$$,
+      $$t_i >= -w_i$$ and $$sum(i=1..N, t_i) <= `gross_exposure`$$, which is exact because a smaller
+      sum of $$t_i$$ is always allowed (the same polyhedron as the split $$w = w_plus - w_minus$$ with
+      $$sum(i=1..N, w_{plus,i} + w_{minus,i}) <= L$$). Without short positions the sum of $$abs(w_i)$$
+      equals the net exposure, so no variables are added.
+    - The turnover $$sum(i=1..N, abs(w_i - w_{0,i}))$$ from the current weights $$w_0$$ is at most
+      `maximum_turnover`, linearized the same way with one variable $$d_i$$ per asset:
+      $$d_i >= w_i - w_{0,i}$$, $$d_i >= w_{0,i} - w_i$$ and $$sum(i=1..N, d_i) <= `maximum_turnover`$$
+      (Lobo, Fazel and Boyd, 2007). The variables are added whenever current weights are given, so that
       an optimizer can also charge a transaction cost on them.
 
     Args:
@@ -170,7 +222,10 @@ def get_weight_constraints(
             asset, or per asset. Defaults to 1.
         groups (pd.DataFrame | None, optional): The group of each asset per
             classification, one row per asset and one column per classification (e.g.
-            "Sector" and "Country"); an asset without a group is in none. Defaults to None.
+            "Sector" and "Country"); an asset without a group is in none. With two column
+            levels, the classification and the group, it holds the share of each asset
+            in every group instead, e.g. 0.9 under ("Country", "United States") for a
+            fund with 90% of its holdings there. Defaults to None.
         group_bounds (dict[str, dict[str, tuple[float, float]]] | None, optional): Per
             classification, the minimum and maximum total weight per group, e.g.
             {"Sector": {"Technology": (0, 0.4)}}. Defaults to None.
@@ -219,33 +274,9 @@ def get_weight_constraints(
         )
 
     rows, limits = [], []
-    for classification, bounds_per_group in (group_bounds or {}).items():
-        if groups is None or classification not in groups.columns:
-            raise ValueError(f"The assets have no {classification} to group them by.")
-        membership = groups[classification].reindex(assets)
-        known = sorted(membership.dropna().unique().astype(str))
-        for group, group_bound in bounds_per_group.items():
-            if (
-                not isinstance(group_bound, list | tuple)
-                or len(group_bound) != 2  # noqa: PLR2004
-            ):
-                raise ValueError(
-                    f"The bounds of {classification} {group!r} must be a (minimum, "
-                    f"maximum) pair, not {group_bound!r}."
-                )
-            low, high = (float(value) for value in group_bound)
-            if group not in known:
-                raise ValueError(
-                    f"No asset has the {classification} {group!r}; the assets have "
-                    f"{', '.join(known) or 'none'}."
-                )
-            if low > high:
-                raise ValueError(
-                    f"The minimum of {classification} {group!r} is above its maximum."
-                )
-            member = (membership == group).to_numpy(dtype=float)
-            rows.extend([member, -member])
-            limits.extend([high, -low])
+    for _, _, low, high, member in _group_members(assets, groups, group_bounds):
+        rows.extend([member, -member])
+        limits.extend([high, -low])
 
     bounds = list(zip(lower, upper, strict=True))
     inequality = np.array(rows).reshape(-1, count)
@@ -320,6 +351,170 @@ def get_weight_constraints(
     return constraints
 
 
+def get_weight_limit_check(
+    weights: pd.Series,
+    minimum_weight: float | dict[str, float] = 0.0,
+    maximum_weight: float | dict[str, float] = 1.0,
+    groups: pd.DataFrame | None = None,
+    group_bounds: dict[str, dict[str, tuple[float, float]]] | None = None,
+    net_exposure: float = 1.0,
+    gross_exposure: float | None = None,
+    current_weights: pd.Series | None = None,
+    maximum_turnover: float | None = None,
+) -> pd.DataFrame:
+    """
+    Check given weights against the constraints the optimizers take.
+
+    The limits are those of `get_weight_constraints`, read the same way, and the weights
+    are checked as they are given: they are not scaled and nothing is optimized. Per
+    limit the table holds the value the weights give it, its minimum and maximum, and
+    how far the value is outside them:
+
+    - Per asset the weight $$w_i$$ against `minimum_weight` and `maximum_weight`.
+    - Per bounded group the total weight of its assets, the sum of their $$w_i$$.
+    - The net exposure $$sum(i=1..N, w_i)$$, which the optimizers hold at exactly `net_exposure`.
+    - The gross exposure $$sum(i=1..N, abs(w_i))$$ against `gross_exposure`, when given.
+    - The turnover $$sum(i=1..N, abs(w_i - w_{0,i}))$$ from the current weights $$w_{0,i}$$ against
+      `maximum_turnover`, when there are current weights.
+
+    A value is compared with its limit as the optimizers compare the weights they find
+    (see _is_feasible), within their tolerance of 1e-8, and each row checks one limit.
+    Limits that cannot be read (a value that is not a finite number, a minimum above its
+    maximum, a negative turnover) raise. Whether any weights can meet the limits
+    together, which is checked before optimizing, is another question and not asked
+    here.
+
+    Args:
+        weights (pd.Series): The weight per asset to check.
+        minimum_weight (float | dict[str, float], optional): The lowest weight of every
+            asset, or per asset (the others keep 0). Defaults to 0.
+        maximum_weight (float | dict[str, float], optional): The highest weight of every
+            asset, or per asset (the others keep 1). Defaults to 1.
+        groups (pd.DataFrame | None, optional): The group of each asset per
+            classification, one row per asset and one column per classification (e.g.
+            "Sector" and "Country"); an asset without a group is in none. Defaults to None.
+        group_bounds (dict[str, dict[str, tuple[float, float]]] | None, optional): Per
+            classification, the minimum and maximum total weight per group, e.g.
+            {"Sector": {"Technology": (0, 0.4)}}. Defaults to None.
+        net_exposure (float, optional): The sum the weights should have. Defaults to 1.
+        gross_exposure (float | None, optional): The highest sum of the absolute weights.
+            Defaults to None, no limit.
+        current_weights (pd.Series | None, optional): The weights held now, which the
+            turnover is measured from; an asset it leaves out is not held. Defaults to
+            None.
+        maximum_turnover (float | None, optional): The highest turnover Σ |w_i - w0_i|.
+            Needs current weights. Defaults to None, no limit.
+
+    Returns:
+        pd.DataFrame: Per limit the Value, the Minimum and Maximum (NaN where there is
+            none), the Difference (the value minus the limit it is outside of: positive
+            when over the maximum, negative when under the minimum, 0 when within) and
+            the Result in words, e.g. "8 percentage points over".
+    """
+    assets = weights.index
+    held = weights.to_numpy(dtype=float)
+    if not np.all(np.isfinite(held)):
+        raise ValueError(
+            f"The weights of {', '.join(map(str, assets[~np.isfinite(held)]))} are not "
+            "numbers."
+        )
+    # A value that is no number is no limit: _per_asset would read it as the default.
+    for name, value in (
+        ("minimum_weight", minimum_weight),
+        ("maximum_weight", maximum_weight),
+        ("net_exposure", net_exposure),
+        ("gross_exposure", gross_exposure),
+        ("current_weights", current_weights),
+        ("maximum_turnover", maximum_turnover),
+    ):
+        numbers = pd.Series(value, dtype=float)
+        unknown = numbers.index[~np.isfinite(numbers.to_numpy())]
+        if value is not None and len(unknown):
+            raise ValueError(
+                f"{name} is not a number"
+                + (
+                    f" for {', '.join(map(str, unknown))}."
+                    if isinstance(value, dict | pd.Series)
+                    else "."
+                )
+            )
+    if maximum_turnover is not None and current_weights is None:
+        raise ValueError("A maximum turnover needs the current weights to trade from.")
+    if maximum_turnover is not None and maximum_turnover < 0:
+        raise ValueError("The maximum turnover cannot be negative.")
+    lower = _per_asset(minimum_weight, assets, 0.0, "minimum_weight")
+    upper = _per_asset(maximum_weight, assets, 1.0, "maximum_weight")
+    crossed = assets[lower > upper]
+    if len(crossed):
+        raise ValueError(
+            f"The minimum weight is above the maximum weight for {', '.join(map(str, crossed))}."
+        )
+
+    limits = [
+        (f"Weight {asset}", weight, low, high)
+        for asset, weight, low, high in zip(assets, held, lower, upper, strict=True)
+    ]
+    for classification, group, low, high, member in _group_members(
+        assets, groups, group_bounds
+    ):
+        # As for the limits per asset: an unknown limit is not one the weights are within.
+        if not np.isfinite([low, high]).all():
+            raise ValueError(
+                f"The minimum and maximum of {classification} {group!r} must be finite "
+                f"numbers, not ({low}, {high})."
+            )
+        limits.append((f"{classification} {group}", member @ held, low, high))
+    limits.append(("Net Exposure", held.sum(), net_exposure, net_exposure))
+    if gross_exposure is not None:
+        limits.append(("Gross Exposure", np.abs(held).sum(), np.nan, gross_exposure))
+    if current_weights is not None:
+        current = _per_asset(current_weights.to_dict(), assets, 0.0, "current_weights")
+        limits.append(
+            (
+                "Turnover",
+                np.abs(held - current).sum(),
+                np.nan,
+                np.nan if maximum_turnover is None else maximum_turnover,
+            )
+        )
+
+    table = pd.DataFrame(
+        limits, columns=["Limit", "Value", "Minimum", "Maximum"]
+    ).set_index("Limit")
+    value, low, high = table["Value"], table["Minimum"], table["Maximum"]
+    # As _is_feasible compares: a weight with its bounds, the other limits as constraints.
+    bound = np.arange(len(table)) < len(assets)
+    over = np.where(
+        bound,
+        value > high + FEASIBILITY_TOLERANCE,
+        high - value < -FEASIBILITY_TOLERANCE,
+    )
+    under = np.where(
+        bound,
+        value < low - FEASIBILITY_TOLERANCE,
+        value - low < -FEASIBILITY_TOLERANCE,
+    )
+    table["Difference"] = np.where(
+        over, value - high, np.where(under, value - low, 0.0)
+    )
+    table["Result"] = [
+        (
+            "No limit"
+            if np.isnan(low) and np.isnan(high)
+            else (
+                "Within"
+                if difference == 0
+                else f"{abs(difference) * 100:.6f}".rstrip("0").rstrip(".")
+                + f" percentage points {'over' if difference > 0 else 'under'}"
+            )
+        )
+        for low, high, difference in zip(
+            table["Minimum"], table["Maximum"], table["Difference"], strict=True
+        )
+    ]
+    return table
+
+
 def _linear_programme(cost: np.ndarray, constraints: WeightConstraints):
     """A linear programme over the variables of the constraints, solved with HiGHS."""
     return linprog(
@@ -391,7 +586,7 @@ def _solve(
     Run SLSQP from the portfolio with equal weights summing to the net exposure, clipped
     into the bounds. The objective, its gradient and the extra constraints take the
     weights; the absolute weight and trade variables of a gross exposure or turnover
-    limit only enter the linear constraints, unless all_variables is set, when the
+    limit only enter the linear constraints, unless `all_variables` is set, when the
     objective and its gradient take all of them (to charge a cost on the trades). A line
     search that stops without a better step (status 8) is accepted when the weights meet
     every constraint and bound: SLSQP reports it at optima whose objective no longer
@@ -467,7 +662,7 @@ def _trading_costs(
     constraints: WeightConstraints, transaction_cost: float
 ) -> np.ndarray:
     """
-    The cost of each variable of the constraints: the transaction cost on the trades d_i,
+    The cost of each variable of the constraints: the transaction cost on the trades $$d_i$$,
     the last `assets` variables, and nothing on the others.
     """
     if transaction_cost < 0:
@@ -506,9 +701,10 @@ def _homogeneous_constraints(
 ) -> tuple[np.ndarray, np.ndarray]:
     """
     The constraints on x rewritten for the Charnes-Cooper transformation of a ratio,
-    over the variables (y, κ) with y = κx and κ > 0: A x ≤ b becomes A y - b κ ≤ 0, the
-    equality E x = n becomes E y - n κ = 0 and every bound l ≤ x_i ≤ u becomes the rows
-    y_i - u κ ≤ 0 and l κ - y_i ≤ 0. All of them are homogeneous, so the scale of y is
+    over the variables y and $$kappa$$ with $$y = kappa * x$$ and $$kappa > 0$$: $$A * x <= b$$ becomes
+    $$A * y - b * kappa <= 0$$, the equality $$E * x = n$$ becomes $$E * y - n * kappa = 0$$ and every
+    bound $$x_i >= l$$ and $$x_i <= u$$ becomes the rows $$y_i - u * kappa <= 0$$ and
+    $$l * kappa - y_i <= 0$$. All of them are homogeneous, so the scale of y is
     free to normalize the denominator of the ratio.
 
     Returns:
@@ -650,23 +846,27 @@ def get_ledoit_wolf_constant_correlation_covariance(
     correlation target.
 
     It is the sample covariance S pulled towards the matrix F that keeps every sample
-    variance and sets every correlation to the average sample correlation, f_ii = s_ii and
-    f_ij = r̄ √(s_ii s_jj) with r̄ = 2 / (N (N - 1)) Σ_(i<j) r_ij. Unlike the scaled
+    variance and sets every correlation to the average sample correlation, $$f_ii = s_ii$$ and
+    $$f_ij = bar(r) * sqrt(s_ii * s_jj)$$ with
+    $$bar(r) = 2 / (N * (N - 1)) * sum(i=1..N-1, sum(j=i+1..N, r_ij))$$. Unlike the scaled
     identity, the target keeps each asset's own variance and the general level of
     co-movement between assets, so it shrinks only what is noisy: the differences between
     the correlations.
 
     The shrinkage intensity is the one of the paper that minimizes the expected squared
-    (Frobenius) distance to the true covariance matrix, δ = max(0, min(κ / T, 1)) with
-    κ = (π - ρ) / γ, where, for the T demeaned returns y_t,
+    (Frobenius) distance to the true covariance matrix, $$delta = max(0, min(kappa / T, 1))$$ with
+    $$kappa = (pi - rho) / gamma$$, where, for the T demeaned returns $$y_t$$,
 
-    - π = Σ_ij (1 / T) Σ_t (y_it y_jt - s_ij)², the variance of the sample covariances,
-    - ρ = Σ_i π_ii + Σ_(i≠j) (r̄ / 2) (√(s_jj / s_ii) ϑ_ii,ij + √(s_ii / s_jj) ϑ_jj,ij), with
-      ϑ_ii,ij = (1 / T) Σ_t (y_it² - s_ii)(y_it y_jt - s_ij), their covariance with the
-      target, and
-    - γ = Σ_ij (f_ij - s_ij)², the squared distance between the target and S.
+    - $$pi = sum(i=1..N, sum(j=1..N, pi_ij))$$ with
+      $$pi_ij = 1 / T * sum(t=1..T, (y_{it} * y_{jt} - s_ij)^2)$$, the variance of the sample covariances,
+    - $$rho = sum(i=1..N, pi_ii) + R$$, with R the sum over the pairs of different i and j of
+      $$bar(r) / 2 * (sqrt(s_jj / s_ii) * theta_{ii,ij} + sqrt(s_ii / s_jj) * theta_{jj,ij})$$ and
+      $$theta_{ii,ij} = 1 / T * sum(t=1..T, (y_{it}^2 - s_ii) * (y_{it} * y_{jt} - s_ij))$$, their
+      covariance with the target, and
+    - $$gamma = sum(i=1..N, sum(j=1..N, (f_ij - s_ij)^2))$$, the squared distance between the target
+      and S.
 
-    The estimate is (1 - δ) S + δ F, with S the maximum likelihood sample covariance
+    The estimate is $$(1 - delta) * S + delta * F$$, with S the maximum likelihood sample covariance
     (divided by T, as in the paper).
 
     See Ledoit, O. and Wolf, M. (2004), "Honey, I Shrunk the Sample Covariance Matrix",
@@ -731,23 +931,27 @@ def get_ledoit_wolf_single_factor_covariance(
     target.
 
     It is the sample covariance S pulled towards the covariance matrix F that the market
-    model implies, with the benchmark as the market. Each asset's return is β_i r_m plus a
-    residual that is unrelated to the other assets, so f_ij = s_im s_jm / s_mm off the
-    diagonal (β_i β_j σ²_m, with s_im the sample covariance of asset i and the benchmark and
-    s_mm the sample variance of the benchmark) and f_ii = s_ii on it. The target holds only
-    2N + 1 parameters, so it is estimated precisely, and S adds what the factor leaves out.
+    model implies, with the benchmark as the market. Each asset's return is $$beta_i * r_m$$ plus a
+    residual that is unrelated to the other assets, so $$f_ij = s_im * s_jm / s_mm$$ off the
+    diagonal ($$beta_i * beta_j * sigma_m^2$$, with $$s_im$$ the sample covariance of asset i and the
+    benchmark and $$s_mm$$ the sample variance of the benchmark) and $$f_ii = s_ii$$ on it. The target holds only
+    $$2 * N + 1$$ parameters, so it is estimated precisely, and S adds what the factor leaves out.
 
     The shrinkage intensity is the one of the paper that minimizes the expected squared
-    (Frobenius) distance to the true covariance matrix, δ = max(0, min(κ / T, 1)) with
-    κ = (π - ρ) / γ, where, for the T demeaned returns y_t of the assets and m_t of the
-    benchmark,
+    (Frobenius) distance to the true covariance matrix, $$delta = max(0, min(kappa / T, 1))$$ with
+    $$kappa = (pi - rho) / gamma$$, where, for the T demeaned returns $$y_t$$ of the assets and $$m_t$$ of
+    the benchmark,
 
-    - π = Σ_ij (1 / T) Σ_t (y_it y_jt - s_ij)², the variance of the sample covariances,
-    - ρ = Σ_i π_ii + Σ_(i≠j) (1 / T) Σ_t [(s_jm s_mm y_it + s_im s_mm y_jt - s_im s_jm m_t)
-      m_t y_it y_jt / s_mm² - f_ij s_ij], their covariance with the target, and
-    - γ = Σ_ij (f_ij - s_ij)², the squared distance between the target and S.
+    - $$pi = sum(i=1..N, sum(j=1..N, pi_ij))$$ with
+      $$pi_ij = 1 / T * sum(t=1..T, (y_{it} * y_{jt} - s_ij)^2)$$, the variance of the sample covariances,
+    - $$rho = sum(i=1..N, pi_ii) + R$$, with R the sum over the pairs of different i and j of
+      $$1 / T * sum(t=1..T, A_t * m_t * y_{it} * y_{jt} / s_mm^2 - f_ij * s_ij)$$ and
+      $$A_t = s_jm * s_mm * y_{it} + s_im * s_mm * y_{jt} - s_im * s_jm * m_t$$, their covariance with
+      the target, and
+    - $$gamma = sum(i=1..N, sum(j=1..N, (f_ij - s_ij)^2))$$, the squared distance between the target
+      and S.
 
-    The estimate is (1 - δ) S + δ F, with S the maximum likelihood sample covariance
+    The estimate is $$(1 - delta) * S + delta * F$$, with S the maximum likelihood sample covariance
     (divided by T, as in the paper). The paper uses the value-weighted market of its
     stocks; here the factor is the benchmark, on the periods the benchmark and the assets
     share.
@@ -858,7 +1062,7 @@ def get_exponential_covariance(returns: pd.DataFrame, span: int = 180) -> pd.Dat
     Its entries are the products of the deviations from the mean return weighted by (1 −
     α)^age with α = 2 / (span + 1), so that recent periods count most and the matrix follows
     changes in volatility and correlation. The deviations are taken from the mean over the
-    whole range and the weights are normalized to sum to one, as PyPortfolioOpt's exp_cov
+    whole range and the weights are normalized to sum to one, as PyPortfolioOpt's `exp_cov`
     does. The weighting is the one of RiskMetrics with decay factor λ = 1 − α, but the
     matrix differs from the RiskMetrics estimate in two ways: RiskMetrics assumes a mean
     return of zero rather than demeaning by the sample mean, and its daily decay factor λ =
@@ -868,7 +1072,7 @@ def get_exponential_covariance(returns: pd.DataFrame, span: int = 180) -> pd.Dat
     See RiskMetrics Technical Document (J.P. Morgan/Reuters, 1996), chapter 5, for the
     exponential weighting.
 
-    The formula is as follows, with r_{i,t} the return of asset i in each of the T periods:
+    The formula is as follows, with $$r_{i,t}$$ the return of asset i in each of the T periods:
 
     - alpha = 2 / (`span` + 1)
     - lambda = 1 - alpha
@@ -909,7 +1113,7 @@ def get_marcenko_pastur_fit(
     It separates the eigenvalues that random returns alone could produce from those that
     carry signal. The eigenvalues of the correlation matrix of T periods of N unrelated
     returns with variance σ² follow, as T and N grow with T / N = q, a density between the
-    edges lambda_minus and lambda_plus. The formula is as follows:
+    edges $$lambda_minus$$ and $$lambda_plus$$. The formula is as follows:
 
     - f(lambda) = q / (2 * pi * sigma^2 * lambda) * sqrt((lambda_plus - lambda) * (lambda - lambda_minus))
     - lambda_plus = sigma^2 * (1 + sqrt(1 / q))^2
@@ -995,12 +1199,12 @@ def get_denoised_covariance(
     - The spectral method: the noise eigenvalues are set to zero, so only the signal
       remains.
     - Targeted shrinkage: the noise part of the correlation matrix shrunk towards its own
-      diagonal, C = C_signal + α C_noise + (1 - α) diag(C_noise), with C_signal and C_noise
-      the parts of the signal and noise eigenvalues; α = 0 keeps only the diagonal of the
-      noise, α = 1 the sample correlation.
+      diagonal, $$C = C_signal + alpha * C_noise + (1 - alpha) * D_noise$$, with $$C_signal$$ and
+      $$C_noise$$ the parts of the signal and noise eigenvalues and $$D_noise$$ the diagonal of
+      $$C_noise$$; $$alpha = 0$$ keeps only the diagonal of the noise, $$alpha = 1$$ the sample correlation.
 
     The correlation matrix is rescaled to a unit diagonal after the replacement and turned
-    back into a covariance with the sample standard deviations (ddof=1).
+    back into a covariance with the sample standard deviations (with $$n - 1$$ in the denominator).
 
     See Laloux, L., Cizeau, P., Potters, M. and Bouchaud, J.-P. (2000), "Random Matrix
     Theory and Financial Correlations", International Journal of Theoretical and Applied
@@ -1135,38 +1339,38 @@ def get_covariance_matrix(
     The covariance matrix per period of a set of returns, by one of the estimators, which
     shape how much the weights of an optimizer chase estimation noise:
 
-    - The sample covariance (ddof=1).
+    - The sample covariance (with $$n - 1$$ in the denominator).
     - The Ledoit-Wolf and Oracle Approximating Shrinkage estimators: shrinkage with an
       estimated intensity towards the scaled identity, the constant correlation matrix or
       the single factor (benchmark) covariance.
     - Shrinkage with a fixed intensity towards the scaled identity (see
-      estimation_model.get_shrunk_covariance).
+      `estimation_model.get_shrunk_covariance`).
     - The semicovariance: the co-movement below a zero return.
     - The exponentially weighted covariance: recent periods weigh most.
     - The denoised covariances: the Marčenko-Pastur noise eigenvalues of the correlation
       matrix averaged, set to zero or shrunk towards the diagonal (see
-      get_denoised_covariance).
-    - The Gerber covariance (see estimation_model.get_gerber_covariance).
+      `get_denoised_covariance`).
+    - The Gerber covariance (see `estimation_model.get_gerber_covariance`).
     - The factor covariance: the covariance a time series factor model implies, B Σ_f B' +
       D, with the OLS loadings on every factor, estimated on the periods both the returns
-      and the factors have (see estimation_model.get_factor_model).
+      and the factors have (see `estimation_model.get_factor_model`).
     - The Minimum Covariance Determinant: the reweighted covariance of the periods with the
       smallest covariance determinant, robust to outliers (see
-      estimation_model.get_minimum_covariance_determinant).
+      `estimation_model.get_minimum_covariance_determinant`).
     - The j-LoGo covariance: the inverse of the sparse LoGo precision matrix on the TMFG of
-      the correlations (see estimation_model.get_logo_covariance).
+      the correlations (see `estimation_model.get_logo_covariance`).
     - Geodesic shrinkage: shrinkage with a fixed intensity towards the scaled identity along
       the geodesic of the positive definite matrices (see
-      estimation_model.get_geodesic_shrinkage_covariance).
+      `estimation_model.get_geodesic_shrinkage_covariance`).
     - The regime adjusted exponentially weighted covariance: rescaled by the recent ratio of
       realized to predicted risk (see
-      estimation_model.get_regime_adjusted_exponential_covariance).
+      `estimation_model.get_regime_adjusted_exponential_covariance`).
     - NERCOME: the eigenvectors of one part of the periods with the variances along them of
-      the other, averaged over random splits (see estimation_model.get_nercome_covariance).
+      the other, averaged over random splits (see `estimation_model.get_nercome_covariance`).
     - The CCC-GARCH covariance: the next-period covariance of the constant conditional
-      correlation GARCH(1, 1) model (see estimation_model.get_ccc_garch_covariance).
+      correlation GARCH(1, 1) model (see `estimation_model.get_ccc_garch_covariance`).
     - The robust MM-estimator and Rocke's S-estimator (see
-      estimation_model.get_robust_covariance).
+      `estimation_model.get_robust_covariance`).
 
     Args:
         returns (pd.DataFrame): The returns per period, one column per asset, without
@@ -1287,30 +1491,31 @@ def get_expected_returns(
 
     - The mean: the average return per period times the number of periods in a year, the
       arithmetic historical mean.
-    - The geometric average: the compounded average return, (Π (1 + r_t))^(P / T) - 1 for T
+    - The geometric average: the compounded average return, $$prod(t=1..T, 1 + r_t)^(P / T) - 1$$ for T
       periods with P periods in a year.
-    - The exponentially weighted average: with the weight of a period (1 - α)^age, α = 2 /
-      (span + 1), normalized to sum to one, so recent periods count most (as pandas' ewm
-      does by default), times P. Without that normalization the average is the recursion m_t
-      = α r_t + (1 - α) m_(t-1) seeded with the first return.
+    - The exponentially weighted average: with the weight of a period $$(1 - alpha)^A$$ at age A,
+      $$alpha = 2 / (`span` + 1)$$, normalized to sum to one, so recent periods count most (as pandas'
+      `ewm` does by default), times P. Without that normalization the average is the recursion
+      $$m_t = alpha * r_t + (1 - alpha) * m(t-1)$$ seeded with the first return.
     - The exponentially weighted geometric average: that average compounded over a year,
-      (1 + m)^P - 1.
-    - The CAPM return: the return the Capital Asset Pricing Model implies, r_f + β_i
-      (E[r_m] - r_f), with β_i = Cov(r_i, r_m) / Var(r_m) of the returns per period and
-      E[r_m] the annualized average return of the benchmark (Sharpe, 1964).
+      $$(1 + m)^P - 1$$.
+    - The CAPM return: the return the Capital Asset Pricing Model implies,
+      $$r_f + beta_i * (E(r_m) - r_f)$$, with $$beta_i = Cov(r_i, r_m) / Var(r_m)$$ of the returns per
+      period and $$E(r_m)$$ the annualized average return of the benchmark (Sharpe, 1964).
     - The Bayes-Stein estimator of Jorion (1986), which pulls every average return towards
-      the average return of the minimum variance portfolio, μ_0 = 1'Σ⁻¹μ̂ / 1'Σ⁻¹1, by φ =
-      (N + 2) / ((N + 2) + T (μ̂ - μ_0 1)'Σ⁻¹(μ̂ - μ_0 1)), with μ̂ the average of the T
-      returns per period of the N assets and Σ = S (T - 1) / (T - N - 2) Jorion's estimate
-      of the covariance matrix from the sample covariance S (ddof=1): μ = (1 - φ) μ̂ + φ μ_0
-      1.
+      the average return of the minimum variance portfolio,
+      $$mu_0 = iota' * Sigma^(-1) * hat(mu) / (iota' * Sigma^(-1) * iota)$$ with $$iota$$ a vector of ones, by
+      $$phi = (N + 2) / ((N + 2) + T * d' * Sigma^(-1) * d)$$ with $$d = hat(mu) - mu_0 * iota$$,
+      with $$hat(mu)$$ the average of the T returns per period of the N assets and
+      $$Sigma = S * (T - 1) / (T - N - 2)$$ Jorion's estimate of the covariance matrix from the sample
+      covariance S (with $$n - 1$$ in the denominator): $$mu = (1 - phi) * hat(mu) + phi * mu_0 * iota$$.
     - The James-Stein estimator: the averages pulled towards their grand mean (see
-      estimation_model.get_james_stein_expected_returns).
+      `estimation_model.get_james_stein_expected_returns`).
     - The shrinkage estimator of Bodnar, Okhrin and Parolya (2019) towards the grand mean
-      (see estimation_model.get_bodnar_okhrin_parolya_expected_returns).
+      (see `estimation_model.get_bodnar_okhrin_parolya_expected_returns`).
     - The centroid: the returns an ordering of the assets implies, the centroid of Almgren
       and Chriss (2006) times the annualized volatility (see
-      estimation_model.get_centroid_expected_returns); it needs the ranking.
+      `estimation_model.get_centroid_expected_returns`); it needs the ranking.
 
     The average returns are the noisiest input of a mean-variance optimization; the
     shrinkage estimators are strongest when the averages differ little compared to their
@@ -1362,9 +1567,9 @@ def get_expected_returns(
         pd.Series: The annualized expected return per asset.
 
     Notes:
-    - Unlike skfolio's ShrunkMu and Riskfolio-Lib's mean_vector, which take the sample
+    - Unlike skfolio's ShrunkMu and Riskfolio-Lib's `mean_vector`, which take the sample
       covariance S itself, the Bayes-Stein estimator uses Jorion's rescaled Σ.
-    - Riskfolio-Lib's mean_vector holds the exponential average with normalized weights as
+    - Riskfolio-Lib's `mean_vector` holds the exponential average with normalized weights as
       its first variant and the recursion as its second.
     """
     if method in ("exponential", "exponential_geometric") and span < 1:
@@ -1425,9 +1630,10 @@ def get_expected_returns(
         )
     elif method == "centroid":
         if ranking is None:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "The centroid expected returns need a ranking of the assets, from the "
-                "highest expected return to the lowest."
+                "highest expected return to the lowest: pass ranking=['MSFT', 'AAPL', ...] "
+                "(assets ranked together as a list within it) or a score per asset."
             )
         return estimation_model.get_centroid_expected_returns(
             returns, ranking, periods_per_year
@@ -1454,7 +1660,7 @@ def get_expected_returns_and_covariance(
     """
     The annualized expected returns and covariance matrix of a set of returns.
 
-    See get_expected_returns and get_covariance_matrix; the annualized covariance is the
+    See `get_expected_returns` and `get_covariance_matrix`; the annualized covariance is the
     covariance per period times the number of periods in a year.
 
     Args:
@@ -1528,9 +1734,10 @@ def get_portfolio_statistics(
     """
     The expected return, volatility and Sharpe ratio of a portfolio.
 
-    The part of the portfolio that is not invested, 1 - Σw, is cash that earns the risk free
-    rate (and, above a net exposure of one, is borrowed at it), so the expected return is
-    w'μ + (1 - Σw) r_f and the Sharpe ratio w'(μ - r_f) / √(w'Σw), the ratio the maximum
+    The part of the portfolio that is not invested, $$1 - sum(i=1..N, w_i)$$, is cash that earns the
+    risk free rate (and, above a net exposure of one, is borrowed at it), so the expected return is
+    $$w' * mu + (1 - sum(i=1..N, w_i)) * r_f$$ and the Sharpe ratio
+    $$w' * (mu - r_f) / sqrt(w' * Sigma * w)$$, the ratio the maximum
     Sharpe ratio optimizer maximizes, which is the same for every net exposure of the same
     mix of assets (Tobin, 1958).
 
@@ -1664,14 +1871,16 @@ def get_maximum_sharpe_weights(
     The fully invested portfolio with the highest Sharpe ratio, the tangency portfolio of
     the efficient frontier (Sharpe, 1966; Tobin, 1958).
 
-    A transaction cost c lowers the expected return by c Σ |w_i - w0_i|, so the ratio
-    maximized is (w'(μ - r_f) - c Σ d_i) / √(w'Σw) with d_i ≥ |w_i - w0_i|. The part of the
-    portfolio that is not invested, 1 - Σw, earns the risk free rate (see
-    get_portfolio_statistics), so, when no bound binds, a net exposure other than one scales
-    the weights of the same portfolio, as on the capital market line (Tobin, 1958). An L2
-    regularization γ replaces Σ by Σ + γI in the denominator, √(w'Σw + γ w'w), which pulls
-    the portfolio towards equal weights. It equals adding γ y'y to the variance y'Σy that
-    the homogeneous form of the problem minimizes (y = κw with (μ - r_f)'y = 1).
+    A transaction cost c lowers the expected return by $$c * sum(i=1..N, abs(w_i - w_{0,i}))$$, so the
+    ratio maximized is $$(w' * (mu - r_f) - c * sum(i=1..N, d_i)) / sqrt(w' * Sigma * w)$$ with
+    $$d_i >= abs(w_i - w_{0,i})$$. The part of the portfolio that is not invested,
+    $$1 - sum(i=1..N, w_i)$$, earns the risk free rate (see `get_portfolio_statistics`), so, when no
+    bound binds, a net exposure other than one scales the weights of the same portfolio, as on the
+    capital market line (Tobin, 1958). An L2 regularization $$gamma$$ replaces $$Sigma$$ by
+    $$Sigma + gamma * I$$ in the denominator, $$sqrt(w' * Sigma * w + gamma * w' * w)$$, which pulls
+    the portfolio towards equal weights. It equals adding $$gamma * y' * y$$ to the variance
+    $$y' * Sigma * y$$ that the homogeneous form of the problem minimizes ($$y = kappa * w$$ with
+    $$y' * (mu - r_f) = 1$$).
 
     See DeMiguel, V., Garlappi, L., Nogales, F. J. and Uppal, R. (2009), "A Generalized
     Approach to Portfolio Optimization: Improving Performance by Constraining Portfolio
@@ -1790,22 +1999,24 @@ def get_mean_variance_weights(
     return, at a target return, a target volatility or a risk aversion.
 
     With a target return, the portfolio with the lowest variance that expects that return.
-    With a target volatility σ*, the portfolio with the highest expected return whose
-    volatility is at most σ*: max w'μ subject to w'Σw ≤ σ*², the same efficient frontier
-    approached from the risk side (Merton, 1972). Otherwise the portfolio that maximizes the
-    expected return minus half the risk aversion times the variance. A transaction cost c
-    lowers the expected return by c Σ |w_i - w0_i|, so the utility maximized is w'μ - c Σ
-    d_i - (λ/2) w'Σw with d_i ≥ |w_i - w0_i|, and with a target volatility the return
-    maximized is w'μ - c Σ d_i.
+    With a target volatility $$sigma_star$$, the portfolio with the highest expected return whose
+    volatility is at most $$sigma_star$$: maximize $$w' * mu$$ subject to $$w' * Sigma * w <= sigma_star^2$$,
+    the same efficient frontier approached from the risk side (Merton, 1972). Otherwise the
+    portfolio that maximizes the expected return minus half the risk aversion times the variance.
+    A transaction cost c lowers the expected return by $$c * sum(i=1..N, abs(w_i - w_{0,i}))$$, so the
+    utility maximized is $$w' * mu - c * sum(i=1..N, d_i) - lambda / 2 * w' * Sigma * w$$ with
+    $$d_i >= abs(w_i - w_{0,i})$$, and with a target volatility the return maximized is
+    $$w' * mu - c * sum(i=1..N, d_i)$$.
 
     See Markowitz, H. (1952), "Portfolio Selection", The Journal of Finance, 7(1), 77-91,
     and Merton, R. C. (1972), "An Analytic Derivation of the Efficient Portfolio
     Frontier", Journal of Financial and Quantitative Analysis, 7(4), 1851-1872.
 
-    An L2 regularization γ adds the penalty γ w'w, which pulls the portfolio towards equal
-    weights: with a target return the variance minimized becomes w'(Σ + γI)w, the utility
-    maximized w'μ - c Σ d_i - (λ/2) w'Σw - γ w'w and with a target volatility the
-    objective w'μ - c Σ d_i - γ w'w, with the volatility limit still on w'Σw.
+    An L2 regularization $$gamma$$ adds the penalty $$gamma * w' * w$$, which pulls the portfolio towards
+    equal weights: with a target return the variance minimized becomes $$w' * (Sigma + gamma * I) * w$$,
+    the utility maximized $$w' * mu - c * sum(i=1..N, d_i) - lambda / 2 * w' * Sigma * w - gamma * w' * w$$
+    and with a target volatility the objective $$w' * mu - c * sum(i=1..N, d_i) - gamma * w' * w$$, with
+    the volatility limit still on $$w' * Sigma * w$$.
 
     See DeMiguel, V., Garlappi, L., Nogales, F. J. and Uppal, R. (2009), "A Generalized
     Approach to Portfolio Optimization: Improving Performance by Constraining Portfolio
@@ -2143,11 +2354,11 @@ def get_risk_parity_weights(
 
     Every asset contributes the same share of the portfolio's volatility, or the share given
     by a risk budget (Maillard, Roncalli and Teïletche, 2010). It is found by minimizing the
-    convex function 1/2 y'Σy - Σ b_i ln(y_i) over y > 0 and scaling the result to sum to
-    one, w = y / 1'y (Spinu, 2013).
+    convex function $$1 / 2 * y' * Sigma * y - sum(i=1..N, b_i * ln(y_i))$$ over positive y and
+    scaling the result to sum to one, $$w = y / (iota' * y)$$ with $$iota$$ a vector of ones (Spinu, 2013).
 
-    Weight and group bounds are constraints on w = y / 1'y, which are linear and
-    homogeneous in y (w_i ≤ u becomes y_i - u 1'y ≤ 0), so the problem stays convex and
+    Weight and group bounds are constraints on $$w = y / (iota' * y)$$, which are linear and
+    homogeneous in y ($$w_i <= u$$ becomes $$y_i - u * iota' * y <= 0$$), so the problem stays convex and
     its solution does not depend on the scale of y. Within bounds that bind, the risk
     contributions can no longer all match the budget: the result is the constrained risk
     budgeting portfolio of Richard and Roncalli (2019). Risk parity holds long positions
@@ -2287,35 +2498,36 @@ def get_codependence(
     The codependence matrix the hierarchical clustering of the assets works on.
 
     It is a correlation, or another measure of how much two assets move together, that
-    get_codependence_distance turns into the distance the clusters are formed on.
+    `get_codependence_distance` turns into the distance the clusters are formed on.
 
-    - The Pearson correlation: the linear correlation ρ_ij = σ_ij / (σ_i σ_j) of the
+    - The Pearson correlation: the linear correlation $$rho_ij = sigma_ij / (sigma_i * sigma_j)$$ of the
       covariance matrix, so a shrinkage or denoised covariance estimator also shapes the
       clusters.
     - The Spearman correlation: the rank correlation of Spearman (1904), the Pearson
-      correlation of the ranks of the returns, 1 - 6 Σ d_t² / (T (T² - 1)) without ties,
-      with d_t the difference between the ranks of the two assets' returns in period t.
-    - The Kendall correlation: the rank correlation τ_b of Kendall (1938, 1945), (n_c - n_d)
-      / √((n_0 - n_1)(n_0 - n_2)), with n_c and n_d the concordant and discordant pairs of
-      periods, n_0 = T (T - 1) / 2 and n_1, n_2 the pairs tied in either asset.
+      correlation of the ranks of the returns, $$1 - 6 * sum(t=1..T, d_t^2) / (T * (T^2 - 1))$$ without
+      ties, with $$d_t$$ the difference between the ranks of the two assets' returns in period t.
+    - The Kendall correlation: the rank correlation $$tau_b$$ of Kendall (1938, 1945),
+      $$(n_c - n_d) / sqrt((n_0 - n_1) * (n_0 - n_2))$$, with $$n_c$$ and $$n_d$$ the concordant and
+      discordant pairs of periods, $$n_0 = T * (T - 1) / 2$$ and $$n_1$$, $$n_2$$ the pairs tied in either
+      asset.
     - The Gerber statistic, which counts only moves beyond a threshold (see
-      estimation_model.get_gerber_covariance).
+      `estimation_model.get_gerber_covariance`).
     - The detoned correlation: the correlation with the first principal components, the
-      market, removed (see estimation_model.get_detoned_covariance), so the clusters reflect
+      market, removed (see `estimation_model.get_detoned_covariance`), so the clusters reflect
       what assets share besides the market.
     - The distance correlation of Székely, Rizzo and Bakirov (2007), zero only for
-      independent returns (see estimation_model.get_distance_correlation_matrix).
+      independent returns (see `estimation_model.get_distance_correlation_matrix`).
     - The mutual information: the normalized mutual information of histograms of the returns
-      (see estimation_model.get_mutual_information_matrix).
+      (see `estimation_model.get_mutual_information_matrix`).
     - The lower tail dependence: how often two assets fall into their lowest returns
-      together (see estimation_model.get_lower_tail_dependence_matrix).
+      together (see `estimation_model.get_lower_tail_dependence_matrix`).
     - The absolute and squared angular codependences: |ρ| and ρ² of the linear correlation
-      of the covariance matrix, which treat a negative correlation as as close as a positive
-      one of the same size (López de Prado, 2020, chapter 3).
+      of the covariance matrix, which treat a negative correlation as just as close as a
+      positive one of the same size (López de Prado, 2020, chapter 3).
     - The GNPR codependence: 1 - d², with d the distance of the Generic Non-Parametric
       Representation of Marti et al. (2016), a mix of the rank co-movement and the
       difference between the distributions of the returns (see
-      estimation_model.get_gnpr_distance_matrix).
+      `estimation_model.get_gnpr_distance_matrix`).
 
     The rank, Gerber, distance, information and tail measures depend on the returns
     themselves, whatever the covariance estimator; the rank correlations capture any
@@ -2422,21 +2634,21 @@ def get_codependence_distance(
 ) -> pd.DataFrame:
     """
     The distance between every pair of assets that the hierarchical clustering works on,
-    from the codependence of get_codependence (with the same arguments):
+    from the codependence of `get_codependence` (with the same arguments):
 
     - The Pearson, Spearman, Kendall, Gerber and detoned correlations: the correlation
-      distance d = √((1 - ρ) / 2) of Mantegna (1999) and López de Prado (2016).
-    - The distance correlation: d = √(1 - dCor).
-    - The mutual information: the normalized variation of information, VI(X, Y) / H(X, Y).
-    - The lower tail dependence: d = -ln(λ), with the tail dependence λ raised to at least
-      1e-8.
-    - The absolute angular codependence: d = √(1 - |ρ|) (López de Prado, 2020, chapter 3),
-      and the squared angular one: d = √(1 - ρ²), the same construction on ρ², so strongly
-      negatively correlated assets, which hedge each other, end up close. Taking half of 1 -
-      |ρ| and 1 - ρ², as the correlation distance takes of 1 - ρ, gives a distance √2 times
-      smaller with the same clusters.
-    - The GNPR codependence: the GNPR distance d_θ itself (see
-      estimation_model.get_gnpr_distance_matrix).
+      distance $$d = sqrt((1 - rho) / 2)$$ of Mantegna (1999) and López de Prado (2016).
+    - The distance correlation: $$d = sqrt(1 - R_d)$$, with $$R_d$$ the distance correlation.
+    - The mutual information: the normalized variation of information, $$VI(X, Y) / H(X, Y)$$.
+    - The lower tail dependence: $$d = -ln(lambda)$$, with the tail dependence $$lambda$$ raised to at
+      least 1e-8.
+    - The absolute angular codependence: $$d = sqrt(1 - abs(rho))$$ (López de Prado, 2020, chapter 3),
+      and the squared angular one: $$d = sqrt(1 - rho^2)$$, the same construction on $$rho^2$$, so
+      strongly negatively correlated assets, which hedge each other, end up close. Taking half of
+      $$1 - abs(rho)$$ and $$1 - rho^2$$, as the correlation distance takes of $$1 - rho$$, gives a
+      distance $$sqrt(2)$$ times smaller with the same clusters.
+    - The GNPR codependence: the GNPR distance $$d_theta$$ itself (see
+      `estimation_model.get_gnpr_distance_matrix`).
 
     Shares similar logic:
     - skfolio, DistanceCorrelation: https://skfolio.org/generated/skfolio.distance.DistanceCorrelation.html
@@ -2513,10 +2725,10 @@ def get_codependence_similarity(
 ) -> pd.DataFrame:
     """
     The non-negative similarity between every pair of assets that the Directed Bubble
-    Hierarchical Tree (see get_dbht_linkage) builds its planar graph on.
+    Hierarchical Tree (see `get_dbht_linkage`) builds its planar graph on.
 
-    It is returned next to the distance of get_codependence_distance, from the codependence
-    of get_codependence (with the same arguments):
+    It is returned next to the distance of `get_codependence_distance`, from the codependence
+    of `get_codependence` (with the same arguments):
 
     - The Pearson, Spearman, Kendall, Gerber and detoned correlations: s = 1 - d² = (1 + ρ)
       / 2, with d = √((1 - ρ) / 2) the correlation distance. Song, Di Matteo and Aste (2012)
@@ -2603,19 +2815,19 @@ def get_hierarchical_risk_parity_weights(
     in inverse proportion to their variance. It needs no matrix inversion, so it stays
     stable when assets are highly correlated.
 
-    The risk of a half is that of its inverse risk portfolio, w_i ∝ 1 / ρ_i with ρ_i the
-    risk of asset i alone: the inverse variance portfolio and its variance by default, or
+    The risk of a half is that of its inverse risk portfolio, $$w_i$$ in proportion to $$1 / rho_i$$ with
+    $$rho_i$$ the risk of asset i alone: the inverse variance portfolio and its variance by default, or
     another risk measure ρ, such as the volatility, the CVaR or the CDaR, measured on the
-    returns (see get_hierarchical_risk).
+    returns (see `get_hierarchical_risk`).
 
     As in the paper (Stage 1, step 2), the clustering uses the Euclidean distance between
-    the columns of the correlation distance matrix d = √((1 - ρ) / 2), a distance of
+    the columns of the correlation distance matrix $$d = sqrt((1 - rho) / 2)$$, a distance of
     distances that compares how each pair of assets relates to all the others. Some
     libraries cluster on d itself, which can order the assets differently.
 
     Weight bounds move each split just enough to keep both halves within the sum of
     their assets' bounds: the share α of the left half
-    is clipped to [Σ min_left / W, Σ max_left / W], with W the weight of the cluster
+    is clipped to [Σ `min_left` / W, Σ `max_left` / W], with W the weight of the cluster
     being split, and then 1 - α to the same range of the right half. A split can only
     move weight between the two halves of a cluster, so group bounds, which cut across
     the clusters, cannot be applied.
@@ -2757,30 +2969,30 @@ def get_hierarchical_clusters(
     clusters.
 
     Without a number of clusters, it is chosen by the two-order difference of the gap
-    statistic of Yue, Wang and Wei (2008): with W_k the pooled within-cluster dispersion
+    statistic of Yue, Wang and Wei (2008): with $$W_k$$ the pooled within-cluster dispersion
     of the cut into k clusters (Tibshirani, Walther and Hastie, 2001), the sum over the
-    clusters of D_r / (2 n_r), with D_r the sum of the squared distances between the n_r
-    assets of cluster r, the number of clusters is the k + 1 that maximizes
-    W_(k+2) + W_k - 2 W_(k+1), the sharpest bend in the dispersion, with k up to
-    max(8, √N) clusters for N assets. Summing the average distance within each cluster
+    clusters of $$D_r / (2 * n_r)$$, with $$D_r$$ the sum of the squared distances between the $$n_r$$
+    assets of cluster r, the number of clusters is the $$k + 1$$ that maximizes
+    $$W_{k+2} + W_k - 2 * W_{k+1}$$, the sharpest bend in the dispersion, with k up to
+    $$max(8, sqrt(N))$$ clusters for N assets. Summing the average distance within each cluster
     instead does not fall as clusters split and tends to pick more clusters than the
     correlation blocks hold.
 
     With the standardized silhouette as the criterion, it is the number of clusters, from 2
     up to the same limit, whose cut has the highest standardized silhouette of López de
     Prado (2020), the mean of the silhouette coefficients over their standard deviation
-    (see get_standardized_silhouette).
+    (see `get_standardized_silhouette`).
 
     With the Optimal Number of Clusters criterion, the clusters are those of the Optimal
     Number of Clusters algorithm of López de Prado and Lewis (2019), k-means on the rows of
     the distance matrix with its own choice of their number (see
-    estimation_model.get_optimal_number_of_clusters, seed 0), as Nested Clustered
+    `estimation_model.get_optimal_number_of_clusters`, seed 0), as Nested Clustered
     Optimization clusters in López de Prado (2020, chapter 7); they are not a cut of the
     tree, which is returned as well.
 
     With the Directed Bubble Hierarchical Tree as the linkage, the tree is the Directed
     Bubble Hierarchical Tree of Song, Di Matteo and Aste (2012) on the distance and the
-    similarity (see get_dbht_linkage), and without a number of clusters the clusters are its
+    similarity (see `get_dbht_linkage`), and without a number of clusters the clusters are its
     own, the converging bubbles; the cluster criterion then does not apply. Its heights are
     ranks that tie between clusters, so a given number of clusters that falls within a tie
     returns the nearest cut with fewer clusters, as SciPy's fcluster does.
@@ -2924,19 +3136,19 @@ def get_dbht_linkage(
       and the other vertices of that side.
     - The converging bubbles, the 4-cliques with no link pointing away, are the centres of
       the clusters. A vertex of one converging bubble belongs to its cluster; a vertex of
-      several to the converging bubble with the largest χ = Σ_u S_vu / (3 (n_b - 2)), the
-      sum over the bubble's vertices u over its 3 (n_b - 2) links, with n_b = 4 its
+      several to the converging bubble with the largest $$chi = sum(u=1..n_b, S_vu) / (3 * (n_b - 2))$$,
+      the sum over the bubble's vertices u over its $$3 * (n_b - 2)$$ links, with $$n_b = 4$$ its
       vertices.
     - Every other vertex belongs to the cluster with the smallest mean L to the vertices
       assigned so far, among the converging bubbles that the vertex's bubbles flow to.
     - Within a cluster, every vertex is assigned to one bubble: its only bubble, or the
-      bubble with the largest Σ_u S_vu over the total S of the bubble's links.
+      bubble with the largest $$sum(u=1..n_b, S_vu)$$ over the total S of the bubble's links.
     - The tree is built by complete linkage on L in three levels: the vertices of every
       bubble, then the bubbles of every cluster, then the clusters. Two groups merge at the
       largest L within their union, the smallest such value first.
 
     The heights of the tree are ranks, as in Aste's code: the merges within a cluster of n
-    assets get the heights 1 / (n - 1), 1 / (n - 2), ..., 1 in the order they happen, and
+    assets get the heights $$1 / (n - 1)$$, $$1 / (n - 2)$$, ..., 1 in the order they happen, and
     a merge between clusters the number of clusters it joins, so a cut between 1 and 2
     returns the DBHT clusters. The leaves are then ordered so that neighbouring leaves are
     close in D (the optimal leaf ordering of Bar-Joseph, Gifford and Jaakkola, 2001),
@@ -3199,16 +3411,16 @@ def get_hierarchical_equal_risk_contribution_weights(
     which bisects the ordered list of assets, the splits follow the tree, so similar assets
     stay together.
 
-    The risk of a cluster is that of its inverse risk portfolio, w_i ∝ 1 / ρ_i with ρ_i
-    the risk of asset i alone: the variance by default, or another risk measure ρ, such
+    The risk of a cluster is that of its inverse risk portfolio, $$w_i$$ in proportion to $$1 / rho_i$$
+    with $$rho_i$$ the risk of asset i alone: the variance by default, or another risk measure $$rho$$, such
     as the volatility, the CVaR or the CDaR, measured on the returns (Raffinot, 2018,
-    see get_hierarchical_risk). With equal weights within the clusters, the assets of a
+    see `get_hierarchical_risk`). With equal weights within the clusters, the assets of a
     cluster share its weight equally while the clusters are still split by the risk of their
     inverse risk portfolios, the HERC2 of Riskfolio-Lib.
 
     The weight and group bounds are applied afterwards: when the
     weights fall outside them, they move to the weights within the bounds with the
-    smallest relative deviation, Σ (w_i / w_HERC,i - 1)².
+    smallest relative deviation, $$sum(i=1..N, (w_i / w_{HERC,i} - 1)^2)$$.
 
     See Raffinot, T. (2018), "The Hierarchical Equal Risk Contribution Portfolio", SSRN
     3237540.
@@ -3400,9 +3612,9 @@ def get_nested_clustered_optimization_weights(
 
     With another risk measure than the variance (or the volatility, whose minimum and equal
     risk contribution portfolios are those of the variance), the minimum risk objective
-    minimizes that measure of the returns (get_mean_risk_weights, get_minimum_cvar_weights
-    or get_minimum_drawdown_weights) and the risk parity objective equalizes its risk
-    contributions (get_risk_budgeting_weights), within the clusters on the returns of their
+    minimizes that measure of the returns (`get_mean_risk_weights`, `get_minimum_cvar_weights`
+    or `get_minimum_drawdown_weights`) and the risk parity objective equalizes its risk
+    contributions (`get_risk_budgeting_weights`), within the clusters on the returns of their
     assets and across them on the returns of the clusters' portfolios, R W, as
     Riskfolio-Lib's HCPortfolio does for NCO. The maximum Sharpe ratio objective takes the
     variance only.
@@ -3716,10 +3928,10 @@ def get_tail_probabilities(losses: np.ndarray | pd.Series, alpha: float) -> np.n
 
 def get_expected_tail_loss(losses: np.ndarray | pd.Series, alpha: float) -> float:
     """
-    The average of the worst 1 - α share of the losses, the minimum over ζ of ζ + Σ max(0,
-    L_t - ζ) / ((1 - α)T) (Rockafellar and Uryasev, 2002).
+    The average of the worst $$1 - alpha$$ share of the losses, the minimum over $$zeta$$ of
+    $$zeta + sum(t=1..T, max(0, L_t - zeta)) / ((1 - alpha) * T)$$ (Rockafellar and Uryasev, 2002).
 
-    It counts a fraction of the loss on the boundary when (1 - α)T is not a whole number,
+    It counts a fraction of the loss on the boundary when $$(1 - alpha) * T$$ is not a whole number,
     and it is the value the CVaR and CDaR linear programmes minimize. Every CVaR, CDaR and
     expected shortfall of the portfolio construction uses it.
 
@@ -3774,14 +3986,15 @@ def get_minimum_drawdown_weights(
     The portfolio with the lowest drawdown risk over the historical returns, solved as a
     linear programme (Chekhlov, Uryasev and Zabarankin, 2005).
 
-    With y_t = Σ_(s≤t) r_s'w the uncompounded cumulative return and u_t ≥ y_t, u_t ≥
-    u_(t-1), u_0 = 0 its running peak, the drawdown is u_t - y_t and the programme
-    minimizes:
+    With $$y_t = sum(s=1..t, r_s' * w)$$ the uncompounded cumulative return and $$u_t$$, with
+    $$u_t >= y_t$$, $$u_t >= u(t-1)$$ and $$u_0 = 0$$, its running peak, the drawdown is $$u_t - y_t$$ and
+    the programme minimizes:
 
-    - The Conditional Drawdown at Risk: the average of the worst 1 - α share of the
-      drawdowns, ζ + Σ z_t / ((1 - α)T) with z_t ≥ u_t - y_t - ζ and z_t ≥ 0.
-    - The maximum drawdown m, with u_t - y_t ≤ m.
-    - The average drawdown Σ (u_t - y_t) / T.
+    - The Conditional Drawdown at Risk: the average of the worst $$1 - alpha$$ share of the
+      drawdowns, $$zeta + sum(t=1..T, z_t) / ((1 - alpha) * T)$$ with $$z_t >= u_t - y_t - zeta$$ and
+      $$z_t >= 0$$.
+    - The maximum drawdown m, with $$u_t - y_t <= m$$.
+    - The average drawdown $$sum(t=1..T, u_t - y_t) / T$$.
 
     Referenced against:
     - Riskfolio-Lib, Portfolio.optimization: https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/portfolio.html#Portfolio.Portfolio.optimization
@@ -3941,15 +4154,16 @@ def get_maximum_omega_weights(
     """
     The portfolio with the highest Omega ratio over the historical returns.
 
-    The ratio is Ω(w) = 1 + (r̄'w - τ) / E[max(0, τ - r_t'w)] with τ the minimum acceptable
-    return (Keating and Shadwick, 2002).
+    The ratio is $$Omega(w) = 1 + (bar(r)' * w - tau) / E(max(0, tau - r_t' * w))$$ with $$tau$$ the
+    minimum acceptable return (Keating and Shadwick, 2002).
 
     The ratio of a linear function to a convex piecewise-linear one is maximized as a linear
-    programme with the Charnes-Cooper transformation y = κw, κ > 0 (Kapsos, Christofides and
-    Rustem, 2014):
+    programme with the Charnes-Cooper transformation $$y = kappa * w$$, $$kappa > 0$$ (Kapsos,
+    Christofides and Rustem, 2014):
 
-    maximize r̄'y - τκ subject to Σ d_t / T = 1, d_t ≥ τκ - r_t'y, d_t ≥ 0 and the
-    weight constraints in homogeneous form; the weights are w = y / κ.
+    maximize $$bar(r)' * y - tau * kappa$$ subject to $$sum(t=1..T, d_t) / T = 1$$,
+    $$d_t >= tau * kappa - r_t' * y$$, $$d_t >= 0$$ and the weight constraints in homogeneous form; the
+    weights are $$w = y / kappa$$.
 
     See Kapsos, M., Christofides, N. and Rustem, B. (2014), "Worst-Case Robust Omega
     Ratio", European Journal of Operational Research, 234(2), 499-507, and Mausser, H.,
@@ -4094,14 +4308,15 @@ def get_maximum_cvar_ratio_weights(
     The portfolio with the highest ratio of expected excess return to Conditional Value at
     Risk over the historical returns.
 
-    The ratio is (r̄ - r_f)'w / CVaR_α(w), the STARR ratio of Martin, Rachev and Siboulet
-    (2003).
+    The ratio is $$w' * (bar(r) - r_f) / CVaR_alpha(w)$$, the STARR ratio of Martin, Rachev and
+    Siboulet (2003).
 
     With the CVaR as the linear programme of Rockafellar and Uryasev (2000) and the
-    Charnes-Cooper transformation y = κw, κ > 0, it is the linear programme:
+    Charnes-Cooper transformation $$y = kappa * w$$, $$kappa > 0$$, it is the linear programme:
 
-    maximize (r̄ - r_f)'y subject to ζ + Σ s_t / ((1 - α)T) ≤ 1, s_t ≥ -r_t'y - ζ,
-    s_t ≥ 0 and the weight constraints in homogeneous form; the weights are w = y / κ.
+    maximize $$y' * (bar(r) - r_f)$$ subject to $$zeta + sum(t=1..T, s_t) / ((1 - alpha) * T) <= 1$$,
+    $$s_t >= -r_t' * y - zeta$$, $$s_t >= 0$$ and the weight constraints in homogeneous form; the
+    weights are $$w = y / kappa$$.
 
     See Martin, R. D., Rachev, S. T. and Siboulet, F. (2003), "Phi-Alpha Optimal
     Portfolios and Extreme Risk Management", Wilmott Magazine, November, 70-83.
@@ -4311,31 +4526,33 @@ def get_risk_measure_programme(
     minimum_acceptable_return: float | str = 0.0,
 ) -> RiskProgramme:
     """
-    The linear programme of a risk measure of the portfolio's returns X_t = r_t'w over T
-    periods, with α the tail probability:
+    The linear programme of a risk measure of the portfolio's returns $$X_t = r_t' * w$$ over T
+    periods, with $$alpha$$ the tail probability and $$y_t = sum(s=1..t, r_s' * w)$$ the uncompounded
+    cumulative return:
 
-    - The mean absolute deviation Σ |X_t - X̄| / T, as 2 Σ d_t / T with d_t ≥ -(r_t - r̄)'w
-      and d_t ≥ 0, since the deviations below and above the mean are equal in total (Konno
-      and Yamazaki, 1991).
-    - The first lower partial moment Σ max(τ - X_t, 0) / T with d_t ≥ τ - r_t'w and d_t ≥ 0,
-      τ the minimum acceptable return or each asset's mean (Bawa, 1975).
-    - The worst realization: the largest loss m ≥ -r_t'w (Young, 1998).
-    - The range: the largest gain plus the largest loss, m_G ≥ r_t'w and m_L ≥ -r_t'w.
-    - The Conditional Value at Risk ζ + Σ s_t / (αT) with s_t ≥ -r_t'w - ζ and s_t ≥ 0
-      (Rockafellar and Uryasev, 2000).
+    - The mean absolute deviation $$sum(t=1..T, abs(X_t - bar(X))) / T$$, as
+      $$2 * sum(t=1..T, d_t) / T$$ with $$d_t >= -w' * (r_t - bar(r))$$ and $$d_t >= 0$$, since the
+      deviations below and above the mean are equal in total (Konno and Yamazaki, 1991).
+    - The first lower partial moment $$sum(t=1..T, max(tau - X_t, 0)) / T$$ with
+      $$d_t >= tau - r_t' * w$$ and $$d_t >= 0$$, $$tau$$ the minimum acceptable return or each asset's
+      mean (Bawa, 1975).
+    - The worst realization: the largest loss m, with $$m >= -r_t' * w$$ (Young, 1998).
+    - The range: the largest gain plus the largest loss, $$m_G >= r_t' * w$$ and $$m_L >= -r_t' * w$$.
+    - The Conditional Value at Risk $$zeta + sum(t=1..T, s_t) / (alpha * T)$$ with
+      $$s_t >= -r_t' * w - zeta$$ and $$s_t >= 0$$ (Rockafellar and Uryasev, 2000).
     - The CVaR range: the CVaR of the losses plus that of the gains, the average of the best
-      α share of the returns minus the average of the worst (Cajas, 2021).
+      $$alpha$$ share of the returns minus the average of the worst (Cajas, 2021).
     - The Conditional Drawdown at Risk of the uncompounded cumulative returns, with running
-      peaks u_t ≥ Σ_(s≤t) r_s'w, u_t ≥ u_(t-1), u_t ≥ 0 and the CVaR programme on the
-      drawdowns u_t - Σ_(s≤t) r_s'w (Chekhlov, Uryasev and Zabarankin, 2005).
-    - The maximum drawdown: the largest drawdown m ≥ u_t - Σ_(s≤t) r_s'w, with the same
+      peaks $$u_t >= y_t$$, $$u_t >= u(t-1)$$, $$u_t >= 0$$ and the CVaR programme on the
+      drawdowns $$u_t - y_t$$ (Chekhlov, Uryasev and Zabarankin, 2005).
+    - The maximum drawdown: the largest drawdown m, with $$m >= u_t - y_t$$, with the same
       running peaks.
-    - The average drawdown: a ≥ Σ (u_t - Σ_(s≤t) r_s'w) / T, with the same running peaks.
+    - The average drawdown: a, with $$a >= sum(t=1..T, u_t - y_t) / T$$, with the same running peaks.
     - The Gini mean difference, the Tail Gini and the Tail Gini range: ordered weighted
-      averages Σ c_i X_(i) of the sorted returns (see get_owa_risk). Their programme is a
-      single variable θ, the measure, with cost one and no rows: the solvers add the cuts θ
-      ≥ g'w of get_owa_risk as they go, since writing the ordered weighted average out as a
-      linear programme takes T² variables (Ogryczak and Śliwiński, 2003).
+      averages $$sum(i=1..T, c_i * Y_i)$$ of the sorted returns, $$Y_i$$ the i-th smallest (see `get_owa_risk`). Their
+      programme is a single variable $$theta$$, the measure, with cost one and no rows: the solvers add the cuts
+      $$theta >= g' * w$$ of `get_owa_risk` as they go, since writing the ordered weighted average out as a linear
+      programme takes $$T^2$$ variables (Ogryczak and Śliwiński, 2003).
 
     The returns are divided by their largest absolute value first, which leaves the
     weights that minimize the measure or maximize a ratio to it unchanged and keeps the
@@ -4494,18 +4711,18 @@ def get_squared_risk(
     minimum_acceptable_return: float | str = 0.0,
 ) -> tuple[float, np.ndarray]:
     """
-    The square of a quadratic risk measure of the portfolio's returns X_t = r_t'w over T
+    The square of a quadratic risk measure of the portfolio's returns $$X_t = r_t' * w$$ over T
     periods, and its gradient in the weights:
 
-    - The semideviation: Σ min(X_t - τ, 0)² / T below a minimum acceptable return τ, or Σ
-      min(X_t - X̄, 0)² / (T - 1) below the mean, the square of the Risk module's downside
-      deviation (Markowitz, 1959; Sortino and Price, 1994). Its gradient, 2 Σ min(X_t - τ,
-      0) r_t / T, is continuous, so SLSQP minimizes it directly in the weights as Estrada
-      (2008) suggests.
-    - The Ulcer Index: Σ D_t² / T with D_t = max_(s≤t) Y_s - Y_t the drawdowns of the
-      uncompounded cumulative return Y_t (from Y_0 = 0), the square of the Ulcer Index of
-      Martin and McCann (1989), with gradient 2 Σ D_t (C_s*(t) - C_t) / T for the cumulative
-      asset returns C and s*(t) the latest peak.
+    - The semideviation: $$sum(t=1..T, min(X_t - tau, 0)^2) / T$$ below a minimum acceptable return
+      $$tau$$, or $$sum(t=1..T, min(X_t - bar(X), 0)^2) / (T - 1)$$ below the mean, the square of the
+      Risk module's downside deviation (Markowitz, 1959; Sortino and Price, 1994). Its gradient,
+      $$2 * sum(t=1..T, min(X_t - tau, 0) * r_t) / T$$, is continuous, so SLSQP minimizes it directly
+      in the weights as Estrada (2008) suggests.
+    - The Ulcer Index: $$sum(t=1..T, D_t^2) / T$$ with $$D_t = M_t - Y_t$$ the drawdowns of the
+      uncompounded cumulative return $$Y_t$$ (from $$Y_0 = 0$$), $$M_t$$ its highest value up to t, the
+      square of the Ulcer Index of Martin and McCann (1989), with gradient 2 / T times the sum over t
+      of $$D_t$$ times the cumulative asset returns C at the latest peak minus $$C_t$$.
 
     Args:
         data (np.ndarray): The T × N returns, without missing values.
@@ -4551,18 +4768,19 @@ def get_owa_risk(
     alpha: float = 0.05,
 ) -> tuple[float, np.ndarray]:
     """
-    An ordered weighted average Σ c_i X_(i) of the portfolio's returns X_t = r_t'w sorted
-    from low to high, with a subgradient in the weights.
+    An ordered weighted average $$sum(i=1..T, c_i * Y_i)$$ of the portfolio's returns $$X_t = r_t' * w$$
+    sorted from low to high, $$Y_i$$ the i-th smallest, with a subgradient in the weights.
 
-    The weights c_i are those of the Risk module's dispersion measures: the Gini mean
+    The weights $$c_i$$ are those of the Risk module's dispersion measures: the Gini mean
     difference (Yitzhaki, 1982), minus the Tail Gini of the returns (Furman, Wang and
     Zitikis, 2017), and the Tail Gini range, minus the Tail Gini of the returns plus that of
     the returns sorted from high to low. The weights rise with i, so by the rearrangement
-    inequality the average is the largest of Σ c_i X_π(i) over all orderings π: a maximum of
-    functions that are linear in the weights, hence convex and positively homogeneous
-    (Cajas, 2021). The linear function of the sorted order, g'w with g = Σ c_i r_(i),
-    touches it at w and lies below it everywhere else, which makes θ ≥ g'w a cut of the
-    cutting plane solvers.
+    inequality the average is the largest of the same weighted sums over all orderings of the
+    returns: a maximum of functions that are linear in the weights, hence convex and positively
+    homogeneous (Cajas, 2021). The linear function of the sorted order, $$g' * w$$ with
+    $$g = sum(i=1..T, c_i * q_i)$$ and $$q_i$$ the asset returns of the period with the i-th smallest
+    portfolio return, touches it at w and lies below it everywhere else, which makes
+    $$theta >= g' * w$$ a cut of the cutting plane solvers.
 
     See Yitzhaki, S. (1982), "Stochastic Dominance, Mean Variance, and Gini's Mean
     Difference", The American Economic Review, 72(1), 178-185; Furman, E., Wang, R. and
@@ -4609,7 +4827,7 @@ def get_mean_risk_measure(
 
     It is per period and positive for a loss, from the Risk module's measures: the mean
     absolute deviation, the semideviation (the downside deviation below τ, or below the mean
-    with T - 1), the first lower partial moment, the worst realization, the Gini mean
+    with $$T - 1$$), the first lower partial moment, the worst realization, the Gini mean
     difference, the Tail Gini, the range, the Tail Gini range and the Ulcer Index and the
     maximum and average drawdown of the uncompounded cumulative returns. The CVaR, the CVaR
     range and the CDaR are the averages of the tail with a fraction of the boundary period
@@ -4684,12 +4902,13 @@ def get_mean_risk_contributions(
     minimum_acceptable_return: float | str = 0.0,
 ) -> pd.Series:
     """
-    The share of a mean-risk or risk budgeting measure (see get_mean_risk_measure) that each
+    The share of a mean-risk or risk budgeting measure (see `get_mean_risk_measure`) that each
     asset contributes.
 
-    It is w_i ∂ρ/∂w_i / ρ(w) (Euler allocation, Tasche, 2000), with the derivative found by
+    It is $$w_i * D_i / rho(w)$$, with $$D_i$$ the derivative of $$rho$$ to $$w_i$$ (Euler allocation,
+    Tasche, 2000), with the derivative found by
     central finite differences with a step of 1e-7, as in
-    get_finite_difference_risk_contributions. The shares add up to one for the measures that
+    `get_finite_difference_risk_contributions`. The shares add up to one for the measures that
     are positively homogeneous in the weights, which are those of the risk budgeting
     portfolios (with a minimum acceptable return of zero or the mean).
 
@@ -4756,24 +4975,25 @@ def get_mean_risk_weights(
     variance (Markowitz, 1959; Konno and Yamazaki, 1991).
 
     It is the portfolio with the lowest risk, or with the best return per unit of that risk.
-    With the minimum risk objective it is the portfolio with the lowest ρ(w), or with a
-    target return the lowest ρ(w) that expects that return, and with the maximum ratio
-    objective the portfolio with the highest (r̄ - r_f)'w / ρ(w).
+    With the minimum risk objective it is the portfolio with the lowest $$rho(w)$$, or with a
+    target return the lowest $$rho(w)$$ that expects that return, and with the maximum ratio
+    objective the portfolio with the highest $$w' * (bar(r) - r_f) / rho(w)$$.
 
-    The linear measures (see get_risk_measure_programme) are solved as linear programmes
-    with HiGHS, the ratio with the Charnes-Cooper transformation y = κw, κ > 0: maximize
-    (r̄ - r_f)'y subject to ρ(y) ≤ 1 and the weight constraints in homogeneous form, with
-    a minimum acceptable return τ scaled to τκ, then w = y / κ. The ordered weighted
-    averages add the cuts of get_owa_risk with get_cutting_plane_solution, and for the
-    ratio κ ≤ 2 / ρ_min with ρ_min the lowest risk within the constraints, as κρ(w) ≤ 1
-    bounds κ by 1 / ρ(w) for every feasible w. The semideviation and
-    the Ulcer Index (see get_squared_risk) are minimized, or the ratio to them maximized,
+    The linear measures (see `get_risk_measure_programme`) are solved as linear programmes
+    with HiGHS, the ratio with the Charnes-Cooper transformation $$y = kappa * w$$, $$kappa > 0$$:
+    maximize $$y' * (bar(r) - r_f)$$ subject to $$rho(y) <= 1$$ and the weight constraints in
+    homogeneous form, with a minimum acceptable return $$tau$$ scaled to $$tau * kappa$$, then
+    $$w = y / kappa$$. The ordered weighted averages add the cuts of `get_owa_risk` with
+    `get_cutting_plane_solution`, and for the ratio $$kappa <= 2 / rho_min$$ with $$rho_min$$ the lowest
+    risk within the constraints, as $$kappa * rho(w) <= 1$$ bounds $$kappa$$ by $$1 / rho(w)$$ for every
+    feasible w. The semideviation and
+    the Ulcer Index (see `get_squared_risk`) are minimized, or the ratio to them maximized,
     with SLSQP directly in the weights.
 
-    With the CVaR the minimum risk portfolio is that of get_minimum_cvar_weights and the
-    maximum ratio portfolio that of get_maximum_cvar_ratio_weights; with the CDaR and the
+    With the CVaR the minimum risk portfolio is that of `get_minimum_cvar_weights` and the
+    maximum ratio portfolio that of `get_maximum_cvar_ratio_weights`; with the CDaR and the
     maximum and average drawdown the minimum risk portfolio is that of
-    get_minimum_drawdown_weights with the same measure.
+    `get_minimum_drawdown_weights` with the same measure.
 
     Referenced against:
     - skfolio, MeanRisk: https://skfolio.org/generated/skfolio.optimization.MeanRisk.html
@@ -5125,22 +5345,24 @@ def get_risk_budgeting_weights(
     The risk budgeting portfolio for a risk measure ρ of the historical returns that is
     positively homogeneous of degree one and convex.
 
-    Every asset contributes the share b_i of the risk set by the budget, w_i ∂ρ/∂w_i = b_i
-    ρ(w) (Roncalli, 2013). It is the solution of min ρ(y) subject to Σ b_i ln y_i ≥ 0 and y
-    ≥ 0, scaled to w = y / 1'y: the first-order conditions y_i ∂ρ/∂y_i = λ b_i give the
-    budget (Bruder and Roncalli, 2012).
+    Every asset contributes the share $$b_i$$ of the risk set by the budget, $$w_i * D_i = b_i * rho(w)$$
+    with $$D_i$$ the derivative of $$rho$$ to $$w_i$$ (Roncalli, 2013). It is the solution of minimizing
+    $$rho(y)$$ subject to $$sum(i=1..N, b_i * ln(y_i)) >= 0$$ and $$y >= 0$$, scaled to
+    $$w = y / (iota' * y)$$ with $$iota$$ a vector of ones: the first-order conditions, $$y_i$$ times the
+    derivative of $$rho$$ to $$y_i$$ equal to $$lambda * b_i$$, give the budget (Bruder and Roncalli, 2012).
 
-    For the linear measures ρ is the linear programme of get_risk_measure_programme and
+    For the linear measures $$rho$$ is the linear programme of `get_risk_measure_programme` and
     the logarithmic constraint is met by cutting planes (Kelley, 1960): the concave
-    Σ b_i ln y_i lies below its tangent at any point p with Σ b_i ln p_i = 0, so
-    Σ (b_i / p_i) y_i ≥ 1 holds for every feasible y. The ordered weighted averages
-    (the Gini mean difference and the Tail Gini measures) enter as the cuts θ ≥ g'y of
-    get_owa_risk as well, with 1'y capped by ρ(1) / μ for μ the lowest risk of a fully
-    invested portfolio, since ρ(y) ≥ μ 1'y. See get_cutting_plane_solution: the result is
-    the exact optimum of the convex programme. The semideviation and the Ulcer Index are
-    smooth enough to minimize ρ(y) - Σ b_i ln y_i with SLSQP, as the risk parity weights
+    $$sum(i=1..N, b_i * ln(y_i))$$ lies below its tangent at any point p with
+    $$sum(i=1..N, b_i * ln(p_i)) = 0$$, so $$sum(i=1..N, b_i / p_i * y_i) >= 1$$ holds for every feasible
+    y. The ordered weighted averages (the Gini mean difference and the Tail Gini measures) enter
+    as the cuts $$theta >= g' * y$$ of `get_owa_risk` as well, with $$iota' * y$$ capped by
+    $$rho(iota) / mu$$ for $$mu$$ the lowest risk of a fully invested portfolio, since
+    $$rho(y) >= mu * iota' * y$$. See `get_cutting_plane_solution`: the result is the exact optimum of
+    the convex programme. The semideviation and the Ulcer Index are smooth enough to minimize
+    $$rho(y) - sum(i=1..N, b_i * ln(y_i))$$ with SLSQP, as the risk parity weights
     minimize the volatility (Spinu, 2013). Weight and group bounds are homogeneous
-    constraints on y, as in get_risk_parity_weights.
+    constraints on y, as in `get_risk_parity_weights`.
 
     See Roncalli, T. (2013), "Introduction to Risk Parity and Budgeting", Chapman &
     Hall/CRC; Bruder, B. and Roncalli, T. (2012), "Managing Risk Exposures Using the Risk
@@ -5266,8 +5488,9 @@ def get_risk_budgeting_weights(
 
     def tangent(point):
         """
-        The tangent Σ (b_i / p_i) y_i ≥ 1 of Σ b_i ln y_i ≥ 0 at the point scaled onto the
-        boundary Σ b_i ln p_i = 0, the tightest cut in its direction.
+        The tangent $$sum(i=1..N, b_i / p_i * y_i) >= 1$$ of $$sum(i=1..N, b_i * ln(y_i)) >= 0$$ at the
+        point scaled onto the boundary $$sum(i=1..N, b_i * ln(p_i)) = 0$$, the tightest cut in its
+        direction.
 
         A weight of zero has no tangent, so it is taken just above zero.
         """
@@ -5276,7 +5499,7 @@ def get_risk_budgeting_weights(
         return np.concatenate([-budget / point, np.zeros(auxiliary)]), -1.0
 
     def owa_cut(point):
-        """The cut θ ≥ g'y of an ordered weighted average at the point."""
+        """The cut $$theta >= g' * y$$ of an ordered weighted average at the point."""
         slope = get_owa_risk(scaled, point, risk_measure, alpha)[1]
         return np.concatenate([slope, [-1.0]]), 0.0
 
@@ -5285,8 +5508,8 @@ def get_risk_budgeting_weights(
 
     def feasible(x):
         """
-        The solution scaled up onto Σ b_i ln y_i ≥ 0, which keeps the programme's
-        variables feasible as its rows are homogeneous, with θ the measure itself.
+        The solution scaled up onto $$sum(i=1..N, b_i * ln(y_i)) >= 0$$, which keeps the programme's
+        variables feasible as its rows are homogeneous, with $$theta$$ the measure itself.
         """
         if np.any(x[:assets] <= 0):
             return None
@@ -5419,8 +5642,9 @@ def get_hierarchical_risk(
     """
     The risk of portfolios by which the hierarchical optimizers split their weight.
 
-    It is the variance w'Σw or the volatility √(w'Σw) of the covariance matrix, or a measure
-    of get_mean_risk_measure on the portfolio's returns X_t = r_t'w (per period, positive
+    It is the variance $$w' * Sigma * w$$ or the volatility $$sqrt(w' * Sigma * w)$$ of the covariance
+    matrix, or a measure of `get_mean_risk_measure` on the portfolio's returns $$X_t = r_t' * w$$ (per
+    period, positive
     for a loss), the measures Raffinot (2018) allocates HERC by.
 
     Args:
@@ -5474,7 +5698,7 @@ def get_hierarchical_order(
     the columns of the correlation distance matrix d = √((1 - ρ) / 2), so that similar
     assets sit next to each other. With the Directed Bubble Hierarchical Tree as the
     linkage, the leaves of the Directed Bubble Hierarchical Tree of the distance d itself
-    and the similarity (see get_dbht_linkage), as the DBHT works on the graph of the
+    and the similarity (see `get_dbht_linkage`), as the DBHT works on the graph of the
     distances rather than on a distance between their columns.
 
     Args:
@@ -5533,9 +5757,9 @@ def get_standardized_silhouette(distance: np.ndarray, labels: np.ndarray) -> flo
     The standardized silhouette of a clustering: how well separated its clusters are.
 
     It is the quality score q = E[S] / √V[S] of López de Prado (2020, chapter 4) over the
-    silhouette coefficients of Rousseeuw (1987), S_i = (b_i - a_i) / max(a_i, b_i), with a_i
-    the average distance of asset i to the other assets of its cluster and b_i the smallest
-    average distance to the assets of another cluster (S_i = 0 for an asset alone in its
+    silhouette coefficients of Rousseeuw (1987), $$S_i = (b_i - a_i) / max(a_i, b_i)$$, with $$a_i$$
+    the average distance of asset i to the other assets of its cluster and $$b_i$$ the smallest
+    average distance to the assets of another cluster ($$S_i = 0$$ for an asset alone in its
     cluster). As in the book, the assets are the rows of the distance matrix, so the
     distances are the Euclidean distances between those rows, and the variance has no
     degrees of freedom correction.
@@ -5580,23 +5804,24 @@ def get_schur_complementary_weights(
     through the Schur complements of the block inverse. Cotton writes the minimum variance
     weights of each half as a scaled minimum variance portfolio of an augmented matrix and
     shrinks the step from A to it with γ. The formula is as follows, with e a vector of
-    ones, M the n_A by n_D step-up matrix that spreads the n_D assets of the other half over
-    the n_A of this one and Var_IV the variance of the inverse variance portfolio of a block:
+    ones, M the $$n_A$$ by $$n_D$$ step-up matrix that spreads the $$n_D$$ assets of the other half over
+    the $$n_A$$ of this one and $$Var_IV$$ the variance of the inverse variance portfolio of a block:
 
     - A_c = A - gamma * B * D^(-1) * B'
     - b = e - gamma * B * D^(-1) * M' * e
-    - A_tilde = (I - gamma * B * D^(-1) * M')^(-1) * A_c
-    - A_tilde^(-1) * e = A_c^(-1) * b
-    - alpha = 1 - Var_IV(A_tilde) / (Var_IV(A_tilde) + Var_IV(D_tilde))
+    - tilde(A) = (I - gamma * B * D^(-1) * M')^(-1) * A_c
+    - tilde(A)^(-1) * e = A_c^(-1) * b
+    - alpha = 1 - Var_IV(tilde(A)) / (Var_IV(tilde(A)) + Var_IV(tilde(D)))
 
-    A_c is the Schur complement of D scaled by γ. M e = e; M is the identity for equal halves,
-    and for n_A = n_D + 1 the average of the identities with a row of 1 / n_D inserted at
-    every position. A_tilde is made symmetric, and by the fourth line its inverse gives the
+    $$A_c$$ is the Schur complement of D scaled by $$gamma$$. $$M * e = e$$; M is the identity for equal
+    halves,
+    and for $$n_A = n_D + 1$$ the average of the identities with a row of $$1 / n_D$$ inserted at
+    every position. $$tilde(A)$$ is made symmetric, and by the fourth line its inverse gives the
     minimum variance weights of the half up to a scale (the collapse of Cotton's appendix
-    A). The split α is that of HRP on the augmented blocks, and the halves are split further
-    on A_tilde and D_tilde.
+    A). The split $$alpha$$ is that of HRP on the augmented blocks, and the halves are split further
+    on $$tilde(A)$$ and $$tilde(D)$$.
 
-    With γ = 0 the blocks are not augmented and the weights are those of Hierarchical
+    With $$gamma = 0$$ the blocks are not augmented and the weights are those of Hierarchical
     Risk Parity; as γ rises towards 1 they move towards the minimum variance portfolio.
     A split of a cluster with a half of one asset uses no augmentation, as both halves
     are then a single asset or the augmentation has nothing to spread.
@@ -5998,12 +6223,13 @@ def get_minimum_tracking_error_weights(
     The fully invested portfolio closest to a benchmark (Roll, 1992).
 
     With the tracking error objective, the one with the lowest tracking error, the
-    volatility of its return minus the benchmark's, TE²(w) = Var(R w - r_b) = w'Σ_AA w - 2
-    w'Σ_Ab + σ_b²; with the information ratio objective, the one with the highest
-    information ratio, the expected active return per unit of tracking error, (w'μ + (1 -
-    Σw) r_f - μ_b) / TE(w). The part of the portfolio that is not invested, 1 - Σw, is cash
+    volatility of its return minus the benchmark's, $$TE(w)^2 = Var(R * w - r_b)$$, which equals
+    $$w' * Sigma_AA * w - 2 * w' * Sigma_Ab + sigma_b^2$$; with the information ratio objective, the
+    one with the highest information ratio, the expected active return per unit of tracking error,
+    $$(w' * mu + (1 - sum(i=1..N, w_i)) * r_f - mu_b) / TE(w)$$. The part of the portfolio that is not
+    invested, $$1 - sum(i=1..N, w_i)$$, is cash
     at the risk free rate (borrowed at it above a net exposure of one), as in
-    get_tracking_error; it has no risk, so it leaves the tracking error as it is.
+    `get_tracking_error`; it has no risk, so it leaves the tracking error as it is.
 
     Referenced against:
     - skfolio, BenchmarkTracker (tracking error): https://skfolio.org/generated/skfolio.optimization.BenchmarkTracker.html
@@ -6120,10 +6346,12 @@ def get_tracking_error(
     The expected active return, tracking error and information ratio of a portfolio against
     a benchmark.
 
-    W'μ + (1 - Σw) r_f - μ_b, √(w'Σ_AA w - 2 w'Σ_Ab + σ_b²) and their ratio (Roll, 1992;
-    Grinold and Kahn, 2000). The part of the portfolio that is not invested, 1 - Σw, is cash
+    The expected active return is $$w' * mu + (1 - sum(i=1..N, w_i)) * r_f - mu_b$$, the tracking error
+    $$sqrt(w' * Sigma_AA * w - 2 * w' * Sigma_Ab + sigma_b^2)$$ and the information ratio their ratio
+    (Roll, 1992; Grinold and Kahn, 2000). The part of the portfolio that is not invested,
+    $$1 - sum(i=1..N, w_i)$$, is cash
     at the risk free rate (borrowed at it above a net exposure of one), as in
-    get_portfolio_statistics.
+    `get_portfolio_statistics`.
 
     Args:
         weights (pd.Series): The weight per asset.
@@ -6180,12 +6408,12 @@ def get_growth_optimal_weights(
     The growth optimal (Kelly) portfolio: the fully invested portfolio with the highest
     expected logarithmic growth of wealth (Kelly, 1956; Breiman, 1961; Thorp, 2006).
 
-    The exact method maximizes the average log return over the historical returns, (1/T) Σ
-    ln(1 + r_t'w), with gradient (1/T) Σ r_t / (1 + r_t'w). The approximate method maximizes
-    its second-order approximation w'μ - ½ w'Σw, a mean-variance portfolio with a risk
-    aversion of one. Fractional Kelly scales the weights by the fraction; the remainder (1 -
-    fraction) is cash, or borrowed when the fraction is above one. The constraints apply to
-    the full Kelly portfolio, before the fraction scales it.
+    The exact method maximizes the average log return over the historical returns,
+    $$1 / T * sum(t=1..T, ln(1 + r_t' * w))$$, with gradient $$1 / T * sum(t=1..T, r_t / (1 + r_t' * w))$$. The
+    approximate method maximizes its second-order approximation $$w' * mu - 1 / 2 * w' * Sigma * w$$, a mean-variance
+    portfolio with a risk aversion of one. Fractional Kelly scales the weights by the fraction; the remainder (one minus
+    the fraction) is cash, or borrowed when the fraction is above one. The constraints apply to the full Kelly
+    portfolio, before the fraction scales it.
 
     Referenced against:
     - Riskfolio-Lib, Portfolio.optimization (Kelly criterion): https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/portfolio.html#Portfolio.Portfolio.optimization
@@ -6303,7 +6531,7 @@ def get_resampled_efficient_weights(
     returns and covariance (the parametric draws of Michaud), or is drawn with replacement
     from the periods of the returns (the bootstrap, which keeps their fat tails and skew).
     The expected returns and covariance of every draw are its sample mean and sample
-    covariance (ddof=1), annualized, and the objective is optimized on them within the
+    covariance (with $$n - 1$$ in the denominator), annualized, and the objective is optimized on them within the
     constraints.
 
     The average of the draws hedges against the estimation error a single optimization
@@ -6461,22 +6689,24 @@ def get_black_litterman_returns(
     It is the returns the market implies, moved towards the investor's views in proportion
     to the confidence in them.
 
-    The prior is the return the market implies through its weights: the excess return Π =
-    δΣw at which holding the market is optimal (He and Litterman, 1999), plus the risk free
+    The prior is the return the market implies through its weights: the excess return
+    $$Pi = delta * Sigma * w$$ at which holding the market is optimal (He and Litterman, 1999), plus the risk free
     rate. Views move it towards the investor's expectations in proportion to their
     confidence. A view is absolute ("AAPL": 0.10, AAPL returns 10% a year in total) or
     relative ("AAPL-MSFT": 0.02, AAPL beats MSFT by 2%, which the risk free rate does not
     affect). Without a confidence, a view's uncertainty is the variance of the view
-    portfolio scaled by tau, Ω_k = τ p_k'Σp_k (He and Litterman, 1999). A confidence c
-    between 0 and 1 scales it to Ω_k = (1 - c) / c × τ p_k'Σp_k, the closed form of
+    portfolio scaled by tau, $$Omega_k = tau * p_k' * Sigma * p_k$$ (He and Litterman, 1999). A
+    confidence c between 0 and 1 scales it to $$Omega_k = (1 - c) / c * tau * p_k' * Sigma * p_k$$, the
+    closed form of
     Idzorek's (2005) confidence method derived by Walters (2014): a confidence of 0.5 keeps
     the uncertainty and one close to 1 moves the return all the way to the view.
 
-    The posterior covariance matrix is Σ + M (He and Litterman, 1999): the covariance of
-    the returns plus M = ((τΣ)⁻¹ + P'Ω⁻¹P)⁻¹, the uncertainty that remains in the
-    Black-Litterman returns, computed as τΣ - τΣP'(PτΣP' + Ω)⁻¹PτΣ so that neither Σ nor
-    Ω is inverted. Without views M = τΣ and the posterior covariance is (1 + τ) Σ; every
-    view lowers M in its direction, a certain view to zero.
+    The posterior covariance matrix is $$Sigma + M$$ (He and Litterman, 1999): the covariance of
+    the returns plus $$M = ((tau * Sigma)^(-1) + P' * Omega^(-1) * P)^(-1)$$, the uncertainty that
+    remains in the Black-Litterman returns, computed as
+    $$tau * Sigma - tau * Sigma * P' * (P * tau * Sigma * P' + Omega)^(-1) * P * tau * Sigma$$ so that
+    neither $$Sigma$$ nor $$Omega$$ is inverted. Without views $$M = tau * Sigma$$ and the posterior
+    covariance is $$(1 + tau) * Sigma$$; every view lowers M in its direction, a certain view to zero.
 
     References:
         - Black, F. and Litterman, R. (1992). "Global Portfolio Optimization." Financial
@@ -6603,14 +6833,13 @@ def get_augmented_black_litterman_returns(
     factors next to (or instead of) views on assets.
 
     The assets and the factors are stacked into one vector with the covariance matrix
-
-    - Σ_a = [[Σ, B Σ_f], [Σ_f B', Σ_f]]
-
-    with B the loadings of the assets on the factors and Σ_f the covariance of the factor
-    returns, and the market weights extended with a zero weight for every factor, so the
-    implied returns are Π_a = δ Σ_a w_a = [δ Σ w; δ Σ_f B' w]: the excess returns of the
-    assets and the factor premiums the market portfolio implies. The Black-Litterman
-    update of get_black_litterman_returns then runs on the stacked vector, so a view on a
+    $$Sigma_a$$, whose blocks are $$Sigma$$ and $$B * Sigma_f$$ in the rows of the assets and
+    $$Sigma_f * B'$$ and $$Sigma_f$$ in the rows of the factors, with B the loadings of the assets on
+    the factors and $$Sigma_f$$ the covariance of the factor returns, and the market weights
+    extended with a zero weight for every factor, so the implied returns are
+    $$Pi_a = delta * Sigma_a * w_a$$, which stacks $$delta * Sigma * w$$ and $$delta * Sigma_f * B' * w$$:
+    the excess returns of the assets and the factor premiums the market portfolio implies. The Black-Litterman
+    update of `get_black_litterman_returns` then runs on the stacked vector, so a view on a
     factor moves every asset through its covariance with that factor. The risk free rate
     is added to the assets only: factor returns are excess returns already, so a factor
     view is a factor premium ("HML": 0.03, value beats growth by 3% a year).
@@ -6650,7 +6879,7 @@ def get_augmented_black_litterman_returns(
             covariance matrix of the assets.
 
     Notes:
-    - Unlike Riskfolio-Lib's augmented_black_litterman, which adds the intercepts of the
+    - Unlike Riskfolio-Lib's `augmented_black_litterman`, which adds the intercepts of the
       loadings matrix to the posterior returns when it holds a constant, the intercepts are
       left out.
     """
@@ -6694,13 +6923,12 @@ def get_bayesian_black_litterman_returns(
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
     """
     The Bayesian Black-Litterman expected returns of Kolm and Ritter (2017), which put the
-    views on the factors of a factor model r = α + B f + ε rather than on the assets.
+    views on the factors of a factor model $$r = alpha + B * f + epsilon$$ rather than on the assets.
 
-    The factor premiums have the prior N(μ_f, τ Σ_f), with μ_f the historical average factor
-    returns, and the views P μ_f = Q the uncertainty Ω_k = τ p_k'Σ_f p_k, scaled by (1 - c)
-    / c for a confidence c (as in get_black_litterman_returns). The formula of their
-    posterior and the asset returns that follow from the factor model is as follows, with D
-    the residual variances:
+    The factor premiums have the normal prior $$N(mu_f, tau * Sigma_f)$$, with $$mu_f$$ the historical average factor
+    returns, and the views $$P * mu_f = Q$$ the uncertainty $$Omega_k = tau * p_k' * Sigma_f * p_k$$, scaled by
+    $$(1 - c) / c$$ for a confidence c (as in `get_black_litterman_returns`). The formula of their posterior and the
+    asset returns that follow from the factor model is as follows, with D the residual variances:
 
     - S_hat = tau * Sigma_f - tau * Sigma_f * P' * (P * tau * Sigma_f * P' + Omega)^(-1) * P * tau * Sigma_f
     - Pi_hat = mu_f + tau * Sigma_f * P' * (P * tau * Sigma_f * P' + Omega)^(-1) * (Q - P * mu_f)
@@ -6735,7 +6963,7 @@ def get_bayesian_black_litterman_returns(
             covariance matrix.
 
     Notes:
-    - Riskfolio-Lib's black_litterman_bayesian inverts Σ to the same result: its Π_BLB =
+    - Riskfolio-Lib's `black_litterman_bayesian` inverts Σ to the same result: its Π_BLB =
       Σ_BLB S⁻¹ B (Ŝ⁻¹ + B'S⁻¹B)⁻¹ Ŝ⁻¹ Π̂ equals B Π̂ and its Σ_BLB = (S⁻¹ - S⁻¹B(Ŝ⁻¹ +
       B'S⁻¹B)⁻¹B'S⁻¹)⁻¹ equals S + B Ŝ B' (Woodbury). It takes the prior N(μ_f, Σ_f) and Ω
       with τ = 1 / T; a tau of 1 and a confidence of T / (T + 1) for every view give its
@@ -6801,16 +7029,17 @@ def get_market_implied_risk_aversion(
     benchmark_returns: pd.Series, periods_per_year: int, risk_free_rate: float = 0.0
 ) -> float:
     """
-    The risk aversion of the market, the excess return it earns per unit of variance: δ =
-    (E[r_m] - r_f) / σ²_m.
+    The risk aversion of the market, the excess return it earns per unit of variance:
+    $$delta = (E(r_m) - r_f) / sigma_m^2$$.
 
     A representative investor who holds the market is indifferent to the next unit of risk
-    at exactly this δ, which makes it the risk aversion that the market implied returns Π =
-    δΣw_mkt of Black and Litterman (1992) are consistent with.
+    at exactly this $$delta$$, which makes it the risk aversion that the market implied returns
+    $$Pi = delta * Sigma * w_mkt$$ of Black and Litterman (1992) are consistent with.
 
-    E[r_m] is the average return per period of the benchmark times the number of periods
-    in a year (arithmetic, not compounded) and σ²_m its variance per period (ddof=1)
-    times the same number, so δ is the same at every frequency up to estimation error.
+    $$E(r_m)$$ is the average return per period of the benchmark times the number of periods
+    in a year (arithmetic, not compounded) and $$sigma_m^2$$ its variance per period (with $$n - 1$$ in
+    the denominator) times the same number, so $$delta$$ is the same at every frequency up to
+    estimation error.
 
     See Black, F. and Litterman, R. (1992), "Global Portfolio Optimization", Financial
     Analysts Journal, 48(5), 28-43, and Walters, J. (2014), "The Black-Litterman Model in
@@ -6853,10 +7082,11 @@ def get_risk_contributions(
     """
     How much each asset adds to the volatility of a portfolio (Euler allocation).
 
-    These are the marginal contribution ∂σ/∂w_i = (Σw)_i / σ, the risk contribution w_i
-    times that, and its share of the total, which sums to one. The marginal contribution is
-    also the asset's own volatility times its correlation with the portfolio, σ_i ρ_i,p, so
-    each risk contribution reads term by term as w_i σ_i ρ_i,p (Menchero and Davis, 2011): a
+    These are the marginal contribution, the derivative of the volatility $$sigma$$ to $$w_i$$, which is
+    element i of $$Sigma * w$$ divided by $$sigma$$, the risk contribution $$w_i$$ times that, and its
+    share of the total, which sums to one. The marginal contribution is also the asset's own
+    volatility times its correlation with the portfolio, $$sigma_i * rho_{i,p}$$, so each risk
+    contribution reads term by term as $$w_i * sigma_i * rho_{i,p}$$ (Menchero and Davis, 2011): a
     volatile asset adds little when it moves apart from the rest.
 
     See Menchero, J. and Davis, B. (2011), "Risk Contribution Is Exposure Times Volatility
@@ -6911,10 +7141,10 @@ def get_rolling_risk_contributions(
 ) -> pd.DataFrame:
     """
     How much each asset adds to the volatility of a portfolio over a trailing window that moves
-    through time: the Euler allocation of get_risk_contributions on the sample covariance of the
+    through time: the Euler allocation of `get_risk_contributions` on the sample covariance of the
     last `window` returns at each date, with the weights held fixed (rebalanced to them).
 
-    At each date t, with Σ_t the annualized sample covariance (ddof=1) of the returns from t -
+    At each date t, with Σ_t the annualized sample covariance (with $$n - 1$$ in the denominator) of the returns from t -
     window + 1 to t:
 
     - Portfolio volatility: σ_p,t = √(w' Σ_t w)
@@ -6994,11 +7224,12 @@ def get_expected_shortfall_contributions(
     How much each asset adds to the historical expected shortfall (CVaR) of a portfolio
     (Euler allocation).
 
-    The expected shortfall is the average loss in the worst 1 - α share of the periods, ES =
-    -Σ p_t r_p,t, with p_t the tail probabilities of Rockafellar and Uryasev (2002): 1 /
-    ((1 - α)T) for each of the ⌊(1 - α)T⌋ worst periods of the portfolio and the remaining
-    fraction of the tail for the next one. Because it is homogeneous of degree one in the
-    weights, its derivative per asset, ∂ES/∂w_i = -Σ p_t r_i,t, times the weight gives
+    The expected shortfall is the average loss in the worst $$1 - alpha$$ share of the periods,
+    $$ES = -sum(t=1..T, p_t * r_{p,t})$$, with $$p_t$$ the tail probabilities of Rockafellar and Uryasev
+    (2002): $$1 / ((1 - alpha) * T)$$ for each of the $$floor((1 - alpha) * T)$$ worst periods of the
+    portfolio and the remaining fraction of the tail for the next one. Because it is homogeneous of
+    degree one in the weights, its derivative per asset, $$-sum(t=1..T, p_t * r_{i,t})$$, times the
+    weight gives
     contributions that add up to the expected shortfall (Tasche, 2000; Scaillet, 2004). The
     tail periods are those of the portfolio, so an asset that tends to gain when the
     portfolio loses contributes less than its own expected shortfall, or a negative amount
@@ -7064,24 +7295,24 @@ def get_historical_risk_contributions(
     allocation).
 
     Each measure is homogeneous of degree one in the weights, so the weight times its
-    derivative per asset, w_i ∂ρ/∂w_i, adds up to the portfolio's measure (Tasche, 2000).
-    The three measures below take r_p,t = Σ w_i r_i,t, the portfolio's return over T periods.
+    derivative per asset adds up to the portfolio's measure (Tasche, 2000). The three measures
+    below take $$r_{p,t} = sum(i=1..N, w_i * r_{i,t})$$, the portfolio's return over T periods.
 
-    - The semideviation: the downside deviation below a return of zero, SD⁻ = √(Σ min(r_p,t,
-      0)² / T) (Sortino and Price, 1994), with ∂SD⁻/∂w_i = Σ min(r_p,t, 0) r_i,t / (T SD⁻).
-      An asset contributes by losing in the periods in which the portfolio loses. The
-      threshold stays at zero: a threshold other than zero would not scale with the weights
-      and the contributions would not add up.
-    - The mean absolute deviation, MAD = Σ |r_p,t - μ_p| / T (Konno and Yamazaki, 1991),
-      with ∂MAD/∂w_i = Σ sign(r_p,t - μ_p)(r_i,t - μ_i) / T: an asset contributes by moving
-      with the portfolio's deviations from its mean.
-    - The Conditional Drawdown at Risk, the average of the worst 1 - α share of the
-      drawdowns D_t = max_(s≤t) Y_s - Y_t of the uncompounded cumulative return Y_t =
-      Σ_(s≤t) r_p,s (from Y_0 = 0), weighted by the tail probabilities p_t of Rockafellar
-      and Uryasev (2002), the drawdowns the minimum drawdown optimization minimizes
-      (Chekhlov, Uryasev and Zabarankin, 2005). A drawdown is the sum of the assets'
-      drawdowns from the portfolio's peak s*(t), so ∂CDaR/∂w_i = Σ p_t (C_i,s*(t) - C_i,t)
-      with C_i the cumulative return of asset i (Goldberg and Mahmoud, 2017).
+    - The semideviation: the downside deviation below a return of zero,
+      $$SD_minus = sqrt(sum(t=1..T, min(r_{p,t}, 0)^2) / T)$$ (Sortino and Price, 1994), with the derivative
+      $$sum(t=1..T, min(r_{p,t}, 0) * r_{i,t}) / (T * SD_minus)$$ to $$w_i$$. An asset contributes by losing in the
+      periods in which the portfolio loses. The threshold stays at zero: a threshold other than zero would not scale
+      with the weights and the contributions would not add up.
+    - The mean absolute deviation, $$MAD = sum(t=1..T, abs(r_{p,t} - mu_p)) / T$$ (Konno and
+      Yamazaki, 1991), with the derivative $$sum(t=1..T, sign(r_{p,t} - mu_p) * (r_{i,t} - mu_i)) / T$$
+      to $$w_i$$: an asset contributes by moving with the portfolio's deviations from its mean.
+    - The Conditional Drawdown at Risk, the average of the worst $$1 - alpha$$ share of the
+      drawdowns $$D_t = M_t - Y_t$$ of the uncompounded cumulative return $$Y_t = sum(s=1..t, r_{p,s})$$ (from
+      $$Y_0 = 0$$), with $$M_t$$ its highest value up to t, weighted by the tail probabilities $$p_t$$ of Rockafellar
+      and Uryasev (2002), the drawdowns the minimum drawdown optimization minimizes (Chekhlov, Uryasev and Zabarankin,
+      2005). A drawdown is the sum of the assets' drawdowns from the portfolio's latest peak s, so the derivative to
+      $$w_i$$ is $$sum(t=1..T, p_t * (C_{i,s} - C_{i,t}))$$ with $$C_i$$ the cumulative return of asset i (Goldberg and
+      Mahmoud, 2017).
 
     The measures are per period (e.g. daily), like the downside deviation and mean
     absolute deviation of the Risk module, and not annualized.
@@ -7257,26 +7488,26 @@ def get_finite_difference_risk_contributions(
     How much each asset adds to a risk measure of a portfolio's historical returns (Euler
     allocation), with the derivative of the measure found by central finite differences.
 
-    ∂ρ/∂w_i ≈ (ρ(w + h e_i) - ρ(w - h e_i)) / (2h), with h = 1e-7 (1e-4 for the entropic
-    measures). A measure that is homogeneous of order k in the weights satisfies Σ w_i
-    ∂ρ/∂w_i = k ρ (Euler's theorem), so the risk contribution w_i ∂ρ/∂w_i / k adds up to ρ
-    (Tasche, 2000). The measures that are not smooth (the Value at Risk, the worst
+    The derivative of $$rho$$ to $$w_i$$ is approximately
+    $$D_i = (rho(w + h * e_i) - rho(w - h * e_i)) / (2 * h)$$, with h 1e-7 (1e-4 for the entropic
+    measures) and $$e_i$$ the unit vector of asset i. A measure that is homogeneous of order k in the
+    weights satisfies $$sum(i=1..N, w_i * D_i) = k * rho$$ (Euler's theorem), so the risk contribution
+    $$w_i * D_i / k$$ adds up to $$rho$$ (Tasche, 2000). The measures that are not smooth (the Value at Risk, the worst
     realization, the drawdowns) have a derivative almost everywhere: the measure follows the
     returns of a single period, or a few, and the derivative is the return of each asset in
     those periods.
 
-    The measure is taken of the portfolio's returns, see get_risk_measure; every measure is
+    The measure is taken of the portfolio's returns, see `get_risk_measure`; every measure is
     per period (e.g. daily), not annualized.
 
     Notes:
-        At an optimum several periods often tie (two drawdowns of the same depth, two
-        equally bad realizations), and there the measure has a kink: the central difference
-        averages the slopes on either side, and the contributions no longer add up to the
-        measure. The contributions are therefore scaled so that they add up to the
-        portfolio's measure ρ(w), contribution_i × ρ(w) / Σ contribution_j (whenever that
-        sum is not zero), and the marginal contributions are scaled by the same factor, so
-        that Σ w_i ∂ρ/∂w_i / k = ρ(w) holds for the reported values. Away from a kink the
-        factor is one up to the finite-difference error.
+        At an optimum several periods often tie (two drawdowns of the same depth, two equally bad realizations), and
+        there the measure has a kink: the central difference averages the slopes on either side, and the contributions
+        no longer add up to the measure. The contributions are therefore scaled so that they add up to the portfolio's
+        measure $$rho(w)$$, $$C_i * rho(w) / sum(j=1..N, C_j)$$ for the contributions $$C_i$$ (whenever that sum is not
+        zero), and the marginal contributions $$D_i$$ are scaled by the same factor, so that
+        $$sum(i=1..N, w_i * D_i) / k = rho(w)$$ holds for the reported values. Away from a kink the factor is one up to
+        the finite-difference error.
 
     See Tasche, D. (2000), "Conditional Expectations as Quantile Derivatives", arXiv
     math/0104190.
@@ -7358,12 +7589,14 @@ def get_factor_risk_contributions(
     contributions of Meucci (2009) and Roncalli and Weisang (2016).
 
     With B the N × K loadings of the assets on the factors, the portfolio's exposure to the
-    factors is y = B'w, and the marginal risk of a factor follows from the marginal risk of
-    the assets m = ∂ρ/∂w through the pseudo-inverse, ∂ρ/∂y = B⁺'m with B⁺ = pinv(B'). The
-    risk contribution of factor f is y_f (B⁺'m)_f. The part of the weights the factors do
-    not span (the null space of B') forms an Other factor, Σ (B̃'w) ∘ (B̃⁺'m) with B̃ =
-    pinv(null(B')'), so the factor contributions and Other add up to the risk measure, Σ w_i
-    m_i.
+    factors is $$y = B' * w$$, and the marginal risk of a factor follows from the marginal risk of
+    the assets m, the derivatives of $$rho$$ to the weights, through the pseudo-inverse: it is
+    $$B_plus' * m$$ with $$B_plus$$ the pseudo-inverse of $$B'$$. The risk contribution of factor f is
+    $$y_f$$ times element f of $$B_plus' * m$$. The part of the weights the factors do not span (the
+    null space of $$B'$$) forms an Other factor, the sum of the elements of $$tilde(B)' * w$$ times those
+    of $$tilde(B_plus)' * m$$, with $$tilde(B)$$ the pseudo-inverse of the transposed basis of that null
+    space and $$tilde(B_plus)$$ the pseudo-inverse of $$tilde(B)'$$, so the factor contributions and Other add up to
+    the risk measure, $$sum(i=1..N, w_i * m_i)$$.
 
     See Meucci, A. (2009), "Managing Diversification", Risk, 22(5), 74-79; Roncalli, T. and
     Weisang, G. (2016), "Risk Parity Portfolios with Risk Factors", Quantitative Finance,
@@ -7422,17 +7655,17 @@ def get_diversification_metrics(
     How diversified a portfolio is, by how concentrated its weights are and by how many
     independent sources its risk comes from.
 
-    - Herfindahl-Hirschman Index: Σ w_i², the concentration of the weights, from 1/N for
-      equal weights to 1 for a single asset.
-    - Effective Number of Assets: 1 / Σ w_i², the number of equally weighted assets with
-      the same concentration.
-    - Diversification Ratio: w'σ / √(w'Σw), the weighted average volatility of the assets
-      over the portfolio's volatility (Choueifaty and Coignard, 2008).
-    - Effective Number of Bets: exp(-Σ p_k ln p_k), with p_k = λ_k (e_k'w)² / w'Σw the
-      share of the portfolio's variance from principal component k (eigenvalue λ_k,
-      eigenvector e_k) of the covariance matrix, the exponential of the entropy of the
-      uncorrelated risk sources: 1 when all risk comes from one source and N when it is
-      spread evenly over all of them (Meucci, 2009).
+    - Herfindahl-Hirschman Index: $$sum(i=1..N, w_i^2)$$, the concentration of the weights, from
+      $$1 / N$$ for equal weights to 1 for a single asset.
+    - Effective Number of Assets: $$1 / sum(i=1..N, w_i^2)$$, the number of equally weighted assets
+      with the same concentration.
+    - Diversification Ratio: $$w' * sigma / sqrt(w' * Sigma * w)$$, the weighted average volatility of
+      the assets over the portfolio's volatility (Choueifaty and Coignard, 2008).
+    - Effective Number of Bets: $$exp(-sum(k=1..N, p_k * ln(p_k)))$$, with
+      $$p_k = lambda_k * (e_k' * w)^2 / (w' * Sigma * w)$$ the share of the portfolio's variance from principal
+      component k (eigenvalue $$lambda_k$$, eigenvector $$e_k$$) of the covariance matrix, the exponential of the
+      entropy of the uncorrelated risk sources: 1 when all risk comes from one source and N when it is spread evenly
+      over all of them (Meucci, 2009).
 
     See Meucci, A. (2009), "Managing Diversification", Risk, 22(5), 74-79, and
     Choueifaty, Y. and Coignard, Y. (2008), "Toward Maximum Diversification", The Journal
@@ -7490,17 +7723,19 @@ def get_discrete_allocation(
     The whole number of shares per asset that comes closest to the weights for a portfolio
     value, with the cash that is left over.
 
-    The target amount of asset i is t_i = w_i V, and n_i shares at a price p_i hold n_i p_i.
+    The target amount of asset i is $$t_i = w_i * V$$, and $$n_i$$ shares at a price $$p_i$$ hold
+    $$n_i * p_i$$.
 
     - The integer programme that minimizes the absolute deviation from the target amounts
-      with the leftover cash counted as a holding with a target of zero, min Σ |t_i - n_i
-      p_i| + c subject to Σ n_i p_i + c = V, c ≥ 0 and n_i whole, with the absolute
-      deviations written as d_i ≥ ±(t_i - n_i p_i), solved with branch and bound
+      with the leftover cash counted as a holding with a target of zero: minimize
+      $$sum(i=1..N, abs(t_i - n_i * p_i)) + c$$ subject to $$sum(i=1..N, n_i * p_i) + c = V$$, $$c >= 0$$
+      and every $$n_i$$ whole, with the absolute deviations written as $$d_i >= t_i - n_i * p_i$$ and
+      $$d_i >= n_i * p_i - t_i$$, solved with branch and bound
       (Cornuejols, Peña and Tütüncü, 2018, ch. 11). The amounts are rescaled for the solver,
       and its allocation replaces the greedy one only when it deviates less, so it is never
       further from the targets than the greedy allocation.
-    - The greedy allocation: every position is first rounded down to whole shares, ⌊t_i /
-      p_i⌋, and the leftover cash then buys one more share at a time of the asset furthest
+    - The greedy allocation: every position is first rounded down to whole shares,
+      $$floor(t_i / p_i)$$, and the leftover cash then buys one more share at a time of the asset furthest
       below its target amount, while one is below it and its price fits the cash. A share of
       an asset below its target never increases the total deviation, and after the rounding
       each asset is less than one share below it, so this takes at most one round per asset.
@@ -7509,10 +7744,10 @@ def get_discrete_allocation(
     short position larger, so the proceeds never fall short of the long positions they
     fund and the leftover cash is never negative. The integer programme keeps each
     position on the side of its weight. It holds a long position at no more than
-    ⌈t_i / p_i⌉ shares, beyond which it only moves further from its target, but lets a
+    $$ceil(t_i / p_i)$$ shares, beyond which it only moves further from its target, but lets a
     short position go beyond its target: shorting a share more raises the cash for a long
     share that is further below its own target, which can lower the total deviation. A
-    short position is bounded only by |n_i| p_i - |t_i| ≤ D, with D the deviation of the
+    short position is bounded only by $$abs(n_i) * p_i - abs(t_i) <= D$$, with D the deviation of the
     greedy allocation, which no better allocation can exceed.
 
     Weights that do not sum to one invest Σw V and hold the rest, (1 - Σw) V, as cash, which
@@ -7658,8 +7893,8 @@ def get_portfolio_risk_metrics(
     The return and risk of the return series of a portfolio, with the formulas of the
     Performance and Risk modules.
 
-    The formula is as follows, with r_t the return of each of the T periods, P the periods
-    per year, Excess_t = r_t - `risk_free_rate` / P and Peak_0 = 1:
+    The formula is as follows, with $$r_t$$ the return of each of the T periods, P the periods
+    per year, $$Excess_t = r_t - `risk_free_rate` / P$$ and $$Peak_0 = 1$$:
 
     - Annualized Return = prod(t=1..T, 1 + r_t)^(P / T) - 1
     - Annualized Volatility = std(r_t) * sqrt(P)
@@ -7671,12 +7906,12 @@ def get_portfolio_risk_metrics(
     - Value at Risk = Q_alpha(r_t)
     - Conditional Value at Risk = sum(t=1..T, I_t * r_t) / sum(t=1..T, I_t)
 
-    The standard deviations take ddof=1 (Sharpe, 1966; Sortino and Price, 1994), the
+    The standard deviations divide by $$n - 1$$ (Sharpe, 1966; Sortino and Price, 1994), the
     annualized risk free rate is spread evenly over the periods and the Sortino ratio's
     downside deviation is that below zero. The Maximum Drawdown is the largest fall of the
     compounded value from its peak (a negative return), the minimum over every period.
-    Q_alpha is the historical `alpha` quantile of the returns per period, with linear
-    interpolation, and I_t is 1 when r_t <= Value at Risk and 0 otherwise.
+    $$Q_alpha$$ is the historical `alpha` quantile of the returns per period, with linear
+    interpolation, and $$I_t$$ is 1 when $$r_t <= Value at Risk$$ and 0 otherwise.
 
     Args:
         returns (pd.Series | pd.DataFrame): The returns per period, one column per
@@ -7734,26 +7969,26 @@ def get_critical_line_weights(
     They are computed exactly with the critical line algorithm (Markowitz, 1956), next to
     the minimum variance and maximum Sharpe ratio portfolios on that frontier.
 
-    Every efficient portfolio minimizes ½ w'Σw - λ μ'w subject to Σ w_i = 1 and
-    l_i ≤ w_i ≤ u_i for some λ ≥ 0. For a fixed split of the assets into free assets F
-    (strictly between their bounds) and bound assets B (at a bound), the first-order
-    conditions on the free assets are linear. The formula is as follows, with e a vector of
-    ones:
+    Every efficient portfolio minimizes $$1 / 2 * w' * Sigma * w - lambda * mu' * w$$ subject to
+    $$sum(i=1..N, w_i) = 1$$ and every $$w_i$$ between its bounds $$l_i$$ and $$u_i$$ for some $$lambda >= 0$$. For a
+    fixed split of the assets into free assets F (strictly between their bounds) and bound assets B (at a bound), the
+    first-order conditions on the free assets are linear. The formula is as follows, with e a vector of ones:
 
     - Sigma_FF * w_F + gamma * e = lambda * mu_F - Sigma_FB * w_B
     - e' * w_F = 1 - e' * w_B
 
-    so w_F and the multiplier γ of the budget are affine in λ, and so is the gradient
-    g_j = (Σw)_j - λ μ_j + γ of each bound asset, which must stay ≥ 0 at a lower bound
-    and ≤ 0 at an upper bound. Starting from the portfolio with the highest expected
-    return (λ = ∞), λ is lowered until a free asset reaches a bound or the gradient of a
-    bound asset changes sign, which frees it. Each such λ is a corner (turning point)
-    where the set of free assets changes; between two corners the weights move along a
-    straight line. The last corner, at λ = 0, is the minimum variance portfolio.
+    so $$w_F$$ and the multiplier $$gamma$$ of the budget are affine in $$lambda$$, and so is the gradient
+    $$g_j$$, element j of $$Sigma * w$$ minus $$lambda * mu_j$$ plus $$gamma$$, of each bound asset, which must
+    stay at or above 0 at a lower bound and at or below 0 at an upper bound. Starting from the
+    portfolio with the highest expected return ($$lambda = Infinity$$), $$lambda$$ is lowered until a
+    free asset reaches a bound or the gradient of a bound asset changes sign, which frees it. Each
+    such $$lambda$$ is a corner (turning point) where the set of free assets changes; between two
+    corners the weights move along a straight line. The last corner, at $$lambda = 0$$, is the
+    minimum variance portfolio.
 
-    Along the line w(t) = (1 - t) w_k + t w_k+1 between two corners the Sharpe ratio
-    (m0 + t m1) / √(v0 + 2 t v1 + t² v2) has a single stationary point,
-    t* = (m0 v1 - m1 v0) / (m1 v1 - m0 v2), so the maximum Sharpe ratio portfolio is
+    Along the line $$w(t) = (1 - t) * w_k + t * w_{k+1}$$ between two corners the Sharpe ratio
+    $$(m_0 + t * m_1) / sqrt(v_0 + 2 * t * v_1 + t^2 * v_2)$$ has a single stationary point,
+    $$t_star = (m_0 * v_1 - m_1 * v_0) / (m_1 * v_1 - m_0 * v_2)$$, so the maximum Sharpe ratio portfolio is
     found exactly by comparing the corners with these points.
 
     See Markowitz, H. (1956), "The Optimization of a Quadratic Function Subject to
@@ -7962,16 +8197,16 @@ def get_worst_case_return(
     for the ellipsoid. The formula of the worst case is as follows, with Σ_μ the covariance
     of the estimate, α the confidence level and n the number of assets:
 
-    - Box Return = mu' * w - delta' * abs(w)
+    - Box Return = mu' * w - sum(i=1..n, delta_i * abs(w_i))
     - Ellipsoid Return = mu' * w - kappa * sqrt(w' * Sigma_mu * w)
-    - where delta_i = Phi_inv((1 + alpha) / 2) * sqrt(Sigma_{mu,ii})
-    - where kappa^2 = Chi Sq Inv(alpha, n)
+    - delta_i = Phi_inv((1 + alpha) / 2) * sqrt(Sigma_{mu,ii})
+    - kappa = sqrt(Chi Sq Inv(alpha, n))
 
     The box holds every expected return within μ_i ± δ_i, the two-sided confidence interval
     of each estimate on its own; the ellipsoid the expected returns m within
     (m - μ)'Σ_μ⁻¹(m - μ) ≤ κ², the joint confidence region of the n estimates. Chi Sq Inv(α,
     n) is the α quantile of the chi-squared distribution with n degrees of freedom and
-    Phi_inv the inverse of the standard normal distribution function.
+    $$Phi_inv$$ the inverse of the standard normal distribution function.
 
     Args:
         weights (pd.Series): The weight per asset.
@@ -8028,26 +8263,29 @@ def get_worst_case_mean_variance_weights(
 
     The uncertainty set follows Tütüncü and Koenig (2004) and Goldfarb and Iyengar (2003).
 
-    The expected return μ'w of the mean-variance objectives is replaced by its worst case
-    R(w) over the set (see get_worst_case_return): μ'w - δ'|w| for a box and μ'w - κ √(w'Σ_μ
-    w) for an ellipsoid. Both are concave in w, so the problems stay convex:
+    The expected return $$mu' * w$$ of the mean-variance objectives is replaced by its worst case
+    $$R(w)$$ over the set (see `get_worst_case_return`): $$mu' * w - delta' * abs(w)$$ for a box and
+    $$mu' * w - kappa * sqrt(w' * Sigma_mu * w)$$ for an ellipsoid. Both are concave in w, so the
+    problems stay convex:
 
-    - The maximum Sharpe ratio: maximize (R(w) - n r_f) / √(w'Σw) with n = Σw the net
-      exposure, solved with the Charnes-Cooper transformation y = κw, κ ≥ 0 (Charnes and
-      Cooper, 1962): maximize R(y) - n r_f κ subject to y'Σy ≤ 1 and the weight constraints
-      scaled by κ, then w = y / κ.
-    - The utility: maximize R(w) - (λ/2) w'Σw with λ the risk aversion.
-    - The minimum variance: minimize w'Σw subject to R(w) + (1 - n) r_f ≥ the target return.
+    - The maximum Sharpe ratio: maximize $$(R(w) - n * r_f) / sqrt(w' * Sigma * w)$$ with
+      $$n = sum(i=1..N, w_i)$$ the net exposure, solved with the Charnes-Cooper transformation
+      $$y = kappa * w$$, $$kappa >= 0$$ (Charnes and Cooper, 1962): maximize $$R(y) - n * r_f * kappa$$
+      subject to $$y' * Sigma * y <= 1$$ and the weight constraints scaled by $$kappa$$, then
+      $$w = y / kappa$$.
+    - The utility: maximize $$R(w) - lambda / 2 * w' * Sigma * w$$ with $$lambda$$ the risk aversion.
+    - The minimum variance: minimize $$w' * Sigma * w$$ subject to $$R(w) + (1 - n) * r_f$$ being at
+      least the target return.
 
-    The part of the portfolio that is not invested, 1 - n, is cash that earns the risk
+    The part of the portfolio that is not invested, $$1 - n$$, is cash that earns the risk
     free rate without uncertainty (borrowed at it above a net exposure of one), as in
-    get_portfolio_statistics, so the worst-case return of the portfolio is
-    R(w) + (1 - n) r_f and its worst-case Sharpe ratio (R(w) - n r_f) / √(w'Σw).
+    `get_portfolio_statistics`, so the worst-case return of the portfolio is
+    $$R(w) + (1 - n) * r_f$$ and its worst-case Sharpe ratio $$(R(w) - n * r_f) / sqrt(w' * Sigma * w)$$.
 
-    With Σ_μ proportional to Σ (such as Σ / T) the ellipsoid lowers every Sharpe ratio
-    by the same κ √(w'Σ_μ w) / √(w'Σw), so its maximum Sharpe portfolio is the ordinary
-    one; the box, the utility and the minimum variance objectives do change the weights.
-    The covariance Σ is taken as known: uncertainty in Σ needs semidefinite
+    With $$Sigma_mu$$ proportional to $$Sigma$$ (such as $$Sigma / T$$) the ellipsoid lowers every
+    Sharpe ratio by the same $$kappa * sqrt(w' * Sigma_mu * w) / sqrt(w' * Sigma * w)$$, so its maximum
+    Sharpe portfolio is the ordinary one; the box, the utility and the minimum variance objectives
+    do change the weights. The covariance $$Sigma$$ is taken as known: uncertainty in $$Sigma$$ needs semidefinite
     programming, which the SciPy solvers do not provide.
 
     See Tütüncü, R. H. and Koenig, M. (2004), "Robust Asset Allocation", Annals of
@@ -8341,27 +8579,28 @@ def get_wasserstein_cvar_programme(
     """
     The linear programme of the worst-case mean-CVaR objective within a Wasserstein ball.
 
-    It is the worst-case expectation of -m X + ρ (τ + max(-X - τ, 0) / α), with X = ξ'w the
-    portfolio return, over every distribution of the asset returns ξ within a type-1
-    Wasserstein ball of radius ε around the T historical returns (Mohajerin Esfahani and
-    Kuhn, 2018). The transport cost is the 1-norm of the change in the returns, and returns
-    cannot fall below -100% (ξ ≥ -1). Minimized over τ it is the worst case of -m E[X] + ρ
-    CVaR_α(-X).
+    It is the worst-case expectation of $$-m * X + rho * (tau + max(-X - tau, 0) / alpha)$$, with
+    $$X = xi' * w$$ the portfolio return, over every distribution of the asset returns $$xi$$ within a
+    type-1 Wasserstein ball of radius $$epsilon$$ around the T historical returns (Mohajerin Esfahani
+    and Kuhn, 2018). The transport cost is the 1-norm of the change in the returns, and returns
+    cannot fall below -100% ($$xi >= -1$$). Minimized over $$tau$$ it is the worst case of
+    $$-m * E(X) + rho * CVaR_alpha(-X)$$.
 
-    The loss is the maximum of two linear pieces ℓ_k(ξ) = c_k w'ξ + b_k τ, with
-    c_1 = -m, b_1 = ρ, c_2 = -m - ρ / α and b_2 = ρ (1 - 1 / α), the pieces of
-    the paper's Section 7.1. By its duality (Theorem 4.2; Corollary
-    5.1 for piecewise affine losses on a polyhedral support) the worst case equals
-    min λε + Σ s_t / T over λ ≥ 0 with s_t ≥ sup_(ξ ≥ -1) ℓ_k(ξ) - λ‖ξ - ξ_t‖₁ for
-    both pieces. The supremum separates per asset: moving ξ_j up gains c_k w_j - λ per
-    unit, which must not be positive (λ ≥ c_k w_j), and moving it down to -1 gains
-    (-c_k w_j - λ)(1 + ξ_tj) when that is positive. With y_kj ≥ max(0, -c_k w_j - λ),
-    which does not depend on the period, the rows are:
+    The loss is the maximum of two linear pieces $$L_k(xi) = c_k * w' * xi + b_k * tau$$, with
+    $$c_1 = -m$$, $$b_1 = rho$$, $$c_2 = -m - rho / alpha$$ and $$b_2 = rho * (1 - 1 / alpha)$$, the pieces
+    of the paper's Section 7.1. By its duality (Theorem 4.2; Corollary 5.1 for piecewise affine
+    losses on a polyhedral support) the worst case equals the minimum of
+    $$lambda * epsilon + sum(t=1..T, s_t) / T$$ over $$lambda >= 0$$ with $$s_t$$ at least the supremum
+    over $$xi >= -1$$ of $$L_k(xi)$$ minus $$lambda$$ times the 1-norm of $$xi - xi_t$$, for both pieces.
+    The supremum separates per asset: moving $$xi_j$$ up gains $$c_k * w_j - lambda$$ per unit, which
+    must not be positive ($$lambda >= c_k * w_j$$), and moving it down to -1 gains
+    $$(-c_k * w_j - lambda) * (1 + xi_tj)$$ when that is positive. With
+    $$y_kj >= max(0, -c_k * w_j - lambda)$$, which does not depend on the period, the rows are:
 
-    - c_k ξ_t'w + b_k τ + Σ_j (1 + ξ_tj) y_kj - s_t ≤ 0 per period and piece.
-    - -c_k w_j - λ - y_kj ≤ 0 and c_k w_j - λ ≤ 0 per asset and piece.
+    - $$c_k * xi_t' * w + b_k * tau + sum(j=1..n, (1 + xi_tj) * y_kj) - s_t <= 0$$ per period and piece.
+    - $$-c_k * w_j - lambda - y_kj <= 0$$ and $$c_k * w_j - lambda <= 0$$ per asset and piece.
 
-    The programme has n + 2 + T + 2n variables and 2T + 4n rows.
+    The programme has $$n + 2 + T + 2 * n$$ variables and $$2 * T + 4 * n$$ rows.
 
     See Mohajerin Esfahani, P. and Kuhn, D. (2018), "Data-Driven Distributionally
     Robust Optimization Using the Wasserstein Metric: Performance Guarantees and
@@ -8467,8 +8706,8 @@ def get_worst_case_cvar(
 
     The transport cost is the 1-norm as the transport cost and returns of at least -100%
     (Mohajerin Esfahani and Kuhn, 2018). It is the programme of
-    get_wasserstein_cvar_programme with the weights fixed, without the expected loss (m = 0)
-    and with ρ = 1; at a radius of 0 it is the historical CVaR of get_expected_tail_loss.
+    `get_wasserstein_cvar_programme` with the weights fixed, without the expected loss ($$m = 0$$)
+    and with ρ = 1; at a radius of 0 it is the historical CVaR of `get_expected_tail_loss`.
 
     Args:
         returns (pd.DataFrame): The returns per period, one column per asset.
@@ -8523,7 +8762,7 @@ def get_distributionally_robust_cvar_weights(
     It minimizes the worst case of -E[X] + ρ CVaR_α(-X), with X the portfolio return, over
     every distribution within a type-1 Wasserstein ball of radius ε around the historical
     returns (Mohajerin Esfahani and Kuhn, 2018, Section 7.1), solved exactly as one linear
-    programme with HiGHS (see get_wasserstein_cvar_programme). At a radius of 0 it is the
+    programme with HiGHS (see `get_wasserstein_cvar_programme`). At a radius of 0 it is the
     historical mean-CVaR portfolio; a larger radius guards against distributions that put
     more weight on losses than the sample did.
 

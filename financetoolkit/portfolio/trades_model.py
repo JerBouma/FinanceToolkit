@@ -217,7 +217,7 @@ def get_trades_from_positions(
         the last price.
 
     Notes:
-    - vectorbt's Portfolio.from_orders with target amounts and backtesting.py both trade at
+    - vectorbt's `Portfolio.from_orders` with target amounts and backtesting.py both trade at
       the close as well.
     """
     prices = prices.to_frame() if isinstance(prices, pd.Series) else prices
@@ -378,8 +378,8 @@ def get_trade_statistics(
     they lasted and how they followed each other. Every statistic but the counts, the Open
     PnL and the coverage is calculated on the closed trades, in the order they closed.
 
-    The formula is as follows, with PnL_i the PnL of each of the N closed trades, of which
-    N_Win made a profit and N_Loss a loss:
+    The formula is as follows, with $$PnL_i$$ the PnL of each of the N closed trades, of which
+    $$N_Win$$ made a profit and $$N_Loss$$ a loss:
 
     - Win Rate = N_Win / N
     - Average Win = sum(i=1..N, max(PnL_i, 0)) / N_Win
@@ -395,8 +395,8 @@ def get_trade_statistics(
 
     A trade without a profit or loss counts as neither a win nor a loss, the Expectancy
     equals the mean PnL per trade (in multiples of the average loss for the Expectancy
-    Ratio) and the standard deviation takes ddof=1. Of the N_Dates trading dates, N_Held
-    have at least one trade held and N_Overlap more than one, as vectorbt defines the
+    Ratio) and the standard deviation divides by $$n - 1$$. Of the $$N_Dates$$ trading dates, $$N_Held$$
+    have at least one trade held and $$N_Overlap$$ more than one, as vectorbt defines the
     coverage for its ranges (Ranges.coverage).
 
     Tharp defines the expectancy and the System Quality Number on R-multiples, the PnL of
@@ -510,8 +510,8 @@ def get_average_holding_period(positions: pd.Series) -> float:
     date of the flip. Units still held at the end are not counted, as their holding period
     has not ended.
 
-    The formula is as follows, with p_t the position on date t, t the calendar days since the
-    first date and Closed_t the units closed on date t:
+    The formula is as follows, with $$p_t$$ the position on date t, t the calendar days since the
+    first date and $$Closed_t$$ the units closed on date t:
 
     - Average Entry Time_t = (Average Entry Time_{t-1} * abs(p_{t-1}) + t * abs(p_t - p_{t-1})) / abs(p_t) if
       (p_t - p_{t-1}) * p_{t-1} >= 0

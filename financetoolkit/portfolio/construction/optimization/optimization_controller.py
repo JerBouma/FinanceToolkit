@@ -8,6 +8,7 @@ from typing import Literal
 import numpy as np
 import pandas as pd
 
+from financetoolkit.portfolio.construction.attribution import attribution_model
 from financetoolkit.portfolio.construction.optimization import (
     estimation_model,
     optimization_model,
@@ -92,7 +93,7 @@ class OptimizationConstruction:
         table: pd.DataFrame, weights: pd.Series, current: pd.Series | None
     ) -> pd.DataFrame:
         """
-        The table with a Turnover column, |w_i - w0_i| per asset and their sum for the
+        The table with a Turnover column, $$abs(w_i - w_{0,i})$$ per asset and their sum for the
         portfolio, when there are current weights.
         """
         if current is None:
@@ -118,7 +119,7 @@ class OptimizationConstruction:
         the rest, 1 - Σw, in a Cash row at the risk free rate (negative when borrowed above
         a net exposure of one), so the portfolio's expected return and Sharpe ratio include
         it. With current weights it adds the Turnover, and with a transaction cost the
-        Transaction Cost, the cost times |w_i - w0_i| per asset, which the portfolio's
+        Transaction Cost, the cost times $$abs(w_i - w_{0,i})$$ per asset, which the portfolio's
         expected return and Sharpe ratio are after, as the optimizers that take it maximize.
         """
         assets = weights
@@ -184,12 +185,15 @@ class OptimizationConstruction:
         maximum_weight: float | dict[str, float] = 1.0,
         sector_bounds: dict[str, tuple[float, float]] | None = None,
         country_bounds: dict[str, tuple[float, float]] | None = None,
+        look_through: bool = False,
     ) -> dict:
         """
         The weight constraints of the optimizers: the per-asset bounds as given and the
         sector and country bounds with the sector and country of each asset from the
         company profiles, which are only retrieved when a sector or country is bounded.
-        Countries can be named in full or by their two-letter code.
+        Countries can be named in full or by their two-letter code. With `look_through` the
+        bounds are on what the assets hold: the share of each asset in every sector or
+        country, a fund by its sector or country weights (see `_get_group_shares`).
         """
         bounds = {
             classification: group_bounds
@@ -200,33 +204,115 @@ class OptimizationConstruction:
             if group_bounds
         }
         groups = None
-        if bounds:
+        alternative = (
+            "bound the assets one by one with minimum_weight and maximum_weight"
+        )
+        if bounds and look_through:
+            groups = pd.concat(
+                {
+                    classification: self._get_group_shares(
+                        assets, classification, alternative
+                    )
+                    for classification in bounds
+                },
+                axis=1,
+            )
+        elif bounds:
             groups = pd.DataFrame(
                 {
                     classification: self._get_classification(
-                        assets,
-                        classification,
-                        "bound the assets one by one with minimum_weight and "
-                        "maximum_weight",
+                        assets, classification, alternative
                     )
                     for classification in bounds
                 }
             )
-            if "Country" in bounds:
-                from financetoolkit.economics.helpers import (  # noqa: PLC0415
-                    COUNTRY_CODES,
-                )
+        if "Country" in bounds:
+            from financetoolkit.economics.helpers import (  # noqa: PLC0415
+                COUNTRY_CODES,
+            )
 
-                bounds["Country"] = {
-                    COUNTRY_CODES.get(country, country): bound
-                    for country, bound in bounds["Country"].items()
-                }
+            bounds["Country"] = {
+                COUNTRY_CODES.get(country, country): bound
+                for country, bound in bounds["Country"].items()
+            }
         return {
             "minimum_weight": minimum_weight,
             "maximum_weight": maximum_weight,
             "groups": groups,
             "group_bounds": bounds or None,
         }
+
+    def _get_group_shares(
+        self, assets: list[str], classification: str, alternative: str
+    ) -> pd.DataFrame:
+        """
+        The share of each asset in every sector or country with the funds looked through,
+        as the look-through exposure spreads its weight (see
+        `attribution_model.get_exposure_shares`): a fund by its sector or country weights,
+        scaled down when they sum to more than one and with the part they leave out as
+        "Other", a stock fully towards its own, and the benchmark as the fund it is. An
+        asset without them (a fund without such weights, a stock without a profile) is
+        "Unclassified", so the bounds on the sectors or countries cannot be checked for its
+        weight, which a logged warning says. An asset without any fund data counts by its
+        company profile, as a stock does. That is right for a stock; an asset the profile
+        marks as a fund, or does not tell from one (see `_get_known_stocks`), is named in
+        a logged warning, as the profile of a fund holds where it is registered and the
+        sector of its manager, not what it holds.
+        """
+        tickers = {
+            asset: (
+                self._benchmark_name
+                if asset == BENCHMARK_TICKER and self._benchmark_name
+                else asset
+            )
+            for asset in assets
+        }
+        # A fund that is both a holding and the benchmark is retrieved once.
+        by_profile: list[str] = []
+        exposures = self._get_exposures(
+            list(dict.fromkeys(tickers.values())),
+            classification.lower(),
+            alternative,
+            by_profile,
+        )
+        stocks = self._get_known_stocks(by_profile) if by_profile else []
+        unverified = [
+            asset
+            for asset, ticker in tickers.items()
+            if ticker in by_profile and ticker not in stocks
+        ]
+        if unverified:
+            logger.warning(
+                "No fund data is available for %s: the %s bounds read the company profile "
+                "instead, as for a stock. Of a fund, the profile holds where it is "
+                "registered and the sector of its manager, not what it holds.",
+                ", ".join(unverified),
+                classification.lower(),
+            )
+        unknown = [
+            asset for asset, ticker in tickers.items() if ticker not in exposures
+        ]
+        if unknown:
+            # Worded as the warnings on missing data, which the MCP server shows as notes.
+            logger.warning(
+                "No %s data is available for %s, so the %s bounds cannot be checked for "
+                "them: their weight counts as Unclassified.",
+                classification.lower(),
+                ", ".join(unknown),
+                classification.lower(),
+            )
+        return (
+            pd.DataFrame(
+                {
+                    asset: attribution_model.get_exposure_shares(exposures.get(ticker))
+                    .groupby(level=0)
+                    .sum()
+                    for asset, ticker in tickers.items()
+                }
+            )
+            .T.reindex(assets)
+            .fillna(0.0)
+        )
 
     def _add_hierarchical_risk(
         self,
@@ -273,13 +359,16 @@ class OptimizationConstruction:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
         Calculate the weights of the minimum variance portfolio: the fully invested portfolio of
         the Toolkit's assets with the lowest volatility.
 
-        It uses only the covariance matrix, not the expected returns, which makes it the most
-        robust of the mean-variance portfolios to estimation error.
+        The minimum variance portfolio is the fully invested portfolio with the lowest volatility. It uses only the
+        covariance matrix, not the expected returns, so the estimation error of the expected returns does not enter
+        it.
 
         The weights minimize w'Σw subject to the weights summing to one and lying between
         the minimum and maximum weight, where Σ is the annualized covariance matrix of the
@@ -298,6 +387,8 @@ class OptimizationConstruction:
           Portfolio Norms." Management Science, 55(5), 798-812.
         - Hoerl, A. E. and Kennard, R. W. (1970). "Ridge Regression: Biased Estimation for
           Nonorthogonal Problems." Technometrics, 12(1), 55-67.
+        - Lobo, M. S., Fazel, M. and Boyd, S. (2007). "Portfolio Optimization with Linear
+          and Fixed Transaction Costs." Annals of Operations Research, 152(1), 341-365.
 
         Also known as: global minimum variance portfolio, GMV, lowest risk portfolio.
 
@@ -380,6 +471,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                `get_look_through_exposure` shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per asset and for the portfolio, the Weight, Expected Return,
@@ -398,11 +494,19 @@ class OptimizationConstruction:
           ratios use the average risk free rate over the same periods.
         - Every optimizer with weight bounds takes the same constraints. Sector and
           country bounds limit the total weight of the assets in a group (an asset
-          without a sector or country, such as the benchmark, is in none). A gross
-          exposure limit is linearized with one extra variable t_i ≥ |w_i| per asset
-          (t_i ≥ w_i, t_i ≥ -w_i, Σ t_i ≤ the limit), so the solution stays exact. A
+          without a sector or country, such as the benchmark, is in none). With
+          `look_through=True` they limit what the assets hold instead, as
+          `get_look_through_exposure` shows it: a fund counts towards each sector or
+          country by its share in the fund, $$sum(i=1..N, s_{i,g} * w_i)$$ (shares that sum to
+          more than one scaled down, the part a fund leaves out as "Other"), the benchmark
+          included when it is a fund, and an asset without such data as "Unclassified",
+          which a logged warning names. An asset without any fund data counts by its
+          profile, as a stock does; a logged warning names it when the profile marks it
+          as a fund or does not tell it from one. A gross
+          exposure limit is linearized with one extra variable $$t_i >= abs(w_i)$$ per asset
+          ($$t_i >= w_i$$, $$t_i >= -w_i$$ and $$sum(i=1..N, t_i)$$ at most the limit), so the solution stays exact. A
           maximum turnover from the current weights is linearized the same way, with one
-          variable d_i ≥ |w_i - w0_i| per asset and Σ d_i ≤ the limit (Lobo, Fazel and
+          variable $$d_i >= abs(w_i - w_{0,i})$$ per asset and $$sum(i=1..N, d_i)$$ at most the limit (Lobo, Fazel and
           Boyd, 2007). A combination of constraints no portfolio can meet raises an
           error before the optimization runs.
 
@@ -449,6 +553,7 @@ class OptimizationConstruction:
                 maximum_weight,
                 sector_bounds,
                 country_bounds,
+                look_through,
             ),
             net_exposure=net_exposure,
             gross_exposure=gross_exposure,
@@ -482,20 +587,22 @@ class OptimizationConstruction:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
         Calculate the weights of the maximum Sharpe ratio portfolio.
 
-        It is the fully invested portfolio with the highest expected return per unit of
-        volatility above the risk free rate. It is the tangency portfolio, where a line from the
-        risk free rate touches the efficient frontier.
+        The maximum Sharpe ratio portfolio is the fully invested portfolio with the highest expected return per unit
+        of volatility above the risk free rate. It is the tangency portfolio, where a line from the risk free rate
+        touches the efficient frontier.
 
-        The weights maximize (w'μ - r_f) / sqrt(w'Σw) subject to the weights summing to one
-        and lying between the minimum and maximum weight, with μ the annualized expected
-        returns, Σ the annualized covariance matrix and r_f the risk free rate.
+        The weights maximize $$(w' * mu - r_f) / sqrt(w' * Sigma * w)$$ subject to the weights summing to one
+        and lying between the minimum and maximum weight, with $$mu$$ the annualized expected
+        returns, $$Sigma$$ the annualized covariance matrix and $$r_f$$ the risk free rate.
 
-        An L2 regularization γ adds the penalty γ w'w to the variance in the denominator,
-        (w'μ - r_f) / sqrt(w'(Σ + γI)w), which moves the portfolio towards equal weights.
+        An L2 regularization $$gamma$$ adds the penalty $$gamma * w' * w$$ to the variance in the denominator,
+        $$(w' * mu - r_f) / sqrt(w' * (Sigma + gamma * I) * w)$$, which moves the portfolio towards equal weights.
 
         For more information, see the following papers:
 
@@ -605,6 +712,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                `get_look_through_exposure` shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per asset and for the portfolio, the Weight, Expected Return,
@@ -672,6 +784,7 @@ class OptimizationConstruction:
                 maximum_weight,
                 sector_bounds,
                 country_bounds,
+                look_through,
             ),
             net_exposure=net_exposure,
             gross_exposure=gross_exposure,
@@ -714,18 +827,18 @@ class OptimizationConstruction:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
         Calculate the weights of a mean-variance efficient portfolio.
 
-        With a target return, it is the portfolio with the lowest volatility that expects that
-        return. With a target volatility σ*, it is the portfolio with the highest expected
-        return whose annualized volatility is at most σ*: max w'μ subject to w'Σw ≤ σ*². Without
-        either, it is the portfolio that maximizes the investor's utility, the expected return
-        minus half the risk aversion times the variance: w'μ - (λ/2) w'Σw.
-
-        A risk aversion of 2 to 4 is typical; 2.5 is the value commonly used for the
-        market as a whole.
+        A mean-variance efficient portfolio is one that no other portfolio beats on both expected return and
+        volatility (Markowitz, 1952). With a target return, it is the portfolio with the lowest volatility that
+        expects that return. With a target volatility σ*, it is the portfolio with the highest expected return whose
+        annualized volatility is at most σ*: max w'μ subject to w'Σw ≤ σ*². Without either, it is the portfolio that
+        maximizes the investor's utility, the expected return minus half the risk aversion times the variance: w'μ -
+        (λ/2) w'Σw.
 
         An L2 regularization γ adds the penalty γ w'w, which moves the portfolio towards
         equal weights: with a target return the weights minimize w'(Σ + γI)w, the utility
@@ -853,6 +966,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                `get_look_through_exposure` shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per asset and for the portfolio, the Weight, Expected Return,
@@ -867,6 +985,7 @@ class OptimizationConstruction:
           is returned.
         - A target return and a target volatility together are refused: on the efficient
           frontier the one fixes the other.
+        - The default risk aversion is 2.5.
 
         As an example:
 
@@ -923,6 +1042,7 @@ class OptimizationConstruction:
                 maximum_weight,
                 sector_bounds,
                 country_bounds,
+                look_through,
             ),
             net_exposure=net_exposure,
             gross_exposure=gross_exposure,
@@ -963,25 +1083,63 @@ class OptimizationConstruction:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
-        Calculate the efficient frontier.
+        Calculate the efficient frontier: the portfolios with the lowest volatility for every level of expected
+        return, and their weights.
 
-        These are the portfolios with the lowest volatility for each level of expected return,
-        from the minimum variance portfolio up to the highest return the weight bounds allow.
-        Every portfolio below the frontier takes more risk than needed for its return.
+        The efficient frontier of Markowitz (1952) is the set of portfolios with the lowest volatility for each level of
+        expected return, from the minimum variance portfolio up to the highest return the weight bounds allow. Every
+        portfolio below the frontier takes more risk than needed for its return. It answers what the best attainable
+        trade-off between risk and return is for a set of assets, and how far a given portfolio is from it.
 
-        An L2 regularization γ minimizes w'(Σ + γI)w for each target return, which moves
-        every portfolio towards equal weights; the volatility shown stays √(w'Σw).
+        The formula for each portfolio on the efficient frontier minimizes the variance for a target return:
+
+        - Portfolio Variance = w^T * Sigma * w
+        - w^T * mu = Target Return
+        - sum(i=1..N, w_i) = 1
+
+        Where w are the weights of the N assets, $$Sigma$$ their covariance matrix and $$mu$$ their expected returns, both
+        from the chosen estimators and annualized, and the Target Return runs in evenly spaced steps (20 by default) from
+        the return of the minimum variance portfolio to the highest attainable one. Weight bounds, sector and country
+        bounds, net and gross exposure and a maximum turnover from the current weights constrain every portfolio. The
+        table shows each portfolio's expected return, volatility, Sharpe ratio and weights. Merton (1972) derives the
+        unconstrained frontier in closed form; with bounds it is found numerically.
+
+        An L2 regularization gamma moves every portfolio towards equal weights, while the volatility shown stays the
+        square root of the variance above. The formula for the regularized objective is as follows:
+
+        - Objective = w^T * (Sigma + gamma * I) * w
+
+        Where I is the identity matrix. DeMiguel, Garlappi, Nogales and Uppal (2009) show that constraining the norm of
+        the weights this way, a ridge penalty in the sense of Hoerl and Kennard (1970), improves the out-of-sample
+        performance of optimized portfolios.
+
+        Read the frontier from left to right: each step up in return costs more volatility than the one before, and the
+        portfolio with the highest Sharpe ratio is the tangency portfolio, the one to combine with cash. A current
+        portfolio that lies well below the frontier can reach the same return with less risk. The frontier is only as
+        good as its inputs: Michaud (1989) calls mean-variance optimizers estimation-error maximizers, as they put the
+        largest weights on the assets whose expected returns are most overestimated, so a frontier from historical means
+        looks far better on paper than it turns out. Small changes in expected returns move the weights a lot, which
+        shrinkage covariance estimators, expected return estimators, weight bounds and the L2 regularization dampen. The
+        mean-risk weights, the Black-Litterman weights and the risk parity weights of the same module are alternatives
+        that lean less on expected returns.
 
         For more information, see the following papers:
 
         - Markowitz, H. (1952). "Portfolio Selection." The Journal of Finance, 7(1), 77-91.
-        - DeMiguel, V., Garlappi, L., Nogales, F. J. and Uppal, R. (2009). "A Generalized
-          Approach to Portfolio Optimization: Improving Performance by Constraining
-          Portfolio Norms." Management Science, 55(5), 798-812.
-        - Hoerl, A. E. and Kennard, R. W. (1970). "Ridge Regression: Biased Estimation for
-          Nonorthogonal Problems." Technometrics, 12(1), 55-67.
+        - Merton, R.C. (1972). "An Analytic Derivation of the Efficient Portfolio Frontier." The Journal of Financial
+          and Quantitative Analysis, 7(4), 1851-1872.
+          https://doi.org/10.2307/2329621
+        - Michaud, R.O. (1989). "The Markowitz Optimization Enigma: Is 'Optimized' Optimal?" Financial Analysts Journal,
+          45(1), 31-42.
+          https://doi.org/10.2469/faj.v45.n1.31
+        - DeMiguel, V., Garlappi, L., Nogales, F. J. and Uppal, R. (2009). "A Generalized Approach to Portfolio
+          Optimization: Improving Performance by Constraining Portfolio Norms." Management Science, 55(5), 798-812.
+        - Hoerl, A. E. and Kennard, R. W. (1970). "Ridge Regression: Biased Estimation for Nonorthogonal Problems."
+          Technometrics, 12(1), 55-67.
 
         Also known as: Markowitz frontier, mean-variance frontier, risk-return frontier.
 
@@ -1074,6 +1232,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                `get_look_through_exposure` shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per portfolio on the frontier (numbered from the lowest risk), its
@@ -1128,6 +1291,7 @@ class OptimizationConstruction:
                 maximum_weight,
                 sector_bounds,
                 country_bounds,
+                look_through,
             ),
             net_exposure=net_exposure,
             gross_exposure=gross_exposure,
@@ -1153,29 +1317,32 @@ class OptimizationConstruction:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
         Calculate the risk parity weights: the portfolio in which every asset contributes the
         same share of the volatility, or the share set by a risk budget.
 
-        Volatile assets get smaller weights, and correlated assets share their risk budget, so no single asset
-        dominates the portfolio's risk. Risk parity needs no expected returns, which are the inputs mean-variance
-        analysis is most sensitive to, and spreads the risk where an equally weighted portfolio spreads the capital
-        (Maillard, Roncalli and Teïletche, 2010). The risk contribution of an asset is its weight times the derivative
-        of the risk measure by that weight; for the measures here, which double when every weight doubles, the
-        contributions add up to the risk of the portfolio, and risk parity sets each to its budget, an equal share by
-        default. For a risk measure other than the volatility, the weights are those of the y that minimizes the
-        measure subject to a logarithmic barrier on the budgets, scaled to sum to one (Roncalli, 2013), which makes
-        the problem convex.
+        Risk parity is the portfolio in which every asset contributes the same share of the risk, or the share set by
+        a risk budget. Volatile assets get smaller weights, and correlated assets share their risk budget, so no
+        single asset dominates the portfolio's risk. Risk parity needs no expected returns, which are the inputs
+        mean-variance analysis is most sensitive to, and spreads the risk where an equally weighted portfolio spreads
+        the capital (Maillard, Roncalli and Teïletche, 2010). The risk contribution of an asset is its weight times
+        the derivative of the risk measure by that weight; for the measures here, which double when every weight
+        doubles, the contributions add up to the risk of the portfolio, and risk parity sets each to its budget, an
+        equal share by default. For a risk measure other than the volatility, the weights are those of the y that
+        minimizes the measure subject to a logarithmic barrier on the budgets, scaled to sum to one (Roncalli, 2013),
+        which makes the problem convex.
 
         The Volatility Risk Parity gives every asset the same share, or its budgeted share, of the volatility of the
         portfolio from the covariance estimate. It is the equal risk contribution portfolio of Maillard, Roncalli and
         Teiletche (2010), whose volatility lies between that of the minimum variance and that of the equally weighted
         portfolio.
 
-        The formula for the Volatility Risk Parity sets the risk contribution RC_i of every asset, with w_i its
-        weight, Sigma the annualized covariance matrix and sigma_p the volatility of the portfolio of the N assets, to
-        its budget b_i times sigma_p:
+        The formula for the Volatility Risk Parity sets the risk contribution $$RC_i$$ of every asset, with $$w_i$$ its
+        weight, $$Sigma$$ the annualized covariance matrix and $$sigma_p$$ the volatility of the portfolio of the N
+        assets, to its budget $$b_i$$ times $$sigma_p$$:
 
         - sigma_p = sqrt(sum(i=1..N, sum(j=1..N, w_i * w_j * Sigma_{i,j})))
         - RC_i = w_i * sum(j=1..N, Sigma_{i,j} * w_j) / sigma_p
@@ -1193,10 +1360,10 @@ class OptimizationConstruction:
         The Mean Absolute Deviation Risk Parity gives every asset the same share, or its budgeted share, of the mean
         absolute deviation of the portfolio returns from their mean (Konno and Yamazaki, 1991).
 
-        The formula for the Mean Absolute Deviation Risk Parity starts from the return X_t of the portfolio in each of
-        the T periods, with w_i the weight and r_{i,t} the return of asset i of the N assets, and mu_p their average,
-        and sets the risk contribution RC_i of every asset, its weight times the derivative of MAD by that weight, to
-        its budget b_i times MAD:
+        The formula for the Mean Absolute Deviation Risk Parity starts from the return $$X_t$$ of the portfolio in each of
+        the T periods, with $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets, and $$mu_p$$ their
+        average, and sets the risk contribution $$RC_i$$ of every asset, its weight times the derivative of MAD by that
+        weight, to its budget $$b_i$$ times MAD:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - MAD = sum(t=1..T, abs(X_t - mu_p)) / T
@@ -1209,9 +1376,10 @@ class OptimizationConstruction:
         deviation of the portfolio below a return of zero (Sortino and Price, 1994), so only the periods in which the
         portfolio loses count.
 
-        The formula for the Semideviation Risk Parity starts from the return X_t of the portfolio in each of the T
-        periods, with w_i the weight and r_{i,t} the return of asset i of the N assets, and sets the risk contribution
-        RC_i of every asset, its weight times the derivative of SD by that weight, to its budget b_i times SD:
+        The formula for the Semideviation Risk Parity starts from the return $$X_t$$ of the portfolio in each of the T
+        periods, with $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets, and sets the risk
+        contribution $$RC_i$$ of every asset, its weight times the derivative of SD by that weight, to its budget $$b_i$$
+        times SD:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - SD = sqrt(sum(t=1..T, min(X_t, 0)^2) / T)
@@ -1223,9 +1391,9 @@ class OptimizationConstruction:
         The Lower Partial Moment Risk Parity gives every asset the same share, or its budgeted share, of the first
         lower partial moment of the portfolio below a return of zero, its average shortfall (Bawa, 1975).
 
-        The formula for the Lower Partial Moment Risk Parity starts from the return X_t of the portfolio in each of
-        the T periods, with w_i the weight and r_{i,t} the return of asset i of the N assets, and sets the risk
-        contribution RC_i of every asset, its weight times the derivative of LPM by that weight, to its budget b_i
+        The formula for the Lower Partial Moment Risk Parity starts from the return $$X_t$$ of the portfolio in each of
+        the T periods, with $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets, and sets the risk
+        contribution $$RC_i$$ of every asset, its weight times the derivative of LPM by that weight, to its budget $$b_i$$
         times LPM:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
@@ -1238,9 +1406,9 @@ class OptimizationConstruction:
         difference of the portfolio, the average absolute difference between its returns in two periods (Yitzhaki,
         1982).
 
-        The formula for the Gini Mean Difference Risk Parity starts from the return X_t of the portfolio in each of
-        the T periods, with w_i the weight and r_{i,t} the return of asset i of the N assets, and sets the risk
-        contribution RC_i of every asset, its weight times the derivative of GMD by that weight, to its budget b_i
+        The formula for the Gini Mean Difference Risk Parity starts from the return $$X_t$$ of the portfolio in each of
+        the T periods, with $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets, and sets the risk
+        contribution $$RC_i$$ of every asset, its weight times the derivative of GMD by that weight, to its budget $$b_i$$
         times GMD:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
@@ -1251,14 +1419,15 @@ class OptimizationConstruction:
         differences.
 
         The Tail Gini Risk Parity gives every asset the same share, or its budgeted share, of the Tail Gini of the
-        portfolio, a loss measure of the worst alpha share of the returns that also counts how far the losses within
+        portfolio, a loss measure of the worst $$alpha$$ share of the returns that also counts how far the losses within
         that tail spread out (Furman, Wang and Zitikis, 2017; Cajas, 2021).
 
-        The formula for the Tail Gini Risk Parity starts from the Conditional Value at Risk CVaR(alpha_j) of the
-        portfolio returns X_t, the sum of the weights w_i times the returns r_{i,t} of the N assets, at m = 100 tail
-        probabilities alpha_1 < ... < alpha_m = alpha spaced evenly from 0.0001, weighed with the coefficients c_j,
-        the middle one for every 1 < j < m, and sets the risk contribution RC_i of every asset, its weight times the
-        derivative of TG by that weight, to its budget b_i times TG:
+        The formula for the Tail Gini Risk Parity starts from the Conditional Value at Risk $$CVaR(alpha_j)$$ of the
+        portfolio returns $$X_t$$, the sum of the weights $$w_i$$ times the returns $$r_{i,t}$$ of the N assets, at
+        $$m = 100$$ tail probabilities $$alpha_1$$ to $$alpha_m = alpha$$ spaced evenly from 0.0001, weighed with the
+        coefficients $$c_j$$, the middle one for every j from 2 to $$m - 1$$, and sets the risk contribution $$RC_i$$ of
+        every asset, its weight times the
+        derivative of TG by that weight, to its budget $$b_i$$ times TG:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - TG = sum(j=1..m, c_j * CVaR(alpha_j))
@@ -1273,12 +1442,12 @@ class OptimizationConstruction:
         Conditional Value at Risk of the losses plus that of the gains of the portfolio, the width of both tails of
         its returns (Cajas, 2021).
 
-        The formula for the Conditional Value at Risk Range Parity starts from the return X_t of the portfolio in each
-        of the T periods, with w_i the weight and r_{i,t} the return of asset i of the N assets, and the tail
-        probabilities p_t of the lowest returns and q_t of the highest: 1 / (alpha * T) for each of the floor(alpha *
-        T) returns furthest in the tail, what is left of a total of 1 for the next one and zero for the others, with
-        alpha the tail probability. It sets the risk contribution RC_i of every asset, its weight times the derivative
-        of the range by that weight, to its budget b_i times the range:
+        The formula for the Conditional Value at Risk Range Parity starts from the return $$X_t$$ of the portfolio in each
+        of the T periods, with $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets, and the tail
+        probabilities $$p_t$$ of the lowest returns and $$q_t$$ of the highest: $$1 / (alpha * T)$$ for each of the
+        $$floor(alpha * T)$$ returns furthest in the tail, what is left of a total of 1 for the next one and zero for the
+        others, with $$alpha$$ the tail probability. It sets the risk contribution $$RC_i$$ of every asset, its weight
+        times the derivative of the range by that weight, to its budget $$b_i$$ times the range:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - CVaR Range = sum(t=1..T, q_t * X_t) - sum(t=1..T, p_t * X_t)
@@ -1290,12 +1459,13 @@ class OptimizationConstruction:
         the losses plus that of the gains of the portfolio, the width of both tails with the most extreme returns
         weighing most (Cajas, 2021).
 
-        The formula for the Tail Gini Range Risk Parity starts from the portfolio returns X_t, the sum of the weights
-        w_i times the returns r_{i,t} of the N assets, and the Conditional Value at Risk of the returns and of the
-        returns with the sign turned at m = 100 tail probabilities alpha_1 < ... < alpha_m = alpha spaced evenly from
-        0.0001, weighed with the coefficients c_j, the middle one for every 1 < j < m, and sets the risk contribution
-        RC_i of every asset, its weight times the derivative of the range by that weight, to its budget b_i times the
-        range:
+        The formula for the Tail Gini Range Risk Parity starts from the portfolio returns $$X_t$$, the sum of the weights
+        $$w_i$$ times the returns $$r_{i,t}$$ of the N assets, and the Conditional Value at Risk of the returns and of the
+        returns with the sign turned at $$m = 100$$ tail probabilities $$alpha_1$$ to $$alpha_m = alpha$$ spaced evenly
+        from 0.0001, weighed with the coefficients $$c_j$$, the middle one for every j from 2 to $$m - 1$$, and sets the
+        risk contribution
+        $$RC_i$$ of every asset, its weight times the derivative of the range by that weight, to its budget $$b_i$$ times
+        the range:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - TG Range = sum(j=1..m, c_j * (CVaR(X, alpha_j) + CVaR(-X, alpha_j)))
@@ -1311,10 +1481,10 @@ class OptimizationConstruction:
         portfolio, the root mean square of the drawdowns of its uncompounded cumulative return (Martin and McCann,
         1989).
 
-        The formula for the Ulcer Index Risk Parity starts from the uncompounded cumulative return Y_t of the
-        portfolio, with w_i the weight and r_{i,s} the return of asset i of the N assets in period s, and its
-        drawdowns D_t below the running peak P_t, the highest Y up to t and at least zero, and sets the risk
-        contribution RC_i of every asset, its weight times the derivative of UI by that weight, to its budget b_i
+        The formula for the Ulcer Index Risk Parity starts from the uncompounded cumulative return $$Y_t$$ of the
+        portfolio, with $$w_i$$ the weight and $$r_{i,s}$$ the return of asset i of the N assets in period s, and its
+        drawdowns $$D_t$$ below the running peak $$P_t$$, the highest Y up to t and at least zero, and sets the risk
+        contribution $$RC_i$$ of every asset, its weight times the derivative of UI by that weight, to its budget $$b_i$$
         times UI:
 
         - Y_t = sum(s=1..t, sum(i=1..N, w_i * r_{i,s}))
@@ -1325,14 +1495,15 @@ class OptimizationConstruction:
         The assets that keep the portfolio under water longest get the smallest weights.
 
         The Conditional Value at Risk Parity gives every asset the same share, or its budgeted share, of the expected
-        shortfall of the portfolio, the average loss in its worst alpha share of the periods (Rockafellar and Uryasev,
+        shortfall of the portfolio, the average loss in its worst $$alpha$$ share of the periods (Rockafellar and Uryasev,
         2000).
 
-        The formula for the Conditional Value at Risk Parity starts from the return X_t of the portfolio in each of
-        the T periods, with w_i the weight and r_{i,t} the return of asset i of the N assets, and the tail
-        probabilities p_t: 1 / (alpha * T) for each of the floor(alpha * T) lowest returns, what is left of a total of
-        1 for the next one and zero for the others, with alpha the tail probability. It sets the risk contribution
-        RC_i of every asset, its weight times its average loss in the tail periods, to its budget b_i times the CVaR:
+        The formula for the Conditional Value at Risk Parity starts from the return $$X_t$$ of the portfolio in each of
+        the T periods, with $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets, and the tail
+        probabilities $$p_t$$: $$1 / (alpha * T)$$ for each of the $$floor(alpha * T)$$ lowest returns, what is left of a
+        total of 1 for the next one and zero for the others, with $$alpha$$ the tail probability. It sets the risk
+        contribution $$RC_i$$ of every asset, its weight times its average loss in the tail periods, to its budget $$b_i$$
+        times the CVaR:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - CVaR = -sum(t=1..T, p_t * X_t)
@@ -1343,15 +1514,16 @@ class OptimizationConstruction:
         Parity gives them; the tail rests on few periods, so the weights move more from one sample to the next.
 
         The Conditional Drawdown at Risk Parity gives every asset the same share, or its budgeted share, of the
-        average of the deepest alpha share of the drawdowns of the uncompounded cumulative return of the portfolio
+        average of the deepest $$alpha$$ share of the drawdowns of the uncompounded cumulative return of the portfolio
         (Chekhlov, Uryasev and Zabarankin, 2005).
 
-        The formula for the Conditional Drawdown at Risk Parity starts from the uncompounded cumulative return Y_t of
-        the portfolio, with w_i the weight and r_{i,s} the return of asset i of the N assets in period s, its
-        drawdowns D_t below the running peak P_t, the highest Y up to t and at least zero, and the tail probabilities
-        p_t: 1 / (alpha * T) for each of the floor(alpha * T) deepest drawdowns, what is left of a total of 1 for the
-        next one and zero for the others, with alpha the tail probability. It sets the risk contribution RC_i of every
-        asset, its weight times the derivative of CDaR by that weight, to its budget b_i times CDaR:
+        The formula for the Conditional Drawdown at Risk Parity starts from the uncompounded cumulative return $$Y_t$$ of
+        the portfolio, with $$w_i$$ the weight and $$r_{i,s}$$ the return of asset i of the N assets in period s, its
+        drawdowns $$D_t$$ below the running peak $$P_t$$, the highest Y up to t and at least zero, and the tail
+        probabilities $$p_t$$: $$1 / (alpha * T)$$ for each of the $$floor(alpha * T)$$ deepest drawdowns, what is left of
+        a total of 1 for the next one and zero for the others, with $$alpha$$ the tail probability. It sets the risk
+        contribution $$RC_i$$ of every asset, its weight times the derivative of CDaR by that weight, to its budget
+        $$b_i$$ times CDaR:
 
         - Y_t = sum(s=1..t, sum(i=1..N, w_i * r_{i,s}))
         - D_t = P_t - Y_t
@@ -1484,6 +1656,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                `get_look_through_exposure` shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per asset and for the portfolio, the Weight, Expected Return,
@@ -1494,12 +1671,13 @@ class OptimizationConstruction:
             (w_i ∂ρ/∂w_i / ρ(w) with central finite differences).
 
         Notes:
-        - The volatility weights minimize 1/2 w'Σw - Σ b_i ln(w_i) and are scaled to sum to one (Spinu, 2013). With
-          another risk measure ρ, the weights solve min ρ(y) subject to Σ b_i ln(y_i) ≥ 0 and y ≥ 0, scaled to
-          w = y / Σy (Roncalli, 2013): the measures that are linear programmes, and the Gini mean difference and
-          Tail Gini measures, exactly with cutting planes (Kelley, 1960), as the concave Σ b_i ln(y_i) lies below
-          each of its tangents, which are added as linear constraints where the linear programme's solution needs
-          them; the semideviation and the Ulcer Index with SLSQP as ρ(y) - Σ b_i ln(y_i).
+        - The volatility weights minimize $$w' * Sigma * w / 2 - sum(i=1..N, b_i * ln(w_i))$$ and are scaled to sum to
+          one (Spinu, 2013). With another risk measure $$rho$$, the weights minimize $$rho(y)$$ subject to
+          $$sum(i=1..N, b_i * ln(y_i)) >= 0$$ and $$y >= 0$$, scaled to $$w = y / sum(i=1..N, y_i)$$ (Roncalli, 2013):
+          the measures that are linear programmes, and the Gini mean difference and Tail Gini measures, exactly with
+          cutting planes (Kelley, 1960), as the concave $$sum(i=1..N, b_i * ln(y_i))$$ lies below each of its tangents,
+          which are added as linear constraints where the linear programme's solution needs them; the semideviation
+          and the Ulcer Index with SLSQP as $$rho(y) - sum(i=1..N, b_i * ln(y_i))$$.
         - The worst realization and the range are not risk parity measures, as their contributions come from a
           single period.
         - Weight, sector and country bounds turn it into constrained risk budgeting
@@ -1553,6 +1731,7 @@ class OptimizationConstruction:
             maximum_weight,
             sector_bounds,
             country_bounds,
+            look_through,
         )
         if risk_measure == "volatility":
             weights = optimization_model.get_risk_parity_weights(
@@ -1602,16 +1781,11 @@ class OptimizationConstruction:
         Calculate the Hierarchical Risk Parity (HRP) weights, which split the risk over clusters
         of similar assets without inverting the covariance matrix.
 
-        The assets are clustered by their correlations, ordered so that similar assets sit next
-        to each other, and the weight is split top-down between the two halves of every cluster
-        in inverse proportion to their variance. It never inverts the covariance matrix, so it
-        stays stable with many or highly correlated assets, where mean-variance weights become
-        erratic.
-
-        As in the paper, the clustering uses the Euclidean distance between the columns of
-        the correlation distance matrix √((1 - ρ) / 2): two assets are close when they
-        relate to all the other assets in the same way. Some libraries cluster on the
-        correlation distance itself, which can order the assets differently.
+        Hierarchical Risk Parity (López de Prado, 2016) splits the risk over clusters of similar assets. The assets
+        are clustered by their correlations, ordered so that similar assets sit next to each other, and the weight is
+        split top-down between the two halves of every cluster in inverse proportion to their variance. It never
+        inverts the covariance matrix, so it stays stable with many or highly correlated assets, where mean-variance
+        weights become erratic.
 
         The risk of each half is that of its inverse risk portfolio, every asset weighted by
         the inverse of its own risk: the variance by default, as in the paper, or another
@@ -1731,6 +1905,9 @@ class OptimizationConstruction:
         - A split only moves weight between the two halves of a cluster, so sector and
           country bounds, which cut across the clusters, do not apply; neither do short
           positions or a net or gross exposure, as HRP is long only and fully invested.
+        - As in the paper, the clustering uses the Euclidean distance between the columns of the correlation distance
+          matrix √((1 - ρ) / 2): two assets are close when they relate to all the other assets in the same way. Some
+          libraries cluster on the correlation distance itself, which can order the assets differently.
 
         As an example:
 
@@ -1816,26 +1993,25 @@ class OptimizationConstruction:
         Calculate the Schur Complementary Allocation weights, which run from Hierarchical Risk
         Parity (γ = 0) towards the minimum variance portfolio (γ near 1).
 
-        HRP splits every cluster between its two halves by their own variances and ignores how
-        the two halves move together; the minimum variance portfolio uses exactly that, through
-        the Schur complements of the inverse covariance matrix, but becomes unstable when the
-        covariance matrix is noisy. Schur Complementary Allocation augments the covariance block
-        of each half with a share γ of what the other half tells about it, and then splits as
-        HRP does on the augmented blocks.
+        Schur Complementary Allocation (Cotton, 2024) unifies Hierarchical Risk Parity and the minimum variance
+        portfolio. Hierarchical Risk Parity splits every cluster between its two halves by their own variances and
+        ignores how the two halves move together; the minimum variance portfolio uses exactly that, through the Schur
+        complements of the inverse covariance matrix, but becomes unstable when the covariance matrix is noisy. Schur
+        Complementary Allocation augments the covariance block of each half with a share γ of what the other half
+        tells about it, and then splits as Hierarchical Risk Parity does on the augmented blocks.
 
-        For a cluster split into halves with covariance blocks A and D and the block B between
-        them, M the step-up matrix that spreads the assets of the other half over those of this
-        one (the identity for halves of equal size), 1 a vector of ones and Var_IV the variance
-        of the inverse variance portfolio of a block, the formula is as follows:
+        The formula for the Schur Complementary Allocation of a cluster is as follows:
 
         - A_c = A - gamma * B * D^(-1) * B'
-        - A_tilde = (I - gamma * B * D^(-1) * M')^(-1) * A_c
-        - A_tilde^(-1) * 1 = A_c^(-1) * (1 - gamma * B * D^(-1) * M' * 1)
-        - alpha = 1 - Var_IV(A_tilde) / (Var_IV(A_tilde) + Var_IV(D_tilde))
+        - tilde(A) = (I - gamma * B * D^(-1) * M')^(-1) * A_c
+        - tilde(A)^(-1) * 1 = A_c^(-1) * (1 - gamma * B * D^(-1) * M' * 1)
+        - alpha = 1 - Var_IV(tilde(A)) / (Var_IV(tilde(A)) + Var_IV(tilde(D)))
 
-        A_tilde is made symmetric, and by the third line its inverse gives the minimum variance
-        weights of the half up to a scale. D_tilde is the same for the other half and α is the
-        share of the first half.
+        Where A and D are the covariance blocks of the two halves of a cluster and B the block between them, M the step-up
+        matrix that spreads the assets of the other half over those of this one (the identity for halves of equal size), 1
+        a vector of ones and $$Var_IV$$ the variance of the inverse variance portfolio of a block. $$tilde(A)$$ is made
+        symmetric, and its inverse times a vector of ones gives the minimum variance weights of the half up to a scale.
+        $$tilde(D)$$ is the same for the other half and $$alpha$$ is the share of the first half.
 
         The halves are then split further on Ã and D̃. The assets are clustered and
         ordered as in Hierarchical Risk Parity, so γ = 0 gives its weights.
@@ -2003,25 +2179,22 @@ class OptimizationConstruction:
         """
         Calculate the weights of a stacked portfolio.
 
-        Several optimizers each give their portfolio, and a final optimizer divides the weight
-        over those portfolios as if they were assets, judged by the returns each earns out of
-        sample. Each optimizer has its own strengths (inverse volatility is robust, maximum
-        diversification spreads the risk, HRP avoids inverting the covariance matrix, minimum
-        CVaR guards the tail); stacking combines them by how they hold up rather than choosing
-        one.
+        Stacking (Wolpert, 1992) combines several portfolio optimizers instead of choosing one. Each optimizer gives
+        its portfolio, and a final optimizer divides the weight over those portfolios as if they were assets, judged
+        by the returns each earns out of sample. Each optimizer has its own strengths (inverse volatility is robust,
+        maximum diversification spreads the risk, Hierarchical Risk Parity avoids inverting the covariance matrix,
+        minimum CVaR guards the tail); stacking combines them by how they hold up.
 
-        The formula is as follows, with W the N by K matrix whose column k holds the weights of
-        method k optimized on all periods, and v the weights the final method gives the K
-        portfolios:
+        The formula for the stacked portfolio is as follows:
 
         - w = W * v
 
-        The final method is optimized on the returns of the K portfolios. With folds,
-        the periods are cut into that many consecutive blocks; for each block the
-        methods are optimized on the other periods and their portfolios earn the
-        block's returns, so every return the final method sees is out of sample (a
-        K-fold cross-validation without shuffling). Without folds it uses the
-        in-sample returns R W, which favours the methods that fit the past best.
+        Where W is the N by K matrix whose column k holds the weights of method k optimized on all periods, and v the
+        weights the final method gives the K portfolios, optimized on the returns of the K portfolios. With folds, the
+        periods are cut into that many consecutive blocks; for each block the methods are optimized on the other
+        periods and their portfolios earn the block's returns, so every return the final method sees is out of sample
+        (a K-fold cross-validation without shuffling). Without folds it uses the in-sample returns R W, which favours
+        the methods that fit the past best.
 
         For more information, see the following sources:
 
@@ -2167,7 +2340,7 @@ class OptimizationConstruction:
             expected_returns_span,
         )
         benchmark = (
-            self._get_benchmark_returns(period)
+            self._get_benchmark_returns(period, returns.index)
             if expected_returns == "capm" or covariance == "ledoit_wolf_single_factor"
             else None
         )
@@ -2226,32 +2399,32 @@ class OptimizationConstruction:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
         Calculate the Hierarchical Equal Risk Contribution (HERC) weights, which split the
         weight top-down over clusters of similar assets by their risk.
 
-        The assets are clustered by their correlations and the dendrogram is cut into clusters.
-        Within a cluster every asset gets a weight in inverse proportion to its variance;
-        between clusters the weight is split top-down along the dendrogram, each branch getting
-        a weight in inverse proportion to its risk, the sum of the variances of its clusters.
-        Unlike Hierarchical Risk Parity, which halves the ordered list of assets, the splits
-        follow the tree, so assets that belong together are never split up, and the weight is
+        Hierarchical Equal Risk Contribution (Raffinot, 2018) splits the weight top-down over clusters of similar
+        assets by their risk. The assets are clustered by their correlations and the dendrogram is cut into clusters.
+        Within a cluster every asset gets a weight in inverse proportion to its variance; between clusters the weight
+        is split top-down along the dendrogram, each branch getting a weight in inverse proportion to its risk, the
+        sum of the variances of its clusters. Unlike Hierarchical Risk Parity, which halves the ordered list of
+        assets, the splits follow the tree, so assets that belong together are never split up, and the weight is
         allocated over the clusters rather than over the assets: riskier clusters get less.
 
-        The clustering uses the correlation distance √((1 - ρ) / 2) with Ward linkage, as
-        in the paper. Without a number of clusters, it is the one at the sharpest bend of
-        the pooled within-cluster dispersion, the two-order difference of the gap
-        statistic (Yue, Wang and Wei, 2008; Tibshirani, Walther and Hastie, 2001), or
-        with the standardized silhouette the one whose clusters have the
-        highest mean over standard deviation of the silhouette coefficients (López de
-        Prado, 2020; Rousseeuw, 1987).
+        The clustering uses the correlation distance √((1 - ρ) / 2) with Ward linkage, as in the paper. Without a given
+        number of clusters, the number of clusters is the one at the sharpest bend of the pooled within-cluster
+        dispersion, the two-order difference of the gap statistic (Yue, Wang and Wei, 2008; Tibshirani, Walther and
+        Hastie, 2001), or with the standardized silhouette the number whose clusters have the highest mean over standard
+        deviation of the silhouette coefficients (López de Prado, 2020; Rousseeuw, 1987).
 
         The risk of a cluster is that of its inverse risk portfolio: the variance by default,
         or, as in the paper, another risk measure of the historical returns, such as the CVaR or
         the CDaR. With equal weights within the clusters, the assets of a cluster share its
         weight equally while the clusters are still split by the risk of their inverse risk
-        portfolios, the HERC2 variant of Cajas.
+        portfolios, the HERC2 variant of Riskfolio-Lib.
 
         For more information, see the following papers:
 
@@ -2363,6 +2536,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                `get_look_through_exposure` shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per asset and for the portfolio, the Weight, Expected Return,
@@ -2373,7 +2551,7 @@ class OptimizationConstruction:
         Notes:
         - Weight, sector and country bounds are applied after the allocation: when the
           weights fall outside them, they move to the weights within the bounds with the
-          smallest relative change, Σ (w_i / w_HERC,i - 1)².
+          smallest relative change, $$sum(i=1..N, (w_i / w_{HERC,i} - 1)^2)$$.
         - The risk measures of the returns are per period of the chosen frequency and not
           annualized. With the same clusters, the weights equal those of Riskfolio-Lib's
           HCPortfolio and skfolio's HierarchicalEqualRiskContribution with the same risk
@@ -2437,6 +2615,7 @@ class OptimizationConstruction:
                 maximum_weight,
                 sector_bounds,
                 country_bounds,
+                look_through,
             ),
             distance=distance,
             returns=returns,
@@ -2493,23 +2672,18 @@ class OptimizationConstruction:
         Calculate the Nested Clustered Optimization (NCO) weights, optimized within clusters of
         similar assets and then across the clusters.
 
-        The assets are clustered by their correlations, the objective is optimized within every
-        cluster, and then once more across the clusters, each cluster acting as one asset that
-        holds its own optimal portfolio. Estimation noise in the covariance matrix mostly sits
-        among correlated assets, which is what makes mean-variance weights unstable; by
-        optimizing within and across clusters separately, NCO keeps that noise contained and the
-        weights steadier out of sample.
+        Nested Clustered Optimization (López de Prado, 2019) optimizes the weights within clusters of similar assets
+        and then across the clusters. The assets are clustered by their correlations, the objective is optimized
+        within every cluster, and then once more across the clusters, each cluster acting as one asset that holds its
+        own optimal portfolio. Estimation noise in the covariance matrix mostly sits among correlated assets, which is
+        what makes mean-variance weights unstable; by optimizing within and across clusters separately, the noise
+        stays contained and the weights steadier out of sample.
 
-        With W the matrix whose column k holds the optimal weights within cluster k, the
-        clusters have the expected returns W'μ and the covariance matrix W'ΣW; the weights
-        across the clusters v are optimal for those, and the weight of every asset is
-        w = W v. The clusters are found as in HERC (correlation distance, Ward linkage,
-        the number of clusters from the two-order difference of the gap statistic) and the
-        covariance matrix is denoised by default, as in the paper. With another risk
-        measure than the variance, the minimum variance objective minimizes that measure of the
-        historical returns and the risk parity objective equalizes its risk contributions,
-        within the clusters and across them on the returns of the clusters' portfolios, as
-        Riskfolio-Lib's HCPortfolio does.
+        With W the matrix whose column k holds the optimal weights within cluster k, the clusters have the expected
+        returns W'μ and the covariance matrix W'ΣW; the weights across the clusters v are optimal for those, and the
+        weight of every asset is w = W v. With another risk measure than the variance, the minimum variance objective
+        minimizes that measure of the historical returns and the risk parity objective equalizes its risk
+        contributions, within the clusters and across them on the returns of the clusters' portfolios.
 
         For more information, see the following papers:
 
@@ -2639,6 +2813,10 @@ class OptimizationConstruction:
           clusters, at least one cluster needs an expected return above it.
         - The paper clusters with k-means and solves both levels without bounds,
           allowing short positions. Here the clustering is hierarchical, as in HERC.
+        - The clusters are found as in `get_hierarchical_equal_risk_contribution_weights` (correlation distance, Ward
+          linkage, the number of clusters from the two-order difference of the gap statistic) and the covariance
+          matrix is denoised by default, as in the paper.
+        - With another risk measure than the variance, the objectives follow Riskfolio-Lib's HCPortfolio.
 
         As an example:
 
@@ -2738,10 +2916,42 @@ class OptimizationConstruction:
     ) -> pd.DataFrame:
         """
         Calculate inverse volatility weights: each asset's weight is proportional to one over
-        its volatility, w_i = (1/σ_i) / Σ(1/σ_j).
+        its volatility, $$w_i = (1 / sigma_i) / sum(j=1..N, 1 / sigma_j)$$.
 
-        It is the simplest risk-based allocation and equals risk parity when all correlations
-        are the same.
+        Inverse volatility weighting gives every asset a weight proportional to one over its volatility, so the calmer
+        assets get more weight and the volatile ones less. It answers how to spread a portfolio so that no single
+        volatile asset dominates its risk, without estimating expected returns or correlations, the inputs that make
+        mean-variance optimization unstable.
+
+        The formula for the inverse volatility weights is as follows:
+
+        - w_i = (1 / sigma_i) / sum(j=1..N, 1 / sigma_j)
+
+        Where $$sigma_i$$ is the volatility of asset i, the square root of the diagonal of the covariance matrix from the
+        chosen estimator and frequency, and N the number of assets, so the weights are positive and sum to one. Next to
+        each weight the table shows the asset's expected return, volatility, Sharpe ratio and its share of the
+        portfolio's risk, and a Portfolio row with the same for the whole portfolio.
+
+        Maillard, Roncalli and Teïletche (2010) show that the portfolio in which every asset contributes the same to the
+        risk, the risk parity (equal risk contribution) portfolio, equals the inverse volatility portfolio when all
+        correlations between the assets are the same, which is why it is also called naive risk parity. A portfolio of a
+        bond fund with a volatility of 0.05 and a stock fund with 0.20 puts 80% in the bond fund, so each holds a
+        similar share of the risk only as long as the two are about as correlated with each other as the pair would be
+        with any third asset.
+
+        The method ignores the correlations: two highly correlated assets each get their full weight, so together they
+        carry more of the risk than their weights suggest, and an asset that diversifies the others gets no credit for
+        it. The risk contribution column shows how far the actual risk shares are from equal, and the risk parity
+        weights correct for it with the full covariance matrix. Volatility is estimated from the past, so an asset that
+        was calm before a shock gets a large weight just before it turns volatile; a shrinkage or exponentially weighted
+        covariance estimator reacts differently. The minimum variance weights and the mean-risk weights of the same
+        module are optimized alternatives.
+
+        For more information, see the following paper:
+
+        - Maillard, S., Roncalli, T. and Teïletche, J. (2010). "The Properties of Equally Weighted Risk Contribution
+          Portfolios." The Journal of Portfolio Management, 36(4), 60-70.
+          https://doi.org/10.3905/jpm.2010.36.4.060
 
         Also known as: naive risk parity, volatility weighting.
 
@@ -2841,18 +3051,21 @@ class OptimizationConstruction:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
         Calculate the weights of the portfolio with the highest Omega ratio over the historical
         returns: the gains above a minimum acceptable return divided by the losses below it.
 
-        The Omega ratio uses the whole return distribution instead of its mean and variance, so
-        it rewards positive skew and penalizes fat left tails that a Sharpe ratio overlooks.
+        The Omega ratio of Keating and Shadwick (2002) divides the gains above a minimum acceptable return by the
+        losses below it. It uses the whole return distribution instead of its mean and variance, so it rewards
+        positive skew and penalizes fat left tails that a Sharpe ratio overlooks.
 
-        With τ the minimum acceptable return, Ω(w) = 1 + (r̄'w - τ) / E[max(0, τ - r_t'w)].
+        With $$tau$$ the minimum acceptable return, $$Omega(w) = 1 + (bar(r)' * w - tau) / E(max(0, tau - r_t' * w))$$.
         This ratio is maximized exactly as a linear programme with the Charnes-Cooper
-        transformation: with y = κw and κ > 0, maximize r̄'y - τκ subject to
-        Σ max(0, τκ - r_t'y) / T = 1 and the weight constraints, then w = y / κ.
+        transformation: with $$y = kappa * w$$ and $$kappa > 0$$, maximize $$bar(r)' * y - tau * kappa$$ subject to
+        $$sum(t=1..T, max(0, tau * kappa - r_t' * y)) / T = 1$$ and the weight constraints, then $$w = y / kappa$$.
 
         For more information, see the following papers:
 
@@ -2921,6 +3134,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                `get_look_through_exposure` shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per asset and for the portfolio, the Weight, Expected Return,
@@ -2982,6 +3200,7 @@ class OptimizationConstruction:
                 maximum_weight,
                 sector_bounds,
                 country_bounds,
+                look_through,
             ),
             net_exposure=net_exposure,
             gross_exposure=gross_exposure,
@@ -3040,30 +3259,33 @@ class OptimizationConstruction:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
         Calculate the weights of a mean-risk portfolio with a risk measure other than the
         volatility.
 
-        It is the portfolio with the lowest risk, the lowest risk at a target return, or the highest ratio of the
-        average excess return to the risk. Mean-variance analysis measures risk by the variance; the mean-risk
-        portfolios keep its trade-off between expected return and risk and measure the risk of the historical
-        portfolio returns in another way. Measures that only count losses leave upside swings unpenalized, the
-        dispersion measures count deviations in proportion to their size rather than their square, and the drawdown
-        measures penalize deep and long falls, which are what investors feel and what ends strategies.
+        A mean-risk portfolio is the portfolio with the lowest risk, the lowest risk at a target return, or the
+        highest ratio of the average excess return to the risk. Mean-variance analysis measures risk by the variance;
+        the mean-risk portfolios keep its trade-off between expected return and risk and measure the risk of the
+        historical portfolio returns in another way. Measures that only count losses leave upside swings unpenalized,
+        the dispersion measures count deviations in proportion to their size rather than their square, and the
+        drawdown measures penalize deep and long falls.
 
         There are two objectives. The minimum risk portfolio minimizes the risk measure, at a target expected return
         when one is given. The maximum ratio portfolio maximizes the expected excess return over the risk measure,
         with the transformation of Charnes and Cooper (1962) that turns the ratio into a problem of the same kind as
         the minimum risk one; with the volatility as the measure, it would be the maximum Sharpe ratio portfolio.
 
-        The Mean Absolute Deviation is the average absolute deviation of the portfolio returns from their mean. Konno
-        and Yamazaki (1991) proposed it as the risk of a portfolio model that a linear programme solves, so that large
-        portfolios can be optimized as linear programmes, and showed that it gives the mean-variance portfolios when
-        returns are normally distributed.
+        The Mean-MAD Optimization weighs the expected return of a portfolio against its Mean Absolute Deviation, the
+        average absolute deviation of the portfolio returns from their mean. Konno and Yamazaki (1991) proposed this
+        measure as the risk of a portfolio model that a linear programme solves, so that large portfolios can be optimized
+        as linear programmes, and showed that it gives the mean-variance portfolios when returns are normally distributed.
 
-        The formula for the Mean Absolute Deviation starts from the return X_t of the portfolio in each of the T
-        periods, with w_i the weight and r_{i,t} the return of asset i of the N assets, and mu_p their average:
+        The formula for the Mean Absolute Deviation starts from the return $$X_t$$ of the portfolio in each of the T
+        periods, with $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets, and $$mu_p$$ their
+        average:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - MAD = sum(t=1..T, abs(X_t - mu_p)) / T
@@ -3071,55 +3293,62 @@ class OptimizationConstruction:
         Each deviation counts in proportion to its size, so single extreme periods weigh less than in the variance,
         and gains count as much as losses.
 
-        The Semideviation is the deviation of the portfolio returns below a minimum acceptable return, the downside
-        risk that Markowitz (1959) proposed as the semivariance and that Estrada (2008) made practical for portfolio
-        optimization. Returns above the threshold do not count, so the portfolio is not penalized for its upside.
+        The Mean-Semideviation Optimization weighs the expected return of a portfolio against its Semideviation, the
+        deviation of the portfolio returns below a minimum acceptable return: the downside risk that Markowitz (1959)
+        proposed as the semivariance and that Estrada (2008) made practical for portfolio optimization. Returns above the
+        threshold do not count, so the portfolio is not penalized for its upside.
 
-        The formula for the Semideviation starts from the return X_t of the portfolio in each of the T periods, with
-        w_i the weight and r_{i,t} the return of asset i of the N assets, and the minimum acceptable return tau:
+        The formula for the Semideviation starts from the return $$X_t$$ of the portfolio in each of the T periods, with
+        $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets, and the minimum acceptable return
+        $$tau$$:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - SD = sqrt(sum(t=1..T, min(X_t - tau, 0)^2) / T)
 
-        Below the average return mu_p of the portfolio instead of a fixed threshold, it divides by T - 1:
+        With the average return $$mu_p$$ of the portfolio as the threshold rather than a fixed $$tau$$, the Semideviation
+        divides by $$T - 1$$:
 
         - SD = sqrt(sum(t=1..T, min(X_t - mu_p, 0)^2) / (T - 1))
 
         The squares make deep losses weigh most. A threshold of zero penalizes losses only, and the mean as the
         threshold penalizes every period below average, whose square is about half the variance for symmetric returns.
 
-        The Lower Partial Moment is the first lower partial moment of the portfolio returns, the average shortfall
-        below a minimum acceptable return (Bawa, 1975). It counts how much the portfolio falls short of the threshold
-        on average, and nothing for the periods above it.
+        The Mean-LPM Optimization weighs the expected return of a portfolio against its Lower Partial Moment, the first
+        lower partial moment of the portfolio returns: the average shortfall below a minimum acceptable return (Bawa,
+        1975). It counts how much the portfolio falls short of the threshold on average, and nothing for the periods above
+        it.
 
-        The formula for the Lower Partial Moment starts from the return X_t of the portfolio in each of the T periods,
-        with w_i the weight and r_{i,t} the return of asset i of the N assets, and the minimum acceptable return tau:
+        The formula for the Lower Partial Moment starts from the return $$X_t$$ of the portfolio in each of the T periods,
+        with $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets, and the minimum acceptable return
+        $$tau$$:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - LPM = sum(t=1..T, max(tau - X_t, 0)) / T
 
-        Unlike the Semideviation, a shortfall counts in proportion to its size rather than its square, so the
-        portfolio that minimizes it accepts an occasional deep loss in exchange for fewer small ones.
+        A shortfall counts in proportion to its size rather than its square, so the portfolio that minimizes it accepts an
+        occasional deep loss in exchange for fewer small ones.
 
-        The Worst Realization is the largest loss of the portfolio over the sample, the minimax rule of Young (1998):
-        the portfolio is judged by its single worst period.
+        The Mean-Worst Realization Optimization weighs the expected return of a portfolio against its Worst Realization,
+        the largest loss of the portfolio over the sample: the minimax rule of Young (1998), which judges the portfolio by
+        its single worst period.
 
-        The formula for the Worst Realization starts from the return X_t of the portfolio in each of the periods, with
-        w_i the weight and r_{i,t} the return of asset i of the N assets, and takes the lowest of them with the sign
-        turned:
+        The formula for the Worst Realization starts from the return $$X_t$$ of the portfolio in each of the periods, with
+        $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets, and takes the lowest of them with the
+        sign turned:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - WR = -min(X_t)
 
-        It is the most conservative of the measures and rests on a single period, so the weights can change completely
-        when another period becomes the worst; it suits an investor who must survive the worst case seen.
+        It is the most conservative of the mean-risk measures and rests on a single period, so the weights can change
+        completely when another period becomes the worst; it suits an investor who must survive the worst case seen.
 
-        The Gini Mean Difference is the average absolute difference between the portfolio returns of two periods
-        (Yitzhaki, 1982). Shalit and Yitzhaki (1984) built a mean-Gini portfolio theory on it, which ranks portfolios
-        consistently with expected utility for a wider set of return distributions than the variance does.
+        The Mean-Gini Optimization weighs the expected return of a portfolio against its Gini Mean Difference, the average
+        absolute difference between the portfolio returns of two periods (Yitzhaki, 1982). Shalit and Yitzhaki (1984)
+        built a mean-Gini portfolio theory on it, which ranks portfolios consistently with expected utility for a wider
+        set of return distributions than the variance does.
 
-        The formula for the Gini Mean Difference starts from the return X_t of the portfolio in each of the T periods,
-        with w_i the weight and r_{i,t} the return of asset i of the N assets:
+        The formula for the Gini Mean Difference starts from the return $$X_t$$ of the portfolio in each of the T periods,
+        with $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - GMD = sum(s=1..T, sum(t=1..T, abs(X_s - X_t))) / (T * (T - 1))
@@ -3127,15 +3356,16 @@ class OptimizationConstruction:
         It measures dispersion like the volatility, but with absolute rather than squared differences, so it is less
         sensitive to a few extreme periods; gains and losses count alike.
 
-        The Tail Gini is a loss measure of the worst alpha share of the portfolio returns that, unlike the Conditional
-        Value at Risk, also counts how far the losses within that tail spread out (Furman, Wang and Zitikis, 2017). It
-        is a weighted sum of the Conditional Value at Risk at tail probabilities up to alpha, an ordered weighted
-        average of the sorted returns (Cajas, 2021).
+        The Mean-Tail Gini Optimization weighs the expected return of a portfolio against its Tail Gini, a loss measure of
+        the worst $$alpha$$ share of the portfolio returns that, unlike the Conditional Value at Risk, also counts how far
+        the losses within that tail spread out (Furman, Wang and Zitikis, 2017). The Tail Gini is a weighted sum of the
+        Conditional Value at Risk at tail probabilities up to alpha, an ordered weighted average of the sorted returns
+        (Cajas, 2021).
 
-        The formula for the Tail Gini starts from the Conditional Value at Risk CVaR(alpha_j) of the portfolio returns
-        X_t, the sum of the weights w_i times the returns r_{i,t} of the N assets, at m = 100 tail probabilities
-        alpha_1 < ... < alpha_m = alpha spaced evenly from 0.0001, weighed with the coefficients c_j, the middle one
-        for every 1 < j < m:
+        The formula for the Tail Gini starts from the Conditional Value at Risk $$CVaR(alpha_j)$$ of the portfolio
+        returns $$X_t$$, the sum of the weights $$w_i$$ times the returns $$r_{i,t}$$ of the N assets, at $$m = 100$$
+        tail probabilities $$alpha_1$$ to $$alpha_m = alpha$$ spaced evenly from 0.0001, weighed with the coefficients
+        $$c_j$$, the middle one for every j from 2 to $$m - 1$$:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - TG = sum(j=1..m, c_j * CVaR(alpha_j))
@@ -3146,11 +3376,11 @@ class OptimizationConstruction:
         The worst returns within the tail weigh more than in the Conditional Value at Risk, so the portfolio that
         minimizes it avoids the assets behind the very worst periods.
 
-        The Range is the difference between the best and the worst return of the portfolio over the sample, the width
-        of its returns (Cajas, 2021).
+        The Mean-Range Optimization weighs the expected return of a portfolio against its Range, the difference between
+        the best and the worst return of the portfolio over the sample, the width of its returns (Cajas, 2021).
 
-        The formula for the Range starts from the return X_t of the portfolio in each of the periods, with w_i the
-        weight and r_{i,t} the return of asset i of the N assets:
+        The formula for the Range starts from the return $$X_t$$ of the portfolio in each of the periods, with $$w_i$$ the
+        weight and $$r_{i,t}$$ the return of asset i of the N assets:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - Range = max(X_t) - min(X_t)
@@ -3158,15 +3388,16 @@ class OptimizationConstruction:
         It rests on two periods only and penalizes the best period as much as the worst, so it suits a search for
         steady returns rather than a protection against losses.
 
-        The Conditional Value at Risk Range is the Conditional Value at Risk of the losses plus that of the gains: the
-        average of the worst alpha share of the returns subtracted from the average of the best alpha share, a measure
-        of the width of both tails (Cajas, 2021).
+        The Mean-CVaR Range Optimization weighs the expected return of a portfolio against its Conditional Value at Risk
+        Range, the Conditional Value at Risk of the losses plus that of the gains: the average of the worst $$alpha$$
+        share of the returns subtracted from the average of the best $$alpha$$ share, a measure of the width of both tails
+        (Cajas, 2021).
 
-        The formula for the Conditional Value at Risk Range starts from the return X_t of the portfolio in each of the
-        T periods, with w_i the weight and r_{i,t} the return of asset i of the N assets, and the tail probabilities
-        p_t of the lowest returns and q_t of the highest: 1 / (alpha * T) for each of the floor(alpha * T) returns
-        furthest in the tail, what is left of a total of 1 for the next one and zero for the others, with alpha the
-        tail probability:
+        The formula for the Conditional Value at Risk Range starts from the return $$X_t$$ of the portfolio in each of the
+        T periods, with $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets, and the tail
+        probabilities $$p_t$$ of the lowest returns and $$q_t$$ of the highest: $$1 / (alpha * T)$$ for each of the
+        $$floor(alpha * T)$$ returns furthest in the tail, what is left of a total of 1 for the next one and zero for the
+        others, with $$alpha$$ the tail probability:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - CVaR Range = sum(t=1..T, q_t * X_t) - sum(t=1..T, p_t * X_t)
@@ -3174,13 +3405,15 @@ class OptimizationConstruction:
         It sits between the Range, which takes a single period in each tail, and a dispersion measure of all periods;
         a narrow range means neither tail stretches far.
 
-        The Tail Gini Range is the Tail Gini of the losses plus that of the gains, the width of both tails of the
-        portfolio returns with the most extreme returns in each weighing most (Cajas, 2021).
+        The Mean-Tail Gini Range Optimization weighs the expected return of a portfolio against its Tail Gini Range, the
+        Tail Gini of the losses plus that of the gains, the width of both tails of the portfolio returns with the most
+        extreme returns in each weighing most (Cajas, 2021).
 
-        The formula for the Tail Gini Range starts from the Tail Gini of the portfolio returns X_t, the sum of the
-        weights w_i times the returns r_{i,t} of the N assets, and the Tail Gini of the returns with the sign turned,
-        each a weighted sum of the Conditional Value at Risk at m = 100 tail probabilities alpha_1 < ... < alpha_m =
-        alpha spaced evenly from 0.0001, with the coefficients c_j, the middle one for every 1 < j < m:
+        The formula for the Tail Gini Range starts from the Tail Gini of the portfolio returns $$X_t$$, the sum of the
+        weights $$w_i$$ times the returns $$r_{i,t}$$ of the N assets, and the Tail Gini of the returns with the sign
+        turned, each a weighted sum of the Conditional Value at Risk at $$m = 100$$ tail probabilities $$alpha_1$$ to
+        $$alpha_m = alpha$$ spaced evenly from 0.0001, with the coefficients $$c_j$$, the middle one for every j from 2
+        to $$m - 1$$:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - TG Range = sum(j=1..m, c_j * (CVaR(X, alpha_j) + CVaR(-X, alpha_j)))
@@ -3188,16 +3421,15 @@ class OptimizationConstruction:
         - c_j = (alpha_{j+1} - alpha_{j-1}) * alpha_j / alpha^2
         - c_m = (alpha_m - alpha_{m-1}) / alpha
 
-        Like the Conditional Value at Risk Range it penalizes extreme gains as much as extreme losses, with the most
-        extreme returns weighing more.
+        It penalizes extreme gains as much as extreme losses, with the most extreme returns weighing more.
 
-        The Ulcer Index is the root mean square of the drawdowns of the uncompounded cumulative return of the
-        portfolio (Martin and McCann, 1989). Squaring the drawdowns penalizes deep and long drawdowns most, which is
-        what makes holding an investment painful.
+        The Mean-Ulcer Optimization weighs the expected return of a portfolio against its Ulcer Index, the root mean
+        square of the drawdowns of the uncompounded cumulative return of the portfolio (Martin and McCann, 1989). Squaring
+        the drawdowns penalizes deep and long drawdowns most.
 
-        The formula for the Ulcer Index starts from the uncompounded cumulative return Y_t of the portfolio, with w_i
-        the weight and r_{i,s} the return of asset i of the N assets in period s, and its drawdowns D_t below the
-        running peak P_t, the highest Y up to t and at least zero:
+        The formula for the Ulcer Index starts from the uncompounded cumulative return $$Y_t$$ of the portfolio, with
+        $$w_i$$ the weight and $$r_{i,s}$$ the return of asset i of the N assets in period s, and its drawdowns $$D_t$$
+        below the running peak $$P_t$$, the highest Y up to t and at least zero:
 
         - Y_t = sum(s=1..t, sum(i=1..N, w_i * r_{i,s}))
         - D_t = P_t - Y_t
@@ -3205,50 +3437,54 @@ class OptimizationConstruction:
 
         A portfolio that recovers quickly from its falls has a low Ulcer Index even with a volatile return.
 
-        The Conditional Value at Risk (CVaR) is the average loss in the worst alpha share of the periods, the expected
-        shortfall. Rockafellar and Uryasev (2000) showed that its minimization over the weights is a linear programme
-        over the historical returns, which accounts for skewed and fat-tailed returns without a model of their
-        distribution. Its maximum ratio portfolio is the maximum STARR (stable tail adjusted return ratio) portfolio
-        of Martin, Rachev and Siboulet (2003), the maximum Sharpe ratio portfolio with the tail loss in place of the
+        The Mean-CVaR Optimization weighs the expected return of a portfolio against its Conditional Value at Risk (CVaR),
+        the average loss in the worst $$alpha$$ share of the periods, also called the expected shortfall. Rockafellar and
+        Uryasev (2000) showed that minimizing the CVaR over the weights is a linear programme over the historical returns,
+        which accounts for skewed and fat-tailed returns without a model of their distribution. The maximum ratio
+        portfolio of the Mean-CVaR Optimization is the maximum STARR (stable tail adjusted return ratio) portfolio of
+        Martin, Rachev and Siboulet (2003), the maximum Sharpe ratio portfolio with the tail loss in place of the
         volatility.
 
-        The formula for the Conditional Value at Risk starts from the return X_t of the portfolio in each of the T
-        periods, with w_i the weight and r_{i,t} the return of asset i of the N assets, and takes, with alpha the tail
-        probability, the value of the expression below at the zeta_0 that minimizes it, which is the Value at Risk:
+        The formula for the Conditional Value at Risk starts from the return $$X_t$$ of the portfolio in each of the T
+        periods, with $$w_i$$ the weight and $$r_{i,t}$$ the return of asset i of the N assets, and takes, with $$alpha$$
+        the tail probability, the value of the expression below at the $$zeta_0$$ that minimizes it, which is the Value at
+        Risk:
 
         - X_t = sum(i=1..N, w_i * r_{i,t})
         - CVaR = zeta_0 + sum(t=1..T, max(0, -X_t - zeta_0)) / (alpha * T)
 
-        It only looks at the losses in the tail, which makes it a coherent measure of risk that rewards
-        diversification, but with alpha = 0.05 it rests on one period in twenty, so the weights move more from one
-        sample to the next than those of the minimum variance portfolio.
+        The Conditional Value at Risk is a coherent measure of risk (Acerbi and Tasche, 2002): unlike the Value at Risk,
+        the risk of a combination of portfolios is never more than the sum of their risks, so diversification is never
+        penalized. It only looks at the losses in the tail, so with $$alpha = 0.05$$ it rests on one period in twenty and
+        the weights move more from one sample to the next than those of the minimum variance portfolio.
 
-        The Conditional Drawdown at Risk (CDaR) is the average of the worst alpha share of the drawdowns of the
-        uncompounded cumulative return of the portfolio (Chekhlov, Uryasev and Zabarankin, 2005), the Conditional
-        Value at Risk applied to the drawdowns rather than to the returns. With alpha close to 0 it approaches the
-        maximum drawdown, with alpha = 1 the average drawdown.
+        The Mean-CDaR Optimization weighs the expected return of a portfolio against its Conditional Drawdown at Risk
+        (CDaR), the average of the worst $$alpha$$ share of the drawdowns of the uncompounded cumulative return of the
+        portfolio (Chekhlov, Uryasev and Zabarankin, 2005): the Conditional Value at Risk applied to the drawdowns rather
+        than to the returns. With alpha close to 0 the CDaR approaches the maximum drawdown, with $$alpha = 1$$ the
+        average drawdown.
 
-        The formula for the Conditional Drawdown at Risk starts from the uncompounded cumulative return Y_t of the
-        portfolio, with w_i the weight and r_{i,s} the return of asset i of the N assets in period s, and its
-        drawdowns D_t below the running peak P_t, the highest Y up to t and at least zero:
+        The formula for the Conditional Drawdown at Risk starts from the uncompounded cumulative return $$Y_t$$ of the
+        portfolio, with $$w_i$$ the weight and $$r_{i,s}$$ the return of asset i of the N assets in period s, and its
+        drawdowns $$D_t$$ below the running peak $$P_t$$, the highest Y up to t and at least zero:
 
         - Y_t = sum(s=1..t, sum(i=1..N, w_i * r_{i,s}))
         - D_t = P_t - Y_t
 
-        It takes, with alpha the tail probability, the value of the expression below at the zeta_0 that minimizes it,
-        which is the Drawdown at Risk:
+        It takes, with $$alpha$$ the tail probability, the value of the expression below at the $$zeta_0$$ that minimizes
+        it, which is the Drawdown at Risk:
 
         - CDaR = zeta_0 + sum(t=1..T, max(0, D_t - zeta_0)) / (alpha * T)
 
         It suits an investor or manager who is judged on drawdowns; consecutive drawdown periods belong to the same
         episode, so the tail rests on few independent falls.
 
-        The Maximum Drawdown is the largest fall of the uncompounded cumulative return of the portfolio from a peak
-        over the sample.
+        The Mean-Maximum Drawdown Optimization weighs the expected return of a portfolio against its Maximum Drawdown, the
+        largest fall of the uncompounded cumulative return of the portfolio from a peak over the sample.
 
-        The formula for the Maximum Drawdown starts from the uncompounded cumulative return Y_t of the portfolio, with
-        w_i the weight and r_{i,s} the return of asset i of the N assets in period s, and its drawdowns D_t below the
-        running peak P_t, the highest Y up to t and at least zero:
+        The formula for the Maximum Drawdown starts from the uncompounded cumulative return $$Y_t$$ of the portfolio, with
+        $$w_i$$ the weight and $$r_{i,s}$$ the return of asset i of the N assets in period s, and its drawdowns $$D_t$$
+        below the running peak $$P_t$$, the highest Y up to t and at least zero:
 
         - Y_t = sum(s=1..t, sum(i=1..N, w_i * r_{i,s}))
         - D_t = P_t - Y_t
@@ -3257,12 +3493,13 @@ class OptimizationConstruction:
         It describes a single episode, so the weights fit the worst fall of the sample and can change completely with
         another sample.
 
-        The Average Drawdown is the average drawdown of the uncompounded cumulative return of the portfolio over all
-        periods (Chekhlov, Uryasev and Zabarankin, 2005).
+        The Mean-Average Drawdown Optimization weighs the expected return of a portfolio against its Average Drawdown, the
+        average drawdown of the uncompounded cumulative return of the portfolio over all periods (Chekhlov, Uryasev and
+        Zabarankin, 2005).
 
-        The formula for the Average Drawdown starts from the uncompounded cumulative return Y_t of the portfolio, with
-        w_i the weight and r_{i,s} the return of asset i of the N assets in period s, and its drawdowns D_t below the
-        running peak P_t, the highest Y up to t and at least zero, averaged over the T periods:
+        The formula for the Average Drawdown starts from the uncompounded cumulative return $$Y_t$$ of the portfolio, with
+        $$w_i$$ the weight and $$r_{i,s}$$ the return of asset i of the N assets in period s, and its drawdowns $$D_t$$
+        below the running peak $$P_t$$, the highest Y up to t and at least zero, averaged over the T periods:
 
         - Y_t = sum(s=1..t, sum(i=1..N, w_i * r_{i,s}))
         - D_t = P_t - Y_t
@@ -3297,6 +3534,10 @@ class OptimizationConstruction:
           Sons, New York.
         - Conditional Value at Risk: Rockafellar, R. T. and Uryasev, S. (2000). "Optimization of Conditional
           Value-at-Risk." Journal of Risk, 2(3), 21-41.
+        - Conditional Value at Risk, Conditional Drawdown at Risk: Rockafellar, R. T. and Uryasev, S. (2002).
+          "Conditional Value-at-Risk for General Loss Distributions." Journal of Banking & Finance, 26(7), 1443-1471.
+        - Conditional Value at Risk: Acerbi, C. and Tasche, D. (2002). "On the Coherence of Expected Shortfall."
+          Journal of Banking & Finance, 26(7), 1487-1503.
         - Conditional Value at Risk: Martin, R. D., Rachev, S. T. and Siboulet, F. (2003). "Phi-Alpha Optimal
           Portfolios and Extreme Risk Management." Wilmott Magazine, November, 70-83.
         - Conditional Drawdown at Risk, Maximum Drawdown, Average Drawdown: Chekhlov, A., Uryasev, S. and Zabarankin,
@@ -3308,22 +3549,17 @@ class OptimizationConstruction:
           Cutting-Plane and Column Generation Algorithms: Applications to Network Design." Networks, 49(1), 3-17.
 
         Also known as:
-        - Mean Absolute Deviation: MAD, mean-MAD portfolio, mean absolute deviation portfolio
-        - Semideviation: semi-deviation, downside deviation, mean-semivariance, Sortino-optimal portfolio
-        - Lower Partial Moment: LPM, first lower partial moment
-        - Worst Realization: minimax portfolio, worst loss
-        - Gini Mean Difference: GMD, mean-Gini, Gini-optimal portfolio
-        - Tail Gini: Gini shortfall
-        - Range: return range
-        - Conditional Value at Risk Range: CVaR range
-        - Tail Gini Range: TG range
-        - Ulcer Index: mean-Ulcer, UI
-        - Conditional Value at Risk: CVaR, expected shortfall, minimum CVaR weights, mean-CVaR, tail risk
-          optimization, maximum CVaR ratio weights, maximum STARR, stable tail adjusted return ratio, mean-CVaR
-          tangency portfolio
-        - Conditional Drawdown at Risk: CDaR, minimum CDaR, minimum drawdown weights, drawdown optimization
-        - Maximum Drawdown: MDD, minimum maximum drawdown
-        - Average Drawdown: minimum average drawdown
+        - Mean Absolute Deviation: mean-MAD portfolio, Konno-Yamazaki model
+        - Semideviation: mean-semideviation portfolio, mean-semivariance portfolio
+        - Lower Partial Moment: mean-LPM portfolio
+        - Worst Realization: minimax portfolio
+        - Gini Mean Difference: mean-Gini portfolio
+        - Ulcer Index: mean-Ulcer portfolio
+        - Conditional Value at Risk: mean-CVaR portfolio, mean-expected shortfall portfolio, minimum CVaR portfolio,
+          maximum STARR portfolio
+        - Conditional Drawdown at Risk: mean-CDaR portfolio, minimum CDaR portfolio
+        - Maximum Drawdown: minimum maximum drawdown portfolio
+        - Average Drawdown: minimum average drawdown portfolio
 
         Referenced against:
         - skfolio, MeanRisk: https://skfolio.org/generated/skfolio.optimization.MeanRisk.html
@@ -3409,6 +3645,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                `get_look_through_exposure` shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per asset and for the portfolio, the Weight, Expected Return,
@@ -3425,8 +3666,8 @@ class OptimizationConstruction:
           stabilized as in Ben-Ameur and Neto (2007): every sorted order of the returns gives a linear lower bound of
           the measure, which is added where the linear programme's solution needs it. The semideviation and the
           Ulcer Index have continuous gradients and are minimized with SLSQP.
-        - The maximum ratio maximizes (μ - r_f)'y subject to ρ(y) ≤ 1 and the weight constraints, with y = κw and
-          κ > 0, then takes w = y / κ (Charnes and Cooper, 1962).
+        - The maximum ratio maximizes $$mu' * y - r_f * sum(y)$$ subject to $$rho(y) <= 1$$ and the weight constraints,
+          with $$y = kappa * w$$ and $$kappa > 0$$, then takes $$w = y / kappa$$ (Charnes and Cooper, 1962).
         - The risk measures are per period of the chosen frequency and not annualized;
           the drawdowns of the Ulcer Index, the CDaR and the maximum and average drawdown
           are those of the uncompounded cumulative return (the sum of the returns, as in
@@ -3440,9 +3681,9 @@ class OptimizationConstruction:
           boundary period when αT is not a whole number (Rockafellar and Uryasev,
           2002), as in the expected shortfall contributions.
         - Riskfolio-Lib's MAD is half of the mean absolute deviation and its lower partial
-          moments divide by T - 1, and skfolio's lower partial moment is below the mean;
+          moments divide by $$T - 1$$, and skfolio's lower partial moment is below the mean;
           those scale the measure but leave the weights the same. The Gini mean
-          difference here is that of the Risk module, Σ_i Σ_j |X_i - X_j| / (T(T - 1)).
+          difference here is that of the Risk module, $$sum(i=1..T, sum(j=1..T, abs(X_i - X_j))) / (T * (T - 1))$$.
         - The risk free rate is the Toolkit's, averaged over the returns and converted to
           a rate per period. For the maximum ratio, some portfolio within the constraints
           needs an average return above it; otherwise the method returns an error that
@@ -3510,6 +3751,7 @@ class OptimizationConstruction:
                 maximum_weight,
                 sector_bounds,
                 country_bounds,
+                look_through,
             ),
             net_exposure=net_exposure,
             gross_exposure=gross_exposure,
@@ -3553,26 +3795,26 @@ class OptimizationConstruction:
         Calculate the corner portfolios of the efficient frontier with the critical line
         algorithm of Markowitz (1956).
 
-        These are the exact points where an asset enters or leaves the portfolio. Between two
-        neighbouring corners the efficient weights move along a straight line, so the corners
-        describe the whole long-only (or bounded) frontier without a grid of target returns. The
-        minimum variance portfolio (the last corner) and the maximum Sharpe ratio portfolio
-        follow from them exactly.
+        The critical line algorithm of Markowitz (1956) finds the corner portfolios of the efficient frontier, the
+        exact points where an asset enters or leaves the portfolio. Between two neighbouring corners the efficient
+        weights move along a straight line, so the corners describe the whole long-only (or bounded) frontier without
+        a grid of target returns. The minimum variance portfolio (the last corner) and the maximum Sharpe ratio
+        portfolio follow from them exactly.
 
-        Every efficient portfolio minimizes ½ w'Σw - λ μ'w subject to the weights summing to
-        one and lying between their bounds, for some λ ≥ 0, the risk tolerance (the inverse
-        of the risk aversion). The algorithm starts at the portfolio with the highest
-        expected return (λ = ∞) and lowers λ. For the assets strictly between their bounds
-        (the free assets F, the others B are at a bound) the first-order conditions are a
-        linear system. The formula is as follows, with e a vector of ones:
+        Every efficient portfolio minimizes ½ w'Σw - λ μ'w subject to the weights summing to one and lying between
+        their bounds, for some λ ≥ 0, the risk tolerance (the inverse of the risk aversion). The algorithm starts at
+        the portfolio with the highest expected return (λ = ∞) and lowers λ. For the assets strictly between their
+        bounds (the free assets F, the others B are at a bound) the first-order conditions are a linear system.
+
+        The formula for the first-order conditions of the free assets is as follows:
 
         - Sigma_FF * w_F + gamma * e = lambda * mu_F - Sigma_FB * w_B
         - e' * w_F = 1 - e' * w_B
 
-        so the weights are affine in λ until a free asset reaches a bound or the gradient
-        (Σw)_j - λ μ_j + γ of a bound asset changes sign, which frees it. That λ is a corner.
-        On the line between two corners the Sharpe ratio has a single stationary point,
-        which gives the maximum Sharpe ratio portfolio in closed form.
+        Where e is a vector of ones and $$gamma$$ the multiplier of the budget constraint. The weights are therefore
+        affine in λ until a free asset reaches a bound or the gradient (Σw)_j - λ μ_j + γ of a bound asset changes
+        sign, which frees it. That λ is a corner. On the line between two corners the Sharpe ratio has a single
+        stationary point, which gives the maximum Sharpe ratio portfolio in closed form.
 
         For more information, see the following papers:
 
@@ -3649,7 +3891,7 @@ class OptimizationConstruction:
         Notes:
         - The critical line algorithm takes the weight bounds and the budget only; for
           sector, country, gross exposure or turnover constraints use
-          get_efficient_frontier, which solves each target return numerically.
+          `get_efficient_frontier`, which solves each target return numerically.
         - λ is in the units of the annualized expected returns and covariance. The first
           corner is optimal for every λ at or above its own, and the last one, at λ = 0,
           is the minimum variance portfolio, so it is listed twice.
@@ -3723,40 +3965,39 @@ class OptimizationConstruction:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
         Calculate the weights of a worst-case (robust) mean-variance portfolio.
 
-        It is the portfolio that is optimal for the least favourable expected returns within a
-        confidence region around the estimates, instead of for the estimates themselves. The
-        expected returns are the noisiest input of a mean-variance optimization, and the worst
-        case penalizes the portfolios whose return rests most on them.
+        A worst-case (robust) mean-variance portfolio is optimal for the least favourable expected returns within a
+        confidence region around the estimates, instead of for the estimates themselves. The expected returns are the
+        noisiest input of a mean-variance optimization, and the worst case penalizes the portfolios whose return rests
+        most on them.
 
-        With μ the annualized expected returns, Σ the annualized covariance matrix, P the
-        periods per year, Σ_μ the covariance of the annualized average over T periods, α the
-        confidence level and n the number of assets, the formula of the worst-case return R(w)
-        is as follows:
+        The formula for the worst-case return $$R(w)$$ is as follows:
 
         - Ellipsoid Return = mu' * w - kappa * sqrt(w' * Sigma_mu * w)
-        - Box Return = mu' * w - delta' * abs(w)
-        - where Sigma_mu = Sigma * P / T
-        - where kappa^2 = Chi Sq Inv(alpha, n)
-        - where delta_i = Phi_inv((1 + alpha) / 2) * sqrt(Sigma_{mu,ii})
+        - Box Return = mu' * w - sum(i=1..n, delta_i * abs(w_i))
+        - Sigma_mu = Sigma * P / T
+        - kappa = sqrt(Chi Sq Inv(alpha, n))
+        - delta_i = Phi_inv((1 + alpha) / 2) * sqrt(Sigma_{mu,ii})
 
-        The ellipsoid gives the lowest return over the joint confidence ellipsoid of the n
-        expected returns (Goldfarb and Iyengar, 2003), the box the lowest return when each
-        expected return can lie anywhere in its own confidence interval (Tütüncü and Koenig,
-        2004). Chi Sq Inv(α, n) is the α quantile of the chi-squared distribution with n degrees
-        of freedom and Phi_inv the inverse of the standard normal distribution function.
+        Where $$mu$$ is the annualized expected returns, $$Sigma$$ the annualized covariance matrix, P the periods per
+        year, $$Sigma_mu$$ the covariance of the annualized average over T periods, $$alpha$$ the confidence level and n
+        the number of assets. $$Chi Sq Inv(alpha, n)$$ is the $$alpha$$ quantile of the chi-squared distribution with n
+        degrees of freedom and $$Phi_inv$$ the
+        inverse of the standard normal distribution function. The ellipsoid gives the lowest return over the joint
+        confidence ellipsoid of the n expected returns (Goldfarb and Iyengar, 2003), the box the lowest return when
+        each expected return can lie anywhere in its own confidence interval (Tütüncü and Koenig, 2004).
 
-        The objectives replace the expected return μ'w by R(w):
+        The objectives replace the expected return $$mu' * w$$ by $$R(w)$$:
 
-        - The maximum Sharpe ratio: maximize (R(w) - r_f) / √(w'Σw), solved with the
+        - The maximum Sharpe ratio: maximize $$(R(w) - r_f) / sqrt(w' * Sigma * w)$$, solved with the
           Charnes-Cooper transformation (Charnes and Cooper, 1962).
-        - The utility: maximize R(w) - (λ/2) w'Σw with λ the risk aversion.
-        - The minimum variance: minimize w'Σw subject to R(w) ≥ the target return.
-
-        R(w) is concave, so every objective is a convex problem, solved with SLSQP.
+        - The utility: maximize $$R(w) - (lambda / 2) * w' * Sigma * w$$ with $$lambda$$ the risk aversion.
+        - The minimum variance: minimize $$w' * Sigma * w$$ subject to $$R(w)$$ being at least the target return.
 
         For more information, see the following papers:
 
@@ -3767,8 +4008,7 @@ class OptimizationConstruction:
         - Charnes, A. and Cooper, W. W. (1962). "Programming with Linear Fractional
           Functionals." Naval Research Logistics Quarterly, 9(3-4), 181-186.
 
-        Also known as: robust mean-variance, robust Markowitz, max-min portfolio,
-        uncertainty set optimization.
+        Also known as: robust mean-variance, robust Markowitz.
 
         Referenced against:
         - Riskfolio-Lib, Portfolio.wc_optimization (box): https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/portfolio.html#Portfolio.Portfolio.wc_optimization
@@ -3864,6 +4104,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                `get_look_through_exposure` shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per asset and for the portfolio, the Weight, Expected Return,
@@ -3884,10 +4129,11 @@ class OptimizationConstruction:
           the full Σ_μ here equals its full-matrix option.
         - With the ellipsoid, Σ_μ = Σ × (periods per year) / T is proportional to Σ, so
           every Sharpe ratio falls by the same κ √((periods per year) / T) and the
-          maximum Sharpe portfolio equals that of get_maximum_sharpe_weights. The
+          maximum Sharpe portfolio equals that of `get_maximum_sharpe_weights`. The
           ellipsoid changes the weights of the utility and minimum variance objectives,
           and the box changes those of all three.
         - skfolio's EmpiricalMuUncertaintySet shares the ellipsoid κ² = χ²_n(α) and Σ_μ = Σ / T.
+        - $$R(w)$$ is concave, so every objective is a convex problem, solved with SLSQP.
 
         As an example:
 
@@ -3951,6 +4197,7 @@ class OptimizationConstruction:
                 maximum_weight,
                 sector_bounds,
                 country_bounds,
+                look_through,
             ),
             net_exposure=net_exposure,
             gross_exposure=gross_exposure,
@@ -4015,31 +4262,29 @@ class OptimizationConstruction:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
         Calculate the weights of the distributionally robust mean-CVaR portfolio.
 
-        It is the portfolio that minimizes the expected loss plus the risk aversion times the
-        Conditional Value at Risk (CVaR) under the least favourable distribution of the returns
-        within a Wasserstein ball around the historical returns. The historical returns are one
-        sample of the distribution; the ball holds every distribution that lies within a
-        transport distance ε of it, so the portfolio is protected against distributions with
-        heavier losses than the sample happened to show.
+        The distributionally robust mean-CVaR portfolio minimizes the expected loss plus the risk aversion times the
+        Conditional Value at Risk (CVaR) under the least favourable distribution of the returns within a Wasserstein
+        ball around the historical returns. The historical returns are one sample of the distribution; the ball holds
+        every distribution that lies within a transport distance ε of it, so the portfolio is protected against
+        distributions with heavier losses than the sample happened to show.
 
-        With X = ξ'w the portfolio return, α the tail probability, ρ the risk aversion and
-        ε the radius, the weights minimize
-
-        - sup over Q in the ball of E_Q[-X] + ρ CVaR_α,Q(-X),
-
-        where the distance between two distributions is the least average 1-norm change
+        With $$X = xi' * w$$ the portfolio return, $$alpha$$ the tail probability, $$rho$$ the risk aversion and
+        $$epsilon$$ the radius, the weights minimize the largest value of $$E_Q(-X) + rho * CVaR_{alpha,Q}(-X)$$ over
+        the distributions Q in the ball, where the distance between two distributions is the least average 1-norm change
         in the returns of the assets that turns one into the other (the type-1
         Wasserstein distance), and returns stay at or above -100%. Mohajerin Esfahani
         and Kuhn (2018) show that this worst case is a linear programme: with the CVaR written as
-        min over τ of τ + E[max(-X - τ, 0)] / α the loss is the maximum of two
-        linear pieces, and its worst case is min λε + Σ s_t / T over λ ≥ 0 with s_t bounding
+        the minimum over $$tau$$ of $$tau + E(max(-X - tau, 0)) / alpha$$ the loss is the maximum of two
+        linear pieces, and its worst case is the minimum of $$lambda * epsilon + sum(t=1..T, s_t) / T$$ over
+        $$lambda >= 0$$, with $$s_t$$ bounding
         each piece in period t after the most harmful shift of the returns. Per asset that
-        shift is either none or down to -100%, so the programme has n + 2 + T + 2n
-        variables and is solved exactly with HiGHS. At a radius of 0 it is the historical
+        shift is either none or down to -100%, so the worst case is found exactly. At a radius of 0 it is the historical
         mean-CVaR portfolio.
 
         For more information, see the following papers:
@@ -4106,6 +4351,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                `get_look_through_exposure` shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per asset and for the portfolio, the Weight, Expected Return,
@@ -4116,7 +4366,7 @@ class OptimizationConstruction:
         Notes:
         - The radius is in returns per period, so it depends on the frequency. For a
           long-only portfolio and a small radius the worst case adds
-          ε (1 + ρ / α) max_i w_i to the historical objective: the least
+          $$epsilon * (1 + rho / alpha) * max(w_i)$$ to the historical objective: the least
           favourable distribution moves the asset with the largest weight down in the
           tail periods, which favours spreading the weights. With daily returns a radius
           of about 0.002 or more already gives equal weights, so the default is 0.0005
@@ -4174,6 +4424,7 @@ class OptimizationConstruction:
                 maximum_weight,
                 sector_bounds,
                 country_bounds,
+                look_through,
             ),
             net_exposure=net_exposure,
             gross_exposure=gross_exposure,
@@ -4217,15 +4468,17 @@ class OptimizationConstruction:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
         Calculate the weights of the maximum diversification portfolio.
 
-        It is the fully invested portfolio with the highest diversification ratio, the weighted
-        average volatility of its assets divided by its own volatility. The ratio is one for a
-        single asset and grows as the assets move less together, so the portfolio holds the
-        assets that diversify each other most. It needs no expected returns, and when every
-        asset has the same Sharpe ratio it is also the maximum Sharpe ratio portfolio.
+        The maximum diversification portfolio of Choueifaty and Coignard (2008) is the fully invested portfolio with
+        the highest diversification ratio, the weighted average volatility of its assets divided by its own
+        volatility. The ratio is one for a single asset and grows as the assets move less together, so the portfolio
+        holds the assets that diversify each other most. It needs no expected returns, and when every asset has the
+        same Sharpe ratio it is also the maximum Sharpe ratio portfolio.
 
         The weights maximize DR(w) = w'σ / √(w'Σw) subject to the weights summing to one
         and lying between the minimum and maximum weight, with σ the volatilities of the
@@ -4311,6 +4564,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                `get_look_through_exposure` shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per asset and for the portfolio, the Weight, Expected Return,
@@ -4366,6 +4624,7 @@ class OptimizationConstruction:
                 maximum_weight,
                 sector_bounds,
                 country_bounds,
+                look_through,
             ),
             net_exposure=net_exposure,
             gross_exposure=gross_exposure,
@@ -4400,25 +4659,24 @@ class OptimizationConstruction:
         maximum_turnover: float | None = None,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
         Calculate the weights of the portfolio of the Toolkit's assets that follows the
         benchmark most closely.
 
-        It is the fully invested portfolio with the lowest tracking error, the volatility of its
-        return minus the benchmark's. With the information ratio as the objective it is instead
-        the portfolio with the highest information ratio, the expected return above the
-        benchmark per unit of tracking error, which is what an active manager measured against
-        the benchmark maximizes.
+        The minimum tracking error portfolio is the fully invested portfolio with the lowest tracking error, the
+        volatility of its return minus the benchmark's (Roll, 1992). With the information ratio as the objective it is
+        instead the portfolio with the highest information ratio, the expected return above the benchmark per unit of
+        tracking error, which is what an active manager measured against the benchmark maximizes.
 
-        The tracking error is TE(w) = √Var(R w - r_b) = √(w'Σ_AA w - 2 w'Σ_Ab + σ_b²), with
-        Σ_AA the annualized covariance matrix of the assets, Σ_Ab their covariances with the
-        benchmark and σ_b² the benchmark's variance. The information ratio is
-        (w'μ + (1 - Σw) r_f - μ_b) / TE(w), with μ and μ_b the annualized expected returns
-        and the part not invested at the risk free rate r_f, which leaves the tracking error
-        as it is. The weights sum to the net exposure, one by default, and lie between the
-        minimum and maximum weight; the benchmark is the Toolkit's (SPY by default) and is
-        not one of the assets.
+        The tracking error is $$TE(w) = sqrt(var(R * w - r_b))$$, which equals
+        $$sqrt(w' * Sigma_AA * w - 2 * w' * Sigma_Ab + sigma_b^2)$$, with $$Sigma_AA$$ the annualized covariance matrix
+        of the assets, $$Sigma_Ab$$ their covariances with the benchmark and $$sigma_b^2$$ the benchmark's variance.
+        The information ratio is $$(w' * mu + (1 - sum(w)) * r_f - mu_b) / TE(w)$$, with $$mu$$ and $$mu_b$$ the
+        annualized expected returns
+        and the part not invested at the risk free rate $$r_f$$, which leaves the tracking error as it is.
 
         For more information, see the following papers:
 
@@ -4429,8 +4687,7 @@ class OptimizationConstruction:
         - Grinold, R.C. and Kahn, R.N. (2000). "Active Portfolio Management." 2nd edition,
           McGraw-Hill.
 
-        Also known as: index tracking, benchmark tracking, minimum active risk, maximum
-        information ratio portfolio.
+        Also known as: index tracking, benchmark tracking, minimum active risk portfolio.
 
         Referenced against:
         - skfolio, BenchmarkTracker (tracking error): https://skfolio.org/generated/skfolio.optimization.BenchmarkTracker.html
@@ -4513,6 +4770,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                `get_look_through_exposure` shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per asset and for the portfolio, the Weight, Expected Return,
@@ -4525,9 +4787,11 @@ class OptimizationConstruction:
           have a return, with the returns of a period in which one market is closed carried,
           compounded, into the next.
         - With the sample covariance the tracking error equals the annualized standard
-          deviation (ddof=1) of the historical active returns R w - r_b.
+          deviation (with $$n - 1$$ in the denominator) of the historical active returns $$R * w - r_b$$.
         - The information ratio needs an asset that expects more than the benchmark;
           otherwise no portfolio has a positive information ratio and an error is raised.
+        - The weights sum to the net exposure, one by default, and lie between the minimum and maximum weight.
+        - The benchmark is the Toolkit's (SPY by default) and is not one of the assets.
 
         As an example:
 
@@ -4582,6 +4846,7 @@ class OptimizationConstruction:
                 maximum_weight,
                 sector_bounds,
                 country_bounds,
+                look_through,
             ),
             net_exposure=net_exposure,
             gross_exposure=gross_exposure,
@@ -4637,19 +4902,21 @@ class OptimizationConstruction:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
         Calculate the weights of the growth optimal (Kelly) portfolio.
 
-        It is the fully invested portfolio with the highest expected logarithmic growth of
-        wealth, which in the long run ends up with more wealth than any other strategy with near
-        certainty. Because the full Kelly portfolio is volatile and sensitive to errors in the
-        expected returns, investors often hold a fraction of it (fractional Kelly) and keep the
-        rest in cash.
+        The growth optimal portfolio, the Kelly criterion of Kelly (1956) applied to a portfolio, is the fully
+        invested portfolio with the highest expected logarithmic growth of wealth, which in the long run ends up with
+        more wealth than any other strategy with near certainty (Breiman, 1961). Because the full Kelly portfolio is
+        volatile and sensitive to errors in the expected returns, investors often hold a fraction of it (fractional
+        Kelly) and keep the rest in cash.
 
         The exact method maximizes the average log return over the historical returns,
-        (1/T) Σ ln(1 + r_t'w). The approximate method maximizes its second-order
-        approximation w'μ - ½ w'Σw, which is a mean-variance portfolio with a risk aversion
+        $$sum(t=1..T, ln(1 + r_t' * w)) / T$$. The approximate method maximizes its second-order
+        approximation $$w' * mu - w' * Sigma * w / 2$$, which is a mean-variance portfolio with a risk aversion
         of one; it uses the expected returns and covariance matrix instead of the returns
         themselves. Both keep the weights summing to one and between the minimum and
         maximum weight. The weights are then multiplied by the fraction and the remainder,
@@ -4742,6 +5009,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                `get_look_through_exposure` shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per asset, for the Cash (when the fraction is not one) and for the
@@ -4754,7 +5026,7 @@ class OptimizationConstruction:
           assets that happened to grow fastest; a fraction below one or a maximum weight
           tempers that. The expected returns only enter the approximate method; the
           exact method uses the returns themselves.
-        - The log growth is the average of ln(1 + r) per period times the number of periods
+        - The log growth is the average of $$ln(1 + r)$$ per period times the number of periods
           in a year, so the growth of daily returns is comparable to that of monthly ones.
         - The weight bounds, sector and country bounds and exposures apply to the full
           Kelly portfolio; the fraction then scales it, so the weights sum to the fraction
@@ -4806,6 +5078,7 @@ class OptimizationConstruction:
                 maximum_weight,
                 sector_bounds,
                 country_bounds,
+                look_through,
             ),
             net_exposure=net_exposure,
             gross_exposure=gross_exposure,
@@ -4854,16 +5127,17 @@ class OptimizationConstruction:
         include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
         Calculate the weights of the resampled efficient portfolio (Michaud resampling).
 
-        It is the average of the optimal weights over many return histories that could have been
-        observed instead of the actual one. A single optimization takes the estimated expected
-        returns and covariances at face value and piles into the assets whose estimates happen
-        to be highest; averaging over resampled histories only gives an asset a large weight
-        when it earns it in most of them, which makes the weights more diversified and more
-        stable from one estimate to the next.
+        The resampled efficient portfolio of Michaud (1998) is the average of the optimal weights over many return
+        histories that could have been observed instead of the actual one. A single optimization takes the estimated
+        expected returns and covariances at face value and piles into the assets whose estimates happen to be highest;
+        averaging over resampled histories only gives an asset a large weight when it earns it in most of them, which
+        makes the weights more diversified and more stable from one estimate to the next.
 
         Every draw has as many periods as the returns. With parametric resampling, as in
         Michaud, the draws come from a multivariate normal distribution with the
@@ -4975,6 +5249,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                `get_look_through_exposure` shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per asset and for the portfolio, the Weight (the average over
@@ -5050,6 +5329,7 @@ class OptimizationConstruction:
                 maximum_weight,
                 sector_bounds,
                 country_bounds,
+                look_through,
             ),
             net_exposure=net_exposure,
             gross_exposure=gross_exposure,
@@ -5095,19 +5375,20 @@ class OptimizationConstruction:
         gross_exposure: float | None = None,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
     ) -> pd.DataFrame:
         """
         Calculate the Black-Litterman expected returns and the weights they lead to.
 
-        The model of Black and Litterman (1992) starts from the returns at which holding the market portfolio is
-        optimal and moves them towards the views of the investor, in proportion to the confidence in each. Historical
-        average returns make mean-variance weights extreme and unstable; starting from the market keeps the weights at
-        the market weights without views, and only the views move them away.
+        Historical average returns make mean-variance weights extreme and unstable. Black-Litterman expected returns start
+        from the returns at which holding the market portfolio is optimal, so that without views the weights are the
+        market weights, and only the views of the investor move them away, in proportion to the confidence in each.
 
         Views are absolute ({"AAPL": 0.10}: AAPL returns 10% a year in total, risk free rate included) or relative
         ({"AAPL-MSFT": 0.02}: AAPL beats MSFT by 2% a year). Without a confidence, a view is as uncertain as the
-        variance of the view portfolio scaled by tau, the uncertainty of the implied returns relative to the
-        covariance (He and Litterman, 1999); a confidence c scales that by (1 - c) / c, the method of Idzorek (2005)
+        variance of the view portfolio scaled by $$tau$$, the uncertainty of the implied returns relative to the
+        covariance (He and Litterman, 1999); a confidence c scales that by $$(1 - c) / c$$, the method of Idzorek (2005)
         in the closed form of Walters (2014), so a confidence of 0.5 keeps that uncertainty and one close to 1 moves
         the return all the way to the view. The risk aversion is 2.5 by default, the value He and Litterman (1999) use
         for the world market, or the one the benchmark implies, its annualized average excess return over its
@@ -5116,23 +5397,23 @@ class OptimizationConstruction:
         amount and leaves the weights unchanged; an absolute view is compared with the implied total return, so there
         it matters.
 
-        The Black-Litterman Model combines the implied returns of the market with views on the assets. The implied
-        excess returns are the reverse optimization of the market weights: the returns for which the market portfolio
-        is the mean-variance optimum. A Bayesian update then blends them with the views, each weighed by its
-        uncertainty.
+        The Black-Litterman Model of Black and Litterman (1992) combines the implied returns of the market with views on
+        the assets. The implied excess returns are the reverse optimization of the market weights: the returns for which
+        the market portfolio is the mean-variance optimum. A Bayesian update then blends them with the views, each weighed
+        by its uncertainty.
 
-        The formula for the Black-Litterman Model starts from the implied returns Pi, with delta the risk aversion,
-        Sigma the annualized covariance matrix of the assets, w_m the market weights and r_f the risk free rate, which
-        makes them total returns like the absolute views:
+        The formula for the Black-Litterman Model starts from the implied returns Pi, with $$delta$$ the risk aversion,
+        $$Sigma$$ the annualized covariance matrix of the assets, $$w_m$$ the market weights and $$r_f$$ the risk free
+        rate, which makes them total returns like the absolute views:
 
         - Pi = delta * Sigma * w_m + r_f
 
-        Every view k is a row p_k of the matrix P, the weights of its view portfolio, with the view return Q_k and the
-        uncertainty Omega_k from tau and the confidence c_k:
+        Every view k is a row $$p_k$$ of the matrix P, the weights of its view portfolio, with the view return $$Q_k$$ and
+        the uncertainty $$Omega_k$$ from $$tau$$ and the confidence $$c_k$$:
 
         - Omega_k = tau * p_k' * Sigma * p_k * (1 - c_k) / c_k
 
-        The posterior returns mu move the implied returns towards the views, and M is the uncertainty that remains in
+        The posterior returns $$mu$$ move the implied returns towards the views, and M is the uncertainty that remains in
         them:
 
         - mu = Pi + tau * Sigma * P' * (P * tau * Sigma * P' + Omega)^(-1) * (Q - P * Pi)
@@ -5141,7 +5422,7 @@ class OptimizationConstruction:
 
         A view moves not only the assets it names but every asset correlated with them, which is what keeps the
         weights balanced: a view that AAPL will do well also lifts the expected return of correlated stocks such as
-        MSFT. Without views M = tau * Sigma and the weights are the market weights.
+        MSFT. Without views $$M = tau * Sigma$$ and the weights are the market weights.
 
         The Augmented Black-Litterman Model of Cheung (2009) takes views on factors next to, or instead of, views on
         the assets. The assets and the factors, by default the five factors of Fama and French (Mkt-RF, SMB, HML, RMW
@@ -5149,22 +5430,22 @@ class OptimizationConstruction:
         factor ({"HML": 0.03}, value beats growth by 3% a year) moves every asset through its covariance with that
         factor.
 
-        The formula for the Augmented Black-Litterman Model starts from the implied returns Pi of the assets and Pi_f
-        of the factors, the factor premiums the market portfolio implies, with delta the risk aversion, Sigma the
-        annualized covariance matrix of the assets, Sigma_f that of the factors, B the loadings of the assets on the
-        factors, w_m the market weights and r_f the risk free rate:
+        The formula for the Augmented Black-Litterman Model starts from the implied returns Pi of the assets and $$Pi_f$$
+        of the factors, the factor premiums the market portfolio implies, with $$delta$$ the risk aversion, $$Sigma$$ the
+        annualized covariance matrix of the assets, $$Sigma_f$$ that of the factors, B the loadings of the assets on the
+        factors, $$w_m$$ the market weights and $$r_f$$ the risk free rate:
 
         - Pi = delta * Sigma * w_m + r_f
         - Pi_f = delta * Sigma_f * B' * w_m
 
-        It stacks the two into Pi_a, with the covariance Sigma_a that holds Sigma, B * Sigma_f, its transpose and
-        Sigma_f as its four blocks, and the views on assets and factors as the rows of P_a with the view returns Q and
-        the uncertainties Omega_k from tau and the confidence c_k:
+        It stacks the two into $$Pi_a$$, with the covariance $$Sigma_a$$ that holds $$Sigma$$, $$B * Sigma_f$$, its
+        transpose and $$Sigma_f$$ as its four blocks, and the views on assets and factors as the rows of $$P_a$$ with the
+        view returns Q and the uncertainties $$Omega_k$$ from $$tau$$ and the confidence $$c_k$$:
 
         - Omega_k = tau * p_k' * Sigma_a * p_k * (1 - c_k) / c_k
         - mu_a = Pi_a + tau * Sigma_a * P_a' * (P_a * tau * Sigma_a * P_a' + Omega)^(-1) * (Q - P_a * Pi_a)
 
-        The posterior returns of the assets are the asset part of mu_a. Factor views are premiums, without the risk
+        The posterior returns of the assets are the asset part of $$mu_a$$. Factor views are premiums, without the risk
         free rate; without factor views and with the factors left out, it is the Black-Litterman Model itself.
 
         The Bayesian Black-Litterman Model of Kolm and Ritter (2017) puts the views on the factors of a factor model
@@ -5172,22 +5453,22 @@ class OptimizationConstruction:
         the prior factor premiums, the views update those premiums, and the asset returns follow from the model. It
         takes views on the factors only, never on the assets, and needs no market weights.
 
-        The formula for the Bayesian Black-Litterman Model starts from the prior factor premiums mu_f, the historical
-        average factor returns with uncertainty tau * Sigma_f, and the views on the factors as the rows of P with the
-        view returns Q and the uncertainties Omega; the posterior premiums Pi_hat and their uncertainty S_hat are:
+        The formula for the Bayesian Black-Litterman Model starts from the prior factor premiums $$mu_f$$, the historical
+        average factor returns with uncertainty $$tau * Sigma_f$$, and the views on the factors as the rows of P with the
+        view returns Q and the uncertainties Omega; the posterior premiums $$Pi_hat$$ and their uncertainty $$S_hat$$ are:
 
         - S_hat = tau * Sigma_f - tau * Sigma_f * P' * (P * tau * Sigma_f * P' + Omega)^(-1) * P * tau * Sigma_f
         - Pi_hat = mu_f + tau * Sigma_f * P' * (P * tau * Sigma_f * P' + Omega)^(-1) * (Q - P * mu_f)
 
-        The asset returns and their covariance follow from the factor model, with alpha the intercepts, B the loadings
+        The asset returns and their covariance follow from the factor model, with $$alpha$$ the intercepts, B the loadings
         and D the residual variances of the assets:
 
         - mu = alpha + B * Pi_hat
         - Sigma_Post = B * Sigma_f * B' + D + B * S_hat * B'
 
-        Without views the expected return of every asset is its average return, alpha + B * mu_f, and the weights are
-        the mean-variance portfolio of mu and Sigma_Post; a view on a factor moves every asset in proportion to its
-        loading on that factor.
+        Without views the expected return of every asset is its average return, $$alpha + B * mu_f$$, and the weights are
+        the mean-variance portfolio of $$mu$$ and $$Sigma_Post$$; a view on a factor moves every asset in proportion to
+        its loading on that factor.
 
         For more information, see the following papers:
 
@@ -5197,8 +5478,10 @@ class OptimizationConstruction:
           Portfolios." Goldman Sachs Investment Management Research.
         - Black-Litterman Model: Idzorek, T. (2005). "A Step-by-Step Guide to the Black-Litterman Model: Incorporating
           User-Specified Confidence Levels." Working paper.
-        - Black-Litterman Model: Walters, J. (2014). "The Black-Litterman Model in Detail." https://ssrn.com/abstract=1314585
-        - Augmented Black-Litterman Model: Cheung, W. (2009). "The Augmented Black-Litterman Model: A Ranking-Free Approach to Factor-Based Portfolio Construction and Beyond." https://ssrn.com/abstract=1347648
+        - Black-Litterman Model: Walters, J. (2014). "The Black-Litterman Model in Detail." SSRN Working Paper
+          1314585.
+        - Augmented Black-Litterman Model: Cheung, W. (2009). "The Augmented Black-Litterman Model: A Ranking-Free
+          Approach to Factor-Based Portfolio Construction and Beyond." SSRN Working Paper 1347648.
         - Bayesian Black-Litterman Model: Kolm, P. and Ritter, G. (2017). "On the Bayesian Interpretation of
           Black-Litterman." European Journal of Operational Research, 258(2), 564-572.
 
@@ -5225,12 +5508,16 @@ class OptimizationConstruction:
                 between 0 and 1. Defaults to None, which sets each view's uncertainty to the
                 variance of the view scaled by tau.
             market_weights (dict[str, float] | None, optional): The market weight per asset.
-                Defaults to None, which uses the market capitalizations of the assets.
+                Defaults to None, which uses today's market capitalizations of the assets
+                (whatever the date range) in one currency: that of the Toolkit, or otherwise
+                USD at the latest exchange rate. Pass the weights of another date to weigh
+                the assets as they were then.
             risk_aversion (float | str, optional): The risk aversion δ of the market, or
                 "market" for the one the benchmark implies, (E[r_m] - r_f) / σ²_m, with
                 the benchmark's arithmetic average return and variance (ddof=1) per
-                period both annualized by the number of periods in a year. Defaults to
-                2.5.
+                period both annualized by the number of periods in a year, on the periods
+                of the assets' returns (a benchmark return of a period that is left out is
+                carried into the next one, compounded). Defaults to 2.5.
             tau (float, optional): The uncertainty of the implied returns relative to the
                 covariance matrix. Defaults to 0.05.
             method (str, optional): The model. Options are: "standard" (Black-Litterman Model, views on assets),
@@ -5302,6 +5589,11 @@ class OptimizationConstruction:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                `get_look_through_exposure` shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
 
         Returns:
             pd.DataFrame: Per asset its Market Weight, Implied Return, Black-Litterman Return
@@ -5321,16 +5613,16 @@ class OptimizationConstruction:
           the risk free rate over the period, as that implies no positive risk aversion.
         - The factor models are estimated on the periods in which the assets and the
           factors all have a return.
-        - The augmented model agrees with Riskfolio-Lib's augmented_black_litterman (with τ =
+        - The augmented model agrees with Riskfolio-Lib's `augmented_black_litterman` (with τ =
           1 / T, its choice) when the loadings hold no intercept: Riskfolio-Lib adds the
           intercepts to the posterior returns when they do, which Cheung (2009) does not.
           It does not invert the stacked covariance, which is singular when an asset is
           itself a factor (the benchmark and Mkt-RF), where Riskfolio-Lib's inverse
           loses its accuracy.
         - The Bayesian model takes the prior N(μ_f, τΣ_f); Riskfolio-Lib's
-          black_litterman_bayesian takes N(μ_f, Σ_f) with views of uncertainty
+          `black_litterman_bayesian` takes N(μ_f, Σ_f) with views of uncertainty
           τ p'Σ_f p, τ = 1 / T, which gives the result here with a tau of 1 and a confidence
-          of T / (T + 1) for every view.
+          of $$T / (T + 1)$$ for every view.
 
         As an example:
 
@@ -5374,11 +5666,11 @@ class OptimizationConstruction:
         assets = covariance_matrix.index.tolist()
 
         if risk_aversion == "market":
-            benchmark = self._get_benchmark_returns(period)
+            benchmark = self._get_benchmark_returns(period, returns.index)
             if benchmark is None:
                 raise ValueError("The market risk aversion needs a benchmark.")
             risk_aversion = optimization_model.get_market_implied_risk_aversion(
-                benchmark.reindex(returns.index),
+                benchmark,
                 self._get_periods_per_year(period, returns.index),
                 risk_free_rate,
             )
@@ -5420,6 +5712,7 @@ class OptimizationConstruction:
                     maximum_weight,
                     sector_bounds,
                     country_bounds,
+                    look_through,
                 ),
                 net_exposure=net_exposure,
                 gross_exposure=gross_exposure,
@@ -5444,8 +5737,17 @@ class OptimizationConstruction:
             profile = self._get_profile(
                 "pass the market weights of the assets with market_weights"
             )
-            market = pd.to_numeric(
-                profile.loc["Market Capitalization"].reindex(assets), errors="coerce"
+            # Market caps in different listing currencies are only comparable in one.
+            market_caps, currency = (
+                self._market_cap_function()
+                if self._market_cap_function is not None
+                else None
+            ) or (profile.loc["Market Capitalization"], "")
+            market = pd.to_numeric(market_caps.reindex(assets), errors="coerce")
+            logger.warning(
+                "The market weights are the assets' market capitalizations of today%s, "
+                "whatever the date range; pass market_weights for those of another date.",
+                f" in {currency}" if currency else "",
             )
         if market.isna().any():
             missing = ", ".join(market[market.isna()].index)
@@ -5491,6 +5793,7 @@ class OptimizationConstruction:
                 maximum_weight,
                 sector_bounds,
                 country_bounds,
+                look_through,
             ),
             net_exposure=net_exposure,
             gross_exposure=gross_exposure,
@@ -5509,3 +5812,230 @@ class OptimizationConstruction:
             axis=1,
         )
         return self._round(table, rounding)
+
+    @handle_errors
+    def get_weight_limit_check(
+        self,
+        weights: dict[str, float] | None = None,
+        minimum_weight: float | dict[str, float] = 0.0,
+        maximum_weight: float | dict[str, float] = 1.0,
+        sector_bounds: dict[str, tuple[float, float]] | None = None,
+        country_bounds: dict[str, tuple[float, float]] | None = None,
+        net_exposure: float = 1.0,
+        gross_exposure: float | None = None,
+        current_weights: dict[str, float] | None = None,
+        maximum_turnover: float | None = None,
+        include_benchmark: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+        *,
+        look_through: bool = False,
+    ) -> pd.DataFrame:
+        """
+        Check weights against the limits the optimizers take: per limit the value the weights
+        give it, the limit and how far the value is over or under it.
+
+        The optimizers find weights that meet a set of limits; this checks weights that already exist, such as
+        those held now or those of a proposal, against the same limits. The weights are checked as they are given:
+        they are not scaled to sum to one and nothing is optimized. Every limit is read as the optimizers read it:
+
+        - Per asset, the weight $$w_i$$ against `minimum_weight` and `maximum_weight`.
+        - Per sector and country with bounds, the total weight of its assets, the sum of their $$w_i$$.
+        - The net exposure $$sum(i=1..N, w_i)$$, which the optimizers hold at exactly `net_exposure`.
+        - The gross exposure $$sum(i=1..N, abs(w_i))$$ against `gross_exposure`, when given.
+        - The turnover $$sum(i=1..N, abs(w_i - w_{0,i}))$$ from the current weights $$w_{0,i}$$ against
+          `maximum_turnover`, when there are current weights.
+
+        For more information, see the following paper, which the turnover is defined as in:
+
+        - Lobo, M. S., Fazel, M. and Boyd, S. (2007). "Portfolio Optimization with Linear
+          and Fixed Transaction Costs." Annals of Operations Research, 152(1), 341-365.
+
+        Also known as: constraint check, limit check, compliance check, mandate check,
+        investment guideline check.
+
+        Data source:
+        - FinancialModelingPrep, Company Profile Data (profile):
+          https://site.financialmodelingprep.com/developer/docs/stable/profile-symbol
+
+        Args:
+            weights (dict[str, float] | None, optional): The weight per asset to check, e.g.
+                {"AAPL": 0.38, "MSFT": 0.62}; an asset left out has a weight of 0. Defaults to
+                None, which uses the latest weights of the Portfolio the Toolkit came from, as
+                they are (the same weights the turnover is then measured from). Without
+                such a Portfolio the weights are needed: equal weights are not assumed, as
+                they are nobody's holdings. A latest weight the Portfolio does not know (a
+                holding has no price) is refused for an asset that is checked, not read as 0.
+            minimum_weight (float | dict[str, float], optional): The lowest weight of
+                every asset, or per asset, e.g. {"AAPL": 0.05} (the others keep 0); a
+                negative value allows short positions. Defaults to 0.
+            maximum_weight (float | dict[str, float], optional): The highest weight of
+                every asset, or per asset, e.g. {"AAPL": 0.3} (the others keep 1).
+                Defaults to 1.
+            sector_bounds (dict[str, tuple[float, float]] | None, optional): The minimum
+                and maximum total weight per sector, e.g. {"Technology": (0, 0.4)}, with
+                the sector of each asset from its company profile. Defaults to None.
+            country_bounds (dict[str, tuple[float, float]] | None, optional): The minimum
+                and maximum total weight per country, named in full or by its two-letter
+                code, e.g. {"United States": (0, 0.6)}, with the country of each asset
+                from its company profile. Defaults to None.
+            net_exposure (float, optional): The sum the weights should have: 1 for a fully
+                invested portfolio, 0 for a market neutral one. Defaults to 1.
+            gross_exposure (float | None, optional): The highest sum of the absolute
+                weights, e.g. 1.6 for a 130/30 portfolio. Defaults to None, no limit.
+            current_weights (dict[str, float] | None, optional): The weights held now,
+                e.g. {"AAPL": 0.5, "MSFT": 0.5} (an asset left out is not held), which
+                the turnover is measured from. Defaults to None, which uses the latest
+                weights of the Portfolio the Toolkit came from when a maximum turnover
+                needs them.
+            maximum_turnover (float | None, optional): The highest turnover
+                Σ |w_i - w0_i| from the current weights, e.g. 0.2 to trade at most 10%
+                of the portfolio each way. Defaults to None, no limit.
+            include_benchmark (bool, optional): Whether to include the benchmark as an
+                asset. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the Toolkit's rounding.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+            look_through (bool, optional): Whether the sector and country bounds count
+                a fund by what it holds, its sector or country weights as
+                `get_look_through_exposure` shows them, instead of by its profile, which
+                holds the sector of its manager and the country it is registered in. Passed
+                by name. Defaults to False.
+
+        Returns:
+            pd.DataFrame: Per limit the Value the weights give it, its Minimum and Maximum
+            (NaN where there is none), the Difference (the value minus the limit it is
+            outside of: positive when over the maximum, negative when under the minimum,
+            0 when within) and the Result in words: "Within", "No limit" or the difference
+            in percentage points, e.g. "8 percentage points over".
+
+        Notes:
+        - A value is compared with its limit as the optimizers compare the weights they
+          find, within their tolerance of 1e-8, so the weights an optimizer returns pass
+          the limits it was given. Weights copied from a rounded table can be outside a
+          limit by that rounding; a Difference smaller than the rounding is shown unrounded.
+        - Each row checks one limit, within that tolerance. Whether any weights can meet
+          all the limits together, which an optimizer checks before it starts, is another
+          question and not asked here: limits that contradict each other are checked row
+          by row, and so is a net exposure of 0 without short positions, which only a
+          portfolio that holds nothing meets.
+        - Limits that cannot be read (a value that is not a finite number, a minimum above
+          its maximum) are refused.
+        - The sector and country of each asset are those of its company profile, as for
+          the optimizers (an asset without one, such as the benchmark, is in none). With
+          `look_through=True` they are what the assets hold, also as for the optimizers:
+          the Value of a sector or country is $$sum(i=1..N, s_{i,g} * w_i)$$, a fund by its
+          share $$s_{i,g}$$ in it and a stock fully towards its own.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT", "JNJ", "XOM"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+        )
+
+        toolkit.portfolio.get_weight_limit_check(
+            weights={"AAPL": 0.38, "MSFT": 0.32, "JNJ": 0.2, "XOM": 0.1},
+            maximum_weight=0.3,
+            sector_bounds={"Technology": (0, 0.6)},
+            current_weights={"AAPL": 0.25, "MSFT": 0.25, "JNJ": 0.25, "XOM": 0.25},
+            maximum_turnover=0.2,
+        )
+        ```
+
+        Which returns:
+
+        | Limit             |   Value |   Minimum |   Maximum |   Difference | Result                    |
+        |:------------------|--------:|----------:|----------:|-------------:|:--------------------------|
+        | Weight AAPL       |    0.38 |         0 |       0.3 |         0.08 | 8 percentage points over  |
+        | Weight MSFT       |    0.32 |         0 |       0.3 |         0.02 | 2 percentage points over  |
+        | Weight JNJ        |    0.2  |         0 |       0.3 |         0    | Within                    |
+        | Weight XOM        |    0.1  |         0 |       0.3 |         0    | Within                    |
+        | Sector Technology |    0.7  |         0 |       0.6 |         0.1  | 10 percentage points over |
+        | Net Exposure      |    1    |         1 |       1   |         0    | Within                    |
+        | Turnover          |    0.4  |       nan |       0.2 |         0.2  | 20 percentage points over |
+        """
+        assets = self._get_assets(include_benchmark)
+        latest = (self._portfolio_weights or {}).get("daily", pd.DataFrame())
+        # A weight the Portfolio does not know is not a weight of 0: for an asset that is
+        # checked it is refused where it would be read, as the weights to check or the
+        # weights to trade from. An asset the Portfolio does not hold has a weight of 0.
+        unknown = (
+            []
+            if latest.empty
+            else [
+                asset
+                for asset in latest.columns[latest.iloc[-1].isna()]
+                if asset in assets
+            ]
+        )
+        if unknown and (
+            weights is None
+            or (current_weights is None and maximum_turnover is not None)
+        ):
+            # The benchmark by its ticker: handle_errors reads an error that names the
+            # Benchmark as a benchmark that is not set.
+            names = [
+                str(
+                    self._benchmark_name
+                    if asset == BENCHMARK_TICKER and self._benchmark_name
+                    else asset
+                )
+                for asset in unknown
+            ]
+            raise ValueError(
+                "The latest weights of the Portfolio are unknown for "
+                f"{', '.join(names)} (a holding has no price); pass "
+                + ("the weights to check" if weights is None else "current_weights")
+                + " instead."
+            )
+        if weights is None and latest.empty:
+            # Equal weights, the default of the measures of a portfolio, are no holdings
+            # to check: a row could read "Within" for weights nobody has.
+            raise ValueError(
+                "No weights are given and the Toolkit does not come from a Portfolio, so "
+                "there are no weights to check: pass the weights."
+            )
+        if weights is None:
+            # As they are, which the turnover is measured from as well, and not scaled to
+            # one as for the measures of a fully invested portfolio (_resolve_weights).
+            given = latest.iloc[-1].reindex(assets).fillna(0).astype(float)
+        else:
+            given = pd.Series(weights, dtype=float)
+            unknown = [asset for asset in given.index if asset not in assets]
+            if unknown:
+                raise ValueError(
+                    f"The weights name assets that are not loaded: {', '.join(unknown)}."
+                )
+            given = given.reindex(assets, fill_value=0.0)
+        table = optimization_model.get_weight_limit_check(
+            given,
+            **self._get_constraints(
+                assets,
+                minimum_weight,
+                maximum_weight,
+                sector_bounds,
+                country_bounds,
+                look_through,
+            ),
+            net_exposure=net_exposure,
+            gross_exposure=gross_exposure,
+            current_weights=self._get_current_weights(
+                current_weights, assets, maximum_turnover is not None
+            ),
+            maximum_turnover=maximum_turnover,
+        )
+        rounded = self._round(table, rounding)
+        # A difference smaller than the rounding is kept (to ten decimals, past the
+        # tolerance of the comparison), so that it does not read as 0 next to the Result
+        # that names it.
+        rounded["Difference"] = rounded["Difference"].where(
+            rounded["Difference"] != 0, table["Difference"].round(10)
+        )
+        return rounded

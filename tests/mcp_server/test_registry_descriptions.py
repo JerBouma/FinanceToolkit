@@ -582,7 +582,7 @@ def test_the_tool_listing_stays_small():
     }
 
     assert max(sizes.values()) <= MAXIMUM_TOOL_CHARACTERS, sizes
-    assert sum(sizes.values()) <= 250_000  # noqa: PLR2004
+    assert sum(sizes.values()) <= 200_000  # noqa: PLR2004
 
 
 def test_docstring_arguments_are_read_without_their_defaults():

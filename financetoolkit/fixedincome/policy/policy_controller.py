@@ -38,24 +38,45 @@ class PolicyFixedIncome:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Retrieves the Euribor rates, short for Euro Interbank Offered Rate: the interest rates at which a panel of
+        Retrieve the Euribor rates, short for Euro Interbank Offered Rate: the interest rates at which a panel of
         European banks lend funds to one another in the interbank market.
 
-        These rates are fixed daily by the European Money Markets Institute (EMMI) and serve as a benchmark for
-        various financial products and contracts, including mortgages, loans, and derivatives, across the Eurozone.
+        The Euro Interbank Offered Rate (Euribor) is the rate at which a panel of European banks lend unsecured funds to
+        one another. It answers what banks pay for term funding in euro, and with that what floating-rate mortgages,
+        loans and derivatives across the euro area pay, as many of them reset to a Euribor rate plus a margin.
 
-        Euribor is fixed for maturities of one week to 12 months; this method returns the 1, 3, 6 and 12-month
-        rates as monthly averages of the daily fixings, from the European Central Bank, as decimals. Longer
-        maturities carry a term premium but also reflect where markets expect short rates to go, so the curve
-        inverts when cuts are expected.
+        The European Money Markets Institute (EMMI) determines it every day with a hybrid methodology: each panel bank
+        contributes a rate per maturity from its own eligible transactions in the unsecured euro money market, the
+        volume-weighted average rate where it has enough of them, and otherwise from transactions in nearby maturities
+        or from earlier dates, and EMMI combines the contributions into the Euribor of that maturity. The European
+        Central Bank publishes the monthly averages of those fixings for 1, 3, 6 and 12 months, and the real
+        (inflation-adjusted) counterpart of the 3-month rate. Like other money market rates, Euribor is a simple annual
+        interest rate on an actual/360 day count, as a decimal.
 
-        For more information, see for example: https://data.ecb.europa.eu/data/datasets/FM/FM.M.U2.EUR.RT.MM.EURIBOR6MD_.HSTA
+        The longer maturities carry a term premium, but they also reflect where markets expect short rates to go, so the
+        curve inverts when rate cuts are expected. Euribor follows the ECB's deposit facility rate closely, with the
+        3-month rate moving ahead of policy decisions the market anticipates. Compare it with the ECB's policy rates and
+        the euro short-term rate: Euribor is an unsecured rate between banks, so it includes a premium for the credit
+        risk of the panel banks, which widens in a banking crisis, as in 2008 and in the euro area debt crisis, when the
+        spread of Euribor over the expected policy rate rose sharply.
+
+        The monthly averages smooth the daily fixings, so a change of policy within a month shows partly in that month
+        and partly in the next. The rate is a benchmark rather than a traded price, so it says what panel banks pay, not
+        what every bank or borrower pays. The real rate deflates the nominal one with inflation and is negative whenever
+        inflation runs above it, which tells more about the stance of monetary policy than the nominal rate does. The
+        ECB rates and the Federal Reserve rates of the same module, and the corporate borrowing cost, are close
+        relatives.
+
+        For more information, see the following source:
+
+        - European Money Markets Institute, Euribor methodology:
+          https://www.emmi-benchmarks.eu/benchmarks/euribor/methodology/
 
         Also known as: euro interbank offered rate, eurozone money market.
 
         Data source:
         - European Central Bank, Euribor 1-month, 3-month, 6-month and 1-year, historical close, average of observations
-          through period (FM/M.U2.EUR.RT.MM.EURIBOR1MD_.HSTA to EURIBOR1YD_):
+          through period (FM/`M.U2.EUR.RT.MM.EURIBOR1MD_.HSTA` to EURIBOR1YD_):
           https://data.ecb.europa.eu/data/datasets/FM
 
         Args:
@@ -79,6 +100,10 @@ class PolicyFixedIncome:
 
         Returns:
             pandas.DataFrame: DataFrame containing the Euribor rates for the specified maturities.
+
+        Notes:
+        - The 1, 3, 6 and 12-month rates are monthly averages of the daily fixings, from the European Central Bank,
+          as decimals.
 
         As an example:
 
@@ -190,10 +215,12 @@ class PolicyFixedIncome:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Retrieves the key interest rates the Governing Council of the ECB sets for the euro
+        Retrieve the key interest rates the Governing Council of the ECB sets for the euro
         area: what banks pay to borrow from and receive to deposit with the central bank.
 
-        The available rates are:
+        The key interest rates of the European Central Bank (ECB) are the rates its Governing Council sets for the
+        euro area, published by the ECB. They are what banks pay to borrow from the central bank and what they
+        receive on money they deposit with it, quoted as simple annual rates. There are three of them:
 
         - Main refinancing operations (refinancing)
         - Marginal lending facility (lending)
@@ -202,26 +229,27 @@ class PolicyFixedIncome:
         The main refinancing operations (MRO) rate is the interest rate banks
         pay when they borrow money from the ECB for one week. When they do this,
         they have to provide collateral to guarantee that the money will be paid back.
+        It was the ECB's headline policy rate while money markets were short of liquidity, as the overnight rates
+        traded close to it; with ample excess liquidity it lies above the market rates and matters mostly to the banks
+        that still borrow in the weekly operations.
 
         The marginal lending facility rate is the interest rate banks pay when they
-        borrow from the ECB overnight. When they do this, they have to provide collateral,
-        for example securities, to guarantee that the money will be paid back.
+        borrow from the ECB overnight against collateral such as securities. It forms the top
+        of the corridor of the key rates: a bank with collateral never has to pay more than this rate for overnight
+        money, so it caps the overnight market rates, and banks use the facility little, as a last resort.
 
-        The deposit facility rate is one of the three interest rates the ECB sets every
-        six weeks as part of its monetary policy. The rate defines the interest banks
-        receive for depositing money with the central bank overnight.
+        The deposit facility rate is the interest banks receive for depositing money with the
+        central bank overnight. It forms the bottom of the corridor of the key rates, with the
+        marginal lending rate at the top and the main refinancing rate in between, and the
+        Governing Council reviews it, with the other key rates, every six weeks as part of its
+        monetary policy. With ample excess liquidity in the banking system the deposit facility
+        rate is the rate that steers money markets: the euro short-term rate (€STR) trades just
+        below it. The main refinancing rate matters more when banks rely on the ECB's weekly
+        operations for funding.
 
-        With ample excess liquidity in the banking system the deposit facility rate is the
-        rate that steers money markets: the euro short-term rate (€STR) trades just below it.
-        The marginal lending rate forms the top of the corridor and the deposit facility rate
-        the bottom, with the main refinancing rate in between; the main refinancing rate
-        matters more when banks rely on the ECB's weekly operations for funding.
+        For more information, see the following sources:
 
-        The rates change on the dates the Governing Council's decisions take effect. Weekly,
-        monthly, quarterly and yearly data hold the rate in force on the last day of each
-        period, so the current period shows the rate so far.
-
-        See source: https://data.ecb.europa.eu/main-figures/
+        - European Central Bank, Main figures: https://data.ecb.europa.eu/main-figures/
 
         Also known as: ECB rates, deposit facility rate.
 
@@ -253,6 +281,11 @@ class PolicyFixedIncome:
 
         Returns:
             pd.DataFrame: A DataFrame containing the ECB rates.
+
+        Notes:
+        - The rates change on the dates the Governing Council's decisions take effect. Weekly, monthly, quarterly
+          and yearly data hold the rate in force on the last day of each period, so the latest period shows the
+          rate so far.
 
         As an example:
 
@@ -331,11 +364,10 @@ class PolicyFixedIncome:
         the overnight rates at which US banks and other institutions borrow dollars,
         unsecured or against Treasury collateral.
 
-        The federal funds market consists of domestic unsecured borrowings in U.S. dollars
-        by depository institutions from other depository institutions and certain other
-        entities, primarily government-sponsored enterprises.
-
-        The following rates are available:
+        The Federal Reserve rates are the overnight reference rates the Federal Reserve Bank of
+        New York publishes for the US dollar money markets: what banks and other institutions pay
+        to borrow dollars for one night, either unsecured or against Treasury collateral. Each is
+        a simple annual rate on an actual/360 day count. There are five of them:
 
         - Effective Federal Funds Rate (EFFR)
         - Overnight Bank Funding Rate (OBFR)
@@ -343,38 +375,42 @@ class PolicyFixedIncome:
         - Broad General Collateral Rate (BGCR)
         - Secured Overnight Financing Rate (SOFR)
 
-        The effective federal funds rate (EFFR) is calculated as a volume-weighted median
-        of overnight federal funds transactions reported in the FR 2420 Report of Selected
-        Money Market Rates.
+        The Effective Federal Funds Rate (EFFR) is the volume-weighted median of overnight federal funds transactions
+        reported in the FR 2420 Report of Selected Money Market Rates. It is unsecured: the federal funds market
+        consists of domestic unsecured borrowings in U.S. dollars by depository institutions from other depository
+        institutions and certain other entities, primarily government-sponsored enterprises. The Federal Open Market
+        Committee sets its target range for this rate.
 
-        The overnight bank funding rate (OBFR) is calculated as a volume-weighted median
-        of overnight federal funds transactions, Eurodollar transactions, and the
-        domestic deposits reported as “Selected Deposits” in the FR 2420 Report.
+        The Overnight Bank Funding Rate (OBFR) is the volume-weighted median of overnight federal funds transactions,
+        Eurodollar transactions and the domestic deposits reported as "Selected Deposits" in the FR 2420 Report. Like
+        the EFFR it is unsecured, and it covers a broader set of bank borrowing: with the Eurodollar deposits it shows
+        what banks pay for unsecured overnight dollars at home and abroad. It stays close to the EFFR, so a gap between
+        the two points to strain in the funding of banks outside the federal funds market.
 
-        The TGCR is calculated as a volume-weighted median of transaction-level
-        tri-party repo data collected from the Bank of New York Mellon.
+        The Tri-Party General Collateral Rate (TGCR) is the volume-weighted median of transaction-level tri-party repo
+        data collected from the Bank of New York Mellon: overnight repurchase agreements secured by Treasuries. The
+        cash lenders in the tri-party market are mostly money market funds, so it is the rate those funds earn on cash
+        lent against Treasuries, and it usually lies close to the rate of the Federal Reserve's overnight reverse
+        repurchase facility, the alternative those funds have.
 
-        The BGCR is calculated as a volume-weighted median of transaction-level
-        tri-party repo data collected from the Bank of New York Mellon as well
-        as GCF Repo transaction data obtained from the U.S. Department of the
-        Treasury's Office of Financial Research (OFR).
+        The Broad General Collateral Rate (BGCR) is the volume-weighted median of the tri-party repo transactions behind
+        the TGCR, overnight repurchase agreements secured by Treasuries, plus the GCF Repo transaction data obtained from
+        the U.S. Department of the Treasury's Office of Financial Research (OFR). The GCF Repo trades are centrally
+        cleared trades between dealers, so the BGCR adds the interdealer market to the TGCR; the two usually lie within a
+        few basis points of each other and of SOFR, and a BGCR well above the TGCR shows dealers paying more for cash.
 
-        The SOFR is calculated as a volume-weighted median of transaction-level
-        tri-party repo data collected from the Bank of New York Mellon as well as
-        GCF Repo transaction data and data on bilateral Treasury repo transactions
-        cleared through FICC's DVP service, which are obtained from the U.S.
-        Department of the Treasury's Office of Financial Research (OFR).
+        The Secured Overnight Financing Rate (SOFR) is the volume-weighted median of the transactions behind the BGCR
+        plus the bilateral Treasury repo transactions cleared through FICC's DVP service, which the OFR also provides:
+        the broadest measure of the cost of borrowing cash overnight against Treasuries.
 
-        The New York Fed publishes the rates for the prior business day on the New
-        York Fed's website between 8:00 and 9:00 a.m.
+        SOFR is the US dollar reference rate that replaced dollar LIBOR in loans and derivatives. Being a repo rate,
+        it can jump at month and quarter ends and when reserves get scarce, so the
+        spread between its 1st and 99th percentiles, or between SOFR and the EFFR, shows strain in
+        the repo market.
 
-        SOFR is the US dollar reference rate that replaced dollar LIBOR in loans and derivatives.
-        Being secured by Treasuries, it usually trades a few basis points from the effective federal
-        funds rate but jumps at month and quarter ends and when reserves get scarce, so the spread
-        between its 1st and 99th percentiles, or between SOFR and the EFFR, is watched as a sign of
-        strain in the repo market.
+        For more information, see the following sources:
 
-        See source: https://www.newyorkfed.org/markets/reference-rates/
+        - Federal Reserve Bank of New York, Reference Rates: https://www.newyorkfed.org/markets/reference-rates/
 
         Also known as: Fed rates, federal funds rate, FOMC rate.
 
@@ -409,6 +445,10 @@ class PolicyFixedIncome:
         Returns:
             pd.DataFrame: A DataFrame containing the Federal Reserve rates including the rate,
                 percentiles, volume and upper and lower bounds.
+
+        Notes:
+        - The New York Fed publishes the rates for the prior business day on its website between 8:00 and
+          9:00 a.m.
 
         As an example:
 

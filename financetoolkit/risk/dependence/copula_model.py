@@ -37,8 +37,10 @@ def get_tail_dependence_coefficient(
     Coefficient answers that specific question: the probability that one series is
     in extreme distress, given that the other one already is.
 
-    - Upper Tail Dependence: lambda_U = lim_(u -> 1) P(F_B(B) > u | F_A(A) > u)
-    - Lower Tail Dependence: lambda_L = lim_(u -> 0) P(F_B(B) <= u | F_A(A) <= u)
+    - Upper Tail Dependence: $$lambda_U$$, the limit as u rises to 1 of the probability that
+      $$F_B(B) > u$$ given that $$F_A(A) > u$$
+    - Lower Tail Dependence: $$lambda_L$$, the limit as u falls to 0 of the probability that
+      $$F_B(B) <= u$$ given that $$F_A(A) <= u$$
 
     Where `F_A` and `F_B` are the marginal (cumulative) distributions of `series_a`
     and `series_b`. `lambda_L` is generally the more relevant figure for risk
@@ -185,8 +187,8 @@ def get_pseudo_observations(series: pd.Series) -> pd.Series:
 
     - u_i = Rank(x_i) / (n + 1)
 
-    Where Rank(x_i) is the ascending rank of observation i among the n
-    observations in the series. Dividing by (n + 1) rather than n keeps every
+    Where $$Rank(x_i)$$ is the ascending rank of observation i among the n
+    observations in the series. Dividing by ($$n + 1$$) rather than n keeps every
     pseudo-observation strictly inside (0, 1), which every copula function in
     this module requires (several are undefined at exactly 0 or 1).
 
@@ -277,7 +279,7 @@ def get_gaussian_copula_density(
     - z_u = Phi_inv(u)
     - z_v = Phi_inv(v)
 
-    Where z_u and z_v are the standard normal quantiles (Phi_inv)
+    Where $$z_u$$ and $$z_v$$ are the standard normal quantiles ($$Phi_inv$$)
     of the pseudo-observations, and rho is the (linear) correlation parameter.
     Note that a gaussian copula has zero tail dependence for any rho strictly
     below 1 -- see `get_tail_dependence_coefficient`.
@@ -401,7 +403,7 @@ def get_student_t_copula_density(
     - x = T_inv(u)
     - y = T_inv(v)
 
-    Where x and y are the Student-T quantiles (T_inv, with nu degrees of freedom) of the
+    Where x and y are the Student-T quantiles ($$T_inv$$, with $$nu$$ degrees of freedom) of the
     pseudo-observations, rho is the correlation parameter, nu = `dof` the degrees of
     freedom and Gamma the gamma function. Unlike the gaussian copula, the Student-T copula has symmetric,
     nonzero tail dependence -- see `get_tail_dependence_coefficient`.
@@ -613,7 +615,7 @@ def get_clayton_copula_density(
 
     - c(u, v) = (1 + theta) * (u * v)^(-1 - theta) * (u^(-theta) + v^(-theta) - 1)^(-1 / theta - 2)
 
-    Where theta > 0 controls the strength of dependence (theta -> 0 is
+    Where $$theta > 0$$ controls the strength of dependence (theta -> 0 is
     independence, theta -> infinity is perfect dependence). The Clayton copula
     has nonzero *lower* tail dependence only (see
     `get_clayton_copula_parameters`), making it well suited to modeling joint
@@ -752,7 +754,7 @@ def get_gumbel_copula_density(
     - s = a^(1 / theta)
     - C = exp(-s)
 
-    Where theta >= 1 controls the strength of dependence (theta = 1 is
+    Where $$theta >= 1$$ controls the strength of dependence ($$theta = 1$$ is
     independence, theta -> infinity is perfect dependence). The Gumbel copula
     has nonzero *upper* tail dependence only (see
     `get_gumbel_copula_parameters`), making it well suited to modeling joint
@@ -901,7 +903,7 @@ def get_frank_copula_density(
 
     Where theta (any nonzero real number) controls both the strength and sign
     of dependence -- unlike Clayton and Gumbel, Frank can represent negative
-    dependence (theta < 0). The Frank copula has *zero* tail dependence in
+    dependence ($$theta < 0$$). The Frank copula has *zero* tail dependence in
     both tails, making it a flexible baseline for dependence that is
     concentrated in the middle of the distribution rather than the extremes.
 

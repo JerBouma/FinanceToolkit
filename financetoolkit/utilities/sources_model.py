@@ -155,7 +155,7 @@ SETTING_TYPES = (type(None), bool, int, float, str, bytes, date, datetime)
 
 def record_source(source: str) -> None:
     """
-    Records that data of a source is used, inside collect_sources; does nothing outside.
+    Records that data of a source is used, inside `collect_sources`; does nothing outside.
 
     Args:
         source (str): The source, as the cache names it (see policy_model), or a host.
@@ -187,7 +187,7 @@ def source_of_url(url: str) -> str:
 
 def record_url(url: str) -> None:
     """
-    Records the source of a URL that is requested, inside collect_sources.
+    Records the source of a URL that is requested, inside `collect_sources`.
 
     Args:
         url (str): The URL requested.
@@ -197,11 +197,30 @@ def record_url(url: str) -> None:
 
 
 @contextmanager
+def without_sources() -> Generator[None]:
+    """
+    Runs the block without adding its sources to the ones `collect_sources` collects: for
+    lookups of details the answer does not show, such as the currency a ticker is listed in,
+    so an answer names only the sources of its own data. An instance that keeps the data of
+    the lookup still names its source when a later call shows that data (see `track_sources`).
+
+    Yields:
+        None: Nothing.
+    """
+    token = _SOURCES.set(set() if _SOURCES.get() is not None else None)
+
+    try:
+        yield
+    finally:
+        _SOURCES.reset(token)
+
+
+@contextmanager
 def collect_sources() -> Generator[set[str]]:
     """
     Collects the sources of the data used while the block runs, whether it is retrieved,
     read from the cache, or reused from an instance that retrieved it before (see
-    track_sources), including in the worker threads the block starts.
+    `track_sources`), including in the worker threads the block starts.
 
     Yields:
         set[str]: The sources, filled while the block runs.
@@ -329,12 +348,12 @@ def _state_of(value: Any) -> tuple[int, ...]:
 
 def _traced(function: Callable) -> Callable:
     """
-    Wraps a method so that, inside collect_sources, the sources of the data it uses are
+    Wraps a method so that, inside `collect_sources`, the sources of the data it uses are
     also recorded when that data was retrieved by an earlier call and kept on the instance.
 
     The method records what it retrieves itself. Each attribute it assigns that holds data
     keeps the sources recorded while it ran, and a later call of any method that reads that
-    attribute records them again. Outside collect_sources the method runs as it is.
+    attribute records them again. Outside `collect_sources` the method runs as it is.
 
     Args:
         function (Callable): The method.
@@ -362,6 +381,7 @@ def _traced(function: Callable) -> Callable:
 
         # Copied rather than iterated, as worker threads can assign attributes meanwhile.
         before = {name: _state_of(value) for name, value in state.copy().items()}
+        traced_before = provenance.copy()
         token = _SOURCES.set(sources)
 
         try:
@@ -372,10 +392,13 @@ def _traced(function: Callable) -> Callable:
 
             if sources:
                 for name, value in state.copy().items():
+                    # An attribute a method called here assigned keeps the sources that method
+                    # recorded, as only its own data is in it.
                     if (
                         name != PROVENANCE_ATTRIBUTE
                         and before.get(name) != _state_of(value)
                         and not isinstance(value, SETTING_TYPES)
+                        and provenance.get(name) == traced_before.get(name)
                     ):
                         provenance[name] = provenance.get(name, frozenset()) | sources
 

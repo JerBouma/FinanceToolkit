@@ -109,15 +109,16 @@ def _window_statistics(
     workspace: _Workspace | None = None,
 ) -> np.ndarray:
     """
-    The ADF statistic t = β̂ / SE(β̂) of the lagged level for every window [start, end] of the
-    levels, as an (ends × starts) array, minus infinity where the window has no variation or
-    fewer than `minimum_rows` regression rows (at least the regressors plus one), so that the
-    largest statistic per end is a plain maximum.
+    The ADF statistic $$t = hat(beta) / SE(hat(beta))$$ of the lagged level for every window from
+    start to end of the levels, as an array of ends by starts, minus infinity where the window has
+    no variation or fewer than `minimum_rows` regression rows (at least the regressors plus one),
+    so that the largest statistic per end is a plain maximum.
 
-    With the Cholesky factor X'X = LL' and Lz = X'y, the coefficient of the last regressor (the
-    lagged level) is β̂ = z_k / L_kk and its variance s²·(X'X)⁻¹_kk = s² / L_kk², so
-    t = z_k / s with s² = (y'y - z'z) / (m - k): a forward substitution per window, done for
-    all windows at once over the (few) regressors. Every step writes into a plane of the
+    With the Cholesky factor $$X' * X = L * L'$$ and $$L * z = X' * y$$, the coefficient of the last
+    regressor (the lagged level) is $$hat(beta) = z_k / L_{k,k}$$ and its variance, the k-th diagonal
+    element of $$s^2 * (X' * X)^(-1)$$, is $$s^2 / L_{k,k}^2$$, so $$t = z_k / s$$ with
+    $$s^2 = (y' * y - z' * z) / (m - k)$$: a forward substitution per window, done for all windows
+    at once over the (few) regressors. Every step writes into a plane of the
     `workspace`, so the returned array is only valid until the next call with it.
     """
     workspace = workspace if workspace is not None else _Workspace()
@@ -202,7 +203,7 @@ def get_recursive_adf_statistics(
     behind the SADF test of Phillips, Wu and Yu (2011) and the GSADF test of Phillips, Shi and
     Yu (2015).
 
-    The formula is as follows, for the ADF regression on the window of observations r_1 to r_2:
+    The formula is as follows, for the ADF regression on the window of observations $$r_1$$ to $$r_2$$:
 
     - Delta y_t = alpha + beta * y(t-1) + sum(i=1..`lags`, gamma_i * Delta y(t-i)) + epsilon_t
     - ADF(r_1, r_2) = hat(beta) / SE(hat(beta))
@@ -210,7 +211,7 @@ def get_recursive_adf_statistics(
     - BSADF(r_2) = max(ADF(r_1, r_2))
 
     The forward ADF takes the window from the first observation. BSADF takes the maximum over
-    r_1 from 0 to r_2 - w + 1, every window of at least w observations that ends at r_2.
+    $$r_1$$ from 0 to $$r_2 - w + 1$$, every window of at least w observations that ends at $$r_2$$.
 
     Referenced against:
     - statsmodels, adfuller: https://www.statsmodels.org/stable/generated/statsmodels.tsa.stattools.adfuller.html
@@ -360,7 +361,7 @@ def get_bubble_test(
     - SADF = max(ADF(0, r_2))
     - GSADF = max(BSADF(r_2))
 
-    with SADF the maximum over r_2 from w - 1 to T - 1 and GSADF the maximum over r_2, every
+    with SADF the maximum over $$r_2$$ from $$w - 1$$ to $$T - 1$$ and GSADF the maximum over $$r_2$$, every
     window of at least w observations. The p-value is the share of the simulated statistics
     at least as large.
 
@@ -449,11 +450,11 @@ def get_bubble_episodes(
     - Bubble(r_2) = 1 if BSADF(r_2) > CV(r_2)
     - Minimum Duration = max(1, Round(ln(T)))
 
-    with CV(r_2) the `confidence` quantile of the simulated BSADF at r_2 (GSADF); for SADF the
-    forward statistic ADF(0, r_2) is compared with its own quantile. An episode starts at the
+    with $$CV(r_2)$$ the `confidence` quantile of the simulated BSADF at $$r_2$$ (GSADF); for SADF the
+    forward statistic $$ADF(0, r_2)$$ is compared with its own quantile. An episode starts at the
     first date above the critical value and ends at the last date before it falls back;
-    episodes shorter than the minimum duration, by default the rounded ln(T) observations
-    (delta = 1 in the delta * log(T) rule of PSY), are left out.
+    episodes shorter than the minimum duration, by default the rounded $$ln(T)$$ observations
+    ($$delta = 1$$ in the $$delta * log(T)$$ rule of PSY), are left out.
 
     Referenced against:
     - RiskLabAI, get_bsadf_sequence: https://github.com/RiskLabAI/RiskLabAI.py/blob/v3.2.0/src/RiskLabAI/features/structural_breaks/structural_breaks.py#L434
@@ -557,7 +558,7 @@ def get_chow_dickey_fuller_statistics(
     - D_t(tau) = 0 if t <= tau
     - DFC(tau) = hat(delta) / SE(hat(delta))
 
-    with SE from the residuals of the regression over all T - 1 changes and tau the break
+    with SE from the residuals of the regression over all $$T - 1$$ changes and $$tau$$ the break
     date.
 
     Args:
@@ -653,12 +654,12 @@ def get_chow_dickey_fuller_test(
     Breitung, 2012; the supremum over break dates as in Andrews, 1993), with critical values
     simulated under a random walk.
 
-    The formula is as follows, with DFC(tau) of `get_chow_dickey_fuller_statistics`:
+    The formula is as follows, with $$DFC(tau)$$ of `get_chow_dickey_fuller_statistics`:
 
     - SDFC = max(DFC(tau))
 
-    with the maximum over tau from floor(`trim` * T) to T - 1 - floor(`trim` * T). The break
-    date is the tau of the maximum; the p-value is the share of the simulated SDFC statistics
+    with the maximum over $$tau$$ from floor(`trim` * T) to T - 1 - floor(`trim` * T). The break
+    date is the $$tau$$ of the maximum; the p-value is the share of the simulated SDFC statistics
     at least as large.
 
     Args:

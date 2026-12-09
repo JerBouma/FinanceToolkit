@@ -15,7 +15,7 @@ from datetime import datetime, timedelta
 from http.client import RemoteDisconnected
 from io import StringIO
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote, unquote
+from urllib.parse import parse_qs, quote, unquote, urlparse
 
 import numpy as np
 import pandas as pd
@@ -86,7 +86,7 @@ def log_server_errors_once() -> Generator[None]:
 def _log_server_error(kind: int | str, message: str, *args) -> None:
     """
     Logs a server error, once per kind (a status code, or "not json") within
-    log_server_errors_once.
+    `log_server_errors_once`.
 
     Args:
         kind (int | str): What failed, which decides whether it was logged in this call.
@@ -99,6 +99,91 @@ def _log_server_error(kind: int | str, message: str, *args) -> None:
             return
         logged.add(kind)
     logger.error(message, *args)
+
+
+# The error frames of get_financial_data for a request the plan or the key leaves without its
+# data, a reason the user can act on, with how it reads in the warning.
+UNANSWERED_REQUESTS = {
+    "LIMIT REACH": "the API limit of the plan was reached",
+    "BANDWIDTH LIMIT REACH": "the bandwidth limit of the plan was reached",
+}
+
+
+# What a refused API key means for an answer, said once per call rather than per request.
+REFUSED_API_KEY_MESSAGE = (
+    "FinancialModelingPrep refused the API key, so the data only FinancialModelingPrep holds "
+    "is missing from the answer."
+)
+
+
+def report_refused_api_key() -> None:
+    """
+    Reports that FinancialModelingPrep refused the API key, once within
+    `log_server_errors_once`: a fact about the key rather than about any one request, so it names
+    no endpoint or symbol. Where to get a key follows for users of the package
+    (`logger_model.FOR_PACKAGE_USERS`), which the MCP server leaves out of its answers.
+    """
+    logged = _server_errors_logged.get()
+
+    if logged is not None:
+        if "INVALID API KEY" in logged:
+            return
+        logged.add("INVALID API KEY")
+
+    logger.error(REFUSED_API_KEY_MESSAGE)
+    logger.error(
+        "Obtain an API key for free or get 15% off the Premium plans by using the following "
+        "affiliate link, which also supports the project: https://www.jeroenbouma.com/fmp",
+        extra=logger_model.FOR_PACKAGE_USERS,
+    )
+
+
+def _unanswered(url: str, error: str) -> pd.DataFrame:
+    """
+    The error frame of a request that FinancialModelingPrep left without its data (see
+    `UNANSWERED_REQUESTS`), with a warning naming the endpoint and symbol, once per error,
+    endpoint and symbol within `log_server_errors_once`; a refused key is reported once as a fact
+    about the key (`report_refused_api_key`), and a probe (`error_model.probe_requests`) not at all.
+    It is logged here, where every request passes, so that a dataset built from several
+    requests (the dividends next to the prices) never reads the error as an answer without
+    saying so.
+
+    Args:
+        url (str): The request URL, of which only the endpoint and symbol are named.
+        error (str): The error, a key of UNANSWERED_REQUESTS or "INVALID API KEY".
+
+    Returns:
+        pd.DataFrame: An empty frame with the error as its single column.
+    """
+    if error_model.is_probing():
+        return pd.DataFrame(columns=[error])
+
+    if error == "INVALID API KEY":
+        # A refused key is a fact about the key rather than about this request: every request
+        # with it is refused, so it is reported once, without an endpoint or symbol.
+        report_refused_api_key()
+        error_model.report_request_failure()
+        return pd.DataFrame(columns=[error])
+
+    parts = urlparse(url)
+    endpoint = re.sub(r"^/(?:stable|api/v\d+)/", "", parts.path)
+    symbol = parse_qs(parts.query).get("symbol", [""])[0]
+    logged = _server_errors_logged.get()
+    key = (error, endpoint, symbol)
+
+    if logged is None or key not in logged:
+        if logged is not None:
+            logged.add(key)
+        logger.warning(
+            "No data is available for Financial Modeling Prep's %s request%s: %s, so what "
+            "it holds is missing from the answer.",
+            endpoint,
+            f" of {symbol}" if symbol else "",
+            UNANSWERED_REQUESTS[error],
+        )
+
+    error_model.report_request_failure()
+    return pd.DataFrame(columns=[error])
 
 
 def determine_retry_delay(attempt: int) -> float:
@@ -290,8 +375,7 @@ def get_financial_data(
                 error_model.report_request_failure()
                 return pd.DataFrame(columns=["SPECIAL ENDPOINT"])
             if "Bandwidth Limit Reach" in error_message:
-                error_model.report_request_failure()
-                return pd.DataFrame(columns=["BANDWIDTH LIMIT REACH"])
+                return _unanswered(url, "BANDWIDTH LIMIT REACH")
             if "Limit Reach" in error_message:
                 if (
                     sleep_timer
@@ -302,15 +386,13 @@ def get_financial_data(
                     limit_retry_counter += 1
                     continue
 
-                error_model.report_request_failure()
-                return pd.DataFrame(columns=["LIMIT REACH"])
+                return _unanswered(url, "LIMIT REACH")
             if "US stocks only" in error_message:
                 error_model.report_request_failure()
                 return pd.DataFrame(columns=["US STOCKS ONLY"])
 
             if "Invalid API KEY." in error_message:
-                error_model.report_request_failure()
-                return pd.DataFrame(columns=["INVALID API KEY"])
+                return _unanswered(url, "INVALID API KEY")
 
             status_code = (
                 e.response.status_code
@@ -339,8 +421,7 @@ def get_financial_data(
             if status_code == requests.codes.too_many_requests:
                 # A 429 without FMP's own "Limit Reach" message is still a rate limit, which
                 # the callers report as one.
-                error_model.report_request_failure()
-                return pd.DataFrame(columns=["LIMIT REACH"])
+                return _unanswered(url, "LIMIT REACH")
 
             if status_code in TRANSIENT_STATUS_CODES:
                 _log_server_error(
@@ -430,7 +511,7 @@ TEMPORARY_FAILURES = (
 
 def _failed_temporarily(response) -> bool:
     """
-    Whether a response of get_financial_data is an error frame for a temporary failure.
+    Whether a response of `get_financial_data` is an error frame for a temporary failure.
 
     Args:
         response: The response, a DataFrame for an error and JSON data otherwise.
@@ -484,11 +565,14 @@ def determine_subscription_plan(api_key: str) -> tuple[str, bool]:
         if cached_plan is not None:
             return cached_plan["plan"], cached_plan["invalid_key"]
 
-    determine_plan = get_financial_data(
-        url=f"https://financialmodelingprep.com/stable/income-statement?symbol=AAPL&apikey={api_key}&limit=10",
-        sleep_timer=False,
-        user_subscription="Free",
-    )
+    # A probe rather than a data request: AAPL is no ticker of the user's, so a refusal is
+    # reported by the caller as a fact about the key, not as data missing from an answer.
+    with error_model.probe_requests():
+        determine_plan = get_financial_data(
+            url=f"https://financialmodelingprep.com/stable/income-statement?symbol=AAPL&apikey={api_key}&limit=10",
+            sleep_timer=False,
+            user_subscription="Free",
+        )
 
     plan = "Premium"
     invalid_key = False
@@ -688,8 +772,8 @@ def _unrounded_adjusted_close(
     only differs from the close by its rounding (no dividends in the range: currencies,
     cryptocurrencies, indices and shares that pay none), in which case it is the close.
 
-    The formula is as follows, with the product over the E ex-dividend dates after the day, Dividend_e the dividend
-    and Previous Close_e the close of the day before ex-dividend date e:
+    The formula is as follows, with the product over the E ex-dividend dates after the day, $$Dividend_e$$ the dividend
+    and $$Previous Close_e$$ the close of the day before ex-dividend date e:
 
     - Adj Close = Close * prod(e=1..E, 1 - Dividend_e / Previous Close_e)
 
@@ -705,12 +789,9 @@ def _unrounded_adjusted_close(
         pd.Series: The adjusted close, empty where FMP's is.
     """
     if dividends is not None:
-        paid = dividends.reindex(close.index).fillna(0)
-        step = (1 - paid / close.shift(1)).where(paid > 0).fillna(1)
-        # The factor of a day is the product of the steps of the ex-dividend dates after it.
-        factor = step[::-1].cumprod()[::-1].shift(-1, fill_value=1.0)
-
-        return (close * factor).where(adjusted_close.notna())
+        return helpers.dividend_adjusted_close(close, dividends).where(
+            adjusted_close.notna()
+        )
 
     known = adjusted_close.notna() & close.notna()
 
@@ -809,7 +890,8 @@ def get_historical_data(
                       Dividends (if requested), Return, and Cumulative Return.
                       Returns an empty DataFrame if data retrieval fails or no data is found for the given parameters.
                       When the adjusted close or the dividends could not be retrieved because of a rate limit
-                      or a failed request, the frame's attrs hold "incomplete": True.
+                      or a failed request, the frame's attrs hold "incomplete": True. Dividends that could not
+                      be retrieved are NaN, unknown rather than none; a share that pays none has 0.
     """
     # Additional data is collected to ensure return calculations are correct
     end_date_value = (
@@ -889,8 +971,10 @@ def get_historical_data(
             & (bar_dates <= pd.Timestamp(end_date_string))
         ).any()
     ):
-        logger.warning(
-            "The given start and end date result in no data found for %s", ticker
+        # A range without a trading day of the ticker (see yfinance_model.get_historical_data),
+        # reported by historical_model.get_historical_data when it is the range asked for.
+        logger.debug(
+            "No prices of %s from %s to %s.", ticker, start_date_string, end_date_string
         )
         return pd.DataFrame()
 
@@ -912,6 +996,7 @@ def get_historical_data(
     # passes (see _failed_temporarily), so the caller can return the prices without caching.
     incomplete = False
     adjusted_data = None
+    adjusted_failed = False
 
     try:
         adjusted_data = get_financial_data(
@@ -930,12 +1015,7 @@ def get_historical_data(
         incomplete = not isinstance(
             error, (KeyError, ValueError)
         ) or _failed_temporarily(adjusted_data)
-        # Without the adjusted close, returns would be based on raw prices and would therefore exclude dividends, so this is reported rather than silently accepted.  # noqa: E501
-        logger.warning(
-            "No adjusted close data found for %s, falling back to the unadjusted close. "
-            "Returns will not include dividends.",
-            ticker,
-        )
+        adjusted_failed = True
         historical_data["Adj Close"] = historical_data["Close"]
 
     historical_data = historical_data[
@@ -997,15 +1077,19 @@ def get_historical_data(
                 else:
                     historical_data["Dividends"] = 0
             except KeyError:
-                # An error message or no records at all: FMP's adjusted close holds
-                # whatever dividends there are.
+                # No records at all is a share without dividends, an error frame (a rate
+                # limit, a failed request) dividends that are unknown, NaN rather than 0, so
+                # a share that pays does not read as one that does not. FMP's adjusted close
+                # holds whatever dividends there are either way.
                 incomplete = incomplete or _failed_temporarily(dividends)
                 dividends_complete = False
-                historical_data["Dividends"] = 0
+                historical_data["Dividends"] = (
+                    np.nan if isinstance(dividends, pd.DataFrame) else 0
+                )
         except (HTTPError, URLError, RemoteDisconnected):
             incomplete = True
             dividends_complete = False
-            historical_data["Dividends"] = 0
+            historical_data["Dividends"] = np.nan
 
     if divide_ohlc_by:
         # NaN divided by divide_ohlc_by is fine, so those warnings are ignored. In case
@@ -1018,7 +1102,16 @@ def get_historical_data(
         ~historical_data.index.duplicated(keep="first")
     ]
 
-    if adjusted_data is not None and "Adj Close" in historical_data:
+    # Without FMP's adjusted close the close is adjusted with the dividends, so only without
+    # them as well do the returns leave the dividends out.
+    if adjusted_failed and not (include_dividends and dividends_complete):
+        logger.warning(
+            "No adjusted close data found for %s, so its returns use the unadjusted close "
+            "and do not include dividends.",
+            ticker,
+        )
+
+    if "Adj Close" in historical_data:
         historical_data["Adj Close"] = _unrounded_adjusted_close(
             historical_data["Close"],
             historical_data["Adj Close"],
@@ -1053,12 +1146,19 @@ def get_intraday_data(
     return_column: str = "Close",
     sleep_timer: bool = True,
     user_subscription: str = "Free",
+    exchange_timezone: str | None = None,
 ):
     """
     Retrieves intraday stock data for the given ticker from Financial Modeling Prep for a specified period.
     If start and/or end date are not provided, it defaults to 5 days from the current date.
 
     Note that when using a Free API key from FinancialModelingPrep it will be limited to 5 days.
+
+    Financial Modeling Prep times each bar of a listing in the local time of its exchange (09:30 for the open in New
+    York, 09:00 in Amsterdam), and the bars of an instrument without an exchange session, such as a cryptocurrency,
+    a currency pair or a commodity, in New York time. With that time zone the bars are put on one clock, UTC, so the
+    bars of different tickers line up by the moment they traded, and the start and end date are UTC days. Each bar is
+    labelled with the minute it starts, also for hourly bars, which start at 09:30 in New York.
 
     Args:
         ticker (str): The ticker symbol to retrieve data for.
@@ -1076,14 +1176,18 @@ def get_intraday_data(
                 Defaults to True.
         user_subscription (str): The subscription type of the user. Defaults to "Free". Used to determine retry logic
             on rate limits.
+        exchange_timezone (str | None, optional): The IANA time zone the bars are timed in, such as
+            "America/New_York" (see historical_model.get_bar_timezone). Defaults to None, which leaves the bars in the
+            exchange's local time.
 
     Raises:
         ValueError: If the start date is after the end date or if the interval is invalid.
 
     Returns:
         pd.DataFrame: A pandas DataFrame object containing the intraday stock data for the given ticker.
-                      The index of the DataFrame is the timestamp of the data (as a Period object) and the columns include
-                      OHLC, Volume, Log Return, and Cumulative Return.
+                      The index of the DataFrame is the minute each bar starts (as a Period object), in UTC when
+                      the exchange's time zone is given, and the columns include OHLC, Volume, Log Return, and
+                      Cumulative Return.
                       Returns an empty DataFrame if data retrieval fails or no data is found for the given parameters.
     """
     # Additional data is collected to ensure return calculations are correct
@@ -1110,8 +1214,9 @@ def get_intraday_data(
 
     historical_data_url = (
         f"https://financialmodelingprep.com/stable/historical-chart/{interval}"
-        f"?symbol={FUTURES_SYMBOLS.get(ticker.upper(), ticker)}&from={start_date_string}"
-        f"&to={end_date_string}&apikey={api_key}"
+        f"?symbol={FUTURES_SYMBOLS.get(ticker.upper(), ticker)}"
+        f"&from={(start_date_value - timedelta(days=1)).strftime('%Y-%m-%d')}"
+        f"&to={(end_date_value + timedelta(days=1)).strftime('%Y-%m-%d')}&apikey={api_key}"
     )
 
     try:
@@ -1135,36 +1240,41 @@ def get_intraday_data(
 
     historical_data = historical_data.sort_index()
 
-    # Compared on the calendar day of each bar: the bars are timestamps such as
-    # "2024-01-02 09:30:00", which a slice up to the date "2024-01-02" leaves out, so the
-    # bars of the end date would not count and a window of a single day would be empty.
-    bar_dates = pd.to_datetime(historical_data.index).normalize()
-
-    if (
-        not historical_data.empty
-        and not (
-            (bar_dates >= pd.Timestamp(start_date_string))
-            & (bar_dates <= pd.Timestamp(end_date_string))
-        ).any()
-    ):
-        logger.warning(
-            "The given start and end date result in no data found for %s", ticker
-        )
-        return pd.DataFrame()
-
-    if interval in ["1min", "5min", "15min", "30min"]:
-        frequency = "min"
-    elif interval in ["1hour", "4hour"]:
-        frequency = "h"
-    else:
+    if interval not in ["1min", "5min", "15min", "30min", "1hour", "4hour"]:
         raise ValueError(
             f"Interval {interval} is not valid. It should be either 1min, 5min, 15min, 30min, 1hour or 4hour."
         )
 
-    historical_data.index = pd.to_datetime(historical_data.index)
-    historical_data.index = pd.DatetimeIndex(historical_data.index).to_period(
-        freq=frequency
+    bar_times = pd.DatetimeIndex(pd.to_datetime(historical_data.index))
+
+    if exchange_timezone:
+        # A local time the clock skips or repeats when daylight saving time starts or ends
+        # has no single instant, so such a bar (outside trading hours but for a coin) is left out.
+        bar_times = bar_times.tz_localize(
+            exchange_timezone, ambiguous="NaT", nonexistent="NaT"
+        )
+        historical_data = historical_data[bar_times.notna()]
+        bar_times = bar_times[bar_times.notna()].tz_convert("UTC").tz_localize(None)
+
+    # The days are asked a day wider on each side, as a UTC day starts and ends on another
+    # day in the exchange's own time, and the bars are kept on the calendar day of their UTC
+    # time: a slice up to the date "2024-01-02" would leave out the bars of that day itself.
+    in_range = (bar_times.normalize() >= pd.Timestamp(start_date_string)) & (
+        bar_times.normalize() <= pd.Timestamp(end_date_string)
     )
+
+    if not in_range.any():
+        if not historical_data.empty:
+            logger.warning(
+                "The given start and end date result in no data found for %s", ticker
+            )
+        return pd.DataFrame()
+
+    historical_data = historical_data[in_range]
+    bar_times = bar_times[in_range]
+
+    # Each bar at the minute it starts: an hour would move New York's 09:30 bar to 09:00.
+    historical_data.index = bar_times.to_period(freq="min")
 
     historical_data = historical_data.rename(
         columns={
@@ -1724,14 +1834,14 @@ def get_profile(
                     pd.to_numeric(profile_dataframe.loc["Change %"], errors="coerce")
                     / 100
                 ).round(10)
+            # isEtf and isFund stay: they tell a stock from a fund for the look-through
+            # bounds of the Portfolio module, and the Toolkit leaves them out of get_profile.
             profile_dataframe = profile_dataframe.drop(
                 [
                     "image",
                     "defaultImage",
-                    "isEtf",
                     "isActivelyTrading",
                     "isAdr",
-                    "isFund",
                 ],
                 axis=0,
             )
@@ -4246,7 +4356,7 @@ def get_price_target_history(
     range, so pages are requested until they reach a year before the start date: the
     previous target of a company is looked up over the year before each target, the
     horizon of a price target. Targets the news lists under another company than the
-    article names are credited to the named company (see correct_analyst_companies).
+    article names are credited to the named company (see `correct_analyst_companies`).
 
     Args:
         tickers (list[str] | str): The tickers to retrieve the price targets for.
@@ -4543,7 +4653,7 @@ def get_analyst_consensus(
 
 def _get_records(url: str, user_subscription: str = "Free") -> pd.DataFrame:
     """
-    Retrieves an endpoint like get_financial_data, but builds the frame from the raw
+    Retrieves an endpoint like `get_financial_data`, but builds the frame from the raw
     records so that identifiers stay text. Parsing the response with pandas reads a
     CUSIP such as "46090E103" as the number 4.609e+107, losing it.
 
@@ -4884,7 +4994,7 @@ def get_etf_asset_exposure(
     """
     Retrieves the ETFs and funds that hold each ticker: the shares and market value each
     holds and the weight of the ticker in it (as a decimal), the most shares first.
-    It is the reverse of get_etf_holdings.
+    It is the reverse of `get_etf_holdings`.
 
     Args:
         tickers (list[str] | str): The tickers to retrieve the holders for.

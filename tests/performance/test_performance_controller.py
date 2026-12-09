@@ -836,15 +836,37 @@ def test_get_covariance_matrix_is_symmetric_with_the_variances_on_the_diagonal(
     performance_module,
 ):
     result = performance_module.get_covariance_matrix(period="monthly", rounding=10)
-    monthly = performance_module._historical_data["monthly"]["Return"].loc[
-        performance_module._start_date : performance_module._end_date
-    ]
+    # The monthly returns of get_returns, which hold the first month of the range too.
+    monthly = performance_module.get_returns(period="monthly", rounding=10)
 
     pd.testing.assert_frame_equal(result, result.T)
     for ticker in result.columns:
         assert result.loc[ticker, ticker] == pytest.approx(
             monthly[ticker].var(), abs=1e-9
         )
+
+
+def test_the_matrices_hold_the_first_period_of_the_range(performance_module):
+    quarterly = performance_module.get_returns(period="quarterly", rounding=10)
+    returns = quarterly[["AAPL", "MSFT"]]
+
+    correlation = performance_module.get_correlation_matrix(
+        period="quarterly", rounding=10
+    )
+    covariance = performance_module.get_covariance_matrix(
+        period="quarterly", rounding=10
+    )
+
+    assert quarterly.iloc[0].notna().all()
+    assert correlation.loc["AAPL", "MSFT"] == pytest.approx(
+        returns["AAPL"].corr(returns["MSFT"]), abs=1e-8
+    )
+    assert covariance.loc["AAPL", "MSFT"] == pytest.approx(
+        returns["AAPL"].cov(returns["MSFT"]), abs=1e-8
+    )
+    assert correlation.loc["AAPL", "MSFT"] != pytest.approx(
+        returns.iloc[1:]["AAPL"].corr(returns.iloc[1:]["MSFT"]), abs=1e-6
+    )
 
 
 def test_get_beta_implied_return_values_the_residual_at_the_previous_close(
@@ -2608,3 +2630,40 @@ def test_get_intermediary_beta(recorder, performance_module, monkeypatch):
     excess = (returns["AAPL"] - risk_free.reindex(returns.index)).iloc[-8:]
     slope = np.polyfit(leverage_factor.reindex(excess.index), excess, 1)[0]
     assert np.isclose(beta["AAPL"].iloc[-1], slope, atol=1e-4)
+
+
+def test_whole_range_period(recorder, performance_module):
+    for method in (
+        performance_module.get_sharpe_ratio,
+        performance_module.get_sortino_ratio,
+        performance_module.get_treynor_ratio,
+        performance_module.get_information_ratio,
+        performance_module.get_tracking_error,
+        performance_module.get_capital_asset_pricing_model,
+    ):
+        result = method(period="all")
+        assert list(result.index) == ["2019-12-31 to 2022-12-30"]
+        recorder.capture(result)
+
+
+def test_whole_range_beta_matches_the_covariance_of_the_daily_returns(
+    performance_module, test_toolkit
+):
+    daily_returns = test_toolkit.get_historical_data(period="daily")["Return"]
+    daily_returns = daily_returns.loc["2019-12-31":"2023-01-01"].dropna()
+    expected = (
+        daily_returns.cov()["Benchmark"] / daily_returns["Benchmark"].var()
+    ).drop("Benchmark")
+
+    beta = performance_module.get_beta(period="all", rounding=10)
+
+    np.testing.assert_allclose(beta.iloc[0], expected[beta.columns], rtol=1e-6)
+
+
+def test_whole_range_period_refuses_what_needs_several_periods(performance_module):
+    with pytest.raises(InvalidArgumentError, match="rolling"):
+        performance_module.get_sharpe_ratio(period="all", rolling=4)
+    with pytest.raises(InvalidArgumentError, match="growth"):
+        performance_module.get_sharpe_ratio(period="all", growth=True)
+    with pytest.raises(InvalidArgumentError, match="period='all'"):
+        performance_module.get_correlation_matrix(period="all")

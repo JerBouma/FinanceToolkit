@@ -41,7 +41,12 @@ logger = get_logger()
 @track_sources
 class BreadthTechnicals:
     """
-    Breadth and volume indicators: the McClellan oscillator, advancers and decliners, on-balance volume (and Archer's version), the price volume trend, the accumulation/distribution line (Chaikin's and Williams'), the Chaikin oscillator and money flow (and Twiggs money flow), the Klinger volume oscillator, the market facilitation index, the ease of movement, the negative and positive volume index (`get_volume_index`), relative volume, the volume flow indicator, finite volume elements, the volume zone oscillator, the cumulative force index (`get_force_index(method="cumulative")`), price-volume and its rank, buying and selling pressure, the volume profile, TRIN, new highs and lows and the market breadth.
+    Breadth and volume indicators: the McClellan oscillator, advancers and decliners, on-balance volume (and Archer's
+    version), the price volume trend, the accumulation/distribution line (Chaikin's and Williams'), the Chaikin
+    oscillator and money flow (and Twiggs money flow), the Klinger volume oscillator, the market facilitation index, the
+    ease of movement, the negative and positive volume index, relative volume, the volume flow indicator, finite volume
+    elements, the volume zone oscillator, the cumulative force index, price-volume and its rank, buying and selling
+    pressure, the volume profile, TRIN, new highs and lows and the market breadth.
     """
 
     @handle_errors
@@ -58,6 +63,12 @@ class BreadthTechnicals:
         """
         Collect the breadth and volume indicators of every ticker in one table: how much volume and how many tickers
         take part in the moves of the prices.
+
+        Breadth and volume indicators look beyond the price to the trading behind it. Volume indicators weigh each
+        move by the number of shares traded, on the idea that a move on heavy volume carries more conviction than one
+        on thin trading, and track whether money flows into or out of a security, as the On-Balance Volume and the
+        Chaikin Money Flow do. Breadth indicators count how many tickers take part in a move, which shows whether a
+        rise or a fall is broad or carried by a few.
 
         Data source:
         - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
@@ -95,8 +106,6 @@ class BreadthTechnicals:
 
         Notes:
         - The method calculates various breadth indicators for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -314,24 +323,42 @@ class BreadthTechnicals:
         Calculate the McClellan Oscillator: the momentum of the market's breadth, as the difference between a fast
         and a slow average of the advancing minus declining tickers.
 
-        The McClellan Oscillator is the difference between a short-term and a long-term
-        exponential moving average of the daily advance/decline signal. Traditionally it is
-        calculated from the number of advancing minus declining stocks across a market; here
-        it is applied to each ticker's own signal (+1 on a day it closed higher, -1 on a day it
-        closed lower, 0 otherwise), so it measures how persistently that ticker has been rising
-        or falling.
+        The McClellan Oscillator of Sherman and Marian McClellan (1970) is the difference between a short-term and a
+        long-term exponential moving average of the daily advance/decline signal. Traditionally it is calculated
+        from the number of advancing minus declining stocks across a market; applied to each ticker's own signal
+        (+1 on a day it closed higher, -1 on a day it closed lower, 0 otherwise), it measures how persistently that
+        ticker has been rising or falling.
 
-        The formula is as follows:
+        The formula for the McClellan Oscillator is as follows:
 
-        - McClellan Oscillator = EMA(Advance/Decline Signal, `short_ema_window`) - EMA(Advance/Decline Signal,
-          `long_ema_window`)
+        - McClellan Oscillator = EMA(Advance-Decline Signal, n_{EMA,short}) - EMA(Advance-Decline Signal,
+          n_{EMA,long})
+
+        Where the Advance-Decline Signal is +1 on a period the ticker closed higher, -1 on one it closed lower and 0
+        otherwise, and $$EMA(x, n)$$ the exponential moving average of x over n periods, 19 and 39 periods by default.
+        These windows give the smoothing constants of 0.10 and 0.05 of the McClellans' 10% and 5% trends, as
+        $$2 / (n + 1)$$. The first close has no previous one and is left out. Above zero the ticker has been rising more
+        persistently of late than over the longer average, below zero falling. Here $$n_{EMA,short}$$ is the
+        `short_ema_window` and $$n_{EMA,long}$$ the `long_ema_window`.
+
+        On a single ticker the oscillator measures the persistence of its direction rather than the size of its moves: it
+        is bounded by -2 and 2, and a value near 1 means the recent periods were mostly up while the longer average still
+        includes falling periods. Across a market, as the McClellans (1970) designed it, the oscillator is the momentum of
+        the net advances, and their reading of it rests on the number of stocks: readings far above zero show a broad
+        thrust of buying, and its running total, the Summation Index, the longer trend of breadth.
+
+        Counted for one ticker, a rise of 5% and a rise of 0.1% are the same +1, so the oscillator can be positive in a
+        period of many small gains and a few large losses that leave the price lower. Its levels across a market depend on
+        the number of issues, which is why McClellan's later ratio-adjusted form divides the net advances by the total; on
+        a single ticker that question does not arise. The Market Breadth gives the McClellan Oscillator and the Summation
+        Index across the tickers, and the Advancers and Decliners signal is its input.
 
         For more information, see the following sources:
 
         - McClellan, S. and McClellan, M. (1970). "Patterns for Profit: The McClellan Oscillator and Summation
           Index." Trade Levels Inc.
 
-        Also known as: McClellan oscillator, market breadth.
+        Also known as: McClellan breadth oscillator.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -367,10 +394,7 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: McClellan Oscillator values.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the McClellan Oscillator for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
+        - Related measures: the market breadth, which gives the McClellan Oscillator across the tickers.
 
         As an example:
 
@@ -453,19 +477,30 @@ class BreadthTechnicals:
         Calculate the advance/decline signal: whether each ticker closed higher (1) or lower (-1) than the period
         before, the building block of the market breadth measures.
 
-        Traditionally advancers versus decliners is a market-wide count of rising against
-        falling stocks; applied to a single ticker it becomes a directional signal: +1 on a
-        day the ticker closed higher than the day before, -1 on a day it closed lower and 0
-        on an unchanged day. It feeds the McClellan Oscillator; get_trin and
-        get_new_highs_new_lows measure breadth across all tickers.
+        Advancers and decliners are the stocks that closed higher and lower than the period before. Counted across a
+        market, they show how many stocks take part in a move; applied to a single ticker they become a directional
+        signal, which feeds the McClellan Oscillator.
 
-        The Signal is +1 when the close rose, -1 when it fell and 0 when it was unchanged.
-
-        The formula is as follows:
+        The formula for the advance/decline signal is as follows:
 
         - Signal = sign(Close - Close(t-1))
 
-        Also known as: advance decline ratio, market breadth.
+        Where Close is the close of the period and Close(t-1) the last close before it, the Signal +1 when the close rose,
+        -1 when it fell and 0 when it was unchanged. The first close counts as unchanged, and days without a close stay
+        empty, so a close after a gap compares with the last close before it.
+
+        For a single ticker the signal reduces each period to its direction, which is what the breadth measures add up
+        across a market: the advance/decline line accumulates the advancers minus the decliners of every day, and the
+        McClellan Oscillator and Summation Index smooth that difference. Colby (2003) collects the breadth indicators
+        built on these counts. A broad rise, in which most stocks advance, is read as healthier than one carried by a few
+        large stocks, which a capitalization-weighted index can hide.
+
+        Across the tickers of one Toolkit, the counts describe that selection, not the market, so they only stand for
+        market breadth when the selection is broad. The signal ignores the size of each move: a stock that rose a cent
+        counts as much as one that rose 10%, and a day with many small advances and a few large declines can show positive
+        breadth while the index falls. Different trading calendars, such as a cryptocurrency next to stocks, put tickers
+        on different dates. The Market Breadth gives the advance/decline counts across the tickers with the McClellan
+        measures, and the TRIN and New Highs - New Lows are the related breadth readings.
 
         For more information, see the following book:
 
@@ -501,10 +536,7 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: Advance/decline signal values (+1, 0 or -1).
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the advance/decline signal for each asset in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
+        - Related measures: the TRIN and the new highs new lows, which measure breadth across all tickers.
 
         As an example:
 
@@ -579,14 +611,12 @@ class BreadthTechnicals:
         Calculate the On-Balance Volume (OBV): a running total of volume that adds the volume of up periods and
         subtracts that of down periods, to show whether volume flows into or out of a security.
 
-        The On-Balance Volume (OBV) is a technical indicator that uses volume flow to predict changes in stock price.
-        It accumulates the volume on up days and subtracts the volume on down days. The resulting OBV line provides
-        insights into the buying and selling pressure behind price movements.
+        The On-Balance Volume (OBV) of Joseph Granville (1963) is a running total of volume signed by the direction of
+        the close: it adds the volume when the close rose, subtracts it when the close fell and stays the same when the
+        close was unchanged. Granville's premise is that volume moves before price, so the line shows whether buying or
+        selling pressure builds up behind a move.
 
-        The OBV adds the volume when the close rose, subtracts it when the close fell and stays the same when the close
-        was unchanged.
-
-        The formula is as follows:
+        The formula for the On-Balance Volume is as follows:
 
         - OBV = OBV(t-1) + sign(Close - Close(t-1)) * Volume
 
@@ -634,11 +664,8 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: On-Balance Volume values.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates On-Balance Volume
-          for each asset in the Toolkit instance.
         - TA-Lib's OBV starts its running total at the first period's volume instead of 0, so it is
           the On-Balance Volume here plus that volume; every change is equal.
-        - When growth is requested, the method calculates the growth of the OBV over the given lag.
 
         As an example:
 
@@ -721,13 +748,11 @@ class BreadthTechnicals:
         direction of the close; the PVT adds only the share of the volume that matches the size of
         the move, so a small change in price moves the line only a little.
 
-        The PVT is 0 on the first date, which has no previous close.
-
-        The formula is as follows:
+        The formula for the Price Volume Trend is as follows:
 
         - PVT = PVT(t-1) + Volume * (Close - Close(t-1)) / Close(t-1)
 
-        The level of the PVT has no meaning by itself, since it starts at 0 on the start date; only
+        The PVT is 0 on the first date, which has no previous close. Its level has no meaning by itself; only
         its direction and its divergences from price matter. A rising PVT confirms an uptrend carried
         by volume, and a PVT that fails to follow price to a new high warns that the move lacks
         participation. The line is in shares, so it cannot be compared across stocks.
@@ -741,8 +766,6 @@ class BreadthTechnicals:
         - TA-Lib, PVT: https://ta-lib.org/functions/pvt.html
 
         Also known as: PVT, Price and Volume Trend, Volume Price Trend.
-
-        See `breadth_model.get_price_volume_trend` for the references.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -776,7 +799,6 @@ class BreadthTechnicals:
         Notes:
         - The running total starts at 0 on each ticker's first date with a close and a volume on or
           after the start date of the Toolkit, as in TA-Lib's PVT, which it equals.
-        - When growth is requested, the method calculates the growth of the PVT over the given lag.
 
         As an example:
 
@@ -854,15 +876,19 @@ class BreadthTechnicals:
         Calculate the Accumulation/Distribution Line: a running total of volume weighted by where each close lies
         within its high-low range, to show whether a security is being accumulated or distributed.
 
-        The Accumulation/Distribution Line is a technical indicator that evaluates the flow of money
-        into or out of an asset. It takes into account both price and volume information to identify
-        whether an asset is being accumulated (bought) or distributed (sold) by investors.
+        The Accumulation/Distribution Line of Marc Chaikin is a technical indicator that evaluates the flow of money
+        into or out of an asset. It takes into account both price and volume information to identify whether an
+        asset is being accumulated (bought) or distributed (sold) by investors: the volume of a period counts as
+        buying when the close lies near the high and as selling when it lies near the low.
 
-        The formula is as follows:
+        The formula for the Accumulation/Distribution Line is as follows:
 
         - Money Flow Multiplier = ((Close - Low) - (High - Close)) / (High - Low)
         - Money Flow Volume = Money Flow Multiplier * Volume
         - ADL = Previous ADL + Money Flow Volume
+
+        Where the Money Flow Multiplier runs from 1 for a close on the high to -1 for a close on the low. A rising
+        line confirms an uptrend and a line that fails to follow the price warns that the move lacks buying.
 
         For more information, see the following sources:
 
@@ -872,7 +898,7 @@ class BreadthTechnicals:
         Referenced against:
         - TA-Lib, AD: https://ta-lib.org/functions/ad.html
 
-        Also known as: ADL, Chaikin ADL, volume-price trend.
+        Also known as: ADL, A/D line, Chaikin ADL.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -905,11 +931,7 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: Accumulation/Distribution Line values.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the
-          Accumulation/Distribution Line for each asset in the Toolkit instance.
         - The Accumulation/Distribution Line agrees with TA-Lib's AD.
-        - When growth is requested, the method calculates the growth of the Accumulation/Distribution Line
-          over the given lag.
 
         As an example:
 
@@ -990,15 +1012,32 @@ class BreadthTechnicals:
         Calculate the Chaikin Oscillator: the momentum of the Accumulation/Distribution Line, as the difference
         between its fast and slow exponential moving averages.
 
-        The Chaikin Oscillator is a momentum-based indicator that combines price and volume
-        to help identify potential trends and reversals in the market. It is calculated as the
-        difference between the 3-day and 10-day Accumulation/Distribution Line.
+        The Chaikin Oscillator of Marc Chaikin measures the momentum of the Accumulation/Distribution Line: the
+        difference between its 3-day and 10-day exponential moving averages. Where the line shows whether volume flows
+        into or out of a security, the oscillator shows whether that flow speeds up or slows down.
 
-        ADL is the Accumulation/Distribution Line.
+        The formula for the Chaikin Oscillator is as follows:
 
-        The formula is as follows:
+        - Chaikin Oscillator = EMA(ADL, n_short) - EMA(ADL, n_long)
 
-        - Chaikin Oscillator = EMA(ADL, `short_window`) - EMA(ADL, `long_window`)
+        Where ADL is the Accumulation/Distribution Line, the running total of the volume weighted by where the close sits
+        in the period's range, from +1 at the high to -1 at the low, and $$EMA(x, n)$$ the exponential moving average of x
+        over n periods, 3 and 10 by default. With the dividend-adjusted close, the high and the low are adjusted by the
+        same factor. A rise above zero shows accumulation gaining momentum, a fall below zero distribution. Here
+        $$n_short$$ is the `short_window` and $$n_long$$ the `long_window`.
+
+        The oscillator is to the Accumulation/Distribution Line what the MACD is to the price: it shows whether the line
+        rises faster or slower than it did recently, so it turns before the line does. Its value is in shares, the unit of
+        the line, so it grows with the trading volume of the ticker and compares only with its own history. A divergence
+        between the oscillator and the price, such as a new high in the price while the oscillator makes a lower peak, is
+        read as a move without the volume behind it.
+
+        The Accumulation/Distribution Line uses only the close's position within the range and ignores gaps: a stock that
+        gaps down and closes at the high of a narrow day adds its whole volume as accumulation on a day it fell. The line
+        is a running total from the start date, so its level means nothing on its own, but the differences of its averages
+        do not depend on it. Volume spikes on rebalancing days or around news dominate the short average. The Chaikin
+        Money Flow sums the same money flow volume over a window instead of differencing its averages, and the Williams
+        Accumulation/Distribution measures accumulation from the true range without volume.
 
         For more information, see the following sources:
 
@@ -1045,14 +1084,10 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: Chaikin Oscillator values.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the
-          Chaikin Oscillator for each asset in the Toolkit instance.
         - Both EMAs are seeded with the simple average of their first values, as on StockCharts,
           while TA-Lib's ADOSC starts them from the first Accumulation/Distribution value, so the
           first values differ from TA-Lib's until the two converge (within 0.01% after about 65
           periods with the default windows).
-        - When growth is requested, the method calculates the growth of the Chaikin Oscillator
-          over the given lag.
 
         As an example:
 
@@ -1156,9 +1191,9 @@ class BreadthTechnicals:
 
         - CMF = Sum(Money Flow Volume, n) / Sum(Volume, n)
 
-        The common setting is n = 20 or 21 periods. Sustained readings above zero show buying pressure, accumulation,
-        dominating over the window, and sustained readings below zero selling pressure, distribution. Crossings of
-        zero and divergences from the price are the common signals. The multiplier only looks at the range of each
+        Sustained readings above zero show buying pressure, accumulation, dominating over the window, and sustained
+        readings below zero selling pressure, distribution. Crossings of zero and divergences from the price serve
+        as signals. The multiplier only looks at the range of each
         period, so a gap between the previous close and the open does not count: a stock that gaps up and closes near
         its low counts as selling.
 
@@ -1180,11 +1215,11 @@ class BreadthTechnicals:
         - Twiggs Money Flow Volume = Volume * ((Close - True Low) - (True High - Close)) / (True High - True Low)
 
         The TMF divides Wilder's moving average of that money flow volume over the last n periods by that of the
-        volume, Wilder's moving average being an exponential moving average with a smoothing factor of 1 / n:
+        volume, Wilder's moving average being an exponential moving average with a smoothing factor of $$1 / n$$:
 
         - TMF = Wilder MA(Twiggs Money Flow Volume, n) / Wilder MA(Volume, n)
 
-        Twiggs uses n = 21. Like the Chaikin Money Flow, it runs between -1 and 1, above zero when buying pressure
+        Twiggs uses $$n = 21$$. Like the Chaikin Money Flow, it runs between -1 and 1, above zero when buying pressure
         dominates and below zero when selling pressure does. Twiggs used crossings of zero and divergences from the
         price as signals.
 
@@ -1239,8 +1274,6 @@ class BreadthTechnicals:
             between -1 and 1.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Chaikin Money Flow for each asset in the Toolkit instance.
         - n is `window`; method="twiggs" gives the Twiggs Money Flow.
         - There is no formal journal citation for the Chaikin Money Flow; the standard
           textbook treatment is Murphy, J.J. (1999). "Technical Analysis of the Financial
@@ -1250,8 +1283,6 @@ class BreadthTechnicals:
           TMF is an unfinished stub, so it follows Twiggs' definition. Wilder's moving average starts
           from the simple average of its first `window` values, and the first period, without a
           previous close, uses its own high-low range.
-        - When growth is requested, the method calculates the growth of the Chaikin Money
-          Flow over the given lag.
 
         As an example:
 
@@ -1339,20 +1370,41 @@ class BreadthTechnicals:
         Calculate the Ease of Movement (EMV): how far the price moves per unit of volume, so a large value shows a
         price rising or falling on little volume.
 
-        The Ease of Movement indicator relates how far price moved (the change in the
-        midpoint of the high-low range from one period to the next) to the volume required
-        to move it (via the "Box Ratio", volume scaled down and divided by the period's
-        high-low range). High positive readings mean price is moving up easily on relatively
-        little volume; high negative readings mean price is moving down easily on relatively
-        little volume. The raw daily reading is smoothed with a Simple Moving Average to
-        reduce noise.
+        The Ease of Movement indicator of Richard Arms relates how far price moved (the change in the midpoint of the
+        high-low range from one period to the next) to the volume required to move it (via the "Box Ratio", volume
+        scaled down and divided by the period's high-low range). The raw daily reading is smoothed with a Simple
+        Moving Average to reduce noise.
 
-        The formula is as follows:
+        The formula for the Ease of Movement is as follows:
 
         - Distance Moved = (High(t) + Low(t)) / 2 - (High(t-1) + Low(t-1)) / 2
-        - Box Ratio = (Volume / `volume_divisor`) / (High - Low)
+        - Box Ratio = (Volume / Volume Divisor) / (High - Low)
         - Raw EMV = Distance Moved / Box Ratio
-        - EMV = SMA(Raw EMV, `window`)
+        - EMV = SMA(Raw EMV, n)
+
+        Where High and Low are the period's high and low, Volume the number of shares traded, the volume divisor
+        100,000,000 by default to scale the volume down to the size of the price range, and SMA the simple moving average
+        over the window, 14 periods by default. With the dividend-adjusted close, the high and the low are adjusted by the
+        same factor. High positive readings mean price is moving up easily on relatively little volume; high negative
+        readings mean price is moving down easily on relatively little volume. Here Volume Divisor is the `volume_divisor`
+        and $$n$$ the `window`.
+
+        Arms built the indicator on the idea behind his Equivolume charts: a move on light volume across a wide range
+        shows a market that moves without resistance, while heavy volume in a narrow range shows a market that struggles.
+        The raw EMV is the distance moved times the range per unit of volume, so readings near zero mean either little
+        movement or a lot of volume for the movement there was. A crossing of zero is read as a change in the direction of
+        the easy path.
+
+        The level depends on the volume divisor, the price level and the volume of the ticker, so it compares only within
+        one ticker's history, and the default divisor suits stocks trading millions of shares. A period without any range
+        has an infinite box ratio and counts as no movement. Volume spikes on rebalancing days shrink the EMV of that day
+        without telling anything about the ease of movement, and a period with very low volume, such as a holiday session,
+        gives an outsized reading. The Market Facilitation Index divides the range by the volume in the same spirit
+        without the direction, and the TRIN, also by Arms, compares volume across advancing and declining stocks.
+
+        For more information, see the following source:
+
+        - Colby, R.W. (2003). "The Encyclopedia of Technical Market Indicators." 2nd ed. McGraw-Hill.
 
         Also known as: EMV, Ease of Movement.
 
@@ -1391,14 +1443,10 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: Ease of Movement values.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the Ease of Movement for each asset in the Toolkit instance.
         - Reference: Arms, R.W. (1989). "The Arms Index (TRIN): An Introduction to the
           Volume Analysis of Stock and Bond Markets." Dow Jones-Irwin.
         - The Ease of Movement agrees with TA-Lib's EMV with its `volumedivisor` set to `volume_divisor`
           (TA-Lib's default is 10,000).
-        - When growth is requested, the method calculates the growth of the Ease of
-          Movement over the given lag.
 
         Referenced against:
         - TA-Lib, EMV: https://ta-lib.org/functions/emv.html
@@ -1480,8 +1528,6 @@ class BreadthTechnicals:
         """
         Calculate the Negative or the Positive Volume Index (NVI or PVI), which separates the trades of informed
         investors from those of the crowd.
-
-        It is a running total of the price changes on the periods volume falls (NVI) or rises (PVI).
 
         The Negative Volume Index (NVI) is a running index of the price that only moves on periods when the volume
         falls. It rests on the premise that informed investors, the smart money, trade on quiet days while the crowd
@@ -1565,13 +1611,9 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: Negative (or Positive) Volume Index values.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the volume index for each asset in the Toolkit instance.
         - The base value is `start_value`; method="positive" gives the Positive Volume Index.
         - With the default `start_value` of 1,000, the Negative Volume Index agrees with TA-Lib's NVI
           and the Positive Volume Index with TA-Lib's PVI.
-        - When growth is requested, the method calculates the growth of the volume index over
-          the given lag.
 
         As an example:
 
@@ -1656,26 +1698,33 @@ class BreadthTechnicals:
         Calculate the TRIN (Arms Index): the ratio of advancing to declining tickers divided by the ratio of their
         volumes, which shows whether volume favours the rising or the falling tickers.
 
-        TRIN compares the ratio of advancing to declining issues against the ratio of
-        volume in advancing issues to volume in declining issues. It is a market-wide
-        breadth reading computed across all tickers in the Toolkit instance (excluding
-        the synthetic "Portfolio" and "Benchmark" columns), and the resulting single
-        reading is broadcast to every ticker column so it lines up with the other
-        breadth indicators.
+        The TRIN, or Arms Index, of Richard Arms (1967) compares the ratio of advancing to declining issues against
+        the ratio of volume in advancing issues to volume in declining issues. It is a market-wide breadth reading:
+        it shows whether the volume of a market goes to the rising or the falling stocks.
 
-        The formula is as follows:
+        The formula for the TRIN is as follows:
 
         - TRIN = (Advancing Issues / Declining Issues) / (Advancing Volume / Declining Volume)
 
-        A TRIN below 1 means the volume in rising stocks outweighs their number, which is read
-        as buying pressure, and above 1 as selling pressure; readings far above 2 tend to come
-        with capitulation days. It is meant for a broad universe, such as all stocks of an
-        exchange. Calculated across a handful of tickers it jumps between extremes and is
-        undefined on days when none of them fell.
+        Where the Advancing and Declining Issues are the numbers of tickers that closed higher and lower than their
+        previous close, and the Advancing and Declining Volume the volume of those tickers, each ticker counted on the
+        dates it traded. A TRIN below 1 means the volume in rising stocks outweighs their number, which is read as buying
+        pressure, and above 1 as selling pressure. It is meant for a broad universe, such as all stocks of an exchange.
+        Across a handful of tickers it jumps between extremes and is undefined on days when none of them fell.
 
-        A ticker counts on the dates it traded, with its change since its own previous close:
-        on a date only a cryptocurrency in the Toolkit traded, such as a weekend, only the
-        cryptocurrency counts, and a stock is never counted as unchanged on it.
+        The TRIN asks whether the average rising stock trades more volume than the average falling one: it equals the
+        volume per declining issue divided by the volume per advancing issue. A TRIN of 0.5 means the average advancing
+        stock traded twice the volume of the average declining one. Arms (1989) reads it as a contrary indicator over
+        short spans: very high readings come in selling climaxes, which often mark short-term lows, and very low readings
+        in buying surges.
+
+        The ratio is asymmetric: a TRIN of 2 and one of 0.5 are equally far from 1 as ratios, but on a linear scale the
+        first lies twice as far from it, so averages and comparisons of the raw ratio overweight the readings above 1; its
+        logarithm is symmetric. Because it divides ratios of counts and volumes, the TRIN can stay near 1 on a day of
+        broad gains when the rising stocks trade a normal share of the volume. A few heavily traded stocks dominate the
+        volume ratios, so the TRIN of a small selection of tickers reflects them rather than the market. The Advancers and
+        Decliners, New Highs - New Lows and the McClellan Oscillator are the related breadth measures, and the Ease of
+        Movement is Arms' volume measure for a single ticker.
 
         For more information, see the following sources:
 
@@ -1715,10 +1764,12 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: TRIN values.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the TRIN across all tickers in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
+        - The reading is computed across all tickers in the Toolkit (excluding the "Portfolio" and "Benchmark"
+          columns), and the single reading is broadcast to every ticker column so it lines up with the other
+          breadth indicators.
+        - A ticker counts on the dates it traded, with its change since its own previous close: on a date only a
+          cryptocurrency in the Toolkit traded, such as a weekend, only the cryptocurrency counts, and a stock is
+          never counted as unchanged on it.
 
         As an example:
 
@@ -1825,28 +1876,31 @@ class BreadthTechnicals:
         Calculate the New Highs - New Lows: the number of tickers at a new high over a window minus the number at a
         new low, which shows how broad a rise or a fall is.
 
-        New Highs - New Lows measures the number of tickers reaching a new high over
-        the specified window minus the number of tickers reaching a new low over the
-        same window. It is a market-wide breadth reading computed across all tickers in
-        the Toolkit instance (excluding the synthetic "Portfolio" and "Benchmark"
-        columns), and the resulting single reading is broadcast to every ticker column
-        so it lines up with the other breadth indicators.
+        New Highs - New Lows measures the number of tickers reaching a new high over a window minus the number of
+        tickers reaching a new low over the same window. It is a market-wide breadth reading: a rise carried by many
+        stocks sets many new highs, one carried by a few sets few.
 
-        New Highs and New Lows are the numbers of tickers at a `window`-period high and low.
-
-        The formula is as follows:
+        The formula for the New Highs - New Lows is as follows:
 
         - Net New Highs = New Highs - New Lows
 
-        The reading counts tickers at a high or low of the lookback window, so it needs a broad
-        universe and a history of at least one window before the start of the period of interest: the
-        reading is NaN until a ticker has a full window of closes. The default window of 252 periods is
-        a year of daily closes; weekly data needs a shorter window, such as 52 periods for a year.
-        Persistently more new lows than new highs while an index still rises is a classic sign of
+        Where New Highs and New Lows are the numbers of tickers whose close rose above the highest, or fell below the
+        lowest, of their previous closes within the last n periods, 252 by default, a year of daily data. Each ticker is
+        compared with its own earlier closes, so a close that only equals the previous high does not count again. The
+        reading needs a broad universe. Persistently more new lows than new highs while an index still rises is a sign of
         narrowing breadth.
 
-        Each ticker's window counts its own closes and the ticker counts on the dates it traded,
-        so the weekends of a cryptocurrency in the Toolkit do not shorten a stock's window.
+        A positive reading means more stocks are breaking out to new highs than breaking down to new lows, a market whose
+        strength is broad; a negative one the reverse. Colby (2003) collects it among the breadth indicators, where it is
+        read alongside the index: an index at a new high with few stocks at new highs is carried by a handful of large
+        names, and a market at a low with fewer new lows than at an earlier low shows the selling losing breadth.
+
+        The difference depends on the number of tickers, so it compares only across periods with the same universe; as a
+        share of the tickers it would compare across universes. With a small selection of tickers it moves in steps of one
+        and says little about the market. The window sets what counts as a new high: a year of data catches major
+        breakouts, a short window counts ordinary swings. Survivorship matters for a universe chosen today: stocks that
+        fell out of an index after a decline are missing from its history, which understates the new lows of the past. The
+        Market Breadth gives the new highs and new lows separately with the advance/decline measures.
 
         For more information, see the following sources:
 
@@ -1886,10 +1940,14 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: New Highs - New Lows values.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates
-          the New Highs - New Lows across all tickers in the Toolkit instance.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
+        - The reading is computed across all tickers in the Toolkit (excluding the "Portfolio" and "Benchmark"
+          columns), and the single reading is broadcast to every ticker column so it lines up with the other
+          breadth indicators.
+        - It needs a history of at least one window before the start of the period of interest: the reading is NaN
+          until a ticker has a full window of closes. The default window of 252 periods is a year of daily closes;
+          weekly data needs a shorter window, such as 52 periods for a year.
+        - Each ticker's window counts its own closes and the ticker counts on the dates it traded, so the weekends
+          of a cryptocurrency in the Toolkit do not shorten a stock's window.
 
         As an example:
 
@@ -1994,23 +2052,22 @@ class BreadthTechnicals:
         trend last turned. The oscillator is the difference between a short and a long exponential moving
         average of that force, with a signal line to show when it turns.
 
-        HLC is High + Low + Close.
-
-        The formula is as follows:
+        The formula for the Klinger Volume Oscillator is as follows:
 
         - Trend = 1 if HLC > HLC(t-1)
         - Trend = -1 if HLC < HLC(t-1)
-        - Trend = Trend(t-1) if HLC = HLC(t-1)
-        - DM = High - Low
         - CM = CM(t-1) + DM if Trend = Trend(t-1)
         - CM = DM(t-1) + DM if Trend != Trend(t-1)
         - Volume Force = Volume * abs(2 * DM / CM - 1) * Trend * 100
-        - KVO = EMA(Volume Force, `short_window`) - EMA(Volume Force, `long_window`)
-        - Signal Line = EMA(KVO, `signal_window`)
+        - KVO = EMA(Volume Force, n_short) - EMA(Volume Force, n_long)
+
+        Where HLC is High + Low + Close, the Trend keeps its value of the period before when HLC is unchanged, DM is the
+        range of the period, High - Low, and CM the range accumulated since the trend last turned. The Signal Line is an
+        EMA of the KVO over the signal window. Here $$n_short$$ is the `short_window` and $$n_long$$ the `long_window`.
 
         Klinger designed it to follow the long-term flow of money while staying sensitive to short-term
-        reversals: the KVO crossing its signal line, or diverging from price at a new high or low, is the
-        usual signal. Its level is in units of volume and depends on how many shares trade, so it is not
+        reversals: the KVO crossing its signal line, or diverging from price at a new high or low, is his
+        signal. Its level is in units of volume and depends on how many shares trade, so it is not
         comparable across tickers.
 
         For more information, see the following sources:
@@ -2059,16 +2116,12 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: The Klinger Volume Oscillator and its Signal Line, in units of volume.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the KVO for
-          each asset in the Toolkit instance.
         - The volume force agrees with that of TA-Lib (and Tulip Indicators). Every EMA is seeded with the simple average
           of its first values, so the KVO starts on the 56th period, as TA-Lib's, and the signal line 12
           periods later. TA-Lib seeds the averages with the first volume force instead; on daily data of
           AAPL and MSFT the two agree to 1% of the typical KVO after about 210 periods and to 0.0001% after
           about 470. pandas-ta-classic's `kvo` uses a simplified force (the volume signed by the change in
           the typical price) and differs.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -2155,19 +2208,32 @@ class BreadthTechnicals:
         Calculate Bill Williams' Market Facilitation Index (BW MFI): the range of a period per unit of volume, which
         shows how efficiently volume moves the price.
 
-        The Market Facilitation Index measures how far price moved per unit of volume: the period's range
-        divided by its volume. Williams read it together with the change in volume: a rising index on
+        The Market Facilitation Index of Bill Williams (1995) measures how far price moved per unit of volume: the
+        period's range divided by its volume. Williams read it together with the change in volume: a rising index on
         rising volume ("green") shows a market that moves easily with new participants, a falling index on
         falling volume ("fade") a market that loses interest, a falling index on rising volume ("squat") a
         struggle between buyers and sellers that often comes before a breakout, and a rising index on
         falling volume ("fake") a move without participation.
 
-        The formula is as follows:
+        The formula for the Market Facilitation Index is as follows:
 
-        - Market Facilitation Index = (High - Low) / (Volume / `volume_divisor`)
+        - Market Facilitation Index = (High - Low) / (Volume / Volume Divisor)
 
-        The index depends on the price and the number of shares traded, so it is read against its own
-        history rather than compared across tickers.
+        Where High and Low are the period's high and low and Volume the number of shares traded, scaled down by the volume
+        divisor, 100,000,000 by default, to the size of the price range. With the dividend-adjusted close, the high and
+        the low are adjusted by the same factor. The index depends on the price and the number of shares traded, so it is
+        read against its own history rather than compared across tickers. Here Volume Divisor is the `volume_divisor`.
+
+        The index answers how much the price moved for the trading that took place: a high value is a wide range on light
+        volume, a market that moves easily, and a low value a narrow range on heavy volume, a market where buyers and
+        sellers absorb each other. Williams (1995) gives no levels for the index; his four combinations rest on the
+        direction of the index and of the volume from one period to the next, so the change matters more than the value.
+
+        The index carries no direction, so a wide range up and a wide range down give the same value, and the colours say
+        nothing about whether to buy or sell without the price itself. Single-period changes in volume are noisy, around
+        holidays, option expiries and rebalancing days in particular, so the colours flip often. The range ignores gaps
+        from the previous close. The Ease of Movement adds the direction of the midpoint to the same range-per-volume
+        idea, and the Relative Volume shows whether the volume itself is unusual.
 
         For more information, see the following sources:
 
@@ -2214,13 +2280,9 @@ class BreadthTechnicals:
             traded by default.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the Market
-          Facilitation Index for each asset in the Toolkit instance.
         - With a volume divisor of 1 it agrees with TA-Lib's MARKETFI, pandas-ta-classic's `marketfi` and Tulip
           Indicators' `marketfi`, whose index for a stock trading millions of shares is a fraction of a
           millionth. A period without volume has no index (NaN) rather than an infinite one.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -2303,9 +2365,7 @@ class BreadthTechnicals:
         (accumulation), on a down close the distance from the true high (distribution). Unlike Chaikin's
         Accumulation/Distribution Line it uses no volume.
 
-        AD is the accumulation or distribution of the period, and the WAD starts at 0 on the start date.
-
-        The formula is as follows:
+        The formula for Williams' Accumulation/Distribution is as follows:
 
         - True High = max(High, Close(t-1))
         - True Low = min(Low, Close(t-1))
@@ -2314,9 +2374,23 @@ class BreadthTechnicals:
         - AD = 0 if Close = Close(t-1)
         - WAD = WAD(t-1) + AD
 
-        Williams traded the divergences: price making a new high while the line does not points to
-        distribution, price making a new low while the line holds up to accumulation. The level of the line
-        depends on the start date; only its direction and divergences carry meaning.
+        Where Close(t-1) is the previous close, the True High and True Low the period's high and low stretched to the
+        previous close when it lies beyond them, AD the accumulation or distribution of the period, and the WAD starts at
+        0 on the start date. With the dividend-adjusted close, the high and the low are adjusted by the same factor, so an
+        ex-dividend day does not count as distribution.
+
+        On an up close, the AD is how far the close rose from the lowest point the period reached, including the previous
+        close, the ground the buyers took; on a down close, how far it fell from the highest point, the ground the sellers
+        took. Summed, the line rises when closes keep finishing well away from the opposite extreme in the direction of
+        the move. Williams traded the divergences: price making a new high while the line does not points to distribution,
+        price making a new low while the line holds up to accumulation. The level of the line depends on the start date;
+        only its direction and divergences carry meaning.
+
+        The line is in price units, so its moves grow with the price level, and a long history of a ticker whose price
+        multiplied is dominated by the recent years. It uses no volume, so a large move on thin trading counts as much as
+        one on heavy trading. Divergences can last a long time before the price follows, and a line that diverges for
+        months is not a timing signal. The Accumulation/Distribution Line of Chaikin weighs the volume by the close's
+        position in the range, and the On-Balance Volume accumulates the volume by the direction of the close.
 
         For more information, see the following sources:
 
@@ -2360,13 +2434,8 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: Williams' Accumulation/Distribution values, in price units.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates Williams'
-          Accumulation/Distribution for each asset in the Toolkit instance, as a running total from the
-          start date.
         - It agrees with TA-Lib's WAD (which also starts at 0), Tulip Indicators' `wad` (which starts on the
           second period) and pandas-ta-classic's `wad` (NaN on the first period).
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -2450,8 +2519,7 @@ class BreadthTechnicals:
         The Relative Volume (RVOL) compares the volume of a period with the average volume of the periods before it.
         Volume on its own says little, since a busy day for one stock is a quiet day for another; as a ratio to its
         own average it shows whether a period is unusually busy for that stock. A breakout or a gap on high relative
-        volume carries more conviction than one on thin trading, because many traders took part in it, and traders use
-        it to screen for stocks in play.
+        volume is one in which many traders took part.
 
         The formula for the Relative Volume divides the volume of the period by the simple moving average of the
         volume over the n periods before it, so a spike does not raise its own benchmark:
@@ -2471,7 +2539,7 @@ class BreadthTechnicals:
 
         - Z = (Volume - SMA(Volume(t-1), n)) / StdDev(Volume(t-1), n)
 
-        Charting platforms colour the z-score into a heat map, the Volume Heat Map: below -0.5 extremely cold, up to 1
+        A common heat map reading of the z-score (the Heatmap Volume study) is: below -0.5 extremely cold, up to 1
         cold, up to 2.5 medium, up to 4 hot and above 4 extremely hot.
 
         For more information, see the following sources:
@@ -2520,14 +2588,12 @@ class BreadthTechnicals:
         Notes:
         - The method retrieves the volumes of the specified `period` and calculates the Relative Volume for
           each asset in the Toolkit instance.
-        - n is `window`; method="z_score" gives the volume z-score.
+        - n is `window`; `method="z_score"` gives the volume z-score.
         - It agrees with TA-Lib's RVOL. A ticker without volume, such as an index or a currency pair, has no
           Relative Volume (NaN).
-        - The volume z-score takes the sample standard deviation (ddof=1) of the same earlier periods as the
-          average. pandas-ta's vhm includes the current period and takes the population standard deviation over
-          610 periods by default, so it differs by design. A window without any change in volume is NaN.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
+        - The volume z-score takes the sample standard deviation (with $$n - 1$$ in the denominator) of the same earlier
+          periods as the average. pandas-ta's vhm includes the current period and takes the population standard deviation
+          over 610 periods by default, so it differs by design. A window without any change in volume is NaN.
 
         As an example:
 
@@ -2612,32 +2678,32 @@ class BreadthTechnicals:
         Calculate Markos Katsanos' Volume Flow Indicator (VFI): the volume of the periods with a meaningful move of
         the typical price, signed by the direction of the move, which shows whether money flows in or out.
 
-        The Volume Flow Indicator refines On-Balance Volume in three ways: it uses the typical price instead
+        The Volume Flow Indicator of Markos Katsanos (2004) refines On-Balance Volume in three ways: it uses the
+        typical price instead
         of the close, it ignores moves too small to matter (below a cutoff that scales with the recent
         volatility of the typical price) and it caps the volume of a single period at a multiple of the
         average volume, so one spike cannot dominate. The sum of that signed volume over the window,
         divided by the average volume, is smoothed with a short EMA.
 
-        The Volatility is the population standard deviation of the log changes of the Typical Price over 30 periods, and
-        the Average Volume covers the `window` periods before the current one.
+        The formula for the Volume Flow Indicator is as follows:
 
-        The formula is as follows:
-
-        - Typical Price = (High + Low + Close) / 3
         - Volatility = StdDev(ln(Typical Price / Typical Price(t-1)), 30)
-        - Cutoff = `coefficient` * Volatility * Close
-        - Average Volume = SMA(Volume(t-1), `window`)
-        - Capped Volume = min(Volume, `volume_coefficient` * Average Volume)
-        - Change = Typical Price - Typical Price(t-1)
+        - Cutoff = Coefficient * Volatility * Close
+        - Capped Volume = min(Volume, Volume Coefficient * Average Volume)
         - Signed Volume = Capped Volume if Change > Cutoff
         - Signed Volume = -Capped Volume if Change < -Cutoff
-        - Signed Volume = 0 if abs(Change) <= Cutoff
-        - VFI = EMA(Sum(Signed Volume, `window`) / Average Volume, `smooth_window`)
+        - VFI = EMA(Sum(Signed Volume, n) / Average Volume, n_smooth)
 
-        Katsanos read a VFI above zero as a bullish flow of money and below zero as a bearish one, a
-        crossing of zero as a change in trend and a divergence from price as an early warning. The VFI is
-        in units of the average volume (a sum of up to `window` periods), so it is comparable across
-        tickers.
+        Where the Typical Price is the average of the high, low and close and the Change its change from the period
+        before, the Volatility is the population standard deviation of the log changes of the Typical Price over 30
+        periods and the Average Volume the average volume over the n periods before the current one. The Signed Volume is
+        0 when the Change lies within the Cutoff either way, and the two coefficients set the cutoff and the cap on the
+        volume. Here Coefficient is the `coefficient`, Volume Coefficient the `volume_coefficient`, $$n$$ the `window` and
+        $$n_smooth$$ the `smooth_window`.
+
+        Katsanos read a VFI above zero as a bullish flow of money and below zero as a bearish one, a crossing of zero
+        as a change in trend and a divergence from price as an early warning. The VFI is in units of the average
+        volume (a sum of up to n periods), so it is comparable across tickers.
 
         For more information, see the following sources:
 
@@ -2691,16 +2757,10 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: Volume Flow Indicator values, in units of the average volume.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the VFI for
-          each asset in the Toolkit instance. With the default window it needs 261 periods before its first
-          value, so start a year earlier than the dates of interest.
-        - The volatility is the population standard deviation (ddof=0), as in Katsanos' MetaStock formula:
-          it only sets the cutoff of the indicator's definition, so it follows the primary source, as the
-          Bollinger Bands do. The VFI agrees with pandas-ta-classic's `vfi` exactly. finta uses the sample
-          deviation (ddof=1), a 1.7% larger cutoff, and differs wherever a move falls between the two
-          cutoffs.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
+        - The volatility is the population standard deviation (with n in the denominator), as in Katsanos' MetaStock
+          formula: it only sets the cutoff of the indicator's definition, so it follows the primary source, as the
+          Bollinger Bands do. The VFI agrees with pandas-ta-classic's `vfi` exactly. finta uses the sample deviation (with
+          $$n - 1$$ in the denominator), a 1.7% larger cutoff, and differs wherever a move falls between the two cutoffs.
 
         As an example:
 
@@ -2785,20 +2845,23 @@ class BreadthTechnicals:
         Calculate Markos Katsanos' Finite Volume Elements (FVE): the share of volume over a window classified as
         buying rather than selling, leaving out moves too small to matter, a measure of money flow.
 
-        Finite Volume Elements is a money flow indicator that classifies each period's whole volume as
-        buying, selling or neutral. It looks at both the intraday move (the close against the middle of the
-        range) and the interday move (the change in the typical price), and leaves out periods whose
-        combined move is smaller than a cutoff, so noise does not count as flow. The result is the net
-        signed volume as a share of all volume over the window.
+        Finite Volume Elements, developed by Markos Katsanos (2003), is a money flow indicator that classifies each
+        period's whole volume as buying, selling or neutral. It looks at both the intraday move (the close against the
+        middle of the range) and the interday move (the change in the typical price), and leaves out periods whose
+        combined move is smaller than a cutoff, so noise does not count as flow. The result is the net signed volume
+        as a share of all volume over the window.
 
-        The formula is as follows:
+        The formula for the Finite Volume Elements is as follows:
 
         - Typical Price = (High + Low + Close) / 3
         - Money Flow = Close - (High + Low) / 2 + Typical Price - Typical Price(t-1)
-        - Signed Volume = Volume if Money Flow > `cutoff` * Close
-        - Signed Volume = -Volume if Money Flow < -`cutoff` * Close
-        - Signed Volume = 0 if abs(Money Flow) <= `cutoff` * Close
-        - FVE = Sum(Signed Volume, `window`) / Sum(Volume, `window`)
+        - Signed Volume = Volume if Money Flow > Cutoff * Close
+        - Signed Volume = -Volume if Money Flow < -Cutoff * Close
+        - Signed Volume = 0 if abs(Money Flow) <= Cutoff * Close
+        - FVE = Sum(Signed Volume, n) / Sum(Volume, n)
+
+        Where the cutoff is the share of the close a move needs to count as flow. Here Cutoff is the `cutoff` and $$n$$
+        the `window`.
 
         A rising FVE while price moves sideways points to accumulation ahead of a breakout, a falling one to
         distribution. As a share of volume it lies between -1 and 1 and is comparable across tickers.
@@ -2848,13 +2911,9 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: Finite Volume Elements values, as decimals between -1 and 1.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the FVE for
-          each asset in the Toolkit instance.
         - It agrees with finta's FVE divided by 100 (Katsanos and finta express it in percent, with the cutoff
           in percent as well), from the second value on: finta counts the first period, which has no
           change in the typical price, as neutral volume and starts one period earlier.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -2934,18 +2993,32 @@ class BreadthTechnicals:
         Calculate the Volume Zone Oscillator (VZO): the volume of up closes minus that of down closes as a share of
         the total volume, smoothed, which shows whether buying or selling volume dominates.
 
-        The Volume Zone Oscillator divides the volume into the volume of up closes and that of down closes
-        and expresses their difference, smoothed with an exponential moving average, as a share of the
-        smoothed total volume.
+        The Volume Zone Oscillator of Walid Khalil and David Steckler (2011) divides the volume into the volume of up
+        closes and that of down closes and expresses their difference, smoothed with an exponential moving average,
+        as a share of the smoothed total volume.
 
-        The formula is as follows:
+        The formula for the Volume Zone Oscillator is as follows:
 
         - Signed Volume = sign(Close - Close(t-1)) * Volume
-        - VZO = EMA(Signed Volume, `window`) / EMA(Volume, `window`)
+        - VZO = EMA(Signed Volume, n) / EMA(Volume, n)
 
-        Khalil and Steckler read it in zones: above 0.05 the trend is bullish and above 0.40 overbought
-        (0.60 extremely), below -0.05 bearish and below -0.40 oversold (-0.60 extremely), with crossings of
-        zero and of the 0.40 lines as signals. As a share of volume it is comparable across tickers.
+        Where Close(t-1) is the previous close, sign the direction of the change (0 when unchanged), Volume the volume of
+        the period and EMA the exponential moving average over the window, 14 periods by default. The VZO is a decimal:
+        0.40 means the volume of rising periods exceeded that of falling periods by 40% of the average volume. Here $$n$$
+        is the `window`.
+
+        Khalil and Steckler read it in zones: above 0.05 the trend is bullish and above 0.40 overbought (0.60 extremely),
+        below -0.05 bearish and below -0.40 oversold (-0.60 extremely), with crossings of zero and of the 0.40 lines as
+        signals. As a share of volume it is comparable across tickers. Like their Price Zone Oscillator, it is meant to be
+        read with a trend filter: in a trending market the crossings in the direction of the trend count, in a range the
+        overbought and oversold levels.
+
+        The VZO classifies the whole volume of a period by the direction of the close and ignores the size of the move, so
+        a day that rose a cent on heavy volume counts fully as buying. Unusual volume days, such as index rebalancing or
+        option expiry, weigh heavily in the average, and a ticker with sparse or no volume gives meaningless readings. The
+        zones come from Khalil and Steckler's study and are not universal; a ticker's own history of the VZO shows where
+        its extremes lie. The On-Balance Volume accumulates the same signed volume into a running total, and the Money
+        Flow Index weighs it by the typical price in a ratio like the RSI.
 
         For more information, see the following sources:
 
@@ -2987,14 +3060,10 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: Volume Zone Oscillator values, as decimals between -1 and 1.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the VZO for
-          each asset in the Toolkit instance.
         - The VZO is a decimal; Khalil and Steckler and finta multiply it by 100, so their zones are at 5,
           40 and 60. Both EMAs start from the simple average of their first values on the second period
           (the first has no change), so the VZO starts on period `window` + 1. finta averages from the
           first value and agrees after about 90 periods.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -3074,14 +3143,31 @@ class BreadthTechnicals:
         each period.
 
         The Price-Volume is the value traded in a period: the close times the volume. Unlike the number of
-        shares, it can be compared across stocks with very different prices and is the usual measure of
-        liquidity for position sizing. Signed, it carries the direction of the close, as a money flow per
-        period.
+        shares, it can be compared across stocks with very different prices. Signed, it carries the direction of the
+        close, as a money flow per period.
 
-        The formula is as follows:
+        The formula for the Price-Volume is as follows:
 
         - Price-Volume = Close * Volume
         - Signed Price-Volume = sign(Close - Close(t-1)) * Close * Volume
+
+        Where Close is the close of the period, the traded close by default, Volume the number of shares traded and sign
+        the direction of the change from the previous close: +1 for a rise, -1 for a fall and 0 for no change. The result
+        is in the currency of the ticker, so 5,000,000 means five million in value changed hands in the period.
+
+        The value traded answers how much money a ticker absorbs, which the number of shares does not: a million shares of
+        a stock at 5 and a million of a stock at 500 are very different amounts. It is the denominator of Amihud's (2002)
+        illiquidity measure, the price impact per unit of value traded, and a scale for how large a position is relative
+        to the market's daily turnover. Its own history shows whether interest in a ticker grows or fades; the signed form
+        adds the direction, and its running total is a value-weighted variant of the On-Balance Volume.
+
+        The figure uses the close as the price of every share traded in the period, which approximates the value when the
+        price moved a lot within the period; the volume-weighted average price is closer to the actual value traded.
+        Volume data differ between sources, and for a ticker listed on several venues the volume of one source can leave
+        out a large part of the trading. Over long histories the value grows with the price level and inflation, so
+        comparisons over decades say more about the price than about interest. Indices and currency pairs often have no
+        meaningful volume. The Relative Volume compares the volume with its own average, and the Price Volume Trend
+        accumulates the volume weighted by the percentage change.
 
         For more information, see the following sources:
 
@@ -3124,13 +3210,9 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: Price-Volume values, in the currency of the prices.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the
-          Price-Volume for each asset in the Toolkit instance.
         - The traded close is the default, as the value traded is a market value; the dividend-adjusted
           close would understate the value of older periods.
         - It agrees with pandas-ta-classic's `pvol`, also in its signed form.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -3213,10 +3295,7 @@ class BreadthTechnicals:
         price on falling volume (2), a falling price on rising volume (3) and a falling price on falling
         volume (4). An unchanged close or volume counts as rising.
 
-        The PVR is 1 when both the close and the volume are at least those of the period before, 2 when only the
-        volume is lower, 3 when only the close is lower and 4 when both are lower.
-
-        The formula is as follows:
+        The formula for the Price Volume Rank is as follows:
 
         - Lower Close = 1 if Close < Close(t-1)
         - Lower Close = 0 if Close >= Close(t-1)
@@ -3224,7 +3303,22 @@ class BreadthTechnicals:
         - Lower Volume = 0 if Volume >= Volume(t-1)
         - PVR = 1 + 2 * Lower Close + Lower Volume
 
-        A moving average of the rank below 2.5 is read as bullish and above it as bearish.
+        Where Close and Volume are the close and volume of the period and Close(t-1) and Volume(t-1) those of the period
+        before. The first period, without a previous one, has no rank.
+
+        The rank turns the classic volume rule, that volume should confirm the price, into a number from 1 to 4. A rising
+        price on rising volume (1) is the most bullish combination, as more participants join the move; a rising price on
+        falling volume (2) is a rise without conviction; a falling price on rising volume (3) is selling with conviction,
+        and a falling price on falling volume (4) a decline that lacks participation. A moving average of the rank below
+        2.5 is read as bullish and above it as bearish.
+
+        The rank ignores the size of both changes, so a tiny rise in price and in volume ranks as strongly as a breakout
+        on twice the usual volume, and an unchanged close counts as a rise. Volume from one day to the next is noisy and
+        moves with the calendar, such as before holidays, around option expiries and index rebalancing, so single ranks
+        say little; only their average over a window carries information. The order of the middle ranks is a choice:
+        whether a rise on falling volume is more bullish than a fall on rising volume is a judgement, not a measurement.
+        The On-Balance Volume and the Price Volume Trend accumulate volume by the direction or size of the price change
+        instead.
 
         For more information, see the following sources:
 
@@ -3265,11 +3359,7 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: Price Volume Rank values (1, 2, 3 or 4).
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the Price
-          Volume Rank for each asset in the Toolkit instance.
         - It agrees with pandas-ta-classic's `pvr`.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -3347,19 +3437,18 @@ class BreadthTechnicals:
         """
         Calculate the Buying and Selling Pressure (BASP), which shows whether buyers or sellers control the market.
 
-        It compares the distance of the close above the low (buying) and of the high above the close (selling) with
-        their averages, weighted by volume.
+        Buying and selling pressure measure who controls a period: the Buying Pressure is the distance of the close
+        above the low, the Selling Pressure the distance of the high above the close. Each is divided by its own
+        exponential moving average, so it shows whether the pressure is larger than usual, and multiplied by the
+        volume relative to its average, so a session with heavy volume weighs more. A short EMA smooths both lines.
 
-        The Buying Pressure is the distance of the close above the low, the Selling Pressure the distance
-        of the high above the close. Each is divided by its own exponential moving average, so it shows
-        whether the pressure is larger than usual, and multiplied by the volume relative to its average, so
-        a session with heavy volume weighs more. A short EMA smooths both lines.
+        The formula for the Buying and Selling Pressure is as follows:
 
-        The formula is as follows:
+        - Relative Volume = Volume / EMA(Volume, n)
+        - Buying Pressure = EMA((Close - Low) / EMA(Close - Low, n) * Relative Volume, n_smooth)
+        - Selling Pressure = EMA((High - Close) / EMA(High - Close, n) * Relative Volume, n_smooth)
 
-        - Relative Volume = Volume / EMA(Volume, `window`)
-        - Buying Pressure = EMA((Close - Low) / EMA(Close - Low, `window`) * Relative Volume, `smooth_window`)
-        - Selling Pressure = EMA((High - Close) / EMA(High - Close, `window`) * Relative Volume, `smooth_window`)
+        Where $$n$$ is the `window` and $$n_smooth$$ the `smooth_window`.
 
         Both lines are ratios around 1 (the usual pressure on the usual volume). Buying pressure above
         selling pressure points to accumulation, and a crossing of the two to a change in who is in control.
@@ -3410,13 +3499,9 @@ class BreadthTechnicals:
             pd.Series or pd.DataFrame: The Buying Pressure and Selling Pressure.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the buying
-          and selling pressure for each asset in the Toolkit instance.
         - finta's BASPN is the default and its BASP a `smooth_window` of 1; finta cites no primary source.
           Every EMA starts from the simple average of its first values, while finta's average from the
           first value, so the two agree after about 300 periods.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
         - finta defines the Buying and Selling Pressure without citing a primary source.
 
         As an example:
@@ -3504,23 +3589,25 @@ class BreadthTechnicals:
 
         The Archer On-Balance Volume adds a fast and a slow exponential moving average of On-Balance Volume
         and two flags for their trend, so OBV can be read like a moving average crossover system. A "long
-        run" is a period in which the fast average rose over the last `run_window` periods while the slow
+        run" is a period in which the fast average rose over the last few periods while the slow
         one moved (a rising OBV trend or a potential bottom); a "short run" one in which the fast average
         fell (a falling trend or a potential top). The rolling minimum and maximum of OBV mark its recent
         range.
 
-        The OBV starts at 0 on the start date. The Long Run is 1 when the Fast Change is positive and the Slow Change is
-        not zero, else 0; the Short Run is 1 when the Fast Change is negative and the Slow Change is not zero, else 0.
-
-        The formula is as follows:
+        The formula for the Archer On-Balance Volume is as follows:
 
         - OBV = OBV(t-1) + sign(Close - Close(t-1)) * Volume
-        - Fast Average = EMA(OBV, `short_window`)
-        - Slow Average = EMA(OBV, `long_window`)
-        - Minimum = Min(OBV, `extreme_window`)
-        - Maximum = Max(OBV, `extreme_window`)
-        - Fast Change = Fast Average - Fast Average(t-`run_window`)
-        - Slow Change = Slow Average - Slow Average(t-`run_window`)
+        - Fast Average = EMA(OBV, n_short)
+        - Slow Average = EMA(OBV, n_long)
+        - Minimum = Min(OBV, n_extreme)
+        - Maximum = Max(OBV, n_extreme)
+        - Fast Change = Fast Average - Fast Average(t-n_run)
+        - Slow Change = Slow Average - Slow Average(t-n_run)
+
+        Where the OBV starts at 0 on the start date. The Long Run is 1 when the Fast Change is positive and the Slow
+        Change is not zero, else 0; the Short Run is 1 when the Fast Change is negative and the Slow Change is not zero,
+        else 0. Here $$n_short$$ is the `short_window`, $$n_long$$ the `long_window`, $$n_extreme$$ the `extreme_window`
+        and $$n_run$$ the `run_window`.
 
         For more information, see the following sources:
 
@@ -3568,14 +3655,10 @@ class BreadthTechnicals:
             Average and the Long Run and Short Run flags (1 or 0).
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the Archer
-          On-Balance Volume for each asset in the Toolkit instance, as a running total from the start date.
         - The indicator comes from a TradingView script by Archer without a published paper. It equals
           pandas-ta-classic's `aobv`, except that its On-Balance Volume (as TA-Lib's) starts at the first
           period's volume instead of 0: the OBV, its minimum, maximum and averages are that volume higher
           there, and the flags are equal.
-        - When growth is requested, the method calculates the growth of the indicator values
-          over the given lag.
 
         As an example:
 
@@ -3669,14 +3752,14 @@ class BreadthTechnicals:
         between the start and end date into price bins of equal width and adds up the volume traded at a
         close in each bin, split into the volume of up closes and that of down closes.
 
-        The closes are split into `bins` bins between the lowest and highest close, with edges Bin Edge_k for k from 0
-        to `bins`. Per bin, the Up Volume sums the volume of the periods whose close lies in the bin and rose (Close >
-        Close(t-1)), the Down Volume that of the periods whose close lies in the bin and fell (Close < Close(t-1)),
-        and the Total Volume that of all periods whose close lies in the bin.
+        The formula for the Volume Profile is as follows:
 
-        The formula is as follows:
+        - Bin Edge_k = Min(Close) + k * (Max(Close) - Min(Close)) / Bins
 
-        - Bin Edge_k = Min(Close) + k * (Max(Close) - Min(Close)) / `bins`
+        Where the closes are split into B bins between the lowest and highest close, with edges $$Bin Edge_k$$ for k from
+        0 to B. Per bin, the Up Volume sums the volume of the periods whose close lies in the bin and rose (Close >
+        Close(t-1)), the Down Volume that of the periods whose close lies in the bin and fell (Close < Close(t-1)), and
+        the Total Volume that of all periods whose close lies in the bin. Here Bins is the `bins`.
 
         Bins with a lot of volume are prices at which many positions were opened, which tend to act as
         support or resistance when price returns to them; the bin with the most volume is the point of
@@ -3686,12 +3769,11 @@ class BreadthTechnicals:
         For more information, see the following sources:
 
         - Steidlmayer, J.P. and Koy, K. (1986). "Markets and Market Logic." Porcupine Press.
-        - StockCharts ChartSchool, "Volume by Price" (https://chartschool.stockcharts.com/table-of-contents/technical-indicators-and-overlays/technical-overlays/volume-by-price).
 
         Referenced against:
         - pandas-ta-classic, vp: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/volume/vp.py#L13
 
-        Also known as: VP, Volume by Price, Volume at Price, Market Profile.
+        Also known as: VP, Volume by Price, Volume at Price.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -3798,19 +3880,18 @@ class BreadthTechnicals:
         """
         Calculate the breadth of the market the Toolkit's tickers make up: how many of them take part in a move.
 
-        An index can rise on the strength of a few large companies while most of its members fall; breadth shows
-        that divergence, which often comes before the index itself turns. Breadth is most meaningful across many
-        tickers, such as the constituents of an index, which `Discovery.get_index_constituents` lists (e.g. the 500
-        tickers of the S&P 500). Today's members leave out the companies that were removed from the index since
-        (often after falling behind), so breadth of past dates computed from them is biased towards the survivors,
-        the further back the more; its `date=` gives the members on the first date of the window instead.
+        Market breadth measures how many of the stocks of a market take part in a move. An index can rise on the
+        strength of a few large companies while most of its members fall; breadth shows that divergence. Breadth is most
+        meaningful across many tickers, such as the constituents of an index (e.g. the 500 tickers of the S&P 500).
+        Today's members leave out the companies that were removed from the index since, so breadth of past dates computed
+        from them is biased towards the survivors, the further back the more.
 
-        Per date it returns:
+        Breadth is measured per date in several ways:
 
         - Advancers, Decliners and Unchanged: the number of tickers whose close rose, fell or
           stayed the same, and the Net Advances.
         - Advance-Decline Line: the running total of the net advances. A rising index with a
-          falling line is the classic negative divergence.
+          falling line is a negative divergence.
         - Advance-Decline Ratio: the advancers divided by the decliners.
         - McClellan Oscillator: the ratio-adjusted version, the 19-period minus the 39-period
           exponential moving average (smoothing constants of 0.10 and 0.05) of the net advances
@@ -3821,23 +3902,16 @@ class BreadthTechnicals:
         - Percentage Above the short and long moving average: the share of tickers trading
           above their 50 and 200-period average, a gauge of how broad a trend is.
         - New Highs and New Lows: the tickers whose close is above the highest (below the
-          lowest) close of the previous `high_low_window` - 1 periods, so the highest or
-          lowest of the last `high_low_window` periods; a close that only equals the previous
-          high is no new high. NaN until at least one ticker has a full window.
-
-        The Benchmark (and a Portfolio) are left out. A constituent counts on the dates it
-        traded, and its changes, moving averages and highs and lows run over its own closes: on
-        a date only a cryptocurrency in the Toolkit traded, such as a weekend, only the
-        cryptocurrency counts, and the McClellan averages then skip that date (see
-        `breadth_model.get_market_breadth`).
+          lowest) close of the previous $$n - 1$$ periods, so the highest or lowest of the last n
+          periods; a close that only equals the previous high is no new high. NaN until at
+          least one ticker has a full window.
 
         For more information, see the following book:
 
         - McClellan, S. and McClellan, M. (1970). "Patterns for Profit: The McClellan
           Oscillator and Summation Index." Trade Levels Inc.
 
-        Also known as: market breadth, advance-decline line, McClellan oscillator, percentage
-        above 200-day moving average, new highs new lows.
+        Also known as: market internals, breadth statistics.
 
         Args:
             period (str, optional): The time period to consider for historical data. Options are:
@@ -3866,6 +3940,16 @@ class BreadthTechnicals:
 
         Returns:
             pd.DataFrame: The breadth measures per date.
+
+        Notes:
+        - Related measures: `Discovery.get_index_constituents` lists the constituents of an index, and its date
+          argument gives the members on the first date of the window.
+        - The window of the new highs and lows is `high_low_window`.
+        - The Benchmark (and a Portfolio) are left out. A constituent counts on the dates it
+          traded, and its changes, moving averages and highs and lows run over its own closes: on
+          a date only a cryptocurrency in the Toolkit traded, such as a weekend, only the
+          cryptocurrency counts, and the McClellan averages then skip that date (see
+          `breadth_model.get_market_breadth`).
 
         As an example:
 
@@ -3949,10 +4033,27 @@ class BreadthTechnicals:
         its signal line, is read as a change from accumulation to distribution or back, and a divergence from the
         price as a warning that the move lacks money behind it.
 
-        The formula is as follows:
+        The formula for the Time Segmented Volume is as follows:
 
-        - TSV = Sum((Close(t) - Close(t-1)) * Volume(t), `window`)
-        - Signal Line = SMA(TSV, `signal_window`)
+        - TSV = Sum((Close(t) - Close(t-1)) * Volume(t), n)
+        - Signal Line = SMA(TSV, n_signal)
+
+        Where Close(t) - Close(t-1) is the change of the close, $$Volume(t)$$ the volume of the period, $$Sum(x, n)$$ the
+        sum of x over the last n periods, 18 by default, and the signal line a simple moving average of the TSV over its
+        own window, 10 periods by default. Here $$n$$ is the `window` and $$n_signal$$ the `signal_window`.
+
+        The TSV is in currency units times shares: a change of 1 on a million shares adds a million, so it is roughly the
+        money that moved with the price over the window. Positive values say the volume came mostly with rising prices,
+        negative values with falling ones, and the size grows with both the moves and the trading. Its own history is the
+        reference, as the scale depends on the price and the volume of the ticker.
+
+        The product of the price change and the volume makes the TSV dominated by the largest days: one day with a big
+        move on heavy volume, such as an earnings release, can set the sign of the whole window and then drop out of it at
+        once. A stock that splits or a ticker whose price multiplied has readings of very different size over its history.
+        Worden publishes the study without its formula, so the version here is the common reconstruction, and other
+        platforms may differ. The On-Balance Volume adds the whole volume by the direction of the close, the Price Volume
+        Trend weighs the volume by the percentage change instead, and the Force Index of Elder is the same product of
+        change and volume for a single period, smoothed.
 
         For more information, see the following sources:
 
@@ -3996,13 +4097,10 @@ class BreadthTechnicals:
             pd.DataFrame or pd.Series: The Time Segmented Volume and its Signal Line, in price times volume units.
 
         Notes:
-        - The method retrieves historical data based on the specified `period` and calculates the Time Segmented
-          Volume for each asset in the Toolkit instance.
         - Worden publishes the TSV as a study without its formula; this is the common reconstruction that pandas-ta
           and the TradingView and thinkorswim studies share. It equals pandas-ta's tsv and its signal line with the
           same windows.
         - A ticker without volume, such as an index or a currency pair, has a TSV of zero.
-        - When growth is requested, the method calculates the growth of the Time Segmented Volume over the given lag.
 
         As an example:
 

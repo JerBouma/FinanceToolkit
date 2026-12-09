@@ -29,6 +29,16 @@ class InvalidArgumentError(ValueError):
     """An argument the method does not accept, raised with the values it does accept."""
 
 
+# Why a method refuses period="all" (the whole date range as one period, see
+# `statistics_model.whole_range_period`): it runs over the values of several periods.
+WHOLE_RANGE_REFUSAL = (
+    "period='all' takes the whole date range as one period, while this calculation runs over the "
+    "values of several periods (or gives one per date), so for a figure over the whole date range "
+    "pass the frequency of the returns, such as 'daily', and set the range with start_date and "
+    "end_date. "
+)
+
+
 def join_options(options) -> str:
     """Write the options as 'a', 'b' or 'c'."""
     names = [repr(option) for option in options]
@@ -69,7 +79,8 @@ def check_period(period: str, periods) -> None:
     if not isinstance(period, str) or period not in periods:
         raise InvalidArgumentError(
             f"period must be one of {join_options(periods)}, not {period!r}. "
-            f"Please pass one of these as period."
+            + (WHOLE_RANGE_REFUSAL if period == "all" else "")
+            + "Please pass one of these as period."
         )
 
 
@@ -144,6 +155,10 @@ _call_request_failures: ContextVar[tuple[list[int], ...]] = ContextVar(
     "financetoolkit_call_request_failures", default=()
 )
 
+# Set inside a request that is no data of any answer, such as the probe of the plan of an API
+# key, whose failure is neither counted nor reported per request (see probe_requests).
+_probing: ContextVar[bool] = ContextVar("financetoolkit_probing", default=False)
+
 
 # The single column of the empty frame a source returns instead of an answer.
 ERROR_RESPONSE_COLUMNS = frozenset(
@@ -185,8 +200,11 @@ def is_error_response(response: object) -> bool:
 
 
 def report_request_failure() -> None:
-    """Record that a request failed instead of returning an answer."""
+    """Record that a request failed instead of returning an answer, unless it is a probe."""
     global _request_failures  # noqa: PLW0603
+
+    if _probing.get():
+        return
 
     with _request_failures_lock:
         _request_failures += 1
@@ -209,7 +227,7 @@ def count_request_failures() -> Generator[Callable[[], int]]:
     """
     Counts the requests of this call that failed within the block, for a caller that decides
     from them whether to ask again (step back a day, request the next page). Unlike
-    get_request_failures, a request that failed for a concurrent call is not counted.
+    `get_request_failures`, a request that failed for a concurrent call is not counted.
 
     Yields:
         Callable[[], int]: Returns the number of failed requests of this call so far in the block.
@@ -220,6 +238,35 @@ def count_request_failures() -> Generator[Callable[[], int]]:
         yield lambda: counter[0]
     finally:
         _call_request_failures.reset(token)
+
+
+@contextmanager
+def probe_requests() -> Generator[None]:
+    """
+    Marks the requests of the block as probes rather than data requests, such as the probe of
+    the plan of an API key, which asks for the statements of a ticker the user may never have
+    asked for. A probe that fails is neither counted as a failed request (see
+    `count_request_failures`) nor reported as data missing from an answer; its caller reports
+    what the probe found, such as a refused key, in its own words.
+
+    Yields:
+        None: Nothing; the requests of the block are probes until it ends.
+    """
+    token = _probing.set(True)
+    try:
+        yield
+    finally:
+        _probing.reset(token)
+
+
+def is_probing() -> bool:
+    """
+    Whether the running request is a probe (see `probe_requests`).
+
+    Returns:
+        bool: True inside a probe_requests block.
+    """
+    return _probing.get()
 
 
 def use_strict_errors() -> bool:
@@ -270,7 +317,7 @@ def get_tickers_from_arguments(args: tuple) -> str:
 def has_benchmark(args: tuple) -> bool:
     """
     Whether the instance a failing metric belongs to has a benchmark, so that an error
-    naming the Benchmark is about its data rather than about a missing benchmark_ticker.
+    naming the Benchmark is about its data rather than about a missing `benchmark_ticker`.
 
     Args:
         args (tuple): the positional arguments the decorated function was called with,
@@ -309,7 +356,7 @@ def handle_errors(func):
 
         - KeyError and IndexError mean something the calculation needs is not in the
           data, which is a genuine and common gap between data providers rather than a
-          defect. In the Ratios and Models (STATEMENT_MODULES) a missing key is a
+          defect. In the Ratios and Models (`STATEMENT_MODULES`) a missing key is a
           statement line item, and the error asks to fill that row; elsewhere it is a
           ticker, column or date, and the error names it as missing from the data. Both
           name the metric and the tickers, and an empty Series is returned.
@@ -323,7 +370,7 @@ def handle_errors(func):
           raised, with the valid values in its message, so a typo is not mistaken for
           missing data.
 
-    Setting the FINANCETOOLKIT_STRICT_ERRORS environment variable to 1 raises every
+    Setting the `FINANCETOOLKIT_STRICT_ERRORS` environment variable to 1 raises every
     exception instead, which is the appropriate setting for a test suite or a scheduled
     job where an empty result must not pass unnoticed.
 
@@ -381,7 +428,7 @@ def handle_errors(func):
 
 def _report_failure(func, args: tuple, error: Exception) -> pd.Series:
     """
-    Reports the failure of a metric calculation as handle_errors describes: an empty
+    Reports the failure of a metric calculation as `handle_errors` describes: an empty
     Series for missing or unusable data, and the error itself for a defect, for an error
     that is not about the data or when strict error handling is enabled.
 
@@ -646,12 +693,8 @@ def check_for_error_messages(
             ", ".join(us_stocks_only),
         )
 
-    if invalid_api_key:
-        logger.error(
-            "You have entered an invalid API key from Financial Modeling Prep. Obtain an API key for free "
-            "or get 15% off the Premium plans by using the following affiliate link.\nThis also supports "
-            "the project: https://www.jeroenbouma.com/fmp"
-        )
+    # A refused key was reported where the request was refused (fmp_model.report_refused_api_key),
+    # once for all tickers, as a fact about the key.
 
     if request_failed:
         # The reason (such as "HTTP 500") travels in the attrs of the error frame.

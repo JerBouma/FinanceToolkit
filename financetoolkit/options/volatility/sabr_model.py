@@ -45,7 +45,7 @@ def get_sabr_volatility(
     starts at alpha. Hagan et al. expand the implied volatility of a European option in the
     time to expiration, which gives a closed formula for the whole smile of one expiry: beta
     sets the backbone (how the at-the-money volatility moves with the forward), rho the skew
-    and nu the curvature of the wings.
+    and $$nu$$ the curvature of the wings.
 
     The formula for the expansion of Hagan et al. is as follows:
 
@@ -56,7 +56,7 @@ def get_sabr_volatility(
     - I = (1 - beta)^2 / 24 * alpha^2 / (F * K)^(1 - beta) + rho * beta * nu * alpha / (4 * (F * K)^((1 - beta) / 2)) +
       (2 - 3 * rho^2) / 24 * nu^2
 
-    With Obłój's correction the leading term is replaced, with x(z) and I as above. The formula for Obłój's
+    With Obłój's correction the leading term is replaced, with $$x(z)$$ and I as above. The formula for Obłój's
     correction is as follows:
 
     - sigma(K) = nu * ln(F / K) / x(z) * (1 + I * T)
@@ -71,7 +71,7 @@ def get_sabr_volatility(
     (Berestycki, Busca and Florent 2004), while Hagan's is not for β < 1, which shows in the
     far wings.
 
-    The shifted SABR model applies the same formula to F + s and K + s, so it allows
+    The shifted SABR model applies the same formula to $$F + s$$ and $$K + s$$, so it allows
     negative forwards and strikes down to -s (rates); the volatility it returns is then the
     lognormal volatility of the shifted forward.
 
@@ -241,7 +241,7 @@ def get_sabr_parameters(
     method: Literal["hagan", "obloj"] = "hagan",
 ) -> dict[str, float]:
     """
-    Calibrate the SABR parameters (alpha, rho, nu) of a single expiry ("slice") to the
+    Calibrate the SABR parameters (alpha, rho, $$nu$$) of a single expiry ("slice") to the
     market implied volatilities with beta fixed: the SABR smile closest to the market's, by
     minimizing the sum of squared differences between the SABR volatility (see
     `get_sabr_volatility`) and the market volatility at each strike.

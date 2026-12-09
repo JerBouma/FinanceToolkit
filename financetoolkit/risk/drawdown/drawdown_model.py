@@ -39,7 +39,7 @@ def get_drawdown_samples(
     - Peak_0 = 0
     - Drawdown_t = Sum_t - Peak_t
 
-    The uncompounded drawdown is the absolute drawdown of Riskfolio-Lib (MDD_Abs, DaR_Abs) and
+    The uncompounded drawdown is the absolute drawdown of Riskfolio-Lib (`MDD_Abs`, `DaR_Abs`) and
     the uncompounded drawdown of skfolio: the decline of the summed returns from their peak.
 
     Shares similar logic:
@@ -191,9 +191,9 @@ def get_average_drawdown(
     - Average Drawdown = sum(j=1..d, Trough_j) / d
     - Average Drawdown = sum(t=1..n, Drawdown_t) / n
 
-    Where the first line is the episode average and the second the observation average, Trough_j is the lowest drawdown
-    of the j-th of the d episodes below the peak (an episode that has not recovered by the end included) and n the
-    number of observations, those at a peak counting as 0.
+    Where the first line is the episode average and the second the observation average, $$Trough_j$$ is the lowest
+    drawdown of the j-th of the d episodes below the peak (an episode that has not recovered by the end included) and n
+    the number of observations, those at a peak counting as 0.
 
     Referenced against:
     - skfolio, average_drawdown (observation): https://skfolio.org/generated/skfolio.measures.average_drawdown.html
@@ -246,7 +246,7 @@ def get_entropic_drawdown_at_risk(
 
     - EDaR = -min(z * ln(mean(exp(-Drawdown_t / z)) / alpha))
 
-    Where the minimum (the infimum) runs over z > 0. It lies between the Conditional Drawdown at Risk and the Maximum
+    Where the minimum (the infimum) runs over $$z > 0$$. It lies between the Conditional Drawdown at Risk and the Maximum
     Drawdown, see `evar_model.get_evar_samples` for the minimization.
 
     Referenced against:
@@ -293,9 +293,9 @@ def get_conditional_expected_drawdown(
     - CED = (sum(i=1..k, D_i) + (m * alpha - k) * D_{k+1}) / (m * alpha)
     - k = floor(m * alpha)
 
-    Where MDD_s is the lowest Drawdown_t over the path of `window` returns that starts at s, each path starting
-    from a fresh wealth of 1, and D_1 <= D_2 <= ... are the m = n - window + 1 Maximum Drawdowns in ascending
-    order: the paths overlap, one starting at every return, and the
+    Where $$MDD_s$$ is the lowest $$Drawdown_t$$ over the path of `window` returns that starts at s, each path starting
+    from a fresh wealth of 1, and $$D_1$$, $$D_2$$ and onwards are the $$m = n - `window` + 1$$ Maximum Drawdowns
+    in ascending order: the paths overlap, one starting at every return, and the
     tail average is the exact one of Rockafellar and Uryasev (2002), the path at the boundary
     counted with the fraction of it inside the tail. Where the Conditional
     Drawdown at Risk averages the drawdowns of single observations, the CED averages the
@@ -351,15 +351,15 @@ def get_drawdown_state(returns: pd.DataFrame) -> pd.DataFrame:
     The formula is as follows:
 
     - Coverage = N_Below / n
-    - Active Drawdown = Drawdown_T
     - Active Duration = T - t_Peak
     - Active Recovery Duration = T - t_Trough
     - Active Recovery Return = (1 + Drawdown_T) / (1 + Drawdown_Trough) - 1
     - Active Recovery = 1 - Drawdown_T / Drawdown_Trough
 
-    Where N_Below is the number of periods below the peak, T is the last period, n the number of returns, t_Peak the
-    last period at the peak and t_Trough the period of the lowest drawdown since. Active Recovery is the share of the
-    decline from the peak to the trough that has been made good.
+    Where $$N_Below$$ is the number of periods below the peak, T is the last period, n the number of returns, $$t_Peak$$
+    the last period at the peak and $$t_Trough$$ the period of the lowest drawdown since. The Active Drawdown is the
+    drawdown of the last period, $$Drawdown_T$$, and the Active Recovery the share of the decline from the peak to the
+    trough that has been made good.
 
     Args:
         returns (pd.DataFrame): The returns, one column per asset.
@@ -436,8 +436,8 @@ def get_drawdown_statistics(returns: pd.DataFrame) -> pd.DataFrame:
     - Average Recovery Ratio = sum(j=1..R, To Recovery_j / To Trough_j) / R
     - Average Recovery Return = sum(j=1..R, Recovery Return_j) / R
 
-    Where Drawdown_j is the depth of the j-th of the d episodes, n the number of returns and the sums over
-    j = 1, ..., R run over the R recovered episodes. Average To Trough, Average To Recovery and Average Length
+    Where $$Drawdown_j$$ is the depth of the j-th of the d episodes, n the number of returns and the sums over
+    $$j = 1$$, ..., R run over the R recovered episodes. Average To Trough, Average To Recovery and Average Length
     are the mean of each over the episodes.
     The lengths count periods, Average Length (Days) calendar days. An episode that has not
     recovered by the end of the data counts towards the depths and To Trough, not towards To

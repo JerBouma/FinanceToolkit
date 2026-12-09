@@ -6,7 +6,7 @@ It covers financial statements and historical prices, 170+ fundamental ratios, v
 
 ## Getting started
 
-The plugin connects Claude to the hosted Finance Toolkit server. On first use, a sign-in page asks for your [Financial Modeling Prep API key](https://www.jeroenbouma.com/fmp) and, optionally, a FRED API key for US macroeconomic data. The keys travel encrypted inside your access token: the server keeps no accounts and never writes your keys to disk.
+The plugin connects Claude to the hosted Finance Toolkit server. On first use, a sign-in page asks for your [Financial Modeling Prep API key](https://www.jeroenbouma.com/fmp). The key travels encrypted inside your access token: the server keeps no accounts and never writes your key to disk.
 
 Ask in plain language, for example:
 

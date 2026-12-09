@@ -65,7 +65,7 @@ def _signed_jwt(payload: dict, expires_in: int) -> str:
 
 def test_tokens_are_encrypted_typed_and_expire() -> None:
     """The keys can't be read from a token, and a token only works as its own kind."""
-    keys = {"fmp_api_key": "SECRETFMPKEY123", "fred_api_key": "SECRETFRED"}
+    keys = {"fmp_api_key": "SECRETFMPKEY123"}
 
     token = issue_token(keys, "access", 60)
     assert "SECRET" not in token
@@ -167,7 +167,7 @@ def test_oauth_routes_and_flow() -> None:
         f"&code_challenge={CHALLENGE}&code_challenge_method=S256&state=xyz"
     )
     assert auth_get_resp.status_code == 200  # noqa
-    assert "Authorize Access" in auth_get_resp.text
+    assert "Sign in with your API key" in auth_get_resp.text
     assert "fmp_api_key" in auth_get_resp.text
 
     # 5. Test POST Authorize
@@ -256,29 +256,29 @@ def test_oauth_routes_and_flow() -> None:
     assert payload_s256["fmp_api_key"] == "my_s256_fmp_api_key"
 
 
-def test_oauth_flow_with_fred_key() -> None:
-    """FRED API key, when submitted on the authorize form, round-trips through the
-    auth code and into the final access token alongside the FMP key."""
-    mcp = FastMCP("TestOAuthFredServer")
+def test_the_sign_in_asks_for_the_fmp_key_only() -> None:
+    """The server uses its own FRED key, so the sign-in page has no FRED field and a FRED
+    key sent with the form does not end up in the access token."""
+    mcp = FastMCP("TestOAuthFmpOnlyServer")
     register_auth_routes(mcp)
     app = mcp.sse_app()
     app.add_middleware(MCPAuthMiddleware)
     client = TestClient(app, base_url="http://127.0.0.1:8000")
 
     auth_get_resp = client.get(
-        "/oauth/authorize?client_id=client_fred&redirect_uri=http://localhost/callback"
+        "/oauth/authorize?client_id=client_fmp&redirect_uri=http://localhost/callback"
         f"&code_challenge={CHALLENGE}&code_challenge_method=S256&state=xyz"
     )
     assert auth_get_resp.status_code == 200  # noqa
-    assert "fred_api_key" in auth_get_resp.text
-    assert "FRED API Key" in auth_get_resp.text
+    assert "fmp_api_key" in auth_get_resp.text
+    assert "fred" not in auth_get_resp.text.lower()
 
     auth_post_resp = client.post(
         "/oauth/authorize",
         data={
             "fmp_api_key": "my_fmp_api_key",
             "fred_api_key": "my_fred_api_key",
-            "client_id": "client_fred",
+            "client_id": "client_fmp",
             "redirect_uri": "http://localhost/callback",
             "code_challenge": CHALLENGE,
             "code_challenge_method": "S256",
@@ -287,63 +287,14 @@ def test_oauth_flow_with_fred_key() -> None:
         follow_redirects=False,
     )
     assert auth_post_resp.status_code == 303  # noqa
-    loc = auth_post_resp.headers["location"]
-    auth_code = next(
-        p.split("=")[1] for p in loc.split("?")[1].split("&") if p.startswith("code=")
-    )
+    auth_code = parse_qs(urlsplit(auth_post_resp.headers["location"]).query)["code"][0]
 
     token_resp = client.post(
         "/oauth/token",
         data={
             "grant_type": "authorization_code",
             "code": auth_code,
-            "client_id": "client_fred",
-            "redirect_uri": "http://localhost/callback",
-            "code_verifier": VERIFIER,
-        },
-    )
-    assert token_resp.status_code == 200  # noqa
-    access_token = token_resp.json()["access_token"]
-
-    payload = read_token(access_token)
-    assert payload is not None
-    assert payload["fmp_api_key"] == "my_fmp_api_key"
-    assert payload["fred_api_key"] == "my_fred_api_key"
-
-
-def test_oauth_flow_without_fred_key_defaults_empty() -> None:
-    """FRED API key is optional — omitting it from the authorize form must not
-    block authorization, and it should resolve to an empty string in the token."""
-    mcp = FastMCP("TestOAuthNoFredServer")
-    register_auth_routes(mcp)
-    app = mcp.sse_app()
-    app.add_middleware(MCPAuthMiddleware)
-    client = TestClient(app, base_url="http://127.0.0.1:8000")
-
-    auth_post_resp = client.post(
-        "/oauth/authorize",
-        data={
-            "fmp_api_key": "my_fmp_api_key",
-            "client_id": "client_no_fred",
-            "redirect_uri": "http://localhost/callback",
-            "code_challenge": CHALLENGE,
-            "code_challenge_method": "S256",
-            "state": "xyz",
-        },
-        follow_redirects=False,
-    )
-    assert auth_post_resp.status_code == 303  # noqa
-    loc = auth_post_resp.headers["location"]
-    auth_code = next(
-        p.split("=")[1] for p in loc.split("?")[1].split("&") if p.startswith("code=")
-    )
-
-    token_resp = client.post(
-        "/oauth/token",
-        data={
-            "grant_type": "authorization_code",
-            "code": auth_code,
-            "client_id": "client_no_fred",
+            "client_id": "client_fmp",
             "redirect_uri": "http://localhost/callback",
             "code_verifier": VERIFIER,
         },
@@ -352,7 +303,7 @@ def test_oauth_flow_without_fred_key_defaults_empty() -> None:
     payload = read_token(token_resp.json()["access_token"])
     assert payload is not None
     assert payload["fmp_api_key"] == "my_fmp_api_key"
-    assert payload["fred_api_key"] == ""
+    assert "fred_api_key" not in payload
 
 
 def test_auth_middleware_protection() -> None:
@@ -430,8 +381,30 @@ def test_a_browser_opening_the_mcp_url_gets_the_setup_page() -> None:
         "/mcp", headers={"Accept": "text/html,application/xhtml+xml,*/*;q=0.8"}
     )
     assert page.status_code == 200  # noqa
-    assert "Add custom connector" in page.text
+    # The one place to set the server up: a card per assistant with its link and logo, the
+    # URL, and the setup guide for every other client, on a page without scripts.
+    for link in (
+        "https://chatgpt.com/plugins",
+        "https://claude.ai/directory/financetoolkit",
+        "https://gemini.google.com",
+        "https://grok.com/connectors",
+        "https://copilotstudio.microsoft.com",
+    ):
+        assert f'href="{link}"' in page.text
+    assert page.text.count('<span class="plate"><svg aria-hidden="true"') == 5  # noqa
+    assert "https://financetoolkit.jeroenbouma.com/mcp" in page.text
+    assert "$" not in page.text
     assert "https://www.jeroenbouma.com/projects/financetoolkit/mcp" in page.text
+    assert "https://www.jeroenbouma.com/projects/financetoolkit/docs" in page.text
+    assert "<script" not in page.text
+    assert "script-src" not in page.headers["Content-Security-Policy"]
+
+    # Its font comes from the server itself, with the font's licence next to it.
+    assert "font-src 'self'" in page.headers["Content-Security-Policy"]
+    font = client.get("/fonts/inter-latin.woff2")
+    assert font.status_code == 200  # noqa
+    assert font.content.startswith(b"wOF2")
+    assert "SIL Open Font License" in client.get("/fonts/inter-OFL.txt").text
 
     # An MCP client asking for an event stream, or posting JSON, is still challenged.
     stream = client.get("/mcp", headers={"Accept": "text/event-stream"})
@@ -469,7 +442,6 @@ def _oauth_client() -> TestClient:
 def _authorize(client: TestClient, redirect_uri: str, **extra: str):
     data = {
         "fmp_api_key": "SECRETFMPKEY123",
-        "fred_api_key": "SECRETFRED",
         "client_id": "client_x",
         "redirect_uri": redirect_uri,
         "code_challenge": CHALLENGE,
@@ -510,7 +482,7 @@ def test_an_authorization_code_is_exchanged_once() -> None:
     second = client.post("/oauth/token", data=exchange)
 
     assert first.status_code == 200  # noqa
-    assert read_token(first.json()["access_token"])["fred_api_key"] == "SECRETFRED"
+    assert read_token(first.json()["access_token"])["fmp_api_key"] == "SECRETFMPKEY123"
     assert second.status_code == 400  # noqa
     assert second.json()["error"] == "invalid_grant"
 
@@ -572,7 +544,7 @@ def test_the_consent_page_names_the_redirect_host_and_cannot_be_framed() -> None
     )
 
     assert page.status_code == 200  # noqa
-    assert "claude.ai" in page.text.split("<h1>")[0]
+    assert "you return to <b>claude.ai</b>" in page.text
     assert page.headers["X-Frame-Options"] == "DENY"
     assert "frame-ancestors 'none'" in page.headers["Content-Security-Policy"]
     assert client.get("/").headers["X-Frame-Options"] == "DENY"
@@ -764,7 +736,7 @@ def test_a_registered_client_only_gets_its_own_redirect_uris() -> None:
 
     page = _authorize_page(client, client_id, "https://claude.ai/api/mcp/auth_callback")
     assert page.status_code == 200  # noqa
-    assert "Claude · claude.ai" in page.text
+    assert "<b>Claude</b> is asking to connect" in page.text
 
     # A native app picks its loopback port when it signs in.
     assert (
@@ -980,3 +952,48 @@ def test_the_app_of_a_call_comes_from_its_registration(monkeypatch) -> None:
         auth_model.deps, "get_http_headers", lambda include=None: {"x-fmp-api-key": "k"}
     )
     assert auth_model.resolve_client_app() == ""
+
+
+def test_a_sign_in_without_a_key_offers_the_same_sign_in_page_again() -> None:
+    """A missing key links back to the same sign-in page; an unusable request does not."""
+    client = _oauth_client()
+    form = {
+        "client_id": "client_x",
+        "redirect_uri": "https://claude.ai/api/mcp/auth_callback",
+        "code_challenge": CHALLENGE,
+        "code_challenge_method": "S256",
+        "state": "abc",
+        "fmp_api_key": "",
+    }
+
+    page = client.post("/oauth/authorize", data=form)
+    assert page.status_code == 400  # noqa
+    assert "An FMP API key is required to sign in." in page.text
+    retry = page.text.split('<a href="/oauth/authorize?')[1].split('"')[0]
+    assert "redirect_uri=https%3A%2F%2Fclaude.ai%2Fapi%2Fmcp%2Fauth_callback" in retry
+    assert "state=abc" in retry
+    assert (
+        client.get("/oauth/authorize?" + retry.replace("&amp;", "&")).status_code == 200
+    )  # noqa
+
+    unusable = client.post("/oauth/authorize", data={**form, "code_challenge": "short"})
+    assert unusable.status_code == 400  # noqa
+    assert "PKCE is required" in unusable.text
+    assert "Try again" not in unusable.text
+
+
+def test_the_root_page_has_the_full_steps_of_each_card_itself() -> None:
+    # The full steps behind each assistant's card are on the server's own page, as the setup
+    # guide gives them, so a visitor isn't sent to the website first to add the server.
+    from financetoolkit.mcp_server.auth.setup_steps_model import (  # noqa: PLC0415
+        HOSTED_STEPS,
+    )
+
+    mcp = FastMCP("TestRootPageServer")
+    register_auth_routes(mcp)
+    page = TestClient(mcp.sse_app(), base_url="http://127.0.0.1:8000").get("/").text
+
+    for card in HOSTED_STEPS:
+        assert f'id="{card}-steps"' in page
+    assert "#remote-" not in page
+    assert "$" not in page

@@ -222,9 +222,9 @@ def discount_factors(zero_curve: pd.Series, years: float | np.ndarray) -> np.nda
 
     The curve holds annually compounded zero-coupon rates by maturity in years, as
     `get_zero_coupon_curve` and `get_eiopa_risk_free_rate` return them, so a payment in t
-    years is discounted with P(t) = (1 + r(t))^(-t). The zero rate r(t) between two
+    years is discounted with $$P(t) = (1 + r(t))^(-t)$$. The zero rate $$r(t)$$ between two
     maturities of the curve is interpolated linearly, and held at the first and last rate
-    outside them, as `get_forward_rate` and `get_par_yield` read the curve. P(0) is 1.
+    outside them, as `get_forward_rate` and `get_par_yield` read the curve. $$P(0)$$ is 1.
 
     Args:
         zero_curve (pd.Series): The annually compounded zero-coupon rates (decimals),
@@ -243,3 +243,88 @@ def discount_factors(zero_curve: pd.Series, years: float | np.ndarray) -> np.nda
     )
 
     return (1 + zero_rates) ** -years
+
+
+def leave_out_beyond_curve(
+    values: pd.DataFrame, years: list[float], curve: pd.DataFrame, country: str
+) -> pd.DataFrame:
+    """
+    Leave empty the values at a maturity shorter than the shortest or longer than the longest
+    the curve quotes on that date, and say so. Beyond the quoted maturities an interpolation
+    or a fitted curve only repeats or extends the nearest quoted yield, which would be shown
+    under the label of a maturity the source does not have that day (a 3-month yield on a day
+    without bills, a 30-year yield on a curve that ends at 10 years).
+
+    Args:
+        values (pd.DataFrame): The values by date (rows), a column per maturity in `years`.
+        years (list[float]): The maturity in years of each column of `values`.
+        curve (pd.DataFrame): The quoted yields by date (rows) and maturity in years
+            (columns), empty where the source has no yield.
+        country (str): The country of the curve, for the message.
+
+    Returns:
+        pd.DataFrame: The values, empty beyond the maturities quoted on each date.
+    """
+    quoted = curve.reindex(values.index).notna().to_numpy()
+    curve_years = np.asarray(curve.columns, dtype=float)
+    shortest = np.where(quoted, curve_years, np.inf).min(axis=1)
+    longest = np.where(quoted, curve_years, -np.inf).max(axis=1)
+    years = np.asarray(years, dtype=float)
+    with_curve = quoted.any(axis=1)
+    # A maturity of zero is today, whose rate needs no quoted yield.
+    beyond = (
+        ((years[None, :] < shortest[:, None]) & (years[None, :] > 0))
+        | (years[None, :] > longest[:, None])
+    ) & with_curve[:, None]
+
+    if beyond.any():
+        positions = list(dict.fromkeys(np.flatnonzero(beyond.any(axis=0))))
+        labels = ", ".join(maturity_label(years[position]) for position in positions)
+        if len(values.index) == 1:
+            logger.warning(
+                "%s %s beyond the maturities the %s yield curve quotes on %s (%s to %s), so "
+                "%s left empty rather than taken from the nearest quoted yield.",
+                labels,
+                "lies" if len(positions) == 1 else "lie",
+                country,
+                values.index[0],
+                maturity_label(shortest[0]),
+                maturity_label(longest[0]),
+                "its values are" if len(positions) == 1 else "their values are",
+            )
+        else:
+            for position in positions:
+                logger.warning(
+                    "%s lies beyond the maturities the %s yield curve quotes on %s of %s "
+                    "dates, so its values are left empty on those dates rather than taken "
+                    "from the nearest quoted yield.",
+                    maturity_label(years[position]),
+                    country,
+                    int(beyond[:, position].sum()),
+                    int(with_curve.sum()),
+                )
+
+    return values.mask(beyond)
+
+
+def maturities_on_curve(
+    par_curve: pd.Series, years: list[float], country: str
+) -> np.ndarray:
+    """
+    Which maturities lie within those a curve of one day quotes, see `leave_out_beyond_curve`,
+    which also says which do not.
+
+    Args:
+        par_curve (pd.Series): The yields of the day by maturity label, named by the date.
+        years (list[float]): The maturities in years.
+        country (str): The country of the curve, for the message.
+
+    Returns:
+        np.ndarray: True for each maturity within the quoted ones.
+    """
+    curve = par_curve.dropna().to_frame().T.rename(columns=maturity_in_years)
+    values = pd.DataFrame([np.ones(len(years))], index=curve.index)
+
+    return (
+        leave_out_beyond_curve(values, years, curve, country).iloc[0].notna().to_numpy()
+    )

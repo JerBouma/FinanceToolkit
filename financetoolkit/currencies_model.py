@@ -255,7 +255,9 @@ def get_quote_currency(symbol: str) -> str | None:
     """
     Returns the currency the prices of a currency pair or crypto pair are quoted in, read from
     the symbol itself: EURUSD and EURUSD=X are quoted in USD, BTCUSD and BTC-USD in USD and
-    ETHEUR in EUR. This serves tickers a data provider has no profile for, such as most crypto
+    ETHEUR in EUR. FinancialModelingPrep's commodity symbols (and the Yahoo Finance futures
+    they stand for) are quoted in their unit: GCUSD and GC=F in USD, the grains, softs and
+    livestock such as CTUSX in US cents (USX). This serves tickers a data provider has no profile for, such as most crypto
     pairs on FinancialModelingPrep. A crypto pair is recognised by a base of at least three
     letters followed by a currency code, so a share ticker of up to five letters (ADAEUR is a
     pair, SMALL is not) and any ticker with an exchange suffix (ABC.L) has no quote currency.
@@ -269,7 +271,17 @@ def get_quote_currency(symbol: str) -> str | None:
         str | None: The currency code the prices are quoted in, or None when the symbol is
         not a currency or crypto pair quoted in a currency.
     """
+    # Imported when first used: fmp_model imports this module.
+    from financetoolkit.fmp_model import FUTURES_SYMBOLS  # noqa: PLC0415
+
     pair = to_financial_modeling_prep_symbol(symbol).strip().upper().removesuffix("=X")
+    commodity = FUTURES_SYMBOLS.get(pair, pair)
+
+    # FinancialModelingPrep's commodity symbols (GCUSD, CTUSX) end in their unit, USD or US
+    # cents (USX), after a base too short to read as a pair; they are named rather than read
+    # from five letters, as a share ticker of five letters can end in a currency code too.
+    if commodity in FUTURES_SYMBOLS.values():
+        return commodity[-CURRENCY_CODE_LENGTH:]
 
     if (
         pair.isalnum()
@@ -308,7 +320,7 @@ def get_fx_ticker(base_currency: str, quote_currency: str) -> str:
 
     This is usually the generic BASE+QUOTE+"=X" convention (e.g. "USDGBp=X"), but a
     handful of pairs are only listed under a provider-specific symbol instead, see
-    NATIVE_MINOR_UNIT_TICKERS.
+    `NATIVE_MINOR_UNIT_TICKERS`.
 
     Args:
         base_currency (str): the currency the value being converted is expressed in.
@@ -330,7 +342,7 @@ def get_minor_unit_factor(base_currency: str, quote_currency: str) -> float:
     An exchange rate is only ever published between major units, so converting USD
     reported statements onto a price quoted in pence needs the USD/GBP rate multiplied
     by the 100 pence in a pound. Pairs with a native minor-unit listing (see
-    NATIVE_MINOR_UNIT_TICKERS) are the exception: the retrieved rate is already
+    `NATIVE_MINOR_UNIT_TICKERS`) are the exception: the retrieved rate is already
     expressed in the fractional unit, so no further scaling is applied.
 
     Args:
@@ -396,7 +408,7 @@ def determine_currencies(
     A company can change the currency it reports in (from GBP to USD, for example). Each
     period is then translated from the currency it was reported in (IAS 21.39), so the
     currency pair of every period is kept in the attrs of the returned Series under "pairs"
-    (see get_period_currencies), and the change is reported with a warning. A period without
+    (see `get_period_currencies`), and the change is reported with a warning. A period without
     a reported currency takes the currency of the next period, or the previous one for the
     latest periods.
 
@@ -460,10 +472,10 @@ def get_period_currencies(
     Returns the currency pair of each period of a ticker, so that every period is
     translated from the currency it was reported in.
 
-    The pairs per period are those in statement_currencies.attrs["pairs"], as set by
-    determine_currencies. A period that is not among them takes the pair of the next period,
+    The pairs per period are those in `statement_currencies.attrs`["pairs"], as set by
+    `determine_currencies`. A period that is not among them takes the pair of the next period,
     or of the previous one for the latest periods, and a ticker without them the pair in
-    statement_currencies for every period.
+    `statement_currencies` for every period.
 
     Args:
         statement_currencies (pd.Series): The currency pair per ticker (e.g. EURUSD=X), as
@@ -491,6 +503,7 @@ def get_statement_exchange_rates(
     statement_currencies: pd.Series,
     quarter: bool,
     rate: str = "closing",
+    reported_periods: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """
     Determines the exchange rate of every statement period per ticker from the daily
@@ -508,14 +521,22 @@ def get_statement_exchange_rates(
 
         - closing: the rate on the period end date, or the last rate before it when no rate
           was published on that day (a weekend or holiday).
-        - average: the average of the daily rates after the end of the previous period up to
-          and including the period end date. The first period of a ticker has no previous
-          period, so its window starts a year (or a quarter) before its end date. A window
-          that starts before the daily rates do is averaged over the rates available.
+        - average: the average of the daily rates after the end of the previous period the
+          ticker reported up to and including the period end date. The first period of a
+          ticker has no previous period, so its window starts one reporting period before its
+          end date: the usual time between the ticker's reported period ends (six months for
+          a company that reports half-yearly), or a year (or a quarter) when it reported only
+          once. A window that starts before the daily rates do is averaged over the rates
+          available.
         - opening: the closing rate of the previous period, i.e. the rate on the day the
           period starts from, used for balances at the beginning of the period. For the first
-          period it is the rate a year (or a quarter) before its end date, which is NaN when
+          period it is the rate one reporting period before its end date, which is NaN when
           the daily rates do not reach back that far.
+
+    In a table of several tickers a half-yearly reporter has columns for the quarters it did
+    not report, dated at the end of their quarter. Its periods start from its own previous
+    period end rather than from such a column, so a half-year is averaged over its six months
+    whichever other tickers are in the table.
 
     Args:
         daily_exchange_rates (pd.DataFrame): The daily exchange rates with a daily index and
@@ -529,6 +550,9 @@ def get_statement_exchange_rates(
         quarter (bool): Whether the periods are quarters. Years when False.
         rate (str, optional): The rate to determine: "closing", "average" or "opening".
             Defaults to "closing".
+        reported_periods (pd.DataFrame | None, optional): Whether the ticker reported each
+            period, with the tickers as index and the periods as columns. Defaults to None,
+            which takes every period as reported.
 
     Returns:
         pd.DataFrame: The exchange rate per period (index) and ticker (columns), from the
@@ -561,10 +585,24 @@ def get_statement_exchange_rates(
         if not available:
             continue
 
-        # The previous period's end (or a full period earlier for the first one) is the day
-        # the period starts from.
-        start_dates = end_dates.shift(1)
-        start_dates = start_dates.fillna(end_dates - period_length)
+        # The previous period's end the ticker reported (or one of its reporting periods
+        # earlier for the first one) is the day the period starts from; a column of a period
+        # it did not report, there for another ticker in the table, is no period of its own.
+        reported = (
+            reported_periods.loc[ticker]
+            .reindex(end_dates.index)
+            .fillna(False)
+            .astype(bool)
+            if reported_periods is not None and ticker in reported_periods.index
+            else pd.Series(True, index=end_dates.index)
+        )
+        reported_ends = end_dates[reported.to_numpy()]
+        own_length = period_length
+        if len(reported_ends) > 1:
+            months = round(reported_ends.diff().dropna().dt.days.median() / 30.44)
+            own_length = pd.DateOffset(months=max(int(months), 1))
+        start_dates = end_dates.where(reported).ffill().shift(1)
+        start_dates = start_dates.fillna(end_dates - own_length)
 
         ticker_rates = pd.Series(float("nan"), index=end_dates.index, dtype="float64")
 
@@ -731,15 +769,15 @@ def convert_currencies(
 ):
     """
     Based on the retrieved currency definitions (e.g. EURUSD=X) for each ticker, obtained
-    through using the determine_currencies function, convert the financial statement data
+    through using the `determine_currencies` function, convert the financial statement data
     to the historical currency.
 
-    Each period is converted at the rate of exchange_rate_data for that period. Following
+    Each period is converted at the rate of `exchange_rate_data` for that period. Following
     IAS 21.39-40 and IAS 7.25-28, the caller passes the closing rate (the rate at the end of
     the period) for the balance sheet and the average rate of the period for the income and
     cash flow statements. Items that describe a balance at a moment in time within a flow
     statement, such as the cash at the beginning and the end of the period, take their own
-    rate through item_exchange_rate_data.
+    rate through `item_exchange_rate_data`.
 
     The function reports the tickers that are converted and the currencies that they are
     converted from and to. If the currency is the same, then no conversion is applied.

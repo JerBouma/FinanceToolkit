@@ -78,7 +78,7 @@ def _european_and_derivatives(
     - V_T = S * exp(-q * T) * n(d_1) * sigma / (2 * sqrt(T)) - phi * q * S * exp(-q * T) * N(phi * d_1) +
       phi * r * K * exp(-r * T) * N(phi * d_2)
 
-    Where V_T is the derivative of V to T, n the standard normal density, N the cumulative standard normal
+    Where $$V_T$$ is the derivative of V to T, n the standard normal density, N the cumulative standard normal
     distribution and φ = 1 for a call and -1 for a put.
 
     Args:
@@ -88,7 +88,7 @@ def _european_and_derivatives(
         dividend_yield (float): The continuous dividend yield.
         volatility (float): The volatility.
         time_to_expiration (float | np.ndarray): The time(s) to expiration in years.
-        sign (int): φ, 1 for a call and —1 for a put.
+        sign (int): φ, 1 for a call and -1 for a put.
 
     Returns:
         tuple: The European price, N(φ * d1) and ∂V/∂T.
@@ -140,7 +140,7 @@ def _has_two_exercise_boundaries(
 ) -> bool:
     """
     Whether the early exercise region lies between two boundaries (Battauz, De Donno and
-    Sbuelz, 2015). Exercising a put early earns r * K — q * S per unit of time, which at
+    Sbuelz, 2015). Exercising a put early earns $$r * K - q * S$$ per unit of time, which at
     r ≤ 0 is positive only for a stock price above (r / q) * K, below the strike when q < r.
     The put is then exercised between a lower and an upper boundary, which the single
     boundary methods do not describe, and a call at q ≤ 0 with r < q likewise (put-call
@@ -162,9 +162,9 @@ def _two_boundary_put(
 ) -> float:
     """
     Helper function with the value of an American put with two exercise boundaries (r ≤ 0
-    and q < r), as the American call C(K, S, q, r) it equals under the put-call symmetry of
+    and $$q < r$$), as the American call $$C(K, S, q, r)$$ it equals under the put-call symmetry of
     McDonald and Schroder (1998), on the binomial tree of
-    black_scholes_model._american_call_binomial_value averaged over 1,000 and 1,001 steps.
+    `black_scholes_model._american_call_binomial_value` averaged over 1,000 and 1,001 steps.
     The tree finds both boundaries itself, as it compares the exercise value at every node.
     """
     return 0.5 * sum(
@@ -344,7 +344,7 @@ def _quadratic_approximation(
     ju_zhong: bool,
 ) -> float:
     """
-    Helper function with the Barone-Adesi-Whaley price and, with ju_zhong, the correction of
+    Helper function with the Barone-Adesi-Whaley price and, with `ju_zhong`, the correction of
     Ju and Zhong (1999), as they share the exponent and the critical stock price.
     """
     if np.ndim(strike_price) or np.ndim(time_to_expiration):
@@ -406,7 +406,7 @@ def _quadratic_approximation(
 
     if risk_free_rate <= 0:
         # A call on a stock with a dividend yield above a non-positive rate: the exponent
-        # divides by h = 1 — e^(—rT), so the call is priced as the put it equals under the
+        # divides by h = 1 - e^(-rT), so the call is priced as the put it equals under the
         # put-call symmetry of McDonald and Schroder (1998), with S and K and r and q
         # swapped, which has a positive rate, and floored at the European call like every
         # other case.  # noqa: E501
@@ -454,7 +454,7 @@ def _quadratic_approximation(
     )
 
     if not ju_zhong:
-        # A = φ * (1 — e^(—qT) * N(φ * d1(S*))) * S* / λ, the early exercise premium at S*.
+        # A = φ * (1 - e^(-qT) * N(φ * d1(S*))) * S* / λ, the early exercise premium at S*.
         premium = (
             sign
             * (1 - np.exp(-dividend_yield * time_to_expiration) * critical_probability)
@@ -469,9 +469,9 @@ def _quadratic_approximation(
         )
 
     h = -np.expm1(-risk_free_rate * time_to_expiration)
-    # The early exercise premium at S*, hA = φ * (S* — K) — V_E(S*).
+    # The early exercise premium at S*, hA = φ * (S* - K) - V_E(S*).
     premium = sign * (critical_price - strike_price) - critical_value
-    # ∂V_E/∂h = ∂V_E/∂T / (dh/dT), with dh/dT = r * e^(—rT) = r * (1 — h).
+    # ∂V_E/∂h = ∂V_E/∂T / (dh/dT), with dh/dT = r * e^(-rT) = r * (1 - h).
     european_h_derivative = critical_time_derivative / (risk_free_rate * (1 - h))
     denominator = 2 * exponent + beta - 1
 
@@ -625,8 +625,8 @@ def get_barone_adesi_whaley(
     expiration, with the quadratic approximation of Barone-Adesi and Whaley (1987).
 
     The early exercise premium satisfies the Black-Scholes partial differential equation, as
-    the European price does. Barone-Adesi and Whaley write the premium as h(T) * f(S, h) with
-    h = 1 — e^(—rT) and drop the term with ∂f/∂h, which turns the equation into an ordinary
+    the European price does. Barone-Adesi and Whaley write the premium as $$h(T) * f(S, h)$$ with
+    h = 1 - e^(-rT) and drop the term with ∂f/∂h, which turns the equation into an ordinary
     one that is solved by a power of S. The power is matched to the exercise value at the
     critical stock price S*, found numerically. With φ = 1 for a call and -1 for a put, the formula is as
     follows:
@@ -640,8 +640,8 @@ def get_barone_adesi_whaley(
     - V = V_E(S) + A * (S / S_star)^lambda if phi * (S_star - S) > 0
     - V = phi * (S - K) if phi * (S_star - S) <= 0
 
-    Where V_E is the generalized Black-Scholes price of the European option with the same
-    inputs, d_1(S_star) its d_1 at the stock price S_star and S_star the critical stock price that solves
+    Where $$V_E$$ is the generalized Black-Scholes price of the European option with the same
+    inputs, $$d_1(S_star)$$ its $$d_1$$ at the stock price $$S_star$$ and $$S_star$$ the critical stock price that solves
     the fifth line.
 
     A call on a stock without dividends (q ≤ 0 with r ≥ q) is never exercised early, and
@@ -720,10 +720,10 @@ def get_ju_zhong(
     The approximation corrects the Barone-Adesi-Whaley approximation for the term it drops.
 
     Barone-Adesi and Whaley (1987) leave the derivative of the early exercise premium to
-    h = 1 — e^(—rT) out of the partial differential equation. Ju and Zhong keep it to first
-    order, which divides the premium by 1 — χ(S), a quadratic in ln(S / S*), with S*, λ and
-    the premium A_h = hA at S* as in Barone-Adesi-Whaley. With φ = 1 for a call and -1 for a put, the formula
-    is as follows:
+    $$h = 1 - e^(-r * T)$$ out of the partial differential equation. Ju and Zhong keep it to first
+    order, which divides the premium by $$1 - chi(S)$$, a quadratic in $$ln(S / S_star)$$, with $$S_star$$,
+    $$lambda$$ and the premium $$A_h = h * A$$ at $$S_star$$ as in Barone-Adesi-Whaley. With $$phi$$ 1 for a
+    call and -1 for a put, the formula is as follows:
 
     - alpha = 2 * r / sigma^2
     - beta = 2 * (r - q) / sigma^2
@@ -739,8 +739,8 @@ def get_ju_zhong(
     - V = phi * (S - K) if phi * (S_star - S) <= 0
     - V_{E,h} = V_{E,T} / (r * exp(-r * T))
 
-    Where V_E is the generalized Black-Scholes price of the European option, V_{E,T} its derivative to T
-    and V_{E,h} its derivative to h at S_star.
+    Where $$V_E$$ is the generalized Black-Scholes price of the European option, $$V_{E,T}$$ its derivative to T
+    and $$V_{E,h}$$ its derivative to h at $$S_star$$.
 
     A call on a stock without dividends (q ≤ 0 with r ≥ q) is never exercised early, and
     neither is a put at a non-positive rate with q ≥ r; these are worth their European
@@ -808,17 +808,18 @@ def _qd_plus_put_boundary(
     times: np.ndarray,
 ) -> np.ndarray:
     """
-    Helper function with the early exercise boundary B(τ) of an American put at the times
-    to expiration τ, from the QD+ equation of Li (2010), solved for every τ at once.
+    Helper function with the early exercise boundary $$B(tau)$$ of an American put at the times
+    to expiration $$tau$$, from the QD+ equation of Li (2010), solved for every $$tau$$ at once.
 
-    The Ju-Zhong form of the premium, hA * (S / B)^λ / (1 — χ(S)), meets the exercise value
-    K — S with slope —1 at the boundary when the equation below holds. The formula is as follows:
+    The Ju-Zhong form of the premium, $$h * A * (S / B)^lambda / (1 - chi(S))$$, meets the exercise value
+    $$K - S$$ with slope -1 at the boundary when the equation below holds. The formula is as follows:
 
     - (1 - exp(-q * tau) * N(-d_1(B))) * B + (lambda + c_0) * (K - B - p(B)) = 0
 
-    With λ, λ' and c_0 = c of the Ju-Zhong approximation evaluated at B (so through
-    hA = K — B — p(B) and ∂p/∂h at B). The boundary lies below K * min(1, r / q), its value
-    at expiration, and the root is found by bisection on ln(B / K) below that limit.
+    With $$lambda$$, $$lambda'$$ and $$c_0 = c$$ of the Ju-Zhong approximation evaluated at B (so through
+    $$h * A = K - B - p(B)$$ and the derivative of p to h at B). The boundary lies below
+    $$K * min(1, r / q)$$, its value
+    at expiration, and the root is found by bisection on $$ln(B / K)$$ below that limit.
 
     The times may be a matrix with a row per option (the quadrature times of an expiration),
     of which each row stops iterating once it has converged, so a row solved together with
@@ -870,7 +871,7 @@ def _qd_plus_put_boundary(
     limit = strike_price * (
         min(1.0, risk_free_rate / dividend_yield) if dividend_yield > 0 else 1.0
     )
-    # Just below the limit the premium K — B — p(B) is positive and tends to zero, where the
+    # Just below the limit the premium K - B - p(B) is positive and tends to zero, where the
     # objective is positive; far below it the objective is negative.
     upper = np.full_like(times, np.log(limit / strike_price) - 1e-12)
     lower = np.full_like(times, np.log(limit / strike_price) - 60.0)
@@ -1000,7 +1001,7 @@ def _qd_plus_put(
 
     Where Integral(0, T, f) is the integral of f over t from 0 to T. The integral
     is taken over u = √t with Gauss-Legendre quadrature, as the integrand changes fastest
-    near t = 0. The stock prices, strike prices and times are arrays of one length, with a
+    near $$t = 0$$. The stock prices, strike prices and times are arrays of one length, with a
     row of the unit-strike boundary (see _qd_plus_unit_boundary) per option.
     """
     roots = 0.5 * np.sqrt(time_to_expiration)[:, None] * (_QD_PLUS_NODES + 1)
@@ -1087,10 +1088,11 @@ def get_qd_plus(
     - d_2(t, x) = d_1(t, x) - sigma * sqrt(t)
     - p_h = p_tau / (r * exp(-r * tau))
 
-    Where p is the European put, p_τ and p_h its derivatives to τ and h, B(τ) the boundary that solves the
+    Where p is the European put, $$p_tau$$ and $$p_h$$ its derivatives to $$tau$$ and h, $$B(tau)$$ the boundary that
+    solves the
     eighth line and Integral(0, T, f) the integral of f over t from 0 to T. The call follows from the put by
     the put-call symmetry of McDonald and Schroder (1998). The boundary is solved at each of the
-    64 Gauss-Legendre points of the integral, taken over √t, so it is not interpolated.
+    64 Gauss-Legendre points of the integral, taken over $$sqrt(t)$$, so it is not interpolated.
 
     A put at a non-positive rate with q ≥ r is never exercised early and a call without
     dividends (q ≤ 0 with r ≥ q) neither; these are worth their European price, floored at
@@ -1251,8 +1253,8 @@ def _qd_fixed_point_interpolate(
 ) -> np.ndarray:
     """
     Helper function with the polynomial through values at the Chebyshev-Lobatto nodes
-    z_j = —cos(jπ / n), evaluated at points in [—1, 1] with the barycentric formula of the
-    second kind (weights (—1)^j, halved at both ends), which is stable at every degree.
+    $$z_j = -cos(j * pi / n)$$, evaluated at points from -1 to 1 with the barycentric formula of the
+    second kind (weights $$(-1)^j$$, halved at both ends), which is stable at every degree.
     """
     weights = (-1.0) ** np.arange(nodes.size)
     weights[[0, -1]] *= 0.5
@@ -1278,8 +1280,8 @@ def _qd_fixed_point_put(
     boundary that solves the integral equation of Kim (1990) as a fixed point, the method
     of Andersen, Lake and Offengenden (2016).
 
-    The boundary is held at the Chebyshev-Lobatto nodes of z = 2√(τ / T) — 1 as
-    H = ln(B / X)², with X = K * min(1, r / q) its limit at expiration, and interpolated in
+    The boundary is held at the Chebyshev-Lobatto nodes of $$z = 2 * sqrt(tau / T) - 1$$ as
+    $$H = ln(B / X)^2$$, with $$X = K * min(1, r / q)$$ its limit at expiration, and interpolated in
     between. Starting from the QD+ boundary, each iteration sets at every node the boundary of the
     equation the paper calls FP-A. The formula is as follows:
 
@@ -1300,7 +1302,7 @@ def _qd_fixed_point_put(
     - N_FP = N(d_Minus(tau, B / K)) + r * Integral(0, tau, exp(r * u) * N(d_Minus(tau - u, B(tau) / B(u))))
     - D_FP = N(d_Plus(tau, B / K)) + q * Integral(0, tau, exp(q * u) * N(d_Plus(tau - u, B(tau) / B(u))))
 
-    The integrals are taken over s = √(τ — u), which removes the 1 / √(τ — u), with the
+    The integrals are taken over s = √(τ - u), which removes the 1 / √(τ - u), with the
     tanh-sinh rule, and the iteration stops once the boundary changes less than 1e-12
     relative between two iterations (at most 100 iterations per equation). A boundary that
     converges with neither returns NaN.
@@ -1338,7 +1340,7 @@ def _qd_fixed_point_put(
         limit,
     )
 
-    # u = τ — s², so du = 2s ds and the 1 / (σ√(τ — u)) = 1 / (σs) of FP-A cancels against it.
+    # u = τ - s², so du = 2s ds and the 1 / (σ√(τ - u)) = 1 / (σs) of FP-A cancels against it.
     roots = 0.5 * np.sqrt(times)[:, None] * (_QD_FIXED_POINT_ROOTS + 1)
     weights = 0.5 * np.sqrt(times)[:, None] * _QD_FIXED_POINT_WEIGHTS
     earlier_times = times[:, None] - roots**2
@@ -1462,7 +1464,7 @@ def get_qd_fixed_point(
 
     The American put is its European value plus the value of exercising early, an integral
     over the early exercise boundary B (Kim, 1990; Jacka, 1991; Carr, Jarrow and Myneni,
-    1992). At the boundary the put is worth its exercise value K — B, which gives an
+    1992). At the boundary the put is worth its exercise value $$K - B$$, which gives an
     integral equation in B that Andersen, Lake and Offengenden rewrite as a fixed point
     (their FP-A equation). The formula is as follows:
 
@@ -1480,7 +1482,7 @@ def get_qd_fixed_point(
     - d_Minus(t, x) = (ln(x) + (r - q - sigma^2 / 2) * t) / (sigma * sqrt(t))
 
     Where n and N are the standard normal density and distribution, p is the European put and
-    Integral(a, b, f) the integral of f from a to b (over u for the boundary and over t for the price). The
+    $$Integral(a, b, f)$$ the integral of f from a to b (over u for the boundary and over t for the price). The
     call follows from the put by the put-call symmetry of McDonald and Schroder (1998). The boundary is
     held at 25
     expiration, starts from the QD+ boundary and is iterated until it changes less than
@@ -1602,9 +1604,9 @@ def get_american_option(
     Calculate the price of an American option, which may be exercised at any time up to
     expiration, with the method of choice.
 
-    The methods are the approximations QD+ (see get_qd_plus), Barone-Adesi-Whaley (see
-    get_barone_adesi_whaley) and Ju-Zhong (see get_ju_zhong), and the exercise boundary
-    solved as a fixed point (see get_qd_fixed_point).
+    The methods are the approximations QD+ (see `get_qd_plus`), Barone-Adesi-Whaley (see
+    `get_barone_adesi_whaley`) and Ju-Zhong (see `get_ju_zhong`), and the exercise boundary
+    solved as a fixed point (see `get_qd_fixed_point`).
 
     Referenced against:
     - QuantLib, QdPlusAmericanEngine (QD+): https://www.quantlib.org/reference/class_quant_lib_1_1_qd_plus_american_engine.html
@@ -1664,9 +1666,9 @@ def get_american_implied_volatility(
 ) -> float:
     """
     Calculate the American implied volatility: the volatility at which the American option
-    price of get_american_option equals an observed market price.
+    price of `get_american_option` equals an observed market price.
 
-    It is the root of American price(σ) — market price, found with Brent's method on the
+    It is the root of American price(σ) - market price, found with Brent's method on the
     volatility interval [0.001, 5].
 
     Listed options on single stocks are American. Their price includes the right to

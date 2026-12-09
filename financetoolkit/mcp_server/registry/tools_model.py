@@ -189,6 +189,26 @@ def join_initials(text: str) -> str:
 # Words for what an analyst wants to know that no indicator is named after, and the
 # indicators that answer them. A query with such a word lists these first.
 SEARCH_CONCEPTS: dict[str, tuple[str, ...]] = {
+    # The state of the curve rather than a name of a measure: the spreads show it.
+    "inverted": ("get_yield_curve_spread", "get_yield_curve_slope"),
+    "inversion": ("get_yield_curve_spread", "get_yield_curve_slope"),
+    # Whether a series reverts to its mean is what these tests answer.
+    "reversion": (
+        "get_unit_root_test",
+        "get_variance_ratio_test",
+        "get_hurst_exponent",
+    ),
+    "reverting": (
+        "get_unit_root_test",
+        "get_variance_ratio_test",
+        "get_hurst_exponent",
+    ),
+    # Jensen's alpha is the intercept of the CAPM and factor regressions.
+    "jensen": (
+        "get_alpha",
+        "get_capital_asset_pricing_model",
+        "get_fama_and_french_model",
+    ),
     "predictive": ("get_factor_analysis",),
     "predict": ("get_factor_analysis",),
     "oversold": ("get_indicator_summary", "get_relative_strength_index"),

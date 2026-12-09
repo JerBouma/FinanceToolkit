@@ -328,7 +328,8 @@ def test_trailing_volatility_and_beta_use_the_last_252_trading_days():
         calculate_trailing_volatility,
     )
 
-    dates = pd.period_range("2023-01-02", periods=600, freq="D")
+    # Weekdays, the trading days of a stock.
+    dates = pd.bdate_range("2023-01-02", periods=600).to_period("D")
     rng = np.random.default_rng(0)
     benchmark = pd.Series(rng.normal(0, 0.01, 600), index=dates)
     asset = pd.DataFrame({"X": benchmark * 3.0})
@@ -870,7 +871,7 @@ def test_a_sale_in_the_morning_is_matched_before_a_purchase_in_the_afternoon(met
 
 def test_the_portfolio_volatility_uses_one_set_of_dates_for_every_pair():
     rng = np.random.default_rng(1)
-    index = pd.period_range("2022-01-03", periods=250, freq="D")
+    index = pd.bdate_range("2022-01-03", periods=250).to_period("D")
     market = rng.normal(0, 0.03, 250)
     returns = pd.DataFrame(
         {"LONG": market, "SHORT": -market + rng.normal(0, 0.001, 250)}, index=index
@@ -906,10 +907,11 @@ def test_the_trailing_volatility_keeps_the_trading_days_of_each_asset():
 
     volatility = calculate_trailing_volatility(returns)
 
-    for column in returns.columns:
+    # Each is annualized by its own returns per year: 252 for the stock, 365 for the coin.
+    for column, per_year in (("STOCK", 252), ("COIN", 365)):
         own = returns[column].dropna().iloc[-252:]
         assert len(own) == 252  # noqa: PLR2004
-        assert volatility[column] == pytest.approx(own.std() * np.sqrt(252))
+        assert volatility[column] == pytest.approx(own.std() * np.sqrt(per_year))
     # The last 252 rows hold only about 180 returns of the stock.
     assert returns["STOCK"].iloc[-252:].count() < 200  # noqa: PLR2004
     assert calculate_trailing_volatility(returns["STOCK"]) == pytest.approx(
@@ -930,6 +932,27 @@ def test_the_trailing_beta_uses_the_last_days_both_traded():
     )
 
 
+def test_the_trailing_beta_of_a_coin_compounds_its_weekends_into_monday():
+    returns = _stock_next_to_a_coin()
+    benchmark = returns["STOCK"]
+
+    betas = calculate_trailing_beta(returns[["COIN"]], benchmark)
+
+    # The coin's return of each Monday is its move since Friday, as the stock's is.
+    growth = (1 + returns["COIN"]).cumprod()
+    shared = benchmark.dropna().index
+    paired = pd.concat(
+        [growth.loc[shared].pct_change(), benchmark.loc[shared]], axis=1
+    ).iloc[-252:]
+    assert betas["COIN"] == pytest.approx(
+        paired.iloc[:, 0].cov(paired.iloc[:, 1]) / paired.iloc[:, 1].var()
+    )
+    own = pd.concat([returns["COIN"], benchmark], axis=1).dropna().iloc[-252:]
+    assert betas["COIN"] != pytest.approx(
+        own.iloc[:, 0].cov(own.iloc[:, 1]) / own.iloc[:, 1].var()
+    )
+
+
 def test_the_portfolio_volatility_uses_the_trading_days_of_the_portfolio():
     returns = _stock_next_to_a_coin()
     returns.loc[returns.index.dayofweek >= 5, "COIN"] = np.nan  # noqa: PLR2004
@@ -944,3 +967,23 @@ def test_the_portfolio_volatility_uses_the_trading_days_of_the_portfolio():
     assert volatility == pytest.approx(
         float(np.sqrt(weights @ (recent.cov() * 252) @ weights))
     )
+
+
+def test_the_portfolio_volatility_next_to_a_coin_is_annualized_by_calendar_days():
+    returns = _stock_next_to_a_coin()
+    weights = pd.Series({"STOCK": 0.999, "COIN": 0.001})
+
+    volatility = _calculate_portfolio_volatility(
+        weights, pd.Series({"STOCK": 0.0, "COIN": 0.0}), returns
+    )
+
+    # The portfolio has a return on every calendar day, with the stock's 0 on a weekend, so a year
+    # holds 365 of them; 252 would count its weekly variance as that of about five weeks less.
+    recent = returns.iloc[-252:].fillna(0.0)
+    assert volatility == pytest.approx(
+        float(np.sqrt(weights @ (recent.cov() * 365) @ weights))
+    )
+    # The stock's variance per calendar day times 365 is its variance per trading day times
+    # about 252, so the portfolio of almost only the stock stays close to the stock's own.
+    stock = returns["STOCK"].iloc[-252:].dropna().std() * np.sqrt(252)
+    assert volatility == pytest.approx(stock, rel=0.05)

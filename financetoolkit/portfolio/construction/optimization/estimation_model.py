@@ -41,7 +41,7 @@ def get_james_stein_expected_returns(
     Every average return pulled towards the grand mean, the average of the average returns,
     by a shrinkage intensity that grows as the averages differ less compared to their
     estimation error. With μ̂ the average returns of the T periods of the N assets, μ̄ their
-    average and λ_1, ..., λ_N the eigenvalues of the sample covariance matrix S (ddof=1),
+    average and λ_1, ..., λ_N the eigenvalues of the sample covariance matrix S (with $$n - 1$$ in the denominator),
     the estimate is μ = (1 - β) μ̂ + β μ̄ 1 with β = (Σ λ_k - 2 max λ_k) / (T ‖μ̂ - μ̄ 1‖²),
     clipped to [0, 1] (the positive-part James-Stein estimator). This is the form of Meucci
     (2005) for an unknown covariance matrix. With two assets Σ λ_k - 2 max λ_k is negative,
@@ -66,7 +66,7 @@ def get_james_stein_expected_returns(
             shrinkage intensity β between 0 (the averages) and 1 (the grand mean).
 
     Notes:
-    - Unlike skfolio's ShrunkMu and Riskfolio-Lib's mean_vector, β is clipped to [0, 1];
+    - Unlike skfolio's ShrunkMu and Riskfolio-Lib's `mean_vector`, β is clipped to [0, 1];
       that only differs when the averages lie so close together that β leaves [0, 1].
     """
     average = returns.mean().to_numpy(dtype=float)
@@ -99,14 +99,15 @@ def get_bodnar_okhrin_parolya_expected_returns(
     average returns; since α and β scale with b, any multiple of a vector of ones gives the
     same estimate.
 
-    The formula is as follows, with S the sample covariance matrix (ddof=1), T periods and N
+    The formula is as follows, with S the sample covariance matrix (with $$n - 1$$ in the denominator), T periods and N
     assets:
 
+    - mu_BOP = alpha * hat(mu) + beta * b
     - alpha = ((u - N / (T - N)) * w - v^2) / (u * w - v^2)
     - beta = (1 - alpha) * v / w
-    - where u = hat(mu)' * S^(-1) * hat(mu)
-    - where v = hat(mu)' * S^(-1) * b
-    - where w = b' * S^(-1) * b
+    - u = hat(mu)' * S^(-1) * hat(mu)
+    - v = hat(mu)' * S^(-1) * b
+    - w = b' * S^(-1) * b
 
     See Bodnar, T., Okhrin, O. and Parolya, N. (2019), "Optimal Shrinkage Estimator for
     High-Dimensional Mean Vector", Journal of Multivariate Analysis, 170, 63-79.
@@ -152,7 +153,7 @@ def get_shrunk_covariance(
     The covariance matrix shrunk with a fixed intensity towards the identity matrix scaled
     by the average variance.
 
-    Σ = (1 - δ) S + δ (tr(S) / N) I, with S the sample covariance matrix (ddof=1) of the N
+    Σ = (1 - δ) S + δ (tr(S) / N) I, with S the sample covariance matrix (with $$n - 1$$ in the denominator) of the N
     assets. Unlike Ledoit-Wolf and OAS, the intensity δ is chosen rather than estimated.
 
     See Ledoit, O. and Wolf, M. (2004), "A Well-Conditioned Estimator for Large-Dimensional
@@ -227,30 +228,31 @@ def get_gerber_covariance(
     """
     The Gerber covariance matrix.
 
-    Σ = D G D, with D the standard deviations (ddof=1) and G the Gerber statistic, a
-    correlation that counts only the periods in which returns move beyond a threshold. A
-    return r_ti is up when r_ti ≥ c σ_i and down when r_ti ≤ -c σ_i, with c the threshold;
+    $$Sigma = D * G * D$$, with D the standard deviations (with $$n - 1$$ in the denominator) and G the
+    Gerber statistic, a correlation that counts only the periods in which returns move beyond a
+    threshold. A return $$r_{t,i}$$ is up when $$r_{t,i} >= c * sigma_i$$ and down when
+    $$r_{t,i} <= -c * sigma_i$$, with c the threshold;
     small moves, which are mostly noise, do not count, and neither does the size of large
     ones, so a few extreme returns do not dominate it.
 
-    Per pair of assets, n_c counts the periods in which both moved beyond the threshold in
-    the same direction (concordant), n_d those in opposite directions (discordant) and n_n
+    Per pair of assets, $$n_c$$ counts the periods in which both moved beyond the threshold in
+    the same direction (concordant), $$n_d$$ those in opposite directions (discordant) and $$n_n$$
     those in which neither did. The formula is as follows, with U and D the T by N
     indicators of up and down moves:
 
     - g_{i,j} = (n_c - n_d) / (n_c + n_d)
     - g_{i,j} = (n_c - n_d) / (T - n_n)
     - G = H / sqrt(h * h')
-    - where H = U' * U + D' * D - U' * D - D' * U
-    - where h = Diag(H)
+    - H = U' * U + D' * D - U' * D - D' * U
+    - h = Diag(H)
 
     The first line is statistic 0, the original pairwise statistic, which need not give a
     positive semidefinite matrix; the second is statistic 1; the third is statistic 2, the
-    matrix form that is positive semidefinite by construction, with Diag(H) the diagonal of
+    matrix form that is positive semidefinite by construction, with $$Diag(H)$$ the diagonal of
     H as a column and the division element by element.
 
     A matrix that is not positive definite is replaced by the nearest one by clipping the
-    eigenvalues of G (see get_nearest_correlation). The thresholds apply to the returns
+    eigenvalues of G (see `get_nearest_correlation`). The thresholds apply to the returns
     themselves, not to their deviations from the mean, as in the paper.
 
     See Gerber, S., Markowitz, H. M., Ernst, P. A., Miao, Y., Javid, B. and Sargen, P.
@@ -277,8 +279,8 @@ def get_gerber_covariance(
         pd.DataFrame: The covariance matrix per period.
 
     Notes:
-    - Unlike skfolio and Riskfolio-Lib, which take the standard deviations with ddof=0, the
-      standard deviations here take ddof=1, which gives their result with the threshold
+    - Unlike skfolio and Riskfolio-Lib, which take the standard deviations with n in the denominator, the
+      standard deviations here divide by $$n - 1$$, which gives their result with the threshold
       multiplied by √(T / (T - 1)) and the covariance by T / (T - 1). skfolio's
       GerberCovariance gives statistic 1 by default and statistic 2 without its positive
       semidefinite variant.
@@ -321,17 +323,17 @@ def get_detoned_covariance(
     """
     The detoned covariance matrix.
 
-    It is the sample covariance (ddof=1), or another estimate, with the first principal
-    components of its correlation matrix, the market, removed. With λ_k and v_k the
-    eigenvalues and eigenvectors of the correlation matrix C in descending order, the
-    detoned correlation is C - Σ_(k ≤ m) λ_k v_k v_k' for the m components, rescaled to a
+    It is the sample covariance (with $$n - 1$$ in the denominator), or another estimate, with the first principal
+    components of its correlation matrix, the market, removed. With $$lambda_k$$ and $$v_k$$ the
+    eigenvalues and eigenvectors of the correlation matrix C in descending order, the detoned
+    correlation is $$C_d = C - sum(k=1..m, lambda_k * v_k * v_k')$$ for the m components, rescaled to a
     unit diagonal and turned back into a covariance with the standard deviations of the
     estimate. López de Prado (2020, section 2.6) detones the denoised correlation matrix:
-    pass the denoised covariance (optimization_model.get_denoised_covariance) as the
+    pass the denoised covariance (`optimization_model.get_denoised_covariance`) as the
     covariance, and the eigenvalues and eigenvectors are those of its correlation matrix.
 
     The market component makes all assets look alike; without it, the clusters of assets
-    that move together for other reasons stand out. The detoned matrix has rank N - m, so
+    that move together for other reasons stand out. The detoned matrix has rank $$N - m$$, so
     it is singular: it suits clustering (as the detoned codependence) but cannot be inverted
     by an optimizer.
 
@@ -391,21 +393,22 @@ def get_minimum_covariance_determinant(
 
     It is the covariance of the h periods whose covariance matrix has the smallest
     determinant, so that the periods far from the bulk of the returns (crashes, squeezes,
-    data errors) do not inflate it. With T periods and N assets, h = ⌊(T + N + 1) / 2⌋ by
+    data errors) do not inflate it. With T periods and N assets, $$h = floor((T + N + 1) / 2)$$ by
     default, the subset size with the highest breakdown point: the estimate withstands up to
-    ⌊(T - N + 1) / 2⌋ outlying periods (Rousseeuw, 1985).
+    $$floor((T - N + 1) / 2)$$ outlying periods (Rousseeuw, 1985).
 
     The subset is found with the FAST-MCD algorithm of Rousseeuw and Van Driessen (1999).
-    Its building block is the C-step (concentration step): from the mean μ and covariance
+    Its building block is the C-step (concentration step): from the mean $$mu$$ and covariance
     S of a subset, the next subset is the h periods with the smallest Mahalanobis distance
-    d²_t = (r_t - μ)' S⁻¹ (r_t - μ), whose covariance never has a larger determinant.
+    $$d_t^2 = e_t' * S^(-1) * e_t$$ with $$e_t = r_t - mu$$, whose covariance never has a larger
+    determinant.
 
-    - Up to 600 periods: 500 random subsets of N + 1 periods (extended with further random
+    - Up to 600 periods: 500 random subsets of $$N + 1$$ periods (extended with further random
       periods while their covariance is singular) each give a first subset of h periods,
       followed by two C-steps. The 50 with the smallest determinant are iterated until
       the determinant no longer falls, and the best of them is the raw MCD.
     - Above 600 periods: the same search runs within k = min(5, ⌊T / 300⌋) disjoint random
-      groups (of all periods, or of 1500 drawn at random above 1500 periods), with 500 / k
+      groups (of all periods, or of 1500 drawn at random above 1500 periods), with $$500 / k$$
       starts and a subset size scaled to the group. The 10 best of each group take two
       C-steps on the merged groups and are then iterated to convergence on all periods.
 
@@ -415,10 +418,12 @@ def get_minimum_covariance_determinant(
 
     The raw estimate is then made consistent at the normal distribution and reweighted
     (Rousseeuw and Van Driessen, 1999): the distances are divided by the consistency
-    factor c(N, h / T), with c(N, α) = α / F_(N+2)(χ²_N(α)) (Croux and Haesbroeck, 1999),
-    the periods with a distance below the 97.5% quantile of χ²_N are kept, and their
-    covariance is multiplied by c(N, 0.975). The covariances divide by the number of
-    periods (ddof=0), on which the consistency factors are based.
+    factor $$c(N, h / T)$$, with $$c(N, alpha) = alpha / F_{N+2}(Q_N(alpha))$$, $$Q_N$$ the quantile
+    function of the chi-squared distribution with N degrees of freedom and $$F_{N+2}$$ the
+    distribution function of the one with $$N + 2$$ (Croux and Haesbroeck, 1999), the periods with
+    a distance below the 97.5% quantile of the chi-squared distribution with N degrees of
+    freedom are kept, and their covariance is multiplied by $$c(N, 0.975)$$. The covariances divide by the number of
+    periods (with n in the denominator), on which the consistency factors are based.
 
     Unlike the median rule of Rousseeuw and Van Driessen (1999), med d²_t / χ²_N(0.5), the
     consistency factors are the exact ones at the normal distribution, and the reweighted
@@ -455,7 +460,7 @@ def get_minimum_covariance_determinant(
       search starts from 500: the random subsets differ, so the two can end in different
       local minima of the determinant, which on small samples moves the estimate by a few
       percent; periods far from the bulk are flagged by both. Without reweighting it is the
-      covariance PyPortfolioOpt's min_cov_determinant returns.
+      covariance PyPortfolioOpt's `min_cov_determinant` returns.
     """
     data = returns.to_numpy(dtype=float)
     periods, assets = data.shape
@@ -589,7 +594,7 @@ def get_triangulated_maximally_filtered_graph(
     The Triangulated Maximally Filtered Graph (TMFG) of a matrix of non-negative weights
     (such as similarities between assets).
 
-    It is a planar graph that keeps the strongest links, 3(N - 2) of the N(N - 1) / 2, built
+    It is a planar graph that keeps the strongest links, 3($$N - 2$$) of the $$N(N - 1) / 2$$, built
     from 4-cliques (tetrahedra) joined by 3-cliques (triangles, the separators).
 
     The graph grows by T2 moves (Massara, Di Matteo and Aste, 2017), each of which
@@ -600,7 +605,7 @@ def get_triangulated_maximally_filtered_graph(
       the largest total weight, the choice of Aste's MATLAB code for the TMFG (DBHT,
       MATLAB Central File Exchange 46750).
     - The gain of a vertex v not yet in the graph and a face {a, b, c} is the weight of the
-      three links it would add, w_va + w_vb + w_vc. Every step inserts the vertex and face
+      three links it would add, $$w_va + w_vb + w_vc$$. Every step inserts the vertex and face
       with the largest gain: the face becomes a separator, the face and the vertex form a
       new 4-clique, and the face splits into three new faces that hold the vertex.
 
@@ -620,7 +625,7 @@ def get_triangulated_maximally_filtered_graph(
         and the N - 4 separators (rows of three vertex indices).
 
     Notes:
-    - Riskfolio-Lib's PMFG_T2s gives the same graph on the test data; it compares the gains
+    - Riskfolio-Lib's `PMFG_T2s` gives the same graph on the test data; it compares the gains
       rounded to six decimals, so two gains within 1e-6 of each other can make it choose
       another face.
     """
@@ -661,18 +666,18 @@ def get_logo_covariance(returns: pd.DataFrame) -> pd.DataFrame:
 
     The TMFG is a tree of 4-cliques joined by separators, and for such a graph the
     precision matrix of a Gaussian follows from the local covariances alone. With S the
-    sample covariance (ddof=1) and the TMFG of the similarities (1 + ρ_ij) / 2 (see
-    get_triangulated_maximally_filtered_graph), the formula is as follows:
+    sample covariance (with $$n - 1$$ in the denominator) and the TMFG of the similarities (1 + ρ_ij) / 2 (see
+    `get_triangulated_maximally_filtered_graph`), the formula is as follows:
 
     - J = sum(c=1..N_C, P_c) - sum(s=1..N_S, Q_s)
     - Sigma = J^(-1)
 
-    P_c is the inverse of the covariance S_CC of 4-clique c and Q_s the inverse of the
-    covariance S_SS of separator s, each added to the rows and columns of its vertices, over
-    the N_C 4-cliques and N_S separators.
+    $$P_c$$ is the inverse of the covariance $$S_CC$$ of 4-clique c and $$Q_s$$ the inverse of the
+    covariance $$S_SS$$ of separator s, each added to the rows and columns of its vertices, over
+    the $$N_C$$ 4-cliques and $$N_S$$ separators.
 
-    The similarity (1 + ρ_ij) / 2 = 1 - d²_ij, with d_ij = √((1 - ρ_ij) / 2) the correlation
-    distance, is the choice of Riskfolio-Lib's j-LoGo covariance. With four or fewer assets
+    The similarity $$(1 + rho_{i,j}) / 2 = 1 - d_{i,j}^2$$, with $$d_{i,j} = sqrt((1 - rho_{i,j}) / 2)$$
+    the correlation distance, is the choice of Riskfolio-Lib's j-LoGo covariance. With four or fewer assets
     the graph links every pair and the estimate is the sample covariance.
 
     See Barfuss, W., Massara, G. P., Di Matteo, T. and Aste, T. (2016), "Parsimonious
@@ -715,21 +720,21 @@ def get_geodesic_shrinkage_covariance(
     The covariance matrix shrunk towards a target along the geodesic of the positive
     definite matrices rather than along a straight line.
 
-    The formula is as follows, with S the sample covariance (ddof=1), T the target and α the
+    The formula is as follows, with S the sample covariance (with $$n - 1$$ in the denominator), T the target and α the
     shrinkage intensity:
 
     - Sigma(alpha) = S^(1 / 2) * (S^(-1 / 2) * T * S^(-1 / 2))^alpha * S^(1 / 2)
 
     So Σ(0) = S and Σ(1) = T. For the scaled identity T = (tr(S) / N) I, the eigenvectors of
     S are kept and its eigenvalues interpolated geometrically, λ_i^(1 - α) (tr(S) / N)^α,
-    where linear shrinkage (see get_shrunk_covariance) gives (1 - α) λ_i + α tr(S) / N. The
+    where linear shrinkage (see `get_shrunk_covariance`) gives (1 - α) λ_i + α tr(S) / N. The
     condition number becomes κ(S)^(1 - α), and the estimate stays positive definite for
     every α. For the diagonal target T = diag(S), the correlations shrink towards zero, and
     Σ(α) = B Λ^(1 - α) B' with S V = T V Λ, V' T V = I and B = T V.
 
     Unlike linear shrinkage, the trace is not kept at intermediate α. A sample covariance
     that is not positive definite is first replaced by the nearest one (see
-    get_nearest_correlation).
+    `get_nearest_correlation`).
 
     See Bhatia, R. (2007), Positive Definite Matrices, Princeton University Press, and
     Musolas, A., Smith, S. T. and Marzouk, Y. (2021), "Geodesically Parameterized
@@ -791,10 +796,10 @@ def get_regime_adjusted_exponential_covariance(
     risk that followed, so the estimate catches up when volatility changes faster than the
     exponential average can follow.
 
-    With λ = 2^(-1 / half_life), the returns r_t taken around zero and the recursion
-    started at zero, the covariance after t periods is S_t = λ S_(t-1) + (1 - λ) r_t r_t',
-    divided by 1 - λ^t to remove the bias of the zero start. From period half_life on,
-    every period compares the return of the inverse volatility portfolio w_t (from the
+    With $$lambda = 2^(-1 / `half_life`)$$, the returns $$r_t$$ taken around zero and the recursion
+    started at zero, the covariance after t periods is $$S_t = lambda * S_{t-1} + (1 - lambda) * r_t * r_t'$$,
+    divided by $$1 - lambda^t$$ to remove the bias of the zero start. From period `half_life` on,
+    every period compares the return of the inverse volatility portfolio $$w_t$$ (from the
     covariance before that period) with its predicted volatility:
 
     - z_t = |w_t' r_t| / √(w_t' S_(t-1) w_t) / √(2 / π), which averages 1 when the risk
@@ -881,15 +886,14 @@ def get_distance_correlation_matrix(returns: pd.DataFrame) -> pd.DataFrame:
     It is zero only when their returns are independent, so it also captures non-linear
     co-movement that the Pearson correlation misses. It lies between 0 and 1.
 
-    With a_st = |x_s - x_t| the distances between the returns of one asset in periods s
-    and t, A the doubly centred distances (A_st = a_st - ā_s. - ā_.t + ā_..), and B the
-    same for the other asset, the formula is as follows:
+    With $$a_{s,t} = abs(x_s - x_t)$$ the distances between the returns of one asset in periods s
+    and t, A the doubly centred distances ($$a_{s,t}$$ minus the means of its row and its column plus
+    the mean of all distances), and B the same for the other asset, the formula is as follows:
 
     - V_{x,y} = sum(s=1..T, sum(t=1..T, A_{s,t} * B_{s,t})) / T^2
     - R_{x,y} = sqrt(V_{x,y} / sqrt(V_{x,x} * V_{y,y}))
 
-    V_{x,y} is the squared distance covariance dCov²(x, y) and R_{x,y} the distance
-    correlation dCor(x, y).
+    $$V_{x,y}$$ is the squared distance covariance and $$R_{x,y}$$ the distance correlation.
 
     It builds a T × T matrix per asset, so it grows with the
     square of the number of periods.
@@ -1004,20 +1008,20 @@ def get_mutual_information_matrix(
     The mutual information and the variation of information of every pair of assets,
     estimated from histograms of their returns.
 
-    The mutual information I(X, Y) = H(X) + H(Y) - H(X, Y) measures how much knowing one
+    The mutual information $$I(X, Y) = H(X) + H(Y) - H(X, Y)$$ measures how much knowing one
     return tells about the other, linear or not; the variation of information VI(X, Y) =
     H(X) + H(Y) - 2 I(X, Y) is the information they do not share, a metric distance between
     the assets.
 
-    The formula is as follows, with p_{a,b} the share of the periods in bin a of X and bin b
-    of Y of the joint histogram of A by B bins, and p_a, p_b its margins:
+    The formula is as follows, with $$p_{a,b}$$ the share of the periods in bin a of X and bin b
+    of Y of the joint histogram of A by B bins, and $$p_a$$, $$p_b$$ its margins:
 
     - H(X) = -sum(a=1..A, p_a * ln(p_a))
     - I(X, Y) = sum(a=1..A, sum(b=1..B, p_{a,b} * ln(p_{a,b} / (p_a * p_b))))
     - Normalized I(X, Y) = I(X, Y) / min(H(X), H(Y))
     - Normalized VI(X, Y) = VI(X, Y) / H(X, Y)
 
-    H(Y) follows in the same way. The normalized mutual information lies between 0 and 1,
+    $$H(Y)$$ follows in the same way. The normalized mutual information lies between 0 and 1,
     and the normalized variation of information between 0 (identical) and 1 (independent).
 
     See Meilă, M. (2007), "Comparing Clusterings - An Information Based Distance",
@@ -1091,11 +1095,11 @@ def get_lower_tail_dependence_matrix(
     The lower tail dependence of every pair of assets.
 
     It is the share of the periods in which one asset fell into its lowest alpha share of
-    returns in which the other did too, λ_ij = P(r_j ≤ q_j(α) | r_i ≤ q_i(α)) at α = alpha,
-    with q(α) the empirical quantile. It measures how often assets crash together, which the
-    correlation, an average over all periods, does not show.
+    returns in which the other did too: $$lambda_{i,j}$$ is the probability that $$r_j <= q_j$$ given
+    $$r_i <= q_i$$, with $$q_i$$ the empirical alpha quantile of asset i. It measures how often
+    assets crash together, which the correlation, an average over all periods, does not show.
 
-    Each pair comes from the empirical estimator of get_tail_dependence_coefficient
+    Each pair comes from the empirical estimator of `get_tail_dependence_coefficient`
     (quantiles with linear interpolation).
 
     See Embrechts, P., McNeil, A. and Straumann, D. (2002), "Correlation and Dependence
@@ -1206,7 +1210,7 @@ def get_comoment_weights(periods: int, method: str, span: int) -> np.ndarray:
     """
     How much every period counts in a co-moment.
 
-    1 / T each for the sample, semi and CCC-GARCH co-moments (the latter on its scenarios),
+    $$1 / T$$ each for the sample, semi and CCC-GARCH co-moments (the latter on its scenarios),
     and (1 - α)^age normalized to sum to one, with α = 2 / (span + 1), for the exponential
     one.
 
@@ -1238,24 +1242,25 @@ def get_coskewness_matrix(
     """
     The coskewness matrix M3, the third co-moments of the returns.
 
-    N rows and N² columns with m_ijk = Σ_t w_t (r_ti - μ_i)(r_tj - μ_j)(r_tk - μ_k), with μ
-    the average returns and w_t the weight of period t. The skewness of a portfolio with
-    weights w is w'M3(w ⊗ w) / σ_p³, so M3 is what a mean-variance-skewness optimization or
-    a modified VaR of a portfolio needs.
+    N rows and $$N^2$$ columns with
+    $$m_{i,j,k} = sum(t=1..T, w_t * (r_{t,i} - mu_i) * (r_{t,j} - mu_j) * (r_{t,k} - mu_k))$$, with $$mu$$
+    the average returns and $$w_t$$ the weight of period t. The skewness of a portfolio with
+    weights w is $$w' * M_3 * W_2 / sigma_p^3$$, with $$W_2$$ the Kronecker product of w with itself,
+    so M3 is what a mean-variance-skewness optimization or a modified VaR of a portfolio needs.
 
-    - Sample: w_t = 1 / T.
-    - Exponential: w_t = λ^(T - t) / Σ λ^(T - s) with λ = 1 - 2 / (span + 1), recent periods
-      weigh most. The deviations are taken from the average return, as in the exponential
-      covariance.
-    - Semi: the lower semi co-moment, with min(r_ti - μ_i, 0) in place of the deviations, so
+    - Sample: $$w_t = 1 / T$$.
+    - Exponential: $$w_t = lambda^(T - t) / sum(s=1..T, lambda^(T - s))$$ with
+      $$lambda = 1 - 2 / (`span` + 1)$$, recent periods weigh most. The deviations are taken
+      from the average return, as in the exponential covariance.
+    - Semi: the lower semi co-moment, with $$min(r_{t,i} - mu_i, 0)$$ in place of the deviations, so
       only returns below the average count, as defined by Cajas (2022).
     - CCC-GARCH: the next-period coskewness of the constant conditional correlation GARCH(1,
       1) model, the sample co-moment of its scenarios, the standardized residuals at the
-      next-period volatilities (see get_ccc_garch_covariance).
+      next-period volatilities (see `get_ccc_garch_covariance`).
 
-    With standardized moments, every m_ijk is divided by σ_i σ_j σ_k, with σ² = Σ_t w_t
-    (r_t - μ)² the weighted second moment of the full deviations, so the diagonal m_iii is
-    the moment skewness of each asset.
+    With standardized moments, every $$m_{i,j,k}$$ is divided by $$sigma_i * sigma_j * sigma_k$$, with
+    $$sigma_i^2 = sum(t=1..T, w_t * (r_{t,i} - mu_i)^2)$$ the weighted second moment of the full
+    deviations, so the diagonal $$m_{i,i,i}$$ is the moment skewness of each asset.
 
     See Jondeau, E. and Rockinger, M. (2006), "Optimal Portfolio Allocation under Higher
     Moments", European Financial Management, 12(1), 29-55, and Martellini, L. and
@@ -1315,21 +1320,24 @@ def get_cokurtosis_matrix(
     """
     The cokurtosis matrix M4, the fourth co-moments of the returns.
 
-    N rows and N³ columns with m_ijkl = Σ_t w_t (r_ti - μ_i)(r_tj - μ_j)(r_tk - μ_k)(r_tl -
-    μ_l), with μ the average returns and w_t the weight of period t. The kurtosis of a
-    portfolio with weights w is w'M4(w ⊗ w ⊗ w) / σ_p⁴.
+    N rows and $$N^3$$ columns with
+    $$m_{i,j,k,l} = sum(t=1..T, w_t * (r_{t,i} - mu_i) * (r_{t,j} - mu_j) * (r_{t,k} - mu_k) * (r_{t,l} - mu_l))$$,
+    with $$mu$$ the average returns and $$w_t$$ the weight of period t. The kurtosis of a portfolio
+    with weights w is $$w' * M_4 * W_3 / sigma_p^4$$, with $$W_3$$ the Kronecker product of w with
+    itself twice.
 
-    - Sample: w_t = 1 / T.
-    - Exponential: w_t = λ^(T - t) / Σ λ^(T - s) with λ = 1 - 2 / (span + 1), recent periods
-      weigh most.
-    - Semi: the lower semi cokurtosis, with min(r_ti - μ_i, 0) in place of the deviations
+    - Sample: $$w_t = 1 / T$$.
+    - Exponential: $$w_t = lambda^(T - t) / sum(s=1..T, lambda^(T - s))$$ with
+      $$lambda = 1 - 2 / (`span` + 1)$$, recent periods weigh most.
+    - Semi: the lower semi cokurtosis, with $$min(r_{t,i} - mu_i, 0)$$ in place of the deviations
       (Cajas, 2022).
     - CCC-GARCH: the next-period cokurtosis of the constant conditional correlation GARCH(1,
-      1) model, the sample co-moment of its scenarios (see get_ccc_garch_covariance).
+      1) model, the sample co-moment of its scenarios (see `get_ccc_garch_covariance`).
 
-    With standardized moments, every m_ijkl is divided by σ_i σ_j σ_k σ_l, with σ² = Σ_t w_t
-    (r_t - μ)² the weighted second moment of the full deviations, so the diagonal m_iiii
-    is the moment kurtosis of each asset (3 for a normal distribution, not the excess).
+    With standardized moments, every $$m_{i,j,k,l}$$ is divided by $$sigma_i * sigma_j * sigma_k * sigma_l$$,
+    with $$sigma_i^2 = sum(t=1..T, w_t * (r_{t,i} - mu_i)^2)$$ the weighted second moment of the full
+    deviations, so the diagonal $$m_{i,i,i,i}$$ is the moment kurtosis of each asset (3 for a
+    normal distribution, not the excess).
 
     See Jondeau, E. and Rockinger, M. (2006), "Optimal Portfolio Allocation under Higher
     Moments", European Financial Management, 12(1), 29-55, and Cajas, D. (2022), "Convex
@@ -1393,12 +1401,12 @@ def get_bootstrap_indices(
     clustering) survives.
 
     - The stationary bootstrap of Politis and Romano (1994), blocks of a random length with
-      a geometric distribution of mean block_size: every period continues the block with the
-      next period (after the last, the first) with probability 1 - 1 / block_size and starts
+      a geometric distribution of mean `block_size`: every period continues the block with the
+      next period (after the last, the first) with probability 1 - 1 / `block_size` and starts
       a new block at a random period otherwise.
-    - The circular block bootstrap: blocks of block_size periods that start at a random
+    - The circular block bootstrap: blocks of `block_size` periods that start at a random
       period and wrap from the last period to the first (Politis and Romano, 1992).
-    - The moving block bootstrap: blocks of block_size periods that start at a random period
+    - The moving block bootstrap: blocks of `block_size` periods that start at a random period
       from which a whole block fits (Künsch, 1989).
 
     The arch package offers the same schemes.
@@ -1479,14 +1487,14 @@ def get_bootstrap_estimates(
     covariance, and a standard error for every average return.
 
     - With the stationary, circular or moving block bootstrap, the histories are block
-      bootstraps of the returns (see get_bootstrap_indices), which keep the dependence
+      bootstraps of the returns (see `get_bootstrap_indices`), which keep the dependence
       between consecutive returns.
     - With the normal distribution, the histories are drawn from a multivariate normal
       distribution with the average returns and the sample covariance matrix.
 
-    The bounds are the (1 - c) / 2 and (1 + c) / 2 percentiles of the estimates at
-    confidence level c, and the standard error is their standard deviation (ddof=1).
-    The averages and covariances are those of the returns per period (ddof=1). The bounds of
+    The bounds are the $$(1 - c) / 2$$ and $$(1 + c) / 2$$ percentiles of the estimates at
+    confidence level c, and the standard error is their standard deviation (with $$n - 1$$ in the denominator).
+    The averages and covariances are those of the returns per period (with $$n - 1$$ in the denominator). The bounds of
     the covariances are per entry and are not adjusted to form positive semidefinite
     matrices.
 
@@ -1600,7 +1608,7 @@ def get_stepwise_factors(
       improves.
 
     The p-values are those of the t-statistics of the OLS coefficients and the criteria
-    are defined as statsmodels defines them (see helpers.get_linear_regression).
+    are defined as statsmodels defines them (see `helpers.get_linear_regression`).
 
     See Efroymson, M. A. (1960), "Multiple Regression Analysis", in Ralston, A. and Wilf,
     H. S. (eds.), Mathematical Methods for Digital Computers, Wiley; Akaike, H. (1974), "A
@@ -1698,11 +1706,12 @@ def get_principal_components_loadings(
     The intercept and factor loadings of a principal components regression (PCR) of an
     asset's returns on factor returns (Jolliffe, 1982).
 
-    The factors are standardized (ddof=1), their first k principal components Z = X_std V_k
-    are the regressors of an OLS regression with a constant, and the coefficients γ of the
-    components are mapped back to the factors: β = V_k γ / σ_f and the intercept α = mean(r)
-    - Σ β_f mean(f). Leaving out the components with little variance removes the instability
-      that correlated factors give OLS loadings.
+    The factors are standardized (with $$n - 1$$ in the denominator), their first k principal
+    components $$Z = X_std * V_k$$ are the regressors of an OLS regression with a constant, and the
+    coefficients $$gamma$$ of the components are mapped back to the factors:
+    $$beta = V_k * gamma / sigma_f$$ and the intercept $$alpha = mean(r) - sum(f=1..K, beta_f * mean(F_f))$$
+    over the K factors. Leaving out the components with little variance removes the instability
+    that correlated factors give OLS loadings.
 
     See Jolliffe, I. T. (1982), "A Note on the Use of Principal Components in
     Regression", Journal of the Royal Statistical Society, Series C, 31(3), 300-303.
@@ -1757,13 +1766,13 @@ def get_factor_loadings(
     The loadings matrix of a time series factor model.
 
     These are the intercept and factor loadings of the regression of every asset's returns
-    on the factor returns, r_i,t = α_i + Σ_f β_i,f F_f,t + ε_i,t (Fama and French, 1993;
-    Connor, 1995).
+    on the factor returns, $$r_{i,t} = alpha_i + sum(f=1..K, beta_{i,f} * F_{f,t}) + epsilon_{i,t}$$
+    (Fama and French, 1993; Connor, 1995).
 
     - Ordinary least squares on every factor.
     - Forward or backward selection: the factors a stepwise regression selects (see
-      get_stepwise_factors), the others with a loading of zero.
-    - A principal components regression (see get_principal_components_loadings).
+      `get_stepwise_factors`), the others with a loading of zero.
+    - A principal components regression (see `get_principal_components_loadings`).
 
     See Fama, E. F. and French, K. R. (1993), "Common Risk Factors in the Returns on
     Stocks and Bonds", Journal of Financial Economics, 33(1), 3-56, and Connor, G.
@@ -1827,8 +1836,8 @@ def get_factor_model(
     1995).
 
     The formula is as follows, with B the loadings, α the intercepts, μ_f and Σ_f the mean
-    and sample covariance (ddof=1) of the factor returns and D the diagonal matrix of the
-    variances (ddof=1) of the residuals ε = r - α - F B':
+    and sample covariance (with $$n - 1$$ in the denominator) of the factor returns and D the diagonal matrix of the
+    variances (with $$n - 1$$ in the denominator) of the residuals ε = r - α - F B':
 
     - mu = alpha + B * mu_f
     - Sigma = B * Sigma_f * B' + D
@@ -1890,31 +1899,34 @@ def get_entropy_pooling(
     The posterior probabilities of the historical scenarios (periods) under views, by
     Entropy Pooling (Meucci, 2008).
 
-    These are the probabilities p closest to the prior probabilities q (equal, 1 / T, by
-    default) in relative entropy, KL(p ‖ q) = Σ p_t ln(p_t / q_t), that satisfy the views.
-    The scenarios stay as they were; only their weights change, so the posterior keeps the
+    These are the probabilities p closest to the prior probabilities q (equal, $$1 / T$$, by
+    default) in relative entropy, $$KL(p, q) = sum(t=1..T, p_t * ln(p_t / q_t))$$, that satisfy the
+    views. The scenarios stay as they were; only their weights change, so the posterior keeps the
     fat tails and co-movements of the history.
 
-    A view is linear in p: a mean view E_p[r_i] = Σ p_t r_i,t (or of r_i - r_j for a
-    relative view "AAPL-MSFT"), a volatility view Σ p_t (r_i,t - m_i)² = σ² with m_i the
-    mean after the mean views, and a correlation view Σ p_t r_i,t r_j,t = m_i m_j +
-    ρ √(v_i v_j) with the means and variances after the mean and volatility views, which
-    are then held at those values: the sequential treatment of views on higher moments of
-    Meucci, Ardia and Keel (2011), in the order skfolio's EntropyPooling takes them. A
-    view is an equality (a number) or an inequality, (">=", value) or ("<=", value).
+    A view is linear in p: a mean view $$E_p(r_i) = sum(t=1..T, p_t * r_{i,t})$$ (or of $$r_i - r_j$$
+    for a relative view "AAPL-MSFT"), a volatility view $$sum(t=1..T, p_t * (r_{i,t} - m_i)^2) = sigma^2$$
+    with $$m_i$$ the mean after the mean views, and a correlation view
+    $$sum(t=1..T, p_t * r_{i,t} * r_{j,t}) = m_i * m_j + rho * sqrt(v_i * v_j)$$ with the means and
+    variances after the mean and volatility views, which are then held at those values: the
+    sequential treatment of views on higher moments of Meucci, Ardia and Keel (2011), in the
+    order skfolio's EntropyPooling takes them. A view is an equality (a number) or an inequality,
+    (">=", value) or ("<=", value).
 
     A ranking is the ordering view of Meucci (2008), its ranking example: with the assets
-    listed from the highest expected return to the lowest, the inequalities E_p[r_(k+1)] ≤
-    E_p[r_(k)] between every pair of neighbours, Σ p_t (r_(k+1),t - r_(k),t) ≤ 0, which are
-    imposed with the mean views. The posterior then agrees with the ordering while staying
-    as close to the prior as it can, so assets the history already ranks that way keep their
-    means.
+    listed from the highest expected return to the lowest, the inequalities
+    $$E_p(r_{k+1}) <= E_p(r_k)$$ between every pair of neighbours,
+    $$sum(t=1..T, p_t * (r_{k+1,t} - r_{k,t})) <= 0$$, which are imposed with the mean views. The
+    posterior then agrees with the ordering while staying as close to the prior as it can, so
+    assets the history already ranks that way keep their means.
 
     The problem is solved through its dual (Csiszár, 1975; Boyd and Vandenberghe, 2004,
-    5.2.3). With the constraints A'p = b and A'p ≤ b (every column of A scaled to unit
-    length), the posterior has the exponential-family form p_t ∝ q_t exp(-a_t'λ), and the
-    multipliers λ minimize ln Σ q_t exp(-a_t'λ) + λ'b, with λ ≥ 0 for the inequalities
-    (SciPy's L-BFGS-B). The multipliers of the moments held fixed are bounded to ±1000, as
+    5.2.3). With the constraints $$A' * p = b$$ and $$A' * p <= b$$ (every column of A scaled to unit
+    length), the posterior has the exponential-family form, $$p_t$$ proportional to
+    $$q_t * exp(-a_t' * lambda)$$, and the multipliers $$lambda$$ minimize
+    $$D(lambda) = ln(sum(t=1..T, q_t * exp(-a_t' * lambda))) + lambda' * b$$, with $$lambda >= 0$$ for
+    the inequalities (SciPy's L-BFGS-B). The multipliers of the moments held fixed are bounded to
+    between -1000 and 1000, as
     in skfolio, which relaxes them when the views cannot be met exactly. A solution that
     misses a view by more than 1e-8 (on the scaled constraints) raises an error.
 
@@ -2115,7 +2127,7 @@ def get_opinion_entropy_pooling(
     """
     Calculate the entropy pooling probabilities of one opinion: its annualized views on
     expected returns and volatilities scaled to the period of the returns, its correlation
-    views and its ranking, applied with get_entropy_pooling.
+    views and its ranking, applied with `get_entropy_pooling`.
 
     Args:
         returns (pd.DataFrame): The returns per period, one column per asset.
@@ -2176,17 +2188,19 @@ def get_opinion_pooling(
     The consensus of several sets of scenario probabilities, the opinions of different
     experts (e.g. each an Entropy Pooling posterior).
 
-    The weight π_k of each opinion lies between 0 and 1; when they sum to less than one, the
+    The weight $$pi_k$$ of each opinion lies between 0 and 1; when they sum to less than one, the
     rest goes to the prior (equal probabilities).
 
-    - Linear pooling: p = Σ π_k p_k, the arithmetic mixture (Stone, 1961), which keeps every
-      scenario any opinion gives a probability.
-    - Logarithmic pooling: p ∝ Π p_k^π_k, the geometric mixture (Genest and Zidek, 1986),
-      which minimizes the weighted relative entropy to the opinions and gives no probability
-      to a scenario that any opinion rules out.
+    - Linear pooling: $$p = sum(k=1..K, pi_k * p_k)$$, the arithmetic mixture (Stone, 1961), which
+      keeps every scenario any opinion gives a probability.
+    - Logarithmic pooling: $$p = prod(k=1..K, p_k^pi_k) / Z$$ with Z the constant that makes the
+      probabilities sum to one, the geometric mixture (Genest and Zidek, 1986), which minimizes the
+      weighted relative entropy to the opinions and gives no probability to a scenario that any
+      opinion rules out.
 
-    With a divergence penalty α > 0 the weights become π̃_k ∝ π_k exp(-α KL(p_k ‖ c)), with
-    c = Σ π_k p_k the linear consensus, which weighs down the opinions far from the others;
+    With a divergence penalty $$alpha > 0$$ the weights become proportional to
+    $$pi_k * exp(-alpha * KL(p_k, c))$$, with $$c = sum(k=1..K, pi_k * p_k)$$ the linear consensus,
+    which weighs down the opinions far from the others;
     this robust weighting is the one skfolio's OpinionPooling (Delatte and Nicolini)
     defines.
 
@@ -2257,9 +2271,9 @@ def get_silhouette_coefficients(
     """
     The silhouette coefficients of Rousseeuw (1987): how well every asset fits its cluster.
 
-    They are S_i = (b_i - a_i) / max(a_i, b_i), with a_i the average distance of asset i to
-    the other assets of its cluster and b_i the smallest average distance to the assets of
-    another cluster (S_i = 0 for an asset alone in its cluster). See Rousseeuw, P. J.
+    They are $$S_i = (b_i - a_i) / max(a_i, b_i)$$, with $$a_i$$ the average distance of asset i to
+    the other assets of its cluster and $$b_i$$ the smallest average distance to the assets of
+    another cluster ($$S_i = 0$$ for an asset alone in its cluster). See Rousseeuw, P. J.
     (1987), "Silhouettes: A Graphical Aid to the Interpretation and Validation of Cluster
     Analysis", Journal of Computational and Applied Mathematics, 20, 53-65.
 
@@ -2310,17 +2324,17 @@ def get_optimal_number_of_clusters(
     - Every asset is a point whose coordinates are its row of the distance matrix (for the
       correlation distance d = √((1 - ρ) / 2)), so two assets are close when they have
       similar distances to all assets.
-    - For k = 2 to K clusters, k-means (Lloyd's algorithm from k-means++ starting centres)
+    - For $$k = 2$$ to K clusters, k-means (Lloyd's algorithm from k-means++ starting centres)
       runs `restarts` times; the clustering kept is the one, over every k and run, with the
       highest quality q = E[S] / √V[S] of the silhouette coefficients S of all assets (see
-      get_silhouette_coefficients, with the Euclidean distances between the rows).
+      `get_silhouette_coefficients`, with the Euclidean distances between the rows).
     - Every cluster gets its own quality, the mean over the standard deviation of the
       silhouettes of its assets. The clusters below the average quality are clustered again
       with the same steps, on the rows and columns of their assets. Their new clusters
       replace them when the average quality of all clusters, with the silhouettes taken
       again on all assets, is above the average quality of the clusters replaced.
 
-    The clustering is that of López de Prado (2020, snippets 4.1 and 4.2): K = N - 1 by
+    The clustering is that of López de Prado (2020, snippets 4.1 and 4.2): $$K = N - 1$$ by
     default, at most ten k-means runs per k, and the standard deviations without degrees of
     freedom correction. A cluster whose silhouettes are all equal (an asset alone, for
     instance) has no quality, so it is left as it is and not part of the averages; in the
@@ -2353,7 +2367,7 @@ def get_optimal_number_of_clusters(
         np.ndarray: The cluster of every asset, numbered from 0 in the order of the assets.
 
     Notes:
-    - Unlike RiskLabAI's cluster_k_means_top, which clusters with scikit-learn's KMeans, the
+    - Unlike RiskLabAI's `cluster_k_means_top`, which clusters with scikit-learn's KMeans, the
       k-means runs here are drawn from numpy's default generator with the seed.
     """
     matrix = distance.to_numpy(dtype=float)
@@ -2473,23 +2487,23 @@ def get_gnpr_distance_matrix(
     It is a mix of how differently two assets move (their copula) and how differently their
     returns are distributed (their marginals), weighted by θ.
 
-    The formula is as follows, with R_{i,t} the ranks of the returns of asset i over the T
-    periods (ties averaged) and g_{i,b} the histogram of its returns over the K bins of width
+    The formula is as follows, with $$R_{i,t}$$ the ranks of the returns of asset i over the T
+    periods (ties averaged) and $$g_{i,b}$$ the histogram of its returns over the K bins of width
     `bandwidth` from the lowest to the highest return of the pair:
 
     - d_theta^2 = theta * d_1^2 + (1 - theta) * d_0^2
     - d_1^2 = 3 / (T * (T^2 - 1)) * sum(t=1..T, (R_{i,t} - R_{j,t})^2)
     - d_0^2 = 1 / 2 * sum(b=1..K, (sqrt(g_{i,b}) - sqrt(g_{j,b}))^2)
 
-    Without ties d_1² is (1 - ρ_S) / 2 for the Spearman correlation ρ_S, and d_0² is the
+    Without ties $$d_1^2 = (1 - rho_S) / 2$$ for the Spearman correlation $$rho_S$$, and $$d_0^2$$ is the
     squared Hellinger distance between the histograms of the two assets' returns.
 
-    θ = 1 compares only the co-movement, θ = 0 only the distributions; between them two assets
-    that move together but have different volatilities or fat tails stay apart. With θ
+    $$theta = 1$$ compares only the co-movement, $$theta = 0$$ only the distributions; between them two
+    assets that move together but have different volatilities or fat tails stay apart. With $$theta$$
     between 0 and 1 the distance lies between 0 and 1 and is a metric.
 
-    d_1 is taken on the ranks (the empirical copula), as Marti et al. define it. Marti et al.
-    compare the densities of the returns in d_0; here they are estimated with histograms of
+    $$d_1$$ is taken on the ranks (the empirical copula), as Marti et al. define it. Marti et al.
+    compare the densities of the returns in $$d_0$$; here they are estimated with histograms of
     a fixed bin width, `bandwidth`, laid from the lowest to the highest return of the pair.
 
     See Marti, G., Andler, S., Nielsen, F. and Donnat, P. (2016), "Clustering Financial Time
@@ -2554,13 +2568,15 @@ def get_nercome_covariance(
     covariance overfits.
 
     - The T periods are put in a random order and split into the first m and the other
-      T - m, with sample covariances S_1 and S_2 (ddof=1).
-    - Σ_m = P_1 diag(P_1' S_2 P_1) P_1', with P_1 the eigenvectors of S_1: the eigenvectors of
-      the first part with the variances the second part shows along them.
-    - The estimate is the average of Σ_m over M random splits.
-    - The split m is chosen from 2√T, 0.2T, 0.4T, 0.6T, 0.8T, T - 2.5√T and T - 1.5√T
-      (rounded) as the one with the smallest ‖(1 / M) Σ_s (Σ_m,s - S_2,s)‖² (Frobenius), the
-      practical choice of Lam (2016, section 4); splits of N periods or fewer, whose S_1 is
+      $$T - m$$, with sample covariances $$S_1$$ and $$S_2$$ (with $$n - 1$$ in the denominator).
+    - $$Sigma_m = P_1 * Diag(P_1' * S_2 * P_1) * P_1'$$, with $$P_1$$ the eigenvectors of $$S_1$$ and
+      Diag keeping only the diagonal of a matrix: the eigenvectors of the first part with the variances the
+      second part shows along them.
+    - The estimate is the average of $$Sigma_m$$ over M random splits.
+    - The split m is chosen from $$2 * sqrt(T)$$, $$0.2 * T$$, $$0.4 * T$$, $$0.6 * T$$, $$0.8 * T$$,
+      $$T - 2.5 * sqrt(T)$$ and $$T - 1.5 * sqrt(T)$$ (rounded) as the one with the smallest squared
+      Frobenius norm of the average of $$Sigma_{m,s} - S_{2,s}$$ over the M splits, the practical
+      choice of Lam (2016, section 4); splits of N periods or fewer, whose $$S_1$$ is
       singular, are left out.
 
     The estimate is positive semi-definite, and positive definite when the first part has more
@@ -2587,7 +2603,7 @@ def get_nercome_covariance(
         pd.DataFrame: The covariance matrix per period.
 
     Notes:
-    - Unlike RiskLabAI's nercome_denoised_covariance, which splits at 2T / 3 and estimates
+    - Unlike RiskLabAI's `nercome_denoised_covariance`, which splits at 2T / 3 and estimates
       the correlation matrix of the standardized returns, scaled back with the sample
       standard deviations, the covariance itself is estimated, as in Lam (2016), so the
       variances are regularized as well.
@@ -2655,17 +2671,17 @@ def get_ccc_garch_covariance(
     - Sigma_{T+1} = D_{T+1} * R * D_{T+1}
 
     The second line is fitted per asset by Gaussian (quasi-) maximum likelihood from the
-    backcast (see risk.volatility.garch_model.get_garch_weights), R is the correlation matrix
-    of the standardized residuals z and D_{T+1} the diagonal matrix of the next-period
-    volatilities σ_i,T+1, from the second line at t = T + 1.
+    backcast (see `risk.volatility.garch_model.get_garch_weights`), R is the correlation matrix
+    of the standardized residuals z and $$D_{T+1}$$ the diagonal matrix of the next-period
+    volatilities $$sigma_{i,T+1}$$, from the second line at $$t = T + 1$$.
 
     With constant correlations the likelihood splits into a part per asset and the
     correlations, so the two-step estimate is the maximum likelihood one for R given the
     volatilities. The covariance follows the current volatility of every asset, which a
     sample covariance averages away. The scenarios returned are the standardized residuals
-    rescaled to the next-period volatilities, z_i,t σ_i,T+1 / s(z_i) with s the sample
-    standard deviation (ddof=1), whose sample covariance is Σ_T+1 and whose co-moments are
-    the next-period coskewness and cokurtosis of the model.
+    rescaled to the next-period volatilities, $$z_{i,t} * sigma_{i,T+1} / s(z_i)$$ with s the sample
+    standard deviation (with $$n - 1$$ in the denominator), whose sample covariance is $$Sigma_{T+1}$$
+    and whose co-moments are the next-period coskewness and cokurtosis of the model.
 
     The GARCH(1, 1) legs follow the same model as the arch package's zero-mean GARCH on the
     demeaned returns.
@@ -2734,15 +2750,20 @@ def get_bisquare_constants(
     The tuning constants of Tukey's bisquare for the S-estimator and the MM-estimator of the
     location and scatter of N assets at the normal distribution.
 
-    The bisquare is ρ(d) = 1 - (1 - (d / c)²)³ for d ≤ c and 1 above.
+    The bisquare is $$rho(d) = 1 - (1 - (d / c)^2)^3$$ for $$d <= c$$ and 1 above.
 
-    - The S-estimator's c_0 makes it consistent at the normal distribution: E[ρ(√X)] = δ for
-      X ~ χ²_N, which in closed form is P(X > c²) + E[3 X / c² - 3 X² / c⁴ + X³ / c⁶; X ≤ c²]
-      with E[X^k; X ≤ a] = N (N + 2) ⋯ (N + 2k - 2) F_(N+2k)(a).
-    - The MM-estimator's c_1 gives the shape the asymptotic efficiency `efficiency` relative
-      to the sample covariance, 1 / σ_1 with σ_1 = N (N + 2) E[ψ(d)² d²] / E[ψ'(d) d² +
-      (N + 1) ψ(d) d]² for d ~ χ_N and ψ = ρ' (Lopuhaä, 1989, equation 5.5;
-      Salibián-Barrera, Van Aelst and Willems, 2006), integrated by Gauss-Legendre quadrature.
+    - The S-estimator's $$c_0$$ makes it consistent at the normal distribution:
+      $$E(rho(sqrt(X))) = delta$$ for X chi-squared with N degrees of freedom, which in closed form
+      is the probability that $$X > c^2$$ plus the expectation of $$3 * X / c^2 - 3 * X^2 / c^4 + X^3 / c^6$$
+      over $$X <= c^2$$. The expectation of $$X^k$$ over $$X <= a$$ is the product of the k numbers N,
+      $$N + 2$$, up to $$N + 2 * k - 2$$, times $$F_{N+2k}(a)$$, the chi-squared distribution function
+      with $$N + 2 * k$$ degrees of freedom.
+    - The MM-estimator's $$c_1$$ gives the shape the asymptotic efficiency `efficiency` relative
+      to the sample covariance, $$1 / sigma_1$$ with
+      $$sigma_1 = N * (N + 2) * E(psi(d)^2 * d^2) / E(phi(d) * d^2 + (N + 1) * psi(d) * d)^2$$ for d
+      chi-distributed with N degrees of freedom, $$psi = rho'$$ and $$phi = psi'$$ (Lopuhaä, 1989,
+      equation 5.5; Salibián-Barrera, Van Aelst and Willems, 2006), integrated by Gauss-Legendre
+      quadrature.
 
     See Lopuhaä, H. P. (1989), "On the Relation between S-Estimators and M-Estimators of
     Multivariate Location and Covariance", The Annals of Statistics, 17(4), 1662-1683, and
@@ -2818,31 +2839,36 @@ def get_robust_covariance(
     Both are iteratively reweighted means and covariances in which periods far from the bulk
     of the returns (in Mahalanobis distance) get a weight that falls to zero, so crashes,
     squeezes and data errors barely move them. An S-estimator (Davies, 1987) is the location
-    μ and scatter Σ = s V with det(V) = 1 that give the smallest scale s solving (1 / T) Σ_t
-    ρ(d²_t / s) = δ, with d²_t = (r_t - μ)' V⁻¹ (r_t - μ) and δ = (1 - N / T) / 2, the
-    largest breakdown point: the estimate withstands almost half the periods being outliers
-    (Lopuhaä and Rousseeuw, 1991). It is found by iterating μ = Σ w_t r_t / Σ w_t and V ∝ Σ
-    w_t (r_t - μ)(r_t - μ)' with the weights w_t = ρ'(d²_t / s), halving the step whenever
+    $$mu$$ and scatter $$Sigma = s * V$$, with V of determinant one, that give the smallest scale s
+    solving $$sum(t=1..T, rho(d_t^2 / s)) / T = delta$$, with $$d_t^2 = e_t' * V^(-1) * e_t$$,
+    $$e_t = r_t - mu$$ and $$delta = (1 - N / T) / 2$$, the largest breakdown point: the estimate
+    withstands almost half the periods being outliers (Lopuhaä and Rousseeuw, 1991). It is found
+    by iterating $$mu = sum(t=1..T, w_t * r_t) / sum(t=1..T, w_t)$$ and
+    $$V = c * sum(t=1..T, w_t * e_t * e_t')$$, with c the constant that gives V a determinant of
+    one, with the weights $$w_t = psi(d_t^2 / s)$$ and $$psi = rho'$$, halving the step whenever
     the scale would rise.
 
     - The MM-estimator (Tatsuoka and Tyler, 2000; Salibián-Barrera, Van Aelst and Willems,
-      2006). First an S-estimator with Tukey's bisquare, ρ(d) = 1 - (1 - (d / c_0)²)³ for d
-      ≤ c_0, consistent at the normal distribution. Then, with its scale s held fixed, the
-      M-estimator with a bisquare of a larger c_1 that minimizes Σ_t ρ(d_t / √s) over μ and
-      V, by the same reweighting: Σ = s V. The second step brings the efficiency of the
-      shape at the normal distribution to `efficiency` (see get_bisquare_constants) and
-      keeps the breakdown point of the first.
+      2006). First an S-estimator with Tukey's bisquare, $$rho(d) = 1 - (1 - (d / c_0)^2)^3$$ for
+      $$d <= c_0$$, consistent at the normal distribution. Then, with its scale s held fixed, the
+      M-estimator with a bisquare of a larger $$c_1$$ that minimizes
+      $$L(mu, V) = sum(t=1..T, rho(d_t / sqrt(s)))$$ over $$mu$$ and V, by the same reweighting:
+      $$Sigma = s * V$$. The second step brings the efficiency of the shape at the normal
+      distribution to `efficiency` (see `get_bisquare_constants`) and keeps the breakdown point
+      of the first.
     - Rocke's S-estimator, with the translated biweight of Rocke (1996) on the squared
-      distances, ρ(x) = 0 for x < 1 - γ, ((x - 1) / (4γ)) (3 - ((x - 1) / γ)²) + ½ for |x -
-      1| ≤ γ and 1 for x > 1 + γ, with γ = min(χ²_N(1 - α) / N - 1, 1) and α = 0.005
-      (Maronna, Martin, Yohai and Salibián-Barrera, 2019). Its weights vanish at both small
-      and large distances, which keeps its efficiency and robustness as the number of assets
-      grows, where the bisquare S-estimator becomes ever less robust. The scatter s V is
-      made consistent at the normal distribution by matching the median of the squared
-      distances to the median of χ²_N.
+      distances: $$rho(x) = 0$$ for $$x < 1 - gamma$$,
+      $$rho(x) = (x - 1) / (4 * gamma) * (3 - ((x - 1) / gamma)^2) + 0.5$$ for $$abs(x - 1) <= gamma$$
+      and 1 for $$x > 1 + gamma$$, with $$gamma = min(Q_N(1 - alpha) / N - 1, 1)$$, $$Q_N$$ the
+      quantile function of the chi-squared distribution with N degrees of freedom, and
+      $$alpha = 0.005$$ (Maronna, Martin, Yohai and Salibián-Barrera, 2019). Its weights vanish at
+      both small and large distances, which keeps its efficiency and robustness as the number of
+      assets grows, where the bisquare S-estimator becomes ever less robust. The scatter $$s * V$$
+      is made consistent at the normal distribution by matching the median of the squared
+      distances to the median of the chi-squared distribution with N degrees of freedom.
 
     The S-iteration starts from the minimum covariance determinant estimate (see
-    get_minimum_covariance_determinant, with the seed) with the coordinatewise median as the
+    `get_minimum_covariance_determinant`, with the seed) with the coordinatewise median as the
     location, and from the sample mean and covariance; the one that ends at the smaller scale
     is kept. The iterations stop when no entry of the location and shape moves by more than
     1e-12 (relative to the scale), so the estimate is the fixed point rather than wherever a
@@ -3049,16 +3075,17 @@ def get_centroid_expected_returns(
 
     - For a complete ordering of n assets, the centroid is the vector of expected order
       statistics of n standard normal draws, approximated by
-      c_j = Φ⁻¹((n + 1 - j - α) / (n - 2α + 1)) with α = 0.4424 - 0.1185 n^(-0.21), for the
-      asset ranked j-th from the top.
+      $$c_j = Q((n + 1 - j - alpha) / (n - 2 * alpha + 1))$$ with Q the standard normal quantile
+      function and $$alpha = 0.4424 - 0.1185 * n^(-0.21)$$, for the asset ranked j-th from the top.
     - Assets ranked together (a bucket, or equal scores) share the average c of the
       positions they occupy, the centroid when nothing orders them within the bucket.
-    - μ_i = c_i σ_i, with σ_i the annualized volatility (ddof=1): the centroid applies to
-      the risk-adjusted returns, so every asset's Sharpe ratio is its centroid score.
+    - $$mu_i = c_i * sigma_i$$, with $$sigma_i$$ the annualized volatility (with $$n - 1$$ in the
+      denominator): the centroid applies to the risk-adjusted returns, so every asset's Sharpe
+      ratio is its centroid score.
 
     Only the ordering is used, never the size of the past returns, so the estimate carries
     no estimation error of the means; the maximum Sharpe portfolio depends only on the
-    direction of μ, the other optimizers also on its scale.
+    direction of $$mu$$, the other optimizers also on its scale.
 
     The centroid values are checked against the Monte Carlo mean of sorted normal draws.
 

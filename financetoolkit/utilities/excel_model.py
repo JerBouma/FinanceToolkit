@@ -105,7 +105,7 @@ def read_excel(
     source: Any, description: str = "downloaded", **kwargs
 ) -> pd.DataFrame | dict[Any, pd.DataFrame]:
     """
-    Reads a worksheet (or several) of an Excel workbook (.xlsx or .xls), like pd.read_excel.
+    Reads a worksheet (or several) of an Excel workbook (.xlsx or .xls), like `pd.read_excel`.
 
     Args:
         source (Any): A path, bytes or a file-like object, or a pd.ExcelFile of

@@ -526,3 +526,69 @@ def test_the_bn_filter_steps():
     )
     with pytest.raises(InvalidArgumentError, match="positive number"):
         transform_model.parse_transform("bn_cycle:-1")
+
+
+def mixed_calendars() -> tuple[pd.DataFrame, dict[str, pd.Series]]:
+    """Three tickers on one table of dates, each empty on holidays of its own exchange (at
+    the start, inside and at the end of the history), and each on its own days alone."""
+    days = pd.bdate_range("2025-11-03", periods=30).to_period("D")
+    rng = np.random.default_rng(11)
+    alone = {}
+    for ticker, holidays in (
+        ("AAPL", [3, 17, 18]),
+        ("ASML.AS", [0, 9, 29]),
+        ("7203.T", [5, 6, 12, 22]),
+    ):
+        own_days = days.delete(holidays)
+        alone[ticker] = pd.Series(
+            100 + rng.normal(0, 1, len(own_days)).cumsum(), index=own_days
+        )
+    table = pd.DataFrame(alone).reindex(days)
+    return table, alone
+
+
+@pytest.mark.parametrize(
+    "transform",
+    ["diff", "pct_change:2", "log_diff", "sma:5", "std:4", "shift", "zscore:6"],
+)
+def test_a_transform_counts_each_tickers_own_trading_days(transform, caplog):
+    table, alone = mixed_calendars()
+
+    with caplog.at_level("WARNING"):
+        transformed = transform_model.apply_transform(table, transform)
+
+    for ticker, values in alone.items():
+        expected = transform_model.apply_transform(values.to_frame(ticker), transform)
+        pd.testing.assert_series_equal(
+            transformed[ticker].dropna(), expected[ticker].dropna(), check_freq=False
+        )
+        # A holiday of the ticker's exchange stays empty and is not named as a gap.
+        assert (
+            transformed[ticker]
+            .reindex(table.index.difference(values.index))
+            .isna()
+            .all()
+        )
+    assert "has no value for" not in caplog.text
+
+
+def test_a_transform_of_a_ticker_with_several_columns_keeps_a_gap_of_one_column(caplog):
+    table, _ = mixed_calendars()
+    signal = table.copy()
+    signal.iloc[14] = np.nan
+    both = pd.concat({"Close": table, "Signal": signal}, axis=1)
+
+    with caplog.at_level("WARNING"):
+        transformed = transform_model.apply_transform(both, "sma:3")
+
+    # The ticker traded on that day (its Close has a value), so the missing Signal is a gap.
+    assert "('Signal', 'AAPL') has no value for" in caplog.text
+    assert (
+        transformed[("Close", "AAPL")]
+        .dropna()
+        .equals(
+            transform_model.apply_transform(table[["AAPL"]].dropna(), "sma:3")[
+                "AAPL"
+            ].dropna()
+        )
+    )

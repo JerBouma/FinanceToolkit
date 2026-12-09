@@ -26,10 +26,35 @@ def captured(monkeypatch):
     return calls
 
 
+def without_null(schema):
+    options = [
+        option for option in schema.get("anyOf", []) if option != {"type": "null"}
+    ]
+    if len(options) == 1:
+        return {**{k: v for k, v in schema.items() if k != "anyOf"}, **options[0]}
+    return {**schema, "anyOf": options} if options else schema
+
+
 @pytest.fixture(scope="module")
 def schemas():
+    """Per tool, the schema of each parameter: as the tool schema lists it, or for one that
+    only one indicator takes, which the tool schema leaves out, as the arguments are
+    validated."""
     tools = asyncio.run(mcp_controller.mcp.list_tools())
-    return {tool.name: tool.inputSchema["properties"] for tool in tools}
+    tool_manager = mcp_controller.mcp._tool_manager
+    return {
+        tool.name: {
+            **{
+                name: without_null(schema)
+                for name, schema in tool_manager.get_tool(tool.name)
+                .fn_metadata.arg_model.model_json_schema()
+                .get("properties", {})
+                .items()
+            },
+            **tool.inputSchema["properties"],
+        }
+        for tool in tools
+    }
 
 
 def types_of(schema):
@@ -177,17 +202,54 @@ def test_a_weight_bound_is_a_number_or_one_per_ticker(
     assert captured[-1]["sector_bounds"] == {"Technology": (0, 0.8)}
 
 
+def test_the_sector_and_country_bounds_can_look_through_funds(schemas, captured):
+    assert types_of(schemas["portfolio"]["look_through"]) == {"boolean"}
+    call(
+        "portfolio",
+        {
+            "indicator": "get_minimum_variance_weights",
+            "tickers": "AAPL,MSFT",
+            "country_bounds": {"US": [0, 0.6]},
+            "look_through": True,
+        },
+    )
+
+    assert captured[-1]["look_through"] is True
+    assert captured[-1]["country_bounds"] == {"US": (0, 0.6)}
+    # The check of given weights takes it as well.
+    call(
+        "portfolio",
+        {
+            "indicator": "get_weight_limit_check",
+            "tickers": "AAPL,MSFT",
+            "weights": {"AAPL": 0.4, "MSFT": 0.6},
+            "country_bounds": {"US": [0, 0.6]},
+            "look_through": True,
+        },
+    )
+
+    assert captured[-1]["look_through"] is True
+
+
 def test_the_tools_with_a_risk_free_rate_take_the_toolkit_setting(schemas):
     # Performance, risk, models and portfolio use the Toolkit's risk free rate; options has a
     # risk_free_rate of its own (the rate as a number), so it keeps that one.
     for tool in ("performance", "risk", "models", "portfolio"):
         assert schemas[tool]["risk_free_rate"]["default"] == "10y"
-        assert schemas[tool]["risk_free_rate"]["enum"] == ["13w", "5y", "10y", "30y"]
+        assert schemas[tool]["risk_free_rate"]["enum"][:4] == [
+            "13w",
+            "5y",
+            "10y",
+            "30y",
+        ]
+        assert "eur_10y" in schemas[tool]["risk_free_rate"]["enum"]
     assert types_of(schemas["options"]["risk_free_rate"]) == {"number"}
     assert "risk_free_rate" not in schemas["momentum"]
 
 
-@pytest.mark.parametrize(("given", "expected"), [(None, "10y"), ("13W", "13w")])
+@pytest.mark.parametrize(
+    ("given", "expected"), [(None, "10y"), ("13W", "13w"), ("EUR_10Y", "eur_10y")]
+)
 def test_the_risk_free_rate_reaches_the_toolkit(captured, given, expected):
     arguments = {"indicator": "get_sharpe_ratio", "tickers": "AAPL"}
     if given:
@@ -439,6 +501,27 @@ def test_strategy_legs_are_an_array_of_objects(schemas):
     assert legs["items"]["type"] == "object"
 
 
+def test_the_portfolio_tool_checks_given_weights_against_limits(captured, schemas):
+    call(
+        "portfolio",
+        {
+            "indicator": "get_weight_limit_check",
+            "tickers": "AAPL,MSFT",
+            "weights": {"AAPL": 0.38, "MSFT": 0.62},
+            "maximum_weight": 0.3,
+            "current_weights": '{"AAPL": 0.5, "MSFT": 0.5}',
+            "maximum_turnover": 0.2,
+        },
+    )
+
+    assert captured[-1]["weights"] == {"AAPL": 0.38, "MSFT": 0.62}
+    assert captured[-1]["current_weights"] == {"AAPL": 0.5, "MSFT": 0.5}
+    assert captured[-1]["maximum_weight"] == 0.3  # noqa: PLR2004
+    assert captured[-1]["maximum_turnover"] == 0.2  # noqa: PLR2004
+    # The tool schema leaves out a shared description of over 100 characters.
+    assert "limit check" in schemas["portfolio"]["weights"]["description"]
+
+
 @pytest.mark.parametrize(
     "legs",
     [
@@ -462,7 +545,7 @@ def test_the_tools_with_fred_series_take_point_in_time(schemas):
         assert schemas[tool]["point_in_time"]["default"] is False
         assert types_of(schemas[tool]["point_in_time"]) == {"boolean"}
     assert "point_in_time" not in schemas["government"]
-    assert "point_in_time" not in schemas["valuation"]
+    assert "point_in_time" not in schemas["momentum"]
 
 
 @pytest.mark.parametrize(("given", "expected"), [(None, False), ("true", True)])
@@ -474,3 +557,30 @@ def test_point_in_time_reaches_economics(captured, given, expected):
 
     assert "error" not in text.lower()
     assert captured[-1]["point_in_time"] is expected
+
+
+def test_the_performance_tool_shows_the_currency_contribution(captured):
+    call(
+        "performance",
+        {
+            "indicator": "get_currency_contribution",
+            "tickers": "AAPL,ASML.AS",
+            "currency": "eur",
+            "period": "monthly",
+        },
+    )
+
+    assert captured[-1]["toolkit_currency"] == "EUR"
+    assert captured[-1]["period"] == "monthly"
+
+    # It reads the returns of the period itself, so a daily period needs no rolling window.
+    call(
+        "performance",
+        {
+            "indicator": "get_currency_contribution",
+            "tickers": "AAPL",
+            "currency": "EUR",
+            "period": "daily",
+        },
+    )
+    assert captured[-1]["period"] == "daily"

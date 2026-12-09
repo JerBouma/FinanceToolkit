@@ -32,6 +32,61 @@ def _align(returns: pd.Series, var_estimates: pd.Series) -> pd.DataFrame:
     return aligned
 
 
+def get_breach_counts(
+    returns: pd.Series | pd.DataFrame,
+    var_estimates: pd.Series | pd.DataFrame,
+    alpha: float,
+) -> pd.Series | pd.DataFrame:
+    """
+    Count the periods a Value at Risk was compared against, the breaches of it and the
+    breaches its tail probability expects: the numbers every VaR backtest starts from. The
+    formula is as follows:
+
+    - Breaches = sum(t=1..n, Breach_t)
+    - Expected Breaches = alpha * n
+
+    Where $$Breach_t$$ is 1 when the return of period t is below its VaR estimate and n is
+    the number of periods with both a return and a VaR estimate.
+
+    Args:
+        returns (pd.Series | pd.DataFrame): A Series or Dataframe of realized returns.
+        var_estimates (pd.Series | pd.DataFrame): A Series or Dataframe of Value at
+        Risk estimates, aligned to the same index as `returns`.
+        alpha (float): The tail probability the VaR estimates were built with
+        (e.g., 0.05 for the 95% confidence level).
+
+    Returns:
+        pd.Series | pd.DataFrame: The Observations, the Breaches and the Expected
+        Breaches.
+    """
+    if isinstance(returns, pd.DataFrame):
+        return pd.DataFrame(
+            {
+                column: get_breach_counts(returns[column], var_estimates[column], alpha)
+                for column in returns.columns
+            }
+        )
+    if not isinstance(var_estimates, pd.Series):
+        raise TypeError("A Series of returns needs a Series of VaR estimates.")
+
+    aligned = _align(returns, var_estimates)
+    n = len(aligned)
+
+    # Without a single estimate there is nothing to count, as for the tests.
+    if n == 0:
+        return pd.Series(
+            {"Observations": np.nan, "Breaches": np.nan, "Expected Breaches": np.nan}
+        )
+
+    return pd.Series(
+        {
+            "Observations": float(n),
+            "Breaches": float((aligned["returns"] < aligned["var"]).sum()),
+            "Expected Breaches": alpha * n,
+        }
+    )
+
+
 def get_kupiec_test(
     returns: pd.Series | pd.DataFrame,
     var_estimates: pd.Series | pd.DataFrame,
@@ -214,7 +269,7 @@ def get_acerbi_szekely_test(
 
     Since `CVaR_t = E[r_t | r_t < VaR_t]` by construction and breaches occur with
     probability `alpha`, `Z2 = 0` in expectation under a correctly calibrated model.
-    A breach is a return strictly below the VaR, as in the paper (X_t + VaR_t < 0) and
+    A breach is a return strictly below the VaR, as in the paper ($$X_t + VaR_t < 0$$) and
     as in `get_kupiec_test` and `get_christoffersen_test`.
     `Z2 > 0` indicates the model *underestimates* tail risk (realized losses on breach
     days are, on average, worse than the CVaR predicted -- i.e. `abs(r_t) > abs(CVaR_t)`
@@ -357,8 +412,8 @@ def get_conditional_coverage_test(
 
     - LR_cc = LR_uc + LR_ind
 
-    Where LR_uc is the statistic of `get_kupiec_test` on all n observations and LR_ind that
-    of `get_christoffersen_test` on the n - 1 transitions of the breach sequence. A breach is
+    Where $$LR_uc$$ is the statistic of `get_kupiec_test` on all n observations and $$LR_ind$$ that
+    of `get_christoffersen_test` on the $$n - 1$$ transitions of the breach sequence. A breach is
     a return strictly below the VaR.
 
     For more information about the method, see the following paper:
@@ -512,17 +567,18 @@ def get_duration_test(
     - f(D) = a^b * b * D^(b - 1) * exp(-(a * D)^b) and S(D) = exp(-(a * D)^b)
     - ln L(a, b) = C_1 * ln S(D_1) + (1 - C_1) * ln f(D_1) + Σ_(i=2)^(N-1) ln f(D_i) + C_N * ln S(D_N)
       + (1 - C_N) * ln f(D_N)
-    - LR = 2 * (ln L(a_hat, b_hat) - ln L(a_tilde, 1))
+    - LR = 2 * (ln L(hat(a), hat(b)) - ln L(tilde(a), 1))
     - P-Value = (1 + #{LR_r >= LR}) / (R + 1), with LR_r the statistic of the r-th of R = `simulations`
       random orderings of the same breaches
 
-    Where D_i = t_i - t_(i-1) are the periods between consecutive breaches at t_1 < ... < t_N.
+    Where $$D_i = t_i - t_{i-1}$$ are the periods between consecutive breaches at the dates $$t_1$$
+    to $$t_N$$.
     A sample that does not start with a breach adds the periods up to the first breach as a
-    censored duration (C_1 = 1), and one that does not end with a breach the periods after
-    the last breach (C_N = 1): a censored duration only says that the next breach came later,
+    censored duration ($$C_1 = 1$$), and one that does not end with a breach the periods after
+    the last breach ($$C_N = 1$$): a censored duration only says that the next breach came later,
     so it enters with its survival probability. For a given b, the likelihood is largest at
-    a = (number of uncensored durations / Σ D_i^b)^(1 / b), so b is found by maximizing over
-    a single parameter.
+    $$a = (N_u / sum(D_i^b))^(1 / b)$$, with $$N_u$$ the number of uncensored durations, so b is
+    found by maximizing over a single parameter.
 
     The p-value is a Monte Carlo p-value (Dufour, 2006), as Christoffersen and Pelletier
     (2004) use, because the χ² distribution with 1 degree of freedom of the LR is reached
@@ -621,7 +677,7 @@ def get_mcneil_frey_test(
     - Statistic = mean(e) / (std(e) / √k)
     - P-Value = (1 / B) * Σ_b 1{Statistic*_b >= Statistic}
 
-    Where k is the number of breaches, std the sample standard deviation (with k - 1 in the
+    Where k is the number of breaches, std the sample standard deviation (with $$k - 1$$ in the
     denominator) and
     Statistic*_b the statistic of the b-th of B resamples (with replacement) of the residuals
     less their mean, which have a mean of zero as under the null hypothesis. The test is
@@ -655,7 +711,7 @@ def get_mcneil_frey_test(
         number of breaches; NaN with fewer than two breaches.
 
     Notes:
-    - rugarch's ESTest tests the unscaled gap CVaR_t - Return_t with a normal p-value and, in
+    - rugarch's ESTest tests the unscaled gap $$CVaR_t - Return_t$$ with a normal p-value and, in
       its bootstrap version, reports the average of the p-values of the resamples instead.
     """
     if isinstance(returns, pd.DataFrame):
@@ -735,7 +791,7 @@ def get_tick_loss(
 
     - Tick Loss = (1 / n) * Σ (alpha - 1{Return_t < VaR_t}) * (Return_t - VaR_t)
 
-    Every term is non-negative: a breach costs (1 - alpha) times its size and every other
+    Every term is non-negative: a breach costs ($$1 - alpha$$) times its size and every other
     period alpha times the distance to the VaR.
 
     For more information about the method, see the following papers:

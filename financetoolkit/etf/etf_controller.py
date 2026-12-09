@@ -8,9 +8,8 @@ from collections.abc import Callable
 import numpy as np
 import pandas as pd
 
-from financetoolkit import currencies_model
 from financetoolkit.etf import etf_model
-from financetoolkit.helpers import label_holdings
+from financetoolkit.helpers import label_holdings, match_holdings
 from financetoolkit.portfolio import portfolio_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
@@ -104,7 +103,7 @@ class ETF:
                 listing currency unknown.
             prices_function (Callable[[list[str], str, str], pd.DataFrame] | None, optional):
                 Retrieves the daily closing prices of other tickers (the holdings, and currency
-                pairs such as GBPUSD=X for the exchange rates) between two dates, for the
+                pairs such as USDGBP=X for the exchange rates) between two dates, for the
                 contribution of the holdings and the dollar volume of funds listed in another
                 currency. Defaults to None.
             sector_function (Callable[[list[str]], pd.Series] | None, optional): Retrieves
@@ -184,8 +183,12 @@ class ETF:
         """
         The factor that converts the prices of every ticker (the index of currencies) into
         the target currency on each date: the minor unit's factor (a price in pence is a
-        hundredth of a pound) times the exchange rate of that date, or the last one before it
-        on a day without a rate. It is 1 for a ticker whose currency (or a target) is unknown,
+        hundredth of a pound) divided by the exchange rate of that date, or the last one
+        before it on a day without a rate. The rate is the one the Toolkit converts its prices
+        with, the target currency per the listing currency (EURUSD=X, the dollars per euro,
+        for a price in dollars converted to euros): a provider's pair the other way round
+        (USDEUR=X) is a series of its own whose daily closes can differ, so a fund converted
+        here and its own prices converted by the Toolkit would return differently. It is 1 for a ticker whose currency (or a target) is unknown,
         and NaN, with a logged warning, without an exchange rate.
         """
         factors = pd.DataFrame(1.0, index=dates, columns=currencies.index)
@@ -200,7 +203,9 @@ class ETF:
                 continue
             factors[ticker] = factor / target_factor
             if major != target_major:
-                pairs[ticker] = currencies_model.get_fx_ticker(major, target_major)
+                pairs[ticker] = portfolio_model.get_exchange_rate_ticker(
+                    target_major, major
+                )
         if not pairs:
             return factors
 
@@ -231,7 +236,7 @@ class ETF:
                     .reindex(dates)
                 )
         for ticker, pair in pairs.items():
-            factors[ticker] = factors[ticker] * rates[pair]
+            factors[ticker] = factors[ticker] / rates[pair]
 
         if missing := sorted(pair for pair in tickers if rates[pair].isna().all()):
             logger.warning(
@@ -338,8 +343,8 @@ class ETF:
         """
         The holdings of every fund indexed by fund and label, a holding without a symbol (a
         bond, cash, a future) named by its ISIN or name, so a bond fund's holdings do not all
-        share an empty label; with merge_share_classes, one row per issuer. The Security
-        column is False for the cash, derivative and stub lines (see etf_model.is_security).
+        share an empty label; with `merge_share_classes`, one row per issuer. The Security
+        column is False for the cash, derivative and stub lines (see `etf_model.is_security`).
         """
         if holdings.empty:
             return holdings
@@ -382,7 +387,7 @@ class ETF:
         self, merge_share_classes: bool = False, securities_only: bool = False
     ) -> dict[str, pd.Series]:
         """
-        The weight of every holding per fund, from the holdings; with securities_only, without
+        The weight of every holding per fund, from the holdings; with `securities_only`, without
         the cash, derivative and stub lines.
         """
         holdings = self._fund_data_function("holdings")
@@ -393,6 +398,15 @@ class ETF:
         holdings = self._labelled_holdings(holdings, merge_share_classes)
         if securities_only:
             holdings = holdings[holdings["Security"]]
+        # The funds' holdings are matched on an identifier both give (the ISIN, else the CUSIP),
+        # so a bond one fund lists by name and another by ISIN, or a share listed under two
+        # tickers, counts as one holding in the overlap and the active share.
+        if isinstance(holdings.index, pd.MultiIndex):
+            holdings = holdings.set_axis(
+                pd.MultiIndex.from_arrays(
+                    [holdings.index.get_level_values(0), match_holdings(holdings)]
+                )
+            )
         weights = {}
         for fund in holdings.index.get_level_values(0).unique():
             if fund not in self._funds():
@@ -457,38 +471,30 @@ class ETF:
         Get the holdings of every fund: each asset it holds with the number of shares, the market value and the weight
         in the fund (as a decimal).
 
-        This shows what the fund is actually exposed to and how concentrated it is; get_concentration and get_overlap
-        summarize the weights.
+        A fund's holdings are the assets it owns, each with the number of shares, the market value and its weight in
+        the fund (as a decimal). They show what the fund is actually exposed to and how concentrated it is;
+        the concentration and the overlap summarize the weights.
 
-        Tickers that are not an ETF or fund have no holdings and return no data. They are not
-        removed from the Toolkit instance.
+        Financial Modeling Prep publishes the latest holdings of ETFs and other funds, whatever the Toolkit's dates.
+        The date it updated them is not the date of the positions: those can be weeks older, and differ between funds
+        updated on the same day. Tickers that are not an ETF or fund have no holdings and return no data; they stay
+        among the Toolkit's tickers.
 
-        The holdings are the latest Financial Modeling Prep publishes, whatever the Toolkit's
-        dates. "Updated At" is the date Financial Modeling Prep updated them, not the date of
-        the positions: those can be weeks older, and differ between funds updated on the same
-        day. A holding without a symbol (a bond, cash, a future) is labelled by its ISIN or,
-        without one, its name.
+        Every line of a fund is kept, also the lines that are not a security: cash, collateral, pending dividends,
+        margin, futures with an expiry, the contra lines that offset a future or stand in for a contingent value
+        right, and cash sweep funds (such as "US DOLLAR", "CASH & EQUIVALENTS", "CME E-Mini NASDAQ 100 Index Future
+        12/18/2026" or "MKTLIQ 12/31/2049"). They are recognized by their name and CUSIP with narrow rules, so "Dollar
+        General Corp", "Future plc" and "Cash America International" stay securities; the concentration measures the
+        securities only.
 
-        Every line of the fund is kept, also those that are not a security: Security is False
-        for cash, collateral, pending dividends, margin, futures with an expiry, the contra
-        lines that offset a future or stand in for a contingent value right, and cash sweep
-        funds (such as "US DOLLAR", "CASH & EQUIVALENTS", "CME E-Mini NASDAQ 100 Index Future
-        12/18/2026" or "MKTLIQ 12/31/2049"). They are recognized by their name and CUSIP with
-        narrow rules, so "Dollar General Corp", "Future plc" and "Cash America International"
-        stay securities; get_concentration measures the securities only.
-
-        Every fund lists its holdings largest first (with merge_share_classes, a merged issuer
-        moves to the place of its combined weight). Cumulative Weight is the running sum of the
-        weights from the fund's largest holding down to this one, over all of the fund's lines
-        and before the limit, so it stays the same for a negative limit (the smallest
-        holdings). The weight of the smallest holdings
-        follows from it: the n smallest weigh the fund's total weight (the Cumulative Weight of
-        its smallest holding, about 1) minus the Cumulative Weight of the holding just above
-        them. That says, for example, how many of the smallest holdings weigh as much as the
-        largest one.
+        Every fund lists its holdings largest first, with the cumulative weight: the running sum of the weights from
+        the fund's largest holding down to each one. The weight of the smallest holdings follows from it: the n
+        smallest weigh the fund's total weight (the cumulative weight of its smallest holding, about 1) minus the
+        cumulative weight of the holding just above them. That says, for example, how many of the smallest holdings
+        weigh as much as the largest one.
 
         The formula is as follows, with the N lines of a fund ranked from the largest (1) to the smallest (N) and
-        Smallest Weight_n the weight of the n smallest:
+        $$Smallest Weight_n$$ the weight of the n smallest:
 
         - Cumulative Weight_i = sum(j=1..i, Weight_j)
         - Smallest Weight_n = Total Weight - Cumulative Weight_{N-n}
@@ -508,7 +514,7 @@ class ETF:
             limit (int | None, optional): The number of largest holdings (by weight) to keep per
                 fund, e.g. 10 for the top 10, or of the smallest for a negative number, e.g.
                 -10. Defaults to None, which keeps every holding. The holdings carry no sector or
-                country; get_sector_weightings and get_country_weightings break the fund down by
+                country; the sector weightings and the country weightings break the fund down by
                 those.
             merge_share_classes (bool, optional): Whether to merge the share classes of one issuer
                 (e.g. GOOGL and GOOG) into one holding, by the issuer code of their CUSIP (its first
@@ -526,6 +532,14 @@ class ETF:
             single fund), with the Name, ISIN, CUSIP, Shares, Weight, Cumulative Weight, Market
             Value and Updated At where the source has them, and Security. None without an API
             key.
+
+        Notes:
+            - "Updated At" is the date Financial Modeling Prep updated the holdings, not the date of the positions. A
+              holding without a symbol (a bond, cash, a future) is labelled by its ISIN or, without one, its name.
+            - Security is False for the lines that are not a security.
+            - With `merge_share_classes`, a merged issuer moves to the place of its combined weight. Cumulative Weight
+              runs over all of the fund's lines and before the limit, so it stays the same for a negative limit (the
+              smallest holdings).
 
         As an example:
 
@@ -634,19 +648,19 @@ class ETF:
     ) -> pd.DataFrame | None:
         """
         Get the ETFs and funds that hold each ticker: the shares and market value each holds and how much of it the
-        ticker makes up, the most shares first. It is the reverse of get_holdings.
+        ticker makes up, the most shares first.
 
-        This shows how much of a company is held through index and other exchange traded funds, and so how much of
-        its trading follows their flows rather than news about the company itself: stocks held more by ETFs are
+        The holders of a ticker are the ETFs and funds that own it, the reverse of a fund's holdings:
+        each with the shares and market value it holds and how much of the fund the ticker makes up, the most shares
+        first. They show how much of a company is held through index and other exchange traded funds, and so how much
+        of its trading follows their flows rather than news about the company itself: stocks held more by ETFs are
         more volatile (Ben-David, Franzoni and Moussawi, 2018, "Do ETFs Increase Volatility?").
 
-        The tickers are the holdings here (companies, or funds held by other funds), not the funds: a ticker
-        that no ETF or fund holds returns no data, which is logged. They are not removed from the Toolkit instance.
+        The holders are those of the latest holdings Financial Modeling Prep publishes, whatever the Toolkit's dates.
+        The tickers are the holdings here (companies, or funds held by other funds), not the funds: a ticker that no
+        ETF or fund holds returns no data and stays among the Toolkit's tickers.
 
-        The holders are those of the latest holdings Financial Modeling Prep publishes, whatever the Toolkit's
-        dates.
-
-        Also known as: ETF holders, ETF exposure, ETF ownership, which ETFs hold a stock, reverse ETF lookup.
+        Also known as: ETF holders, ETF ownership.
 
         For more information, see the following paper:
 
@@ -715,16 +729,39 @@ class ETF:
         """
         Get everything Financial Modeling Prep publishes about every fund.
 
-        Get everything Financial Modeling Prep publishes about every fund: its name, identifiers, issuer, asset class,
-        domicile, inception date, expense ratio (as a decimal), assets under management, net asset value, number of
-        holdings, description and website. The expense ratio in particular determines how much of the return is lost
-        to costs every year. get_profile adds the latest price, the premium or discount to the NAV and the dollar
-        volume to the key figures.
+        Fund information is the set of key facts Financial Modeling Prep publishes about an ETF or fund: its name,
+        identifiers, issuer, asset class, domicile, inception date, expense ratio (as a decimal), assets under
+        management, net asset value, number of holdings, description and website. It answers what a fund is and what it
+        costs before looking at what it holds or how it performed, the first screen when choosing between funds that
+        track the same market.
 
-        Tickers that are not an ETF or fund return no data. They are not removed from the
-        Toolkit instance.
+        The expense ratio in particular determines how much of the return is lost to costs every year: it is taken from
+        the fund's assets bit by bit, so it shows in a lower net asset value rather than as a bill, and a fund with an
+        expense ratio of 0.002 returns about 0.2% a year less than its holdings. The assets under management and the
+        inception date show how established a fund is, the domicile its tax treatment (withholding taxes on dividends
+        depend on where the fund is domiciled) and the number of holdings how diversified it is. The fund profile adds
+        the latest price, the premium or discount to the net asset value and the dollar volume to the key figures.
 
-        Also known as: fund profile, ETF profile, fund information.
+        Compare funds that track the same index on their expense ratio first, then on how closely they track it (the
+        tracking of the same module): the expense ratio is only part of the cost of holding a fund, as trading costs
+        inside the fund, the bid-ask spread paid to buy and sell it, and income from securities lending are not in it,
+        so the tracking difference can be larger or smaller than the expense ratio. Small and young funds carry the risk
+        of being closed, which a low assets under management figure flags.
+
+        The figures are as of the data provider's last update, not of the price date, so the assets under
+        management and the net asset value can lag. The asset class and the description come from the fund's own
+        documents and are not checked against its holdings; the holdings, the sector and country weightings and the
+        concentration show what the fund actually owns. Tickers that are not an ETF or fund return no data and stay
+        among the Toolkit's tickers. Ben-David, Franzoni and Moussawi (2017) describe how ETFs are structured and
+        priced, which explains why an ETF's price can differ from its net asset value.
+
+        For more information, see the following paper:
+
+        - Ben-David, I., Franzoni, F. and Moussawi, R. (2017). "Exchange-Traded Funds." Annual Review of Financial
+          Economics, 9, 169-189.
+          https://doi.org/10.1146/annurev-financial-110716-032538
+
+        Also known as: fund information, ETF information.
 
         Data source:
         - FinancialModelingPrep, ETF & Mutual Fund Information (etf/info):
@@ -785,11 +822,36 @@ class ETF:
         """
         Get how every fund is allocated across countries, as decimals, the largest weights of the first fund first.
 
-        Two funds tracking similar markets can differ considerably here, which matters for the currency and political
-        risk the fund carries.
+        A fund's country weightings show how its assets are spread across countries, as decimals, and with that the
+        currency, political and economic risk the fund carries. They answer whether a fund that is sold as global or
+        regional is in fact concentrated in one country, which its name often does not reveal.
 
-        Tickers that are not an ETF or fund return no data, which is logged. They are not removed
-        from the Toolkit instance.
+        The weightings are those Financial Modeling Prep publishes for ETFs and funds, a weight per country as a decimal
+        of the fund. Every country another fund holds is listed for each fund, with a weight of 0 where the fund holds
+        none, and the rows are sorted by the weights of the first fund, the largest first. Tickers that are not an ETF
+        or fund return no data and stay among the Toolkit's tickers.
+
+        Read the weightings next to the fund's benchmark and the other funds of the same category: a large weight in one
+        country is a bet on that country's market and currency, and two funds with the same holdings count can differ a
+        lot in where their money is. The look-through exposure of the portfolio module adds the weightings of every fund
+        in a portfolio to its direct holdings, and the sector weightings, the holdings and the concentration show the
+        other dimensions of the same portfolio.
+
+        A company is assigned to one country, usually where it is incorporated or listed, not where it earns its
+        revenue, so a multinational listed in the Netherlands counts as Dutch even if most of its sales are in the
+        United States and Asia, and the currency and economic exposure differ from the country weights. Holdings
+        disclosures run behind the actual portfolio, the more so for funds that disclose less often than ETFs, so the
+        weightings show the fund as of its last disclosure, and drift as prices move. Cash, derivatives and other
+        positions without a country may be left out, so the weights need not add up to one. Ben-David, Franzoni and
+        Moussawi (2017) describe how ETFs publish and trade their holdings through the creation and redemption of
+        shares, which is why their holdings, and so their weightings, are known in more detail than those of other
+        funds.
+
+        For more information, see the following paper:
+
+        - Ben-David, I., Franzoni, F. and Moussawi, R. (2017). "Exchange-Traded Funds." Annual Review of Financial
+          Economics, 9, 169-189.
+          https://doi.org/10.1146/annurev-financial-110716-032538
 
         Also known as: country allocation, geographic exposure, country exposure.
 
@@ -842,11 +904,37 @@ class ETF:
         """
         Get how every fund is allocated across sectors, as decimals, the largest weights of the first fund first.
 
-        This shows whether a fund that looks broad is in fact concentrated in a few sectors, such as technology in
-        many large-cap indices.
+        A fund's sector weightings show how its assets are spread across sectors, as decimals, as Financial Modeling
+        Prep publishes them. They show whether a fund that looks broad is in fact concentrated in a few sectors, and so
+        how its returns will react to the business cycle, interest rates or a sector shock: a market-weighted fund
+        carries the sector weights of the market, which can be heavily tilted towards whichever sector has grown
+        largest.
 
-        Tickers that are not an ETF or fund return no data, which is logged. They are not removed
-        from the Toolkit instance.
+        Every sector another fund holds is listed for each fund, with a weight of 0 where the fund holds none, and the
+        rows are sorted by the weights of the first fund, the largest first. Tickers that are not an ETF or fund return
+        no data and stay among the Toolkit's tickers.
+
+        Compare the weightings with the fund's benchmark and with other funds of the same category: an overweight in a
+        sector is a bet on it, and two dividend or value funds can hold very different sector mixes. A fund with half
+        its assets in one sector behaves more like a sector fund than its name suggests, which shows in its volatility
+        and in its correlation with that sector. The look-through exposure of the portfolio module adds the sector
+        weightings of the funds in a portfolio to its direct holdings, and the country weightings, the holdings, the
+        concentration and the overlap between funds complete the picture.
+
+        The sector names follow Financial Modeling Prep's classification, which can differ from the Global Industry
+        Classification Standard (GICS) of MSCI and S&P Dow Jones Indices that many fund providers report, so the weights
+        need not match a factsheet sector for sector; a company such as an online retailer or a payments firm can sit in
+        different sectors under different schemes. Each company counts fully towards one sector, however diversified its
+        businesses. Holdings disclosures run behind the actual portfolio, so the weightings show the fund as of its last
+        disclosure. Cash, bonds and derivatives held by the fund have no sector and may be left out, so the weights need
+        not add up to one.
+
+        For more information, see the following sources:
+
+        - MSCI, Global Industry Classification Standard (GICS): https://www.msci.com/our-solutions/indexes/gics
+        - Ben-David, I., Franzoni, F. and Moussawi, R. (2017). "Exchange-Traded Funds." Annual Review of Financial
+          Economics, 9, 169-189.
+          https://doi.org/10.1146/annurev-financial-110716-032538
 
         Also known as: sector allocation, sector exposure, sector breakdown.
 
@@ -910,22 +998,22 @@ class ETF:
         """
         Get the profile of every fund: who issues it, what it holds, what it costs and how large it is.
 
-        Get the profile of every fund: its name, issuer, asset class, domicile, inception date, expense ratio, assets
-        under management, net asset value (NAV), latest price and the premium or discount of that price to the NAV,
-        the number of holdings and the average daily volume and dollar volume (in US dollars, at the exchange rate of
-        every day for a fund listed in another currency). The expense ratio is what holding the fund costs every year;
-        a premium means buying it costs more than the holdings are worth, which happens in stress for funds of less
-        liquid assets such as bonds. The NAV is the latest Financial Modeling Prep publishes and the NAV Date the New
-        York close it was struck at (the last 16:00 close before its update), so the premium compares the close on the
-        NAV Date with the NAV (SEC Rule 6c-11), not the latest Price. It is empty without a close within three days
-        before the NAV Date (an end date in the past), when the NAV is in another currency than the listing (a close
-        in pence, GBp or GBX, is compared in pounds) and, with a logged warning, when it exceeds 50% either way, which
-        is a data error rather than a price. Including a stale NAV, the premium is given however old the NAV is: it
-        compares the NAV with the last close on or before the NAV Date, or with the latest close when the prices end
-        before the NAV Date or the NAV has no date. A NAV days older than the close then mostly shows how the market
-        moved since, not what the fund trades at.
+        A fund's profile brings together who issues it, what it holds, what it costs and how large it is: its name,
+        issuer, asset class, domicile, inception date, expense ratio, assets under management, net asset value (NAV),
+        latest price and the premium or discount of that price to the NAV, the number of holdings and the average
+        daily volume and dollar volume (in US dollars).
 
-        Also known as: ETF profile, expense ratio, assets under management, premium discount.
+        Where the fund information describes the fund itself (its identifiers, description and website), the profile
+        adds how it trades: the latest price, the premium or discount and the volume. The expense ratio is what holding
+        the fund costs every year. A premium means buying the fund costs more than its holdings are worth, and a
+        discount that it costs less.
+
+        The NAV is the latest one published, struck at a New York close (the last 16:00 close
+        before its update), so the premium compares the close on that date with the NAV (SEC Rule 6c-11), not the
+        latest price. A NAV days older than the close mostly shows how the market moved since, not what the fund
+        trades at.
+
+        Also known as: ETF profile.
 
         Data source:
         - FinancialModelingPrep, ETF & Mutual Fund Information (etf/info):
@@ -953,6 +1041,16 @@ class ETF:
 
         Returns:
             pd.DataFrame: The profile fields (rows) per fund (columns).
+
+        Notes:
+            - The dollar volume of a fund listed in another currency is converted at the exchange rate of every day.
+            - NAV Date is the New York close the NAV was struck at. The premium is empty without a close within three
+              days before the NAV Date (an end date in the past), when the NAV is in another currency than the listing
+              (a close in pence, GBp or GBX, is compared in pounds) and, with a logged warning, when it exceeds 50%
+              either way, which is a data error rather than a price.
+            - Including a stale NAV, the premium is given however old the NAV is: it compares the NAV with the last
+              close on or before the NAV Date, or with the latest close when the prices end before the NAV Date or the
+              NAV has no date.
 
         As an example:
 
@@ -1149,31 +1247,26 @@ class ETF:
     ) -> pd.DataFrame:
         """
         Measure how closely every fund tracks the Benchmark of the Toolkit, which for an index fund should be the
-        index it follows (set benchmark_ticker to a total return index or to another fund of the same index).
+        index it follows.
 
-        Per fund:
+        Tracking is how closely a fund returns what its benchmark returns, ideally the index the fund follows, as an
+        index fund aims to return what its index returns. Two measures are used:
 
-        - Tracking Difference: the annualized return of the fund minus that of the Benchmark
-          over the period, as issuers report it. An index fund trails its index by roughly its
-          expense ratio; less points to securities lending income, more to a costly or loose
-          replication.
-        - Tracking Error: the annualized volatility of the per-period return difference, how
-          far the fund strays from the index from period to period.
-        - Correlation, Beta and R Squared of the fund's returns with the Benchmark's.
+        - Tracking Difference: the annualized return of the fund minus that of the benchmark over the period, as
+          issuers report it. The expense ratio comes out of the fund's return, so an index fund that replicates its
+          index exactly trails it by that much; securities lending income narrows the gap, trading costs widen it.
+        - Tracking Error: the annualized volatility of the per-period return difference, how far the fund strays from
+          the index from period to period.
 
-        Per year, the tracking difference is given per calendar year instead, the return
-        of the fund minus that of the Benchmark. Each fund is compared with the Benchmark on the
-        dates both have a close, so a fund whose prices stop within a year (after a ticker
-        change, for example) is measured up to its last close. The daily closes of two funds can differ by the
-        timing of their last trade, which adds noise to a daily tracking error; fund reports
-        usually measure it from monthly returns.
+        Next to these come the correlation, beta and R squared of the fund's returns with the benchmark's. The
+        tracking difference can also be given per calendar year, the return of the fund minus that of the benchmark in
+        each year.
 
-        A fund listed in another currency than the Benchmark (a London listing of an S&P 500 fund
-        in pounds against SPY in dollars) is compared with the Benchmark converted into the
-        fund's currency at the exchange rate of each date, as the fund's own returns include the
-        move of that currency. The fund and the Benchmark still close at different hours, which
-        adds noise to the daily measures; monthly returns are less affected. Without an exchange
-        rate the prices are compared as they are, with a logged warning.
+        A fund listed in another currency than the benchmark (a London listing of an S&P 500 fund in pounds against
+        SPY in dollars) is compared with the benchmark converted into the fund's currency at the exchange rate of each
+        date, as the fund's own returns include the move of that currency. The daily closes of the fund and the
+        benchmark can differ by the timing of their last trade or the hours of their exchanges, which adds noise to a
+        daily tracking error; a tracking error from monthly returns avoids most of it.
 
         Also known as: tracking difference, tracking error, index tracking.
 
@@ -1208,6 +1301,12 @@ class ETF:
         Returns:
             pd.DataFrame: The tracking measures (rows) per fund (columns), or the tracking
             difference per year (rows).
+
+        Notes:
+            - Set `benchmark_ticker` to a total return index or to another fund of the same index.
+            - Each fund is compared with the Benchmark on the dates both have a close, so a fund whose prices stop
+              within a year (after a ticker change, for example) is measured up to its last close.
+            - Without an exchange rate the prices are compared as they are, with a logged warning.
 
         As an example:
 
@@ -1306,30 +1405,27 @@ class ETF:
         """
         Measure how concentrated every fund is in its largest holdings.
 
-        Measure how concentrated every fund is from its holdings: the number of holdings, the largest holding and its
-        weight, the weight of the ten largest (shares of the fund), the Herfindahl-Hirschman index (the sum of the
-        squared weights, after scaling the weights of the holdings to sum to one, so cash and holdings without a
-        weight do not dilute it) and the effective number of holdings (one over that index). A fund of 500 holdings
-        whose ten largest make up a third of it behaves like a fund of far fewer stocks; the effective number says how
-        many equally weighted holdings would give the same concentration.
+        A fund's concentration is how much of it sits in its largest holdings: a fund of 500 holdings whose ten
+        largest make up a third of it behaves like a fund of far fewer stocks. It is measured by the number of
+        holdings, the largest holding and its weight, the weight of the ten largest (shares of the fund) and the
+        Herfindahl-Hirschman index, the sum of the squared weights. One over that index is the effective number of
+        holdings: how many equally weighted holdings would give the same concentration.
 
-        The measures cover the fund's securities only: cash, collateral, pending dividends,
-        margin, futures, contra lines and cash sweep funds (the lines get_holdings marks as not
-        a Security) are left out, so they neither count as holdings nor carry weight. Their
-        signed total is the Cash and Derivatives Weight, so nothing is hidden: a future and the
-        contra line that offsets it add up to about zero.
+        The measures cover the fund's securities only: cash, collateral, pending dividends, margin, futures, contra
+        lines and cash sweep funds (the lines the holdings mark as not a Security) are left out, so they neither
+        count as holdings nor carry weight. Their signed total is the cash and derivatives weight, so nothing is
+        hidden: a future and the contra line that offsets it add up to about zero.
 
-        The holdings are the latest Financial Modeling Prep publishes, whatever the Toolkit's
-        dates; their "Updated At" (see get_holdings) is the date Financial Modeling Prep updated
-        them, and the positions can be weeks older.
+        The holdings are the latest Financial Modeling Prep publishes, whatever the Toolkit's dates; the date
+        Financial Modeling Prep updated them can be weeks after the positions.
 
-        Also known as: fund concentration, top 10 weight, Herfindahl index, effective number of
-        holdings.
-
-        The formula for the Herfindahl-Hirschman index is as follows, with w_i the weight of each of the N holdings:
+        The formula for the Herfindahl-Hirschman index is as follows, with $$w_i$$ the weight of each of the N holdings,
+        scaled to sum to one so that cash and holdings without a weight do not dilute it:
 
         - Herfindahl Hirschman Index = sum(i=1..N, (w_i / sum(j=1..N, w_j))^2)
         - Effective Number of Holdings = 1 / Herfindahl Hirschman Index
+
+        Also known as: fund concentration, portfolio concentration.
 
         For more information, see the following papers:
 
@@ -1373,13 +1469,13 @@ class ETF:
 
         |                              | VOO     | QQQ     | RSP      |
         |:-----------------------------|:--------|:--------|:---------|
-        | Number of Holdings           | 514.0   | 101.0   | 504.0    |
+        | Number of Holdings           | 515.0   | 101.0   | 503.0    |
         | Largest Holding              | AAPL    | AAPL    | MRNA     |
-        | Largest Weight               | 0.0769  | 0.0918  | 0.0032   |
-        | Top 10 Weight                | 0.3725  | 0.4593  | 0.0269   |
-        | Herfindahl-Hirschman Index   | 0.0217  | 0.0313  | 0.002    |
-        | Effective Number of Holdings | 46.0154 | 31.9602 | 488.5411 |
-        | Cash and Derivatives Weight  | 0.0006  | 0.0024  | 0.0014   |
+        | Largest Weight               | 0.0769  | 0.0846  | 0.0035   |
+        | Top 10 Weight                | 0.3725  | 0.4516  | 0.0281   |
+        | Herfindahl-Hirschman Index   | 0.0217  | 0.0298  | 0.002    |
+        | Effective Number of Holdings | 46.0154 | 33.5134 | 489.8022 |
+        | Cash and Derivatives Weight  | 0.0006  | 0.0018  | 0.0013   |
         """
         weights = self._weights(merge_share_classes, securities_only=True)
         # The signed sum of the cash, derivative and stub lines (a short future's contra line
@@ -1417,18 +1513,20 @@ class ETF:
         Measure how much the funds hold of the same: for every pair of funds the sum, over the holdings they share, of
         the smaller of the two weights.
 
-        An overlap of 0.8 means 80% of the two portfolios is the same, so holding both adds little diversification.
+        The overlap of two funds is how much of them is the same: the sum, over the holdings they share, of the
+        smaller of the two weights. An overlap of 0.8 means 80% of the two portfolios is the same, so holding both
+        adds little diversification. One minus the overlap equals the active share (see the active share, which scales
+        the weights) only for funds whose listed weights each add up to one.
 
-        The weights are taken as listed, not scaled to add up to one, so the overlap of a fund
-        whose list of holdings is incomplete is at most the weight that list covers, also with
-        itself on the diagonal (1 for a complete list).
-        One minus the overlap equals the active share (see get_active_share, which scales the
-        weights) only for funds whose listed weights each add up to one.
+        The weights are taken as listed, not scaled to add up to one, so the overlap of a fund whose list of holdings
+        is incomplete is at most the weight that list covers, also with itself on the diagonal (1 for a complete
+        list). Holdings are matched on an identifier both funds give: the ISIN when both have one, else the CUSIP,
+        else the symbol (or, without one, the name), so a bond one fund lists by name and another by ISIN, or a share
+        listed under two tickers, is one holding.
 
-        The holdings are the latest Financial Modeling Prep publishes, whatever the Toolkit's
-        dates; their "Updated At" (see get_holdings) is the date Financial Modeling Prep updated
-        them, and the positions can be weeks older and of different dates per fund, so two funds
-        can be compared on positions some weeks apart.
+        The holdings are the latest Financial Modeling Prep publishes, whatever the Toolkit's dates. The date
+        Financial Modeling Prep updated them can be weeks after the positions, which can be of
+        different dates per fund, so two funds can be compared on positions some weeks apart.
 
         Also known as: ETF overlap, portfolio overlap, holdings overlap.
 
@@ -1466,10 +1564,10 @@ class ETF:
 
         |      |    VOO |    QQQ |    VTI |   SCHD |
         |:-----|-------:|-------:|-------:|-------:|
-        | VOO  | 1      | 0.5186 | 0.8894 | 0.0845 |
-        | QQQ  | 0.5186 | 1      | 0.4717 | 0.0557 |
-        | VTI  | 0.8894 | 0.4717 | 1      | 0.0784 |
-        | SCHD | 0.0845 | 0.0557 | 0.0784 | 1      |
+        | VOO  | 1      | 0.513  | 0.8894 | 0.0845 |
+        | QQQ  | 0.513  | 1      | 0.4679 | 0.0558 |
+        | VTI  | 0.8894 | 0.4679 | 1      | 0.0784 |
+        | SCHD | 0.0845 | 0.0558 | 0.0784 | 1      |
         """
         return apply_rounding(
             etf_model.get_overlap(self._weights()),
@@ -1484,20 +1582,46 @@ class ETF:
         Measure how much each fund's holdings differ from every other fund's: half the sum, over all holdings of
         either fund, of the absolute difference between their weights.
 
-        Against an index fund it shows how far a fund departs from the index: an active share of 0.2 means 20% of the
-        portfolio differs and 80% is the index. Cremers and Petajisto (2009) call funds below about 0.6 closet
-        indexers.
+        The active share of a fund, introduced by Cremers and Petajisto (2009), is how much its holdings differ from
+        those of another portfolio: half the sum, over all holdings of either, of the absolute difference between their
+        weights. Against an index fund it shows how far a fund departs from the index, and with that whether an active
+        fund's fee buys a portfolio that is actually different from the index; between two funds it shows how much
+        owning both diversifies.
 
-        Also known as: active share, portfolio difference, deviation from the benchmark.
-
-        The formula is as follows, over the N holdings of either fund:
+        The formula for the active share is as follows, over the N holdings of either fund:
 
         - Active Share = 1 / 2 * sum(i=1..N, abs(Weight Fund_i - Weight Other Fund_i))
 
-        For more information, see the following paper:
+        Where $$Weight Fund_i$$ and $$Weight Other Fund_i$$ are the weights of holding i in the two funds, 0 where a fund
+        does not hold it, from today's holdings of each fund. Each fund's weights are scaled to add up to one, so an
+        incomplete list of holdings is compared by its proportions. The result is a table of every fund (rows) against
+        every other fund (columns), 0 on the diagonal.
 
-        - Cremers, K.J.M., & Petajisto, A. (2009). "How Active Is Your Fund Manager? A New
-          Measure That Predicts Performance." Review of Financial Studies, 22(9), 3329-3365.
+        An active share of 0 means identical holdings and 1 no holding in common; 0.2 means 20% of the portfolio differs
+        and 80% is the other fund. Cremers and Petajisto call funds below about 0.6 against their benchmark closet
+        indexers, as they charge active fees for a largely passive portfolio, and they find that the funds with the
+        highest active share outperformed their benchmarks; Petajisto (2013) extends that evidence. Read it with the
+        tracking error: a fund can have a high active share and a low tracking error (many small bets across the
+        holdings) or the reverse (a few large sector bets).
+
+        Frazzini, Friedman and Pomorski (2016) show that active share depends strongly on the benchmark, as small-cap
+        indices with many small holdings make a high active share easy to reach, and that it does not predict returns
+        once the benchmark is accounted for, so compare funds only against the same benchmark. Holdings of different
+        share classes or listings of the same company count as different holdings unless their identifiers match, which
+        raises the active share. The measure uses holdings only and says nothing about whether the differences paid off.
+        The overlap and the look-through exposure of the portfolio module show which holdings two funds share.
+
+        For more information, see the following papers:
+
+        - Cremers, K.J.M., & Petajisto, A. (2009). "How Active Is Your Fund Manager? A New Measure That Predicts
+          Performance." Review of Financial Studies, 22(9), 3329-3365.
+        - Petajisto, A. (2013). "Active Share and Mutual Fund Performance." Financial Analysts Journal, 69(4), 73-93.
+          https://doi.org/10.2469/faj.v69.n4.7
+        - Frazzini, A., Friedman, J. and Pomorski, L. (2016). "Deactivating Active Share." Financial Analysts Journal,
+          72(2), 14-21.
+          https://doi.org/10.2469/faj.v72.n2.2
+
+        Also known as: active share.
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to.
@@ -1515,11 +1639,12 @@ class ETF:
         - The holdings are today's holdings from Financial Modeling Prep. Each fund's weights
           are scaled to add up to one, so a fund whose list stops at its largest holdings is
           compared by the proportions of those holdings.
-        - Holdings are matched by symbol, or by ISIN or name when they have none. A company
-          that two funds hold through different share classes or listings counts as two
-          holdings.
+        - Holdings are matched on an identifier both funds give: the ISIN when both have one,
+          else the CUSIP, else the symbol (or, without one, the name). A share listed under
+          two tickers is one holding when its ISIN is given; a company that two funds hold
+          through different share classes counts as two holdings.
         - For two funds that each hold all of their weight, the active share equals one minus
-          their overlap (see get_overlap).
+          their overlap.
 
         As an example:
 
@@ -1535,10 +1660,10 @@ class ETF:
 
         |      |    VOO |    QQQ |   SCHD |    MGK |
         |:-----|-------:|-------:|-------:|-------:|
-        | VOO  | 0      | 0.4508 | 0.9238 | 0.4784 |
-        | QQQ  | 0.4508 | 0      | 0.945  | 0.3822 |
-        | SCHD | 0.9238 | 0.945  | 0      | 1      |
-        | MGK  | 0.4784 | 0.3822 | 1      | 0      |
+        | VOO  | 0      | 0.487  | 0.9155 | 0.5057 |
+        | QQQ  | 0.487  | 0      | 0.9442 | 0.4042 |
+        | SCHD | 0.9155 | 0.9442 | 0      | 1      |
+        | MGK  | 0.5057 | 0.4042 | 1      | 0      |
         """
         return apply_rounding(
             etf_model.get_active_share(self._weights()),
@@ -1555,20 +1680,18 @@ class ETF:
         """
         Value every fund through its holdings, as the weighted valuation ratios of the companies it holds.
 
-        Value every fund through its holdings: the price-to-earnings, price-to-book, price-to-sales and
-        price-to-free-cash-flow ratio, the dividend yield and the net profit margin of its largest holdings, weighted
-        by their weight in the fund. The multiples are weighted harmonic means, the multiple of the fund as a whole,
-        so one holding with a very high multiple does not dominate. When the holdings' earnings (or book value, sales
-        or free cash flow) add up to a loss or to about zero, the fund has no meaningful multiple, so it is NaN with a
-        logged warning. The coverage is the share of the fund's weight held in holdings with a usable, non-zero
-        price-to-earnings ratio (or, without price-to-earnings ratios, the first other multiple there is); more
-        holdings raise it at the cost of more requests.
+        A look-through valuation values a fund through the companies it holds: the price-to-earnings, price-to-book,
+        price-to-sales and price-to-free-cash-flow ratio, the dividend yield and the net profit margin of its largest
+        holdings, weighted by their weight in the fund. The multiples are weighted harmonic means, the multiple of the
+        fund as a whole, so one holding with a very high multiple does not dominate. When the holdings' earnings (or
+        book value, sales or free cash flow) add up to a loss or to about zero, the fund has no meaningful multiple.
 
-        The ratios are the trailing twelve month ratios Financial Modeling Prep calculates for
-        every holding.
+        The ratios are the trailing twelve month ratios Financial Modeling Prep calculates for every holding. The
+        coverage says how much of the fund the valuation rests on: the share of the fund's weight held in holdings
+        with a usable, non-zero price-to-earnings ratio (or, without price-to-earnings ratios, the first other
+        multiple there is).
 
-        Also known as: look-through valuation, fund P/E, weighted average P/E, portfolio
-        valuation.
+        Also known as: look-through valuation, fund P/E, weighted average P/E.
 
         For more information, see the following paper:
 
@@ -1594,6 +1717,10 @@ class ETF:
         Returns:
             pd.DataFrame: The valuation measures and the coverage (rows) per fund (columns).
 
+        Notes:
+            - A fund without a meaningful multiple has NaN, with a logged warning.
+            - More holdings raise the coverage at the cost of more requests.
+
         As an example:
 
         ```python
@@ -1608,13 +1735,13 @@ class ETF:
 
         |                         |     VOO |     QQQ |    SCHD |
         |:------------------------|--------:|--------:|--------:|
-        | Price-to-Earnings       | 26.616  | 31.6436 | 20.7484 |
-        | Price-to-Book           |  8.3525 | 10.2411 |  4.7307 |
-        | Price-to-Sales          |  7.5579 |  7.0579 |  2.2584 |
-        | Price-to-Free-Cash-Flow | 59.957  | 53.445  | 17.0266 |
-        | Dividend Yield          |  0.0047 |  0.0038 |  0.0308 |
-        | Net Profit Margin       |  0.3673 |  0.3113 |  0.1583 |
-        | Coverage                |  0.5324 |  0.7154 |  0.8077 |
+        | Price-to-Earnings       | 22.4605 | 28.1189 | 19.7013 |
+        | Price-to-Book           |  7.2329 |  8.8787 |  4.753  |
+        | Price-to-Sales          |  6.0733 |  6.3907 |  2.2612 |
+        | Price-to-Free-Cash-Flow | 48.2144 | 51.84   | 16.8959 |
+        | Dividend Yield          |  0.0067 |  0.0051 |  0.0303 |
+        | Net Profit Margin       |  0.3521 |  0.2895 |  0.1672 |
+        | Coverage                |  0.5188 |  0.7108 |  0.814  |
         """
         validate_window("holdings", holdings)
 
@@ -1655,23 +1782,45 @@ class ETF:
         """
         Measure how liquid every fund is to trade, from its daily volume and the price impact of trading it.
 
-        Measure how liquid every fund is to trade over the last year of the period: its average daily volume and
-        dollar volume, that dollar volume relative to the fund's assets under management, and the price impact of
-        trading 100 million dollars in a day (the Amihud, 2002, illiquidity: the average absolute daily return per
-        dollar traded, scaled to 100 million). The dollar volume of a fund listed in another currency is its traded
-        value in the major unit (pounds for a close in pence) converted at the exchange rate of every day, and its
-        assets, published in the NAV's currency (the major unit of the listing currency when the NAV currency is not
-        published), at the latest rate; without an exchange rate these measures are NaN, with a logged warning. An ETF
-        can also be traded through its holdings, so a thinly traded fund of liquid holdings is easier to trade than
-        its own volume suggests; a fund whose holdings are themselves illiquid (small companies, high yield bonds) is
-        not.
+        A fund's liquidity is how easily it can be traded without moving its price. It answers how large a position an
+        investor can build or sell in a day, and at what cost, which matters most for large orders and in stressed
+        markets, when liquidity is scarce.
 
-        For more information, see the following paper:
+        The formula for the fund liquidity is as follows:
 
-        - Amihud, Y. (2002). "Illiquidity and Stock Returns: Cross-Section and Time-Series
-          Effects." Journal of Financial Markets, 5(1), 31-56.
+        - Dollar Volume to Assets = mean(Dollar Volume_t) / Assets Under Management
+        - Price Impact = mean(abs(Return_t) / Dollar Volume_t) * 100000000
 
-        Also known as: ETF liquidity, dollar volume, Amihud illiquidity, price impact.
+        Where the averages run over the last year of trading days of the period, $$Dollar Volume_t$$ is the close times
+        the volume on day t, in US dollars at that day's exchange rate (in the major unit of the currency, pounds rather
+        than pence), and $$Return_t$$ the daily total return, so a distribution on its ex-date is not counted as a price
+        move. The price impact is the illiquidity measure of Amihud (2002), the average absolute daily return per dollar
+        traded, scaled to trading 100 million dollars in a day. The table also shows the average daily volume in units and
+        in dollars.
+
+        A higher dollar volume and a lower price impact mean a more liquid fund. A dollar volume to assets of 0.05 means
+        a twentieth of the fund changes hands on an average day. Amihud's measure reads as the price move that goes with
+        a given amount of trading: a price impact of 0.001 means that a day with 100 million dollars traded went with a
+        move of about 0.1%. Compare funds that track the same market: other things equal, the most traded fund in a
+        category is the cheaper one to trade in size.
+
+        An ETF can also be traded through its holdings, so a thinly traded fund of liquid holdings is easier to trade
+        than its own volume suggests: authorized participants create and redeem shares against baskets of the holdings,
+        as Ben-David, Franzoni and Moussawi (2017) describe, and market makers quote large orders on that basis. A fund
+        whose holdings are themselves illiquid (small companies, high yield bonds) is not, and in a stressed market its
+        price can move away from its net asset value. The Amihud measure is an average over days, so a few days with low
+        volume and a large move dominate it, and it attributes the whole price move to trading when much of it comes
+        from news. Volume on the exchange misses block trades arranged with market makers away from it.
+
+        For more information, see the following papers:
+
+        - Amihud, Y. (2002). "Illiquidity and Stock Returns: Cross-Section and Time-Series Effects." Journal of
+          Financial Markets, 5(1), 31-56.
+        - Ben-David, I., Franzoni, F. and Moussawi, R. (2017). "Exchange-Traded Funds." Annual Review of Financial
+          Economics, 9, 169-189.
+          https://doi.org/10.1146/annurev-financial-110716-032538
+
+        Also known as: ETF liquidity.
 
         Args:
             rounding (int | None, optional): The number of decimals to round the results to.
@@ -1685,6 +1834,12 @@ class ETF:
 
         Returns:
             pd.DataFrame: The liquidity measures (rows) per fund (columns).
+
+        Notes:
+            - The dollar volume of a fund listed in another currency is its traded value in the major unit (pounds for
+              a close in pence) converted at the exchange rate of every day, and its assets, published in the NAV's
+              currency (the major unit of the listing currency when the NAV currency is not published), at the latest
+              rate; without an exchange rate these measures are NaN, with a logged warning.
 
         As an example:
 
@@ -1853,6 +2008,7 @@ class ETF:
         holding_currencies = self._holding_currencies(
             sorted(
                 {symbol for fund_symbols in symbols.values() for symbol in fund_symbols}
+                | set(weights)
             )
         )
         fund_currencies = self._listing_currencies()
@@ -1861,11 +2017,16 @@ class ETF:
         for fund, fund_weights in weights.items():
             # The holdings' prices in the fund's currency, so a holding listed abroad
             # contributes its return to the fund including the exchange rate's move, as the
-            # fund holds it; the fund's own price (and the index) stays as it is.
+            # fund holds it. With a currency of the Toolkit that is the currency of the
+            # Toolkit, so the fund's own price is converted to it as well, and its return (the
+            # Total) is in the currency of its holdings' contributions; the index stays as it
+            # is, as its level only turns a contribution into points.
             fund_prices = prices.copy()
             if not holding_currencies.empty:
                 listed = [
-                    symbol for symbol in symbols[fund] if symbol in holding_currencies
+                    symbol
+                    for symbol in [*symbols[fund], fund]
+                    if symbol in holding_currencies
                 ]
                 fund_prices[listed] = prices[listed] * self._conversion_factors(
                     holding_currencies[listed],
@@ -1947,42 +2108,34 @@ class ETF:
         """
         Calculate how much every holding or sector of a fund added to or took off its return over the period.
 
-        Calculate how much every holding (or sector) of a fund added to or took off its return over the period: the
-        holding's weight at the start of the period times its return over the period, in decimals and in points of the
-        fund's price (or of an index, e.g. the S&P 500 for SPY). It answers questions such as "how many points did
-        technology take off the S&P 500 this month?" and shows when a few large holdings carry an index while most of
-        its stocks fall, or the other way around.
+        The contribution of a holding to a fund's return is its weight at the start of the period times its return
+        over the period, in decimals and in points of the fund's price (or of an index, e.g. the S&P 500 for SPY).
+        Summed per sector, it answers questions such as "how many points did technology take off the S&P 500 this
+        month?" and shows when a few large holdings carry an index while most of its stocks fall, or the other way
+        around.
 
-        The period runs from the close before the Toolkit's start date to the close on its
-        end date, so a start date of January 1 gives the return so far this year. Returns are
-        price returns of the split-adjusted close, as an index level such as the S&P 500 is a
-        price index; dividends are not included.
+        The period runs from the close before the Toolkit's start date to the close on its end date, so a start date
+        of January 1 gives the return so far this year. Returns are price returns of the split-adjusted close, as an
+        index level such as the S&P 500 is a price index; dividends are not included.
 
-        A fund publishes only its current holdings, so the weights are those of the close the
-        holdings were last published for (the last close 16 hours or more before the update,
-        as for the NAV), rolled back to the start of the period with every holding's
-        own price change relative to the fund's: w_start = w × (P_start / P_holdings_date) ×
-        (F_holdings_date / F_start), with F the fund's price. That is exact for a market
-        capitalization weighted index between rebalancings and drifts with every rebalancing,
-        share issuance, buyback and index change in between, so the longer (or the further
-        back) the period, the less precise the split. The Remainder row holds what the priced
-        holdings do not explain: cash, holdings without a symbol or price (bonds, futures) and
-        that drift. The Total row is the fund's own price return, so the rows add up to it.
-        The Share of Total is every row's contribution over that return, e.g. 0.18 for a
-        holding that delivered 18% of the fund's move (NaN when the fund's return is zero; a
-        share above one or below zero is a holding that moved against the rest). With a number
-        of holdings, a "Top N" row before the Remainder sums the weights, contributions and
-        shares of the priced holdings shown (with their weighted return) when that number
-        leaves holdings of a fund out; it is part of the Total rather than added to it.
-        The "Updated At" of the holdings (see get_holdings) is the date Financial Modeling Prep
-        updated them, and the positions it publishes can be weeks older than that update, so
-        the weights can be of an earlier close than the one taken here.
-        The prices of holdings listed in another currency than the fund are converted into
-        the fund's currency at the exchange rate of every date, so their returns include the
-        currency's move, as the fund earns them.
+        A fund publishes only its current holdings, so the weights are those of the close the holdings were last
+        published for, rolled back to the start of the period with every holding's own price change relative to the
+        fund's: $$w_start = w * (P_start / P_H) * (F_H / F_start)$$, with P the holding's price, F the fund's price and
+        H the holdings date. That
+        is exact for a market capitalization weighted index between rebalancings and drifts with every rebalancing,
+        share issuance, buyback and index change in between, so the longer (or the further back) the period, the less
+        precise the split.
 
-        Also known as: contribution to return, index contribution, attribution of an index
-        move, points contribution, sector contribution.
+        The contributions add up to the fund's own price return. A remainder holds what the priced holdings do not
+        explain: cash, holdings without a symbol or price (bonds, futures) and that drift. Each contribution's share
+        of the total says how much of the fund's move it delivered, e.g. 0.18 for a holding that delivered 18%; a
+        share above one means the holding delivered more than the whole move, which the rest of the fund offset, and a
+        share below zero means the holding moved against the fund.
+
+        The prices of holdings listed in another currency than the fund are converted into the fund's currency at the
+        exchange rate of every date, so their returns include the currency's move, as the fund earns them.
+
+        Also known as: contribution to return, index contribution, points contribution.
 
         For more information, see the following book:
 
@@ -2025,9 +2178,19 @@ class ETF:
 
         Notes:
         - The sectors are those of the companies' profiles, which can differ a little from the
-          index provider's classification (and from get_sector_weightings).
+          index provider's classification (and from the fund's sector weightings).
         - A broad fund holds hundreds of stocks, each a request for its prices; holdings=
           limits that to the largest.
+        - The holdings date is the last close 16 hours or more before the update, as for the NAV. The "Updated At" of
+          the holdings is the date the data provider updated them, and the positions it
+          publishes can be weeks older than that update, so the weights can be of an earlier close than the one taken
+          here.
+        - The Remainder row holds what the priced holdings do not explain and the Total row is the fund's own price
+          return, so the rows add up to it. The Share of Total is every row's contribution over that return (NaN when
+          the fund's return is zero).
+        - With a number of holdings, a "Top N" row before the Remainder sums the weights, contributions and shares of
+          the priced holdings shown (with their weighted return) when that number leaves holdings of a fund out; it is
+          part of the Total rather than added to it.
 
         As an example:
 
@@ -2049,18 +2212,18 @@ class ETF:
 
         |                        |   Start Weight |   Return |   Contribution |    Points |   Share of Total |
         |:-----------------------|---------------:|---------:|---------------:|----------:|-----------------:|
-        | Healthcare             |         0.0931 |   0.0975 |         0.0091 |   69.4351 |          -1.0015 |
-        | Financial Services     |         0.1127 |   0.0578 |         0.0065 |   49.8441 |          -0.719  |
-        | Consumer Defensive     |         0.0437 |   0.1158 |         0.0051 |   38.7267 |          -0.5586 |
-        | Energy                 |         0.0343 |   0.1385 |         0.0048 |   36.4079 |          -0.5251 |
-        | Consumer Cyclical      |         0.0849 |   0.0423 |         0.0036 |   27.4918 |          -0.3965 |
-        | Utilities              |         0.019  |   0.1012 |         0.0019 |   14.7438 |          -0.2127 |
-        | Basic Materials        |         0.0166 |   0.0564 |         0.0009 |    7.1588 |          -0.1033 |
-        | Real Estate            |         0.0171 |   0.0498 |         0.0009 |    6.5262 |          -0.0941 |
-        | Industrials            |         0.0737 |  -0.0011 |        -0.0001 |   -0.598  |           0.0086 |
-        | Communication Services |         0.0979 |  -0.1502 |        -0.0147 | -112.474  |           1.6223 |
-        | Technology             |         0.4047 |  -0.0644 |        -0.026  | -199.28   |           2.8744 |
-        | Remainder              |         0.0022 | nan      |        -0.001  |   -7.3105 |           0.1054 |
+        | Healthcare             |         0.0917 |   0.0976 |         0.0089 |   68.4436 |          -0.9872 |
+        | Financial Services     |         0.1124 |   0.0575 |         0.0065 |   49.4652 |          -0.7135 |
+        | Consumer Defensive     |         0.0433 |   0.1157 |         0.005  |   38.3094 |          -0.5526 |
+        | Energy                 |         0.0342 |   0.1384 |         0.0047 |   36.2618 |          -0.523  |
+        | Consumer Cyclical      |         0.0862 |   0.0421 |         0.0036 |   27.7441 |          -0.4002 |
+        | Utilities              |         0.0186 |   0.102  |         0.0019 |   14.533  |          -0.2096 |
+        | Basic Materials        |         0.0167 |   0.0555 |         0.0009 |    7.0714 |          -0.102  |
+        | Real Estate            |         0.0169 |   0.0497 |         0.0008 |    6.4508 |          -0.093  |
+        | Industrials            |         0.0738 |  -0.0022 |        -0.0002 |   -1.2152 |           0.0175 |
+        | Communication Services |         0.0977 |  -0.15   |        -0.0147 | -112.163  |           1.6178 |
+        | Technology             |         0.4083 |  -0.0662 |        -0.027  | -206.704  |           2.9815 |
+        | Remainder              |         0.0003 |          |         0.0003 |    2.4743 |          -0.0357 |
         | Total                  |         1      |  -0.0091 |        -0.0091 |  -69.3287 |           1      |
         """
         check_option("group_by", group_by, ("holding", "sector"))
@@ -2119,23 +2282,22 @@ class ETF:
         """
         Calculate the return a fund would have had without some of its holdings or sectors.
 
-        Calculate the return a fund would have had without some of its holdings or sectors: the contribution of the
-        other holdings over their weight, Σ contribution / Σ start weight over the holdings that remain, so the rest
-        of the fund reweighted to a whole. It answers "what did the S&P 500 do without technology?" or "without
-        Nvidia?", showing how much of an index move comes from a few stocks.
+        The return excluding some holdings or sectors is the return a fund would have had without them: the
+        contribution of the other holdings over their weight, Σ contribution / Σ start weight over the holdings that
+        remain, so the rest of the fund reweighted to a whole. It answers "what did the S&P 500 do without
+        technology?" or "without Nvidia?", and shows how much of an index move comes from a few stocks.
 
-        The contributions come from get_contribution: weights rolled back from the fund's
-        current holdings to the start of the period, price returns from the close before the
-        start date to the close on the end date. The same caveats apply: the longer the period,
-        the more the rolled back weights drift from the fund's actual weights. Only the priced
-        holdings count: what get_contribution puts in the Remainder (cash, holdings without a
-        price and that drift) would otherwise all fall on the holdings that remain and, once
-        most of the fund is excluded, dominate their return. The Priced Holdings Return,
-        the same calculation without excluding anything, is therefore the like-for-like
-        comparison; for a stock index fund it is close to the fund's own Return.
+        The contributions are calculated as in the contribution: weights rolled back from the fund's current holdings to
+        the start of the period, and price returns from the close before the start date to the close on the end date.
+        The same caveat applies: the longer the period, the more the rolled back weights drift from the fund's actual
+        weights.
 
-        Also known as: index ex technology, equal footing return, return without the largest
-        holdings, ex-sector return.
+        Only the priced holdings count. What the contribution puts in the remainder (cash, holdings without a price and
+        the drift of the rolled back weights) would otherwise all fall on the holdings that remain and, once most of the
+        fund is excluded, dominate their return. The return of all priced holdings, the same calculation without excluding
+        anything, is therefore the like-for-like comparison; for a stock index fund it is close to the fund's own return.
+
+        Also known as: ex-sector return, return excluding holdings.
 
         For more information, see the following book:
 
@@ -2173,6 +2335,9 @@ class ETF:
             pd.DataFrame: The fund's Return, the Priced Holdings Return, the Excluded Weight
             (at the start of the period), the Excluded Contribution and the Return Excluding
             them (rows) per fund (columns).
+
+        Notes:
+            - The return of all priced holdings is in "Priced Holdings Return" and the fund's own return in "Return".
 
         As an example:
 

@@ -33,21 +33,57 @@ MAX_STRIKES = 10_000
 MAX_OPTION_VALUES = 10_000_000
 
 
+def keep_strikes_near_price(
+    dataset: pd.DataFrame | pd.Series,
+    stock_prices: pd.Series,
+    strike_price_range: float,
+) -> pd.DataFrame | pd.Series:
+    """
+    Keep the rows of the strikes within a fraction of each ticker's own stock price, the
+    strikes where options trade and where an implied volatility means something: deep in
+    or out of the money a quote is often stale or one-sided.
+
+    Args:
+        dataset (pd.DataFrame | pd.Series): Rows indexed by ticker and strike price.
+        stock_prices (pd.Series): The stock price of each ticker.
+        strike_price_range (float): The fraction of the stock price, 0.05 for the strikes
+            from 95% to 105% of it.
+
+    Returns:
+        pd.DataFrame | pd.Series: The rows of the strikes within the range.
+    """
+    if strike_price_range < 0:
+        raise InvalidArgumentError(
+            "strike_price_range is a fraction of the stock price, e.g. 0.05 for the strikes "
+            f"within 5% of it, not {strike_price_range!r}. Please pass a value of 0 or more."
+        )
+
+    spot = dataset.index.get_level_values(0).map(stock_prices)
+    strikes = dataset.index.get_level_values(1)
+
+    return dataset[
+        (strikes >= spot * (1 - strike_price_range))
+        & (strikes <= spot * (1 + strike_price_range))
+    ]
+
+
 def define_strike_prices(
     tickers: list[str],
     stock_price: pd.DataFrame,
     strike_step_size: float,
     strike_price_range: float,
     values_per_strike: int = 1,
+    strike_price: float | list[float] | None = None,
 ):
     """
-    Define strike prices for each ticker in the tickers list. The strike prices run from
-    strike_price_range below the current stock price, rounded down to a multiple of
-    strike_step_size, up to and including strike_price_range above it, rounded up, so the
+    Define strike prices for each ticker in the tickers list. Given strike prices are those
+    strikes for every ticker, in ascending order. Otherwise the strike prices run from
+    `strike_price_range` below the current stock price, rounded down to a multiple of
+    `strike_step_size`, up to and including `strike_price_range` above it, rounded up, so the
     whole range is covered (a price of 100 with a range of 0.25 and a step of 5 gives 75, 80,
     ..., 125). Strikes are positive: a range that reaches zero starts at the first step, and a
     price below the step size still gets the strike of one step. With a range of 0 the only
-    strike is the multiple of strike_step_size nearest to the price.
+    strike is the multiple of `strike_step_size` nearest to the price.
 
     Args:
         tickers (list[str]): the list of tickers.
@@ -60,15 +96,23 @@ def define_strike_prices(
             the number of expirations (times the nodes of a tree, or a weight for the Monte
             Carlo values that evaluate every path), which with the strikes may be at most
             MAX_OPTION_VALUES per ticker. Defaults to 1.
+        strike_price (float | list[float] | None, optional): the strike price or strike prices
+            to use instead of the range around the stock price, each above 0. Defaults to None,
+            which uses the range.
 
     Returns:
         dict: a dictionary of strike prices for each ticker, without the tickers that have no
-        price. The strikes are integers when the step size is an integer.
+        price. The strikes are integers when the step size (or a given strike) is a whole number.
 
     Raises:
-        InvalidArgumentError: If the range is not between 0 and 1, the step is not above 0, or
-            the strikes or option values exceed MAX_STRIKES or MAX_OPTION_VALUES for a ticker.
+        InvalidArgumentError: If the range is not between 0 and 1, the step is not above 0, a
+            given strike is not a number above 0, or the strikes or option values exceed
+            MAX_STRIKES or MAX_OPTION_VALUES for a ticker.
     """
+    given_strikes = (
+        None if strike_price is None else validate_strike_prices(strike_price)
+    )
+
     # A range above 1 would put strikes at or below zero (they are clamped to one step anyway),
     # and the negated comparisons also refuse NaN.
     if not 0 <= strike_price_range <= 1:
@@ -100,48 +144,56 @@ def define_strike_prices(
             )
             continue
 
-        price = float(stock_price.loc[ticker])
+        if given_strikes is not None:
+            strikes = np.asarray(given_strikes, dtype=float)
+        else:
+            price = float(stock_price.loc[ticker])
 
-        if (
-            strike_count := 2 * strike_price_range * price / strike_step_size
-        ) > MAX_STRIKES:
-            raise InvalidArgumentError(
-                f"The strike prices of {ticker} would be about {strike_count:,.0f} prices; at "
-                f"most {MAX_STRIKES:,} can be calculated. Please use a larger "
-                "strike_step_size or a smaller strike_price_range."
+            if (
+                strike_count := 2 * strike_price_range * price / strike_step_size
+            ) > MAX_STRIKES:
+                raise InvalidArgumentError(
+                    f"The strike prices of {ticker} would be about {strike_count:,.0f} prices; at "
+                    f"most {MAX_STRIKES:,} can be calculated. Please use a larger "
+                    "strike_step_size or a smaller strike_price_range."
+                )
+
+            # Strikes are counted in steps, so the grid is exact whatever the step size: the
+            # lowest is the step at or below the bottom of the range (at least one step, since a
+            # strike of zero or below has no option), the highest the step at or above its top.
+            # The tolerance keeps a bound that is a multiple of the step (100 * 1.25 / 5) from
+            # moving a step out through floating point error.
+            lowest_step = max(
+                np.floor(price * (1 - strike_price_range) / strike_step_size + 1e-9), 1
             )
+            highest_step = max(
+                np.ceil(price * (1 + strike_price_range) / strike_step_size - 1e-9),
+                lowest_step,
+            )
+            if strike_price_range == 0:
+                lowest_step = highest_step = max(round(price / strike_step_size), 1)
 
-        # Strikes are counted in steps, so the grid is exact whatever the step size: the
-        # lowest is the step at or below the bottom of the range (at least one step, since a
-        # strike of zero or below has no option), the highest the step at or above its top.
-        # The tolerance keeps a bound that is a multiple of the step (100 * 1.25 / 5) from
-        # moving a step out through floating point error.
-        lowest_step = max(
-            np.floor(price * (1 - strike_price_range) / strike_step_size + 1e-9), 1
-        )
-        highest_step = max(
-            np.ceil(price * (1 + strike_price_range) / strike_step_size - 1e-9),
-            lowest_step,
-        )
-        if strike_price_range == 0:
-            lowest_step = highest_step = max(round(price / strike_step_size), 1)
-
-        strikes = np.arange(lowest_step, highest_step + 1) * strike_step_size
+            strikes = np.arange(lowest_step, highest_step + 1) * strike_step_size
 
         if (option_values := len(strikes) * values_per_strike) > MAX_OPTION_VALUES:
             raise InvalidArgumentError(
                 f"{ticker} would have {len(strikes):,} strike prices with {values_per_strike:,} "
                 f"values each, {option_values:,} option values; at most {MAX_OPTION_VALUES:,} "
                 "can be calculated per ticker. Please use a larger strike_step_size, a smaller "
-                "strike_price_range, or fewer expirations (expiration_time_range), tree "
-                "steps (time_steps) or simulations."
+                "strike_price_range, fewer strike prices (strike_price) or fewer expirations "
+                "(expiration_time_range, days_to_expiration), tree steps (time_steps) or simulations."
             )
 
-        strike_prices_per_ticker[ticker] = (
-            [int(round(strike)) for strike in strikes]
-            if whole_steps
-            else [round(float(strike), 10) for strike in strikes]
-        )
+        strike_prices_per_ticker[ticker] = [
+            (
+                int(round(strike))
+                if (
+                    whole_steps if given_strikes is None else float(strike).is_integer()
+                )
+                else round(float(strike), 10)
+            )
+            for strike in strikes
+        ]
 
     return strike_prices_per_ticker
 
@@ -163,24 +215,114 @@ def validate_time_to_expiration(time_to_expiration: float) -> None:
         )
 
 
-def define_times_to_expiration(expiration_time_range: int) -> list[float]:
+def validate_strike_prices(strike_price: float | list[float]) -> list[float]:
     """
-    Define the times to expiration of an option grid: 0 up to expiration_time_range - 1 days,
-    in years. The first is the start date itself, which the tables leave out, so the range is
-    at least 2 to give one expiration.
+    Check given strike prices: a number or a list of numbers, each above 0.
+
+    Args:
+        strike_price (float | list[float]): The strike price or strike prices.
+
+    Returns:
+        list[float]: The distinct strike prices in ascending order.
+
+    Raises:
+        InvalidArgumentError: If a strike price is not a number above 0, or none is given.
+    """
+    strikes = (
+        list(strike_price) if isinstance(strike_price, list | tuple) else [strike_price]
+    )
+
+    for strike in strikes:
+        # A bool is a number to Python but not a strike, and the negated comparison also
+        # refuses NaN.
+        if (
+            isinstance(strike, bool)
+            or not isinstance(strike, numbers.Real)
+            or not strike > 0
+            or not np.isfinite(strike)
+        ):
+            raise InvalidArgumentError(
+                f"strike_price is a price above 0 or a list of them, e.g. 250 or [240, 250, 260], "
+                f"not {strike!r}. Please pass positive strike prices as strike_price."
+            )
+
+    if not strikes:
+        raise InvalidArgumentError(
+            "strike_price is a price above 0 or a list of them, e.g. 250 or [240, 250, 260], "
+            "not an empty list. Please pass at least one strike price."
+        )
+
+    return sorted(set(strikes))
+
+
+def define_times_to_expiration(
+    expiration_time_range: int, days_to_expiration: int | list[int] | None = None
+) -> list[float]:
+    """
+    Define the times to expiration of an option grid: the given days to expiration or, without
+    them, 0 up to `expiration_time_range` - 1 days, in years. The first of the range is the start
+    date itself, which the tables leave out, so the range is at least 2 to give one expiration.
 
     Args:
         expiration_time_range (int): the number of days, at least 2.
+        days_to_expiration (int | list[int] | None, optional): the days to expiration to use
+            instead of the range, each a whole number of at least 1. Defaults to None, which
+            uses the range.
 
     Returns:
-        list[float]: the times to expiration in years (days / 365).
+        list[float]: the times to expiration in years (days / 365), in ascending order.
 
     Raises:
-        InvalidArgumentError: if expiration_time_range is not a whole number of at least 2.
+        InvalidArgumentError: if expiration_time_range is not a whole number of at least 2, or
+            a given day is not a whole number of at least 1.
     """
-    validate_window("expiration_time_range", expiration_time_range, minimum=2)
+    if days_to_expiration is None:
+        validate_window("expiration_time_range", expiration_time_range, minimum=2)
 
-    return [time / 365 for time in range(expiration_time_range)]
+        return [time / 365 for time in range(expiration_time_range)]
+
+    days = (
+        list(days_to_expiration)
+        if isinstance(days_to_expiration, list | tuple)
+        else [days_to_expiration]
+    )
+
+    if not days:
+        raise InvalidArgumentError(
+            "days_to_expiration is a number of days of at least 1 or a list of them, e.g. 60 or "
+            "[30, 60, 90], not an empty list. Please pass at least one number of days."
+        )
+
+    for day in days:
+        if isinstance(day, bool) or not isinstance(day, numbers.Integral) or day < 1:
+            raise InvalidArgumentError(
+                "days_to_expiration is a whole number of days of at least 1 or a list of them, "
+                f"e.g. 60 or [30, 60, 90], not {day!r}. Please pass whole numbers of 1 or more "
+                "as days_to_expiration."
+            )
+
+    return [day / 365 for day in sorted(set(days))]
+
+
+def to_expiration_dates(
+    times_to_expiration: pd.Index, start_date: str | pd.Period
+) -> pd.PeriodIndex:
+    """
+    Turn the times to expiration of a grid, in years of 365 days, into the expiration dates
+    after the start date, the columns of an option table.
+
+    Args:
+        times_to_expiration (pd.Index): The times to expiration in years.
+        start_date (str | pd.Period): The start (pricing) date.
+
+    Returns:
+        pd.PeriodIndex: The daily expiration dates.
+    """
+    start = pd.Period(start_date, freq="D")
+
+    return pd.PeriodIndex(
+        [start + round(time * 365) for time in times_to_expiration], freq="D"
+    )
 
 
 def create_greek_dataframe(
@@ -212,13 +354,10 @@ def create_greek_dataframe(
         orient="index",
     )
 
-    greek_dataframe.columns = pd.period_range(
-        start=start_date,
-        periods=len(greek_dataframe.columns),
-        freq="D",
-    )
+    greek_dataframe.columns = to_expiration_dates(greek_dataframe.columns, start_date)
 
-    greek_dataframe = greek_dataframe.drop(start_date, axis=1)
+    # The start date itself (no time left) is part of the default grid, but not a column.
+    greek_dataframe = greek_dataframe.drop(start_date, axis=1, errors="ignore")
 
     greek_dataframe.index.names = ["Ticker", "Strike Price"]
 
@@ -248,13 +387,10 @@ def create_expiration_dataframe(
 
     dataframe = pd.DataFrame.from_dict(value_dictionary, orient="index")
 
-    dataframe.columns = pd.period_range(
-        start=start_date,
-        periods=len(dataframe.columns),
-        freq="D",
-    )
+    dataframe.columns = to_expiration_dates(dataframe.columns, start_date)
 
-    dataframe = dataframe.drop(start_date, axis=1)
+    # The start date itself (no time left) is part of the default grid, but not a column.
+    dataframe = dataframe.drop(start_date, axis=1, errors="ignore")
 
     dataframe.index.name = "Ticker"
 
@@ -530,7 +666,7 @@ MAX_SOBOL_DIMENSIONS = 21_201
 
 def _brownian_bridge_order(time_steps: int) -> list[tuple[int, int, int]]:
     """
-    Orders the points of a Brownian path on time_steps equal steps as a Brownian bridge
+    Orders the points of a Brownian path on `time_steps` equal steps as a Brownian bridge
     fills them: the end first, then the midpoint of every interval, level by level.
 
     Args:
@@ -662,11 +798,11 @@ def draw_standard_normals(
     Draws the independent standard normal increments of Monte Carlo paths in chunks of
     paths, so a simulation holds one chunk at a time.
 
-    - pseudo_random: numpy's default generator (PCG64) seeded with seed fills the numbers
+    - `pseudo_random`: numpy's default generator (PCG64) seeded with seed fills the numbers
       row by row, so the chunks give the same numbers as one draw of all paths.
     - sobol: scrambled Sobol points (Sobol 1967, direction numbers of Joe and Kuo 2008,
       scipy.stats.qmc.Sobol) turned into normal numbers with the inverse normal distribution
-      and into paths with a Brownian bridge. The paths are split over SOBOL_REPLICATIONS
+      and into paths with a Brownian bridge. The paths are split over `SOBOL_REPLICATIONS`
       independently scrambled sequences (seeded from seed), so the spread of their means
       gives the standard error.
     - antithetic: every path is followed by its mirror image, the same numbers with the
@@ -733,7 +869,7 @@ def draw_standard_normals(
 
 def simulation_groups(simulations: int, sequence: str, antithetic: bool) -> np.ndarray:
     """
-    Labels the independent groups of the paths of draw_standard_normals, whose means give
+    Labels the independent groups of the paths of `draw_standard_normals`, whose means give
     the standard error of a Monte Carlo price: every path on its own, every antithetic pair,
     or every Sobol replication.
 
@@ -757,7 +893,7 @@ def monte_carlo_estimate(values: np.ndarray, groups: np.ndarray):
     """
     Returns the Monte Carlo estimate, the average of the values of the paths, and its
     standard error from the spread of the means of the independent groups of paths
-    (ddof=1).
+    (with $$n - 1$$ in the denominator).
 
     Args:
         values (np.ndarray): The discounted payoff of every path, or a matrix with a row of
@@ -900,7 +1036,7 @@ def validate_numeric_inputs(arrays: bool = False, **kwargs) -> None:
 
 def validate_positive_inputs(allow_zero: bool = False, **kwargs) -> None:
     """
-    Raises a ValueError for an option input that is below zero, or at zero unless allow_zero,
+    Raises a ValueError for an option input that is below zero, or at zero unless `allow_zero`,
     such as a negative volatility or a strike price of zero that a formula divides by. NaN
     and None (an optional input left out) pass, as they give NaN rather than a wrong number.
 
@@ -1034,7 +1170,7 @@ def get_days_to_expiration(
 ) -> int:
     """
     Counts the calendar days from today in New York to an option's expiration date, which
-    labels and selects expiries. Prices use get_time_to_expiration, the exact time left.
+    labels and selects expiries. Prices use `get_time_to_expiration`, the exact time left.
 
     Args:
         expiration_date (str): The expiration date (YYYY-MM-DD).

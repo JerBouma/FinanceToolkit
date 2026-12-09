@@ -53,12 +53,14 @@ def get_daily_volatility(prices: pd.Series, span: int = 100) -> pd.Series:
     Calculate the volatility target of the labels: the exponentially weighted standard deviation of the period
     returns, as López de Prado sets the profit-taking and stop-loss barriers.
 
-    sigma_t is the EWM standard deviation of r up to and including t, with alpha = 2 / (`span` + 1).
+    $$sigma_t$$ is the EWM standard deviation of r up to and including t, with alpha = 2 / (`span` + 1).
 
     The formula is as follows:
 
     - r_t = p_t / p(t-1) - 1
-    - alpha = 2 / (`span` + 1)
+    - alpha = 2 / (Span + 1)
+
+    Where Span is the `span`.
 
     The weights are pandas' adjusted ones with the bias correction,
     so the value at t only uses returns up to t.
@@ -86,8 +88,8 @@ def get_cusum_events(prices: pd.Series, threshold: float | pd.Series) -> pd.Seri
     Calculate the events of the symmetric CUSUM filter: the dates the cumulative log return since the last event of
     its direction exceeds the threshold.
 
-    An event is -1 when the Lower Sum falls below -h_t (the Lower Sum then resets to 0), or else 1 when the Upper Sum
-    rises above h_t (the Upper Sum resets).
+    An event is -1 when the Lower Sum falls below $$-h_t$$ (the Lower Sum then resets to 0), or else 1
+    when the Upper Sum rises above $$h_t$$ (the Upper Sum resets).
 
     The formula is as follows:
 
@@ -146,12 +148,15 @@ def get_z_score_events(
     Calculate the events of the z-score filter: the dates the price is at least `threshold` standard deviations away
     from its rolling mean.
 
-    The mean and standard deviation (ddof=1) cover the prices from t - `window` + 1 to t. An event is 1 when z_t >=
-    `threshold`, -1 when z_t <= -`threshold` and 0 otherwise.
+    The mean and standard deviation (with $$n - 1$$ in the denominator) cover the prices from
+    $$t - `window` + 1$$ to t. An event is 1 when $$z_t >= `threshold`$$, -1 when $$z_t <= -`threshold`$$
+    and 0 otherwise.
 
     The formula is as follows:
 
-    - z_t = (p_t - mean(p, `window`)) / std(p, `window`)
+    - z_t = (p_t - mean(p, n)) / std(p, n)
+
+    Where $$n$$ is the `window`.
 
     For more information, see the following source:
 
@@ -203,11 +208,11 @@ def get_triple_barrier_labels(
 
     Labels look forward by construction: the label of date t is known only once a barrier is reached.
 
-    Side_t is the `side` (1 without one) and Target_t the `target`. k_B is the first k from 1 to `horizon` with
-    R_{t,k} > Upper_t or R_{t,k} < Lower_t, else `horizon` (the vertical barrier). Without a `side` the label is 1 at
-    the upper barrier, -1 at the lower barrier and sign(R_{t,k_B}) at the vertical barrier (0 with
-    `vertical_barrier_zero`). With a `side` (meta-labels) the label is 1 when R_{t,k_B} > 0, else 0 (also 0 at the
-    vertical barrier with `vertical_barrier_zero`).
+    $$Side_t$$ is the `side` (1 without one) and $$Target_t$$ the `target`. $$k_B$$ is the first k from 1 to `horizon`
+    with $$R_{t,k} > Upper_t$$ or $$R_{t,k} < Lower_t$$, else `horizon` (the vertical barrier). Without a `side` the label
+    is 1 at the upper barrier, -1 at the lower barrier and the sign of $$R_{t,k}$$ at $$k = k_B$$ at the vertical
+    barrier (0 with `vertical_barrier_zero`). With a `side` (meta-labels) the label is 1 when $$R_{t,k} > 0$$ at
+    $$k = k_B$$, else 0 (also 0 at the vertical barrier with `vertical_barrier_zero`).
 
     The formula is as follows:
 
@@ -328,7 +333,7 @@ def get_volatility_triple_barrier_labels(
 ) -> pd.DataFrame:
     """
     Calculate the triple-barrier labels of one ticker with its daily volatility as the target,
-    see get_triple_barrier_labels.
+    see `get_triple_barrier_labels`.
 
     Args:
         prices (pd.Series): The closes of the ticker, named after the ticker.
@@ -394,9 +399,9 @@ def get_fixed_horizon_labels(
     Calculate the fixed-horizon labels: the sign of the forward return, or of its excess over the cross-sectional
     mean or median or over a benchmark, with 0 within the threshold.
 
-    r_{t,t+h} is the forward return over the horizon h. x_t is r_{t,t+h}, or r_{t,t+h} minus the mean or median of
-    r_{t,t+h} across the tickers, or minus the benchmark's r_{t,t+h} (`relative_to`). The label is 1 when x_t >
-    `threshold`, -1 when x_t < -`threshold` and 0 otherwise.
+    $$r_{t,t+h}$$ is the forward return over the horizon h. $$x_t$$ is $$r_{t,t+h}$$, or $$r_{t,t+h}$$ minus the mean or
+    median of $$r_{t,t+h}$$ across the tickers, or minus the benchmark's $$r_{t,t+h}$$ (`relative_to`). The label is 1
+    when $$x_t > `threshold`$$, -1 when $$x_t < -`threshold`$$ and 0 otherwise.
 
     The formula is as follows:
 
@@ -458,9 +463,10 @@ def get_trend_scanning_labels(
 
     Labels look forward by construction.
 
-    For every L from `minimum_window` to `maximum_window` an OLS fits p(t+l) = b_0 + b_1 * l + e over l = 0 to L - 1,
-    with SSR its sum of squared residuals. L_B is the L with the largest abs(t(b_1)) (the shortest on a tie). The Label
-    is sign(t(b_1)) at L_B, the t-Value is t(b_1) at L_B and the Holding Period is L_B - 1.
+    For every L from `minimum_window` to `maximum_window` an OLS fits $$p(t+l) = b_0 + b_1 * l + e$$ over $$l = 0$$ to
+    $$L - 1$$, with SSR its sum of squared residuals. $$L_B$$ is the L with the largest $$abs(t(b_1))$$ (the shortest on a
+    tie). The Label is $$sign(t(b_1))$$ at $$L_B$$, the t-Value is $$t(b_1)$$ at $$L_B$$ and the Holding Period is
+    $$L_B - 1$$.
 
     The formula is as follows:
 
@@ -547,8 +553,8 @@ def get_tail_set_labels(scores: pd.DataFrame, quantile: float = 0.1) -> pd.DataF
     Calculate the tail-set labels: per date, 1 for the tickers in the top `quantile` of the scores (such as
     volatility-adjusted forward returns), -1 for those in the bottom `quantile` and 0 for the rest.
 
-    q_i is the percentile rank among the N tickers with a score. The label is 1 when q_i >= 1 - `quantile`, -1 when
-    q_i <= `quantile` and 0 otherwise.
+    $$q_i$$ is the percentile rank among the N tickers with a score. The label is 1 when $$q_i >= 1 - `quantile`$$,
+    -1 when $$q_i <= `quantile`$$ and 0 otherwise.
 
     The formula is as follows:
 
@@ -597,7 +603,7 @@ def get_matrix_flag_labels(
     by laying a 10 x 10 template over the deciles of the window's prices.
 
     The prices of the `window` split into ten consecutive parts (the first parts one longer when the `window` is not a
-    multiple of ten). D_{d,j} is the share of the prices of part j in price decile d of the whole `window`, with the
+    multiple of ten). $$D_{d,j}$$ is the share of the prices of part j in price decile d of the whole `window`, with the
     highest decile in the top row, and W is the `template`. The Label is 1 when the Score >= `threshold`, else 0.
 
     The formula is as follows:
@@ -667,8 +673,8 @@ def get_label_concurrency(holding_periods: pd.Series) -> pd.Series:
     Calculate the concurrency of labels: per date, the number of labels whose span, from the label's date to its
     barrier, includes the date.
 
-    Open_{i,t} is 1 when label i is open on t (Start_i <= t <= End_i, with End_i the date `Holding Period` periods after
-    Start_i) and 0 otherwise, and the sum runs over the labels i.
+    $$Open_{i,t}$$ is 1 when label i is open on t ($$t >= Start_i$$ and $$t <= End_i$$, where $$End_i$$ is the date
+    `Holding Period` periods after $$Start_i$$) and 0 otherwise, and the sum runs over the labels i.
 
     The formula is as follows:
 
@@ -705,7 +711,7 @@ def get_average_uniqueness(holding_periods: pd.Series) -> pd.Series:
 
     A label that overlaps no other has a uniqueness of 1.
 
-    The mean runs over the dates t from Start_i to End_i of label i.
+    The mean runs over the dates t from $$Start_i$$ to $$End_i$$ of label i.
 
     The formula is as follows:
 
@@ -745,7 +751,7 @@ def get_average_uniqueness(holding_periods: pd.Series) -> pd.Series:
 def get_label_uniqueness(holding_periods: pd.Series) -> pd.DataFrame:
     """
     Calculate the concurrency and the average uniqueness of the labels, see
-    get_label_concurrency and get_average_uniqueness.
+    `get_label_concurrency` and `get_average_uniqueness`.
 
     Args:
         holding_periods (pd.Series): The holding period of the label of every date.
@@ -768,7 +774,7 @@ def get_return_attribution_weights(
     Calculate the sample weights by return attribution: the absolute sum of the log returns over a label's span,
     each divided by the number of labels sharing it, scaled so the weights add up to the number of labels.
 
-    The first sum runs over the dates t with Start_i < t <= End_i, and the second over the N labels j.
+    The first sum runs over the dates t with $$t > Start_i$$ and $$t <= End_i$$, and the second over the N labels j.
 
     The formula is as follows:
 
@@ -824,13 +830,15 @@ def get_time_decay_weights(
 
     The weights fall linearly with the cumulative uniqueness from 1 for the newest label to `decay` for the oldest.
 
-    x_i is the cumulative average uniqueness up to label i and X the total.
+    $$x_i$$ is the cumulative average uniqueness up to label i and X the total.
 
     The formula is as follows:
 
-    - Slope = (1 - `decay`) / X if `decay` >= 0
-    - Slope = 1 / ((`decay` + 1) * X) if `decay` < 0
+    - Slope = (1 - Decay) / X if Decay >= 0
+    - Slope = 1 / ((Decay + 1) * X) if Decay < 0
     - w_i = max(0, 1 - Slope * X + Slope * x_i)
+
+    Where Decay is the `decay`.
 
     A decay of 1 gives every label a weight of 1, 0 lets the weights fall to 0 for the oldest
     label, and a negative decay gives the oldest share (-decay) of the uniqueness a weight of 0.
@@ -871,8 +879,8 @@ def get_sample_weights(
 ) -> pd.Series:
     """
     Calculate the sample weights of the labels: by return attribution
-    (get_return_attribution_weights) or by time decay of the average uniqueness
-    (get_time_decay_weights).
+    (`get_return_attribution_weights`) or by time decay of the average uniqueness
+    (`get_time_decay_weights`).
 
     Args:
         prices (pd.Series): The closes.

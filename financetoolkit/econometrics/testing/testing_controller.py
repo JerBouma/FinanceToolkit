@@ -97,13 +97,13 @@ class TestingEconometrics:
         A two-sample test asks whether two samples, such as the daily returns of two assets, could come from the same
         distribution, or whether they differ by more than chance explains. The tests differ in what they compare: the
         means, the whole distribution, the differences paired by date, or the variances, and in what they assume about
-        the shape of the returns, whose fat tails break the normality that the classical tests rest on.
+        the shape of the returns, where fat tails break the normality that the classical tests rest on.
 
         The Two-Sample t-Test compares the means of two samples. Student (1908) derived the t-distribution for a mean
         estimated from a small sample; its two-sample form tests the null hypothesis that two samples come from
         distributions with the same mean, against the two-sided alternative that the means differ. Applied to returns it
         answers whether one asset has had a genuinely different average return than another. Welch (1947) dropped the
-        assumption that the two samples share the same variance, which assets rarely do, and Welch's t-test is the
+        assumption that the two samples share the same variance, and Welch's t-test is the
         version used by default; Student's pooled t-test assumes equal variances.
 
         The formula for the Two-Sample t-Test in Welch's version divides the difference of the means by its standard
@@ -118,13 +118,13 @@ class TestingEconometrics:
         - t = (bar(x_a) - bar(x_b)) / (s_p * sqrt(1 / n_a + 1 / n_b))
         - DF = n_a + n_b - 2
 
-        Where bar(x_a) and bar(x_b) are the means, s_a^2 and s_b^2 the sample variances (with n - 1 in the denominator)
-        and n_a and n_b the sizes of the two samples. t follows the t-distribution with DF degrees of freedom: the equal
-        means null is rejected when the two-sided p-value is below the significance level (0.05 for the 5% level), with
-        a positive t meaning the first sample has the higher mean. Student's version is slightly more powerful, but only
-        valid when the variances are truly equal. Daily returns are so noisy compared with their mean that even large
-        differences in average return are rarely significant over a few years, and returns that are correlated over
-        time or with each other make the p-value too small.
+        Where $$bar(x_a)$$ and $$bar(x_b)$$ are the means, $$s_a^2$$ and $$s_b^2$$ the sample variances (with $$n - 1$$ in
+        the denominator) and $$n_a$$ and $$n_b$$ the sizes of the two samples. t follows the t-distribution with DF
+        degrees of freedom: the equal means null is rejected when the two-sided p-value is below the significance level,
+        with a positive t meaning the first sample has the higher mean. Student's version is slightly more powerful, but
+        only valid when the variances are truly equal. When returns are volatile compared with their mean, even large
+        differences in average return need many observations to be significant, and returns that are correlated over time
+        or with each other make the p-value too small.
 
         The Mann-Whitney U Test of Mann and Whitney (1947), equivalent to the Wilcoxon rank-sum test, compares the two
         samples through their ranks instead of their values. It tests the null hypothesis that the two samples come from
@@ -132,7 +132,7 @@ class TestingEconometrics:
         makes it robust to outliers and fat tails, where the t-test loses power.
 
         The formula for the Mann-Whitney U Test ranks the two samples together, ties at their average rank, and counts
-        how often a value of the first sample exceeds one of the second through the sum of its ranks R_a:
+        how often a value of the first sample exceeds one of the second through the sum of its ranks $$R_a$$:
 
         - U = R_a - n_a * (n_a + 1) / 2
 
@@ -142,32 +142,34 @@ class TestingEconometrics:
         - sigma_U^2 = n_a * n_b / 12 * ((n + 1) - sum(t^3 - t) / (n * (n - 1)))
         - z_U = (U - n_a * n_b / 2 - 0.5 * sign(U - n_a * n_b / 2)) / sigma_U
 
-        Where n_a and n_b are the sizes of the two samples, n = n_a + n_b and t the size of every group of tied values.
-        z_U is standard normal under the null: it is rejected when the two-sided p-value is below the significance level
-        (0.05 for the 5% level), with U above its mean n_a * n_b / 2 meaning the first sample tends to the larger
-        values. It detects a shift in location, not a difference in spread: two samples with the same median but
-        different volatility can pass it.
+        Where $$n_a$$ and $$n_b$$ are the sizes of the two samples, $$n = n_a + n_b$$ and t the size of every group of
+        tied values. $$z_U$$ is standard normal under the null: it is rejected when the two-sided p-value is below the
+        significance level, with U above its mean $$n_a * n_b / 2$$ meaning the first sample tends to the larger values.
+        It detects a shift in location, not a difference in spread: two samples with the same median but different
+        volatility can pass it.
 
         The Wilcoxon Signed-Rank Test of Wilcoxon (1945) compares two samples paired by date, through the ranks of their
         differences. It tests the null hypothesis that the differences are distributed symmetrically around zero against
         the alternative that one sample tends to be larger on the same dates. Pairing removes what both samples share,
         such as a common market move, which makes it more powerful than an unpaired test for two correlated assets.
 
-        The formula for the Wilcoxon Signed-Rank Test takes the differences d_t on the dates both samples have, drops the
-        zeros, ranks their absolute values and sums the ranks of the positive differences into W_pos:
+        The formula for the Wilcoxon Signed-Rank Test takes the differences $$d_t$$ on the dates both samples have, drops
+        the zeros, ranks their absolute values and sums the ranks of the positive differences into $$W_pos$$:
 
         - d_t = a_t - b_t
+        - W_pos = sum(Rank(abs(d_t)) * max(sign(d_t), 0))
 
         The statistic is standardised with its mean and a variance corrected for ties:
 
         - sigma_W^2 = m * (m + 1) * (2 * m + 1) / 24 - sum(t^3 - t) / 48
         - z_W = (W_pos - m * (m + 1) / 4) / sigma_W
 
-        Where a_t and b_t are the two samples on date t, m the number of non-zero differences and t the size of every
-        group of tied absolute differences. z_W is standard normal under the null: it is rejected when the two-sided
-        p-value is below the significance level (0.05 for the 5% level), with W_pos above its mean meaning the first
-        sample tends to be the larger. Dropping zero differences and ties lowers its power for data with many equal
-        values.
+        Where $$a_t$$ and $$b_t$$ are the two samples on date t, m the number of non-zero differences and t the size of
+        every group of tied absolute differences. $$Rank(abs(d_t))$$ is the rank of $$abs(d_t)$$ among the non-zero
+        differences, with ties at their average rank, and the sum runs over those differences. $$z_W$$ is standard normal
+        under the null: it is rejected when the two-sided p-value is below the significance level, with $$W_pos$$ above
+        its mean meaning the first sample tends to be the larger. Dropping zero differences and ties lowers its power for
+        data with many equal values.
 
         The Kolmogorov-Smirnov Test, in its two-sample form of Smirnov (1948), compares the whole distributions of two
         samples. It tests the null hypothesis that the two samples come from the same continuous distribution against the
@@ -178,18 +180,19 @@ class TestingEconometrics:
 
         - D = max(abs(F_a(x) - F_b(x)))
 
-        Where F_a(x) and F_b(x) are the shares of each sample at or below x. D lies between 0 and 1: the larger the gap,
-        the stronger the evidence that the distributions differ. Its p-value comes from the Kolmogorov distribution for
-        n_a * n_b / (n_a + n_b) observations, with n_a and n_b the sizes of the samples, and the null is rejected when it
-        is below the significance level (0.05 for the 5% level). The test is most sensitive near the middle of the
-        distributions and has little power against differences in the tails, where returns differ most.
+        Where $$F_a(x)$$ and $$F_b(x)$$ are the shares of each sample at or below x. D lies between 0 and 1: the larger
+        the gap, the stronger the evidence that the distributions differ. Its p-value comes from the Kolmogorov
+        distribution for $$n_a * n_b / (n_a + n_b)$$ observations, with $$n_a$$ and $$n_b$$ the sizes of the samples, and
+        the null is rejected when it is below the significance level. The test is most sensitive near the middle of the
+        distributions and has little power against differences in the tails.
 
         The Levene Test of Levene (1960) asks whether two samples are equally dispersed: the null hypothesis is equal
         variances, the alternative that one sample is more volatile than the other. It runs an analysis of variance on
         the absolute deviations from each sample's mean, which makes it less sensitive to non-normal data than the
         Bartlett Test.
 
-        The formula for the Levene Test takes the absolute deviations z_{i,j} of every value from the mean of its sample:
+        The formula for the Levene Test takes the absolute deviations $$z_{i,j}$$ of every value from the mean of its
+        sample:
 
         - z_{i,j} = abs(x_{i,j} - bar(x_i))
 
@@ -197,18 +200,18 @@ class TestingEconometrics:
 
         - W = (n - 2) * sum(i=1..2, n_i * (bar(z_i) - bar(z))^2) / sum((z_{i,j} - bar(z_i))^2)
 
-        Where x_{i,j} is value j of sample i, bar(x_i) the mean of sample i, n_i its size, n = n_1 + n_2, bar(z_i) the
-        mean of the deviations in sample i and bar(z) their overall mean. W is F(1, n - 2) distributed under the null:
-        equal variances are rejected when the p-value is below the significance level (0.05 for the 5% level). With fat
-        tails the mean is a poor centre, and the test then rejects equal variances too often; the Brown-Forsythe Test
+        Where $$x_{i,j}$$ is value j of sample i, $$bar(x_i)$$ the mean of sample i, $$n_i$$ its size, $$n = n_1 + n_2$$,
+        $$bar(z_i)$$ the mean of the deviations in sample i and $$bar(z)$$ their overall mean. W is $$F(1, n - 2)$$
+        distributed under the null: equal variances are rejected when the p-value is below the significance level. With
+        fat tails the mean is a poor centre, and the test then rejects equal variances too often; the Brown-Forsythe Test
         corrects this.
 
         The Brown-Forsythe Test of Brown and Forsythe (1974) is the Levene Test centred on the median instead of the
         mean. The median is a robust centre for skewed and fat-tailed data, which keeps the test close to its nominal
         size for returns.
 
-        The formula for the Brown-Forsythe Test takes the absolute deviations z_{i,j} of every value from the median of
-        its sample:
+        The formula for the Brown-Forsythe Test takes the absolute deviations $$z_{i,j}$$ of every value from the median
+        of its sample:
 
         - z_{i,j} = abs(x_{i,j} - Median_i)
 
@@ -216,25 +219,25 @@ class TestingEconometrics:
 
         - W = (n - 2) * sum(i=1..2, n_i * (bar(z_i) - bar(z))^2) / sum((z_{i,j} - bar(z_i))^2)
 
-        Where x_{i,j} is value j of sample i, Median_i the median of sample i, n_i its size, n = n_1 + n_2, bar(z_i) the
-        mean of the deviations in sample i and bar(z) their overall mean. W is F(1, n - 2) distributed under the null:
-        equal variances are rejected when the p-value is below the significance level (0.05 for the 5% level), with the
-        larger standard deviation pointing to the more volatile sample.
+        Where $$x_{i,j}$$ is value j of sample i, $$Median_i$$ the median of sample i, $$n_i$$ its size,
+        $$n = n_1 + n_2$$, $$bar(z_i)$$ the mean of the deviations in sample i and $$bar(z)$$ their overall mean. W is
+        $$F(1, n - 2)$$ distributed under the null: equal variances are rejected when the p-value is below the
+        significance level, with the larger standard deviation pointing to the more volatile sample.
 
         The Bartlett Test of Bartlett (1937) asks whether two samples have equal variances by comparing the log of the
         pooled variance with the logs of the separate ones, the likelihood ratio test of equal variances for normal
         data. It is the most powerful of the tests of equal variances when the data are normal.
 
-        The formula for the Bartlett Test compares the pooled variance s_p^2 with the sample variances s_i^2, corrected
-        by C for small samples:
+        The formula for the Bartlett Test compares the pooled variance $$s_p^2$$ with the sample variances $$s_i^2$$,
+        corrected by C for small samples:
 
         - C = 1 + (sum(i=1..2, 1 / (n_i - 1)) - 1 / (n - 2)) / 3
         - T = ((n - 2) * ln(s_p^2) - sum(i=1..2, (n_i - 1) * ln(s_i^2))) / C
 
-        Where n_i is the size of sample i and n = n_1 + n_2. T is chi-squared distributed with 1 degree of freedom under
-        the null: equal variances are rejected when the p-value is below the significance level (0.05 for the 5% level).
-        It assumes normal data and rejects far too often for fat-tailed returns, where the Levene Test or the
-        Brown-Forsythe Test is the safer choice.
+        Where $$n_i$$ is the size of sample i and $$n = n_1 + n_2$$. T is chi-squared distributed with 1 degree of freedom
+        under the null: equal variances are rejected when the p-value is below the significance level. It assumes normal
+        data and rejects far too often for fat-tailed returns, where the Levene Test or the Brown-Forsythe Test is the
+        safer choice.
 
         For more information about the methods, see the following papers:
 
@@ -255,14 +258,13 @@ class TestingEconometrics:
         Proceedings of the Royal Society A, 160(901), 268-282.
 
         Also known as:
-        - Two-Sample t-Test: independent samples t-test, Welch's t-test, Student's t-test, unequal variances t-test,
-        difference in means test
+        - Two-Sample t-Test: independent samples t-test, Welch's t-test, Student's t-test, unequal variances t-test
         - Mann-Whitney U Test: Mann-Whitney test, Wilcoxon rank-sum test, U test
         - Wilcoxon Signed-Rank Test: signed-rank test, paired Wilcoxon test
         - Kolmogorov-Smirnov Test: KS test, two-sample Kolmogorov-Smirnov test, Smirnov test
-        - Levene Test: Levene's test, equal variance test
+        - Levene Test: Levene's test
         - Brown-Forsythe Test: median Levene test, Brown-Forsythe test of equal variances
-        - Bartlett Test: Bartlett's test, homogeneity of variances test
+        - Bartlett Test: Bartlett's test
 
         Referenced against:
         - statsmodels, ttest_ind (Two-Sample t-Test): https://www.statsmodels.org/stable/generated/statsmodels.stats.weightstats.ttest_ind.html
@@ -303,13 +305,12 @@ class TestingEconometrics:
         Notes:
         - The tests compare `column` (Return by default) of every pair of tickers. The Two-Sample
         t-Test is Welch's version by default and Student's pooled version with `equal_variance`.
-        - The two return series are compared as independent samples (not paired by date), which is
-        the standard use of a two-sample t-test -- if a date-by-date, paired comparison is needed
-        instead, take the difference of the two return series and run a one-sample test on it. The
+        - The two return series are compared as independent samples (not paired by date) -- if a date-by-date, paired
+        comparison is needed instead, take the difference of the two return series and run a one-sample test on it. The
         Wilcoxon Signed-Rank Test is the exception: it pairs the two series on the dates both have.
         - The Mann-Whitney U Test and the Wilcoxon Signed-Rank Test take their two-sided p-values from
         the normal approximation, and the Kolmogorov-Smirnov Test from the Kolmogorov distribution
-        for n_a * n_b / (n_a + n_b) observations, rounded to a whole number.
+        for $$n_a * n_b / (n_a + n_b)$$ observations, rounded to a whole number.
 
         As an example:
 
@@ -328,11 +329,11 @@ class TestingEconometrics:
 
         Which returns:
 
-        |                  |   t-Statistic |   Degrees of Freedom |   P-Value |   Mean A |   Mean B |
-        |:-----------------|--------------:|---------------------:|----------:|---------:|---------:|
-        | ('MSFT', 'ORCL') |       -0.5252 |              2176.18 |    0.5995 |   0.0008 |   0.0012 |
-        | ('MSFT', 'SAP')  |        0.141  |              2504.08 |    0.8879 |   0.0008 |   0.0007 |
-        | ('ORCL', 'SAP')  |        0.6315 |              2210.58 |    0.5278 |   0.0012 |   0.0007 |
+        |      |      |   t-Statistic |   Degrees of Freedom |   P-Value |   Mean A |   Mean B |
+        |:-----|:-----|--------------:|---------------------:|----------:|---------:|---------:|
+        | MSFT | ORCL |       -0.5252 |              2176.18 |    0.5995 |   0.0008 |   0.0012 |
+        | MSFT | SAP  |        0.141  |              2504.08 |    0.8879 |   0.0008 |   0.0007 |
+        | ORCL | SAP  |        0.6315 |              2210.58 |    0.5278 |   0.0012 |   0.0007 |
         """
         check_option("method", method, hypothesis_testing_model.TWO_SAMPLE_METHODS)
 
@@ -389,26 +390,25 @@ class TestingEconometrics:
         Calculate a nested-model F-test: whether extra tickers jointly improve the fit of a
         regression of the dependent ticker on a smaller set of tickers.
 
-        Two OLS regressions of `dependent_ticker` are fitted internally: a "restricted" one on
-        `restricted_independent_tickers` and an "unrestricted" one that adds the extra
-        tickers. The test checks the null hypothesis that the `q` extra tickers are jointly
-        zero, i.e. that adding them does not explain the dependent ticker any better, by
-        comparing how much the Residual Sum of Squares (RSS) drops when they are added.
+        The nested-model F-test asks whether extra regressors jointly improve the fit of a regression: the null
+        hypothesis is that the coefficients of the q extra regressors are all zero, so adding them does not explain
+        the dependent variable any better, the alternative that at least one is not. It compares two regressions, a
+        restricted one on a smaller set of regressors and an unrestricted one that adds the extra regressors, by how
+        much the Residual Sum of Squares (RSS) drops when they are added.
 
-        The formula is as follows:
+        The formula for the F-test is as follows:
 
         - F = ((RSS_restricted - RSS_unrestricted) / q) / (RSS_unrestricted / (n - k_unrestricted))
         - q = k_unrestricted - k_restricted
 
-        Both models are OLS regressions of the dependent ticker's `column` (Return by default),
-        with a constant when one is added. Where q is the number of added regressors, `n` the
-        number of observations and `k_unrestricted` the number of parameters of the larger
-        model. Under the null, `F` follows an F(q, n - k_unrestricted) distribution. A low
-        p-value means the extra tickers meaningfully improve the fit as a group, even when
-        none of them is significant individually. `get_likelihood_ratio_test` is the
-        asymptotic Maximum Likelihood counterpart.
+        Where q is the number of added regressors, n the number of observations and $$k_unrestricted$$ and
+        $$k_restricted$$ the numbers of parameters of the two models. Under the null, F follows an
+        $$F(q, n - k_unrestricted)$$ distribution.
 
-        Also known as: nested F-test, restricted vs. unrestricted F-test, partial F-test.
+        A low p-value means the extra regressors meaningfully improve the fit as a group, even when none of them is
+        significant individually.
+
+        Also known as: nested F-test, partial F-test.
 
         Referenced against:
         - statsmodels, RegressionResults.compare_f_test: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.RegressionResults.compare_f_test.html
@@ -434,6 +434,11 @@ class TestingEconometrics:
         Returns:
             pd.Series: The F-statistic, its numerator/denominator degrees of freedom, its p-value,
             and whether the added regressors are jointly significant at the 5% level.
+
+        Notes:
+        - Both models are OLS regressions of the dependent ticker's column (Return by default), with a constant when
+          one is added; the restricted model uses `restricted_independent_tickers`.
+        - Related measures: `get_likelihood_ratio_test`, `get_wald_test`.
 
         As an example:
 
@@ -512,27 +517,24 @@ class TestingEconometrics:
         Calculate a nested-model Likelihood Ratio (LR) test: whether extra tickers jointly raise
         the likelihood of a regression of the dependent ticker on a smaller set of tickers.
 
-        The test is the Maximum Likelihood analogue of the F-test of `get_f_test`.
+        The nested-model Likelihood Ratio (LR) test asks whether extra regressors jointly raise the likelihood of a
+        regression: the null hypothesis is that the coefficients of the q extra regressors are all zero, the
+        alternative that at least one is not. It is the Maximum Likelihood analogue of the nested F-test. Instead of
+        an F-statistic, a restricted and an unrestricted model are compared through the ratio of their likelihoods,
+        which for linear models with normal errors reduces to a function of the two Residual Sums of Squares (RSS).
 
-        As with `get_f_test`, a "restricted" and an "unrestricted" OLS regression of
-        `dependent_ticker` are fitted internally and the null hypothesis is that the `q` extra
-        tickers are jointly zero. Instead of an F-statistic, the two models are compared
-        through the ratio of their likelihoods, which for linear models with normal errors
-        reduces to a function of the two Residual Sums of Squares (RSS).
-
-        The formula is as follows:
+        The formula for the Likelihood Ratio test is as follows:
 
         - LR = -2 * (ln(L_restricted) - ln(L_unrestricted))
         - LR = n * ln(RSS_restricted / RSS_unrestricted)
 
-        Both models are OLS regressions of the dependent ticker's `column` (Return by default),
-        with a constant when one is added, so the two lines are equal.
+        Where L is the likelihood of each model and n the number of observations. Both models are OLS regressions, so
+        the two lines are equal. Under the null the statistic is asymptotically chi-squared distributed with q degrees
+        of freedom (Wilks, 1938).
 
-        Under the null this is asymptotically chi-squared distributed with `q` degrees of
-        freedom. Where the F-test is exact in small samples under the classical assumptions,
-        the LR test relies on a large-sample approximation: both agree for long return
-        histories and can differ somewhat for short ones. A low p-value means the extra
-        tickers meaningfully improve the model.
+        A low p-value means the extra regressors meaningfully improve the model. Where the F-test is exact in small
+        samples under the classical assumptions, the LR test relies on a large-sample approximation: both agree for
+        long return histories and can differ somewhat for short ones.
 
         For more information about the method, see the following paper:
 
@@ -565,6 +567,11 @@ class TestingEconometrics:
         Returns:
             pd.Series: The LR statistic, its degrees of freedom, its p-value, and whether the added
             regressors are jointly significant at the 5% level.
+
+        Notes:
+        - Both models are OLS regressions of the dependent ticker's column (Return by default), with a constant when
+          one is added.
+        - Related measures: `get_f_test`.
 
         As an example:
 
@@ -644,29 +651,27 @@ class TestingEconometrics:
         Calculate a Wald test: whether the coefficients of a regression of the dependent ticker
         on the independent tickers satisfy a set of linear restrictions, such as a beta of 1.
 
-        A single OLS regression is fitted internally and the test checks the null hypothesis
-        `H0: R @ beta = r`, where `R` (`restriction_matrix`) encodes `q` linear restrictions
-        on the coefficients and `r` (`restriction_values`) holds their hypothesised values
-        (zero by default). This generalises the t-test reported for each coefficient to
-        combinations of coefficients, for example that two coefficients are jointly zero,
-        that a coefficient equals a specific value (such as a beta of exactly 1), or that two
-        tickers have the same coefficient.
+        The Wald test asks whether the coefficients of a regression satisfy a set of linear restrictions: the null
+        hypothesis is $$R * beta = r$$, where R encodes q linear restrictions on the coefficients and r holds their
+        hypothesised values (zero by default), the alternative that at least one restriction fails. This generalises
+        the t-test reported for each coefficient to combinations of coefficients, for example that two coefficients
+        are jointly zero, that a coefficient equals a specific value (such as a beta of exactly 1), or that two
+        tickers have the same coefficient. It needs only the one unrestricted regression.
 
-        The formula is as follows:
+        The formula for the Wald test is as follows:
 
         - W = D' * (R * cov(hat(beta)) * R')^(-1) * D
-        - where D = R * hat(beta) - r
+        - D = R * hat(beta) - r
         - F = W / q
         - cov(hat(beta)) = hat(sigma)^2 * (X' * X)^(-1)
 
-        F is F-distributed with q and n - k degrees of freedom. hat(beta) and its classical
-        covariance come from the OLS regression of the dependent ticker's `column` (Return by
-        default), with a constant when one is added.
+        Where $$hat(beta)$$ are the OLS coefficients, X the regressors, $$hat(sigma)^2$$ the residual variance and
+        $$cov(hat(beta))$$ the classical covariance. W is asymptotically chi-squared distributed with q degrees of
+        freedom, and $$F = W / q$$ is reported alongside it for small samples, F-distributed with q and $$n - k$$ degrees
+        of freedom over n observations and k coefficients. For a single restriction F equals the squared t-statistic of
+        that coefficient.
 
-        Which is asymptotically chi-squared distributed with `q` degrees of freedom. `W / q`
-        is reported alongside it as an F-statistic for small samples; for a single
-        restriction it equals the squared t-statistic of that coefficient. A low p-value
-        means the data reject the restriction(s).
+        A low p-value means the data reject the restrictions.
 
         For more information about the method, see the following paper:
 
@@ -711,6 +716,10 @@ class TestingEconometrics:
         Returns:
             pd.Series: The Wald (chi-squared) statistic and its p-value, the small-sample F-statistic
             and its p-value, the number of restrictions, and whether they are rejected at the 5% level.
+
+        Notes:
+        - The regression is the OLS regression of the dependent ticker's column (Return by default), with a constant
+          when one is added. R is `restriction_matrix` and r `restriction_values`.
 
         As an example:
 
@@ -793,44 +802,61 @@ class TestingEconometrics:
         regression of the dependent ticker, correlated with its error term, so that OLS is biased
         and an instrumental-variables fit is needed.
 
-        OLS requires every regressor to be uncorrelated with the error term. When that fails,
-        for example because of an omitted common driver, reverse causality or measurement
-        error, the regressor is "endogenous" and OLS is biased; an instrumental-variables
-        approach such as `get_iv_2sls` is then needed. This test checks whether that is the
-        case before committing to a full IV fit, using two auxiliary OLS regressions:
+        The regression-based Hausman-Wu test asks whether a regressor is endogenous: the null hypothesis is that it is
+        uncorrelated with the error term (exogenous), the alternative that it is correlated with it. OLS requires
+        every regressor to be uncorrelated with the error term. When that fails, for example because of an omitted
+        common driver, reverse causality or measurement error, OLS is biased and an instrumental-variables approach
+        such as Two-Stage Least Squares is needed. This test checks whether that is the case before committing to a
+        full instrumental-variables fit.
 
-        1. Regress `suspect_ticker` on the instruments (and the other tickers, if given) and
-        keep the residuals: the part of `suspect_ticker` that the instruments do not explain.
-        2. Regress `dependent_ticker` on `suspect_ticker`, those residuals (and the other
-        tickers) and test whether the coefficient on the residuals is zero.
+        The test uses two auxiliary OLS regressions. The first regresses the suspect regressor on the instruments (and
+        the other regressors, if given) and keeps the residuals: the part of the suspect regressor that the
+        instruments do not explain. The second regresses the dependent variable on the suspect regressor, those
+        residuals and the other regressors, and tests whether the coefficient on the residuals is zero. If the suspect
+        regressor is exogenous the residuals add no information, so their coefficient should be statistically zero.
 
-        If `suspect_ticker` is exogenous the residuals add no information, so their coefficient
-        should be statistically zero. A low p-value is evidence that `suspect_ticker` is
-        endogenous and that the OLS estimate is unreliable. The test is only as good as the
-        instruments: they must be correlated with `suspect_ticker` but not with the error term.
-
-        The formula is as follows:
+        The formula for the Hausman-Wu test is as follows:
 
         - X_t = pi_0 + pi' * Z_t + delta' * W_t + v_t
         - y_t = beta_0 + beta_1 * X_t + rho * hat(v_t) + gamma' * W_t + epsilon_t
         - t = hat(rho) / SE(hat(rho))
 
-        The first stage is the OLS regression of `suspect_ticker` (X) on a constant, the
-        instruments (Z) and `other_independent_tickers` (W), keeping the residuals hat(v_t); the
-        second the OLS regression of `dependent_ticker` (y). t uses the classical OLS standard
-        error and a Student-t distribution with n - k degrees of freedom; endogeneity is
-        flagged when the p-value is below 0.05. All variables are the tickers' `column` (Return
-        by default).
+        Where X is the suspect regressor, Z the instruments, W the other regressors, $$hat(v_t)$$ the residuals of the
+        first stage and y the dependent variable. t uses the classical OLS standard error and a Student-t distribution
+        with $$n - k$$ degrees of freedom over n observations and k coefficients.
+
+        Endogeneity is flagged when the p-value is below 0.05: the OLS estimate is then unreliable. The test is only
+        as good as the instruments: they must be correlated with the suspect regressor but not with the error term.
+
+        Durbin (1954) first compared an instrumental-variables slope with the OLS slope, Wu (1973) turned the
+        comparison into tests of independence between regressor and error, and Hausman (1978) showed the same
+        comparison can be run as this added-residual regression. The t-statistic on $$hat(v_t)$$ is the whole test: under
+        exogeneity the OLS and Two-Stage Least Squares slopes estimate the same thing and the residuals carry nothing,
+        while a significant rho says the two slopes differ and Two-Stage Least Squares is the one to trust. The sign
+        of rho shows the direction of the problem: a positive rho means the part of the suspect ticker that the
+        instruments miss moves with the dependent ticker beyond the slope, so OLS overstates $$beta_1$$.
+
+        A non-rejection is not proof of exogeneity. With weak instruments, ones that explain little of the suspect
+        ticker, $$hat(v_t)$$ is almost the suspect ticker itself, the test has little power and Two-Stage Least Squares
+        itself is unreliable (Staiger and Stock, 1997), so it pays to check that the instruments clearly explain the
+        suspect ticker in the first stage. A rejection, in turn, can come from invalid instruments rather than an
+        endogenous regressor, as the test takes the instruments' exogeneity for granted: a peer that reacts to the
+        same news as the dependent ticker fails that requirement. With several instruments the test does not check
+        whether they agree with each other.
 
         For more information about the method, see the following papers:
+
+        - Durbin, J. (1954). "Errors in Variables." Review of the International Statistical Institute,
+          22(1/3), 23-32.
+        - Staiger, D. and Stock, J.H. (1997). "Instrumental Variables Regression with Weak Instruments."
+          Econometrica, 65(3), 557-586.
 
         - Wu, D-M. (1973). "Alternative Tests of Independence Between Stochastic Regressors
         and Disturbances." Econometrica, 41(4), 733-750.
         - Hausman, J.A. (1978). "Specification Tests in Econometrics." Econometrica, 46(6),
         1251-1271.
 
-        Also known as: Hausman test, Durbin-Wu-Hausman test, regression test for
-        endogeneity.
+        Also known as: Durbin-Wu-Hausman test, DWH test, regression test for endogeneity.
 
         Shares similar logic:
         - linearmodels, IVResults.wu_hausman: https://bashtage.github.io/linearmodels/iv/iv/linearmodels.iv.results.IVResults.wu_hausman.html
@@ -856,6 +882,11 @@ class TestingEconometrics:
         Returns:
             pd.Series: The coefficient on the first-stage residuals, its t-statistic and p-value, and
             whether `suspect_ticker` is flagged as endogenous at the 5% level.
+
+        Notes:
+        - X is `suspect_ticker`, Z the instrument tickers, W `other_independent_tickers` and y `dependent_ticker`, all the
+          tickers' column (Return by default); the first stage has a constant.
+        - Related measures: `get_iv_2sls`.
 
         As an example:
 
@@ -972,18 +1003,20 @@ class TestingEconometrics:
         the dependent ticker on the independent tickers moves with them or changes over time, with
         the Breusch-Pagan test, White's test or the Goldfeld-Quandt test.
 
-        OLS standard errors assume that the residual variance is constant (homoskedasticity). When it is not, the
-        coefficients stay unbiased, but the standard errors, t-statistics and p-values of the regression are unreliable.
-        A test for heteroskedasticity asks whether the residual variance is constant, the null hypothesis, or moves with
-        the regressors or over time, the alternative. In returns it usually does: errors grow when the market moves more,
-        and volatility clusters in turbulent periods. A rejection calls for a robust (heteroskedasticity-consistent)
-        covariance or weighted least squares.
+        The Breusch-Pagan test, White's test and the Goldfeld-Quandt test are tests for heteroskedasticity: they ask
+        whether the residual variance of a regression is constant (homoskedasticity), the null hypothesis, or moves with
+        the regressors or over time, the alternative. OLS standard errors assume that the residual variance is constant.
+        When it is not, the coefficients stay unbiased, but the standard errors, t-statistics and p-values of the
+        regression are unreliable. In returns it can move: errors grow when the market moves more, and volatility
+        clusters in turbulent periods. A rejection calls for a robust (heteroskedasticity-consistent) covariance or
+        weighted least squares.
 
         The Breusch-Pagan Test of Breusch and Pagan (1979) regresses the squared residuals on the regressors and asks
         whether they explain any of the residual variance. Koenker (1981) studentized the statistic, so that it no longer
         assumes normally distributed errors, which matters for fat-tailed returns; that form is the one used here.
 
-        The formula for the Breusch-Pagan Test regresses the squared OLS residuals e_t^2 on the regressors x_t by OLS:
+        The formula for the Breusch-Pagan Test regresses the squared OLS residuals $$e_t^2$$ on the regressors $$x_t$$ by
+        OLS:
 
         - e_t^2 = a_0 + a' * x_t + v_t
 
@@ -991,14 +1024,14 @@ class TestingEconometrics:
 
         - LM = n * R_aux^2
 
-        Where e_t are the residuals of the regression, x_t the regressors, a_0 and a the coefficients and v_t the error of
-        the auxiliary regression, n the number of observations and R_aux^2 its R-squared. LM is asymptotically
-        chi-squared with k - 1 degrees of freedom under the null, with k the number of parameters of the auxiliary
-        regression: homoskedasticity is rejected when the p-value is below the significance level (0.05 for the 5%
-        level), the larger LM the more of the residual variance the regressors explain. It only detects a variance that
-        moves linearly with the regressors.
+        Where $$e_t$$ are the residuals of the regression, $$x_t$$ the regressors, $$a_0$$ and a the coefficients and
+        $$v_t$$ the error of the auxiliary regression, n the number of observations and $$R_aux^2$$ its R-squared. LM is
+        asymptotically chi-squared with $$k - 1$$ degrees of freedom under the null, with k the number of parameters of
+        the auxiliary regression: homoskedasticity is rejected when the p-value is below the significance level, the
+        larger LM the more of the residual variance the regressors explain. It only detects a variance that moves linearly
+        with the regressors.
 
-        The White Test of White (1980) is the more general version: its auxiliary regression adds the squares and
+        The White Test of White (1980) generalises the Breusch-Pagan Test: its auxiliary regression adds the squares and
         cross-products of the regressors, so it also detects a residual variance that moves non-linearly with them,
         without specifying the form of the heteroskedasticity. White introduced it together with the
         heteroskedasticity-consistent covariance that corrects for it.
@@ -1012,20 +1045,20 @@ class TestingEconometrics:
 
         - LM = n * R_aux^2
 
-        Where e_t are the residuals of the regression, x_{i,t} regressor i, a_i, b_i and c_{i,j} the coefficients (the
-        cross-products over i < j), v_t the error of the auxiliary regression, n the number of observations and R_aux^2
-        its R-squared. LM is chi-squared with as many degrees of freedom as the auxiliary regression has terms besides
-        a_0: homoskedasticity is rejected when the p-value is below the significance level (0.05 for the 5% level). It
-        makes fewer assumptions than the Breusch-Pagan Test, at the cost of power with many regressors, as the number of
-        auxiliary terms grows quadratically; a rejection can also come from a misspecified mean instead of
+        Where $$e_t$$ are the residuals of the regression, $$x_{i,t}$$ regressor i, $$a_i$$, $$b_i$$ and $$c_{i,j}$$ the
+        coefficients (the cross-products over $$i < j$$), $$v_t$$ the error of the auxiliary regression, n the number of
+        observations and $$R_aux^2$$ its R-squared. LM is chi-squared with as many degrees of freedom as the auxiliary
+        regression has terms besides $$a_0$$: homoskedasticity is rejected when the p-value is below the significance
+        level. It makes fewer assumptions than the Breusch-Pagan Test, at the cost of power with many regressors, as the
+        number of auxiliary terms grows quadratically; a rejection can also come from a misspecified mean instead of
         heteroskedasticity.
 
-        The Goldfeld-Quandt Test of Goldfeld and Quandt (1965) splits the sample in time instead: it fits the regression
-        again on the first and on the second half and compares their residual variances, so it detects a variance that
-        rose or fell over the sample, a calmer or a more turbulent period.
+        The Goldfeld-Quandt Test of Goldfeld and Quandt (1965) splits the sample in time: it fits the regression
+        separately on the first and on the second half and compares their residual variances, so it detects a variance
+        that rose or fell over the sample, a calmer or a more turbulent period.
 
-        The formula for the Goldfeld-Quandt Test splits the n observations into a first part of n_1 and a second part of
-        n_2:
+        The formula for the Goldfeld-Quandt Test splits the n observations into a first part of $$n_1$$ and a second part
+        of $$n_2$$:
 
         - n_1 = floor(n / 2)
         - n_2 = n - n_1
@@ -1034,11 +1067,11 @@ class TestingEconometrics:
 
         - F = (SSR_2 / (n_2 - k)) / (SSR_1 / (n_1 - k))
 
-        Where SSR_1 and SSR_2 are the residual sums of squares of the two fits and k the number of parameters. F is
-        F-distributed with n_2 - k and n_1 - k degrees of freedom under the null: homoskedasticity is rejected when the
-        two-sided p-value, twice the smaller tail probability, is below the significance level (0.05 for the 5% level).
-        F above 1 means the second half was more volatile, below 1 the first. It only detects a variance that differs
-        between the two halves, and a change in the coefficients between them also moves it.
+        Where $$SSR_1$$ and $$SSR_2$$ are the residual sums of squares of the two fits and k the number of parameters. F
+        is F-distributed with $$n_2 - k$$ and $$n_1 - k$$ degrees of freedom under the null: homoskedasticity is rejected
+        when the two-sided p-value, twice the smaller tail probability, is below the significance level. F above 1 means
+        the second half was more volatile, below 1 the first. It only detects a variance that differs between the two
+        halves, and a change in the coefficients between them also moves it.
 
         For more information about the methods, see the following papers:
 
@@ -1052,8 +1085,7 @@ class TestingEconometrics:
         the American Statistical Association, 60(310), 539-547.
 
         Also known as:
-        - Breusch-Pagan Test: BP test, Breusch-Pagan-Godfrey test, Koenker test, studentized Breusch-Pagan test,
-        heteroscedasticity test
+        - Breusch-Pagan Test: BP test, Breusch-Pagan-Godfrey test, Koenker test, studentized Breusch-Pagan test
         - White Test: White's test, White's general test
         - Goldfeld-Quandt Test: GQ test, split-sample variance test
 
@@ -1165,12 +1197,13 @@ class TestingEconometrics:
         autocorrelation), or the Breusch-Godfrey test of autocorrelation up to a number of
         lags.
 
-        OLS standard errors assume that the residuals of consecutive periods are uncorrelated. When they are
-        autocorrelated, the coefficients stay unbiased but the standard errors are unreliable, usually too small, and
-        positive autocorrelation in the residuals often signals an omitted trend or lagged effect. A test of
-        autocorrelation asks whether the residuals are uncorrelated over time, the null hypothesis, or correlated with
-        their own past, the alternative. A rejection calls for a HAC (heteroskedasticity and autocorrelation consistent)
-        covariance or generalised least squares with autocorrelated errors.
+        The Durbin-Watson statistic and the Breusch-Godfrey test are tests of autocorrelation: they ask whether the
+        residuals of a regression are uncorrelated over time, the null hypothesis, or correlated with their own past,
+        the alternative. OLS standard errors assume that the residuals of consecutive periods are uncorrelated. When
+        they are autocorrelated, the coefficients stay unbiased but the standard errors are unreliable, and positive
+        autocorrelation in the residuals can signal an omitted trend or lagged effect. A rejection calls for a HAC
+        (heteroskedasticity and autocorrelation consistent) covariance or generalised least squares with autocorrelated
+        errors.
 
         The Durbin-Watson Test of Durbin and Watson (1950, 1951) is the classical test of first-order autocorrelation in
         the residuals of a regression: it compares each residual with the one before it.
@@ -1180,8 +1213,8 @@ class TestingEconometrics:
 
         - DW = sum(t=2..n, (e_t - e(t-1))^2) / sum(t=1..n, e_t^2)
 
-        Where e_t are the OLS residuals and n the number of observations. DW lies between 0 and 4 and is close to
-        2 * (1 - r), with r the first-order autocorrelation of the residuals: a value near 2 means no first-order
+        Where $$e_t$$ are the OLS residuals and n the number of observations. DW lies between 0 and 4 and is close to
+        $$2 * (1 - r)$$, with r the first-order autocorrelation of the residuals: a value near 2 means no first-order
         autocorrelation, values below 2 point to positive autocorrelation (consecutive residuals tend to share the same
         sign) and values above 2 to negative autocorrelation (residuals tend to alternate in sign). Its exact distribution
         depends on the regressors, so Durbin and Watson (1951) tabulated a lower and an upper bound of its critical
@@ -1207,11 +1240,11 @@ class TestingEconometrics:
 
         - F = ((SSR_0 - SSR) / p) / (SSR / (n - k - p))
 
-        Where e_t are the residuals of the regression, x_t the regressors, a and rho_j the coefficients and v_t the error
-        of the auxiliary regression, SSR its residual sum of squares, SSR_0 that of the fit without the lags (the sum of
-        e_t^2 when the regression has a constant), n the number of observations and k the number of regressors. LM is
-        chi-squared with p degrees of freedom and F is F(p, n - k - p) distributed under the null: no autocorrelation is
-        rejected when the p-value is below the significance level (0.05 for the 5% level). The test says that the
+        Where $$e_t$$ are the residuals of the regression, $$x_t$$ the regressors, a and $$rho_j$$ the coefficients and
+        $$v_t$$ the error of the auxiliary regression, SSR its residual sum of squares, $$SSR_0$$ that of the fit without
+        the lags (the sum of $$e_t^2$$ when the regression has a constant), n the number of observations and k the number
+        of regressors. LM is chi-squared with p degrees of freedom and F is $$F(p, n - k - p)$$ distributed under the
+        null: no autocorrelation is rejected when the p-value is below the significance level. The test says that the
         residuals are autocorrelated, not at which lag; with too few lags it misses autocorrelation at longer lags, and
         too many lags cost power.
 
@@ -1227,8 +1260,7 @@ class TestingEconometrics:
         Error Models when the Regressors Include Lagged Dependent Variables." Econometrica, 46(6), 1293-1301.
 
         Also known as:
-        - Durbin-Watson Test: DW statistic, Durbin-Watson statistic, d statistic, first-order autocorrelation test,
-        autocorrelation test of residuals
+        - Durbin-Watson Test: DW statistic, Durbin-Watson statistic, d statistic
         - Breusch-Godfrey Test: BG test, serial correlation LM test, Godfrey test
 
         Referenced against:
@@ -1272,7 +1304,7 @@ class TestingEconometrics:
         the LM test.
         - Unlike the other tests in this module, the Durbin-Watson statistic does not carry a formal p-value/reject flag at a
         stated significance level -- see `specification_tests_model.get_durbin_watson_test` for why.
-        Its interpretation flag is a rule of thumb: below 1.5 likely positive, above 2.5 likely
+        Its interpretation flag reads below 1.5 as likely positive and above 2.5 as likely
         negative autocorrelation.
 
         As an example:
@@ -1345,13 +1377,13 @@ class TestingEconometrics:
         the regression on the independent tickers (model A) or the one on the alternative
         tickers (model B) explains it, when neither is a special case of the other.
 
-        Two explanations of the same returns, such as a sector ETF against the market, or one factor set against
-        another, cannot be compared with an F-test when neither model is a special case of the other: the models are
-        non-nested. A non-nested test takes one model as the null hypothesis and asks whether the other model explains
-        something it misses, the alternative. Each test is run both ways, model A against model B and model B against
-        model A. Rejecting one and not the other favours the one not rejected; rejecting both says each misses something
-        the other has, and rejecting neither says the data cannot tell them apart. Unlike an information criterion, the
-        tests can reject both models.
+        A non-nested test compares two explanations of the same returns, such as a sector ETF against the market, or one
+        factor set against another, when neither model is a special case of the other: the models are non-nested, so
+        they cannot be compared with an F-test. The test takes one model as the null hypothesis and asks whether the
+        other model explains something it misses, the alternative. Each test is run both ways, model A against model B
+        and model B against model A. Rejecting one and not the other favours the one not rejected; rejecting both says
+        each misses something the other has, and rejecting neither says the data cannot tell them apart. Unlike an
+        information criterion, the tests can reject both models.
 
         The J Test of Davidson and MacKinnon (1981) adds the fitted values of the rival model to the tested model as one
         extra regressor: if the tested model is right, the rival's predictions should add nothing to it. It turns the
@@ -1366,12 +1398,12 @@ class TestingEconometrics:
 
         - t = hat(delta) / SE(hat(delta))
 
-        Where y is the dependent series, X_A the regressors of model A with a constant, a their coefficients, hat(y_B) the
-        fitted values of model B, u the error and SE the standard error. Under the null that model A is right, t is
-        asymptotically standard normal and here taken as Student-t with the regression's degrees of freedom: model A is
-        rejected when the two-sided p-value is below the significance level (0.05 for the 5% level), as model B's fit
-        adds to it. In small samples the test rejects a correct model too often, most of all
-        when the rival has many regressors or the models fit poorly.
+        Where y is the dependent series, $$X_A$$ the regressors of model A with a constant, a their coefficients,
+        $$hat(y_B)$$ the fitted values of model B, u the error and SE the standard error. Under the null that model A is
+        right, t is asymptotically standard normal and here taken as Student-t with the regression's degrees of freedom:
+        model A is rejected when the two-sided p-value is below the significance level, as model B's fit adds to it. In
+        small samples the test rejects a correct model too often, most of all when the rival has many regressors or the
+        models fit poorly.
 
         The Encompassing Test, following the encompassing principle of Mizon and Richard (1986), asks whether the tested
         model encompasses the rival: whether it explains everything the rival does. It adds the rival's own regressors
@@ -1387,19 +1419,19 @@ class TestingEconometrics:
 
         - F = ((SSR_A - SSR) / q) / (SSR / (n - k))
 
-        Where y is the dependent series, X_A the regressors of model A with a constant, Z_B the regressors of model B
-        that model A does not have, a and b their coefficients, u the error, SSR_A and SSR the residual sums of squares
-        of model A and of the combined model, q the number of columns of Z_B, n the number of observations and k the
-        number of parameters of the combined model. F is F(q, n - k) distributed under the null that model A
-        encompasses model B: model A is rejected when the p-value is below the significance level (0.05 for the 5%
-        level). With many added regressors it loses power compared with the J Test, which adds only one.
+        Where y is the dependent series, $$X_A$$ the regressors of model A with a constant, $$Z_B$$ the regressors of
+        model B that model A does not have, a and b their coefficients, u the error, $$SSR_A$$ and SSR the residual sums
+        of squares of model A and of the combined model, q the number of columns of $$Z_B$$, n the number of observations
+        and k the number of parameters of the combined model. F is $$F(q, n - k)$$ distributed under the null that model A
+        encompasses model B: model A is rejected when the p-value is below the significance level. With many added
+        regressors it spends more degrees of freedom than the J Test, which adds only one.
 
         The Cox Test of Cox (1961, 1962), in the form of Pesaran (1974) for linear regressions, compares the
         log-likelihoods of the two models with the difference expected if the tested model were right. It is the
         original non-nested test, built on the likelihood ratio.
 
         The formula for the Cox Test starts from the residual variances of the two models fitted by OLS and the projection
-        M_B on the residual space of model B:
+        $$M_B$$ on the residual space of model B:
 
         - hat(sigma_A)^2 = SSR_A / n
         - hat(sigma_B)^2 = SSR_B / n
@@ -1416,10 +1448,10 @@ class TestingEconometrics:
         - v = (hat(sigma_A)^2 / hat(sigma_BA)^4) * hat(beta_A)' * X_A' * M_B * M_A * M_B * X_A * hat(beta_A)
         - q = c / sqrt(v)
 
-        Where SSR_A and SSR_B are the residual sums of squares of the two models, n the number of observations, X_A and
-        X_B their regressors with a constant, hat(beta_A) the coefficients of model A, M_A the projection on the residual
-        space of model A and I the identity matrix. q is asymptotically standard normal under the null that model A is
-        right: model A is rejected when the two-sided p-value is below the significance level (0.05 for the 5% level).
+        Where $$SSR_A$$ and $$SSR_B$$ are the residual sums of squares of the two models, n the number of observations,
+        $$X_A$$ and $$X_B$$ their regressors with a constant, $$hat(beta_A)$$ the coefficients of model A, $$M_A$$ the
+        projection on the residual space of model A and I the identity matrix. q is asymptotically standard normal under
+        the null that model A is right: model A is rejected when the two-sided p-value is below the significance level.
         Like the J Test it rejects a correct model too often in small samples.
 
         For more information about the methods, see the following papers:
@@ -1434,9 +1466,11 @@ class TestingEconometrics:
         Royal Statistical Society, Series B, 24(2), 406-424.
         - Cox Test: Pesaran, M.H. (1974). "On the General Problem of Model Selection." Review of Economic
         Studies, 41(2), 153-171.
+        - J Test, Cox Test: Godfrey, L.G. and Pesaran, M.H. (1983). "Tests of Non-Nested Regression Models: Small
+        Sample Adjustments and Monte Carlo Evidence." Journal of Econometrics, 21(1), 133-154.
 
         Also known as:
-        - J Test: Davidson-MacKinnon J test, non-nested model test, model comparison test
+        - J Test: Davidson-MacKinnon J test
         - Encompassing Test: encompassing F-test, artificial nesting test
         - Cox Test: Cox-Pesaran test, Cox likelihood ratio test
 
@@ -1573,24 +1607,29 @@ class TestingEconometrics:
         with the other tickers (multicollinearity) inflates the variance of its coefficient when
         they are regressors together.
 
-        Multicollinearity, where one regressor can (nearly) be predicted from the others, does
-        not bias regression coefficients but inflates their standard errors. Individual
-        coefficients can then look insignificant, and swing wildly between samples, even when
-        the regressors jointly explain the dependent variable well. VIF measures this for
-        each ticker by regressing it on all the other tickers.
+        The Variance Inflation Factor (VIF) measures multicollinearity: how much the correlation of a regressor with
+        the other regressors inflates the variance of its coefficient. Multicollinearity, where one regressor can
+        (nearly) be predicted from the others, does not bias regression coefficients but inflates their standard
+        errors. Individual coefficients can then look insignificant, and swing wildly between samples, even when the
+        regressors jointly explain the dependent variable well. The VIF measures this for each regressor by regressing
+        it on all the others.
 
-        The formula is as follows:
+        The formula for the Variance Inflation Factor is as follows:
 
         - VIF_i = 1 / (1 - R_i^2)
 
-        Where R_i^2 is the R-squared of the OLS regression of ticker i's `column` (Return by
-        default) on a constant and every other ticker's `column`. A VIF of
-        1 means the ticker is uncorrelated with the others; a VIF of `V` means the variance of
-        its coefficient is `V` times larger than it would be without multicollinearity. As a
-        rule of thumb, a VIF above 10 (or above 5 for a stricter cutoff) signals problematic
-        multicollinearity. This is common with assets that move closely together, such as
-        several stocks from the same sector, and is worth checking before using them together
-        as independent tickers in `get_ols` or the other regression methods.
+        Where $$R_i^2$$ is the R-squared of the OLS regression of regressor i on a constant and every other regressor.
+
+        A VIF of 1 means the regressor is uncorrelated with the others; a VIF of V means the variance of its
+        coefficient is V times larger than it would be without multicollinearity. Marquardt (1970) treats a VIF above
+        10 as a sign of harmful multicollinearity. Assets that move closely together, such as several stocks from the
+        same sector, have high VIFs, which is worth checking before using them together as independent tickers in a
+        regression.
+
+        For more information, see the following paper:
+
+        - Marquardt, D.W. (1970). "Generalized Inverses, Ridge Regression, Biased Linear Estimation, and Nonlinear
+        Estimation." Technometrics, 12(3), 591-612.
 
         Also known as: VIF.
 
@@ -1616,7 +1655,9 @@ class TestingEconometrics:
         Notes:
         - Unlike the other methods in this module, `get_vif` has no `dependent_ticker` -- VIF is a
         property of the regressors alone, independent of any particular dependent variable.
-        - `VIF > 10` is the conventional rule-of-thumb threshold for concerning multicollinearity.
+        - `VIF > 10` is the threshold of Marquardt (1970) for harmful multicollinearity.
+        - Every regressor is a ticker's column (Return by default).
+        - Related measures: `get_ols`.
 
         As an example:
 
@@ -1670,11 +1711,12 @@ class TestingEconometrics:
         ticker on the independent tickers misses a non-linear term, with Ramsey's RESET test, the
         Rainbow test or the Harvey-Collier test.
 
-        A test of the functional form asks whether a linear regression describes the relation correctly, the null
-        hypothesis, or misses a non-linear term, a transformation or a relevant variable, the alternative. A
-        misspecified form biases the coefficients and leaves structure in the residuals. The tests say that something is
-        missing, not what: a rejection is a signal to reconsider the specification, for example with a squared or
-        interaction term or a log transformation, not a prescription.
+        Ramsey's RESET test, the Rainbow test and the Harvey-Collier test are tests of the functional form: they ask
+        whether a linear regression describes the relation correctly, the null hypothesis, or misses a non-linear term,
+        a transformation or a relevant variable, the alternative. A misspecified form biases the coefficients and leaves
+        structure in the residuals. The tests say that something is missing, not what: a rejection is a signal to
+        reconsider the specification, for example with a squared or interaction term or a log transformation, not a
+        prescription.
 
         The Ramsey RESET Test (regression equation specification error test) of Ramsey (1969) uses the fact that the
         fitted values of a misspecified linear regression still carry information about the missing piece. It adds
@@ -1690,19 +1732,19 @@ class TestingEconometrics:
 
         - F = ((RSS_r - RSS_u) / q) / (RSS_u / (n - k_u))
 
-        Where y_t is the dependent series, x_t the regressors and beta their coefficients, hat(y_t) the fitted values of
-        the original regression, gamma_j the coefficients of their powers, P the highest power (3 by default), u_t the
-        error, RSS_r and RSS_u the residual sums of squares of the original and the augmented model, q = P - 1 the number
-        of added terms, n the number of observations and k_u the number of parameters of the augmented model. F follows
-        an F(q, n - k_u) distribution under the null: the linear form is rejected when the p-value is below the
-        significance level (0.05 for the 5% level). The powers of the fitted values are strongly correlated with each
-        other, so higher powers add little, and heteroskedasticity can also lead the test to reject.
+        Where $$y_t$$ is the dependent series, $$x_t$$ the regressors and $$beta$$ their coefficients, $$hat(y_t)$$ the
+        fitted values of the original regression, $$gamma_j$$ the coefficients of their powers, P the highest power (3 by
+        default), $$u_t$$ the error, $$RSS_r$$ and $$RSS_u$$ the residual sums of squares of the original and the
+        augmented model, $$q = P - 1$$ the number of added terms, n the number of observations and $$k_u$$ the number of
+        parameters of the augmented model. F follows an $$F(q, n - k_u)$$ distribution under the null: the linear form is
+        rejected when the p-value is below the significance level. The powers of the fitted values are strongly correlated
+        with each other, so higher powers add little, and heteroskedasticity can also lead the test to reject.
 
         The Rainbow Test of Utts (1982) fits the regression on the central half of the sample and asks whether that fit
         describes the outer observations as well. A non-linear relation, or one that changes, is approximated better by a
         straight line over a narrow range than over the whole sample, so the outer observations fit worse.
 
-        The formula for the Rainbow Test takes the central n_c observations, from Start on:
+        The formula for the Rainbow Test takes the central $$n_c$$ observations, from Start on:
 
         - Start = ceil(n / 4)
         - n_c = floor(n / 2)
@@ -1711,18 +1753,18 @@ class TestingEconometrics:
 
         - F = ((SSR - SSR_c) / (n - n_c)) / (SSR_c / (n_c - k))
 
-        Where n is the number of observations, SSR and SSR_c the residual sums of squares of the regression fitted on the
-        full sample and on the central part, and k the number of parameters. F follows an F(n - n_c, n_c - k)
-        distribution under the null: the linear form is rejected when the p-value is below the significance level (0.05
-        for the 5% level). Here the centre is a span of time, so the test also rejects when the relation changed over
-        the sample, and a variance that is higher at the ends moves it too.
+        Where n is the number of observations, SSR and $$SSR_c$$ the residual sums of squares of the regression fitted on
+        the full sample and on the central part, and k the number of parameters. F follows an $$F(n - n_c, n_c - k)$$
+        distribution under the null: the linear form is rejected when the p-value is below the significance level. Here
+        the centre is a span of time, so the test also rejects when the relation changed over the sample, and a variance
+        that is higher at the ends moves it too.
 
         The Harvey-Collier Test of Harvey and Collier (1977) uses the recursive residuals, the one-step-ahead forecast
         errors of the regression fitted on everything before each date. When the linear form is right these are
         independent with mean zero; a missing non-linear term makes them drift to one side, so their mean moves away
         from zero.
 
-        The formula for the Harvey-Collier Test computes the recursive residual w_t of every date from the regression
+        The formula for the Harvey-Collier Test computes the recursive residual $$w_t$$ of every date from the regression
         fitted on the observations before it, scaled to the same variance:
 
         - w_t = (y_t - x_t' * hat(b(t-1))) / sqrt(1 + x_t' * (X(t-1)' * X(t-1))^(-1) * x_t)
@@ -1732,12 +1774,12 @@ class TestingEconometrics:
         - m = n - k
         - t = sqrt(m) * bar(w) / s_w
 
-        Where y_t is the dependent series, x_t the regressors on date t, hat(b(t-1)) the OLS fit on the first t - 1
-        observations X(t-1), n the number of observations, k the number of parameters, m the number of recursive
-        residuals (for t = k + 1, ..., n), bar(w) their mean and s_w their standard deviation. t is Student-t with m - 1
-        degrees of freedom under the null: the linear form is rejected when the two-sided p-value is below the
-        significance level (0.05 for the 5% level). The order of the observations matters: it detects a misspecification
-        that shows up along the time order of the sample, such as a curve in a trending regressor or a drifting relation.
+        Where $$y_t$$ is the dependent series, $$x_t$$ the regressors on date t, $$hat(b(t-1))$$ the OLS fit on the first
+        $$t - 1$$ observations $$X(t-1)$$, n the number of observations, k the number of parameters, m the number of
+        recursive residuals (for $$t = k + 1$$, ..., n), $$bar(w)$$ their mean and $$s_w$$ their standard deviation. t is
+        Student-t with $$m - 1$$ degrees of freedom under the null: the linear form is rejected when the two-sided p-value
+        is below the significance level. The order of the observations matters: it detects a misspecification that shows
+        up along the time order of the sample, such as a curve in a trending regressor or a drifting relation.
 
         For more information about the methods, see the following papers:
 
@@ -1749,9 +1791,8 @@ class TestingEconometrics:
         Regression Analysis." Journal of Econometrics, 6(1), 103-119.
 
         Also known as:
-        - Ramsey RESET Test: RESET test, Ramsey RESET, regression specification error test, linearity test, functional
-        form test
-        - Rainbow Test: Utts test, Utts rainbow test, lack of fit test
+        - Ramsey RESET Test: RESET test, Ramsey RESET, regression specification error test
+        - Rainbow Test: Utts test, Utts rainbow test
         - Harvey-Collier Test: recursive residuals test, Harvey-Collier t-test
 
         Referenced against:
@@ -1795,7 +1836,7 @@ class TestingEconometrics:
         - `power` sets the highest power P of the fitted values of the Ramsey RESET Test (3 by
         default); its F-statistic uses the classical covariance.
         - The Rainbow Test takes the central half of the sample in time order, as statsmodels'
-        linear_rainbow does by default.
+        `linear_rainbow` does by default.
 
         As an example:
 
@@ -1866,10 +1907,10 @@ class TestingEconometrics:
         on the independent tickers changed at a given break date (a structural break), or the
         Quandt-Andrews test when the date is unknown.
 
-        A test for a structural break asks whether the coefficients of a regression stayed the same throughout the
-        sample, the null hypothesis, or changed at some date, the alternative: an asset's beta shifting after a merger,
-        a regulatory change or a market regime change. A single regression over a sample with a break is misspecified,
-        as its coefficients average two different relations.
+        The Chow test and the Quandt-Andrews test are tests for a structural break: they ask whether the coefficients of
+        a regression stayed the same throughout the sample, the null hypothesis, or changed at some date, the
+        alternative: an asset's beta shifting after a merger, a regulatory change or a market regime change. A single
+        regression over a sample with a break is misspecified, as its coefficients average two different relations.
 
         The Chow Test of Chow (1960) checks for a break at a date chosen in advance. It splits the sample at that date
         into a period before and a period after, fits the regression on each part and on the full sample, and asks with
@@ -1881,34 +1922,34 @@ class TestingEconometrics:
 
         - F = ((RSS_pooled - (RSS_1 + RSS_2)) / k) / ((RSS_1 + RSS_2) / (n - 2 * k))
 
-        Where RSS_pooled is the residual sum of squares of the full-sample regression, RSS_1 and RSS_2 those of the
-        regressions before and after the break date, k the number of parameters (including the constant) and n the total
-        number of observations. F follows an F(k, n - 2 * k) distribution under the null of no break: a break at the
-        date is found when the p-value is below the significance level (0.05 for the 5% level). The date must be chosen
-        before looking at the data; testing many candidate dates and keeping the most significant overstates the
-        evidence, which is what the Quandt-Andrews Test corrects. The test also assumes the same residual variance in
-        both periods, and a change in variance alone can lead it to reject.
+        Where $$RSS_pooled$$ is the residual sum of squares of the full-sample regression, $$RSS_1$$ and $$RSS_2$$ those
+        of the regressions before and after the break date, k the number of parameters (including the constant) and n the
+        total number of observations. F follows an $$F(k, n - 2 * k)$$ distribution under the null of no break: a break at
+        the date is found when the p-value is below the significance level. The date must be chosen before looking at the
+        data; testing many candidate dates and keeping the most significant overstates the evidence, which is what the
+        Quandt-Andrews Test corrects. The test also assumes the same residual variance in both periods, and a change in
+        variance alone can lead it to reject.
 
         The Quandt-Andrews Test is the Chow Test for a break at an unknown date. Quandt (1960) proposed taking the
         largest Chow statistic over all candidate dates; Andrews (1993) derived the distribution of that maximum, which
         lies well above the F-distribution, because the date was searched for.
 
-        The formula for the Quandt-Andrews Test computes the Chow F-statistic for a break at every candidate date tau and
-        takes the largest, whose date estimates the break:
+        The formula for the Quandt-Andrews Test computes the Chow F-statistic for a break at every candidate date $$tau$$
+        and takes the largest, whose date estimates the break:
 
         - Sup F = max(F(tau))
 
         The p-value approximates the tail of the supremum of a squared Bessel process of order k (Andrews, 1993), from the
-        sup-Wald statistic c and the trimming fraction pi_0:
+        sup-Wald statistic c and the trimming fraction $$pi_0$$:
 
         - c = k * Sup F
         - lambda = (1 - pi_0)^2 / pi_0^2
         - P Value = min(1, c^(k / 2) * exp(-c / 2) / (2^(k / 2) * Gamma(k / 2)) * ((1 - k / c) * ln(lambda) + 2 / c))
 
-        Where F(tau) is the Chow F-statistic with the break at date tau, searched over every date outside the first and
-        last pi_0 of the sample (0.15 by default), k the number of parameters and Gamma the gamma function. No break is
-        rejected when the p-value is below the significance level (0.05 for the 5% level), or Sup F above the critical
-        values of Andrews (1993), which depend on k and pi_0. The test cannot find a break close to the ends of the
+        Where $$F(tau)$$ is the Chow F-statistic with the break at date $$tau$$, searched over every date outside the
+        first and last $$pi_0$$ of the sample (0.15 by default), k the number of parameters and $$Gamma$$ the gamma
+        function. No break is rejected when the p-value is below the significance level, or Sup F above the critical
+        values of Andrews (1993), which depend on k and $$pi_0$$. The test cannot find a break close to the ends of the
         sample, and with several breaks it points to one of them only.
 
         For more information about the methods, see the following papers:
@@ -1921,8 +1962,8 @@ class TestingEconometrics:
         Unknown Change Point." Econometrica, 61(4), 821-856.
 
         Also known as:
-        - Chow Test: Chow breakpoint test, structural break test, known break date test
-        - Quandt-Andrews Test: sup-F test, Quandt likelihood ratio test, QLR test, Andrews test, unknown break date test
+        - Chow Test: Chow breakpoint test
+        - Quandt-Andrews Test: sup-F test, Quandt likelihood ratio test, QLR test, Andrews test
 
         Args:
             break_date (str | None, optional): The date (e.g. "2021-06-30") at which to split the

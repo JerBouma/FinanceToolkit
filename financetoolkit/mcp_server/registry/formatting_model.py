@@ -29,6 +29,36 @@ ANSWER_DECIMALS = 4
 ANSWER_SIGNIFICANT_DIGITS = 4
 
 
+def _timestamp_text(timestamp: pd.Timestamp) -> str:
+    """
+    A timestamp as text: the date alone when it is a date (midnight), with the time of day
+    when it has one, such as the time a quote was taken, and with UTC added when it carries
+    a time zone (it is shown on that clock).
+
+    Args:
+        timestamp (pd.Timestamp): The timestamp.
+
+    Returns:
+        str: The date, or the date and time, e.g. "2026-12-04" or "2026-12-04 21:00:01".
+    """
+    zone = ""
+    if timestamp.tzinfo is not None:
+        timestamp = timestamp.tz_convert("UTC").tz_localize(None)
+        zone = " UTC"
+
+    if timestamp == timestamp.normalize():
+        return timestamp.strftime("%Y-%m-%d") + zone
+
+    return (
+        timestamp.strftime(
+            "%Y-%m-%d %H:%M"
+            if timestamp.second == 0 and timestamp.microsecond == 0
+            else "%Y-%m-%d %H:%M:%S"
+        )
+        + zone
+    )
+
+
 def _clean(val: Any) -> int | float | str | bool | None:
     """Convert a single value to a JSON-serializable Python primitive."""
     try:
@@ -39,7 +69,7 @@ def _clean(val: Any) -> int | float | str | bool | None:
     if isinstance(val, pd.Period):
         return str(val)
     if isinstance(val, pd.Timestamp):
-        return val.strftime("%Y-%m-%d")
+        return _timestamp_text(val)
     if isinstance(val, np.integer):
         return int(val)
     if isinstance(val, np.bool_):
@@ -65,7 +95,7 @@ def _clean_key(key: Any) -> str:
     if isinstance(key, pd.Period):
         return str(key)
     if isinstance(key, pd.Timestamp):
-        return key.strftime("%Y-%m-%d")
+        return _timestamp_text(key)
     return str(key)
 
 
@@ -84,6 +114,9 @@ def _idx_key(index: pd.Index) -> str:
         return "metric"
     return "index"
 
+
+# The label calculate_growth gives each lag of a growth over several lags.
+LAG_LABEL = re.compile(r"^Lag \d+$")
 
 # Column levels a table may have for one level to be stacked into its rows.
 STACKABLE_COLUMN_LEVELS = 2
@@ -233,17 +266,25 @@ def _df_to_records(dataframe: pd.DataFrame) -> list[dict]:
 
     # ── Case 2: MultiIndex index (ticker, metric) — multi-ticker financials ───
     if isinstance(dataframe.index, pd.MultiIndex):
+        # A growth over several lags adds the lag ("Lag 1", "Lag 4") as the last level, after
+        # the line item, which then is the metric.
+        metric_level = len(dataframe.index.names) - 1
+        if not dataframe.index.names[-1] and all(
+            LAG_LABEL.match(str(label)) for label in dataframe.index.unique(-1)
+        ):
+            metric_level -= 1
         level_names: list[str] = []
         for i, name in enumerate(dataframe.index.names):
             if name:
                 level_names.append(str(name))
                 continue
             vals = dataframe.index.get_level_values(i)
-            last = i == len(dataframe.index.names) - 1
-            if not last and _looks_like_tickers(vals.unique()):
+            if i < metric_level and _looks_like_tickers(vals.unique()):
                 level_names.append("ticker")
-            elif last:
+            elif i == metric_level:
                 level_names.append("metric")
+            elif i > metric_level:
+                level_names.append("lag")
             else:
                 level_names.append(f"level_{i}")
 
@@ -336,7 +377,15 @@ def _is_time_index(index: pd.Index) -> bool:
     return isinstance(first_level, pd.DatetimeIndex | pd.PeriodIndex)
 
 
-# The share of rows a trailing period needs a value for to count as the latest one.
+def _is_dated_per_ticker(index: pd.Index) -> bool:
+    """Whether the rows are a ticker (or country) and a date, as the ratings of several tickers."""
+    return isinstance(index, pd.MultiIndex) and any(
+        isinstance(level, pd.DatetimeIndex | pd.PeriodIndex)
+        for level in index.levels[1:]
+    )
+
+
+# The share of the rows with values a trailing period needs a value for to count as the latest one.
 MINIMUM_PERIOD_COVERAGE = 0.5
 
 
@@ -345,8 +394,8 @@ def select_rows(data: pd.DataFrame | pd.Series, limit: int) -> pd.DataFrame | pd
     The first (positive limit) or last (negative limit) rows, like head and tail. A table
     with its periods as columns, such as a ratio per ticker and year, is a time series read
     sideways, so its first or last periods are selected instead; the last periods leave
-    out trailing ones that most rows have no value for yet. Rows of a ticker and a date
-    are selected per ticker.
+    out trailing ones that most rows with values have no value for yet. Rows of a ticker
+    and a date are selected per ticker.
 
     Args:
         data (pd.DataFrame | pd.Series): The result.
@@ -359,16 +408,19 @@ def select_rows(data: pd.DataFrame | pd.Series, limit: int) -> pd.DataFrame | pd
         if limit > 0:
             return data.iloc[:, :limit]
 
-        # The latest periods that most rows have (a year most companies have not reported
-        # yet is not the latest one to show), unless that would leave nothing.
-        reported = len(data.columns)
-        coverage = data.notna().mean()
-        while (
-            reported > 1
-            and len(data) > 1
-            and coverage.iloc[reported - 1] < MINIMUM_PERIOD_COVERAGE
-        ):
-            reported -= 1
+        # The latest periods that most rows with values have (a year most companies have not
+        # reported yet is not the latest one to show). Rows without any value (banks have no
+        # inventory turnover) don't count, and when no period reaches the share every period
+        # is kept: walking back would otherwise end at the first period.
+        rows_with_values = int(data.notna().any(axis=1).sum())
+        covered = np.flatnonzero(
+            data.notna().sum().to_numpy() >= MINIMUM_PERIOD_COVERAGE * rows_with_values
+        )
+        reported = (
+            int(covered[-1]) + 1
+            if len(data) > 1 and len(covered)
+            else len(data.columns)
+        )
 
         return data.iloc[:, :reported].iloc[:, limit:]
 
@@ -388,10 +440,7 @@ def select_rows(data: pd.DataFrame | pd.Series, limit: int) -> pd.DataFrame | pd
 
     # Rows of a ticker and a date (an earnings calendar of several tickers) are selected
     # per ticker: a plain tail would return the last ticker's rows only.
-    elif isinstance(data.index, pd.MultiIndex) and any(
-        isinstance(level, pd.DatetimeIndex | pd.PeriodIndex)
-        for level in data.index.levels[1:]
-    ):
+    elif _is_dated_per_ticker(data.index):
         rows = data.groupby(level=0, sort=False)
         return rows.head(limit) if limit > 0 else rows.tail(-limit)
 
@@ -732,7 +781,10 @@ def _name_columns(columns: list) -> str:
 
 
 def rebase_result(
-    result: Any, window: tuple[pd.Period, pd.Period], text: str
+    result: Any,
+    window: tuple[pd.Period, pd.Period],
+    text: str,
+    show_columns: list[str] | None = None,
 ) -> tuple[Any, list[str]]:
     """
     Indexes every column of a time series to 100 at its average over a base window: each
@@ -752,6 +804,9 @@ def rebase_result(
         window (tuple[pd.Period, pd.Period]): The first and last day of the base window,
             from parse_base_window.
         text (str): The base window as given, for the notes.
+        show_columns (list[str] | None): The fields the answer keeps. The whole table is
+            indexed (show_columns applies afterwards), but the notes only name the columns
+            that stay in the answer. Defaults to None, which names every column.
 
     Returns:
         tuple[Any, list[str]]: The rebased result and the notes on it.
@@ -828,6 +883,14 @@ def rebase_result(
         "rebase_to=" + repr(text) + "."
     ]
     labels = list(values.columns)
+    # A column show_columns leaves out is not in the answer, so the notes don't name it.
+    if show_columns is not None:
+        kept = pd.Series(
+            [shows_column(label, show_columns) for label in labels],
+            index=missing.index,
+        )
+        missing = missing & kept
+        not_positive = not_positive & kept
     if missing.any():
         notes.append(
             f"{_name_columns([labels[i] for i in range(len(labels)) if missing.iloc[i]])} "
@@ -865,8 +928,9 @@ def _fit_to_size(
 ) -> tuple[list[dict], str | None]:
     """
     Cuts a table until its records fit the size a response may have: the most recent rows
-    of a time series (the first rows otherwise), then long texts to their first characters,
-    and the first columns when even a few rows are too wide.
+    of a time series, of every ticker of rows of a ticker and a date (the first rows
+    otherwise), then long texts to their first characters, and the first columns when even
+    a few rows are too wide.
 
     Args:
         dataframe (pd.DataFrame): The table.
@@ -876,7 +940,11 @@ def _fit_to_size(
         tuple[list[dict], str | None]: The records, and a note on what was cut, if anything.
     """
     rows, columns = dataframe.shape
+    # Rows of a ticker and a date (the ratings of several tickers) keep the most recent rows
+    # of every ticker: the last rows of the table would be the last ticker's only.
     from_end = _is_time_index(dataframe.index)
+    per_ticker = not from_end and _is_dated_per_ticker(dataframe.index)
+    tickers = dataframe.index.get_level_values(0).nunique() if per_ticker else 1
     # Periods as columns (a ratio per ticker and year) keep their most recent ones.
     latest_columns = has_period_columns(dataframe)
     # A value takes a few characters at the least, so rows and columns beyond what could
@@ -893,7 +961,10 @@ def _fit_to_size(
     text_characters: int | None = None
 
     def cut(part: pd.DataFrame) -> pd.DataFrame:
-        part = part.iloc[-kept_rows:] if from_end else part.iloc[:kept_rows]
+        if per_ticker and kept_rows < rows:
+            part = part.groupby(level=0, sort=False).tail(max(1, kept_rows // tickers))
+        else:
+            part = part.iloc[-kept_rows:] if from_end else part.iloc[:kept_rows]
 
         return (
             part.iloc[:, -kept_columns:]
@@ -951,11 +1022,18 @@ def _fit_to_size(
         records = _df_to_records(part)
         size = len(json.dumps(records, default=str))
 
-    shown = (
-        f"the {'last' if from_end else 'first'} {kept_rows:,} of {rows:,} rows"
-        if kept_rows < rows
-        else "every row"
-    )
+    if per_ticker and kept_rows < rows:
+        shown = (
+            f"the last {max(1, kept_rows // tickers):,} rows of each "
+            f"{_describe_level(dataframe.index.get_level_values(0).unique())} "
+            f"({len(records):,} of {rows:,} rows)"
+        )
+    else:
+        shown = (
+            f"the {'last' if from_end else 'first'} {kept_rows:,} of {rows:,} rows"
+            if kept_rows < rows
+            else "every row"
+        )
 
     if text_characters is not None:
         shown += f", texts shortened to their first {text_characters:,} characters"
@@ -976,36 +1054,184 @@ def _fit_to_size(
 MAXIMUM_FILLED_DATES = 5
 
 
-def filled_day_notes(result: Any) -> list[str]:
+def _bar_grid(index: pd.PeriodIndex, traded: np.ndarray) -> tuple[int, set[int]]:
     """
-    Names the days a ticker did not trade, such as an exchange holiday, in daily prices that
-    carry its last price over them (fill_nan). Such a day repeats the last close with a
-    Volume of 0 and no Return, which reads as a flat day on a chart.
+    The grid of a ticker's intraday bars: their length, the most common step between the
+    bars it traded, and the minutes within that length they start at. New York's hourly
+    bars start at 30 minutes past the hour in UTC and those of Amsterdam, a coin or a
+    currency at the full hour, so in a table of both each is empty on the other's rows.
 
     Args:
-        result (Any): The answer of a tool call, prices with (column, ticker) columns.
+        index (pd.PeriodIndex): The minutes of the table's rows.
+        traded (np.ndarray): Whether the ticker traded a bar starting on each row.
 
     Returns:
-        list[str]: A note per ticker with filled days, empty for any other answer.
+        tuple[int, set[int]]: The bar length in minutes and the minutes (counted from midnight,
+        modulo that length) its bars start at, or (0, set()) with fewer than two bars.
     """
-    if not (
+    minutes = index[traded].hour * 60 + index[traded].minute
+    steps = np.diff(
+        (index[traded].start_time - pd.Timestamp(0)) // pd.Timedelta(minutes=1)
+    )
+
+    if len(steps) == 0 or (steps <= 0).all():
+        return 0, set()
+
+    length = int(pd.Series(steps[steps > 0]).mode().iloc[0])
+
+    return length, {int(minute) % length for minute in minutes}
+
+
+def _bar_start_text(length: int, offsets: set[int]) -> str:
+    """The start times of a grid of bars in words, as minutes past the hour (":00") for
+    bars of up to an hour and as times of the day ("01:00, 05:00") for longer ones."""
+    if length <= 60 and 60 % length == 0:  # noqa: PLR2004
+        starts = sorted(
+            {minute for offset in offsets for minute in range(offset, 60, length)}
+        )
+        return (
+            "at " + ", ".join(f":{minute:02d}" for minute in starts) + " past the hour"
+        )
+
+    starts = sorted(
+        {minute for offset in offsets for minute in range(offset, 1440, length)}
+    )
+    return (
+        "at "
+        + ", ".join(f"{minute // 60:02d}:{minute % 60:02d}" for minute in starts)
+        + " UTC"
+    )
+
+
+def shows_column(label: Any, show_columns: list[str] | None) -> bool:
+    """
+    Whether a column stays in the answer with show_columns, which keeps a column when any
+    level of its label is one of the names, in any casing.
+
+    Args:
+        label (Any): The column label, a tuple for (column, ticker) columns.
+        show_columns (list[str] | None): The names to keep, or None for every column.
+
+    Returns:
+        bool: True when the column stays in the answer.
+    """
+    if show_columns is None:
+        return True
+
+    wanted = {str(name).lower() for name in show_columns}
+
+    return any(
+        str(level).lower() in wanted
+        for level in (label if isinstance(label, tuple) else (label,))
+    )
+
+
+def is_price_table(result: Any) -> bool:
+    """
+    Whether a result is a table of daily prices with (column, ticker) columns, which can
+    carry a ticker's last close over the days only another ticker traded.
+
+    Args:
+        result (Any): The answer of a tool call.
+
+    Returns:
+        bool: True for prices with Close, Volume and Return columns per ticker.
+    """
+    return (
         isinstance(result, pd.DataFrame)
         and result.columns.nlevels == 2  # noqa: PLR2004
         and {"Close", "Volume", "Return"} <= set(result.columns.get_level_values(0))
-    ):
+    )
+
+
+def filled_day_notes(
+    result: Any,
+    show_columns: list[str] | None = None,
+    transform: str | list[str] | None = None,
+) -> list[str]:
+    """
+    Names the rows a ticker has no price of its own on in prices that carry its last price
+    over them (fill_nan): in daily prices the days it did not trade, such as an exchange
+    holiday; in intraday bars the times outside its exchange's trading hours, and the times
+    its bars do not start at, as the bars of another exchange, a coin or a currency start
+    at other minutes. Such a row repeats the last close with a Volume of 0 and no Return,
+    which reads as a flat bar on a chart.
+
+    Args:
+        result (Any): The answer of a tool call, prices with (column, ticker) columns, before
+            any transform.
+        show_columns (list[str] | None): The fields the answer keeps: a ticker none of whose
+            columns stays in the answer is not named. Defaults to None, which names every ticker.
+        transform (str | list[str] | None): The transform the answer's values went through,
+            named in the notes as it ran over the repeated closes as they are. Defaults to None.
+
+    Returns:
+        list[str]: A note per ticker with filled rows, empty for any other answer.
+    """
+    if not is_price_table(result):
         return []
 
     notes = []
+    # Rows of periods shorter than a day are intraday bars, labelled by the minute each starts.
+    intraday = (
+        isinstance(result.index, pd.PeriodIndex)
+        and len(result.index) > 0
+        and (result.index[0] + 1).start_time - result.index[0].start_time
+        < pd.Timedelta(days=1)
+    )
+    reason = (
+        "outside the trading hours of its exchange"
+        if intraday
+        else "a holiday on its exchange"
+    )
+    # The steps of a transform run over the table as it is, repeated closes included, which
+    # the transformed values no longer show.
+    effect = (
+        "those rows repeat the last close with a Volume of 0 and no Return, "
+        + (
+            f"and transform={transform!r} ran over them as they are"
+            if transform
+            else "so they do not count in returns or volatility"
+        )
+        + ". fill_nan=false leaves them empty."
+    )
 
     for ticker in result["Close"].columns:
+        if not any(
+            shows_column(label, show_columns)
+            for label in result.columns
+            if label[1] == ticker
+        ):
+            continue
         close = result["Close"][ticker]
         filled = (
             close.notna()
             & close.eq(close.shift())
             & result["Volume"][ticker].eq(0)
             & result["Return"][ticker].isna()
-        )
-        dates = [str(date) for date in result.index[filled.to_numpy()]]
+        ).to_numpy()
+
+        # A row between bars of the ticker's own grid falls outside its trading hours; a row
+        # off that grid is a time no bar of it starts at, whether or not it was trading then.
+        off_grid = np.zeros(len(filled), dtype=bool)
+        if intraday and filled.any():
+            length, offsets = _bar_grid(
+                result.index, (close.notna().to_numpy() & ~filled)
+            )
+            if length:
+                row_minutes = result.index.hour * 60 + result.index.minute
+                off_grid = filled & ~np.isin(
+                    np.asarray(row_minutes) % length, list(offsets)
+                )
+
+                if off_grid.any():
+                    notes.append(
+                        f"{ticker} has no bar starting at {off_grid.sum()} of the times in this "
+                        f"table, as its bars start {_bar_start_text(length, offsets)} and those "
+                        f"of another ticker or the benchmark at other minutes: {effect}"
+                    )
+
+        dates = [str(date) for date in result.index[filled & ~off_grid]]
 
         if dates:
             shown = ", ".join(dates[:MAXIMUM_FILLED_DATES])
@@ -1015,10 +1241,8 @@ def filled_day_notes(result: Any) -> list[str]:
                 else ""
             )
             notes.append(
-                f"{ticker} did not trade on {shown}{more} (a holiday on its exchange, "
-                "while another ticker or the benchmark traded): those rows repeat the last "
-                "close with a Volume of 0 and no Return, so they do not count in returns or "
-                "volatility. fill_nan=false leaves them empty."
+                f"{ticker} did not trade on {shown}{more} ({reason}, "
+                f"while another ticker or the benchmark traded): {effect}"
             )
 
     return notes
@@ -1069,8 +1293,9 @@ def format_result(
             dataset turns out to be empty.
         max_characters: Optional size a response may have. A larger table is cut to the
             most recent rows (or the first columns) with a note on how to narrow it.
-        sources: Optional publishers the data comes from, such as FinancialModelingPrep or
-            the Bank for International Settlements, included under a ``"_sources"`` key.
+        sources: Optional sources of the answer, included under a ``"_sources"`` key: the
+            Finance Toolkit for figures it calculated, else the publishers of the data, such as
+            FinancialModelingPrep or the Bank for International Settlements.
         outcome: Optional list the kind of answer is appended to, for the usage statistics:
             "empty" for an answer without data, "cut" for one cut to max_characters and
             "data" for any other.

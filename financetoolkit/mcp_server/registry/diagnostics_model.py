@@ -20,6 +20,17 @@ _CALL_MESSAGES: ContextVar[list[str] | None] = ContextVar(
 _CALL_INPUT_INFO: ContextVar[list[str] | None] = ContextVar(
     "financetoolkit_call_input_info", default=None
 )
+# The messages of the call that qualify an answer by what they are rather than by their words
+# (see qualifies_answer), so an answer with rows says what it leaves out and why.
+_CALL_QUALIFIERS: ContextVar[list[str] | None] = ContextVar(
+    "financetoolkit_call_qualifiers", default=None
+)
+# The notes of the running call made from the state of the Toolkit that answered it (relabelled
+# fiscal years, converted statements, tickers without prices), kept with a cached answer, as a
+# Toolkit that serves it from the cache in another process has none of that state.
+_CALL_STATE_NOTES: ContextVar[list[str] | None] = ContextVar(
+    "financetoolkit_call_state_notes", default=None
+)
 
 # How many distinct reasons, and how many characters of each, a response includes.
 MAXIMUM_REASONS = 3
@@ -31,18 +42,85 @@ FMP_KEY_HINT = (
     "A FinancialModelingPrep API key is required for this tool. Local setup: set "
     "FINANCIAL_MODELING_PREP_API_KEY in your environment or .env file. Hosted setup: sign in "
     "on the server's authorization page when your client asks, or pass your key in the "
-    "`X-FMP-API-Key` header. Get a key with 15% off via https://www.jeroenbouma.com/fmp"
+    "`X-FMP-API-Key` header. A free key is available at https://www.jeroenbouma.com/fmp"
 )
 FRED_KEY_HINT = (
     "A FRED API key is required for this indicator. Local setup: set FRED_API_KEY in your "
-    "environment or .env file. Hosted setup: add it on the server's authorization page when "
-    "you sign in, or pass it in the `X-FRED-API-Key` header. A key is free at "
-    "https://fred.stlouisfed.org/docs/api/api_key.html"
+    "environment or .env file; a key is free at https://fred.stlouisfed.org/docs/api/api_key.html. "
+    "On the hosted server it means the server's own key is missing."
 )
+
+# The package's messages about FinancialModelingPrep end with where to get a key or a higher
+# plan, written for its users: an offer with the sign-up link. An answer of the server says
+# what the key or plan gives access to instead, so the sentences with the link or the offer
+# are left out of it and, where they were the only ones to say so, replaced by a plain one.
+FMP_SIGNUP_LINK = "https://www.jeroenbouma.com/fmp"
+FMP_OFFER_PATTERN = re.compile(
+    rf"{re.escape(FMP_SIGNUP_LINK)}|affiliate link", re.IGNORECASE
+)
+SENTENCE_END_PATTERN = re.compile(r"(?<=[.;!?])\s+|\n+")
+FMP_PLAN_NOTE = "A higher plan of FinancialModelingPrep gives access to this data."
+FMP_KEY_NOTE = "A FinancialModelingPrep API key gives access to this data."
+PLAN_WORDS_PATTERN = re.compile(r"\b(?:plan|subscription|upgrad\w*)\b", re.IGNORECASE)
+KEY_WORDS_PATTERN = re.compile(r"\b(?:api[ _]?key|key)\b", re.IGNORECASE)
+
+
+def without_fmp_offer(message: str) -> str:
+    """
+    A message of the package as an answer of the server gives it: without the sentences that
+    offer a FinancialModelingPrep key or plan with the sign-up link, and with a plain sentence
+    on what a key or a higher plan gives access to when only those sentences said so.
+
+    Args:
+        message (str): The logged message.
+
+    Returns:
+        str: The message for the answer, unchanged when it has no such offer.
+    """
+    if not FMP_OFFER_PATTERN.search(message):
+        return message
+
+    sentences = [
+        part.strip() for part in SENTENCE_END_PATTERN.split(message) if part.strip()
+    ]
+    kept = [
+        sentence for sentence in sentences if not FMP_OFFER_PATTERN.search(sentence)
+    ]
+    left_out = " ".join(
+        sentence for sentence in sentences if FMP_OFFER_PATTERN.search(sentence)
+    )
+    text = " ".join(kept)
+
+    if PLAN_WORDS_PATTERN.search(left_out) and not PLAN_WORDS_PATTERN.search(text):
+        kept.append(FMP_PLAN_NOTE)
+    elif KEY_WORDS_PATTERN.search(left_out) and not KEY_WORDS_PATTERN.search(text):
+        kept.append(FMP_KEY_NOTE)
+
+    # A sentence cut at a semicolon keeps its own end; one that lost its full stop gets it back.
+    return " ".join(
+        (
+            sentence
+            if sentence.endswith((".", "!", "?", ":"))
+            else sentence.rstrip(";,") + "."
+        )
+        for sentence in kept
+    )
+
 
 # The generic message the error handler logs for any failed metric, only worth passing on
 # when nothing more specific was logged.
 GENERIC_FAILURE_PATTERN = re.compile(r" could not be calculated\b")
+# The same message for a refusal, which says why itself: sector and country bounds, or all
+# limits together, that the weights of an optimizer or of the check of given weights cannot
+# meet or that cannot be read (optimization_model.get_weight_constraints). Named by its words,
+# as the notes are: any other ValueError can be a library's for want of data.
+REFUSAL_PATTERN = re.compile(
+    r" could not be calculated\b.*?\. ValueError: (?:"
+    r"No weights meet all the constraints together\b"
+    r"|No asset has the (?:Sector|Country) "
+    r"|The (?:minimum|bounds|minimum and maximum) of (?:Sector|Country) "
+    r")"
+)
 
 
 class _CallMessageHandler(logging.Handler):
@@ -51,7 +129,9 @@ class _CallMessageHandler(logging.Handler):
     def emit(self, record: logging.LogRecord) -> None:
         messages = _CALL_MESSAGES.get()
 
-        if messages is None:
+        # A message for users of the package (logger_model.FOR_PACKAGE_USERS), such as where to
+        # get a key, is no part of an answer.
+        if messages is None or getattr(record, "for_package_users", False):
             return
 
         # The inputs an option model reports (show_input_info) are logged as information;
@@ -65,10 +145,34 @@ class _CallMessageHandler(logging.Handler):
             return
 
         try:
-            messages.append(record.getMessage())
+            message = without_fmp_offer(record.getMessage())
         except Exception:  # noqa: BLE001
             # A message that cannot be formatted is not worth failing a tool call for.
             return
+
+        messages.append(message)
+        qualifiers = _CALL_QUALIFIERS.get()
+        if qualifiers is not None and qualifies_answer(record):
+            qualifiers.append(message)
+
+
+def qualifies_answer(record: logging.LogRecord) -> bool:
+    """
+    Whether a logged message qualifies any answer of the call, also one with rows: an error,
+    as something that was asked for could not be retrieved or calculated (a source that
+    could not be reached, a metric that failed for a ticker), or a warning logged with
+    logger_model.QUALIFIES_ANSWER, such as a cached copy standing in for an unreachable
+    source. Other warnings qualify an answer when their words do (MISSING_DATA_PATTERN).
+
+    Args:
+        record (logging.LogRecord): The logged record.
+
+    Returns:
+        bool: True when the message belongs beside the rows of an answer.
+    """
+    return record.levelno >= logging.ERROR or bool(
+        getattr(record, "qualifies_answer", False)
+    )
 
 
 _HANDLER = _CallMessageHandler(level=logging.INFO)
@@ -118,12 +222,51 @@ def capture_call_messages() -> Generator[list[str]]:
     messages: list[str] = []
     token = _CALL_MESSAGES.set(messages)
     input_token = _CALL_INPUT_INFO.set([])
+    qualifiers_token = _CALL_QUALIFIERS.set([])
+    state_notes_token = _CALL_STATE_NOTES.set([])
 
     try:
         yield messages
     finally:
         _CALL_MESSAGES.reset(token)
         _CALL_INPUT_INFO.reset(input_token)
+        _CALL_QUALIFIERS.reset(qualifiers_token)
+        _CALL_STATE_NOTES.reset(state_notes_token)
+
+
+def current_call_qualifiers() -> list[str] | None:
+    """
+    The messages of the running tool call that qualify its answer (see qualifies_answer),
+    or None outside one. The provider adds those of a cached result to it.
+
+    Returns:
+        list[str] | None: The qualifying messages, which may be extended.
+    """
+    return _CALL_QUALIFIERS.get()
+
+
+def set_call_state_notes(notes: list[str]) -> None:
+    """
+    Sets the notes made from the state of the Toolkit that answered the running tool call,
+    replacing those of an earlier attempt of the same call (asked again without a benchmark).
+
+    Args:
+        notes (list[str]): The notes.
+    """
+    state_notes = _CALL_STATE_NOTES.get()
+    if state_notes is not None:
+        state_notes[:] = notes
+
+
+def call_state_notes() -> list[str]:
+    """
+    The notes made from the state of the Toolkit that answered the running tool call,
+    worked out with the answer or kept with it in the cache.
+
+    Returns:
+        list[str]: The notes, empty outside a call or when there are none.
+    """
+    return list(_CALL_STATE_NOTES.get() or [])
 
 
 def add_call_input_info(lines: list[str]) -> None:
@@ -177,12 +320,24 @@ MISSING_DATA_PATTERN = re.compile(
     # several currencies added up as listed, and a late listing that shortens the sample.
     r"|^The weights sum to \d+\.\d+(?::| and are scaled)"
     r"|^The assets' prices are in different currencies\b|^The sample starts on\b"
+    # Black-Litterman's default market weights, today's market caps whatever the date range.
+    r"|^The market weights are the assets' market capitalizations of today\b"
     # A Toolkit with a currency: a ticker left unconverted, and intraday data, which is not.
     r"|^No currency found for\b|^The intraday data is in the currency\b"
     r"|^No exchange rate to \w+ is available (?:up to|for|between)\b"
     r"|\bThe prices between .+ are left out\.$"
     # The countries an Economics indicator has no first releases of with point_in_time.
     r"|\bwith point_in_time=True leaves out\b"
+    # A point in time range in which no figure of the indicator was published.
+    r"|\bhas no release published between .+ with point_in_time=True\b"
+    # A maturity shorter or longer than a government bond yield curve quotes, whose spreads are empty.
+    r"|\bbeyond the maturities the .+ yield curve quotes\b"
+    # The Cost of Equity of a company whose country has no equity risk premium, and market
+    # values of a first period the daily prices do not reach.
+    r"|^No country equity risk premium is available for the countries\b"
+    r"|^The daily prices do not reach back to the end of\b"
+    # Quarterly columns of a company that reports less often, whose flows span more time.
+    r"|\bcover more than a quarter per column\b"
 )
 
 # The notes that make an empty table with its columns the answer itself (no bubble episode
@@ -190,38 +345,58 @@ MISSING_DATA_PATTERN = re.compile(
 EMPTY_ANSWER_PATTERN = re.compile(r"^No bubble episode is found for\b")
 
 
-def missing_data_notes(messages: list[str] | None) -> list[str]:
+def missing_data_notes(
+    messages: list[str] | None, qualifiers: list[str] | None = None
+) -> list[str]:
     """
     The warnings that qualify a result, so a client sees which tickers are missing rather
-    than finding them silently absent, and for which a metric does not apply.
+    than finding them silently absent, and for which a metric does not apply: the messages
+    that qualify an answer by what they are (an error or a flagged warning, see
+    qualifies_answer), such as a source that could not be reached, and the warnings whose
+    words do (MISSING_DATA_PATTERN).
 
     Args:
         messages (list[str] | None): The messages collected during the call.
+        qualifiers (list[str] | None): The messages among them that qualify the answer
+            by what they are. Defaults to None.
 
     Returns:
         list[str]: The first line of each distinct warning, credentials redacted.
     """
     notes: list[str] = []
+    qualifying = set(qualifiers or [])
 
     for message in messages or []:
         first_line = redact(message.strip().splitlines()[0]) if message.strip() else ""
 
-        if MISSING_DATA_PATTERN.search(first_line) and first_line not in notes:
+        if (
+            first_line
+            and (message in qualifying or MISSING_DATA_PATTERN.search(first_line))
+            and first_line not in notes
+        ):
             notes.append(first_line)
 
     return notes
 
 
-def summarize_reasons(messages: list[str] | None) -> str | None:
+def summarize_reasons(
+    messages: list[str] | None, qualifiers: list[str] | None = None
+) -> str | None:
     """
     Turns the collected messages into a short reason for a response without data.
 
     A missing API key is answered with how to pass one to the MCP server. Otherwise the
     reason is the first line of each distinct message, with any credential redacted, and
     the generic "could not be calculated" message only when nothing specific was logged.
+    Next to a refusal (`REFUSAL_PATTERN`) only an error is specific, such as a source that
+    could not be reached: the refusal is the reason otherwise, and a warning stays what it
+    was, a note of the answer (`missing_data_notes`) or no part of it.
 
     Args:
         messages (list[str] | None): The collected messages.
+        qualifiers (list[str] | None): The messages among them that qualify the answer
+            by what they are (an error or a flagged warning, see `qualifies_answer`), which
+            stay specific next to a refusal. Defaults to None.
 
     Returns:
         str | None: The reasons joined by " | ", or None when there are none.
@@ -234,12 +409,17 @@ def summarize_reasons(messages: list[str] | None) -> str | None:
     if "FRED API key" in text:
         return FRED_KEY_HINT
 
+    refusals = [message for message in messages if REFUSAL_PATTERN.search(message)]
+    qualifying = set(qualifiers or [])
     specific = [
-        message for message in messages if not GENERIC_FAILURE_PATTERN.search(message)
+        message
+        for message in messages
+        if not GENERIC_FAILURE_PATTERN.search(message)
+        and (not refusals or message in qualifying)
     ]
     reasons: list[str] = []
 
-    for message in specific or messages:
+    for message in specific or refusals or messages:
         first_line = redact(message.strip().splitlines()[0])
 
         if len(first_line) > MAXIMUM_REASON_LENGTH:

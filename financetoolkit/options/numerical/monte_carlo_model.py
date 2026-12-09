@@ -81,12 +81,12 @@ def simulate_gbm_paths(
     - S_i(t+Delta t) = S_i(t) * exp((r - q_i - sigma_i^2 / 2) * Delta t + sigma_i * sqrt(Delta t) * X_i)
     - X = L * Z
 
-    Where r is the continuously compounded risk-free rate, q_i the continuous dividend yield
-    and σ_i the volatility of stock i, Δt = T / time_steps, Z independent standard normal
+    Where r is the continuously compounded risk-free rate, $$q_i$$ the continuous dividend yield
+    and σ_i the volatility of stock i, Δt = T / `time_steps`, Z independent standard normal
     numbers and L the Cholesky factor of the correlation matrix (L * Lᵀ = ρ, Glasserman
     2003, section 2.3). The numbers are pseudo-random (numpy's PCG64 seeded with seed) or
     scrambled Sobol points with a Brownian bridge (16 independently scrambled replications),
-    optionally in antithetic pairs, see helpers.draw_standard_normals.
+    optionally in antithetic pairs, see `helpers.draw_standard_normals`.
 
     Shares similar logic:
     - FinancePy, get_gbm_paths: https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/models/process_simulator.py#L267
@@ -239,14 +239,15 @@ def simulate_heston_paths(
     - d v = kappa * (theta - v) * d t + xi * sqrt(v) * d W_v
     - d W_S * d W_v = rho * d t
 
-    Where d S, d v and d t are the increments of S, v and time and W_S and W_v are Brownian motions.
+    Where d S, d v and d t are the increments of S, v and time and $$W_S$$ and $$W_v$$ are Brownian motions.
 
-    Two discretizations are available. The quadratic-exponential scheme (Andersen 2008) draws the variance
-    at the end of a step from a distribution with the exact mean m and variance s² of the CIR process, a
-    scaled non-central chi-squared with one degree of freedom a * (b + Z_v)² when ψ = s² / m² ≤ 1.5 and
-    otherwise a point mass at zero with an exponential tail; the log price follows with the variance
-    integrated by the trapezium rule. The next variance v_Next is 0 when U ≤ p in the exponential case. The
-    formula for the quadratic-exponential scheme is as follows:
+    Two discretizations are available. The quadratic-exponential scheme (Andersen 2008) draws the
+    variance at the end of a step from a distribution with the exact mean m and variance $$s^2$$ of the
+    CIR process, a scaled non-central chi-squared with one degree of freedom $$a * (b + Z_v)^2$$ when
+    $$psi = s^2 / m^2$$ is at most 1.5 and otherwise a point mass at zero with an exponential tail;
+    the log price follows with the variance integrated by the trapezium rule. The next variance
+    $$v_Next$$ is 0 when $$U <= p$$ in the exponential case. The formula for the
+    quadratic-exponential scheme is as follows:
 
     - m = theta + (v - theta) * exp(-kappa * Delta t)
     - s^2 = v * xi^2 * exp(-kappa * Delta t) * (1 - exp(-kappa * Delta t)) / kappa +
@@ -265,15 +266,15 @@ def simulate_heston_paths(
     - K_3 = Delta t * (1 - rho^2) / 2
     - K_4 = Delta t * (1 - rho^2) / 2
 
-    The full truncation Euler scheme (Lord, Koekkoek and van Dijk 2010) takes v_Plus = max(v, 0). The formula
+    The full truncation Euler scheme (Lord, Koekkoek and van Dijk 2010) takes $$v_Plus = max(v, 0)$$. The formula
     for the full truncation Euler scheme is as follows:
 
     - v_Next = v + kappa * (theta - v_Plus) * Delta t + xi * sqrt(v_Plus * Delta t) * Z_v
     - ln(S_Next) = ln(S) + (r - q - v_Plus / 2) * Delta t + sqrt(v_Plus * Delta t) * (rho * Z_v + sqrt(1 - rho^2) * Z)
 
-    Where v is the variance, κ the speed of mean reversion, θ the long-run variance, ξ the
-    volatility of variance, ρ the correlation of the two Brownian motions, Z_v and Z
-    independent standard normal numbers and U = N(Z_v), r the continuously compounded
+    Where v is the variance, $$kappa$$ the speed of mean reversion, $$theta$$ the long-run variance,
+    $$xi$$ the volatility of variance, $$rho$$ the correlation of the two Brownian motions, $$Z_v$$ and
+    Z independent standard normal numbers and $$U = N(Z_v)$$, r the continuously compounded
     risk-free rate and q the continuous dividend yield. The quadratic-exponential scheme
     keeps the variance at or above zero and is accurate at far larger steps.
 
@@ -486,8 +487,8 @@ def get_monte_carlo_barrier_option(
     The barrier is only checked at the equally spaced monitoring dates, the last at expiration,
     which is how most barrier contracts are written (at the daily close).
 
-    The stock price is simulated exactly at the monitoring dates (simulate_gbm_paths), and
-    t_h is the first monitoring date at which the price is at or beyond the barrier, with t_h > T when the
+    The stock price is simulated exactly at the monitoring dates (`simulate_gbm_paths`), and
+    $$t_h$$ is the first monitoring date at which the price is at or beyond the barrier, with $$t_h > T$$ when the
     barrier is never hit. The formula is as follows:
 
     - Knock Out = exp(-r * t_h) * R if t_h <= T
@@ -501,7 +502,7 @@ def get_monte_carlo_barrier_option(
     Black-Scholes price is known, is the control. A discretely monitored barrier is
     crossed less often than a continuous one; its closed-form approximation shifts the
     barrier by e^(±0.5826 * σ * √Δt) (Broadie, Glasserman and Kou 1997, see
-    path_dependent_model.get_discrete_monitoring_barrier).
+    `path_dependent_model.get_discrete_monitoring_barrier`).
 
     Shares similar logic:
     - FinancePy, EquityBarrierOption.value_mc: https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/products/equity/equity_barrier_option.py#L132
@@ -637,8 +638,8 @@ def get_monte_carlo_barrier_option(
 def _regression_basis(ratios: np.ndarray, basis: str, degree: int) -> np.ndarray:
     """
     The regressors of the continuation value in the stock price divided by the strike
-    price x: a constant with the weighted Laguerre polynomials e^(-x/2) * L_n(x),
-    n = 0, ..., degree - 1 (Longstaff and Schwartz, 2001), or the powers x^0, ..., x^degree.
+    price x: a constant with the weighted Laguerre polynomials $$e^(-x/2) * L_n(x)$$,
+    $$n = 0$$, ..., degree - 1 (Longstaff and Schwartz, 2001), or the powers $$x^0$$, ..., x^degree.
 
     Args:
         ratios (np.ndarray): The stock prices divided by the strike price.
@@ -721,7 +722,7 @@ def get_longstaff_schwartz_option_prices(
     """
     Calculate the least-squares Monte Carlo price of American options with several strike prices
     on the same paths: what each option is worth when it may be exercised at every time step
-    (see get_longstaff_schwartz_option).
+    (see `get_longstaff_schwartz_option`).
 
     The paths are simulated once and the exercise rule is fitted per strike price, so the prices
     of the strikes share their random numbers and a difference between two of them is far more
@@ -734,8 +735,8 @@ def get_longstaff_schwartz_option_prices(
     - Cash Flow(t) = exp(-r * Delta t) * Cash Flow(t+Delta t) if phi * (S(t) - K) <= C(t)
     - Price = max(phi * (S - K), mean(exp(-r * Delta t) * Cash Flow(Delta t)))
 
-    Where f_j are the basis functions of x = S / K (see get_longstaff_schwartz_option), K is
-    each strike price, r the continuously compounded risk-free rate, Δt = T / time_steps,
+    Where $$f_j$$ are the basis functions of $$x = S / K$$ (see `get_longstaff_schwartz_option`), K is
+    each strike price, r the continuously compounded risk-free rate, Δt = T / `time_steps`,
     BS the Black-Scholes value of the same type and φ = 1 for a call and -1 for a put.
 
     Shares similar logic:
@@ -913,9 +914,9 @@ def get_longstaff_schwartz_option(
 
     Also known as: LSM, LSMC, least squares Monte Carlo, regression Monte Carlo.
 
-    Geometric Brownian Motion paths are simulated at time_steps equally spaced exercise
-    dates (simulate_gbm_paths). Stepping back from expiration, the cash flows of the paths
-    in the money are discounted to the date and regressed on basis functions of x = S / K,
+    Geometric Brownian Motion paths are simulated at `time_steps` equally spaced exercise
+    dates (`simulate_gbm_paths`). Stepping back from expiration, the cash flows of the paths
+    in the money are discounted to the date and regressed on basis functions of $$x = S / K$$,
     and a path is exercised where the exercise value beats the continuation value: the
     fitted one, or the Black-Scholes value of the European option for the remaining life
     where that is higher, as holding the option is worth at least that.
@@ -927,17 +928,17 @@ def get_longstaff_schwartz_option(
     - Cash Flow(t) = exp(-r * Delta t) * Cash Flow(t+Delta t) if phi * (S(t) - K) <= C(t)
     - Price = max(phi * (S - K), mean(exp(-r * Delta t) * Cash Flow(Delta t)))
 
-    Where f_j are a constant with the weighted Laguerre polynomials e^(-x/2) * L_n(x),
-    n = 0, ..., degree - 1 (the Laguerre basis, as in the paper) or the powers x^0, ...,
+    Where $$f_j$$ are a constant with the weighted Laguerre polynomials $$e^(-x/2) * L_n(x)$$,
+    $$n = 0$$, ..., degree - 1 (the Laguerre basis, as in the paper) or the powers $$x^0$$, ...,
     x^degree (the monomial basis), K is the strike price, r the continuously compounded
-    risk-free rate, Δt = T / time_steps, BS the Black-Scholes value of the same type and
+    risk-free rate, Δt = T / `time_steps`, BS the Black-Scholes value of the same type and
     φ = 1 for a call and -1 for a put.
 
     The estimate carries two biases of opposite sign. The exercise rule is fitted on the
     paths it values, as in the paper, which biases the price upwards, while a fitted rule is
     never quite the optimal one, and exercising only at the time steps (a Bermudan option)
     is worth less than at any time, which bias it downwards. Which one wins depends on the
-    case: in Longstaff and Schwartz's own puts (S = 36 to 44, K = 40, r = 6%) the price lies
+    case: in Longstaff and Schwartz's own puts ($$S = 36$$ to 44, $$K = 40$$, $$r = 6$$%) the price lies
     within two standard errors of the finite difference value, and where early exercise is
     never optimal (a put with r ≤ 0 ≤ q, a call with q = 0) every exercise of the fitted rule
     alone would be an error, which the European floor of the continuation value rules out.
@@ -1048,13 +1049,12 @@ def get_longstaff_schwartz_basket_option(
     """
     Calculate the price of an American option on a basket of correlated stocks by least-squares
     Monte Carlo (Longstaff and Schwartz, 2001): what the option is worth when it may be
-    exercised at every time step (see get_longstaff_schwartz_option for the method).
+    exercised at every time step (see `get_longstaff_schwartz_option` for the method).
 
-    The basket is the weighted sum B = Σ w_i * S_i or the best of the weighted prices
-    B = max(w_i * S_i), and the option pays
-    φ * (B - K) when exercised. The correlated paths come from simulate_gbm_paths, and the
-    continuation value is regressed on a constant, x_i, x_i * x_j (i ≤ j) and the exercise
-    value, with x_i = w_i * S_i / K.
+    The basket is the weighted sum $$B = sum(i=1..n, w_i * S_i)$$ or the best of the weighted prices
+    $$B = max(w_i * S_i)$$, and the option pays $$phi * (B - K)$$ when exercised. The correlated
+    paths come from `simulate_gbm_paths`, and the continuation value is regressed on a constant,
+    $$x_i$$, $$x_i * x_j$$ (for $$i <= j$$) and the exercise value, with $$x_i = w_i * S_i / K$$.
 
     The formula is as follows:
 

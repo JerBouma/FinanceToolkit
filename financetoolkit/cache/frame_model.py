@@ -45,9 +45,9 @@ def axis_as_dates(axis: pd.Index) -> pd.DatetimeIndex | None:
     """
     Convert a date or period axis to midnight timestamps in one vectorised step.
 
-    Converting label by label with normalize_date costs a pandas Period conversion
+    Converting label by label with `normalize_date` costs a pandas Period conversion
     per label, which dominated reading ten years of daily prices back from the cache.
-    Periods map to their start, as normalize_date does, and timezone-aware dates keep
+    Periods map to their start, as `normalize_date` does, and timezone-aware dates keep
     their local calendar date.
 
     Args:

@@ -38,7 +38,7 @@ def get_quick_ratio(
 
     This uses the narrow ("quick assets") formulation, which builds the numerator up
     from the three assets that can be converted to cash quickly, rather than the
-    broader (Current Assets - Inventory) / Current Liabilities formulation. The narrow
+    broader $$(Current Assets - Inventory) / Current Liabilities$$ formulation. The narrow
     version is the stricter of the two since it also excludes prepaid expenses and
     other current assets that cannot readily be turned into cash.
 

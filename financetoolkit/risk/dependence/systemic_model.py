@@ -27,8 +27,8 @@ def get_absorption_ratio(
     - Absorption Ratio = sum(i=1..n, sigma_{E,i}^2) / sum(j=1..N, sigma_{A,j}^2)
     - n = max(1, Round(`fraction` * N))
 
-    Where sigma_{E,i}^2 is the variance of the i-th eigenvector (its eigenvalue, from the largest down),
-    sigma_{A,j}^2 the variance of asset j, N the number of assets, Round the rounding to the nearest whole
+    Where $$sigma_{E,i}^2$$ is the variance of the i-th eigenvector (its eigenvalue, from the largest down),
+    $$sigma_{A,j}^2$$ the variance of asset j, N the number of assets, Round the rounding to the nearest whole
     number and n the number of eigenvectors.
     The covariance matrix of every date is estimated from the last `window` returns, weighted
     exponentially with a weight that halves every `half_life` returns into the past (the paper uses 500 days
@@ -94,7 +94,7 @@ def get_absorption_ratio_shift(
 
     - Standardized Shift = (SMA(AR, `short_window`) - SMA(AR, `long_window`)) / StdDev(AR, `long_window`)
 
-    Where AR is the Absorption Ratio and the means and the standard deviation (with n - 1 in the
+    Where AR is the Absorption Ratio and the means and the standard deviation (with $$n - 1$$ in the
     denominator) are taken over its last `short_window` (15 days in the paper) and `long_window` (a year)
     values. In the paper every one of the 1% worst monthly drawdowns of the U.S. stock market followed a
     shift above 1.
@@ -141,9 +141,9 @@ def get_financial_turbulence(
     - Turbulence = d' * Sigma^(-1) * d / N
     - Magnitude Surprise = d' * D^(-1) * d / N
     - Correlation Surprise = Turbulence / Magnitude Surprise
-    - where d = y - mu
+    - d = y - mu
 
-    Where y are the returns of the N assets on the date, mu and Sigma the mean and the sample covariance matrix
+    Where y are the returns of the N assets on the date, $$mu$$ and $$Sigma$$ the mean and the sample covariance matrix
     (with n - 1 in the denominator) of the returns before it and D the diagonal of Σ, the covariance matrix
     without the correlations. The Turbulence is the squared Mahalanobis distance of the returns from their
     mean divided by N, as Kinlaw and Turkington do, so it averages about 1 (Kritzman and Li report it without

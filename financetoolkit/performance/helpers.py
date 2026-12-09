@@ -7,7 +7,9 @@ import numpy as np
 import pandas as pd
 
 from financetoolkit.utilities.statistics_model import (
+    WHOLE_RANGE_PERIOD,
     WITHIN_PERIOD_TRANSLATION,
+    get_period_labels,
     to_datetime_index,
 )
 
@@ -48,7 +50,8 @@ def determine_within_dataset(
 
     Args:
         dataset (pd.DataFrame): The daily dataset, with a PeriodIndex.
-        period (str): The period to group by (weekly, monthly, quarterly or yearly).
+        period (str): The period to group by (weekly, monthly, quarterly, yearly or all, the
+            whole date range).
         correlation (bool, optional): Whether to return the correlation matrix of the
             columns per period instead of the daily observations. Defaults to False.
 
@@ -62,6 +65,17 @@ def determine_within_dataset(
     """
     dataset_new = dataset.copy()
     dataset_new.index = pd.DatetimeIndex(dataset_new.to_timestamp().index)
+
+    if period == WHOLE_RANGE_PERIOD:
+        labels = get_period_labels(dataset.index, period)
+        if correlation:
+            return dataset_new.set_axis(labels).groupby(level=0).corr()
+        within_historical_data = dataset_new.copy()
+        within_historical_data.index = pd.MultiIndex.from_arrays(
+            [labels, to_datetime_index(dataset_new.index).to_period("D")]
+        )
+        return within_historical_data
+
     period_symbol = WITHIN_PERIOD_TRANSLATION[period]
 
     if correlation:
@@ -102,7 +116,7 @@ def determine_within_dataset(
 def get_newey_west_lags(n_observations: int) -> int:
     """
     The Newey and West (1994) rule of thumb for the number of autocorrelation lags to
-    include: floor(4 * (n / 100)^(2/9)), e.g. 4 lags for a year of 252 daily returns and 3
+    include: $$floor(4 * (n / 100)^(2/9))$$, e.g. 4 lags for a year of 252 daily returns and 3
     for five years of monthly returns.
 
     For more information about the rule, see the following paper:

@@ -36,14 +36,15 @@ def get_two_sample_t_test(
     - t = (mean_a - mean_b) / sqrt(s_a^2 / n_a + s_b^2 / n_b)
     - df = (s_a^2 / n_a + s_b^2 / n_b)^2 / ((s_a^2 / n_a)^2 / (n_a - 1) + (s_b^2 / n_b)^2 / (n_b - 1))
 
-    With `s^2` the sample variances (ddof=1) and the degrees of freedom from the
+    With `s^2` the sample variances (with $$n - 1$$ in the denominator) and the degrees of freedom from the
     Welch-Satterthwaite equation. Student's test with equal variances instead pools the two
     sample variances into a single estimate (Student's original two-sample t-test):
 
     - s_p^2 = ((n_a - 1) * s_a^2 + (n_b - 1) * s_b^2) / (n_a + n_b - 2)
     - t = (mean_a - mean_b) / sqrt(s_p^2 * (1 / n_a + 1 / n_b)), df = n_a + n_b - 2
 
-    The two-sided p-value is 2 * P(T_df > |t|). The pooled test is more powerful but only
+    The two-sided p-value is twice the probability that a t-distributed variable with df degrees
+    of freedom exceeds $$abs(t)$$. The pooled test is more powerful but only
     valid when the two samples genuinely share the same variance -- Welch's version is
     the safer default since it reduces to Student's test when variances happen to be
     equal, but remains valid when they are not.
@@ -147,24 +148,25 @@ def get_two_sample_location_test(
     distribution (Mann-Whitney, Kolmogorov-Smirnov) or, paired by date, whether their
     differences are centred on zero (Wilcoxon signed-rank).
 
-    The formula is as follows, with n_a and n_b the sizes of the two samples:
+    The formula is as follows, with $$n_a$$ and $$n_b$$ the sizes of the two samples:
 
     - U = R_a - n_a * (n_a + 1) / 2
     - z_U = (U - n_a * n_b / 2 - 0.5 * sign(U - n_a * n_b / 2)) / sigma_U
     - sigma_U^2 = n_a * n_b / 12 * ((n + 1) - sum(t^3 - t) / (n * (n - 1)))
     - d_t = a_t - b_t
+    - W_pos = sum(Rank(abs(d_t)) * max(sign(d_t), 0))
     - z_W = (W_pos - m * (m + 1) / 4) / sigma_W
     - sigma_W^2 = m * (m + 1) * (2 * m + 1) / 24 - sum(t^3 - t) / 48
     - D = max(abs(F_a(x) - F_b(x)))
 
-    The Mann-Whitney test (U, z_U) uses R_a, the sum of the ranks of sample A in the pooled
-    sample (ties get their average rank), n = n_a + n_b and t the size of every group of
+    The Mann-Whitney test (U, $$z_U$$) uses $$R_a$$, the sum of the ranks of sample A in the pooled
+    sample (ties get their average rank), $$n = n_a + n_b$$ and t the size of every group of
     ties; the 0.5 continuity correction pulls U towards its mean. The Wilcoxon signed-rank
-    test (z_W) takes the differences d_t on the dates both have, zeros dropped, with W_pos
-    the sum of the ranks of abs(d_t) over the positive d_t and m the non-zero differences.
+    test ($$z_W$$) takes the differences $$d_t$$ on the dates both have, zeros dropped, with $$W_pos$$
+    the sum of the ranks of $$abs(d_t)$$ over the positive $$d_t$$ and m the non-zero differences.
     The Kolmogorov-Smirnov D is the largest gap over x between the two empirical distribution
     functions, with the p-value of the Kolmogorov distribution of the one-sample statistic
-    for n_a * n_b / (n_a + n_b) observations (rounded). The p-values are two-sided, from the
+    for $$n_a * n_b / (n_a + n_b)$$ observations (rounded). The p-values are two-sided, from the
     normal distribution for the Mann-Whitney and Wilcoxon tests.
 
     For more information about the methods, see the following papers:
@@ -268,18 +270,18 @@ def get_two_sample_dispersion_test(
     Calculate a two-sample test of equal variances: whether two samples are equally
     dispersed.
 
-    The formula is as follows, with n_a and n_b the sizes of the two samples and n = n_a + n_b:
+    The formula is as follows, with $$n_a$$ and $$n_b$$ the sizes of the two samples and $$n = n_a + n_b$$:
 
     - z_{i,j} = abs(x_{i,j} - bar(x_i))
     - W = (n - 2) * sum(i=1..2, n_i * (bar(z_i) - bar(z))^2) / sum((z_{i,j} - bar(z_i))^2)
     - T = ((n - 2) * ln(s_p^2) - sum(i=1..2, (n_i - 1) * ln(s_i^2))) / C
-    - where C = 1 + (sum(i=1..2, 1 / (n_i - 1)) - 1 / (n - 2)) / 3
+    - C = 1 + (sum(i=1..2, 1 / (n_i - 1)) - 1 / (n - 2)) / 3
 
-    W is the Levene statistic, F(1, n - 2) distributed, with bar(x_i) the mean of sample i,
-    bar(z_i) the mean of z_{i,j} in sample i and bar(z) its overall mean. The Brown-Forsythe
-    test is the same with bar(x_i) replaced by the median of sample i, which keeps the test
+    W is the Levene statistic, $$F(1, n - 2)$$ distributed, with $$bar(x_i)$$ the mean of sample i,
+    $$bar(z_i)$$ the mean of $$z_{i,j}$$ in sample i and $$bar(z)$$ its overall mean. The Brown-Forsythe
+    test is the same with $$bar(x_i)$$ replaced by the median of sample i, which keeps the test
     valid for fat-tailed returns. T is the Bartlett statistic, chi-squared with 1 degree of
-    freedom, with s_i^2 the sample variances and s_p^2 the pooled variance; it assumes normal
+    freedom, with $$s_i^2$$ the sample variances and $$s_p^2$$ the pooled variance; it assumes normal
     samples and rejects too often for fat-tailed returns.
 
     For more information about the methods, see the following papers:
@@ -381,12 +383,12 @@ def get_multiple_testing_adjustment(
     - Hochberg_i = min((m - j + 1) * p_j)
     - BH_i = min(m * p_j / j)
     - BY_i = min(c(m) * m * p_j / j)
-    - where c(m) = sum(k=1..m, 1 / k)
+    - c(m) = sum(k=1..m, 1 / k)
 
-    with p_i the i-th smallest p-value. Holm (step-down) takes the maximum over j <= i;
+    with $$p_i$$ the i-th smallest p-value. Holm (step-down) takes the maximum over $$j <= i$$;
     Hochberg (step-up, valid for independent or positively dependent tests),
     Benjamini-Hochberg (BH) and Benjamini-Yekutieli (BY, valid for any dependence between
-    the tests) take the minimum over j >= i.
+    the tests) take the minimum over $$j >= i$$.
 
     For more information about the methods, see the following papers:
 
@@ -515,7 +517,7 @@ def get_f_test(result_restricted: dict, result_unrestricted: dict) -> pd.Series:
     - F = ((RSS_restricted - RSS_unrestricted) / q) / (RSS_unrestricted / (n - k_unrestricted))
 
     Where `q = k_unrestricted - k_restricted` is the number of restrictions. Under the
-    null, `F` follows an F(q, n - k_unrestricted) distribution. A significant (low
+    null, `F` follows an $$F(q, n - k_unrestricted)$$ distribution. A significant (low
     p-value) result means the extra regressors meaningfully improve the fit and
     should not be dropped. This is the same nested-F construction used internally by
     `causality_model.get_granger_causality`, exposed here as a general-purpose
@@ -597,7 +599,7 @@ def get_wald_test(
     - W = (R @ beta_hat - r)' @ (R @ Cov(beta_hat) @ R')^-1 @ (R @ beta_hat - r)
 
     Which is chi-squared(q) distributed asymptotically. `W / q` also has a natural
-    small-sample F(q, n - k) interpretation and is reported alongside the chi-squared
+    small-sample $$F(q, n - k)$$ interpretation and is reported alongside the chi-squared
     version -- for a single restriction (`q = 1`) this F-statistic is an exact
     algebraic identity with the corresponding coefficient's own squared t-statistic
     (`F = t^2`), since both use the same `Cov(beta_hat)`. `Cov(beta_hat)` is the fit's
@@ -906,16 +908,16 @@ def get_grs_test(excess_returns: pd.DataFrame, factors: pd.DataFrame) -> pd.Seri
     - r_{i,t} = alpha_i + beta_i' * f_t + epsilon_{i,t}
     - hat(Sigma) = hat(epsilon)' * hat(epsilon) / T
     - hat(Omega) = sum(t=1..T, g_t * g_t') / T
-    - where g_t = f_t - bar(f)
+    - g_t = f_t - bar(f)
     - GRS = ((T - N - L) / N) * hat(alpha)' * hat(Sigma)^(-1) * hat(alpha) / (1 + bar(f)' * hat(Omega)^(-1) * bar(f))
     - hat(theta_p)^2 = bar(f)' * hat(Omega)^(-1) * bar(f)
     - hat(theta)^2 = hat(theta_p)^2 + hat(alpha)' * hat(Sigma)^(-1) * hat(alpha)
 
     with the regression for each asset i fitted by least squares on the T dates all assets
-    and factors have. hat(Sigma) is the covariance of the residuals and hat(Omega) that of
+    and factors have. $$hat(Sigma)$$ is the covariance of the residuals and $$hat(Omega)$$ that of
     the factors, both maximum likelihood estimates. GRS is F-distributed with N and
-    T - N - L degrees of freedom, for N assets and L factors. hat(theta_p)^2 and
-    hat(theta)^2 are the squared Sharpe ratios of the factors and of the factors and assets.
+    $$T - N - L$$ degrees of freedom, for N assets and L factors. $$hat(theta_p)^2$$ and
+    $$hat(theta)^2$$ are the squared Sharpe ratios of the factors and of the factors and assets.
 
     For more information, see the following paper:
 

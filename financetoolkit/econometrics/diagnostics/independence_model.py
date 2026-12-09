@@ -42,8 +42,8 @@ def get_runs_test_statistics(values: np.ndarray, cutoff: str = "mean") -> pd.Ser
     - Z = (R - E(R)) / sqrt(var(R))
     - P Value = 2 * (1 - Phi(abs(Z)))
 
-    with n_1 and n_2 the number of observations above and below the cutoff and R the number
-    of runs, one plus the number of times the side changes. Z is standard normal, with Phi
+    with $$n_1$$ and $$n_2$$ the number of observations above and below the cutoff and R the number
+    of runs, one plus the number of times the side changes. Z is standard normal, with $$Phi$$
     its distribution function.
 
     For more information, see the following paper:
@@ -138,16 +138,16 @@ def get_bds_test_statistics(
     - n_m = n - m + 1
     - C_m = 2 / (n_m * (n_m - 1)) * sum(prod(j=0..m-1, I_{s+j,t+j}))
     - K = sum(t=1..n, r_t^2 - r_t) / (n * (n - 1) * (n - 2))
-    - where r_t = sum(I_{s,t})
+    - r_t = sum(I_{s,t})
     - sigma_m^2 = 4 * (K^m + 2 * sum(j=1..m-1, K^(m - j) * C^(2 * j)) + (m - 1)^2 * C^(2 * m) - m^2 * K * C^(2 * m - 2))
     - W = sqrt(n_m) * (C_m - C_{1,m}^m) / sigma_m
     - P Value = 2 * (1 - Phi(abs(W)))
 
-    with the standard deviation of x taken with ddof = 1. C_m is the correlation integral
-    over the n_m histories of length m, its sum over all pairs s < t. C is C_1 over all n
-    observations and C_{1,m} is C_1 over the last n_m observations. The sum of r_t runs over
+    with the standard deviation of x taken with $$n - 1$$ in the denominator. $$C_m$$ is the correlation integral
+    over the $$n_m$$ histories of length m, its sum over all pairs $$s < t$$. C is $$C_1$$ over all n
+    observations and $$C_{1,m}$$ is $$C_1$$ over the last $$n_m$$ observations. The sum of $$r_t$$ runs over
     every s other than t, so K is the probability that two observations are both within
-    epsilon of a third. W is standard normal under independence, with Phi its distribution
+    $$epsilon$$ of a third. W is standard normal under independence, with $$Phi$$ its distribution
     function.
 
     The correlation integral of single observations over the same nₘ observations as Cₘ

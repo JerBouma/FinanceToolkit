@@ -46,9 +46,9 @@ def get_bond_forward_price(
 
     - Forward Price = (P + AI_0) * (1 + r * d / 360) - sum(c_k * (1 + r * (d - d_k) / 360)) - AI_T
 
-    where P is the clean price, AI_0 and AI_T the accrued interest today and on the forward
+    where P is the clean price, $$AI_0$$ and $$AI_T$$ the accrued interest today and on the forward
     date, r the repo rate (simple interest, actual/360), d the days to the forward date and
-    c_k the coupons paid d_k days from today. The difference P - Forward Price is the carry
+    $$c_k$$ the coupons paid $$d_k$$ days from today. The difference $$P - Forward Price$$ is the carry
     (the drop): positive when the coupon income exceeds the financing cost.
 
     Referenced against:
@@ -99,9 +99,9 @@ def get_implied_repo_rate(
 
     - Implied Repo Rate = (F + AI_T + sum(c_k) - (P + AI_0)) / ((P + AI_0) * d / 360 - sum(c_k * (d - d_k) / 360))
 
-    which inverts get_bond_forward_price: the coupons received in between earn the implied
+    which inverts `get_bond_forward_price`: the coupons received in between earn the implied
     repo rate until the forward date. Without coupons in between it is
-    ((F + AI_T) / (P + AI_0) - 1) * 360 / d.
+    $$((F + AI_T) / (P + AI_0) - 1) * 360 / d$$.
 
     Shares similar logic:
     - rateslib, FixedRateBond.repo_from_fwd: https://rateslib.com/py/en/3.0.x/api/rateslib.instruments.FixedRateBond.html#rateslib.instruments.FixedRateBond.repo_from_fwd
@@ -226,14 +226,14 @@ def get_futures_basis(
     - Net Basis = Forward Price - F * CF
     - Implied Repo Rate = (F * CF + AI_T + sum(c_k) - (P + AI_0)) / ((P + AI_0) * d / 360 - sum(c_k * (d - d_k) / 360))
 
-    where the prices are per 100 of par, the carry is the coupon income less the financing
-    cost to delivery (see get_bond_forward_price) and the implied repo rate the repo rate at
-    which buying the deliverable and delivering it against the futures breaks even (see
-    get_implied_repo_rate with F * CF as the forward price), with AI_0 the accrued interest
-    today, d the days to delivery and c_k the coupons paid d_k days from today. P is the clean price, F the futures
-    price, CF the conversion factor (see get_conversion_factor) and AI_T the accrued interest on the delivery date.
-    The cheapest to deliver is the deliverable with the highest implied repo rate, which is the one with the lowest
-    net basis. The net basis is the value of the short's options on what and when to deliver, which this leaves out.
+    where the prices are per 100 of par, the carry is the coupon income less the financing cost to delivery (see
+    `get_bond_forward_price`) and the implied repo rate the repo rate at which buying the deliverable and delivering it
+    against the futures breaks even (see `get_implied_repo_rate` with $$F * CF$$ as the forward price), with $$AI_0$$ the
+    accrued interest today, d the days to delivery and $$c_k$$ the coupons paid $$d_k$$ days from today. P is the clean
+    price, F the futures price, CF the conversion factor (see `get_conversion_factor`) and $$AI_T$$ the accrued interest
+    on the delivery date. The cheapest to deliver is the deliverable with the highest implied repo rate, which is the one
+    with the lowest net basis. The net basis is the value of the short's options on what and when to deliver, which this
+    leaves out.
 
     Shares similar logic:
     - FinancePy, BondFuture.gross_basis: https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/products/bonds/bond_future.py#L209

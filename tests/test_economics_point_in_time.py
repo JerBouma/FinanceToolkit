@@ -276,3 +276,94 @@ def test_the_toolkit_passes_point_in_time_on():
     )
 
     assert toolkit.economics._point_in_time
+
+
+# Payrolls as first published around the turn of 2023, with the day each report came out.
+TURN_OF_THE_YEAR = {
+    "2023-10-01": ("156874", "2023-11-03"),
+    "2023-11-01": ("157087", "2023-12-08"),
+    "2023-12-01": ("157232", "2024-01-05"),
+    "2024-01-01": ("157700", "2024-02-02"),
+    "2024-02-01": ("157975", "2024-03-08"),
+}
+
+
+def fake_fred_in_range(url, timeout=30):
+    """A FRED API that answers the first releases observed between observation_start and observation_end."""
+    start = re.search(r"observation_start=([\d-]+)", url).group(1)
+    end = re.search(r"observation_end=([\d-]+)", url).group(1)
+    return Response(
+        [
+            {"realtime_start": published, "date": date, "value": value}
+            for date, (value, published) in TURN_OF_THE_YEAR.items()
+            if start <= date <= end
+        ]
+    )
+
+
+@pytest.mark.parametrize(
+    ("start_date", "end_date", "expected"),
+    [
+        ("2024-01-01", "2024-02-29", {"2024-01-05": 157232, "2024-02-02": 157700}),
+        (
+            "2023-12-01",
+            "2024-02-29",
+            {"2023-12-08": 157087, "2024-01-05": 157232, "2024-02-02": 157700},
+        ),
+        ("2024-01-01", "2024-01-31", {"2024-01-05": 157232}),
+    ],
+)
+def test_both_dates_apply_to_the_publication_day(
+    monkeypatch, start_date, end_date, expected
+):
+    monkeypatch.setattr(fred_model, "get_request", fake_fred_in_range)
+
+    payrolls = Economics(
+        start_date=start_date,
+        end_date=end_date,
+        fred_api_key=FRED_KEY,
+        point_in_time=True,
+        use_cached_data=False,
+    ).get_nonfarm_payrolls()
+
+    # December's report of 5 January lies in every range, although December lies before two of the starts, and
+    # November's report of 8 December only in the range that starts on 1 December.
+    assert payrolls["United States"].to_dict() == {
+        pd.Timestamp(day): value for day, value in expected.items()
+    }
+
+
+def test_growth_of_the_first_release_in_the_range_takes_the_month_before(
+    monkeypatch,
+):
+    monkeypatch.setattr(fred_model, "get_request", fake_fred_in_range)
+
+    growth = Economics(
+        start_date="2024-01-01",
+        end_date="2024-01-31",
+        fred_api_key=FRED_KEY,
+        point_in_time=True,
+        use_cached_data=False,
+    ).get_nonfarm_payrolls(growth=True)
+
+    assert growth["United States"].tolist() == pytest.approx(
+        [round(157232 / 157087 - 1, 4)]
+    )
+
+
+def test_a_range_without_a_release_says_so(monkeypatch, caplog):
+    monkeypatch.setattr(fred_model, "get_request", fake_fred_in_range)
+
+    payrolls = Economics(
+        start_date="2024-01-06",
+        end_date="2024-02-01",
+        fred_api_key=FRED_KEY,
+        point_in_time=True,
+        use_cached_data=False,
+    ).get_nonfarm_payrolls()
+
+    assert payrolls.empty
+    assert (
+        "get_nonfarm_payrolls has no release published between 2024-01-06 and "
+        "2024-02-01 with point_in_time=True" in caplog.text
+    )

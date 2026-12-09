@@ -78,7 +78,7 @@ def get_vasicek_loss_distribution(
 
     In a portfolio of many small loans with the same default probability p and asset
     correlation ρ the share of loans that default given the factor is no longer random, it
-    is p(Z), so the loss distribution is that of p(Z) over the factor. It is the
+    is $$p(Z)$$, so the loss distribution is that of $$p(Z)$$ over the factor. It is the
     distribution behind the Basel II and III internal ratings-based capital formula, which
     takes its 99.9% quantile.
 
@@ -88,10 +88,11 @@ def get_vasicek_loss_distribution(
     - F(x) = 1 if x >= 1 - R
     - F(x) = 0 if x < 0
 
-    where F(x) = P(L ≤ x) is the probability that the loss is at most x, the first line holding
-    for 0 ≤ x < 1 - R, Phi_inv the inverse of Phi, L is the portfolio loss as a share of its notional, R the recovery
-    rate (so a share θ of defaults loses (1 - R) θ), Φ the standard normal distribution and Φ⁻¹ its inverse. The mean
-    loss is (1 - R) p whatever the correlation; the correlation spreads it out.
+    where $$F(x)$$ is the probability that the loss L is at most x, the first line holding for x
+    from 0 up to (not including) $$1 - R$$, L is the portfolio loss as a share of its notional, R the
+    recovery rate (so a share $$theta$$ of defaults loses $$(1 - R) * theta$$), $$Phi$$ the standard
+    normal distribution and $$Phi_inv$$ its inverse. The mean loss is $$(1 - R) * p$$ whatever the
+    correlation; the correlation spreads it out.
 
     For more information, see the following sources:
 
@@ -161,9 +162,9 @@ def get_vasicek_loss_density(
 
     - f(x) = 1 / (1 - R) * sqrt((1 - rho) / rho) * exp(0.5 * Phi_inv(theta)^2 - (Phi_inv(p) - sqrt(1 - rho) *
       Phi_inv(theta))^2 / (2 * rho))
-    - where theta = x / (1 - R)
+    - theta = x / (1 - R)
 
-    for 0 < x < 1 - R, and f(x) = 0 elsewhere, with Phi_inv the inverse standard normal
+    for 0 < x < 1 - R, and $$f(x) = 0$$ elsewhere, with $$Phi_inv$$ the inverse standard normal
     distribution function, p the default probability, ρ the asset correlation and R the recovery rate.
 
     For more information, see the following sources:
@@ -232,7 +233,7 @@ def get_vasicek_tranche_loss(
     the tranche notional: how much of the tranche the portfolio's defaults are expected to
     wipe out.
 
-    A tranche from the attachment K_1 to the detachment K_2 absorbs the portfolio losses
+    A tranche from the attachment $$K_1$$ to the detachment $$K_2$$ absorbs the portfolio losses
     between them; the share of it that survives, 1 - the expected loss, is the tranche
     survival probability with which its premium leg is valued like a CDS (O'Kane, 2008, ch.
     12). Given the factor the loss is certain, so the expectation is a single integral,
@@ -244,14 +245,14 @@ def get_vasicek_tranche_loss(
     - E(min(L, K)) = K * Phi(A) + (1 - R) * Integral(A, Infinity, Phi((Phi_inv(p) - sqrt(rho) * z) / sqrt(1 - rho)) *
       phi(z)) if K < 1 - R
     - E(min(L, K)) = (1 - R) * p if K >= 1 - R
-    - where A = (Phi_inv(p) - sqrt(1 - rho) * Phi_inv(K / (1 - R))) / sqrt(rho)
+    - A = (Phi_inv(p) - sqrt(1 - rho) * Phi_inv(K / (1 - R))) / sqrt(rho)
 
-    where L = (1 - R) p(Z) is the conditional loss, which exceeds K when the factor Z falls
-    below A, Integral(a, b, f) the integral of f over z from a to b, phi and Phi the standard
-    normal density and distribution, Phi_inv the inverse of Phi, p the default
+    where L = (1 - R) $$p(Z)$$ is the conditional loss, which exceeds K when the factor Z falls
+    below A, $$Integral(a, b, f)$$ the integral of f over z from a to b, $$phi$$ and $$Phi$$ the standard
+    normal density and distribution, $$Phi_inv$$ the inverse of $$Phi$$, p the default
     probability, ρ the asset correlation and R the recovery rate. The integral is evaluated
-    with adaptive quadrature. Over the whole capital structure (K_1 = 0, K_2 = 1) the
-    tranche losses add up to the portfolio's expected loss (1 - R) p.
+    with adaptive quadrature. Over the whole capital structure ($$K_1 = 0$$, $$K_2 = 1$$) the
+    tranche losses add up to the portfolio's expected loss ($$1 - R$$) p.
 
     For more information, see the following sources:
 
@@ -445,14 +446,14 @@ def get_portfolio_loss_distribution(
     - Loss Probability(l) = Integral(-Infinity, Infinity, P_N(l) * phi(z))
 
     where the first line is the conditional default probability of the Gaussian copula and the
-    second that of the Student-t copula, with w a chi-squared variable with nu degrees of freedom.
-    P_k(l) is the probability of a loss of l units on the first k names given the factor z,
-    Loss Probability(l) = P(L = l) and Integral(a, b, f) the integral of f over z from a to b
-    (and over w for the Student-t copula). Here p_i is the default probability of name i, rho_i
-    its correlation with the factor, Phi and phi the standard normal distribution and density,
-    Phi_inv the inverse of Phi, t_inv the inverse Student-t distribution with nu degrees of
-    freedom and u_k the loss of
-    name k in loss units: its loss given default N_k (1 - R_k) divided by the loss unit and
+    second that of the Student-t copula, with w a chi-squared variable with $$nu$$ degrees of freedom.
+    $$P_k(l)$$ is the probability of a loss of l units on the first k names given the factor z,
+    Loss Probability(l) = P(L = l) and $$Integral(a, b, f)$$ the integral of f over z from a to b
+    (and over w for the Student-t copula). Here $$p_i$$ is the default probability of name i, $$rho_i$$
+    its correlation with the factor, $$Phi$$ and $$phi$$ the standard normal distribution and density,
+    $$Phi_inv$$ the inverse of $$Phi$$, $$t_inv$$ the inverse Student-t distribution with $$nu$$ degrees of
+    freedom and $$u_k$$ the loss of
+    name k in loss units: its loss given default $$N_k$$ ($$1 - R_k$$) divided by the loss unit and
     rounded to a whole number. The integrals use Gauss-Hermite nodes for the factor and
     generalised Gauss-Laguerre nodes for the chi-squared scale.
 
@@ -573,7 +574,7 @@ def get_tranche_expected_loss(
     loss distribution (`get_portfolio_loss_distribution`): how much of the tranche the
     portfolio's defaults are expected to wipe out.
 
-    The tranche from the attachment K_1 to the detachment K_2 absorbs the portfolio losses
+    The tranche from the attachment $$K_1$$ to the detachment $$K_2$$ absorbs the portfolio losses
     between them; 1 - the expected loss is the tranche survival probability, with which the
     premium and protection legs of a tranche are valued like those of a CDS (O'Kane, 2008,
     ch. 12). The tranche losses of the whole capital structure, weighted by their widths,
@@ -656,9 +657,9 @@ def get_nth_to_default_probability(
 
     - P_n = 1 - sum(k=0..n-1, Pr(k))
 
-    with P_n = P(N ≥ n) the probability of at least n defaults, Pr(k) = P(N = k) that of
-    exactly k defaults, N the number of defaults to the horizon in the one-factor copula. Without
-    correlation the first-to-default probability is 1 - PROD(1 - p_i).
+    with $$P_n$$ the probability of at least n defaults, $$Pr(k)$$ that of exactly k defaults and N
+    the number of defaults to the horizon in the one-factor copula. Without correlation the
+    first-to-default probability is $$1 - prod(i=1..m, 1 - p_i)$$ over the m names.
 
     For more information, see the following sources:
 
@@ -736,7 +737,7 @@ def get_nth_to_default_swap(
 ) -> pd.Series:
     """
     Calculate the par spread and value of an nth-to-default basket swap: what protection
-    that pays (1 - R) of the notional at the nth default among the names of the basket costs
+    that pays ($$1 - R$$) of the notional at the nth default among the names of the basket costs
     and is worth, a CDS whose premium is paid until that default.
 
     The time of the nth default has a survival curve of its own, the probability of fewer
@@ -752,10 +753,10 @@ def get_nth_to_default_swap(
     - p_i(t) = 1 - Q_i(t)
     - lambda_{n,k} = -ln(Q_n(t_k) / Q_n(t_{k-1})) / (t_k - t_{k-1})
 
-    on the premium dates t_k, with P_n(t) = P(N(t) ≥ n) the probability of at least n defaults
+    on the premium dates $$t_k$$, with $$P_n(t)$$ the probability of at least n defaults
     by t. The par spread, RPV01, legs and upfront follow as for a single-name CDS on the hazard
-    rates lambda_n. Here Q_i is the survival curve of name i (piecewise flat hazard rates, see
-    `credit_curve_model.get_survival_probability`) and N(t) the number of defaults by t. All
+    rates $$lambda_n$$. Here $$Q_i$$ is the survival curve of name i (piecewise flat hazard rates, see
+    `credit_curve_model.get_survival_probability`) and $$N(t)$$ the number of defaults by t. All
     names share one recovery rate and the same notional, so the payout does not depend on
     which name defaults nth. The zero curve is annually compounded; the hazard rates are
     continuous and per year.

@@ -52,7 +52,7 @@ class OptionsBase:
         """
         Initializes the Options Controller Class. The Options module is meant to calculate important options
         metrics such as the First, Second and Third Order Greeks, the Black Scholes Model and the Option
-        Chains as well as Implied Volatilities, Breeden—Litzenberger and more.
+        Chains as well as Implied Volatilities, Breeden-Litzenberger and more.
 
         Each dataset is either the data itself or a function without arguments that retrieves
         it, which is called when a calculation first needs that dataset. The Toolkit passes
@@ -65,8 +65,9 @@ class OptionsBase:
                 historical data. Defaults to pd.DataFrame().
             annual_historical (pd.DataFrame | Callable[[], pd.DataFrame], optional): The annual
                 historical data. Defaults to pd.DataFrame().
-            risk_free_rate (pd.DataFrame | Callable[[], pd.DataFrame], optional): The risk free rate, a Treasury yield quoted on a
-                semi-annual bond-equivalent basis ("Adj Close" column) that is converted to continuous
+            risk_free_rate (pd.DataFrame | Callable[[], pd.DataFrame], optional): The risk free rate,
+                a Treasury yield quoted on a semi-annual bond-equivalent basis, or a euro spot rate
+                converted to that basis ("Adj Close" column), that is converted to continuous
                 compounding. Every maturity goes through this conversion, so the 13-week bill rate,
                 quoted as a discount rate, is approximated as a bond-equivalent yield.
                 Defaults to pd.DataFrame().
@@ -221,10 +222,10 @@ class OptionsBase:
         if not isinstance(risk_free_rate, pd.DataFrame):
             risk_free_rate = risk_free_rate()
         # The Toolkit's risk-free rate is a US Treasury yield (the 10-year by default, set with the
-        # Toolkit's risk_free_rate parameter: '13w', '5y', '10y' or '30y'), quoted on a semi-annual
-        # bond-equivalent basis. The option formulas discount continuously through e^(-r * t), so
-        # the yield is converted to its continuously compounded equivalent once, here. The '13w'
-        # rate (^IRX) is a bill discount rate rather than a bond-equivalent yield, and the rate
+        # Toolkit's risk_free_rate parameter) quoted on a semi-annual bond-equivalent basis, or a euro
+        # spot rate the Toolkit converts to that basis. The option formulas discount continuously
+        # through e^(-r * t), so the yield is converted to its continuously compounded equivalent
+        # once, here. The '13w' rate (^IRX) is a bill discount rate rather than a bond-equivalent yield, and the rate
         # arrives here without its maturity, so it goes through the same semi-annual conversion;
         # a 13-week discount rate of 5% sits 13 basis points below its bond-equivalent yield,
         # which makes the '13w' rate an approximation.  # noqa: E501
@@ -276,7 +277,7 @@ class OptionsBase:
     def _pricing_date(self, start_date: str | None) -> pd.Period:
         """
         The date the theoretical option values start from: the last date of the historical
-        data, or the last trading day on or before start_date, so that a weekend or holiday
+        data, or the last trading day on or before `start_date`, so that a weekend or holiday
         uses the close before it rather than being rejected.
 
         Args:
@@ -389,7 +390,7 @@ class OptionsBase:
         """
         The dividend yield of a ticker on a pricing date: the dividends of the 365 days up to
         that date over its close, or the latest annual yield when there are no daily prices,
-        converted to the continuously compounded ln(1 + q) the option formulas discount with.
+        converted to the continuously compounded $$ln(1 + q)$$ the option formulas discount with.
 
         Args:
             ticker (str): The ticker.
@@ -416,9 +417,9 @@ class OptionsBase:
         self, ticker: str, date: pd.Period, horizon_days: int
     ) -> pd.Series:
         """
-        The cash dividends a ticker is expected to pay in the horizon_days after a pricing
+        The cash dividends a ticker is expected to pay in the `horizon_days` after a pricing
         date, projected from the dividends it paid up to that date (see
-        options_model.get_projected_dividends). A price history without dividends projects
+        `options_model.get_projected_dividends`). A price history without dividends projects
         none.
 
         Args:
@@ -453,7 +454,7 @@ class OptionsBase:
         """
         The expiration dates of the tickers together, in date order, so a date one ticker
         lists is valid for the analysis (the tickers without it are left out). With
-        shared_first, only the dates every ticker lists, when they have any in common.
+        `shared_first`, only the dates every ticker lists, when they have any in common.
         """
         dates_per_ticker = [
             dates for dates in self._expiration_dates().values() if dates
@@ -478,24 +479,23 @@ class OptionsBase:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Get the Option Chains: the currently available options of each ticker as reported by
+        Get the Option Chains: the available options of each ticker as reported by
         Yahoo Finance, with their prices, volume, open interest and implied volatility.
 
-        This returns the Expiration Date, Contract Symbol, Last Trade Date, Last Price, Bid,
-        Ask, Change, Percent Change, Volume, Open Interest, Implied Volatility, whether the
-        option is In The Money and the Currency.
+        An option chain is the list of all option contracts listed on an underlying, the calls and the puts, by
+        expiration date and strike price. For each contract it shows the last traded price, the bid and the ask,
+        the change on the day, the volume and open interest, the implied volatility and whether the option is in
+        the money. The chains come from Yahoo Finance.
 
-        Every ticker has its own expiration dates (one lists weekly options, another only
-        monthly ones). Without an expiration date each ticker shows its nearest expiry; with
-        one, a ticker that has no options expiring on that date is left out with a warning
-        that lists its own expiration dates.
+        The chain shows where the market prices an underlying's options: the bid-ask spread and the open interest
+        say how liquid a contract is, and the implied volatilities across strikes and expirations form the
+        volatility smile and term structure that option models are calibrated to.
 
-        The data comes from Yahoo Finance. When Yahoo Finance has no options for a ticker,
-        it is advised to use the theoretical calculations as provided by the
-        Black Scholes Model as well as the Greeks to get a better understanding of the
-        option prices over time.
+        Every ticker has its own expiration dates: one lists weekly options, another only monthly ones. When Yahoo
+        Finance has no options for a ticker, the theoretical prices of the Black-Scholes model and the Greeks give
+        an understanding of what its options would be worth over time.
 
-        Also known as: calls, puts, strike prices, expiry dates, option data.
+        Also known as: options chain.
 
         Data source:
         - Yahoo Finance, option chains (options):
@@ -526,6 +526,13 @@ class OptionsBase:
             Volatility, In The Money and Currency) as the columns. When every ticker shares
             the expiration date, it is also stored as the DataFrame's name. If
             show_expiration_dates is True, it returns the expiration dates instead.
+
+        Notes:
+        - The columns are the Expiration Date, Contract Symbol, Last Trade Date, Last Price, Bid, Ask, Change,
+          Percent Change, Volume, Open Interest, Implied Volatility, In The Money and Currency.
+        - Without an expiration date each ticker shows its nearest expiry; with one, a ticker that has no options
+          expiring on that date is left out with a warning that lists its own expiration dates.
+        - Related measures: `get_black_scholes_model`, `collect_all_greeks`.
 
         As an example:
 
@@ -630,18 +637,16 @@ class OptionsBase:
 
         if strike_price_range is not None:
             # The strikes around the current price, where the trading (and the question) is.
-            current_prices = pd.Series(
-                {
-                    ticker: self._spot_price(ticker, option_chains.loc[ticker])
-                    for ticker in option_chains.index.get_level_values(0).unique()
-                }
+            option_chains = helpers.keep_strikes_near_price(
+                option_chains,
+                pd.Series(
+                    {
+                        ticker: self._spot_price(ticker, option_chains.loc[ticker])
+                        for ticker in option_chains.index.get_level_values(0).unique()
+                    }
+                ),
+                strike_price_range,
             )
-            spot = option_chains.index.get_level_values(0).map(current_prices)
-            strikes = option_chains.index.get_level_values(1)
-            option_chains = option_chains[
-                (strikes >= spot * (1 - strike_price_range))
-                & (strikes <= spot * (1 + strike_price_range))
-            ]
 
         option_chains = option_chains.drop(columns="Underlying Price", errors="ignore")
 
@@ -655,7 +660,7 @@ class OptionsBase:
         The time the live option chains are valued at, or _valuation_time when it is set.
         While the exchange is open that is the current time in New York; while it is closed,
         the 16:00 close of the latest weekday in the historical data, as the quotes are
-        those of that session (see helpers.get_valuation_time). The time to expiration runs
+        those of that session (see `helpers.get_valuation_time`). The time to expiration runs
         from it to 16:00 New York time on the expiration date.
         """
         if self._valuation_time is not None:
@@ -703,5 +708,5 @@ class Options(
     """
     The Options module is meant to calculate important options metrics such as the
     First, Second and Third Order Greeks, the Black Scholes Model and the Option Chains as well as
-    Implied Volatilities, Breeden—Litzenberger and more.
+    Implied Volatilities, Breeden-Litzenberger and more.
     """

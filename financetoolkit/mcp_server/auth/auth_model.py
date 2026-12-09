@@ -1,4 +1,4 @@
-"""Per-request Financial Modeling Prep and FRED API key resolution and OAuth 2.1 authentication for hosted deployments."""
+"""Per-request Financial Modeling Prep API key resolution and OAuth 2.1 authentication for hosted deployments."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ import re
 import secrets
 import threading
 import time
+from string import Template
 from typing import Any
 from urllib.parse import urlencode, urlsplit
 
@@ -23,6 +24,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 
+from financetoolkit.mcp_server.auth.setup_steps_model import render_full_steps
 from financetoolkit.mcp_server.setup.setup_model import get_global_env_path
 from financetoolkit.utilities.logger_model import get_logger
 
@@ -45,7 +47,6 @@ _MAX_PENDING_CODES_PER_CLIENT = 20
 # a megabyte, and every pending code keeps its fields in memory.
 FIELD_LIMITS = {
     "fmp_api_key": 128,
-    "fred_api_key": 128,
     # A registered client_id carries its redirect URIs (see register_client).
     "client_id": 4096,
     "redirect_uri": 2048,
@@ -85,7 +86,7 @@ PAGE_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "no-referrer",
     "Content-Security-Policy": (
-        "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; "
+        "default-src 'none'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; "
         "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
     ),
 }
@@ -106,585 +107,321 @@ _QUERY_NAMES: tuple[str, ...] = (
     "fmp_key",
 )
 
-# Checked in order for the optional FRED key used by Economics/FixedIncome.
-_FRED_HEADER_NAMES: tuple[str, ...] = ("x-fred-api-key",)
+# The pages a browser sees: the server's address and /mcp, the sign-in page of the OAuth flow,
+# its error page and the usage page share one frame (header, footer and styles) that follows
+# the website's design, in light or dark with the browser's setting. MCP clients never see them;
+# they ask for JSON or an event stream. Each page loads only the font and the icon of this
+# server; the assistants' logos are inline SVG.
+SERVER_URL = "https://financetoolkit.jeroenbouma.com/mcp"
+SETUP_GUIDE_URL = "https://www.jeroenbouma.com/projects/financetoolkit/mcp"
+# Lobe Icons (MIT, licence next to the files).
+_LOGO_PATH = pathlib.Path(__file__).parent / "static" / "logos"
+LOGOS = {
+    f"logo_{name}": (_LOGO_PATH / f"{name}.svg").read_text().strip()
+    for name in ("openai", "claude", "gemini", "grok", "copilot")
+}
 
-# Query-string parameter names checked in order for the FRED API key.
-_FRED_QUERY_NAMES: tuple[str, ...] = (
-    "fred_api_key",
-    "fred_key",
+PAGE_STYLE = """
+@font-face { font-family: "Inter"; font-style: normal; font-weight: 400 700; font-display: swap;
+    src: url("/fonts/inter-latin.woff2") format("woff2"); }
+:root { --bg: linear-gradient(135deg, #0f172a 0%, #020617 100%); --text: #f8fafc; --text-2: #cbd5e1; --muted: #94a3b8;
+        --accent: #38bdf8; --card: rgba(30, 41, 59, 0.6); --border: rgba(255, 255, 255, 0.1); --hover: rgba(56, 189, 248, 0.3);
+        --chip: rgba(56, 189, 248, 0.14); --code: rgba(148, 163, 184, 0.1); --on-accent: #0b1220; --plate: #fff;
+        --shadow: 0 10px 30px rgba(0, 0, 0, 0.25); --danger: #f87171; color-scheme: dark; }
+@media (prefers-color-scheme: light) {
+  :root { --bg: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%); --text: #0f172a; --text-2: #334155; --muted: #64748b;
+          --accent: #0284c7; --card: rgba(255, 255, 255, 0.85); --border: rgba(15, 23, 42, 0.1); --hover: rgba(2, 132, 199, 0.4);
+          --chip: rgba(2, 132, 199, 0.1); --code: rgba(15, 23, 42, 0.05); --on-accent: #fff; --shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
+          --danger: #dc2626; color-scheme: light; }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; min-height: 100vh; background: var(--bg); background-attachment: fixed; color: var(--text);
+       font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.5; }
+a { color: var(--accent); }
+.i { width: 18px; height: 18px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round;
+    stroke-linejoin: round; }
+.top { display: flex; align-items: center; gap: 10px; max-width: 60rem; margin: 0 auto; padding: 18px 16px 0;
+    font-weight: 700; }
+.top img { width: 28px; height: 28px; border-radius: 8px; }
+.top span { color: var(--muted); font-weight: 500; }
+.top a { color: inherit; text-decoration: none; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 11px 16px; border: 0;
+    border-radius: 10px;
+       background: var(--accent); color: var(--on-accent); font: inherit; font-size: 0.95rem; font-weight: 700; text-decoration: none;
+       cursor: pointer; transition: filter .15s ease, transform .15s ease; }
+.btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.btn .i { width: 16px; height: 16px; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.84em; }
+.foot { max-width: 60rem; margin: 0 auto; padding: 0 16px 32px; color: var(--muted); font-size: 0.82rem;
+    text-align: center; }
+.foot a { color: var(--muted); text-decoration: none; margin: 0 6px; }
+.foot a:hover { color: var(--accent); }
+"""
+
+PAGE_HEAD = Template("""<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>$title</title>
+<meta name="description" content="$description">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
+<link rel="icon" type="image/png" sizes="512x512" href="/oauth/icon">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+""")
+
+PAGE_HEADER = (
+    '<header class="top"><a href="/mcp"><img src="/oauth/icon" alt=""></a>'
+    '<a href="/mcp">Finance Toolkit</a><span>MCP server</span></header>\n'
 )
 
-# The page a browser gets at the server's address and at /mcp: how to connect, with a link to
-# the full documentation. MCP clients never see it; they ask for JSON or an event stream.
-ROOT_PAGE = """<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Finance Toolkit MCP</title>
-    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png">
-    <link rel="icon" type="image/png" sizes="512x512" href="/oauth/icon">
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-    <style>
-        body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
-               background: linear-gradient(135deg, #0f172a 0%, #020617 100%); color: #f8fafc;
-               font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
-        main { max-width: 40rem; padding: 2.5rem 1.5rem; }
-        .head { display: flex; align-items: center; gap: 1rem; }
-        .head img { width: 3.5rem; height: 3.5rem; border-radius: 0.9rem; }
-        h1 { font-size: 2rem; margin: 0; }
-        h1 span { color: #38bdf8; }
-        p { color: #cbd5e1; line-height: 1.6; }
-        ol { color: #cbd5e1; line-height: 1.7; padding-left: 1.3rem; }
-        li { margin-bottom: 0.6rem; }
-        strong { color: #f8fafc; }
-        .url { display: flex; align-items: center; gap: 0.5rem; margin: 0.5rem 0; padding: 0.7rem 0.9rem; border-radius: 0.6rem;
-               background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(56, 189, 248, 0.45);
-               font-family: ui-monospace, "JetBrains Mono", monospace; font-size: 0.95rem; color: #f8fafc; word-break: break-all; }
-        code { font-family: ui-monospace, "JetBrains Mono", monospace; color: #e2e8f0; }
-        .button { display: inline-block; margin-top: 0.8rem; padding: 0.75rem 1.4rem; border-radius: 0.6rem; font-weight: 600;
-                  color: #fff; text-decoration: none; background: linear-gradient(135deg, #0284c7, #2563eb); }
-        .muted { color: #94a3b8; font-size: 0.9rem; }
-    </style>
-</head>
-<body>
-<main>
-    <div class="head"><img src="/oauth/icon" alt=""><h1>Finance Toolkit <span>MCP</span></h1></div>
-    <p>This address is an MCP server: it gives AI assistants such as Claude, Copilot and Cursor the
-    Finance Toolkit's 1400+ transparent financial metrics. It is meant to be added to an MCP client
-    rather than opened in a browser.</p>
-    <ol>
-        <li><strong>Add the server</strong> to your MCP client as a remote (HTTP) server, with this URL:
-            <div class="url">https://financetoolkit.jeroenbouma.com/mcp</div>
-            In Claude: Settings &rarr; Connectors &rarr; Add custom connector.</li>
-        <li><strong>Sign in once.</strong> On first use, a page asks for a Financial Modeling Prep API key
-            (and optionally a FRED key); your client remembers it.</li>
-        <li><strong>Ask away,</strong> for example &ldquo;Compare Apple&rsquo;s and Microsoft&rsquo;s return on equity&rdquo;.</li>
-    </ol>
-    <p class="muted">Prefer to run it locally? <code>uvx --from "financetoolkit[mcp]" financetoolkit-mcp-setup</code>
-    sets up your client and API key.</p>
-    <a class="button" href="https://www.jeroenbouma.com/projects/financetoolkit/mcp">Setup guide and documentation</a>
-</main>
-</body>
-</html>
-"""
+PAGE_FOOTER = (
+    '<footer class="foot">Open source under the MIT license &middot; by Jeroen Bouma<br>\n'
+    f'<a href="{SETUP_GUIDE_URL}">Setup guide</a>'
+    '<a href="https://www.jeroenbouma.com/projects/financetoolkit/docs">Documentation</a>'
+    '<a href="https://www.jeroenbouma.com/privacy">Privacy</a>'
+    '<a href="https://github.com/JerBouma/FinanceToolkit">GitHub</a></footer>\n'
+)
 
-HTML_TEMPLATE = """<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Finance Toolkit &middot; Authorize</title>
-    <link rel="icon" type="image/png" href="/oauth/icon">
-    <style>
-        *, *::before, *::after {{
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }}
 
-        :root {{
-            --accent: #38bdf8;
-            --accent-dark: #0284c7;
-            --text-primary: #f8fafc;
-            --text-secondary: #cbd5e1;
-            --text-muted: #94a3b8;
-            --card-bg: rgba(30, 41, 59, 0.6);
-            --card-border: rgba(255, 255, 255, 0.1);
-            --input-bg: rgba(15, 23, 42, 0.5);
-            --input-border: rgba(255, 255, 255, 0.1);
-            --btn-gradient: linear-gradient(135deg, #0284c7, #2563eb);
-            --btn-gradient-hover: linear-gradient(135deg, #0369a1, #1d4ed8);
-            --btn-shadow: rgba(37, 99, 235, 0.4);
-        }}
+def framed_page(
+    title: str, description: str, style: str, body: str, extra_head: str = ""
+) -> str:
+    """
+    Put a page's body in the frame every page of the server shares: the head, the shared
+    styles with the page's own, the header and the footer. The result ends at the footer,
+    so a page can add its script before closing it with "</body></html>".
+    """
+    return (
+        PAGE_HEAD.substitute(title=title, description=description)
+        + extra_head
+        + "<style>"
+        + PAGE_STYLE
+        + style
+        + "</style>\n</head>\n<body>\n"
+        + PAGE_HEADER
+        + body
+        + "\n"
+        + PAGE_FOOTER
+    )
 
-        body {{
-            font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-            background: linear-gradient(135deg, #0f172a 0%, #020617 100%);
-            background-attachment: fixed;
-            color: var(--text-primary);
-            min-height: 100vh;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            padding: 24px 16px;
-            position: relative;
-            overflow-x: hidden;
-        }}
 
-        .glow {{
-            position: fixed;
-            border-radius: 50%;
-            filter: blur(70px);
-            pointer-events: none;
-            z-index: 0;
-        }}
+ROOT_PAGE = Template(
+    framed_page(
+        "Finance Toolkit MCP",
+        "Add the Finance Toolkit MCP server to ChatGPT, Claude, Gemini, Grok, Microsoft Copilot "
+        "and other AI assistants.",
+        """
+main { max-width: 60rem; margin: 0 auto; padding: 2.4rem 16px 3rem; }
+.hero h1 { margin: 0; font-size: clamp(1.9rem, 5vw, 2.6rem); line-height: 1.15; letter-spacing: -0.02em; }
+.hero h1 span { color: var(--accent); }
+.hero .lead { max-width: 44rem; margin: 0.9rem 0 0; color: var(--text-2); font-size: 1.06rem; line-height: 1.65; }
+.facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 1.6rem 0 0; }
+.fact { padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--card); }
+.fact strong { display: block; font-size: 1.15rem; }
+.fact span { color: var(--muted); font-size: 0.82rem; }
+.ask { margin: 1.6rem 0 0; }
+.ask small { display: block; margin-bottom: 6px; color: var(--muted); font-size: 0.8rem; }
+.ask p { margin: 0; max-width: 46rem; padding: 12px 16px; border: 1px solid var(--hover);
+    border-radius: 16px 16px 16px 4px; background: var(--chip); line-height: 1.55; }
+h2 { margin: 2.4rem 0 0.4rem; font-size: 1.3rem; letter-spacing: -0.01em; }
+.sub { margin: 0 0 1rem; color: var(--muted); font-size: 0.93rem; }
+.big { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.card { --brand: var(--accent); display: flex; flex-direction: column; gap: 12px; padding: 20px;
+    border: 1px solid var(--border);
+        border-top: 3px solid var(--brand); border-radius: 16px; background: var(--card); }
+.card:hover { border-color: var(--hover); border-top-color: var(--brand); }
+.card p { flex: 1; margin: 0; color: var(--text-2); font-size: 0.95rem; }
+.head { display: flex; align-items: center; gap: 12px; }
+.head div strong { display: block; font-size: 1.2rem; line-height: 1.2; }
+.head div span { display: block; color: var(--muted); font-size: 0.85rem; }
+.plate { display: grid; place-items: center; flex: 0 0 46px; height: 46px; border: 1px solid var(--border);
+    border-radius: 12px; background: var(--plate); }
+.plate svg { width: 26px; height: 26px; }
+ol { flex: 1; margin: 0; padding: 0; list-style: none; counter-reset: s; }
+ol li { counter-increment: s; position: relative; margin: 0 0 8px; padding-left: 30px; color: var(--text-2);
+    font-size: 0.93rem; }
+ol li::before { content: counter(s); position: absolute; left: 0; top: 1px; display: grid; place-items: center;
+    width: 21px; height: 21px;
+                border-radius: 50%; background: color-mix(in srgb, var(--brand) 16%, transparent); color: var(--brand); font-size: 11.5px; font-weight: 700; }
+.card .btn { background: var(--brand); color: #fff; }
+code.url { padding: 1px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--code);
+    overflow-wrap: anywhere; user-select: all; }
+.claude { --brand: #d97757; } .chatgpt { --brand: #10a37f; } .gemini { --brand: #3186ff; } .copilot { --brand: #2870ea; }
+.grok { --brand: #111; }
+@media (prefers-color-scheme: dark) { .grok { --brand: #f5f5f5; } .grok .btn { color: #0b1220; } }
+.wide { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 20px;
+    padding: 16px 20px; }
+.wide ol li:last-child { margin-bottom: 0; }
+.wide .act { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+details summary { cursor: pointer; font-weight: 600; }
+details p { margin: 10px 0; color: var(--text-2); font-size: 0.92rem; }
+.more summary { color: var(--muted); font-size: 0.85rem; text-align: center; }
+.more summary:hover { color: var(--brand); }
+.more[open] summary { margin-bottom: 4px; }
+.wide .more { grid-column: 1 / -1; }
+ol.steps { margin-top: 10px; }
+ol.steps li { margin-bottom: 10px; }
+.local { margin: 1.4rem 0 0; padding: 14px 16px; border: 1px dashed var(--border); border-radius: 12px;
+    color: var(--text-2); font-size: 0.92rem; }
+.links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.links a { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border: 1px solid var(--border);
+    border-radius: 12px; background: var(--card); color: var(--text); text-decoration: none; }
+.links a .i { color: var(--accent); }
+.links a b { display: block; font-size: 0.95rem; }
+.links a small { display: block; color: var(--muted); font-size: 0.8rem; }
+.links a:hover { border-color: var(--hover); }
+@media (max-width: 860px) { .wide { grid-template-columns: 1fr; } .wide .act { align-items: stretch; } }
+@media (max-width: 700px) { .big, .links { grid-template-columns: 1fr;
+    } .facts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { main { padding-top: 1.6rem; } }
+""",
+        """<main>
+<section class="hero">
+  <h1>Finance Toolkit <span>MCP</span></h1>
+  <p class="lead">Connect your AI assistant to 1400+ financial metrics, models and macro series. The assistant decides what to calculate and explains the result; every number comes from the open-source Finance Toolkit, so you get the same answer in any model and can look up how it was calculated.</p>
+  <div class="facts">
+    <div class="fact"><strong>1400+</strong><span>metrics in 33 tools</span></div>
+    <div class="fact"><strong>Calculated</strong><span>not recalled by the model</span></div>
+    <div class="fact"><strong>Free</strong><span>hosted, MIT-licensed</span></div>
+    <div class="fact"><strong>Your key</strong><span>encrypted, never stored</span></div>
+  </div>
+  <div class="ask"><small>For example, ask:</small><p>Analyze ASML: how have its margins, return on invested capital and free cash flow developed over the last five years, how does its valuation compare with Applied Materials, and what does a discounted cash flow model say it is worth?</p></div>
+</section>
+<h2>Add it to your assistant</h2>
+<p class="sub">Nothing to install. The first time your assistant uses it, a page asks for your <a href="https://www.jeroenbouma.com/fmp">FMP API key</a>, once.</p>
+<div class="big">
+<div class="card chatgpt"><div class="head"><span class="plate">$logo_openai</span><div><strong>ChatGPT</strong><span>As a custom plugin</span></div></div><ol><li>Open Plugins, click <b>+</b> and choose <b>Add custom MCP server</b></li><li>Paste <code class="url">$url</code></li><li>Choose <b>OAuth</b> and create it as a plugin</li></ol><a class="btn" href="https://chatgpt.com/plugins">Open ChatGPT plugins <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>"""
+        + render_full_steps("chatgpt")
+        + """</div>
+<div class="card claude"><div class="head"><span class="plate">$logo_claude</span><div><strong>Claude</strong><span>Claude.ai, Desktop and mobile</span></div></div><p>The Finance Toolkit is in Claude&rsquo;s connector directory. Open it, click <b>Connect</b> and enter your FMP API key.</p><a class="btn" href="https://claude.ai/directory/financetoolkit">Connect in Claude <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>"""
+        + render_full_steps("claude", "Or add it by hand as a custom connector")
+        + """</div>
+<div class="card gemini"><div class="head"><span class="plate">$logo_gemini</span><div><strong>Gemini</strong><span>As a custom MCP server in Developer Mode</span></div></div><ol><li>Open <b>Settings &rarr; Developer Mode</b> and click <b>Create new</b></li><li>Paste <code class="url">$url</code> and click <b>Next</b></li><li>Link your Google account and enter your FMP API key</li></ol><a class="btn" href="https://gemini.google.com">Open Gemini <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>"""
+        + render_full_steps("gemini")
+        + """</div>
+<div class="card grok"><div class="head"><span class="plate">$logo_grok</span><div><strong>Grok</strong><span>As a custom connector</span></div></div><ol><li>Open <b>Connectors</b>, click <b>New connector</b> and choose <b>Custom</b></li><li>Paste <code class="url">$url</code></li><li>Save it and sign in with your FMP API key</li></ol><a class="btn" href="https://grok.com/connectors">Open Grok connectors <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>"""
+        + render_full_steps("grok")
+        + """</div>
+<div class="card wide copilot"><div class="head"><span class="plate">$logo_copilot</span><div><strong>Microsoft Copilot</strong><span>Through a Copilot Studio agent</span></div></div><ol><li>In an agent: <b>Add a tool &rarr; Model Context Protocol</b></li><li>Paste <code class="url">$url</code>, choose <b>OAuth 2.0</b></li><li>Sign in with your FMP key and publish the agent</li></ol><div class="act"><a class="btn" href="https://copilotstudio.microsoft.com">Open Copilot Studio <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>"""
+        + render_full_steps("copilot")
+        + """</div>
+</div>
+<p class="local">Using Claude Code, Codex, VS Code, Cursor or another client, or running it on your own machine? The <a href="$guide#installation">setup guide</a> has the steps for each.</p>
+<h2>Learn more</h2>
+<div class="links">
+  <a href="$guide"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h10a4 4 0 0 1 4 4v12H8a4 4 0 0 1-4-4z"/><path d="M4 16a4 4 0 0 1 4-4h10"/></svg><span><b>Setup guide</b><small>Every client, step by step</small></span></a>
+  <a href="https://www.jeroenbouma.com/projects/financetoolkit/docs"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg><span><b>Documentation</b><small>Every metric and formula</small></span></a>
+  <a href="https://github.com/JerBouma/FinanceToolkit"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 19c-4 1.5-4-2-6-2.5M15 21v-3.5a3 3 0 0 0-.9-2.4c3-.3 6-1.5 6-6.6a5 5 0 0 0-1.4-3.6 4.7 4.7 0 0 0-.1-3.6s-1.1-.3-3.7 1.4a12.6 12.6 0 0 0-6.6 0C5.7 1 4.6 1.3 4.6 1.3a4.7 4.7 0 0 0-.1 3.6A5 5 0 0 0 3 8.5c0 5.1 3 6.3 6 6.6a3 3 0 0 0-.9 2.4V21"/></svg><span><b>GitHub</b><small>The code, MIT-licensed</small></span></a>
+</div>
+</main>""",
+    )
+    + "</body>\n</html>\n"
+).substitute(url=SERVER_URL, guide=SETUP_GUIDE_URL, **LOGOS)
 
-        .glow-1 {{
-            width: 500px;
-            height: 500px;
-            top: -120px;
-            left: -100px;
-            background: radial-gradient(circle, rgba(2, 132, 199, 0.18) 0%, transparent 70%);
-        }}
-
-        .glow-2 {{
-            width: 420px;
-            height: 420px;
-            bottom: -100px;
-            right: -80px;
-            background: radial-gradient(circle, rgba(37, 99, 235, 0.15) 0%, transparent 70%);
-        }}
-
-        .glow-3 {{
-            width: 360px;
-            height: 360px;
-            top: 40%;
-            right: 10%;
-            background: radial-gradient(circle, rgba(56, 189, 248, 0.1) 0%, transparent 70%);
-        }}
-
-        .content {{
-            position: relative;
-            z-index: 1;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            width: 100%;
-        }}
-
-        .wordmark {{
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            margin-bottom: 28px;
-        }}
-
-        .wordmark-text {{
-            font-family: 'Inter', sans-serif;
-            font-weight: 700;
-            font-size: 15px;
-            color: var(--text-primary);
-            letter-spacing: -0.3px;
-        }}
-
-        .wordmark-text span {{
-            color: var(--text-muted);
-            font-weight: 400;
-            margin-left: 8px;
-        }}
-
-        .card {{
-            position: relative;
-            width: 100%;
-            max-width: 420px;
-            background: var(--card-bg);
-            border: 1px solid var(--card-border);
-            border-radius: 18px;
-            padding: 36px 32px 28px;
-            box-shadow: 0 16px 48px rgba(0, 0, 0, 0.4);
-            backdrop-filter: blur(16px);
-            -webkit-backdrop-filter: blur(16px);
-        }}
-
-        .card::before {{
-            content: '';
-            position: absolute;
-            top: 0;
-            left: 15%;
-            right: 15%;
-            height: 1px;
-            background: linear-gradient(90deg, transparent, var(--accent), transparent);
-            opacity: 0.55;
-            pointer-events: none;
-            border-radius: 0 0 2px 2px;
-        }}
-
-        .card-header {{
-            text-align: center;
-            margin-bottom: 28px;
-        }}
-
-        .client-badge {{
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            background: rgba(56, 189, 248, 0.08);
-            border: 1px solid rgba(56, 189, 248, 0.2);
-            border-radius: 100px;
-            padding: 4px 12px 4px 8px;
-            margin-bottom: 16px;
-            font-size: 12px;
-            color: var(--accent);
-            font-weight: 500;
-        }}
-
-        .client-badge-dot {{
-            width: 6px;
-            height: 6px;
-            background: var(--accent);
-            border-radius: 50%;
-            flex-shrink: 0;
-        }}
-
-        h1 {{
-            font-weight: 700;
-            font-size: 22px;
-            letter-spacing: -0.5px;
-            color: var(--text-primary);
-            margin-bottom: 8px;
-        }}
-
-        .subtitle {{
-            font-size: 13.5px;
-            color: var(--text-secondary);
-            line-height: 1.55;
-        }}
-
-        .redirect-note {{
-            margin-top: 10px;
-            font-size: 12.5px;
-            color: var(--text-secondary);
-            line-height: 1.5;
-        }}
-
-        .redirect-note strong {{
-            color: var(--text-primary);
-            word-break: break-all;
-        }}
-
-        .divider {{
-            height: 1px;
-            background: linear-gradient(90deg, transparent, rgba(56, 189, 248, 0.15), transparent);
-            margin: 24px 0;
-        }}
-
-        .form-group {{
-            margin-bottom: 20px;
-        }}
-
-        label {{
-            display: block;
-            font-size: 11.5px;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.8px;
-            color: var(--text-secondary);
-            margin-bottom: 7px;
-        }}
-
-        .input-wrapper {{
-            position: relative;
-        }}
-
-        .key-input {{
-            width: 100%;
-            background: var(--input-bg);
-            border: 1px solid var(--input-border);
-            border-radius: 8px;
-            padding: 12px 44px 12px 14px;
-            color: var(--text-primary);
-            font-size: 14px;
-            font-family: 'Inter', monospace;
-            letter-spacing: 0.5px;
-            transition: border-color 0.18s, box-shadow 0.18s;
-            -webkit-appearance: none;
-        }}
-
-        .key-input::placeholder {{
-            color: var(--text-muted);
-            letter-spacing: 0;
-        }}
-
-        .key-input:focus {{
-            outline: none;
-            border-color: rgba(56, 189, 248, 0.5);
-            box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.08);
-        }}
-
-        .toggle-btn {{
-            position: absolute;
-            right: 12px;
-            top: 50%;
-            transform: translateY(-50%);
-            background: none;
-            border: none;
-            color: var(--text-muted);
-            cursor: pointer;
-            padding: 4px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: color 0.18s;
-            border-radius: 4px;
-        }}
-
-        .toggle-btn:hover {{
-            color: var(--accent);
-        }}
-
-        .toggle-btn .icon-hidden {{ display: none; }}
-        .toggle-btn.revealed .icon-visible {{ display: none; }}
-        .toggle-btn.revealed .icon-hidden {{ display: block; }}
-
-        .trust-note {{
-            display: flex;
-            align-items: center;
-            gap: 7px;
-            background: rgba(56, 189, 248, 0.05);
-            border: 1px solid rgba(56, 189, 248, 0.12);
-            border-radius: 8px;
-            padding: 9px 12px;
-            margin-bottom: 20px;
-            font-size: 12px;
-            color: var(--text-secondary);
-            line-height: 1.4;
-        }}
-
-        .trust-note svg {{
-            color: var(--accent);
-            flex-shrink: 0;
-        }}
-
-        .btn-authorize {{
-            width: 100%;
-            background: var(--btn-gradient);
-            border: none;
-            border-radius: 8px;
-            padding: 13px 20px;
-            color: #fff;
-            font-size: 15px;
-            font-weight: 600;
-            font-family: 'Inter', sans-serif;
-            cursor: pointer;
-            transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
-            box-shadow: 0 4px 6px -1px var(--btn-shadow), 0 2px 4px -1px var(--btn-shadow);
-            letter-spacing: -0.1px;
-        }}
-
-        .btn-authorize:hover {{
-            background: var(--btn-gradient-hover);
-            transform: translateY(-2px);
-            box-shadow: 0 10px 15px -3px var(--btn-shadow);
-        }}
-
-        .btn-authorize:active {{
-            transform: translateY(0);
-        }}
-
-        .card-footer {{
-            margin-top: 20px;
-            padding-top: 18px;
-            border-top: 1px solid rgba(255, 255, 255, 0.06);
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            flex-wrap: wrap;
-            gap: 8px;
-        }}
-
-        .footer-text {{
-            font-size: 12px;
-            color: var(--text-muted);
-        }}
-
-        .footer-link {{
-            font-size: 12px;
-            color: var(--text-secondary);
-            text-decoration: none;
-            font-weight: 500;
-            transition: color 0.18s;
-            display: flex;
-            align-items: center;
-            gap: 4px;
-        }}
-
-        .footer-link:hover {{
-            color: var(--accent);
-        }}
-
-        .page-footer {{
-            margin-top: 24px;
-            font-size: 12px;
-            color: var(--text-muted);
-            text-align: center;
-        }}
-
-        .page-footer a {{
-            color: var(--text-muted);
-            text-decoration: none;
-            transition: color 0.18s;
-        }}
-
-        .page-footer a:hover {{
-            color: var(--accent);
-        }}
-    </style>
-</head>
-<body>
-    <div class="glow glow-1"></div>
-    <div class="glow glow-2"></div>
-    <div class="glow glow-3"></div>
-
-    <div class="content">
-    <div class="wordmark">
-        <div class="wordmark-text">Finance Toolkit<span>&middot; MCP Server</span></div>
+# The sign-in page of the OAuth flow. Every value is HTML-escaped before it is substituted.
+AUTHORIZE_PAGE = Template(
+    framed_page(
+        "Sign in &middot; Finance Toolkit MCP",
+        "Sign in to the Finance Toolkit MCP server with your FMP API key.",
+        """
+main { display: grid; place-items: center; min-height: calc(100vh - 140px); padding: 2rem 16px; }
+.box { width: 100%; max-width: 30rem; padding: 28px; border: 1px solid var(--border); border-radius: 18px;
+    background: var(--card); box-shadow: var(--shadow); }
+.client { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--border);
+    border-radius: 12px; background: var(--code); font-size: 0.86rem; color: var(--text-2); }
+.client .i { color: var(--accent); }
+.client b { color: var(--text); overflow-wrap: anywhere; }
+h1 { margin: 20px 0 6px; font-size: 1.55rem; letter-spacing: -0.01em; }
+.sub { margin: 0; color: var(--text-2); font-size: 0.95rem; }
+form { margin-top: 20px; }
+label { display: block; margin: 0 0 6px; font-size: 0.86rem; font-weight: 600; }
+label span { color: var(--muted); font-weight: 400; }
+.hint { margin: 6px 0 0; color: var(--muted); font-size: 0.8rem; }
+.hint a { color: var(--accent); text-decoration: none; } .hint a:hover { text-decoration: underline; }
+.field { margin-bottom: 16px; }
+.input-wrapper { position: relative; }
+.key-input { width: 100%; padding: 11px 44px 11px 12px; border: 1px solid var(--border); border-radius: 10px;
+    background: var(--code); color: var(--text);
+             font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92rem; outline: none; transition: border-color .15s ease, box-shadow .15s ease; }
+.key-input::placeholder { color: var(--muted); font-family: Inter, system-ui, sans-serif; }
+.key-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--chip); }
+.toggle-btn { position: absolute; top: 50%; right: 6px; transform: translateY(-50%); display: grid;
+    place-items: center; width: 32px; height: 32px;
+              border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; }
+.toggle-btn:hover { background: var(--chip); color: var(--accent); }
+.toggle-btn .icon-hidden { display: none; }
+.toggle-btn.revealed .icon-visible { display: none; }
+.toggle-btn.revealed .icon-hidden { display: block; }
+.trust { display: grid; gap: 8px; margin: 4px 0 18px; padding: 12px 14px; border: 1px solid var(--border);
+    border-radius: 12px; font-size: 0.84rem; color: var(--text-2); }
+.trust div { display: flex; gap: 9px; align-items: flex-start; }
+.trust .i { width: 16px; height: 16px; margin-top: 2px; color: var(--accent); }
+.btn-authorize { width: 100%; padding: 12px 16px; font-size: 1rem; }
+.return { margin: 14px 0 0; color: var(--muted); font-size: 0.8rem; text-align: center; }
+.return b { color: var(--text-2); font-weight: 600; overflow-wrap: anywhere; }
+""",
+        """<main>
+<div class="box">
+  <div class="client"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2v6M15 2v6M7 8h10v4a5 5 0 0 1-10 0zM12 17v5"/></svg><span><b>$client_name</b> is asking to connect</span></div>
+  <h1>Sign in with your API key</h1>
+  <p class="sub">Your assistant uses your Financial Modeling Prep key to fetch the data the Finance Toolkit calculates with.</p>
+  <form action="/oauth/authorize" method="POST">
+    <input type="hidden" name="client_id" value="$client_id">
+    <input type="hidden" name="redirect_uri" value="$redirect_uri">
+    <input type="hidden" name="code_challenge" value="$code_challenge">
+    <input type="hidden" name="code_challenge_method" value="$code_challenge_method">
+    <input type="hidden" name="state" value="$state">
+    <div class="field">
+      <label for="fmp_api_key">FMP API key</label>
+      <div class="input-wrapper"><input class="key-input" type="password" id="fmp_api_key" name="fmp_api_key" placeholder="Paste your key" required autocomplete="current-password" spellcheck="false"><button type="button" class="toggle-btn" id="toggleBtn" aria-label="Show or hide the key"><svg class="i icon-visible" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><svg class="i icon-hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.9 17.9A10 10 0 0 1 12 20c-7 0-11-8-11-8a18.5 18.5 0 0 1 5-5.9M9.9 4.2A9 9 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2M1 1l22 22"/></svg></button></div>
+      <p class="hint">No key yet? <a href="https://www.jeroenbouma.com/fmp" target="_blank" rel="noopener noreferrer">Get one with 15% off</a>; the free plan is enough to try it.</p>
     </div>
-
-    <div class="card">
-        <div class="card-header">
-            <div class="client-badge">
-                <span class="client-badge-dot"></span>
-                {client_name}
-            </div>
-            <h1>Authorize Access</h1>
-            <p class="subtitle">
-                Enter your Financial Modeling Prep API key to grant this client access to financial data tools.
-                Optionally add a FRED API key to also enable the ICE BofA and Moody's corporate bond series and
-                the full history of US nonfarm payrolls.
-            </p>
-            <p class="redirect-note">
-                After you authorize, your browser returns to <strong>{redirect_host}</strong> with
-                access for this client. Only continue if you started connecting from there yourself.
-            </p>
-        </div>
-
-        <div class="divider"></div>
-
-        <form action="/oauth/authorize" method="POST">
-            <input type="hidden" name="client_id" value="{client_id}">
-            <input type="hidden" name="redirect_uri" value="{redirect_uri}">
-            <input type="hidden" name="code_challenge" value="{code_challenge}">
-            <input type="hidden" name="code_challenge_method" value="{code_challenge_method}">
-            <input type="hidden" name="state" value="{state}">
-
-            <div class="form-group">
-                <label for="fmp_api_key">FMP API Key</label>
-                <div class="input-wrapper">
-                    <input
-                        class="key-input"
-                        type="password"
-                        id="fmp_api_key"
-                        name="fmp_api_key"
-                        placeholder="Enter your FMP API key"
-                        required
-                        autocomplete="current-password"
-                        spellcheck="false"
-                    >
-                    <button type="button" class="toggle-btn" id="toggleBtn" aria-label="Toggle key visibility">
-                        <svg class="icon-visible" xmlns="http://www.w3.org/2000/svg"
-                            width="16" height="16" viewBox="0 0 24 24"
-                            fill="none" stroke="currentColor" stroke-width="2"
-                            stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                            <circle cx="12" cy="12" r="3"></circle>
-                        </svg>
-                        <svg class="icon-hidden" xmlns="http://www.w3.org/2000/svg"
-                            width="16" height="16" viewBox="0 0 24 24"
-                            fill="none" stroke="currentColor" stroke-width="2"
-                            stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8
-a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8
-a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
-                            <line x1="1" y1="1" x2="23" y2="23"></line>
-                        </svg>
-                    </button>
-                </div>
-            </div>
-
-            <div class="form-group">
-                <label for="fred_api_key">FRED API Key <span style="text-transform:none;font-weight:400;color:var(--text-muted);">(optional)</span></label>
-                <div class="input-wrapper">
-                    <input
-                        class="key-input"
-                        type="password"
-                        id="fred_api_key"
-                        name="fred_api_key"
-                        placeholder="Enter your FRED API key (optional)"
-                        autocomplete="current-password"
-                        spellcheck="false"
-                    >
-                    <button type="button" class="toggle-btn" id="toggleBtnFred" aria-label="Toggle key visibility">
-                        <svg class="icon-visible" xmlns="http://www.w3.org/2000/svg"
-                            width="16" height="16" viewBox="0 0 24 24"
-                            fill="none" stroke="currentColor" stroke-width="2"
-                            stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-                            <circle cx="12" cy="12" r="3"></circle>
-                        </svg>
-                        <svg class="icon-hidden" xmlns="http://www.w3.org/2000/svg"
-                            width="16" height="16" viewBox="0 0 24 24"
-                            fill="none" stroke="currentColor" stroke-width="2"
-                            stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8
-a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8
-a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
-                            <line x1="1" y1="1" x2="23" y2="23"></line>
-                        </svg>
-                    </button>
-                </div>
-            </div>
-
-            <div class="trust-note">
-                <svg xmlns="http://www.w3.org/2000/svg"
-                    width="14" height="14" viewBox="0 0 24 24"
-                    fill="none" stroke="currentColor" stroke-width="2"
-                    stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                    <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                </svg>
-                Your keys are encrypted into the access token your client keeps; the server doesn't store them.
-            </div>
-
-            <button type="submit" class="btn-authorize">Authorize Access</button>
-        </form>
-
-        <div class="card-footer">
-            <span class="footer-text">No FMP key yet?</span>
-            <a class="footer-link" href="https://www.jeroenbouma.com/fmp" target="_blank" rel="noopener noreferrer">
-                Get one with 15% discount
-                <svg xmlns="http://www.w3.org/2000/svg"
-                    width="11" height="11" viewBox="0 0 24 24"
-                    fill="none" stroke="currentColor" stroke-width="2.5"
-                    stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="7" y1="17" x2="17" y2="7"></line>
-                    <polyline points="7 7 17 7 17 17"></polyline>
-                </svg>
-            </a>
-        </div>
-        <div class="card-footer">
-            <span class="footer-text">No FRED key yet?</span>
-            <a class="footer-link" href="https://fred.stlouisfed.org/docs/api/api_key.html" target="_blank" rel="noopener noreferrer">
-                Get one for free
-                <svg xmlns="http://www.w3.org/2000/svg"
-                    width="11" height="11" viewBox="0 0 24 24"
-                    fill="none" stroke="currentColor" stroke-width="2.5"
-                    stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="7" y1="17" x2="17" y2="7"></line>
-                    <polyline points="7 7 17 7 17 17"></polyline>
-                </svg>
-            </a>
-        </div>
+    <div class="trust">
+      <div><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Your key is encrypted into the token your assistant keeps. The server doesn&rsquo;t store it.</span></div>
+      <div><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span>Open source: <a href="https://github.com/JerBouma/FinanceToolkit">read the code</a> or the <a href="https://www.jeroenbouma.com/privacy">privacy statement</a>.</span></div>
     </div>
+    <button type="submit" class="btn btn-authorize">Authorize</button>
+    <p class="return">Afterwards you return to <b>$redirect_host</b>. Only continue if you started connecting there yourself.</p>
+  </form>
+</div>
+</main>""",
+    )
+    + "<script>$script</script>\n</body>\n</html>\n"
+)
 
-    <p class="page-footer">
-        <a href="https://www.jeroenbouma.com/projects/financetoolkit"
-            target="_blank" rel="noopener noreferrer">Finance Toolkit</a>
-        &nbsp;&middot;&nbsp;
-        <a href="https://github.com/JerBouma/FinanceToolkit" target="_blank" rel="noopener noreferrer">GitHub</a>
-        &nbsp;&middot;&nbsp;
-        <a href="https://www.linkedin.com/in/boumajeroen/" target="_blank" rel="noopener noreferrer">LinkedIn</a>
-    </p>
-    </div>
+# One page for every sign-in that can't go on, with the reason ($message, escaped) and what
+# to do next ($next).
+ERROR_PAGE = Template(
+    framed_page(
+        "Sign-in failed &middot; Finance Toolkit MCP",
+        "The sign-in to the Finance Toolkit MCP server didn't go through.",
+        """
+main { display: grid; place-items: center; min-height: calc(100vh - 140px); padding: 2rem 16px; }
+.box { width: 100%; max-width: 30rem; padding: 28px; border: 1px solid var(--border); border-radius: 18px;
+    background: var(--card); box-shadow: var(--shadow); }
+h1 { margin: 20px 0 6px; font-size: 1.55rem; letter-spacing: -0.01em; }
+.err { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 12px;
+    background: color-mix(in srgb, var(--danger) 14%, transparent); color: var(--danger); }
+.err .i { width: 22px; height: 22px; }
+.msg { margin: 14px 0 0; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
+    border-radius: 12px; background: color-mix(in srgb, var(--danger) 8%, transparent); font-size: 0.92rem; }
+.next { margin: 16px 0 0; color: var(--text-2); font-size: 0.92rem; }
+""",
+        """<main>
+<div class="box">
+  <span class="err"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v6M12 16.5v.5"/></svg></span>
+  <h1>The sign-in didn&rsquo;t go through</h1>
+  <p class="msg">$message</p>
+  <p class="next">$next If it keeps failing, the <a href="https://www.jeroenbouma.com/projects/financetoolkit/mcp#installation">setup guide</a> has the steps per assistant, or <a href="https://github.com/JerBouma/FinanceToolkit/issues">open an issue</a>.</p>
+</div>
+</main>""",
+    )
+    + "</body>\n</html>\n"
+)
 
-    <script>{script}</script>
-</body>
-</html>
-"""
-
-# The authorization page's only script (showing and hiding the typed keys), allowed by its
+# The authorization page's only script (showing and hiding the typed key), allowed by its
 # hash in the page's Content-Security-Policy so that no other script can run there.
 AUTHORIZE_SCRIPT = """
 (function () {
@@ -698,7 +435,6 @@ AUTHORIZE_SCRIPT = """
         });
     }
     wireToggle('toggleBtn', 'fmp_api_key');
-    wireToggle('toggleBtnFred', 'fred_api_key');
 })();
 """
 AUTHORIZE_SCRIPT_HASH = base64.b64encode(
@@ -816,7 +552,7 @@ def issue_token(keys: dict[str, Any], kind: str, lifetime: int) -> str:
     Create an encrypted access or refresh token that holds the user's API keys.
 
     Args:
-        keys (dict[str, Any]): The FMP and FRED keys and the client they were given to.
+        keys (dict[str, Any]): The FMP key and the client it was given to.
         kind (str): "access" or "refresh"; a token only works as its own kind.
         lifetime (int): Seconds until the token expires.
 
@@ -1020,7 +756,7 @@ def key_from_credential(credential: str, field: str) -> str:
 
     Args:
         credential (str): The header, bearer or query value.
-        field (str): The key an access token holds it under ("fmp_api_key" or "fred_api_key").
+        field (str): The key an access token holds it under ("fmp_api_key").
 
     Returns:
         str: The key; "" for an access token that doesn't verify or doesn't hold it.
@@ -1094,70 +830,6 @@ def resolve_api_key() -> str:
             value = request.query_params.get(name)
             if value:
                 return key_from_credential(value, "fmp_api_key")
-    except RuntimeError:
-        pass
-
-    return ""
-
-
-def get_fred_api_key_from_headers(headers: Any) -> str:
-    """Extract and validate the (optional) FRED API key from request headers."""
-    for name in _FRED_HEADER_NAMES:
-        value = headers.get(name)
-        if value:
-            return key_from_credential(value, "fred_api_key")
-
-    # A signed FMP bearer token carries the FRED key alongside it, if authorized.
-    auth_header = headers.get("authorization", "")
-    if auth_header.lower().startswith("bearer "):
-        token = auth_header[7:].strip()
-        if token:
-            payload = read_token(token)
-            if payload and "fred_api_key" in payload:
-                return str(payload["fred_api_key"])
-
-    return ""
-
-
-def get_fred_api_key_from_request(request: Request) -> str:
-    """Extract and validate the FRED API key from headers, auth header, or query params."""
-    key = get_fred_api_key_from_headers(request.headers)
-    if key:
-        return key
-
-    for name in _FRED_QUERY_NAMES:
-        value = request.query_params.get(name)
-        if value:
-            return key_from_credential(value, "fred_api_key")
-
-    return ""
-
-
-def resolve_fred_api_key() -> str:
-    """Resolve the (optional) FRED API key from the active HTTP request, if any.
-
-    Mirrors `resolve_api_key`, but for the FRED key used by the Economics and
-    FixedIncome modules' US labor/activity/rates indicators. Unlike the FMP key,
-    a missing FRED key does not block access — it only disables the subset of
-    tools that require it.
-
-    Returns:
-        str: The resolved API key, or ``""`` when none is present.
-    """
-    try:
-        headers = deps.get_http_headers(include={"authorization"})
-        key = get_fred_api_key_from_headers(headers)
-        if key:
-            return key
-    except Exception:  # noqa: S110
-        pass
-
-    try:
-        request = deps.get_http_request()
-        for name in _FRED_QUERY_NAMES:
-            value = request.query_params.get(name)
-            if value:
-                return key_from_credential(value, "fred_api_key")
     except RuntimeError:
         pass
 
@@ -1287,7 +959,7 @@ def authorize_page_headers(redirect_uri: str) -> dict[str, str]:
     return {
         **PAGE_HEADERS,
         "Content-Security-Policy": (
-            "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; "
+            "default-src 'none'; img-src 'self'; font-src 'self'; style-src 'unsafe-inline'; "
             f"script-src 'sha256-{AUTHORIZE_SCRIPT_HASH}'; "
             f"form-action 'self' https: {destination}; base-uri 'none'; frame-ancestors 'none'"
         ),
@@ -1497,6 +1169,28 @@ def _authorization_problem(
     return ""
 
 
+def error_page(message: str, status_code: int = 400, retry: str = "") -> HTMLResponse:
+    """
+    The page for a sign-in that can't go on: the reason, and either a link back to the same
+    sign-in page (when only the form was incomplete) or the way to start a fresh one.
+    """
+    if retry:
+        next_step = (
+            f'<a href="{html.escape(retry, quote=True)}">Try again</a>, or go back to your '
+            "assistant and connect the Finance Toolkit again."
+        )
+    else:
+        next_step = (
+            "Go back to your assistant and connect the Finance Toolkit again; it opens a fresh "
+            "sign-in page."
+        )
+    return HTMLResponse(
+        ERROR_PAGE.substitute(message=html.escape(message), next=next_step),
+        status_code=status_code,
+        headers=PAGE_HEADERS,
+    )
+
+
 def _registration_error(description: str) -> JSONResponse:
     """The answer to a client registration with unusable redirect URIs (RFC 7591)."""
     return JSONResponse(
@@ -1518,7 +1212,6 @@ def _token_response(grant: dict[str, Any]) -> JSONResponse:
     """
     keys = {
         "fmp_api_key": grant.get("fmp_api_key"),
-        "fred_api_key": grant.get("fred_api_key"),
         "client_id": grant.get("client_id"),
     }
 
@@ -1559,6 +1252,9 @@ def register_auth_routes(mcp: Any) -> None:
         "/favicon.ico": ("favicon.ico", "image/x-icon"),
         "/favicon-32.png": ("favicon-32.png", "image/png"),
         "/apple-touch-icon.png": ("apple-touch-icon.png", "image/png"),
+        # Inter (SIL Open Font License, inter-OFL.txt), the website's font, for the setup page.
+        "/fonts/inter-latin.woff2": ("inter-latin.woff2", "font/woff2"),
+        "/fonts/inter-OFL.txt": ("inter-OFL.txt", "text/plain; charset=utf-8"),
     }
 
     def _register_static(route: str, file_name: str, media_type: str) -> None:
@@ -1675,20 +1371,18 @@ def register_auth_routes(mcp: Any) -> None:
             state=state,
         )
         if problem:
-            return HTMLResponse(
-                html.escape(problem), status_code=400, headers=PAGE_HEADERS
-            )
+            return error_page(problem)
 
         # Every value comes from the URL, so it is escaped: a crafted link must not be able
-        # to add markup or scripts to the page where users enter their API keys. The badge
-        # and the note name the site the browser returns to, so a link from elsewhere
+        # to add markup or scripts to the page where users enter their API keys. The note
+        # under the button names the site the browser returns to, so a link from elsewhere
         # stands out.
         registration = read_client_registration(client_id)
         name = registration.get("name") if registration else client_id
         redirect_host = describe_redirect(redirect_uri)
-        page = HTML_TEMPLATE.format(
+        page = AUTHORIZE_PAGE.substitute(
             client_id=html.escape(client_id, quote=True),
-            client_name=html.escape(f"{name or 'MCP Client'} · {redirect_host}"),
+            client_name=html.escape(name or "MCP Client"),
             redirect_host=html.escape(redirect_host),
             script=AUTHORIZE_SCRIPT,
             redirect_uri=html.escape(redirect_uri, quote=True),
@@ -1702,17 +1396,11 @@ def register_auth_routes(mcp: Any) -> None:
     async def authorize_post(request: Request) -> HTMLResponse | RedirectResponse:
         form = await request.form()
         fmp_api_key = str(form.get("fmp_api_key", "")).strip()
-        fred_api_key = str(form.get("fred_api_key", "")).strip()
         client_id = str(form.get("client_id", ""))
         redirect_uri = str(form.get("redirect_uri", ""))
         code_challenge = str(form.get("code_challenge", ""))
         code_challenge_method = str(form.get("code_challenge_method", "S256"))
         state = str(form.get("state", ""))
-
-        if not fmp_api_key:
-            return HTMLResponse(
-                "FMP API Key is required", status_code=400, headers=PAGE_HEADERS
-            )
 
         problem = _authorization_problem(
             redirect_uri,
@@ -1721,17 +1409,24 @@ def register_auth_routes(mcp: Any) -> None:
             client_id=client_id,
             state=state,
             fmp_api_key=fmp_api_key,
-            fred_api_key=fred_api_key,
         )
         if problem:
-            return HTMLResponse(
-                html.escape(problem), status_code=400, headers=PAGE_HEADERS
+            return error_page(problem)
+        if not fmp_api_key:
+            # The request itself is sound, so the sign-in page can be opened again as it was.
+            retry = "/oauth/authorize?" + urlencode(
+                {
+                    "client_id": client_id,
+                    "redirect_uri": redirect_uri,
+                    "code_challenge": code_challenge,
+                    "code_challenge_method": code_challenge_method,
+                    "state": state,
+                }
             )
+            return error_page("An FMP API key is required to sign in.", retry=retry)
 
-        # fred_api_key only unlocks the FRED subset.
         payload = {
             "fmp_api_key": fmp_api_key,
-            "fred_api_key": fred_api_key,
             "client_id": client_id,
             "redirect_uri": redirect_uri,
             "code_challenge": code_challenge,
@@ -1741,10 +1436,9 @@ def register_auth_routes(mcp: Any) -> None:
             payload, request.client.host if request.client else ""
         )
         if auth_code is None:
-            return HTMLResponse(
+            return error_page(
                 "Too many authorizations are pending. Please try again in a few minutes.",
                 status_code=429,
-                headers=PAGE_HEADERS,
             )
 
         return RedirectResponse(

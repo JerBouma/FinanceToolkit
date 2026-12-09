@@ -308,7 +308,7 @@ def get_series(
 
 
 def get_nominal_gross_domestic_product(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the nominal GDP of every country from the Global Macro Database ('nGDP'): the value of everything an
+    """Retrieve the nominal GDP of every country from the Global Macro Database (`nGDP`): the value of everything an
     economy produces in a year at current prices.
 
     Rows without a value for any country are left out.
@@ -320,7 +320,7 @@ def get_nominal_gross_domestic_product(gmd_dataset: pd.DataFrame) -> pd.DataFram
 
 
 def get_real_gross_domestic_product(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the real GDP of every country from the Global Macro Database ('rGDP'): the value of everything an economy
+    """Retrieve the real GDP of every country from the Global Macro Database (`rGDP`): the value of everything an economy
     produces in a year at constant prices.
 
     Rows without a value for any country are left out.
@@ -334,7 +334,7 @@ def get_real_gross_domestic_product(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
 def get_real_gross_domestic_product_per_capita(
     gmd_dataset: pd.DataFrame,
 ) -> pd.DataFrame:
-    """Retrieve the real GDP per capita of every country from the Global Macro Database ('rGDP_pc'): the
+    """Retrieve the real GDP per capita of every country from the Global Macro Database (`rGDP_pc`): the
     inflation-adjusted output per person.
 
     Rows without a value for any country are left out.
@@ -346,7 +346,7 @@ def get_real_gross_domestic_product_per_capita(
 
 
 def get_gross_domestic_product_deflator(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the GDP deflator of every country from the Global Macro Database ('deflator'): the price level of
+    """Retrieve the GDP deflator of every country from the Global Macro Database (`deflator`): the price level of
     everything an economy produces.
 
     Rows without a value for any country are left out.
@@ -361,7 +361,7 @@ def get_gross_domestic_product_deflator(gmd_dataset: pd.DataFrame) -> pd.DataFra
 
 
 def get_population(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the population of every country from the Global Macro Database ('pop'): the number of people living in
+    """Retrieve the population of every country from the Global Macro Database (`pop`): the number of people living in
     each country.
 
     Rows without a value for any country are left out.
@@ -376,7 +376,7 @@ def get_population(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_total_consumption(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the total consumption of every country from the Global Macro Database ('cons'): what households and the
+    """Retrieve the total consumption of every country from the Global Macro Database (`cons`): what households and the
     government spend on goods and services.
 
     Rows without a value for any country are left out.
@@ -388,7 +388,7 @@ def get_total_consumption(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_total_consumption_to_gdp_ratio(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the total consumption to GDP ratio of every country from the Global Macro Database ('cons_GDP'): the
+    """Retrieve the total consumption to GDP ratio of every country from the Global Macro Database (`cons_GDP`): the
     share of the economy that is consumed.
 
     Rows without a value for any country are left out.
@@ -432,7 +432,7 @@ def get_real_total_consumption(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_investment(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the investment of every country from the Global Macro Database ('inv'): gross capital formation, what is
+    """Retrieve the investment of every country from the Global Macro Database (`inv`): gross capital formation, what is
     spent on fixed assets plus the change in inventories.
 
     Rows without a value for any country are left out.
@@ -444,7 +444,7 @@ def get_investment(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_investment_to_gdp_ratio(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the investment to GDP ratio of every country from the Global Macro Database ('inv_GDP'): the share of the
+    """Retrieve the investment to GDP ratio of every country from the Global Macro Database (`inv_GDP`): the share of the
     economy that is invested.
 
     Rows without a value for any country are left out.
@@ -463,7 +463,7 @@ def get_investment_to_gdp_ratio(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_fixed_investment(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the fixed investment of every country from the Global Macro Database ('finv'): gross fixed capital
+    """Retrieve the fixed investment of every country from the Global Macro Database (`finv`): gross fixed capital
     formation, what is spent on machinery, equipment and buildings.
 
     Rows without a value for any country are left out.
@@ -475,7 +475,7 @@ def get_fixed_investment(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_fixed_investment_to_gdp_ratio(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the fixed investment to GDP ratio of every country from the Global Macro Database ('finv_GDP'): the share
+    """Retrieve the fixed investment to GDP ratio of every country from the Global Macro Database (`finv_GDP`): the share
     of the economy invested in fixed assets.
 
     Rows without a value for any country are left out.
@@ -494,7 +494,7 @@ def get_fixed_investment_to_gdp_ratio(gmd_dataset: pd.DataFrame) -> pd.DataFrame
 
 
 def get_exports(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the exports of every country from the Global Macro Database ('exports'): the goods and services a country
+    """Retrieve the exports of every country from the Global Macro Database (`exports`): the goods and services a country
     sells abroad.
 
     Rows without a value for any country are left out.
@@ -506,7 +506,7 @@ def get_exports(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_exports_to_gdp_ratio(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the exports to GDP ratio of every country from the Global Macro Database ('exports_GDP'): the share of
+    """Retrieve the exports to GDP ratio of every country from the Global Macro Database (`exports_GDP`): the share of
     output sold abroad.
 
     Rows without a value for any country are left out.
@@ -525,7 +525,7 @@ def get_exports_to_gdp_ratio(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_imports(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the imports of every country from the Global Macro Database ('imports'): the goods and services a country
+    """Retrieve the imports of every country from the Global Macro Database (`imports`): the goods and services a country
     buys from abroad.
 
     Rows without a value for any country are left out.
@@ -537,7 +537,7 @@ def get_imports(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_imports_to_gdp_ratio(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the imports to GDP ratio of every country from the Global Macro Database ('imports_GDP'): what a country
+    """Retrieve the imports to GDP ratio of every country from the Global Macro Database (`imports_GDP`): what a country
     buys from abroad against the size of its economy.
 
     Rows without a value for any country are left out.
@@ -556,7 +556,7 @@ def get_imports_to_gdp_ratio(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_current_account_balance(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the current account balance of every country from the Global Macro Database ('CA'): the trade balance
+    """Retrieve the current account balance of every country from the Global Macro Database (`CA`): the trade balance
     plus net income and transfers from abroad.
 
     Rows without a value for any country are left out.
@@ -568,7 +568,7 @@ def get_current_account_balance(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_current_account_balance_to_gdp(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the current account balance to GDP ratio of every country from the Global Macro Database ('CA_GDP'): the
+    """Retrieve the current account balance to GDP ratio of every country from the Global Macro Database (`CA_GDP`): the
     current account as a share of the economy.
 
     Rows without a value for any country are left out.
@@ -587,7 +587,7 @@ def get_current_account_balance_to_gdp(gmd_dataset: pd.DataFrame) -> pd.DataFram
 
 
 def get_usd_exchange_rate(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the US dollar exchange rate of every country from the Global Macro Database ('USDfx'): the units of
+    """Retrieve the US dollar exchange rate of every country from the Global Macro Database (`USDfx`): the units of
     national currency per US dollar.
 
     Rows without a value for any country are left out.
@@ -602,7 +602,7 @@ def get_usd_exchange_rate(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_real_effective_exchange_rate(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the real effective exchange rate of every country from the Global Macro Database ('REER'): the
+    """Retrieve the real effective exchange rate of every country from the Global Macro Database (`REER`): the
     inflation-adjusted value of a currency against its trading partners.
 
     Rows without a value for any country are left out.
@@ -617,7 +617,7 @@ def get_real_effective_exchange_rate(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_government_debt(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the government debt of every country from the Global Macro Database ('govdebt'): what a government owes
+    """Retrieve the government debt of every country from the Global Macro Database (`govdebt`): what a government owes
     to its creditors.
 
     Rows without a value for any country are left out.
@@ -629,7 +629,7 @@ def get_government_debt(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_government_debt_to_gdp_ratio(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the government debt to GDP ratio of every country from the Global Macro Database ('govdebt_GDP'): what a
+    """Retrieve the government debt to GDP ratio of every country from the Global Macro Database (`govdebt_GDP`): what a
     government owes against the size of its economy.
 
     Rows without a value for any country are left out.
@@ -648,7 +648,7 @@ def get_government_debt_to_gdp_ratio(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_government_revenue(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the government revenue of every country from the Global Macro Database ('govrev'): what a government
+    """Retrieve the government revenue of every country from the Global Macro Database (`govrev`): what a government
     collects from taxes and other sources.
 
     Rows without a value for any country are left out.
@@ -660,7 +660,7 @@ def get_government_revenue(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_government_revenue_to_gdp_ratio(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the government revenue to GDP ratio of every country from the Global Macro Database ('govrev_GDP'): the
+    """Retrieve the government revenue to GDP ratio of every country from the Global Macro Database (`govrev_GDP`): the
     revenue as a share of the economy.
 
     Rows without a value for any country are left out.
@@ -679,7 +679,7 @@ def get_government_revenue_to_gdp_ratio(gmd_dataset: pd.DataFrame) -> pd.DataFra
 
 
 def get_government_tax_revenue(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the government tax revenue of every country from the Global Macro Database ('govtax'): what a government
+    """Retrieve the government tax revenue of every country from the Global Macro Database (`govtax`): what a government
     collects from taxes.
 
     Rows without a value for any country are left out.
@@ -691,7 +691,7 @@ def get_government_tax_revenue(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_government_tax_revenue_to_gdp_ratio(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the government tax revenue to GDP ratio of every country from the Global Macro Database ('govtax_GDP'):
+    """Retrieve the government tax revenue to GDP ratio of every country from the Global Macro Database (`govtax_GDP`):
     the tax burden as a share of the economy.
 
     Rows without a value for any country are left out.
@@ -710,7 +710,7 @@ def get_government_tax_revenue_to_gdp_ratio(gmd_dataset: pd.DataFrame) -> pd.Dat
 
 
 def get_government_expenditure(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the government expenditure of every country from the Global Macro Database ('govexp'): what a government
+    """Retrieve the government expenditure of every country from the Global Macro Database (`govexp`): what a government
     spends.
 
     Rows without a value for any country are left out.
@@ -722,7 +722,7 @@ def get_government_expenditure(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_government_expenditure_to_gdp_ratio(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the government expenditure to GDP ratio of every country from the Global Macro Database ('govexp_GDP'):
+    """Retrieve the government expenditure to GDP ratio of every country from the Global Macro Database (`govexp_GDP`):
     the spending as a share of the economy.
 
     Rows without a value for any country are left out.
@@ -741,7 +741,7 @@ def get_government_expenditure_to_gdp_ratio(gmd_dataset: pd.DataFrame) -> pd.Dat
 
 
 def get_government_deficit(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the government deficit of every country from the Global Macro Database ('govdef'): how much more a
+    """Retrieve the government deficit of every country from the Global Macro Database (`govdef`): how much more a
     government spends than it collects.
 
     Rows without a value for any country are left out.
@@ -753,7 +753,7 @@ def get_government_deficit(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_government_deficit_to_gdp_ratio(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the government deficit to GDP ratio of every country from the Global Macro Database ('govdef_GDP'): the
+    """Retrieve the government deficit to GDP ratio of every country from the Global Macro Database (`govdef_GDP`): the
     shortfall as a share of the economy.
 
     Rows without a value for any country are left out.
@@ -772,7 +772,7 @@ def get_government_deficit_to_gdp_ratio(gmd_dataset: pd.DataFrame) -> pd.DataFra
 
 
 def get_money_supply(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the money supply of every country from the Global Macro Database ('M0', 'M1', 'M2', 'M3', 'M4'): the
+    """Retrieve the money supply of every country from the Global Macro Database (`M0`, `M1`, `M2`, `M3`, `M4`): the
     money in circulation, from cash to the broad aggregates.
 
     Rows without a value for any country are left out.
@@ -788,7 +788,7 @@ def get_money_supply(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_central_bank_policy_rate(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the central bank policy rate of every country from the Global Macro Database ('cbrate'): the rate a
+    """Retrieve the central bank policy rate of every country from the Global Macro Database (`cbrate`): the rate a
     central bank sets to steer the economy.
 
     Rows without a value for any country are left out.
@@ -807,7 +807,7 @@ def get_central_bank_policy_rate(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_short_term_interest_rate(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the short-term interest rate of every country from the Global Macro Database ('strate'): the rate on
+    """Retrieve the short-term interest rate of every country from the Global Macro Database (`strate`): the rate on
     short-term borrowing.
 
     Rows without a value for any country are left out.
@@ -826,7 +826,7 @@ def get_short_term_interest_rate(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_long_term_interest_rate(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the long-term interest rate of every country from the Global Macro Database ('ltrate'): the yield on
+    """Retrieve the long-term interest rate of every country from the Global Macro Database (`ltrate`): the yield on
     long-term government bonds.
 
     Rows without a value for any country are left out.
@@ -845,7 +845,7 @@ def get_long_term_interest_rate(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_consumer_price_index(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the consumer price index of every country from the Global Macro Database ('CPI'): the level of the prices
+    """Retrieve the consumer price index of every country from the Global Macro Database (`CPI`): the level of the prices
     consumers pay.
 
     Rows without a value for any country are left out.
@@ -860,7 +860,7 @@ def get_consumer_price_index(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_house_price_index(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the house price index of every country from the Global Macro Database ('HPI'): the level of residential
+    """Retrieve the house price index of every country from the Global Macro Database (`HPI`): the level of residential
     property prices.
 
     Rows without a value for any country are left out.
@@ -875,7 +875,7 @@ def get_house_price_index(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_inflation_rate(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the inflation rate of every country from the Global Macro Database ('infl'): how fast consumer prices
+    """Retrieve the inflation rate of every country from the Global Macro Database (`infl`): how fast consumer prices
     rise.
 
     Rows without a value for any country are left out.
@@ -894,7 +894,7 @@ def get_inflation_rate(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_unemployment_rate(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the unemployment rate of every country from the Global Macro Database ('unemp'): the share of the labour
+    """Retrieve the unemployment rate of every country from the Global Macro Database (`unemp`): the share of the labour
     force without work.
 
     Rows without a value for any country are left out.
@@ -913,7 +913,7 @@ def get_unemployment_rate(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_sovereign_debt_crisis(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the sovereign debt crisis dummy of every country from the Global Macro Database ('SovDebtCrisis'): 1 in a
+    """Retrieve the sovereign debt crisis dummy of every country from the Global Macro Database (`SovDebtCrisis`): 1 in a
     year of a sovereign debt crisis.
 
     Rows without a value for any country are left out.
@@ -928,7 +928,7 @@ def get_sovereign_debt_crisis(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_currency_crisis(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the currency crisis dummy of every country from the Global Macro Database ('CurrencyCrisis'): 1 in a year
+    """Retrieve the currency crisis dummy of every country from the Global Macro Database (`CurrencyCrisis`): 1 in a year
     of a currency crisis.
 
     Rows without a value for any country are left out.
@@ -943,7 +943,7 @@ def get_currency_crisis(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
 
 
 def get_banking_crisis(gmd_dataset: pd.DataFrame) -> pd.DataFrame:
-    """Retrieve the banking crisis dummy of every country from the Global Macro Database ('BankingCrisis'): 1 in a year
+    """Retrieve the banking crisis dummy of every country from the Global Macro Database (`BankingCrisis`): 1 in a year
     of a systemic banking crisis.
 
     Rows without a value for any country are left out.

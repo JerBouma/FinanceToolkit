@@ -63,8 +63,8 @@ def _expected_term(
     cutoff: float = 0.0,
 ) -> float:
     """
-    The expectation E(exp(a * Y) * N(alpha + beta * Y) * I_c) of a normal variable Y with the given
-    mean m and variance v, with I_c = 1 when η * Y > η * c and 0 otherwise, the building block of the
+    The expectation $$E(exp(a * Y) * N(alpha + beta * Y) * I_c)$$ of a normal variable Y with the given
+    mean m and variance v, with $$I_c$$ 1 when $$eta * Y > eta * c$$ and 0 otherwise, the building block of the
     partial-time barriers and lookbacks, whose value at an intermediate date is a sum of such terms of the
     log stock price. The formula is as follows:
 
@@ -202,7 +202,7 @@ def _geometric_moments(
 ) -> tuple[float, float]:
     """
     The mean and variance of the logarithm of the geometric average G, which is normal, averaged
-    continuously (n = Infinity) or over n fixings t_i = iT / n. The formula is as follows:
+    continuously ($$n = Infinity$$) or over n fixings $$t_i = i * T / n$$. The formula is as follows:
 
     - E(ln(G)) = ln(S) + (b - sigma^2 / 2) * T / 2 if n = Infinity
     - var(ln(G)) = sigma^2 * T / 3 if n = Infinity
@@ -237,7 +237,8 @@ def _lognormal_option(
 ) -> float:
     """
     The price of an option on a lognormal variable with the given forward (mean) and variance
-    of its logarithm: φ * e^(-rT) * (F * N(φ * d1) - K * N(φ * d2)), d1 = (ln(F / K) + v / 2) / √v.
+    of its logarithm: $$phi * e^(-r * T) * (F * N(phi * d_1) - K * N(phi * d_2))$$, with
+    $$d_1 = (ln(F / K) + v / 2) / sqrt(v)$$ and $$d_2 = d_1 - sqrt(v)$$.
     """
     sign = -1 if put_option else 1
     deviation = np.sqrt(log_variance)
@@ -301,8 +302,8 @@ def get_geometric_asian_option(
     1990) or over n equally spaced fixings.
 
     The logarithm of the geometric average G of a lognormal stock price is normal, so the
-    option is a Black-Scholes option on G, averaged continuously (n = Infinity) or over n fixings at
-    t_i = iT / n. The formula is as follows:
+    option is a Black-Scholes option on G, averaged continuously ($$n = Infinity$$) or over n fixings at
+    $$t_i = i * T / n$$. The formula is as follows:
 
     - E(ln(G)) = ln(S) + (b - sigma^2 / 2) * T / 2 if n = Infinity
     - var(ln(G)) = sigma^2 * T / 3 if n = Infinity
@@ -313,7 +314,7 @@ def get_geometric_asian_option(
     - d_2 = d_1 - sqrt(var(ln(G)))
     - Call = exp(-r * T) * (E(G) * N(d_1) - K * N(d_2))
 
-    With b = r - q. The continuous version equals exotics_model.get_asian_option.
+    With $$b = r - q$$. The continuous version equals `exotics_model.get_asian_option`.
 
     Referenced against:
     - QuantLib, AnalyticDiscreteGeometricAveragePriceAsianEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_discrete_geometric_average_price_asian_engine.html
@@ -380,9 +381,9 @@ def _arithmetic_moments(
     fixings: int | None,
 ) -> tuple[float, float]:
     """
-    The first two moments of the arithmetic average A per unit of stock price, M_1 = E(A) / S and
-    M_2 = E(A^2) / S^2, averaged continuously (n = Infinity) or over n fixings t_i = iT / n. The formula is
-    as follows:
+    The first two moments of the arithmetic average A per unit of stock price, $$M_1 = E(A) / S$$ and
+    $$M_2 = E(A^2) / S^2$$, averaged continuously ($$n = Infinity$$) or over n fixings $$t_i = i * T / n$$. The
+    formula is as follows:
 
     - M_1 = (exp(b * T) - 1) / (b * T) if n = Infinity
     - M_2 = 2 / T^2 * Integral(0, T, exp(b * t) * (exp((b + sigma^2) * t) - 1) / (b + sigma^2)) if n = Infinity
@@ -392,7 +393,8 @@ def _arithmetic_moments(
     Where Integral(0, T, f) is the integral of f over t from 0 to T.
 
     The continuous integral is taken with Gauss-Legendre points, since its closed form divides
-    by b, b + σ² and 2b + σ², and the double sum in O(n) with the tail sums of e^(b t_j).
+    by b, $$b + sigma^2$$ and $$2 * b + sigma^2$$, and the double sum in $$O(n)$$ with the tail sums of
+    $$e^(b * t_j)$$.
     """
     if fixings is None:
         nodes = 0.5 * (_LEGENDRE_NODES + 1)
@@ -446,11 +448,12 @@ def get_turnbull_wakeman(
     - M_1 = sum(i=1..n, exp(b * t_i)) / n if n < Infinity
     - M_2 = sum(i=1..n, sum(j=1..n, exp(b * (t_i + t_j) + sigma^2 * min(t_i, t_j)))) / n^2 if n < Infinity
 
-    Where M_1 = E(A) / S and M_2 = E(A^2) / S^2 are the moments of a continuous average (n = Infinity) or of
-    n equally spaced fixings t_i = iT / n, and Integral(0, T, f) is the integral of f over t from 0 to T.
+    Where $$M_1 = E(A) / S$$ and $$M_2 = E(A^2) / S^2$$ are the moments of a continuous average ($$n = Infinity$$) or of
+    n equally spaced fixings $$t_i = i * T / n$$, and $$Integral(0, T, f)$$ is the integral of f over t from 0
+    to T.
 
-    Written in the generalized Black-Scholes form of Haug (2007) as b_A = ln(M1) / T and
-    σ_A² = ln(M2) / T - 2b_A, which gives the same price. For a continuous average that starts
+    Written in the generalized Black-Scholes form of Haug (2007) as $$b_A = ln(M_1) / T$$ and
+    $$sigma_A^2 = ln(M_2) / T - 2 * b_A$$, which gives the same price. For a continuous average that starts
     today, Levy (1992) matches the same two moments with a lognormal and gives the same price;
     the two differ only for an average that has already started.
 
@@ -524,8 +527,8 @@ def _curran_call(
     geometric_variance: float,
 ) -> tuple[float, float]:
     """
-    Curran's call price on the average Σ w_i S(t_i), with the covariances σ_iG of each log
-    price with the log geometric average and its variance σ_G². Returns the call and the
+    Curran's call price on the average $$sum(i=1..n, w_i * S(t_i))$$, with the covariances $$sigma_iG$$ of
+    each log price with the log geometric average and its variance $$sigma_G^2$$. Returns the call and the
     discounted forward of the average, from which the put follows by parity.
     """
     drift = cost_of_carry - 0.5 * volatility**2
@@ -606,9 +609,9 @@ def get_curran(
     geometric average G.
 
     The arithmetic average A is at least G, so when G ends above the strike the call pays
-    A - K exactly; only the paths with G below the strike are approximated, by the threshold
-    K_hat at which the expected average given G equals the strike. With n equally spaced fixings
-    t_i = iT / n, the formula is as follows:
+    $$A - K$$ exactly; only the paths with G below the strike are approximated, by the threshold
+    $$K_hat$$ at which the expected average given G equals the strike. With n equally spaced fixings
+    $$t_i = i * T / n$$, the formula is as follows:
 
     - mu_i = ln(S) + (b - sigma^2 / 2) * t_i
     - sigma_i^2 = sigma^2 * t_i
@@ -746,8 +749,8 @@ def get_monte_carlo_asian_options(
     - Standard Error = sqrt(var(Y - beta * X) / Simulations)
 
     Where A and G are the arithmetic and geometric averages of the fixings of a path, E[X] is
-    the closed-form discrete geometric price (get_geometric_asian_option) and Var and Cov use
-    ddof=1. All strike prices are priced on the same paths (common random numbers).
+    the closed-form discrete geometric price (`get_geometric_asian_option`) and Var and Cov divide
+    by $$n - 1$$. All strike prices are priced on the same paths (common random numbers).
 
     Referenced against:
     - QuantLib, MCDiscreteArithmeticAPEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_m_c_discrete_arithmetic_a_p_engine.html
@@ -873,7 +876,7 @@ def _lookback_terms(
     """
     The value of a lookback option as a sum of terms coefficient * S^a * N(α + β ln S) of the
     log stock price ln S (see _expected_term), with the extreme observed so far E (None for an
-    extreme that equals the stock price itself, so that E = S). The formula is as follows:
+    extreme that equals the stock price itself, so that $$E = S$$). The formula is as follows:
 
     - x = (ln(S / E) + (b + sigma^2 / 2) * T) / (sigma * sqrt(T))
     - Correction(s) = s * sigma^2 / (2 * b) * (exp(b * T) * N(s * x) - (S / E)^(-2 * b / sigma^2) *
@@ -887,8 +890,8 @@ def _lookback_terms(
     - Floating Put = E * exp(-r * T) * N(-x + sigma * sqrt(T)) - S * exp((b - r) * T) * N(-x) +
       S * exp(-r * T) * Correction(1)
 
-    Where E = max(S_max, K) for the fixed call, E = min(S_min, K) for the fixed put, E = S_min for the
-    floating call and E = S_max for the floating put, and s = 1 for a fixed call and floating put and -1 for
+    Where $$E = max(S_max, K)$$ for the fixed call, $$E = min(S_min, K)$$ for the fixed put, $$E = S_min$$ for the
+    floating call and $$E = S_max$$ for the floating put, and $$s = 1$$ for a fixed call and floating put and -1 for
     a fixed put and floating call.
     """
     root_time = volatility * np.sqrt(time_to_expiration)
@@ -977,7 +980,7 @@ def _lookback_value(
     lookback_period: float,
 ) -> float:
     """
-    The value of a lookback option for a cost of carry away from zero, see get_lookback_option.
+    The value of a lookback option for a cost of carry away from zero, see `get_lookback_option`.
     """
     sign = -1 if put_option else 1
 
@@ -1063,13 +1066,13 @@ def _partial_floating_lookback(
 ) -> float:
     """
     The partial-time floating strike lookback of Heynen and Kat (1994): the strike is the
-    lowest (call) or highest (put) price up to t1 = lookback_end, before expiration T.
+    lowest (call) or highest (put) price up to $$t_1 = `lookback_end`$$, before expiration T.
 
-    With x = ln(S(t1) / E) ≥ 0 the distance of S(t1) from that extreme E (in absolute terms),
-    the option is a call (put) at t1 on S(t1) with strike E: S(t1) * c(e^(-x)) for a call and
-    S(t1) * p(e^(x)) for a put, with c and p the Black-Scholes prices for a unit stock price.
-    Under the measure with S(t1) as numeraire, x is distributed as the running maximum X of a
-    Brownian motion with drift ν_s (s = 1 for a call, -1 for a put) by time reversal. The formula is as
+    With $$x = ln(S(t_1) / E)$$, at least 0, the distance of $$S(t_1)$$ from that extreme E (in absolute
+    terms), the option is a call (put) at $$t_1$$ on $$S(t_1)$$ with strike E: $$S(t_1) * c(e^(-x))$$ for a
+    call and $$S(t_1) * p(e^x)$$ for a put, with c and p the Black-Scholes prices for a unit stock price.
+    Under the measure with $$S(t_1)$$ as numeraire, x is distributed as the running maximum X of a
+    Brownian motion with drift $$nu_s$$ (s is 1 for a call, -1 for a put) by time reversal. The formula is as
     follows:
 
     - nu_s = s * (b + sigma^2 / 2)
@@ -1077,7 +1080,7 @@ def _partial_floating_lookback(
     - F_X(x) = N((x - nu_s * t_1) / (sigma * sqrt(t_1))) - exp(2 * nu_s * x / sigma^2) *
       N((-x - nu_s * t_1) / (sigma * sqrt(t_1)))
 
-    Where F_X is the distribution function of X, g is the unit option and f the density of X, integrated
+    Where $$F_X$$ is the distribution function of X, g is the unit option and f the density of X, integrated
     over the square root of x with Gauss-Legendre points (the integrand is smooth there).
     """
     sign = -1 if put_option else 1
@@ -1142,9 +1145,9 @@ def get_lookback_option(
     the highest or lowest stock price over (part of) the option's life, for an option starting
     today.
 
-    The payoff of a floating strike call is S(T) - min S and of a put max S - S(T) (Goldman, Sosin & Gatto,
-    1979); the payoff of a fixed strike call is max(max S - K, 0) and of a put max(K - min S, 0) (Conze &
-    Viswanathan, 1991). With b = r - q and E the extreme so far (S for an option starting today, or the
+    The payoff of a floating strike call is S(T) - min S and of a put max $$S - S(T)$$ (Goldman, Sosin & Gatto,
+    1979); the payoff of a fixed strike call is $$max(max S - K, 0)$$ and of a put $$max(K - min S, 0)$$ (Conze &
+    Viswanathan, 1991). With $$b = r - q$$ and E the extreme so far (S for an option starting today, or the
     strike for a fixed strike beyond it), the formula is as follows:
 
     - x = (ln(S / E) + (b + sigma^2 / 2) * T) / (sigma * sqrt(T))
@@ -1161,14 +1164,14 @@ def get_lookback_option(
       S * exp(-r * T) * sigma^2 / (2 * b) * ((S / E)^(-2 * b / sigma^2) * N(-x + 2 * b * sqrt(T) / sigma) -
       exp(b * T) * N(-x))
 
-    Where E = max(S, K) for the fixed call and E = min(S, K) for the fixed put.
+    Where $$E = max(S, K)$$ for the fixed call and $$E = min(S, K)$$ for the fixed put.
 
     A partial-time lookback (Heynen & Kat, 1994) watches the extreme over part of the life,
-    lookback_period times T. A floating strike option takes the extreme of [0, t1], t1 = lookback_period
+    `lookback_period` times T. A floating strike option takes the extreme of [0, t1], t1 = `lookback_period`
     * T, after which the option is a vanilla option with that extreme as strike. It is priced as the
     vanilla option at t1 on the distance between S(t1) and the extreme, which by time reversal is
     distributed as the running maximum of a Brownian motion, integrated over its density. A fixed strike
-    option takes the extreme of [t1, T], t1 = (1 - lookback_period) * T, so the option is a fresh fixed
+    option takes the extreme of [t1, T], t1 = (1 - `lookback_period`) * T, so the option is a fresh fixed
     strike lookback from t1 worth e^(-r t1) * E[V(S(t1))], in closed form with bivariate normal
     distributions, since V is a sum of terms S(t1)^a * N(α + β ln S(t1)).
 
@@ -1311,11 +1314,11 @@ def _double_barrier_integral(
     strike_weight: float,
 ) -> float | np.ndarray:
     """
-    The undiscounted expectation of (stock_weight * S(T) - strike_weight * K) over the paths
-    that stay between the barriers and end between lower_limit and upper_limit, with the
+    The undiscounted expectation of (`stock_weight` * S(T) - `strike_weight` * K) over the paths
+    that stay between the barriers and end between `lower_limit` and `upper_limit`, with the
     method of images of Ikeda and Kunitomo (1992) for flat barriers.
 
-    With x = ln(S(T) / S), l = ln(L / S), u = ln(U / S) and f the normal density of x, the density of the
+    With $$x = ln(S(T) / S)$$, $$l = ln(L / S)$$, $$u = ln(U / S)$$ and f the normal density of x, the density of the
     paths that stay inside follows. The formula is as follows:
 
     - p(x) = sum(n=-N..N, exp(2 * n * Z * nu / sigma^2) * f(x - 2 * n * Z) -
@@ -1323,7 +1326,7 @@ def _double_barrier_integral(
     - Z = u - l
     - nu = b - sigma^2 / 2
 
-    The sum is taken over n = -N, ..., N with N large enough that the next image lies twelve
+    The sum is taken over $$n = -N$$, ..., N with N large enough that the next image lies twelve
     standard deviations of x beyond the corridor at the longest expiration. The strikes,
     expirations and limits are arrays of one shape, priced at once (or numbers, for one
     option).
@@ -1404,9 +1407,9 @@ def get_double_barrier_option(
     - K_L = max(K, L)
     - Knock In = Black Scholes - Knock Out
 
-    Where K_L is the lowest price at which the call pays.
+    Where $$K_L$$ is the lowest price at which the call pays.
 
-    And the put the same way over the prices between L and min(K, U). The series is summed
+    And the put the same way over the prices between L and $$min(K, U)$$. The series is summed
     until the terms are below machine precision. With the stock price outside the corridor
     the knock-out is worth 0 and the knock-in the vanilla price.
 
@@ -1538,7 +1541,7 @@ def _barrier_terms(
     time_to_expiration: float,
 ) -> list[tuple[float, float, float, float]]:
     """
-    A term A, B, C or D of Reiner and Rubinstein (1991) (see exotics_model._barrier_term) as
+    A term A, B, C or D of Reiner and Rubinstein (1991) (see `exotics_model._barrier_term`) as
     a sum of terms coefficient * S^a * N(α + β ln S) of the log stock price, so that its
     expectation at a future date has a closed form (see _expected_term).
     """
@@ -1660,13 +1663,13 @@ def get_partial_time_barrier_option(
 ) -> float | np.ndarray:
     """
     Calculate the price of a partial-time single barrier option (Heynen & Kat, 1994): what an
-    option is worth whose barrier is only watched during part of its life, from today to t1 (a
-    start window) or from t1 to expiration (an end window).
+    option is worth whose barrier is only watched during part of its life, from today to $$t_1$$ (a
+    start window) or from $$t_1$$ to expiration (an end window).
 
-    With t1 the end (start window) or the start (end window) of the watched period, Y = ln S(t1)
-    normal with mean ln S + (b - σ²/2) * t1 and variance σ² * t1, h = ln(H / S), I_Y = 1 when
-    η * Y > η * ln(H) and 0 otherwise and I_R = 1 when η * (Y + 2h) > η * ln(H) and 0 otherwise, the
-    formula is as follows:
+    With $$t_1$$ the end (start window) or the start (end window) of the watched period,
+    $$Y = ln(S(t_1))$$ normal with mean $$ln(S) + (b - sigma^2 / 2) * t_1$$ and variance $$sigma^2 * t_1$$,
+    $$h = ln(H / S)$$, $$I_Y$$ 1 when $$eta * Y > eta * ln(H)$$ and 0 otherwise and $$I_R$$ 1 when
+    $$eta * (Y + 2 * h) > eta * ln(H)$$ and 0 otherwise, the formula is as follows:
 
     - Start Window Knock Out = exp(-r * t_1) * (E(BS(S(t_1)) * I_Y) - (H / S)^(2 * mu) * E(BS(S(t_1) * (H / S)^2) *
       I_R))
@@ -1675,7 +1678,7 @@ def get_partial_time_barrier_option(
     - Knock In = Black Scholes - Knock Out
 
     Where BS is the Black-Scholes price over T - t1 and RR the knock-out of Reiner and
-    Rubinstein (1991) over T - t1 (see exotics_model.get_barrier_option)
+    Rubinstein (1991) over T - t1 (see `exotics_model.get_barrier_option`)
     and η = 1 for a down barrier and -1 for an up barrier. The second term of the start window
     removes, by the reflection principle, the paths that cross the barrier before t1. Both
     prices are sums of terms S(t1)^a * N(α + β ln S(t1)), of which the expectations are closed
@@ -1802,7 +1805,7 @@ def _partial_time_barrier_values(
     window_share: float,
 ) -> np.ndarray:
     """
-    The partial-time barrier option values of get_partial_time_barrier_option for arrays of
+    The partial-time barrier option values of `get_partial_time_barrier_option` for arrays of
     strike prices and times to expiration above zero, with a window share below one.
     """
     vanilla = np.asarray(
@@ -1907,18 +1910,18 @@ def get_soft_barrier_option(
     instead of at once at a single barrier.
 
     A soft down-and-out option pays the vanilla payoff times the share of the band that the
-    lowest price did not reach, (min S - L) / (U - L) between 0 and 1, and the soft up-and-out
-    times (U - max S) / (U - L). That share is the average over the band of the indicators that
+    lowest price did not reach, $$(min S - L) / (U - L)$$ between 0 and 1, and the soft up-and-out
+    times $$(U - max S) / (U - L)$$. That share is the average over the band of the indicators that
     a single barrier H was not touched, so the price is the average of the hard barrier prices. The formula
     is as follows:
 
     - Soft Knock Out = 1 / (U - L) * Integral(L, U, Knock Out(H))
     - Soft Knock In = Black Scholes - Soft Knock Out
 
-    Where Integral(L, U, f) is the integral of f over H from L to U.
+    Where $$Integral(L, U, f)$$ is the integral of f over H from L to U.
 
     Where Knock-out(H) is the Reiner and Rubinstein (1991) price with barrier H (see
-    exotics_model.get_barrier_option). The integral is taken with 64 Gauss-Legendre points on
+    `exotics_model.get_barrier_option`). The integral is taken with 64 Gauss-Legendre points on
     each side of the strike and the stock price, where the hard barrier price is smooth. A band
     of zero width is the hard barrier.
 
@@ -2122,9 +2125,9 @@ def get_touch_option(
     binary option on whether the stock price touches a barrier before expiration is worth.
 
     A one-touch option pays the cash payout when the barrier is touched, at that moment or at expiration,
-    and a no-touch option pays it at expiration when the barrier is never touched. With b = r - q,
-    h = ln(H / S) and η = 1 for a barrier below the stock price and -1 for one above it, the formula is as
-    follows:
+    and a no-touch option pays it at expiration when the barrier is never touched. With $$b = r - q$$,
+    $$h = ln(H / S)$$ and $$eta$$ 1 for a barrier below the stock price and -1 for one above it, the formula
+    is as follows:
 
     - nu = b - sigma^2 / 2
     - mu = nu / sigma^2
@@ -2265,9 +2268,9 @@ def get_double_touch_option(
     is worth.
 
     The double no-touch pays when the stock price stays between the two barriers up to
-    expiration, the double one-touch when it touches either barrier. With l = ln(L / S) and u = ln(U / S),
-    P_Stay is the probability that the paths stay inside, from the method of images (see
-    get_double_barrier_option). The formula is as follows:
+    expiration, the double one-touch when it touches either barrier. With $$l = ln(L / S)$$ and $$u = ln(U / S)$$,
+    $$P_Stay$$ is the probability that the paths stay inside, from the method of images (see
+    `get_double_barrier_option`). The formula is as follows:
 
     - nu = b - sigma^2 / 2
     - Z = u - l

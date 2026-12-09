@@ -430,6 +430,46 @@ def test_prices_come_unrepaired_without_the_repair_extra(monkeypatch):
     assert not data.empty
 
 
+def test_unrepaired_prices_hold_the_whole_dividend_in_the_return(monkeypatch):
+    import pandas as pd
+
+    class FakeTicker:
+        def __init__(self, ticker):
+            pass
+
+        def history(self, repair, **kwargs):  # noqa: ARG002
+            if repair:
+                raise ModuleNotFoundError("No module named 'sklearn'")
+            # Imperial Brands in pence around its ex-dividend date of 2024-02-15: Yahoo
+            # Finance's unrepaired adjusted close holds 0.5182p of the 51.82p dividend.
+            close = [1888.0, 1890.5, 1830.0, 1844.5]
+            dividends = [0.0, 0.0, 51.82, 0.0]
+            return pd.DataFrame(
+                {
+                    "Open": close,
+                    "High": close,
+                    "Low": close,
+                    "Close": close,
+                    "Adj Close": [c * (1 - 0.5182 / 1890.5) for c in close[:2]]
+                    + close[2:],
+                    "Volume": 1,
+                    "Dividends": dividends,
+                },
+                index=pd.to_datetime(
+                    ["2024-02-13", "2024-02-14", "2024-02-15", "2024-02-16"]
+                ),
+            )
+
+    monkeypatch.setattr(yfinance_model.yf, "Ticker", FakeTicker)
+
+    data = yfinance_model.get_historical_data(
+        "IMB.L", start="2024-02-13", end="2024-02-16"
+    )
+
+    assert data["Return"].iloc[2] == pytest.approx(1830.0 / (1890.5 - 51.82) - 1)
+    assert data["Return"].iloc[1] == pytest.approx(1890.5 / 1888.0 - 1)
+
+
 def test_a_52_53_week_company_is_labelled_and_dated_as_from_fmp(monkeypatch):
     import pandas as pd
 
@@ -947,3 +987,66 @@ def test_a_muted_call_does_not_mute_a_concurrent_one(caplog):
 
     assert "concurrent call" in caplog.text
     assert "muted call" not in caplog.text
+
+
+def statement_ticker(rows: dict):
+    """A stand-in for yfinance.Ticker whose income statement and balance sheet hold the rows."""
+    dates = pd.to_datetime(["2023-12-31", "2024-12-31"])
+
+    class StatementTicker:
+        def __init__(self, ticker):
+            self.ticker = ticker
+
+        def get_income_stmt(self, freq):
+            return pd.DataFrame(rows, index=dates).T
+
+        def get_balance_sheet(self, freq):
+            return pd.DataFrame(rows, index=dates).T
+
+    return StatementTicker
+
+
+@pytest.mark.parametrize(
+    ("rows", "expected"),
+    [
+        # SAP's 2024: restructuring left out of Yahoo's own line.
+        (
+            {
+                "OperatingIncome": [8.0, 7808.0],
+                "TotalOperatingIncomeAsReported": [6.0, 4665.0],
+            },
+            [6.0, 4665.0],
+        ),
+        # The reported figure where it is there, Yahoo's own line where it is not.
+        (
+            {
+                "OperatingIncome": [8.0, 14022.0],
+                "TotalOperatingIncomeAsReported": [np.nan, 9992.0],
+            },
+            [8.0, 9992.0],
+        ),
+        ({"TotalOperatingIncomeAsReported": [6.0, 9992.0]}, [6.0, 9992.0]),
+        ({"OperatingIncome": [8.0, 14022.0]}, [8.0, 14022.0]),
+    ],
+    ids=["both", "partly reported", "only reported", "only yahoo"],
+)
+def test_operating_income_is_the_reported_figure_where_yahoo_has_it(
+    monkeypatch, rows, expected
+):
+    monkeypatch.setattr(yfinance_model.yf, "Ticker", statement_ticker(rows))
+
+    income = yfinance_model.get_financial_statement("SAP.SG", "income")
+
+    assert income.loc["OperatingIncome"].astype(float).tolist() == expected
+
+
+def test_the_balance_sheet_keeps_its_rows(monkeypatch):
+    rows = {
+        "OperatingIncome": [8.0, 7808.0],
+        "TotalOperatingIncomeAsReported": [6.0, 4665.0],
+    }
+    monkeypatch.setattr(yfinance_model.yf, "Ticker", statement_ticker(rows))
+
+    balance = yfinance_model.get_financial_statement("SAP.SG", "balance")
+
+    assert balance.loc["OperatingIncome"].astype(float).tolist() == [8.0, 7808.0]

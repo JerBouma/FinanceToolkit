@@ -96,7 +96,7 @@ def default_hac_maxlags(observations: int) -> int:
     Calculate the HAC truncation lag with the Newey & West (1994) rule of thumb for Bartlett
     weights.
 
-    The rule is floor(4 * (n / 100)^(2/9)), e.g. 4 lags for 100 observations and 5 for 250.
+    The rule is $$floor(4 * (n / 100)^(2/9))$$, e.g. 4 lags for 100 observations and 5 for 250.
 
     Args:
         observations (int): The number of observations in the regression.
@@ -405,9 +405,9 @@ def get_rolling_ols(
 
     - hat(beta_t) = sum(x_s * x_s')^(-1) * sum(x_s * y_s)
     - SE(hat(beta_t)) = sqrt(Diag(hat(sigma_t)^2 * sum(x_s * x_s')^(-1)))
-    - where hat(sigma_t)^2 = sum((y_s - x_s' * hat(beta_t))^2) / (m - k)
+    - hat(sigma_t)^2 = sum((y_s - x_s' * hat(beta_t))^2) / (m - k)
 
-    with x_s the regressors and a constant, the sums over the observations s in the window,
+    with $$x_s$$ the regressors and a constant, the sums over the observations s in the window,
     Diag the diagonal of a matrix, m the observations in the window and k the coefficients.
 
     Every estimate only uses the observations up to its date.
@@ -574,13 +574,13 @@ def get_robust_regression(
     - w_t = psi(e_t / s) / (e_t / s)
     - hat(beta) = (X' * W * X)^(-1) * X' * W * y
     - cov(hat(beta)) = K^2 * s^2 * (sum(t=1..n, psi(u_t)^2) / (n - k)) / (sum(t=1..n, psi_d(u_t)) / n)^2 * (X' * X)^(-1)
-    - where u_t = e_t / s
+    - u_t = e_t / s
     - K = 1 + (k / n) * var(psi_d(u)) / mean(psi_d(u))^2
     - z = hat(beta_j) / SE(hat(beta_j))
 
     with s the median absolute residual scaled to a standard deviation, updated every
-    iteration, psi of Huber (c = 1.345) or Tukey's bisquare (c = 4.685) and psi_d its
-    derivative. The weighted fit repeats until the sum of rho(e_t / s) stops changing (by
+    iteration, $$psi$$ of Huber ($$c = 1.345$$) or Tukey's bisquare ($$c = 4.685$$) and $$psi_d$$ its
+    derivative. The weighted fit repeats until the sum of $$rho(e_t / s)$$ stops changing (by
     less than 1e-8). The covariance is Huber's (1981) first covariance, and z has p-values
     from the standard normal distribution.
 

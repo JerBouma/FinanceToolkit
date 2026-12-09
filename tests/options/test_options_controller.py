@@ -751,6 +751,9 @@ def option_market(monkeypatch, options_module):
                     "Bid": np.maximum(values - 0.02, 0.0),
                     "Ask": values + 0.02,
                     "Last Price": values,
+                    # As the source quotes them: the change today, in percent.
+                    "Change": 0.01 * values,
+                    "Percent Change": np.full(len(strikes), 1.0),
                     "Volume": 50.0 + strikes % 7,
                     "Open Interest": (300.0 if put_option else 200.0)
                     * np.exp(-(((strikes - price) / (0.1 * price)) ** 2)),
@@ -2673,3 +2676,181 @@ def test_the_skew_and_gamma_exposure_solve_the_implied_volatility_from_the_price
         )
     # The at-the-money volatility is that of the prices (0.25 at the money), not the quotes.
     assert skew["At-the-Money Volatility"].to_numpy() == pytest.approx(0.25, abs=0.01)
+
+
+def near_the_price(
+    table: pd.DataFrame | pd.Series, module, strike_price_range: float
+) -> pd.DataFrame | pd.Series:
+    """The rows of the strikes within the range of each ticker's own last price."""
+    price = table.index.get_level_values(0).map(
+        lambda ticker: float(module._prices[ticker].dropna().iloc[-1])
+    )
+    strikes = table.index.get_level_values(1)
+    return table[
+        (strikes >= price * (1 - strike_price_range))
+        & (strikes <= price * (1 + strike_price_range))
+    ]
+
+
+@pytest.mark.parametrize("strike_price_range", [0.0, 0.05, 0.2])
+def test_the_implied_volatility_keeps_the_strikes_near_each_tickers_price(
+    option_market, strike_price_range
+):
+    module, _ = option_market
+
+    every_strike = module.get_implied_volatility()
+    near = module.get_implied_volatility(strike_price_range=strike_price_range)
+
+    # The same volatilities as without the range, for the strikes within it of each
+    # ticker's own price; a range of 0 keeps a strike only at the price itself.
+    pd.testing.assert_series_equal(
+        near, near_the_price(every_strike, module, strike_price_range)
+    )
+    assert strike_price_range == 0 or near.index.get_level_values(0).nunique() == len(
+        module._tickers
+    )
+
+    every_quote = module.get_option_chains(expiration_date=near.name)
+    near_quotes = module.get_option_chains(
+        expiration_date=near.name, strike_price_range=strike_price_range
+    )
+    pd.testing.assert_frame_equal(
+        near_quotes, near_the_price(every_quote, module, strike_price_range)
+    )
+
+
+def test_a_negative_strike_price_range_is_refused(option_market):
+    module, _ = option_market
+
+    with pytest.raises(InvalidArgumentError, match="strike_price_range"):
+        module.get_implied_volatility(strike_price_range=-0.05)
+
+
+def test_black_scholes_prices_given_strikes_and_days(options_module):
+    """The eval's case: a call at one strike and one expiry, without the whole grid."""
+    from scipy.stats import norm
+
+    from financetoolkit.options.pricing import black_scholes_model
+
+    ticker = options_module._tickers[0]
+    start_date = options_module._prices.index[-1]
+    stock_price = float(options_module._prices.loc[start_date, ticker])
+    volatility = float(options_module._volatility.loc[start_date, ticker])
+    strike = round(stock_price * 1.05)
+
+    single = options_module.get_black_scholes_model(
+        strike_price=strike,
+        days_to_expiration=60,
+        risk_free_rate=0.04,
+        dividend_yield=0.01,
+        rounding=10,
+    )
+
+    assert single.loc[ticker].index.tolist() == [strike]
+    assert list(single.columns) == [start_date + 60]
+
+    by_hand = black_scholes_model.get_black_scholes(
+        stock_price=stock_price,
+        strike_price=strike,
+        risk_free_rate=0.04,
+        volatility=volatility,
+        time_to_expiration=60 / 365,
+        dividend_yield=0.01,
+    )
+    # The closed form, written out.
+    time = 60 / 365
+    d1 = (np.log(stock_price / strike) + (0.04 - 0.01 + volatility**2 / 2) * time) / (
+        volatility * np.sqrt(time)
+    )
+    d2 = d1 - volatility * np.sqrt(time)
+    closed_form = stock_price * np.exp(-0.01 * time) * norm.cdf(d1) - strike * np.exp(
+        -0.04 * time
+    ) * norm.cdf(d2)
+
+    assert single.loc[(ticker, strike), start_date + 60] == pytest.approx(by_hand)
+    assert by_hand == pytest.approx(closed_form, rel=1e-10)
+
+
+def test_given_strikes_and_days_match_the_grid(options_module):
+    grid = options_module.get_black_scholes_model(
+        strike_price_range=0.2, strike_step_size=5, expiration_time_range=91
+    )
+    ticker = options_module._tickers[0]
+    strikes = list(grid.loc[ticker].index[[1, 3]])
+
+    for given in (
+        {"strike_price": strikes},
+        {"days_to_expiration": [90, 30]},
+        {"strike_price": strikes, "days_to_expiration": [30, 90]},
+    ):
+        values = options_module.get_black_scholes_model(
+            strike_price_range=0.2,
+            strike_step_size=5,
+            expiration_time_range=91,
+            **given,
+        )
+        # The given strikes are those of every ticker; the grid of the first holds them.
+        expected = grid.loc[ticker].loc[values.loc[ticker].index, values.columns]
+        pd.testing.assert_frame_equal(values.loc[ticker], expected)
+        if "strike_price" in given:
+            assert list(values.loc[ticker].index) == strikes
+        if "days_to_expiration" in given:
+            start_date = grid.columns[0] - 1
+            assert list(values.columns) == [start_date + 30, start_date + 90]
+
+
+@pytest.mark.parametrize(
+    "method",
+    [
+        "get_binomial_model",
+        "get_black_76_model",
+        "get_american_option",
+        "get_delta",
+        "get_gamma",
+        "collect_all_greeks",
+        "get_heston_nandi_model",
+    ],
+)
+def test_every_grid_method_takes_given_strikes(options_module, method):
+    ticker = options_module._tickers[0]
+    values = getattr(options_module, method)(strike_price=[100, 150])
+
+    assert sorted(set(values.loc[ticker].index.get_level_values(0))) == [100, 150]
+
+
+@pytest.mark.parametrize(
+    "method",
+    [
+        "get_black_76_model",
+        "get_american_option",
+        "get_delta",
+        "get_monte_carlo_option_price",
+        "get_touch_option",
+        "get_exchange_option",
+        "get_heston_nandi_model",
+    ],
+)
+def test_every_grid_method_takes_given_days(options_module, method):
+    values = getattr(options_module, method)(days_to_expiration=[7, 60])
+    start_date = options_module._prices.index[-1]
+
+    assert list(values.columns) == [start_date + 7, start_date + 60]
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        {"strike_price": 0},
+        {"strike_price": -250},
+        {"strike_price": [250, -1]},
+        {"strike_price": []},
+        {"strike_price": True},
+        {"days_to_expiration": 0},
+        {"days_to_expiration": [30, -5]},
+        {"days_to_expiration": 30.5},
+        {"days_to_expiration": []},
+    ],
+)
+def test_given_strikes_and_days_are_checked(options_module, arguments):
+    with pytest.raises(InvalidArgumentError, match="strike_price|days_to_expiration"):
+        options_module.get_black_scholes_model(**arguments)

@@ -24,7 +24,9 @@ def get_moving_average(prices: pd.Series, window: int) -> pd.Series:
 
     The formula is as follows:
 
-    - SMA = Mean(Close, `window`)
+    - SMA = Mean(Close, n)
+
+    Where $$n$$ is the `window`.
 
     Also known as: SMA, moving average.
 
@@ -62,8 +64,10 @@ def get_exponential_moving_average(
 
     The formula is as follows:
 
-    - alpha = 2 / (`window` + 1)
+    - alpha = 2 / (n + 1)
     - EMA = alpha * Close + (1 - alpha) * EMA(t-1)
+
+    Where $$n$$ is the `window`.
 
     Also known as: EMA.
 
@@ -123,9 +127,11 @@ def get_double_exponential_moving_average(prices: pd.Series, window: int) -> pd.
 
     The formula is as follows:
 
-    - EMA_1 = EMA(Close, `window`)
-    - EMA_2 = EMA(EMA_1, `window`)
+    - EMA_1 = EMA(Close, n)
+    - EMA_2 = EMA(EMA_1, n)
     - DEMA = 2 * EMA_1 - EMA_2
+
+    Where $$n$$ is the `window`.
 
     Also known as: DEMA.
 
@@ -167,12 +173,14 @@ def get_trix(
 
     The formula is as follows:
 
-    - EMA_1 = EMA(Close, `window`)
-    - EMA_2 = EMA(EMA_1, `window`)
-    - EMA_3 = EMA(EMA_2, `window`)
+    - EMA_1 = EMA(Close, n)
+    - EMA_2 = EMA(EMA_1, n)
+    - EMA_3 = EMA(EMA_2, n)
     - Trix = (EMA_3 - EMA_3(t-1)) / EMA_3(t-1)
-    - Signal Line = EMA(Trix, `signal_window`)
+    - Signal Line = EMA(Trix, n_signal)
     - Histogram = Trix - Signal Line
+
+    Where $$n$$ is the `window` and $$n_signal$$ the `signal_window`.
 
     Also known as: TRIX, Triple Exponential Average, TRIXH, TRIX histogram.
 
@@ -230,7 +238,7 @@ def get_triangular_moving_average(prices: pd.Series, window: int) -> pd.Series:
     least, which reduces the impact of outliers and short-term fluctuations more than a
     single SMA of the same overall length.
 
-    The two passes use Length_1 and Length_2: both (`window` + 1) / 2 for an odd `window`, and `window` / 2 and
+    The two passes use $$Length_1$$ and $$Length_2$$: both (`window` + 1) / 2 for an odd `window`, and `window` / 2 and
     `window` / 2 + 1 for an even `window` (TA-Lib's TRIMA convention).
 
     The formula is as follows:
@@ -276,11 +284,13 @@ def get_weighted_moving_average(prices: pd.Series, window: int) -> pd.Series:
     prices within the window, making it more responsive to recent price changes than
     a Simple Moving Average while remaining smoother than an Exponential Moving Average.
 
-    i = 1 is the oldest price in the `window` and i = `window` the most recent.
+    $$i = 1$$ is the oldest price in the `window` and i = `window` the most recent.
 
     The formula is as follows:
 
-    - WMA = sum(i=1..`window`, i * Price_i) / sum(i=1..`window`, i)
+    - WMA = sum(i=1..n, i * Price_i) / sum(i=1..n, i)
+
+    Where $$n$$ is the `window`.
 
     Also known as: WMA, linearly weighted moving average.
 
@@ -358,13 +368,15 @@ def get_kaufman_adaptive_moving_average(
 
     The formula is as follows:
 
-    - Change = abs(Close - Close(t-`window`))
-    - Volatility = Sum(abs(Close - Close(t-1)), `window`)
+    - Change = abs(Close - Close(t-n))
+    - Volatility = Sum(abs(Close - Close(t-1)), n)
     - ER = Change / Volatility
-    - Fastest SC = 2 / (`short_window` + 1)
-    - Slowest SC = 2 / (`long_window` + 1)
+    - Fastest SC = 2 / (n_short + 1)
+    - Slowest SC = 2 / (n_long + 1)
     - SC = (ER * (Fastest SC - Slowest SC) + Slowest SC)^2
     - KAMA = KAMA(t-1) + SC * (Close - KAMA(t-1))
+
+    Where $$n$$ is the `window`, $$n_short$$ the `short_window` and $$n_long$$ the `long_window`.
 
     Also known as: KAMA, Kaufman's Adaptive Moving Average.
 
@@ -463,8 +475,10 @@ def get_hull_moving_average(prices: pd.Series, window: int) -> pd.Series:
 
     The formula is as follows:
 
-    - Raw HMA = 2 * WMA(Close, `window` / 2) - WMA(Close, `window`)
-    - HMA = WMA(Raw HMA, sqrt(`window`))
+    - Raw HMA = 2 * WMA(Close, n / 2) - WMA(Close, n)
+    - HMA = WMA(Raw HMA, sqrt(n))
+
+    Where $$n$$ is the `window`.
 
     Also known as: HMA.
 
@@ -499,10 +513,12 @@ def get_triple_exponential_moving_average(prices: pd.Series, window: int) -> pd.
 
     The formula is as follows:
 
-    - EMA_1 = EMA(Close, `window`)
-    - EMA_2 = EMA(EMA_1, `window`)
-    - EMA_3 = EMA(EMA_2, `window`)
+    - EMA_1 = EMA(Close, n)
+    - EMA_2 = EMA(EMA_1, n)
+    - EMA_3 = EMA(EMA_2, n)
     - TEMA = 3 * EMA_1 - 3 * EMA_2 + EMA_3
+
+    Where $$n$$ is the `window`.
 
     Also known as: TEMA.
 
@@ -542,18 +558,20 @@ def get_t3_moving_average(
     used: 0 gives a plain EMA of an EMA of an EMA, 1 gives three DEMAs in a row. The result
     is a smooth average with little lag and little overshoot.
 
-    E_1 to E_6 are six EMAs applied in turn (E_1 = EMA(Close, `window`), E_k = EMA(E_{k-1}, `window`)), with a the
-    `volume_factor`.
+    $$E_1$$ to $$E_6$$ are six EMAs applied in turn ($$E_1 = EMA(Close, `window`)$$ and
+    $$E_k = EMA(E_{k-1}, `window`)$$), with a the `volume_factor`.
 
     The formula is as follows:
 
-    - E_1 = EMA(Close, `window`)
-    - E_k = EMA(E_{k-1}, `window`)
+    - E_1 = EMA(Close, n)
+    - E_k = EMA(E_{k-1}, n)
     - c_1 = -a^3
     - c_2 = 3 * a^2 + 3 * a^3
     - c_3 = -6 * a^2 - 3 * a - 3 * a^3
     - c_4 = 1 + 3 * a + a^3 + 3 * a^2
     - T_3 = c_1 * E_6 + c_2 * E_5 + c_3 * E_4 + c_4 * E_3
+
+    Where $$n$$ is the `window`.
 
     Also known as: T3, Tillson T3.
 
@@ -604,9 +622,11 @@ def get_zero_lag_exponential_moving_average(
 
     The formula is as follows:
 
-    - Lag = floor((`window` - 1) / 2)
+    - Lag = floor((n - 1) / 2)
     - De Lagged Close = 2 * Close - Close(t-Lag)
-    - ZLEMA = EMA(De Lagged Close, `window`)
+    - ZLEMA = EMA(De Lagged Close, n)
+
+    Where $$n$$ is the `window`.
 
     Also known as: ZLEMA, ZLMA, zero lag moving average.
 
@@ -648,10 +668,12 @@ def get_arnaud_legoux_moving_average(
 
     The formula is as follows:
 
-    - m = floor(`offset` * (`window` - 1))
-    - s = `window` / `sigma`
+    - m = floor(Offset * (n - 1))
+    - s = n / sigma
     - Weight_i = exp(-(i - m)^2 / (2 * s^2))
-    - ALMA = sum(i=0..`window`-1, Weight_i * Price_i) / sum(i=0..`window`-1, Weight_i)
+    - ALMA = sum(i=0..n-1, Weight_i * Price_i) / sum(i=0..n-1, Weight_i)
+
+    Where Offset is the `offset`, $$n$$ the `window` and $$sigma$$ the `sigma`.
 
     Also known as: ALMA.
 
@@ -701,7 +723,9 @@ def get_volume_weighted_moving_average(
 
     The formula is as follows:
 
-    - VWMA = Sum(Close * Volume, `window`) / Sum(Volume, `window`)
+    - VWMA = Sum(Close * Volume, n) / Sum(Volume, n)
+
+    Where $$n$$ is the `window`.
 
     Also known as: VWMA.
 
@@ -737,7 +761,7 @@ def get_mcginley_dynamic(
     it does not, so it follows the price with fewer whipsaws.
 
     The McGinley Dynamic is a moving average that adjusts its own speed to the market: the
-    step towards the price is divided by (Price / MD)^4, so the average moves slowly when
+    step towards the price is divided by $$(Price / MD)^4$$, so the average moves slowly when
     the price runs above it (rising markets) and quickly when the price falls below it,
     hugging the price more closely than an average with a fixed speed.
 
@@ -745,7 +769,9 @@ def get_mcginley_dynamic(
 
     The formula is as follows:
 
-    - MD = MD(t-1) + (Close - MD(t-1)) / (`constant` * `window` * (Close / MD(t-1))^4)
+    - MD = MD(t-1) + (Close - MD(t-1)) / (Constant * n * (Close / MD(t-1))^4)
+
+    Where Constant is the `constant` and $$n$$ the `window`.
 
     Also known as: MCGD, McGinley Dynamic Indicator.
 
@@ -819,11 +845,13 @@ def get_variable_index_dynamic_average(
 
     The formula is as follows:
 
-    - Gains = Sum(max(Close - Close(t-1), 0), `cmo_window`)
-    - Losses = Sum(max(Close(t-1) - Close, 0), `cmo_window`)
+    - Gains = Sum(max(Close - Close(t-1), 0), n_CMO)
+    - Losses = Sum(max(Close(t-1) - Close, 0), n_CMO)
     - Absolute CMO = abs(Gains - Losses) / (Gains + Losses)
-    - Alpha = 2 / (`window` + 1)
+    - Alpha = 2 / (n + 1)
     - VIDYA = Alpha * Absolute CMO * Close + (1 - Alpha * Absolute CMO) * VIDYA(t-1)
+
+    Where $$n_CMO$$ is the `cmo_window` and $$n$$ the `window`.
 
     Also known as: VIDYA, Chande's Variable Index Dynamic Average.
 
@@ -885,18 +913,20 @@ def get_fractal_adaptive_moving_average(
     the price closely, in a range-bound market each half covers most of the range
     (dimension towards 2) and FRAMA barely moves.
 
-    N_1 is the range of the latest `window` / 2 periods, N_2 the same range over the `window` / 2 periods before and
-    N_3 the range of the whole `window`. Alpha is limited to between 0.01 and 1.
+    $$N_1$$ is the range of the latest `window` / 2 periods, $$N_2$$ the same range over the `window` / 2 periods before
+    and $$N_3$$ the range of the whole `window`. Alpha is limited to between 0.01 and 1.
 
     The formula is as follows:
 
     - Price = (High + Low) / 2
-    - N_1 = (Max(High, `window` / 2) - Min(Low, `window` / 2)) / (`window` / 2)
-    - N_2 = N_1(t-`window`/2)
-    - N_3 = (Max(High, `window`) - Min(Low, `window`)) / `window`
+    - N_1 = (Max(High, n / 2) - Min(Low, n / 2)) / (n / 2)
+    - N_2 = N_1(t-n/2)
+    - N_3 = (Max(High, n) - Min(Low, n)) / n
     - D = (log(N_1 + N_2) - log(N_3)) / log(2)
     - Alpha = exp(-4.6 * (D - 1))
     - FRAMA = Alpha * Price + (1 - Alpha) * FRAMA(t-1)
+
+    Where $$n$$ is the `window`.
 
     Also known as: FRAMA.
 
@@ -912,7 +942,7 @@ def get_fractal_adaptive_moving_average(
           prices, on the window-th period, as the Toolkit seeds its exponential moving
           averages. Ehlers and TA-Lib start from the median price of that period, which
           TA-Lib does not show, so TA-Lib's FRAMA starts one period later; the
-          difference fades by a factor 1 - Alpha per period.
+          difference fades by a factor $$1 - Alpha$$ per period.
         - A half without a range still gives a dimension, as in TA-Lib: a flat latest half
           next to a moving earlier one is a dimension of 1, so FRAMA moves to the price.
           Ehlers' formula keeps the last dimension whenever one of the ranges is zero. Without
@@ -973,8 +1003,10 @@ def get_sine_weighted_moving_average(prices: pd.Series, window: int) -> pd.Serie
 
     The formula is as follows:
 
-    - Weight_i = sin(i * pi / (`window` + 1))
-    - SINWMA = sum(i=1..`window`, Weight_i * Price_i) / sum(i=1..`window`, Weight_i)
+    - Weight_i = sin(i * pi / (n + 1))
+    - SINWMA = sum(i=1..n, Weight_i * Price_i) / sum(i=1..n, Weight_i)
+
+    Where $$n$$ is the `window`.
 
     Also known as: SINWMA.
 
@@ -1017,7 +1049,9 @@ def get_fibonacci_weighted_moving_average(prices: pd.Series, window: int) -> pd.
     - Weight_1 = 1
     - Weight_2 = 1
     - Weight_i = Weight_{i-1} + Weight_{i-2}
-    - FWMA = sum(i=1..`window`, Weight_i * Price_i) / sum(i=1..`window`, Weight_i)
+    - FWMA = sum(i=1..n, Weight_i * Price_i) / sum(i=1..n, Weight_i)
+
+    Where $$n$$ is the `window`.
 
     Also known as: FWMA.
 
@@ -1060,8 +1094,10 @@ def get_pascal_weighted_moving_average(prices: pd.Series, window: int) -> pd.Ser
 
     The formula is as follows:
 
-    - Weight_i = Binomial(`window` - 1, i)
-    - PWMA = sum(i=0..`window`-1, Weight_i * Price_i) / sum(i=0..`window`-1, Weight_i)
+    - Weight_i = Binomial(n - 1, i)
+    - PWMA = sum(i=0..n-1, Weight_i * Price_i) / sum(i=0..n-1, Weight_i)
+
+    Where $$n$$ is the `window`.
 
     Also known as: PWMA.
 
@@ -1178,7 +1214,9 @@ def get_midpoint(
 
     The formula is as follows:
 
-    - Midpoint = (Highest High(`window`) + Lowest Low(`window`)) / 2
+    - Midpoint = (Highest High(n) + Lowest Low(n)) / 2
+
+    Where $$n$$ is the `window`.
 
     Also known as: MIDPOINT, MIDPRICE, midpoint price, Donchian middle line.
 
@@ -1225,10 +1263,13 @@ def get_holt_winters_moving_average(
 
     The formula is as follows:
 
-    - F(t) = (1 - `level_smoothing`) * (F(t-1) + V(t-1) + 0.5 * A(t-1)) + `level_smoothing` * Price(t)
-    - V(t) = (1 - `velocity_smoothing`) * (V(t-1) + A(t-1)) + `velocity_smoothing` * (F(t) - F(t-1))
-    - A(t) = (1 - `acceleration_smoothing`) * A(t-1) + `acceleration_smoothing` * (V(t) - V(t-1))
+    - F(t) = (1 - Level Smoothing) * (F(t-1) + V(t-1) + 0.5 * A(t-1)) + Level Smoothing * Price(t)
+    - V(t) = (1 - Velocity Smoothing) * (V(t-1) + A(t-1)) + Velocity Smoothing * (F(t) - F(t-1))
+    - A(t) = (1 - Acceleration Smoothing) * A(t-1) + Acceleration Smoothing * (V(t) - V(t-1))
     - HWMA(t) = F(t) + V(t) + 0.5 * A(t)
+
+    Where Level Smoothing is the `level_smoothing`, Velocity Smoothing the `velocity_smoothing` and Acceleration Smoothing
+    the `acceleration_smoothing`.
 
     with F starting at the first price and V and A at 0.
 
@@ -1249,7 +1290,7 @@ def get_holt_winters_moving_average(
     Notes:
         - The recursion starts on the first price, as in the MQL5 indicator and
           pandas-ta-classic, so there is no warm-up: the first values lean on that price
-          and the weight of the start fades by a factor 1 - level_smoothing per period.
+          and the weight of the start fades by a factor 1 - `level_smoothing` per period.
         - A period without a price is missing, and the recursion continues from the last
           values on the next price.
 
@@ -1311,9 +1352,11 @@ def get_holt_winters_channel(
 
     The formula is as follows:
 
-    - Var = (1 - `deviation_smoothing`) * Var(t-1) + `deviation_smoothing` * (Price(t-1) - HWMA(t-1))^2
-    - Upper Band = HWMA + `multiplier` * sqrt(Var(t-1))
-    - Lower Band = HWMA - `multiplier` * sqrt(Var(t-1))
+    - Var = (1 - Deviation Smoothing) * Var(t-1) + Deviation Smoothing * (Price(t-1) - HWMA(t-1))^2
+    - Upper Band = HWMA + Multiplier * sqrt(Var(t-1))
+    - Lower Band = HWMA - Multiplier * sqrt(Var(t-1))
+
+    Where Deviation Smoothing is the `deviation_smoothing` and Multiplier the `multiplier`.
 
     Also known as: HWC, Holt-Winters channel.
 
@@ -1384,8 +1427,10 @@ def get_elastic_volume_weighted_moving_average(
 
     The formula is as follows:
 
-    - Volume Sum = Sum(Volume, `window`)
+    - Volume Sum = Sum(Volume, n)
     - EVWMA = ((Volume Sum - Volume) * EVWMA(t-1) + Volume * Close) / Volume Sum
+
+    Where $$n$$ is the `window`.
 
     Also known as: eVWMA, EVWMA, elastic volume weighted moving average.
 
@@ -1400,7 +1445,7 @@ def get_elastic_volume_weighted_moving_average(
         - The recursion is seeded with the simple average of the first `window` prices, as
           the Toolkit seeds its exponential moving averages. finta starts the recursion
           from 0 on the first full window, so its eVWMA climbs from 0 to the price and
-          converges by a factor 1 - Volume / Volume Sum per period.
+          converges by a factor $$1 - Volume / Volume Sum$$ per period.
         - A window without any volume keeps the last average, and a period without a price
           is missing while the recursion continues on the next price.
 
@@ -1432,8 +1477,10 @@ def get_volume_adjusted_moving_average(
 
     The formula is as follows:
 
-    - Weight = Close * Volume / SMA(Volume, `window`)
-    - VAMA = Sum(Weight * Close, `window`) / Sum(Weight, `window`)
+    - Weight = Close * Volume / SMA(Volume, n)
+    - VAMA = Sum(Weight * Close, n) / Sum(Weight, n)
+
+    Where $$n$$ is the `window`.
 
     Also known as: VAMA, volume adjusted moving average.
 
@@ -1487,10 +1534,12 @@ def get_gann_hilo_activator(
 
     The formula is as follows:
 
-    - High Average = SMA(High, `high_window`)
-    - Low Average = SMA(Low, `low_window`)
+    - High Average = SMA(High, n_high)
+    - Low Average = SMA(Low, n_low)
     - Trend = 1 if Close > High Average(t-1)
     - Trend = -1 if Close < Low Average(t-1)
+
+    Where $$n_high$$ is the `high_window` and $$n_low$$ the `low_window`.
 
     Also known as: HiLo, Gann HiLo, HiLo Activator, Gann swing.
 
@@ -1568,10 +1617,12 @@ def get_zigzag(
 
     The formula is as follows:
 
-    - Down Threshold = Extreme * (1 - `sensitivity`)
-    - Up Threshold = Extreme * (1 + `sensitivity`)
+    - Down Threshold = Extreme * (1 - Sensitivity)
+    - Up Threshold = Extreme * (1 + Sensitivity)
     - Rising Extreme = max(Extreme(t-1), High)
     - Falling Extreme = min(Extreme(t-1), Low)
+
+    Where Sensitivity is the `sensitivity`.
 
     Also known as: ZIGZAG, Zig Zag, swing filter, filtered waves.
 
@@ -1670,8 +1721,10 @@ def get_volume_weighted_average_price(
     The formula is as follows:
 
     - Typical Price = (High + Low + Close) / 3
-    - VWAP = Sum(Typical Price * Volume, `window`) / Sum(Volume, `window`)
+    - VWAP = Sum(Typical Price * Volume, n) / Sum(Volume, n)
     - Anchored VWAP = Cumulative Sum(Typical Price * Volume) / Cumulative Sum(Volume)
+
+    Where $$n$$ is the `window`.
 
     Also known as: VWAP, anchored VWAP, session VWAP.
 
@@ -1790,8 +1843,10 @@ def get_parabolic_sar(
     The formula is as follows:
 
     - SAR(t+1) = SAR + AF * (EP - SAR)
-    - New Short SAR = EP * (1 + `offset_on_reverse`)
-    - New Long SAR = EP * (1 - `offset_on_reverse`)
+    - New Short SAR = EP * (1 + Offset On Reverse)
+    - New Long SAR = EP * (1 - Offset On Reverse)
+
+    Where Offset On Reverse is the `offset_on_reverse`.
 
     Also known as: SAR, Stop and Reverse, SAREXT, extended parabolic SAR.
 
@@ -1949,8 +2004,8 @@ def get_pivot_points(
     Woodie and DeMark variants place the levels differently.
 
     H, L, C and O are the previous period's high, low, close and open, and each method has its own lines. Fibonacci
-    Ratio_n is 0.382, 0.618 and 1.0 and Camarilla Divisor_n is 12, 6, 4 and 2 for n = 1, 2, 3 (and 4). DeMark X
-    takes the first case for a close below the open, the second for a close above it and the third otherwise.
+    $$Ratio_n$$ is 0.382, 0.618 and 1.0 and $$Camarilla Divisor_n$$ is 12, 6, 4 and 2 for $$n = 1$$, 2, 3 (and 4). DeMark
+    X takes the first case for a close below the open, the second for a close above it and the third otherwise.
 
     The formula is as follows:
 
@@ -2005,7 +2060,7 @@ def get_pivot_points(
         - The Woodie pivot weights the previous close twice, as in pandas-ta-classic; some
           charting packages take the current open instead, which is only known at the
           open of the period.
-        - finta's PIVOT and PIVOT_FIB add a fourth level (classic, and 1.382 times the
+        - finta's `PIVOT` and `PIVOT_FIB` add a fourth level (classic, and 1.382 times the
           range for Fibonacci); the levels they share are equal.
 
     Args:
@@ -2312,8 +2367,8 @@ def get_guppy_multiple_moving_averages(
     long group that widens confirms the trend, one that compresses warns that the investors
     are changing their minds.
 
-    Short EMA_n runs for n in 3, 5, 8, 10, 12 and 15 and Long EMA_n for n in 30, 35, 40, 45, 50 and 60; the max, min
-    and mean run over the six EMAs of a group.
+    $$Short EMA_n$$ runs for n in 3, 5, 8, 10, 12 and 15 and $$Long EMA_n$$ for n in 30, 35, 40, 45, 50 and 60; the max,
+    min and mean run over the six EMAs of a group.
 
     The formula is as follows:
 

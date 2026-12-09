@@ -18,7 +18,7 @@ def _wilson(
     years: np.ndarray, cash_flow_times: np.ndarray, alpha: float, omega: float
 ) -> tuple[np.ndarray, np.ndarray]:
     """
-    The Wilson function W(t, u) for every time t (rows) and cash flow time u (columns), and
+    The Wilson function $$W(t, u)$$ for every time t (rows) and cash flow time u (columns), and
     its derivative to t:
 
         W(t, u) = e^(-ω (t + u)) [α min(t, u) - e^(-α max(t, u)) sinh(α min(t, u))]
@@ -46,8 +46,9 @@ def _coefficients(
     omega: float,
 ) -> np.ndarray:
     """
-    The weight ζ_j of every cash flow time in P(t) = e^(-ω t) + Σ_j ζ_j W(t, u_j), so that
-    every instrument is priced exactly: ζ = Cᵀ (C W Cᵀ)⁻¹ (m - C μ) with μ_j = e^(-ω u_j).
+    The weight $$zeta_j$$ of every cash flow time in $$P(t) = exp(-omega * t) + sum(j=1..N, zeta_j * W(t, u_j))$$,
+    so that every instrument is priced exactly: $$zeta = C' * (C * W * C')^(-1) * (m - C * mu)$$ with
+    $$mu_j = exp(-omega * u_j)$$.
     """
     weights, _ = _wilson(cash_flow_times, cash_flow_times, alpha, omega)
     gaps = prices - cash_flows @ np.exp(-omega * cash_flow_times)
@@ -66,7 +67,7 @@ def get_smith_wilson_curve(
     Build a discount curve with the Smith-Wilson method (Smith and Wilson, 2001): the
     risk-free term structure that prices every input instrument exactly and, beyond the last
     of them, converges to an ultimate forward rate (UFR) at a speed set by the convergence
-    speed α (EIOPA's alpha), the method Solvency II prescribes for the risk-free rate term
+    speed $$alpha$$ (EIOPA's alpha), the method Solvency II prescribes for the risk-free rate term
     structures of EIOPA.
 
     The formula is as follows:
@@ -75,21 +76,20 @@ def get_smith_wilson_curve(
     - W(t, u) = exp(-omega * (t + u)) * (alpha * min(t, u) - 0.5 * exp(-alpha * max(t, u)) *
       (exp(alpha * min(t, u)) - exp(-alpha * min(t, u))))
     - zeta = C' * (C * W * C')^(-1) * (m - C * mu)
-    - where W_{j,k} = W(u_j, u_k)
-    - where mu_j = exp(-omega * u_j)
     - f(t) = -P_d(t) / P(t)
 
-    where f(t) is the instantaneous forward rate, P_d(t) the derivative of P(t) in t, zeta the
-    vector of the N coefficients zeta_j, C' the transpose of C, omega = ln(1 + UFR) is the ultimate forward intensity,
-    u_j the cash flow times, C the cash flows of every instrument (rows) at those times (columns) and m the
-    instruments' prices. A zero-coupon bond paying 1 at u is a row with a 1 at u and price P(u); a par swap or par
-    bond with coupon c paid f times a year is a row of c / f at every coupon time and 1 + c / f at maturity, with
-    price 1. Smith-Wilson keeps the curve exactly on the inputs; between and beyond them it is the smoothest curve (in
-    the sense of Smith and Wilson) that does, and the forward rate tends to the UFR as t grows.
+    where $$f(t)$$ is the instantaneous forward rate, $$P_d(t)$$ the derivative of $$P(t)$$ in t, $$zeta$$ the vector of
+    the N coefficients $$zeta_j$$, W the matrix of $$W(u_j, u_k)$$, $$mu$$ the vector of the discount factors
+    $$exp(-omega * u_j)$$ at the ultimate forward rate, $$C'$$ the transpose of C, $$omega = ln(1 + UFR)$$ is the ultimate
+    forward intensity, $$u_j$$ the cash flow times, C the cash flows of every instrument (rows) at those times (columns)
+    and m the instruments' prices. A zero-coupon bond paying 1 at u is a row with a 1 at u and price $$P(u)$$; a par swap
+    or par bond with coupon c paid f times a year is a row of $$c / f$$ at every coupon time and $$1 + c / f$$ at
+    maturity, with price 1. Smith-Wilson keeps the curve exactly on the inputs; between and beyond them it is the
+    smoothest curve (in the sense of Smith and Wilson) that does, and the forward rate tends to the UFR as t grows.
 
-    The zero rates are annually compounded, as EIOPA publishes them, r(t) = P(t)^(-1/t) - 1,
+    The zero rates are annually compounded, as EIOPA publishes them, $$r(t) = P(t)^(-1/t) - 1$$,
     and the instantaneous forward rate is continuously compounded, so it converges to
-    ω = ln(1 + UFR).
+    $$omega = ln(1 + UFR)$$.
 
     For more information, see the following sources:
 
@@ -99,7 +99,7 @@ def get_smith_wilson_curve(
       Interest Rate Term Structures." EIOPA-BoS-22/409, section on the Smith-Wilson method.
 
     EIOPA's published curves and Smith-Wilson coefficients (Qb) are reproduced, see
-    tests/fixedincome/test_curve_construction.py::test_smith_wilson_reproduces_eiopa.
+    tests/fixedincome/`test_curve_construction.py`::`test_smith_wilson_reproduces_eiopa`.
 
     Referenced against:
     - rateslib, SmithWilsonCurve: https://rateslib.com/py/en/3.0.x/api/rateslib.curves.SmithWilsonCurve.html
@@ -168,14 +168,14 @@ def get_smith_wilson_alpha(
     Calculate the alpha of the Smith-Wilson method as EIOPA sets it: the smallest alpha of
     at least 0.05 for which the instantaneous forward rate (continuously compounded) at the
     convergence point lies within the tolerance (a basis point) of the ultimate forward
-    intensity ω = ln(1 + UFR).
+    intensity $$omega = ln(1 + UFR)$$.
 
     The formula is as follows:
 
     - abs(f(T) - omega) <= `tolerance`
 
     where alpha is the smallest value of at least 0.05 for which the line holds, omega the
-    ultimate forward intensity and f(T) the forward of `get_smith_wilson_curve` at the convergence point T, which
+    ultimate forward intensity and $$f(T)$$ the forward of `get_smith_wilson_curve` at the convergence point T, which
     EIOPA sets at the later of 60 years and the last liquid point plus 40 years. A higher
     alpha converges faster but bends the curve more just after the last liquid point, so
     EIOPA takes the lowest alpha that meets the criterion. The gap |f(T) - ω| falls as alpha

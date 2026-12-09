@@ -131,6 +131,11 @@ def test_the_toolkit_scales_the_sue_with_reports_before_its_start_date(
     # A risk-free rate up front keeps the test offline: otherwise the Toolkit downloads the
     # Treasury rates, whose parallel yfinance requests can lock yfinance's SQLite cache.
     toolkit._daily_risk_free_rate = pd.Series(0.0, index=historical.index)
+    monkeypatch.setattr(
+        toolkit,
+        "_get_listing_currencies",
+        lambda as_listed=False: pd.Series({"AAPL": "USD"}),  # noqa: ARG005
+    )
 
     result = toolkit.get_earnings_surprise(sue_window=4)
 
@@ -162,3 +167,156 @@ def test_the_analyst_optimism_and_forecast_error_are_scaled_by_the_price_before(
     assert result["Forecast Error"].iloc[0] == pytest.approx(0.1 / price)
     assert result["Analyst Optimism"].iloc[1] > 0
     assert result["Surprise Streak"].tolist() == [1, -1]
+
+
+def test_the_forecast_error_divides_by_the_close_as_traded():
+    earnings = announcements(["2024-01-10"], [1.1], [1.0])
+    closes = business_day_prices("2024-01-01", [50.0] * 100)
+    # Later dividends lower the adjusted close of the same day.
+    adjusted = closes * 0.5
+
+    result = earnings_model.get_earnings_surprise(
+        earnings, adjusted, close_prices=closes
+    )
+
+    assert result["Forecast Error"].iloc[0] == pytest.approx(0.1 / 50.0)
+    assert result["Analyst Optimism"].iloc[0] == pytest.approx(-0.1 / 50.0)
+
+
+def test_the_toolkit_divides_the_eps_by_the_close_in_its_currency_and_unit(
+    monkeypatch, known_fmp_plan
+):
+    dates = pd.bdate_range("2024-01-01", "2024-03-29")
+    tickers = ["MO", "BARC.L", "AZN.L"]
+    columns = pd.MultiIndex.from_product(
+        [["Close", "Adj Close", "Volume"], [*tickers, "Benchmark"]]
+    )
+    historical = pd.DataFrame(1.0, index=dates, columns=columns)
+    # A close of 50 dollars (25 adjusted for later dividends) and of 300 and 11,000 pence.
+    for ticker, close in {"MO": 50.0, "BARC.L": 300.0, "AZN.L": 11000.0}.items():
+        historical[("Close", ticker)] = close
+        historical[("Adj Close", ticker)] = close / 2
+    historical.index = historical.index.to_period("D")
+
+    calendar = announcements(["2024-02-15"], [1.1], [1.0])
+
+    def fake_calendar(tickers, **kwargs):  # noqa: ARG001
+        return pd.concat({ticker: calendar for ticker in tickers}), []
+
+    monkeypatch.setattr(toolkit_controller, "_get_earnings_calendar", fake_calendar)
+    toolkit = Toolkit(
+        tickers=tickers,
+        api_key="KEY",
+        historical=historical,
+        start_date="2024-01-01",
+        end_date="2024-03-29",
+        sleep_timer=False,
+    )
+    toolkit._daily_risk_free_rate = pd.Series(0.0, index=historical.index)
+    monkeypatch.setattr(
+        toolkit,
+        "_get_listing_currencies",
+        lambda as_listed=False: pd.Series(  # noqa: ARG005
+            {"MO": "USD", "BARC.L": "GBp", "AZN.L": "GBp"}
+        ),
+    )
+    # Barclays reports in pounds and AstraZeneca in dollars, at 0.8 pounds to the dollar.
+    monkeypatch.setattr(toolkit, "get_exchange_rates", lambda: None)
+    toolkit._statement_currencies = pd.Series(
+        {"MO": "USDUSD=X", "BARC.L": "GBPGBp=X", "AZN.L": "USDGBp=X"}
+    )
+    toolkit._daily_exchange_rate_data = pd.DataFrame(
+        {("Adj Close", "GBPGBp=X"): 1.0, ("Adj Close", "USDGBp=X"): 0.8},
+        index=pd.period_range("2023-12-01", "2024-03-29", freq="D"),
+    )
+
+    result = toolkit.get_earnings_surprise(rounding=10)
+
+    # The traded close, in dollars for Altria, pounds for Barclays and dollars for AstraZeneca.
+    assert result.loc["MO", "Forecast Error"].iloc[0] == pytest.approx(0.1 / 50.0)
+    assert result.loc["BARC.L", "Forecast Error"].iloc[0] == pytest.approx(0.1 / 3.0)
+    assert result.loc["AZN.L", "Forecast Error"].iloc[0] == pytest.approx(
+        0.1 / (110.0 / 0.8)
+    )
+
+
+@pytest.mark.parametrize(
+    ("quarterly", "periods", "ends", "days"),
+    [
+        # The third quarter of 2023 in pounds, the fourth in dollars, each announced after it.
+        (
+            True,
+            ["2023Q3", "2023Q4"],
+            ["2023-09-30", "2023-12-31"],
+            ["2023-11-10", "2024-02-15"],
+        ),
+        # The year 2023 in pounds and 2024 in dollars: the fourth quarter of 2023, announced in
+        # February, belongs to 2023 and the first of 2024, announced in May, to 2024.
+        (
+            False,
+            ["2023", "2024"],
+            ["2023-12-31", "2024-12-31"],
+            ["2024-02-15", "2024-05-10"],
+        ),
+    ],
+)
+def test_each_announcement_takes_the_currency_its_period_was_reported_in(
+    monkeypatch, known_fmp_plan, quarterly, periods, ends, days
+):
+    dates = pd.bdate_range("2023-10-02", "2024-06-28")
+    columns = pd.MultiIndex.from_product(
+        [["Close", "Adj Close", "Volume"], ["SWITCH.L", "Benchmark"]]
+    )
+    historical = pd.DataFrame(1.0, index=dates, columns=columns)
+    historical[("Close", "SWITCH.L")] = 300.0
+    historical[("Adj Close", "SWITCH.L")] = 300.0
+    historical.index = historical.index.to_period("D")
+
+    calendar = announcements(days, [1.1, 1.1], [1.0, 1.0])
+    monkeypatch.setattr(
+        toolkit_controller,
+        "_get_earnings_calendar",
+        lambda tickers, **kwargs: (pd.concat({"SWITCH.L": calendar}), []),
+    )
+    toolkit = Toolkit(
+        tickers=["SWITCH.L"],
+        api_key="KEY",
+        historical=historical,
+        start_date="2023-10-02",
+        end_date="2024-06-28",
+        sleep_timer=False,
+    )
+    toolkit._quarterly = quarterly
+    toolkit._daily_risk_free_rate = pd.Series(0.0, index=historical.index)
+    monkeypatch.setattr(
+        toolkit,
+        "_get_listing_currencies",
+        lambda as_listed=False: pd.Series({"SWITCH.L": "GBp"}),  # noqa: ARG005
+    )
+    monkeypatch.setattr(toolkit, "get_exchange_rates", lambda: None)
+    periods = pd.PeriodIndex(periods, freq="Q" if quarterly else "Y")
+    toolkit._statement_currencies = pd.Series({"SWITCH.L": "USDGBp=X"})
+    toolkit._statement_currencies.attrs["pairs"] = pd.DataFrame(
+        [["GBPGBp=X", "USDGBp=X"]], index=["SWITCH.L"], columns=periods
+    )
+    monkeypatch.setattr(
+        toolkit,
+        "_get_period_end_dates",
+        lambda statement=None: pd.DataFrame(  # noqa: ARG005
+            [pd.to_datetime(ends)],
+            index=["SWITCH.L"],
+            columns=periods,
+        ),
+    )
+    toolkit._daily_exchange_rate_data = pd.DataFrame(
+        {("Adj Close", "GBPGBp=X"): 1.0, ("Adj Close", "USDGBp=X"): 0.8},
+        index=pd.period_range("2023-09-01", "2024-06-28", freq="D"),
+    )
+
+    result = toolkit.get_earnings_surprise(rounding=10)
+
+    # The first announcement reports a period in pounds, the second one in dollars.
+    # A single ticker comes back without the ticker level.
+    assert result["Forecast Error"].tolist() == pytest.approx(
+        [0.1 / 3.0, 0.1 / (3.0 / 0.8)]
+    )

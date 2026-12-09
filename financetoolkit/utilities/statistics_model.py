@@ -7,17 +7,21 @@ import difflib
 import functools
 import inspect
 from collections.abc import Callable, Iterable
+from contextvars import ContextVar
+from typing import TypeVar
 
 import numpy as np
 import pandas as pd
 
 from financetoolkit.utilities import logger_model
+from financetoolkit.utilities.dataframe_model import apply_over_trading_days
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,
     check_period,
     validate_window,
 )
 from financetoolkit.utilities.transform_model import (
+    apply_step,
     apply_transform,
     is_date_index,
     log_short_history,
@@ -65,6 +69,23 @@ PERIODS_PER_YEAR = {
     "quarterly": 4,
     "yearly": 1,
 }
+
+# The period that takes the whole date range as one: a measure gets a single value over every
+# observation from the start to the end date, such as a Sharpe ratio over the last three years.
+WHOLE_RANGE_PERIOD = "all"
+
+# The class a class decorator returns, so type checkers keep its type.
+ClassType = TypeVar("ClassType", bound=type)
+
+# The label of the whole date range while a method runs with period="all": its end date. Every
+# dataset a calculation groups (returns, the benchmark, the risk free rate, factors) gets this one
+# label, whatever its own last date is (the factors can end earlier, a stock's last trading day
+# can fall before a cryptocurrency's weekend), so they line up; and as it lies in the date range,
+# the slices of a result to the start and end date keep it. Outside such a method the label is the
+# last date of the data grouped.
+_whole_range_label: ContextVar[pd.Period | None] = ContextVar(
+    "whole_range_label", default=None
+)
 
 
 # Short forms of country names, matched in lowercase, and the names the sources use.
@@ -136,12 +157,187 @@ def validate_period(period: str) -> None:
     Raises when a period is not one of the periods returns and prices are grouped by.
 
     Args:
-        period (str): The period, weekly, monthly, quarterly or yearly.
+        period (str): The period, weekly, monthly, quarterly, yearly or all (the whole date range).
 
     Raises:
-        InvalidArgumentError: If the period is not weekly, monthly, quarterly or yearly.
+        InvalidArgumentError: If the period is not weekly, monthly, quarterly, yearly or all.
     """
-    check_period(period, list(PERIOD_TRANSLATION))
+    check_period(period, [*PERIOD_TRANSLATION, WHOLE_RANGE_PERIOD])
+
+
+def get_period_labels(index: pd.Index, period: str) -> pd.PeriodIndex:
+    """
+    The period each date of a PeriodIndex falls in, the labels returns and prices are grouped
+    by: the week, month, quarter or year of the date, or for period="all" one label for every
+    date, the end of the whole date range (see `_whole_range_label`), so the whole range is
+    a single period.
+
+    Args:
+        index (pd.Index): The dates, a PeriodIndex.
+        period (str): The period, weekly, monthly, quarterly, yearly or all.
+
+    Returns:
+        pd.PeriodIndex: The period of every date, with the name of the index.
+    """
+    dates = to_period_index(index)
+
+    if period != WHOLE_RANGE_PERIOD:
+        return dates.asfreq(PERIOD_TRANSLATION[period])
+
+    label = _whole_range_label.get()
+    if label is None and len(dates):
+        label = dates.max()
+
+    return pd.PeriodIndex(
+        [label.asfreq("D")] * len(dates) if label is not None else [],
+        freq="D",
+        name=dates.name,
+    )
+
+
+def _name_whole_range_axis(index: pd.Index, label: pd.Period, name: str) -> pd.Index:
+    """
+    The index with the label of the whole date range replaced by its name, on the level that
+    holds only that label (a result per date keeps its dates, even one on the end date).
+    """
+    if isinstance(index, pd.MultiIndex):
+        for level, values in enumerate(index.levels):
+            if isinstance(values, pd.PeriodIndex) and list(values) == [label]:
+                index = index.set_levels(pd.Index([name]), level=level)
+        return index
+
+    if isinstance(index, pd.PeriodIndex) and len(index) and (index == label).all():
+        return pd.Index([name] * len(index), name=index.name or "Date")
+
+    return index
+
+
+def _name_whole_range(result: object, label: pd.Period, name: str) -> object:
+    """
+    The result of a method run with period="all", its period labelled by the dates of the
+    whole range (e.g. "2023-01-03 to 2025-12-31") rather than by the end date it was grouped
+    under. A tuple (such as a result with its residuals) is labelled item by item.
+    """
+    if isinstance(result, tuple):
+        return tuple(_name_whole_range(item, label, name) for item in result)
+
+    if isinstance(result, pd.DataFrame):
+        return result.set_axis(
+            _name_whole_range_axis(result.index, label, name), axis="index"
+        ).set_axis(_name_whole_range_axis(result.columns, label, name), axis="columns")
+
+    if isinstance(result, pd.Series):
+        return result.set_axis(_name_whole_range_axis(result.index, label, name))
+
+    return result
+
+
+def _whole_range_method(function: Callable, signature: inspect.Signature) -> Callable:
+    """
+    Wrap a method with a period parameter so that period="all" measures the whole date range
+    as one period, see `whole_range_period`.
+
+    Args:
+        function (Callable): The method.
+        signature (inspect.Signature): Its signature.
+
+    Returns:
+        Callable: The wrapped method.
+    """
+
+    @functools.wraps(function)
+    def wrapper(*args, **kwargs):
+        bound = signature.bind_partial(*args, **kwargs)
+
+        if bound.arguments.get("period") != WHOLE_RANGE_PERIOD:
+            return function(*args, **kwargs)
+
+        if bound.arguments.get("rolling"):
+            raise InvalidArgumentError(
+                "period='all' measures the whole date range as a single period, which has no "
+                "rolling window of periods. Please leave out rolling, or pass another period with it."
+            )
+        if bound.arguments.get("growth"):
+            raise InvalidArgumentError(
+                "growth compares a period with the one before it, and period='all' gives a single "
+                "period over the whole date range. Please leave out growth, or pass another period."
+            )
+        if bound.arguments.get("transform"):
+            raise InvalidArgumentError(
+                "transform applies its steps along the periods, and period='all' gives a single "
+                "period over the whole date range. Please leave out transform, or pass another period."
+            )
+        # The whole range is one period, so its measure comes from the returns within it; the
+        # returns of the period itself would be a single return.
+        if "within_period" in signature.parameters:
+            bound.arguments["within_period"] = True
+
+        # A method that another one with period="all" calls (a Treynor ratio its beta) keeps the
+        # label it is grouped under, so the outer method can combine the two.
+        instance = bound.arguments.get("self")
+        end_date = getattr(instance, "_end_date", None)
+        if _whole_range_label.get() is not None or end_date is None:
+            return function(*bound.args, **bound.kwargs)
+
+        label = pd.Period(end_date, freq="D")
+        token = _whole_range_label.set(label)
+        try:
+            result = function(*bound.args, **bound.kwargs)
+        finally:
+            _whole_range_label.reset(token)
+
+        start_date = getattr(instance, "_start_date", None)
+        historical_data = getattr(instance, "_historical_data", None)
+        dates = (
+            historical_data["daily"].loc[start_date:end_date].index
+            if historical_data is not None
+            else pd.PeriodIndex([], freq="D")
+        )
+        name = (
+            f"{dates[0]} to {dates[-1]}"
+            if len(dates)
+            else f"{start_date} to {end_date}"
+        )
+
+        return _name_whole_range(result, label, name)
+
+    return wrapper
+
+
+def whole_range_period(cls: ClassType) -> ClassType:
+    """
+    Class decorator that gives every public method with a period parameter the period "all":
+    the whole date range from the start to the end date as one period, so a measure gets a
+    single value over it (such as the Sharpe ratio over the last three years) where the other
+    periods give one per week, month, quarter or year. It is done in one place for every method:
+
+    - The observations are grouped under one label, the end date (see `get_period_labels`), and
+      the result is labelled by the first and last date of the data, e.g. "2023-01-03 to
+      2025-12-31".
+    - A method with `within_period` measures the period from the returns within it.
+    - rolling, growth and transform, which need several periods, raise an InvalidArgumentError
+      that says so.
+
+    Args:
+        cls (type): The class.
+
+    Returns:
+        type: The same class.
+    """
+    for name, member in list(vars(cls).items()):
+        if (
+            name.startswith("_")
+            or not callable(member)
+            or isinstance(member, staticmethod | classmethod | type)
+        ):
+            continue
+
+        signature = inspect.signature(member)
+
+        if "period" in signature.parameters:
+            setattr(cls, name, _whole_range_method(member, signature))
+
+    return cls
 
 
 def newey_west_long_run_variance(residuals: np.ndarray, lags: int) -> float:
@@ -150,7 +346,7 @@ def newey_west_long_run_variance(residuals: np.ndarray, lags: int) -> float:
     already-demeaned series. It corrects the KPSS and Phillips-Perron statistics and the
     Diebold-Mariano loss differential for serial correlation.
 
-    The formula is as follows, with gamma_l the l-th sample autocovariance of `residuals`:
+    The formula is as follows, with $$gamma_l$$ the l-th sample autocovariance of `residuals`:
 
     - lambda^2 = gamma_0 + 2 * sum(l=1..`lags`, (1 - l / (`lags` + 1)) * gamma_l)
 
@@ -510,11 +706,12 @@ def finalize_dataset(
                 name,
             )
 
+    # A window counts each ticker's own trading days, as the indicators do.
     if rolling:
-        dataset = dataset.rolling(window=rolling).mean()
+        dataset = apply_over_trading_days(dataset, apply_step, "sma", rolling)
 
     if trailing:
-        dataset = dataset.rolling(window=trailing).sum()
+        dataset = apply_over_trading_days(dataset, apply_step, "sum", trailing)
 
     if transform:
         dates = (
@@ -724,7 +921,7 @@ def to_period_index(index: pd.Index) -> pd.PeriodIndex:
 
     Historical data is period indexed from the moment it is collected, so this is a
     check rather than a conversion: a frame that lost its PeriodIndex somewhere along
-    the way (for example through a reset_index) would otherwise fail deep inside a
+    the way (for example through a `reset_index`) would otherwise fail deep inside a
     calculation with an unhelpful AttributeError on `asfreq`.
 
     Args:
@@ -818,7 +1015,7 @@ def by_own_trading_days(
     Pairing each one's own daily return instead would compare, after a holiday on one
     exchange, a two-day move with a one-day move.
 
-    With rolling_only=True, for a measure that is either one value over the whole sample or a
+    With `rolling_only`=True, for a measure that is either one value over the whole sample or a
     rolling series, only a call with a window (a `window` argument other than None) is
     calculated per column: a whole-sample measure skips the missing values itself.
 
@@ -950,6 +1147,44 @@ def by_own_trading_days(
     return wrapper
 
 
+def get_returns_between_shared_dates(returns: pd.DataFrame) -> pd.DataFrame:
+    """
+    The returns of the columns between the dates on which every column has a return, to pair
+    the moves of series that trade on different days (a cryptocurrency against a stock, two
+    exchanges with different holidays) over the same span of time.
+
+    The returns of the dates on which only some of the columns traded are compounded into the
+    next date all of them traded, so that no move is lost: $$R_u = prod(t=s+1..u, 1 + r_t) - 1$$
+    for a shared date u, with s the previous shared one. Pairing each one's own daily return instead would compare,
+    after a weekend, a coin's move since Sunday with a stock's move since Friday. The first
+    shared date keeps its own return, as the dates before it lie outside the common sample,
+    and the dates after the last shared date are left out.
+
+    Args:
+        returns (pd.DataFrame): The returns, one column per series, NaN on the dates a series
+            did not trade.
+
+    Returns:
+        pd.DataFrame: The returns on the dates every column has one.
+    """
+    shared = returns.notna().all(axis=1)
+
+    if not shared.any():
+        return returns.iloc[0:0]
+
+    # Every date belongs to the next shared date (counted from the end), so the dates in
+    # between are compounded into it; a column without returns in between keeps its own
+    # return, unchanged by the rounding of the product, and so does the first shared date,
+    # whose dates before stay out.
+    group = pd.Series(shared.to_numpy()[::-1].cumsum()[::-1], index=returns.index)
+    compounded = (1 + returns.fillna(0)).groupby(group).transform("prod") - 1
+    carries = returns.notna().groupby(group).transform("sum") > 1
+    carries.loc[shared.idxmax()] = False
+    between = compounded.where(carries, returns)
+
+    return between[shared]
+
+
 def apply_rounding(
     dataset: pd.Series | pd.DataFrame, rounding: int | None
 ) -> pd.Series | pd.DataFrame:
@@ -1033,7 +1268,7 @@ def bounded_ffill(
     """
     Forward-fills only a single missing observation, and only when a later valid
     observation exists to bound the gap — never past the last real data point, and
-    never across a longer run of missing periods. Used ahead of pct_change so a data
+    never across a longer run of missing periods. Used ahead of `pct_change` so a data
     gap surfaces as a NaN growth/return rather than a fabricated flat one.
 
     Args:
@@ -1082,7 +1317,9 @@ def calculate_growth(
 
     A missing period has no growth, and neither has the period after it: its previous value
     is missing, and comparing with an older value would report a change over several periods
-    as the change of one.
+    as the change of one. On daily data along the rows, a day a ticker did not trade (a holiday
+    on its exchange, while another ticker traded) has no growth and the day after it is compared
+    with the last day the ticker did trade, its ticker being the last level of the columns.
 
     With compound=True the growth is the compound annual growth rate (CAGR) over the lag. The
     formula is as follows:
@@ -1210,7 +1447,9 @@ def shift_periods(
     the shift counts calendar periods: a period missing from the data (2018, 2019, 2021)
     leaves the value after it without a previous value, rather than comparing 2021 with
     2019 as if they were a year apart. Other axes, daily periods among them (markets
-    close on weekends and holidays), shift by position.
+    close on weekends and holidays), shift by position, where each ticker of a daily table
+    counts its own trading days (see `apply_over_trading_days`): the day after a holiday of its
+    exchange lines up with its last trading day.
 
     Args:
         dataset (pd.Series | pd.DataFrame): the dataset to shift.
@@ -1240,6 +1479,14 @@ def shift_periods(
             .shift(periods, axis=axis_number)
             .reindex(labels, axis=axis_number)
         )
+
+    # Tickers of different exchanges share the dates of a daily table, so each is shifted over
+    # its own trading days rather than onto the empty holiday of its exchange.
+    if isinstance(dataset, pd.DataFrame):
+        dates_as_rows = dataset.T if axis_number == 1 else dataset
+        shifted = apply_over_trading_days(dates_as_rows, pd.DataFrame.shift, periods)
+
+        return shifted.T if axis_number == 1 else shifted
 
     return dataset.shift(periods, axis=axis_number)
 
@@ -1308,7 +1555,7 @@ def calculate_compound_growth(
 ) -> pd.Series | pd.DataFrame:
     """
     Calculates the compound annual growth rate over a number of periods,
-    (Value / Previous Value) ^ (1 / Years) - 1, where both values are positive.
+    (Value / Previous Value) ^ $$(1 / Years) - 1$$, where both values are positive.
 
     Args:
         dataset (pd.Series | pd.DataFrame): the dataset to calculate the growth for.

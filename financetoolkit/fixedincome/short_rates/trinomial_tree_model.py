@@ -44,7 +44,7 @@ def _check_tree_inputs(model: str, speed: float, volatility: float) -> float:
 def _time_grid(event_times: np.ndarray, steps_per_year: int) -> np.ndarray:
     """
     The times of the tree: today, every event (payment or exercise date) and, between two
-    events, equal steps of at most 1 / steps_per_year years, so that every event falls on a
+    events, equal steps of at most 1 / `steps_per_year` years, so that every event falls on a
     step of the tree exactly.
     """
     if steps_per_year < 1:
@@ -81,9 +81,10 @@ def _fit_lognormal_shift(
     arrow: np.ndarray, states: np.ndarray, dt: float, discount: float
 ) -> float:
     """
-    The shift α of a lognormal step: the root of SUM(Q_j e^(-e^(α + x_j) Δt)) = P(0, t + Δt),
-    which falls from SUM(Q_j) = P(0, t) to zero as α rises, so it has one root when the
-    forward rate of the step is positive.
+    The shift $$alpha$$ of a lognormal step: the root of
+    $$sum(Q_j * exp(-exp(alpha + x_j) * Delta t)) = P(0, t + Delta t)$$, whose left side falls from
+    $$sum(Q_j) = P(0, t)$$ to zero as $$alpha$$ rises, so it has one root when the forward rate of the
+    step is positive.
     """
     total = arrow.sum()
     if not 0 < discount < total:
@@ -137,9 +138,9 @@ def build_short_rate_tree(
     length, as in Hull and White (1996), so every payment and exercise date is a date of the
     tree.
 
-    In stage one, from step i to i + 1 (of length Delta t), node j branches to the nodes
-    k - 1, k and k + 1 of the next step with the probabilities p_down, p_mid and p_up. In
-    stage two, alpha_i solves the sum line, in closed form for the normal models. The formula
+    In stage one, from step i to $$i + 1$$ (of length Delta t), node j branches to the nodes
+    $$k - 1$$, k and $$k + 1$$ of the next step with the probabilities $$p_down$$, $$p_mid$$ and $$p_up$$. In
+    stage two, $$alpha_i$$ solves the sum line, in closed form for the normal models. The formula
     is as follows:
 
     - E = x * exp(-a * Delta t)
@@ -158,9 +159,9 @@ def build_short_rate_tree(
     - Q_{i+1,k} = sum(Q_{i,j} * p_{j,k} * exp(-r_{i,j} * Delta t))
     - Q_{0,0} = 1
 
-    The first r_{i,j} line holds for Hull-White and Ho-Lee, the second for Black-Karasinski
-    and Black-Derman-Toy; the alpha_i line is the closed form of the normal models, and
-    p_{j,k} is the probability of moving from node j to node k.
+    The first $$r_{i,j}$$ line holds for Hull-White and Ho-Lee, the second for Black-Karasinski
+    and Black-Derman-Toy; the $$alpha_i$$ line is the closed form of the normal models, and
+    $$p_{j,k}$$ is the probability of moving from node j to node k.
 
     The models are:
 
@@ -170,10 +171,10 @@ def build_short_rate_tree(
     - Black-Derman-Toy (1990): d ln r = θ(t) dt + σ dW, the lognormal model with a constant
       volatility, so without mean reversion (a = 0)
 
-    The branching matches the mean and variance of x over every step exactly, and |eta| is at
-    most half a node spacing, so the probabilities stay between 1/24 and 2/3 and the mean
-    reversion bounds the width of the tree (the branching bends towards the centre where
-    Hull and White's j_max ≈ 0.184 / (a Δt) would). The tree reproduces P(0, t) at every
+    The branching matches the mean and variance of x over every step exactly, and $$abs(eta)$$ is
+    at most half a node spacing, so the probabilities stay between 1/24 and 2/3 and the mean
+    reversion bounds the width of the tree (the branching bends towards the centre where Hull
+    and White's $$j_max$$, about $$0.184 / (a * Delta t)$$, would). The tree reproduces $$P(0, t)$$ at every
     date of the tree to machine precision. The rates of the tree are continuously
     compounded over their step; the zero curve is annually compounded.
 
@@ -306,7 +307,7 @@ def get_short_rate_tree(
     """
     Calculate the short rates of a trinomial tree fitted exactly to today's zero curve: the
     rates the short rate can take by date of the tree (rows) and node (columns, the node j
-    of x_j = j Δx, with 0 the centre), see `build_short_rate_tree` for the construction.
+    of $$x_j = j * Delta x$$, with 0 the centre), see `build_short_rate_tree` for the construction.
 
     The rate of a node applies from its date to the next date of the tree.
 
@@ -317,7 +318,7 @@ def get_short_rate_tree(
     - sum(Q_{i,j} * exp(-r_{i,j} * Delta t)) = P(0, t_{i+1})
 
     where the first line holds for Hull-White and Ho-Lee, the second for Black-Karasinski
-    and Black-Derman-Toy, alpha_i solves the third line, Delta t is the length of step i,
+    and Black-Derman-Toy, $$alpha_i$$ solves the third line, Delta t is the length of step i,
     x the mean-reverting tree of `build_short_rate_tree` and Q the Arrow-Debreu prices.
     The rates are continuously compounded over their step; the zero curve is annually
     compounded.
@@ -506,11 +507,11 @@ def get_callable_bond_price(
     - Option Value = Straight Bond Price - Price
 
     where the Maturity Value is the value at maturity, the Held Value that of every earlier
-    date, with E(Value Next) the expectation over the three branches of the tree, and the
+    date, with $$E(Value Next)$$ the expectation over the three branches of the tree, and the
     Coupon Date Value that of a coupon date (with the call and put prices where they apply),
-    Value_0 the value today, r the short rate of the node, s the spread and the coupon dates running back from
+    $$Value_0$$ the value today, r the short rate of the node, s the spread and the coupon dates running back from
     maturity in whole periods. The tree has every coupon date among its dates and at most
-    1 / steps_per_year years between two. The rates of the tree and the spread are
+    1 / `steps_per_year` years between two. The rates of the tree and the spread are
     continuously compounded, the zero curve annually compounded.
 
     For more information, see the following sources:
@@ -645,14 +646,14 @@ def get_bermudan_swaption(
     - Option = max(E(Option Next) * exp(-r * Delta t), Exercise Value)
     - Swaption = Notional * Option_0
 
-    where 1 is added to the last coupon c_n on the date T_n, B is the value of the remaining
-    c_i on the tree, Option Next the option's value on the next date of the tree, the
-    exercise value counts on the exercise dates T_0, T_1 to T_{n-1}, Option_0 is the option's
-    value today, T_0 the expiry, T_i the fixed payment dates every 1 / fixed_frequency years after
+    where 1 is added to the last coupon $$c_n$$ on the date $$T_n$$, B is the value of the remaining
+    $$c_i$$ on the tree, Option Next the option's value on the next date of the tree, the
+    exercise value counts on the exercise dates $$T_0$$, $$T_1$$ to $$T_{n-1}$$, $$Option_0$$ is the option's
+    value today, $$T_0$$ the expiry, $$T_i$$ the fixed payment dates every 1 / `fixed_frequency` years after
     it (a short first period when the tenor is not a whole number of periods), K the fixed
-    rate and B(T_k) the value at T_k of the fixed payments after T_k. The floating leg is
+    rate and $$B(T_k)$$ the value at $$T_k$$ of the fixed payments after $$T_k$$. The floating leg is
     worth par on every exercise date (one curve both projects and discounts). The fixed
-    rate is a nominal rate paid fixed_frequency times a year with no day count, the tree
+    rate is a nominal rate paid `fixed_frequency` times a year with no day count, the tree
     rates continuously compounded and the zero curve annually compounded.
 
     For more information, see the following sources:
@@ -852,7 +853,7 @@ def get_bond_option(
 
     where B is the value on the tree of the coupons and the face value paid after a date,
     Option Next the option's value on the next date of the tree, the exercise value counts
-    on the exercise dates, t_previous the last coupon date before t and f the coupons per year. On a coupon
+    on the exercise dates, $$t_previous$$ the last coupon date before t and f the coupons per year. On a coupon
     date B holds the payments after it, so the clean price is the price just after the
     coupon. The rates of the tree are continuously compounded, the zero curve annually
     compounded.

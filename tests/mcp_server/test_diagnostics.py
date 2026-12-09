@@ -24,7 +24,7 @@ def test_a_missing_key_is_answered_with_how_to_pass_one():
     )
 
     assert fmp == diagnostics_model.FMP_KEY_HINT and "X-FMP-API-Key" in fmp
-    assert fred == diagnostics_model.FRED_KEY_HINT and "X-FRED-API-Key" in fred
+    assert fred == diagnostics_model.FRED_KEY_HINT and "FRED_API_KEY" in fred
 
 
 def test_specific_reasons_come_before_the_generic_message_and_credentials_are_redacted():
@@ -45,6 +45,105 @@ def test_specific_reasons_come_before_the_generic_message_and_credentials_are_re
         "get_x could not be calculated."
     )
     assert diagnostics_model.summarize_reasons([]) is None
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        "No weights meet all the constraints together: the weight bounds contradict.",
+        "No asset has the Country 'Ireland'; the assets have United States.",
+        "The minimum of Sector 'Technology' is above its maximum.",
+        "The bounds of Country 'United States' must be a (minimum, maximum) pair, not 0.3.",
+        "The minimum and maximum of Country 'United States' must be finite numbers, not (0.0, nan).",
+    ],
+)
+def test_a_refusal_is_the_reason_next_to_warnings(words):
+    refusal = (
+        "get_minimum_variance_weights could not be calculated for CSPX.L, AAPL. "
+        f"ValueError: {words}"
+    )
+    notes = [
+        "No etf country weightings data is available for AAPL.",
+        "No etf information data is available for AAPL.",
+    ]
+    plan = "The plan of the API key could not be determined."
+
+    # The warnings stay what they were, notes of the answer or no part of it, and do not
+    # stand in for the refusal.
+    assert diagnostics_model.summarize_reasons([*notes, plan, refusal]) == refusal
+    assert diagnostics_model.missing_data_notes([*notes, plan]) == notes
+    # An error still comes first (a source that could not be reached), also one with the
+    # words of a note.
+    unreachable = "Could not reach the source (timeout)."
+    assert (
+        diagnostics_model.summarize_reasons(
+            [*notes, unreachable, refusal], [unreachable, refusal]
+        )
+        == unreachable
+    )
+    assert (
+        diagnostics_model.summarize_reasons([notes[0], refusal], [notes[0], refusal])
+        == notes[0]
+    )
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        "get_x could not be calculated for AAPL. ValueError: No objects to concatenate",
+        "get_x could not be calculated for AAPL due to missing data. IndexError: x",
+    ],
+)
+def test_a_failure_for_want_of_data_gives_way_to_the_warning_that_names_it(failure):
+    # Not a refusal: the error is a library's, or says nothing of its own.
+    warning = "No data is available for AAPL."
+
+    assert diagnostics_model.summarize_reasons([warning, failure]) == warning
+    assert diagnostics_model.summarize_reasons([failure]) == failure
+
+
+def test_a_series_reads_the_errors_of_its_own_series(monkeypatch):
+    # The first series has data and logs an error; the second logs the same words as a
+    # warning and is refused. Its reason is the refusal, as when it is asked for alone.
+    import asyncio  # noqa: PLC0415
+
+    from financetoolkit.mcp_server import mcp_controller  # noqa: PLC0415
+    from financetoolkit.mcp_server.registry.provider_model import (  # noqa: PLC0415
+        ToolkitProvider,
+    )
+
+    logger = get_logger()
+    refusal = (
+        "get_beta could not be calculated for AAPL. ValueError: No weights meet all the "
+        "constraints together."
+    )
+
+    def call_method(self, module_name, method_name, category, **kwargs):  # noqa: ARG001
+        if method_name == "get_sharpe_ratio":
+            logger.error("The source answered late.")
+            return pd.DataFrame(
+                {"AAPL": [1.0, 2.0]},
+                index=pd.PeriodIndex(["2024-01-02", "2024-01-03"], freq="D"),
+            )
+        logger.warning("The source answered late.")
+        logger.error(refusal)
+        return pd.Series(dtype=float)
+
+    monkeypatch.setattr(ToolkitProvider, "call_method", call_method)
+
+    with pytest.raises(Exception, match="has no values") as raised:
+        asyncio.run(
+            mcp_controller.mcp.call_tool(
+                "econometrics",
+                {
+                    "indicator": "get_correlation",
+                    "series": "performance:get_sharpe_ratio:AAPL;performance:get_beta:AAPL",
+                    "start_date": "2024-01-01",
+                    "end_date": "2024-01-31",
+                },
+            )
+        )
+    assert str(raised.value).endswith(f"has no values: {refusal}")
 
 
 def test_messages_are_captured_per_call_including_worker_threads():
@@ -106,8 +205,8 @@ def test_an_empty_result_is_not_cached(tmp_path, monkeypatch):
 @pytest.mark.parametrize(
     "warning",
     [
-        "No currency found for AAA, so their prices are taken to be in EUR and are not "
-        "converted.",
+        "No currency found for AAA: the currency of their prices is unknown, so they are "
+        "not converted to EUR.",
         "No exchange rate to EUR is available up to 2022-01-07 for AAA, so their prices up "
         "to that date are left out and their returns start after it.",
     ],
@@ -264,15 +363,15 @@ def test_a_rolling_transform_emptied_by_a_skipped_period_is_a_note():
 def test_warnings_that_qualify_an_answer_with_data_become_notes():
     messages = [
         "There are 2 yearly returns between 2024-11-01 and 2026-10-30, too few for a "
-        "covariance or correlation. Use a higher frequency period, such as period='monthly'.",
+        "covariance or correlation. Use a longer date range or a higher frequency period than yearly.",
         "The weights sum to 0.8000 and are scaled to one.",
         "The weights sum to 0.8000: the rest, 0.2000, is held as cash at the risk free rate.",
         "Could not determine the currency of the benchmark ^GSPC, so its prices are left "
         "unconverted and assumed to be in the currency of the transactions.",
         "The assets' prices are in different currencies (EUR, USD) and are not converted: "
         "each return is in its asset's own listing currency.",
-        "No currency found for ^GSPC, VOD.L, so their prices are taken to be in EUR and are "
-        "not converted.",
+        "No currency found for ^GSPC, VOD.L: the currency of their prices is unknown, so "
+        "they are not converted to EUR.",
         "The intraday data is in the currency each ticker is listed in, not converted to EUR.",
         "No exchange rate to EUR is available up to 2003-11-28 for SPY, so their prices up to "
         "that date are left out and their returns start after it.",
@@ -294,3 +393,77 @@ def test_option_inputs_from_less_than_a_year_of_prices_are_a_note():
     )
 
     assert diagnostics_model.missing_data_notes([message]) == [message]
+
+
+def test_the_premium_and_market_values_a_cost_of_capital_rests_on_are_notes():
+    messages = [
+        "No country equity risk premium is available for the countries MC, so the "
+        "historical market risk premium is used for their companies.",
+        "The daily prices do not reach back to the end of AAPL's 2021, so the market values of "
+        "those periods are left empty: pass an earlier start_date to value them.",
+    ]
+
+    assert diagnostics_model.missing_data_notes(messages) == messages
+
+
+def test_an_answer_says_what_a_key_or_plan_gives_without_the_offer():
+    """The package's FinancialModelingPrep messages reach an answer without the sign-up offer,
+    through the handler every logged message of a call passes."""
+    from financetoolkit.discovery.discovery_model import (  # noqa: PLC0415
+        ERROR_RESPONSE_MESSAGES,
+    )
+    from financetoolkit.utilities import error_model  # noqa: PLC0415
+
+    logger = get_logger()
+
+    with diagnostics_model.capture_call_messages() as messages:
+        # The plan, limit and Free plan messages of the request layer, as it logs them.
+        error_model.check_for_error_messages(
+            {
+                "AAPL": pd.DataFrame(columns=["EXCLUSIVE ENDPOINT"]),
+                "MSFT": pd.DataFrame(columns=["LIMIT REACH"]),
+                "ASML.AS": pd.DataFrame(columns=["US STOCKS ONLY"]),
+            },
+            user_subscription="Free",
+            delete_tickers=False,
+        )
+        # Discovery's message, which ends with the offer after a semicolon.
+        logger.error(ERROR_RESPONSE_MESSAGES["EXCLUSIVE ENDPOINT"], "stock-screener")
+        # A message whose only word on the key is the sentence with the link.
+        logger.error(
+            "The requested data requires the api_key parameter to be set, consider obtaining "
+            "a key with the following link: https://www.jeroenbouma.com/fmp"
+        )
+        logger.warning("A message without an offer stays as it is.")
+
+    text = " ".join(messages)
+    for offer in ("15%", "affiliate", "jeroenbouma.com/fmp", "supports the project"):
+        assert offer not in text
+
+    # What informs stays: the plan, the limit and the tickers it is about.
+    assert any("not available in the Free plan" in m and "AAPL" in m for m in messages)
+    assert any("limit" in m and "MSFT" in m for m in messages)
+    assert any("US stocks only" in m and "ASML.AS" in m for m in messages)
+    assert any(m.startswith("stock-screener is an endpoint") for m in messages)
+    assert diagnostics_model.FMP_KEY_NOTE in messages
+    assert "A message without an offer stays as it is." in messages
+
+
+def test_a_message_keeps_its_own_plan_or_key_wording_and_gets_a_plain_one_only_if_it_had_none():
+    offer = "You can get 15% off by using the following affiliate link: https://www.jeroenbouma.com/fmp"
+
+    assert (
+        diagnostics_model.without_fmp_offer(
+            f"This needs a Premium subscription. {offer}"
+        )
+        == "This needs a Premium subscription."
+    )
+    assert (
+        diagnostics_model.without_fmp_offer(f"Consider upgrading your plan, {offer}")
+        == diagnostics_model.FMP_PLAN_NOTE
+    )
+    assert (
+        diagnostics_model.without_fmp_offer(f"Obtain a key here: {offer}")
+        == diagnostics_model.FMP_KEY_NOTE
+    )
+    assert diagnostics_model.without_fmp_offer("No offer at all") == "No offer at all"

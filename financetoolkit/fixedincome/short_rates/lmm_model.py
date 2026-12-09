@@ -37,7 +37,8 @@ def _check_tenor(
     times: np.ndarray | list, volatilities: np.ndarray | list | float
 ) -> tuple[np.ndarray, np.ndarray]:
     """
-    Check the tenor structure T_0 < ... < T_n (T_0 ≥ 0) and give one volatility per forward.
+    Check the tenor structure, increasing times $$T_0$$ to $$T_n$$ with $$T_0 >= 0$$, and give one volatility
+    per forward.
     """
     times = np.asarray(times, dtype=float)
     if (
@@ -65,8 +66,9 @@ def get_lmm_factor_loadings(
 ) -> np.ndarray:
     """
     Calculate the factor loadings B of the forward rates of a LIBOR market model: the matrix
-    whose rows give each forward's exposure to independent Brownian motions, so that dW_i =
-    SUM(B_ik dZ_k) and the correlation of the forwards is B Bᵀ.
+    whose rows give each forward's exposure to independent Brownian motions, so that
+    $$d W_i = sum(k=1..m, B_{ik} * d Z_k)$$ over the m factors and the correlation of the forwards is
+    $$B * B'$$.
 
     With fewer factors than forwards the correlation is reduced in rank, with Rebonato's
     (2002) method: keep the largest eigenvalues of the correlation matrix and scale every
@@ -79,9 +81,9 @@ def get_lmm_factor_loadings(
     - L = V_k * Lambda_k^(1 / 2)
     - B_{i,k} = L_{i,k} / sqrt(sum(L_{i,l}^2))
 
-    where beta is the correlation decay, V and Lambda the eigenvectors and eigenvalues of
-    the correlation matrix rho, V_k and Lambda_k those of the k largest eigenvalues, L the
-    loadings before scaling, the sum runs over the factors l and B_{i,k} is the loading of
+    where beta is the correlation decay, V and $$Lambda$$ the eigenvectors and eigenvalues of
+    the correlation matrix rho, $$V_k$$ and $$Lambda_k$$ those of the k largest eigenvalues, L the
+    loadings before scaling, the sum runs over the factors l and $$B_{i,k}$$ is the loading of
     forward i on factor k.
 
     One factor gives perfectly correlated forwards (all loadings 1), which is the default.
@@ -185,7 +187,7 @@ def _evolve(
     last_reset: int,
 ) -> np.ndarray:
     """
-    Simulate the forwards under the spot LIBOR measure up to the reset time T_last_reset with
+    Simulate the forwards under the spot LIBOR measure up to the last reset time (`last_reset`) with
     the log-Euler scheme, and return them at every reset time up to it (paths by resets by
     forwards, NaN for the forwards that fixed before).
     """
@@ -246,7 +248,7 @@ def simulate_lmm_forwards(
     today to the last reset time: the paths along which the forward rates of the curve may
     move together.
 
-    Each forward F_i has a constant volatility σ_i and the forwards are correlated through
+    Each forward $$F_i$$ has a constant volatility $$sigma_i$$ and the forwards are correlated through
     factor loadings (`get_lmm_factor_loadings`): one factor makes them move together, more
     factors let the curve twist.
 
@@ -259,12 +261,12 @@ def simulate_lmm_forwards(
     - ln(F_i(t + Delta)) = ln(F_i(t)) + (mu_i(t) - sigma_i^2 / 2) * Delta + sigma_i * sqrt(Delta) * sum(B_{i,k} * Z_k)
     - mu_i(t) = sigma_i * sum(j=q(t)..i, rho_{i,j} * tau_j * sigma_j * F_j(t) / (1 + tau_j * F_j(t)))
 
-    where Delta is the step, the first sum runs over the factors k, Z_k are independent
-    standard normal draws, B the factor loadings, rho = B * B' the correlation they give,
-    sigma_i the volatility and tau_j the accrual of forward j and q(t) the first forward not
-    yet fixed at t. A forward stops moving at its reset time T_i, when it fixes. The steps
+    where Delta is the step, the first sum runs over the factors k, $$Z_k$$ are independent
+    standard normal draws, B the factor loadings, $$rho = B * B'$$ the correlation they give,
+    $$sigma_i$$ the volatility and $$tau_j$$ the accrual of forward j and $$q(t)$$ the first forward not
+    yet fixed at t. A forward stops moving at its reset time $$T_i$$, when it fixes. The steps
     fall on the reset times, every interval between them split into equal steps of at most
-    1 / steps_per_year years.
+    1 / `steps_per_year` years.
 
     The forward rates are simple rates over their accrual; the volatilities are lognormal.
 
@@ -378,11 +380,11 @@ def get_lmm_cap(
     LIBOR market model: what the protection against a rising or falling forward rate is
     worth when the forwards follow the model.
 
-    The caplet on F_i pays τ_i max(F_i(T_i) - K, 0) at T_(i+1); under the spot LIBOR measure
+    The caplet on $$F_i$$ pays $$tau_i * max(F_i(T_i) - K, 0)$$ at $$T_{i+1}$$; under the spot LIBOR measure
     it is discounted with the rolled-over deposit, the product of the growth of every period
     up to its payment. A cap is the sum of its caplets. Each caplet depends on its own
-    forward only, so its Monte Carlo price converges to Black's formula, P(0, T_(i+1)) τ_i
-    Black(F_i(0), K, σ_i, T_i), which makes it a check on the simulation; the model earns
+    forward only, so its Monte Carlo price converges to Black's formula,
+    $$P(0, T_{i+1}) * tau_i * Black(F_i(0), K, sigma_i, T_i)$$, which makes it a check on the simulation; the model earns
     its keep on products that depend on several forwards (swaptions, `get_lmm_swaption`).
 
     The formula is as follows:
@@ -390,9 +392,9 @@ def get_lmm_cap(
     - Caplet_i = Notional * P(0, T_0) * E(tau_i * max(F_i(T_i) - K, 0) / prod(k=0..i, 1 + tau_k * F_k(T_k)))
     - Floorlet_i = Notional * P(0, T_0) * E(tau_i * max(K - F_i(T_i), 0) / prod(k=0..i, 1 + tau_k * F_k(T_k)))
 
-    with the forwards simulated by `simulate_lmm_forwards`, P(0, T_0) the discount factor to
+    with the forwards simulated by `simulate_lmm_forwards`, $$P(0, T_0)$$ the discount factor to
     the first tenor date and the expectation the average over the paths. The standard error
-    is the sample standard deviation (ddof=1) of the discounted payoffs over √paths.
+    is the sample standard deviation (with $$n - 1$$ in the denominator) of the discounted payoffs over √paths.
 
     The strike is a simple rate over each accrual; the zero curve is annually compounded.
 
@@ -514,12 +516,12 @@ def get_lmm_swaption(
     the right to enter a swap at the fixed rate is worth when the forwards of the curve move
     together as the model has them.
 
-    The swaption expires at the first tenor date T_0 into a swap that pays the fixed rate K
-    against the forward rates on the dates T_1, ..., T_n. At expiry the swap is worth the
+    The swaption expires at the first tenor date $$T_0$$ into a swap that pays the fixed rate K
+    against the forward rates on the dates $$T_1$$, ..., $$T_n$$. At expiry the swap is worth the
     annuity times the gap between the swap rate and K, both functions of all forwards at
-    T_0, so the price depends on how the forwards move together: more factors and a lower
-    correlation give a lower swap rate volatility and a cheaper swaption. Until T_0 the spot
-    LIBOR measure is the T_0-forward measure, whose numeraire is the bond maturing at T_0.
+    $$T_0$$, so the price depends on how the forwards move together: more factors and a lower
+    correlation give a lower swap rate volatility and a cheaper swaption. Until $$T_0$$ the spot
+    LIBOR measure is the forward measure of $$T_0$$, whose numeraire is the bond maturing at $$T_0$$.
 
     The formula is as follows:
 
@@ -530,7 +532,7 @@ def get_lmm_swaption(
     - S(T_0) = (1 - P(T_0, T_n)) / A(T_0)
 
     with the forwards simulated by `simulate_lmm_forwards` and the expectation the average
-    over the paths. The standard error is the sample standard deviation (ddof=1) of the
+    over the paths. The standard error is the sample standard deviation (with $$n - 1$$ in the denominator) of the
     discounted payoffs over √paths. Rebonato's approximation
     (`get_rebonato_swaption_volatility`) gives the matching Black volatility in closed form.
 
@@ -647,7 +649,7 @@ def get_rebonato_swaption_volatility(
     LIBOR market model: the swaption volatility that the model's caplet volatilities and
     correlation imply, without simulation.
 
-    The swap rate is a weighted sum of the forwards, S = SUM(w_i F_i), with weights that
+    The swap rate is a weighted sum of the forwards, $$S = sum(i=1..n, w_i * F_i)$$, with weights that
     move little compared with the forwards; freezing them at today's values makes the swap
     rate's variance a sum over the forwards' covariances. This is how the model is
     calibrated to both markets at once.
@@ -658,11 +660,12 @@ def get_rebonato_swaption_volatility(
     - w_i = tau_i * P(0, T_{i+1}) / sum(tau_k * P(0, T_{k+1}))
     - S = sum(w_i * F_i)
 
-    with Integral(0, T_0, f) the integral of f over t from 0 to T_0, the forward rates F_i(0), their accruals τ_i,
-    their volatilities σ_i (constant, so the integral is σ_i σ_j T_0), the correlation ρ_ij (after the rank reduction
-    of `get_lmm_factor_loadings` when fewer factors are given) and the forward swap rate S. The sums run over the
-    forwards of the swap, which starts at the expiry T_0 and pays on T_1, ..., T_n. The Black price of the swaption is
-    then A(0) Black(S, K, σ_swaption, T_0), with A(0) = SUM_i τ_i P(0, T_(i+1)).
+    with $$Integral(0, T_0, f)$$ the integral of f over t from 0 to $$T_0$$, the forward rates $$F_i(0)$$, their
+    accruals $$tau_i$$, their volatilities $$sigma_i$$ (constant, so the integral is $$sigma_i * sigma_j * T_0$$), the
+    correlation $$rho_{i,j}$$ (after the rank reduction of `get_lmm_factor_loadings` when fewer factors are given) and
+    the forward swap rate S. The sums run over the forwards of the swap, which starts at the expiry $$T_0$$ and pays
+    on $$T_1$$ to $$T_n$$. The Black price of the swaption is then $$A(0) * Black(S, K, sigma_swaption, T_0)$$, with
+    $$A(0) = sum(i=0..n-1, tau_i * P(0, T_{i+1}))$$.
 
     The forward and swap rates are simple rates over each accrual; the zero curve is
     annually compounded.

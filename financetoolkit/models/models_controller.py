@@ -53,6 +53,7 @@ class ModelsBase:
         ) = None,
         country_risk_premiums: pd.Series | Callable[[], pd.Series] | None = None,
         period_end_dates: pd.DataFrame | Callable[[], pd.DataFrame] | None = None,
+        filing_dates: pd.DataFrame | Callable[[], pd.DataFrame] | None = None,
         sp500_function: (
             Callable[[str, str], tuple[pd.DataFrame, pd.Series]] | None
         ) = None,
@@ -80,7 +81,7 @@ class ModelsBase:
             quarterly (bool, optional): Whether to use quarterly or yearly data. Defaults to False.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to 4.
             peer_function (Callable | None, optional): Compares the companies with their peers,
-                used by get_peer_comparison. Defaults to None.
+                used by the peer comparison. Defaults to None.
             country_risk_premiums (pd.Series | Callable[[], pd.Series] | None, optional): The
                 annual equity risk premium of each company's country (Damodaran's Total Equity
                 Risk Premium), indexed by ticker, which the Cost of Equity uses unless a
@@ -90,11 +91,16 @@ class ModelsBase:
                 of the fiscal period behind each statement column, with the tickers as index and
                 the periods as columns (the filing days with point_in_time). The market values
                 (share prices, equity volatility, risk free rate) of each period are taken on
-                that day and get_factor_analysis applies each period's model values from it on.
-                Defaults to None, which uses the end of the calendar period the column is
-                labelled with.
+                that day. Defaults to None, which uses the end of the calendar period the column
+                is labelled with.
+            filing_dates (pd.DataFrame | Callable[[], pd.DataFrame], optional): The first day the
+                figures of each statement column were public, with the tickers as index and the
+                periods as columns, as the Toolkit determines it (the filing day, else the period
+                end plus the filing deadline). The factor analysis applies each period's model
+                values from that day on, so that no return uses figures that were not public yet.
+                Defaults to None, which uses period_end_dates.
             sp500_function (Callable | None, optional): Retrieves the S&P 500 between two
-                dates for get_campbell_hilscher_szilagyi_score: its daily price and total
+                dates for the Campbell-Hilscher-Szilagyi score: its daily price and total
                 return index (the columns "Price Index" and "Total Return Index", with a
                 DatetimeIndex) and the latest total market value of its companies (a Series
                 with the date as index). Defaults to None, which leaves the excess returns
@@ -102,17 +108,17 @@ class ModelsBase:
             corporate_bond_yield_function (Callable | None, optional): Retrieves the daily
                 yield of Moody's seasoned Aaa corporate bonds between two dates, as decimals
                 with a DatetimeIndex or PeriodIndex, the bond yield of
-                get_graham_intrinsic_value. Defaults to None, which requires that method to
+                the Graham intrinsic value. Defaults to None, which requires that method to
                 be given a bond_yield.
             profile (pd.DataFrame | Callable | None, optional): The company profiles, with
                 the tickers as columns and the "IPO Date" and "Industry" rows that
-                get_size_age_index and get_whited_wu_index use, or a function that retrieves
+                the size age index and the Whited-Wu index use, or a function that retrieves
                 them when a model first needs them. Defaults to None, which leaves the firm
                 age and the industry averages NaN.
             analyst_estimates (pd.DataFrame | Callable[[], pd.DataFrame] | None, optional): The
                 analyst consensus estimates per ticker and estimate row (index) and fiscal period
                 (columns), as the forward ratios of the Ratios module use them, for
-                get_implied_cost_of_capital. Defaults to None, which leaves it NaN.
+                the implied cost of capital. Defaults to None, which leaves it NaN.
 
         As an example:
 
@@ -151,6 +157,7 @@ class ModelsBase:
         self._peer_function = peer_function
         self._country_risk_premiums_source = country_risk_premiums
         self._period_end_dates_source = period_end_dates
+        self._filing_dates_source = filing_dates
         self._sp500_function = sp500_function
         self._analyst_estimates_source = analyst_estimates
         self._profile_source = profile
@@ -343,7 +350,7 @@ class ModelsBase:
     def _market_dates(self) -> pd.DataFrame:
         """
         The day the market data of every statement period is taken on, per ticker (rows) and
-        period (columns): the end of the fiscal period (the filing day with point_in_time),
+        period (columns): the end of the fiscal period (the filing day with `point_in_time`),
         and where that is not known the end of the calendar period the column is labelled
         with. A fiscal year ending in January through May is labelled with the calendar year
         before, so the label's end lies before the end of the fiscal year and a market value
@@ -392,9 +399,12 @@ class ModelsBase:
         price paid then, which the dividend-adjusted price understates for past periods.
 
         The price is the close on the last trading day up to the end of the fiscal period
-        (the filing day with point_in_time, see _market_dates), the date of the balance sheet
-        it is combined with. Where the daily prices do not reach that day, the close of the
-        calendar period the column is labelled with is used.
+        (the filing day with `point_in_time`, see _market_dates), the date of the balance sheet
+        it is combined with. A period that ends before a ticker's daily prices start (the
+        first period, whose year holds the start date) takes it from the daily data of a year
+        before the start date, and is left empty where that does not reach it either, rather
+        than valued at a later close. Where the daily prices end before the end of a period,
+        the close of the calendar period the column is labelled with is used.
         """
         columns = self._balance_sheet_statement.columns
         prices = self._historical_data["quarterly" if self._quarterly else "yearly"][
@@ -404,11 +414,30 @@ class ModelsBase:
         prices.index = prices.index.asfreq(columns.freq)
         label_prices = prices.reindex(columns).T
 
-        fiscal_prices = self._values_at_market_dates(
-            self._historical_data["daily"]["Close"]
-        )
+        market_dates = self._market_dates()
+        daily = self._historical_data["daily"]["Close"].reindex(columns=self._tickers)
+        if daily.empty:
+            return label_prices.reindex(index=self._tickers, columns=columns)
+        if market_dates.min().min() < pd.Timestamp(str(daily.index[0])):
+            lookback = self._historical_data.get("lookback")
+            if lookback is not None and not lookback.empty:
+                daily = lookback["Close"].reindex(columns=self._tickers)
+        first_days = pd.to_datetime(daily.notna().idxmax().astype(str))
 
-        return fiscal_prices.combine_first(label_prices).reindex(
+        fiscal_prices = self._values_at_market_dates(daily)
+        before_prices = market_dates.lt(first_days, axis=0)
+        if (unpriced := before_prices & fiscal_prices.isna()).any().any():
+            logger.warning(
+                "The daily prices do not reach back to the end of %s, so the market values of "
+                "those periods are left empty: pass an earlier start_date to value them.",
+                ", ".join(
+                    f"{ticker}'s {', '.join(map(str, row.index[row]))}"
+                    for ticker, row in unpriced.iterrows()
+                    if row.any()
+                ),
+            )
+
+        return fiscal_prices.combine_first(label_prices.mask(before_prices)).reindex(
             index=self._tickers, columns=columns
         )
 
@@ -570,52 +599,44 @@ class Models(
         """
         Factor analysis (predictive power) of the models.
 
-        Whether the tickers that score high on a model, such as the Piotroski F-Score or the
-        Altman Z-Score, go on to return more than those that score low. Per period, the
-        information coefficient (IC) is the Spearman rank correlation between the model score of
-        the tickers at the end of the period and their return over the following horizon: 1
-        means the score ranks the later returns perfectly, -1 in reverse and 0 that it says
-        nothing about them. The IC measures skill in Grinold and Kahn's fundamental law of
-        active management, IR ≈ IC × √breadth: a small but consistent IC across many tickers and
-        periods gives a high information ratio.
+        Factor analysis tests whether a model score says anything about future returns: whether the tickers
+        that score high on a model, such as the Piotroski F-Score or the Altman Z-Score, go on to return more
+        than those that score low. Its central measure is the information coefficient (IC), the Spearman rank
+        correlation in each period between the model scores of the tickers at the end of the period and their
+        returns over the following horizon. An IC of 1 means the score ranked the later returns perfectly, -1
+        that it ranked them in reverse and 0 that it said nothing about them.
 
-        The summary has a row per model and horizon with the mean IC, its standard deviation, the IC
-        information ratio (mean divided by standard deviation), the t-statistic of the mean with its
-        p-value, the skewness and excess kurtosis of the IC, the share of periods with a positive
-        IC, the number of periods, the top minus bottom spread (the mean forward return of the
-        highest quantile minus that of the lowest), the annualized alpha and the beta of the
-        factor-weighted long-short portfolio against the equally weighted tickers, the mean turnover
-        of the top and bottom quantiles and the mean rank autocorrelation of the score from one
-        period to the next. With detail, it returns one part of the analysis per period, quantile or
-        group for a single model.
+        The IC matters because it measures skill in Grinold and Kahn's fundamental law of active management,
+        IR ≈ IC × √breadth: a small but consistent IC across many tickers and periods gives a high information
+        ratio.
 
-        The formula is as follows, with f_{i,t} the factor of ticker i in period t, R_{i,t} its forward return
-        over the horizon h from period t, bar(f_t) and bar(R_t) the means over the N tickers (of the group of i
-        for the demeaned return), Spearman the rank correlation over the tickers, P the number of periods per year
-        and T the number of periods:
+        Each model and horizon is summarised by the mean IC, its standard deviation, the IC information ratio
+        (mean divided by standard deviation), the t-statistic of the mean with its p-value, the skewness and
+        excess kurtosis of the IC, the share of periods with a positive IC and the number of periods. Next to
+        these come the top minus bottom spread (the mean forward return of the highest quantile minus that of
+        the lowest), the annualized alpha and the beta of the factor-weighted long-short portfolio against the
+        equally weighted tickers, the mean turnover of the top and bottom quantiles and the mean rank
+        autocorrelation of the score from one period to the next.
+
+        In the formulas, $$f_{i,t}$$ is the factor of ticker i in period t and $$R_{i,t}$$ its forward return over the
+        horizon h from period t. $$bar(f_t)$$ and $$bar(R_t)$$ are the means over the N tickers (over the group of i for
+        the demeaned return), Spearman is the rank correlation over the tickers, P the number of periods per year
+        and T the number of periods.
+
+        The formula for the factor analysis is as follows:
 
         - IC_t = Spearman(f_{i,t}, R_{i,t})
-        - Demeaned Return_{i,t} = R_{i,t} - bar(R_t)
         - w_{i,t} = (f_{i,t} - bar(f_t)) / sum(j=1..N, abs(f_{j,t} - bar(f_t)))
         - R_{F,t} = sum(i=1..N, w_{i,t} * R_{i,t})
         - R_{F,t} = alpha + beta * R_{U,t} + epsilon_t
-        - R_{U,t} = bar(R_t)
         - Annualized Alpha = (1 + alpha)^(P / h) - 1
         - Per Period Return = (1 + Mean Return)^(1 / h) - 1
-        - Per Period Standard Error = Standard Error / sqrt(h)
-        - Quantile Standard Error = std(Quantile Return_t) / sqrt(T)
 
-        Where w_{i,t} is the weight of the factor portfolio, R_{F,t} its return, regressed on the return R_{U,t}
-        of the equally weighted tickers for its alpha and beta, the per period lines turn a mean return and its
-        standard error over h periods into one period, and the standard error of a quantile is the standard
-        deviation of its return over the periods divided by the square root of their number.
-
-        The models are calculated per statement period and each period's score applies from
-        the end of the fiscal period, or with point_in_time from the day it was filed, never
-        earlier, so no day uses figures that were not known yet. The returns use the dividend
-        and split adjusted close and start at the close of the period the score belongs to.
-        Each ticker keeps its own history: a ticker without a score or a return in a period is
-        left out of that period only.
+        Where $$w_{i,t}$$ is the weight of the factor portfolio and $$R_{F,t}$$ its return, regressed on the return
+        $$R_{U,t} = bar(R_t)$$ of the equally weighted tickers for its alpha and beta, and the $$Demeaned Return_{i,t}$$
+        is $$R_{i,t} - bar(R_t)$$. The Per Period Return turns a mean return over h periods into one period and the Per
+        Period Standard Error divides its standard error by $$sqrt(h)$$. The standard error of a quantile is the standard
+        deviation of its return over the T periods divided by $$sqrt(T)$$.
 
         Shares similar logic:
         - alphalens, factor_information_coefficient: https://github.com/stefan-jansen/alphalens-reloaded/blob/v0.4.4/src/alphalens/performance.py#L28
@@ -690,6 +711,19 @@ class Models(
             analysis of the model.
 
         Notes:
+            - The models are calculated per statement period and each period's score applies from
+              the day its figures were filed, whether or not the Toolkit is point in time, so no day
+              uses figures that were not known yet: the Accepted Date or Filing Date
+              FinancialModelingPrep reports and, for a period without one (Yahoo Finance data,
+              supplied statements and companies that do not file with the SEC), the latest common
+              deadline for filing it, four months after the end of a fiscal year and three months
+              after a quarter. The figures are the ones reported today, so a later restatement
+              replaces the figures as first filed. The returns use the dividend
+              and split adjusted close and start at the close of the period the score belongs to.
+              Each ticker keeps its own history: a ticker without a score or a return in a period is
+              left out of that period only.
+            - The summary has a row per model and horizon. With detail, the result is one part of
+              the analysis per period, quantile or group for a single model.
             - The IC is reported as measured: for a distress score where a higher value means
               more risk (Ohlson O, Zmijewski, Beneish M), a negative IC means the riskier
               companies went on to return less. Read the sign as the direction of the
@@ -745,11 +779,17 @@ class Models(
 
         Which returns:
 
-        |                                      |   Mean IC |   IC Standard Deviation |   IC Information Ratio |   t-Statistic |   P-Value |   IC Skewness |   IC Kurtosis |   Positive Share |   Observations |   Top Minus Bottom |   Annualized Alpha |    Beta |   Quantile Turnover |   Rank Autocorrelation |
-        |:-------------------------------------|----------:|------------------------:|-----------------------:|--------------:|----------:|--------------:|--------------:|-----------------:|---------------:|-------------------:|-------------------:|--------:|--------------------:|-----------------------:|
-        | ('get_piotroski_score', '12 Months') |   -0.1353 |                  0.3685 |                -0.3672 |       -3.6724 |    0.0004 |        0.3723 |       -0.1763 |             0.31 |            100 |            -0.1482 |             0.0279 | -0.3828 |              0.0787 |                 0.93   |
-        | ('get_altman_z_score', '12 Months')  |    0.1179 |                  0.3915 |                 0.3011 |        3.0112 |    0.0033 |       -0.657  |       -0.2792 |             0.66 |            100 |             0.1564 |            -0.1619 |  1.2913 |              0.0258 |                 0.9939 |
+        |                     |           |   Mean IC |   IC Standard Deviation |   IC Information Ratio |   t-Statistic |   P-Value |   IC Skewness |   IC Kurtosis |   Positive Share |   Observations |   Top Minus Bottom |   Annualized Alpha |    Beta |   Quantile Turnover |   Rank Autocorrelation |
+        |:--------------------|:----------|----------:|------------------------:|-----------------------:|--------------:|----------:|--------------:|--------------:|-----------------:|---------------:|-------------------:|-------------------:|--------:|--------------------:|-----------------------:|
+        | get_piotroski_score | 12 Months |   -0.1676 |                  0.323  |                -0.5189 |       -5.1631 |    0      |        0.6207 |        0.2244 |           0.2323 |             99 |            -0.188  |             0.011  | -0.3713 |              0.081  |                 0.9331 |
+        | get_altman_z_score  | 12 Months |    0.1218 |                  0.3919 |                 0.3107 |        3.0918 |    0.0026 |       -0.5604 |       -0.2424 |           0.6465 |             99 |             0.1604 |            -0.1645 |  1.3172 |              0.0256 |                 0.9939 |
         """
+        # The scores count from the day their figures were filed, whether or not the Toolkit is
+        # point in time, so that no return of the analysis uses figures that were not public yet.
+        source = self._filing_dates_source
+        filing_dates = source() if callable(source) else source
+        if filing_dates is None or filing_dates.empty:
+            filing_dates = self._period_end_dates
         factors = factor_model.get_daily_factors(
             self,
             factor_model.select_metrics(metrics, FACTOR_COLLECTIONS),
@@ -757,7 +797,7 @@ class Models(
             {},
             self._tickers,
             column,
-            self._period_end_dates,
+            filing_dates,
         )
         result = factor_model.get_factor_analysis(
             factors,

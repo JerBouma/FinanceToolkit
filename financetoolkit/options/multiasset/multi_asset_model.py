@@ -104,7 +104,7 @@ def get_exchange_option(
     An American exchange option may be exercised at any time. In units of the second asset it
     is an American call on S1 with strike S2, a risk-free rate of q2 and a dividend yield of
     q1 (Bjerksund and Stensland, 1993), which is priced with the QD+ exercise boundary and
-    its integral (american_model.get_qd_plus), within about 0.1% of a 999-step Leisen-Reimer
+    its integral (`american_model.get_qd_plus`), within about 0.1% of a 999-step Leisen-Reimer
     tree, where the Bjerksund-Stensland approximations, lower bounds, lie about 0.6% (2002)
     and 1% (1993) below it. Without a dividend yield on the first asset early exercise is
     never optimal and the American option is worth the European one.
@@ -295,7 +295,7 @@ def get_spread_option(
     exchange option. Both approximations lose accuracy as F2 + K approaches zero (a strike
     near -F2), where F2 + K is far from lognormal: Kirk's put can then be worth several
     tenths where the exact value is close to 0 (0.42 against 0.00001 by Monte Carlo at
-    F2 = 96.4 and K = -96), while Bjerksund and Stensland stay close (0.0).
+    F2 = 96.4 and $$K = -96$$), while Bjerksund and Stensland stay close (0.0).
 
     Referenced against:
     - QuantLib, BjerksundStenslandSpreadEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_bjerksund_stensland_spread_engine.html
@@ -503,7 +503,7 @@ def get_two_asset_correlation_option(
     continuously compounded risk-free rate, q1 and q2 the continuous dividend yields, σ1 and
     σ2 the volatilities, ρ the correlation of the returns, T the time to expiration in years
     and M(a, b, ρ) the bivariate standard normal distribution function with correlation ρ. y1 and y2 are the
-    d2 terms of Black-Scholes, so N(y) is the risk-neutral probability that an asset ends beyond its
+    d2 terms of Black-Scholes, so $$N(y)$$ is the risk-neutral probability that an asset ends beyond its
     strike, and the option is a vanilla option on S2 that is also knocked out by S1.
 
     Referenced against:
@@ -672,16 +672,16 @@ def get_rainbow_option(
     - y_2 = (ln(S_2 / K) + (r - q_2 + sigma_2^2 / 2) * T) / (sigma_2 * sqrt(T))
 
     The puts follow from parity with the value of the better and the worse asset itself,
-    which Margrabe's exchange option E(S1, S2) gives. The formula for the puts is as follows:
+    which Margrabe's exchange option $$E(S_1, S_2)$$ gives. The formula for the puts is as follows:
 
     - Put on Max = K_D - S_{2,D} - E(S_1, S_2) + Call on Max
     - Put on Min = K_D - S_{1,D} + E(S_1, S_2) + Call on Min
 
-    Where S1 and S2 are the prices of the two assets, K the strike price, r the continuously
-    compounded risk-free rate, q1 and q2 the continuous dividend yields, σ1 and σ2 the
-    volatilities, ρ the correlation of the returns, T the time to expiration in years, S_{1,D}, S_{2,D} and K_D the
-    discounted prices and strike and M(a, b, ρ) the bivariate standard normal distribution function with
-    correlation ρ.
+    Where $$S_1$$ and $$S_2$$ are the prices of the two assets, K the strike price, r the continuously
+    compounded risk-free rate, $$q_1$$ and $$q_2$$ the continuous dividend yields, $$sigma_1$$ and $$sigma_2$$ the
+    volatilities, $$rho$$ the correlation of the returns, T the time to expiration in years, $$S_{1,D}$$, $$S_{2,D}$$
+    and $$K_D$$ the discounted prices and strike and $$M(a, b, rho)$$ the bivariate standard normal distribution
+    function with correlation $$rho$$.
 
     Referenced against:
     - QuantLib, StulzEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_stulz_engine.html
@@ -725,7 +725,7 @@ def get_rainbow_option(
         Complete Guide to Option Pricing Formulas, 2nd ed., chapter 5.
         - FinancePy's EquityRainbowOption reads the zero rates of its curves annually
           compounded and uses them as continuous rates, so it agrees with these values
-        for rates and yields of e^r - 1 rather than r.
+        for rates and yields of $$e^r - 1$$ rather than r.
 
     As an example:
 
@@ -951,7 +951,7 @@ def _lognormal_call(
 ) -> float:
     """
     The undiscounted Black value E[max(X - K, 0)] of a lognormal X with mean forward and a
-    standard deviation of ln X of total_deviation, max(forward - K, 0) without deviation.
+    standard deviation of ln X of `total_deviation`, max(forward - K, 0) without deviation.
     """
     if strike_price <= 0:
         return forward - strike_price
@@ -971,9 +971,9 @@ def _geometric_basket(
     time_to_expiration: float,
 ) -> tuple[np.ndarray, float, float]:
     """
-    The value shares a_i = w_i * F_i / Σ w_j * F_j of the basket and the mean and the standard
-    deviation of ln G, with G = Π (S_i(T) / F_i)^a_i the geometric basket of Gentle (1993). The formula is as
-    follows:
+    The value shares $$a_i = w_i * F_i / sum(j=1..n, w_j * F_j)$$ of the basket and the mean and the
+    standard deviation of $$ln(G)$$, with $$G = prod(i=1..n, (S_i(T) / F_i)^a_i)$$ the geometric basket of
+    Gentle (1993). The formula is as follows:
 
     - E(ln G) = -sum(i=1..n, a_i * sigma_i^2 * T / 2)
     - var(ln G) = sum(i=1..n, sum(j=1..n, a_i * a_j * rho_{i,j} * sigma_i * sigma_j * T))
@@ -1002,8 +1002,8 @@ def get_basket_option(
 ) -> float:
     """
     Calculate the closed-form approximation of a European basket option: what an option on a
-    weighted sum of lognormal stock prices is worth, max(B - K, 0) for a call and max(K - B,
-    0) for a put on the basket B = Σ w_i * S_i(T) at expiration.
+    weighted sum of lognormal stock prices is worth, $$max(B - K, 0)$$ for a call and
+    $$max(K - B, 0)$$ for a put on the basket $$B = sum(i=1..n, w_i * S_i(T))$$ at expiration.
 
     The sum of lognormal prices has no closed-form distribution, so it is approximated by a
     lognormal one.
@@ -1017,9 +1017,9 @@ def get_basket_option(
     - Call = exp(-r * T) * (M_1 * N(d_1) - K * N(d_1 - v))
     - d_1 = (ln(M_1 / K) + v^2 / 2) / v
 
-    Gentle (1993) replaces the arithmetic basket by the geometric one, G = Π (S_i(T) / F_i)^a_i
-    with the value shares a_i = w_i * F_i / M1, which is lognormal, and moves the strike by the
-    difference of their means. The formula for Gentle is as follows:
+    Gentle (1993) replaces the arithmetic basket by the geometric one,
+    $$G = prod(i=1..n, (S_i(T) / F_i)^a_i)$$ with the value shares $$a_i = w_i * F_i / M_1$$, which is
+    lognormal, and moves the strike by the difference of their means. The formula for Gentle is as follows:
 
     - E(ln G) = -sum(i=1..n, a_i * sigma_i^2 * T / 2)
     - v_G^2 = sum(i=1..n, sum(j=1..n, a_i * a_j * rho_{i,j} * sigma_i * sigma_j * T))
@@ -1028,9 +1028,9 @@ def get_basket_option(
     - Call = exp(-r * T) * (M_1 * E(G) * N(d_1) - K_star * N(d_1 - v_G))
     - d_1 = (ln(M_1 * E(G) / K_star) + v_G^2 / 2) / v_G
 
-    The put follows from put-call parity, Put = Call - e^(-rT) * (M1 - K), for both. Where
-    S_i, w_i, σ_i and q_i are the price, weight, volatility and continuous dividend yield of
-    asset i, F_i = S_i * e^((r - q_i) * T) its forward price, ρ_ij the correlation of the
+    The put follows from put-call parity, $$Put = Call - e^(-r * T) * (M_1 - K)$$, for both. Where
+    $$S_i$$, $$w_i$$, $$sigma_i$$ and $$q_i$$ are the price, weight, volatility and continuous dividend yield of
+    asset i, $$F_i = S_i * e^((r - q_i) * T)$$ its forward price, $$rho_ij$$ the correlation of the
     returns of assets i and j, K the strike price, r the continuously compounded risk-free
     rate, T the time to expiration in years and N the standard normal distribution
     function. A strike (or Gentle's moved strike) of 0 or below leaves a call that is always
@@ -1040,7 +1040,7 @@ def get_basket_option(
     of the basket grows, Levy's lognormal is off by up to about 2% of the price (at
     volatilities of 30% to 60% over two years) and Gentle's geometric basket underprices calls
     by up to about 12%, so Levy is the default. Monte Carlo prices of the same basket, which the
-    approximations can be checked against, come from get_monte_carlo_basket_option.
+    approximations can be checked against, come from `get_monte_carlo_basket_option`.
 
     Referenced against:
     - QuantLib, ChoiBasketEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_choi_basket_engine.html
@@ -1193,8 +1193,8 @@ def get_monte_carlo_basket_option(
 ) -> tuple[float, float]:
     """
     Calculate the Monte Carlo price of a European basket option: what an option on a
-    weighted sum of correlated lognormal stock prices is worth, max(B - K, 0) for a call and
-    max(K - B, 0) for a put on the basket B = Σ w_i * S_i(T) at expiration, with the
+    weighted sum of correlated lognormal stock prices is worth, $$max(B - K, 0)$$ for a call and
+    $$max(K - B, 0)$$ for a put on the basket $$B = sum(i=1..n, w_i * S_i(T))$$ at expiration, with the
     geometric basket of Gentle (1993) as control variate.
 
     The prices at expiration are drawn in one step, correlated through the Cholesky factor L
@@ -1212,10 +1212,10 @@ def get_monte_carlo_basket_option(
     - beta = cov(Y, X_G) / var(X_G)
     - Standard Error = sqrt(var(Y - beta * X_G) / `simulations`)
 
-    Where F_i = S_i * e^((r - q_i) * T) is the forward price of asset i, σ_i its volatility,
-    q_i its continuous dividend yield, w_i its weight, K the strike price, r the continuously
-    compounded risk-free rate, T the time to expiration in years, φ = 1 for a call and -1 for
-    a put, and E[X_G] the Black value of the lognormal M1 * G. Var and Cov use ddof=1. The
+    Where $$F_i = S_i * e^((r - q_i) * T)$$ is the forward price of asset i, $$sigma_i$$ its volatility,
+    $$q_i$$ its continuous dividend yield, $$w_i$$ its weight, K the strike price, r the continuously
+    compounded risk-free rate, T the time to expiration in years, $$phi$$ 1 for a call and -1 for
+    a put, and $$E(X_G)$$ the Black value of the lognormal $$M_1 * G$$. Var and Cov divide by $$n - 1$$. The
     control variate needs weights of at least 0; with a negative weight the plain average
     of Y is returned.
 

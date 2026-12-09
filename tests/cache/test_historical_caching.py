@@ -279,6 +279,18 @@ def test_intraday_data_is_cached(cache, monkeypatch):
         )
 
     monkeypatch.setattr(historical_model.fmp_model, "get_intraday_data", fake_intraday)
+    # The exchange of the listing, from FinancialModelingPrep's quote, and its time zone,
+    # which Yahoo Finance's statistics of the listing hold.
+    monkeypatch.setattr(
+        historical_model.fmp_model,
+        "get_financial_data",
+        lambda url, **kwargs: pd.DataFrame([{"symbol": "AAPL", "exchange": "NASDAQ"}]),
+    )
+    monkeypatch.setattr(
+        historical_model.yfinance_model,
+        "get_historical_statistics",
+        lambda ticker: pd.Series({"Exchange Timezone Name": "America/New_York"}),
+    )
 
     def run():
         return historical_model.get_historical_data(
@@ -680,3 +692,163 @@ def test_yahoo_finance_prices_stored_by_an_older_yfinance_are_fetched_again(
     )
 
     assert (historical_data["Close"].stack().dropna() == 5040.0).all()
+
+
+def fmp_prices_with_dividends(ticker, api_key, start, end, **kwargs):  # noqa: ARG001
+    """
+    FinancialModelingPrep prices a year either side of the range with a quarterly dividend, whose adjusted close is
+    built from every dividend in the window, so each window is on the basis of its own last day.
+    """
+    days = pd.period_range(
+        pd.Timestamp(start) - pd.Timedelta(days=365),
+        pd.Timestamp(end) + pd.Timedelta(days=365),
+        freq="D",
+    )
+    elapsed = (days.to_timestamp() - pd.Timestamp("2000-01-01")).days.to_numpy()
+    close = pd.Series(50 * 1.0002**elapsed, index=days)
+    dividends = pd.Series(
+        [0.5 if day.day == 1 and day.month % 3 == 0 else 0.0 for day in days],
+        index=days,
+    )
+    data = pd.DataFrame(
+        {
+            "Open": close,
+            "High": close,
+            "Low": close,
+            "Close": close,
+            "Adj Close": historical_model.fmp_model._unrounded_adjusted_close(
+                close, close, dividends
+            ),
+            "Volume": 100.0,
+            "Dividends": dividends,
+        }
+    )
+    return data
+
+
+def test_overlapping_requests_keep_the_cache_on_one_adjustment_basis(
+    cache, tmp_path, monkeypatch
+):
+    """A range retrieved again after a new adjustment replaces what is stored, so no false return sits at the join."""
+    monkeypatch.setattr(
+        historical_model.fmp_model, "get_historical_data", fmp_prices_with_dividends
+    )
+
+    collect_from_any_provider("2019-01-01", "2024-12-31", cache)
+    # Starts and ends earlier, so its window is on the basis of another last day.
+    collect_from_any_provider("2017-01-01", "2021-06-30", cache)
+    again = collect_from_any_provider("2019-01-01", "2024-12-31", cache)
+    fresh = collect_from_any_provider(
+        "2019-01-01",
+        "2024-12-31",
+        cache_controller.Cache(location=tmp_path / "fresh.db"),
+    )
+
+    pd.testing.assert_series_equal(
+        again["Return"]["AAPL"], fresh["Return"]["AAPL"], check_exact=False
+    )
+    pd.testing.assert_series_equal(
+        again["Adj Close"]["AAPL"], fresh["Adj Close"]["AAPL"], check_exact=False
+    )
+
+
+def test_a_remembered_yahoo_finance_history_does_not_hide_earlier_provider_data(
+    cache, monkeypatch
+):
+    """A row cap sends a long request to Yahoo Finance, whose EURUSD starts in December
+    2003; a shorter request of earlier years still gets them from FinancialModelingPrep.
+    """
+
+    def fake_fmp(ticker, api_key, start, end, **kwargs):  # noqa: ARG001
+        # At most about twelve years of rows, counted back from the end.
+        return bars(
+            max(start, str(pd.Timestamp(end) - pd.Timedelta(days=4400))[:10]), end
+        )
+
+    def fake_yfinance(ticker, start, end, **kwargs):  # noqa: ARG001
+        return bars(max(start, "2003-12-01"), end)
+
+    monkeypatch.setattr(historical_model.fmp_model, "get_historical_data", fake_fmp)
+    monkeypatch.setattr(
+        historical_model.yfinance_model, "get_historical_data", fake_yfinance
+    )
+
+    def collect_rates(start, end):
+        data, _ = historical_model.get_historical_data(
+            tickers=["EURUSD"],
+            api_key="key",
+            start=start,
+            end=end,
+            interval="1d",
+            show_errors=False,
+            cache=cache,
+        )
+        return data
+
+    long_request = collect_rates("1998-12-23", "2026-12-04")
+    assert str(long_request.index.min()) == "2003-12-01"
+
+    for _ in range(2):
+        earlier = collect_rates("1998-12-23", "2003-12-31")
+
+        assert str(earlier.index.min()) == "1998-12-23"
+
+
+def xetra_ticker(requested: list[dict]):
+    """A stand-in for yfinance.Ticker with daily bars of a share on Xetra, which did not trade
+    on Friday 31 December 2021, answering any range as Yahoo Finance does."""
+
+    class XetraTicker:
+        def __init__(self, ticker):
+            self.ticker = ticker
+
+        def history(self, start, end, **kwargs):  # noqa: ARG002
+            requested.append({"start": start, "end": end})
+            days = pd.bdate_range(start, end, inclusive="left", tz="Europe/Berlin")
+            days = days[days != pd.Timestamp("2021-12-31", tz="Europe/Berlin")]
+            return pd.DataFrame(
+                {
+                    "Open": 100.0,
+                    "High": 100.0,
+                    "Low": 100.0,
+                    "Close": 100.0,
+                    "Adj Close": 100.0,
+                    "Volume": 1000,
+                    "Dividends": 0.0,
+                    "Stock Splits": 0.0,
+                },
+                index=days,
+            )
+
+    return XetraTicker
+
+
+def test_filling_a_cached_range_without_trading_days_is_no_missing_data(
+    cache, monkeypatch, caplog
+):
+    from financetoolkit import yfinance_model
+
+    requested: list[dict] = []
+    monkeypatch.setattr(yfinance_model.yf, "Ticker", xetra_ticker(requested))
+
+    def collect_from(start):
+        return historical_model.get_historical_data(
+            tickers=["SAP.DE"],
+            start=start,
+            end="2023-03-31",
+            enforce_source="YahooFinance",
+            show_errors=True,
+            cache=cache,
+        )[0]
+
+    # Yahoo Finance is asked for a year before the start, so the cache holds the prices
+    # from the first trading day of 2022, Monday 3 January.
+    collect_from("2023-01-01")
+    with caplog.at_level("INFO", logger="financetoolkit"):
+        prices = collect_from("2021-12-31")
+
+    # The range the cache lacks, from Friday 31 December to Sunday 2 January, was asked for
+    # and holds no trading day: that is no data missing for SAP.DE.
+    assert len(requested) == 2  # noqa: PLR2004
+    assert not [record for record in caplog.records if record.levelno >= 30]
+    assert str(prices.index[0]) == "2022-01-03"

@@ -3248,6 +3248,39 @@ def test_firm_age_reads_the_ipo_date_of_the_profile(ratios_module, monkeypatch, 
     assert "IPO dates" in caplog.text
 
 
+def test_get_fixed_asset_age_without_the_rows_logs_why(ratios_module, caplog):
+    # The test statements, like Financial Modeling Prep's, report no accumulated depreciation,
+    # and supplied statements get nothing from Yahoo Finance.
+    assert ratios_module.get_fixed_asset_age(method="average_age").empty
+    assert "neither these statements nor Yahoo Finance" in caplog.text
+
+
+def test_get_fixed_asset_age_takes_the_missing_rows_from_yahoo(
+    ratios_module, monkeypatch
+):
+    balance = ratios_module._balance_sheet_statement
+    plant = balance.loc[:, "Property, Plant and Equipment", :]
+    # Yahoo Finance's balance sheet with an accumulated depreciation of half the net amount,
+    # for every period but the first.
+    accumulated = plant.iloc[:, 1:] * 0.5
+    accumulated.index = pd.MultiIndex.from_product(
+        [accumulated.index, ["Accumulated Depreciation"]]
+    )
+    monkeypatch.setattr(ratios_module, "_yahoo_balance_function", lambda: accumulated)
+
+    average_age = ratios_module.get_fixed_asset_age(method="average_age", rounding=8)
+    remaining_life = ratios_module.get_fixed_asset_age(
+        method="remaining_life", rounding=8
+    )
+
+    # Net PPE / D&A is the remaining life, so half of it is the average age here.
+    expected = (remaining_life * 0.5).iloc[:, 1:]
+    assert average_age.iloc[:, 1:].to_numpy() == pytest.approx(
+        expected.to_numpy(), nan_ok=True
+    )
+    assert average_age.iloc[:, 0].isna().all()
+
+
 def test_get_characteristic_ratios(recorder, ratios_module):
     recorder.capture(ratios_module.get_cash_to_assets_ratio())
     recorder.capture(ratios_module.get_asset_liquidity(method="book"))

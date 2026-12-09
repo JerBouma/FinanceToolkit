@@ -39,6 +39,9 @@ YIELD_CURVE_MATURITIES = {
     "SR_30Y": "30Y",
 }
 YIELD_CURVE_KEY = "YC/B.U2.EUR.4F.G_N_C.SV_C_YM." + "+".join(YIELD_CURVE_MATURITIES)
+# The same maturities of the curve estimated from the AAA-rated euro area central
+# governments only, without the credit spreads of the others: a risk free curve.
+AAA_YIELD_CURVE_KEY = "YC/B.U2.EUR.4F.G_N_A.SV_C_YM." + "+".join(YIELD_CURVE_MATURITIES)
 
 COUNTRY = "Euro Area"
 
@@ -134,7 +137,7 @@ def get_long_term_interest_rate(start_date: str, end_date: str) -> pd.DataFrame:
     It is taken from the yield curve request, so both share one query.
 
     The ECB's spot rates are zero-coupon rates from a Svensson model, continuously
-    compounded. The 10-year rate is converted to annual compounding, exp(r) - 1, so it is
+    compounded. The 10-year rate is converted to annual compounding, $$exp(r) - 1$$, so it is
     quoted on the same per-annum basis as the other 10-year yields. It remains a
     zero-coupon rate, whereas the U.S. Treasury, the Bank of England and the Japanese
     Ministry of Finance publish par yields; on an upward sloping curve the zero-coupon
@@ -175,25 +178,32 @@ def get_overnight_rate(start_date: str, end_date: str) -> pd.DataFrame:
     )
 
 
-def get_yield_curve(start_date: str, end_date: str) -> pd.DataFrame:
+def get_yield_curve(
+    start_date: str, end_date: str, aaa_only: bool = False
+) -> pd.DataFrame:
     """
     Retrieves the daily euro area yield curve, the spot rates the ECB estimates from the
-    bonds of all euro area central governments, from 3 months to 30 years, since 2004.
+    bonds of all euro area central governments, or of the AAA-rated ones only, from 3 months
+    to 30 years, since 6 September 2004.
 
     The spot rates are zero-coupon rates from a Svensson model with continuous
-    compounding, as the ECB publishes them (not par yields).
+    compounding, as the ECB publishes them (not par yields). The curve of all central
+    governments carries the credit spreads of the lower-rated ones; the AAA curve is the
+    one without them, the euro area's risk free curve.
 
     Args:
         start_date (str): The start date (YYYY-MM-DD).
         end_date (str): The end date (YYYY-MM-DD).
+        aaa_only (bool, optional): Whether to retrieve the curve of the AAA-rated central
+            governments only. Defaults to False, the curve of all central governments.
 
     Returns:
         pd.DataFrame: The continuously compounded spot rates as decimals, indexed by business
         day with a column per maturity ("3M" to "30Y").
     """
     return collect_ecb_series(
-        YIELD_CURVE_KEY,
-        "euro area yield curve",
+        AAA_YIELD_CURVE_KEY if aaa_only else YIELD_CURVE_KEY,
+        "euro area AAA yield curve" if aaa_only else "euro area yield curve",
         start_date,
         end_date,
         columns=YIELD_CURVE_MATURITIES,
@@ -292,7 +302,7 @@ def collect_ecb_series_by_area(
     Retrieves an ECB Data Portal series for every area it covers, with a column per area.
 
     Requests start on the first day of a month so that the same query is repeated and served from the portal's cache,
-    see collect_ecb_series.
+    see `collect_ecb_series`.
 
     Args:
         series_key (str): The dataset and series key with the area left open, e.g.
@@ -428,7 +438,7 @@ def get_period_survey_inflation_expectations(
 ) -> pd.DataFrame:
     """
     Retrieves the longer-term euro area inflation the ECB's Survey of Professional
-    Forecasters expects (see get_survey_inflation_expectations) quarterly, or monthly with
+    Forecasters expects (see `get_survey_inflation_expectations`) quarterly, or monthly with
     each survey round holding until the next.
 
     Args:

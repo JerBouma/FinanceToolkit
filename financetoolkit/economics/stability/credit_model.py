@@ -21,7 +21,7 @@ def get_credit_impulse(
     - Biggs, M., Mayer, T., & Pick, A. (2009). "Credit and Economic Recovery." De Nederlandsche Bank Working Paper
       No. 218.
 
-    The formula is as follows, with X(t-periods) the value `periods` periods earlier:
+    The formula is as follows, with $$X(t-periods)$$ the value `periods` periods earlier:
 
     - New Credit = Credit - Credit(t-periods)
     - Credit Impulse = New Credit / GDP - New Credit(t-periods) / GDP(t-periods)

@@ -142,6 +142,7 @@ class MultiAssetOptions:
         american_option: bool = False,
         exchange_ratio: float = 1.0,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         show_input_info: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
@@ -151,19 +152,22 @@ class MultiAssetOptions:
         outperformance option: what the right to receive the ticker for the second asset at expiration is worth,
         with the formula of Margrabe (1978).
 
+        An exchange option is the right to swap one asset for another at expiration, and on two stocks it is the
+        right to the outperformance of one over the other. Margrabe (1978) priced it in closed form: measured in
+        units of the second asset the payoff is a call on the ratio of the two prices, so the risk-free rate drops
+        out and the volatility is that of the ratio.
+
         The option receives one share of the ticker and delivers the number of units of the second asset that are
-        worth the exchange ratio times the ticker's price today, so at an exchange ratio of 1 it pays at expiration
-        what the ticker gained over the second asset since today, if anything, per share of the ticker.
+        worth the exchange ratio times the ticker's price today. At an exchange ratio of 1 it therefore pays at
+        expiration what the ticker gained over the second asset since today, if anything, per share of the ticker.
 
-        Measured in units of the second asset the payoff is a call on the ratio of the two prices, so the
-        risk-free rate drops out and the volatility is that of the ratio. An American option
-        may be exercised at any time, which is an American call on the ticker with the second asset as strike, a
-        risk-free rate of q2 and a dividend yield of q1 (Bjerksund and Stensland, 1993), priced with the QD+
-        exercise boundary and its integral (Li, 2010; Andersen, Lake and Offengenden, 2016), within about 0.1% of a
-        999-step Leisen-Reimer tree. Without a dividend yield on the ticker early exercise is never optimal and the
-        American option is worth the European one.
+        An American exchange option may be exercised at any time. It is an American call on the ticker with the
+        second asset as strike, a risk-free rate of q2 and a dividend yield of q1 (Bjerksund and Stensland, 1993),
+        priced with the QD+ exercise boundary and its integral (Li, 2010; Andersen, Lake and Offengenden, 2016),
+        within about 0.1% of a 999-step Leisen-Reimer tree. Without a dividend yield on the ticker early exercise
+        is never optimal and the American option is worth the European one.
 
-        The formula is as follows:
+        The formula for the exchange option is as follows:
 
         - S_2 = Exchange Ratio * S_1
         - Exchange = S_1 * exp(-q_1 * T) * N(d_1) - S_2 * exp(-q_2 * T) * N(d_2)
@@ -171,26 +175,27 @@ class MultiAssetOptions:
         - d_1 = (ln(S_1 / S_2) + (q_2 - q_1 + sigma^2 / 2) * T) / (sigma * sqrt(T))
         - d_2 = d_1 - sigma * sqrt(T)
 
-        S_2 is the value today of the units of the second asset delivered.
+        Where $$S_1$$ is the ticker's price, $$S_2$$ the value today of the units of the second asset delivered,
+        $$sigma_1$$ and $$sigma_2$$ the annualized volatilities of the two assets, $$rho$$ the correlation of their
+        returns, $$q_1$$ and $$q_2$$ the continuously compounded dividend yields, T the time to expiration in years and N
+        the cumulative standard normal distribution.
 
-        Where S1 is the ticker's price (the traded close on the pricing date), S2 the second asset's price, σ1
-        and σ2 the annualized volatilities (the standard deviation of the daily returns over the trailing 252
-        trading days of each times √252), ρ the correlation of the daily returns of the two over the trailing 252
-        days on which both traded, q1 and q2 the dividend yields (ln(1 + dividend yield), continuously
-        compounded), T the time to expiration in years (days / 365) and N the cumulative standard normal
-        distribution.
+        The less the two assets move together, the more volatile their ratio and the more the option is worth.
 
-        Options on other two-asset payoffs, and the exchange option on prices and correlations of your own, are
-        priced by the model functions in financetoolkit.options.multiasset.multi_asset_model.
+        For more information, see the following sources:
 
-        See: Margrabe, W. (1978), "The Value of an Option to Exchange One Asset for Another", Journal of Finance,
-        33(1), 177-186; Bjerksund, P. & Stensland, G. (1993), "American Exchange Options and a Put-Call
-        Transformation: A Note", Journal of Business Finance & Accounting, 20(5), 761-764; Haug, E. G. (2007),
-        The Complete Guide to Option Pricing Formulas, 2nd ed., chapter 5. The American value is checked
-        against a Leisen-Reimer tree of 999 steps on the call it equals (QuantLib's AnalyticAmericanMargrabeEngine
-        takes the Bjerksund-Stensland (1993) approximation, a lower bound about 1% below it).
+        - Margrabe, W. (1978). "The Value of an Option to Exchange One Asset for Another." Journal of Finance,
+          33(1), 177-186.
+        - Bjerksund, P. and Stensland, G. (1993). "American Exchange Options and a Put-Call Transformation: A
+          Note." Journal of Business Finance & Accounting, 20(5), 761-764.
+        - Li, M. (2010). "Analytical Approximations for the Critical Stock Prices of American Options: A Performance
+          Comparison." Review of Derivatives Research, 13(1), 75-99.
+        - Andersen, L., Lake, M. and Offengenden, D. (2016). "High-Performance American Option Pricing." Journal of
+          Computational Finance, 20(1), 39-87.
+        - Haug, E. G. (2007). "The Complete Guide to Option Pricing Formulas." 2nd edition, McGraw-Hill,
+          chapter 5.
 
-        Also known as: Margrabe option, exchange option, outperformance option, swap option.
+        Also known as: Margrabe option.
 
         Referenced against:
         - QuantLib, AnalyticEuropeanMargrabeEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_european_margrabe_engine.html
@@ -213,6 +218,9 @@ class MultiAssetOptions:
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             show_input_info (bool, optional): Whether to show the input information. Defaults to False.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
@@ -228,6 +236,18 @@ class MultiAssetOptions:
         Raises:
             InvalidArgumentError: If exchange_ratio is not positive.
             ValueError: If the second asset is not in the historical data.
+
+        Notes:
+        - $$S_1$$ is the ticker's traded close on the pricing date, $$sigma_1$$ and $$sigma_2$$ the standard deviations of
+        the daily returns over the trailing 252 trading days times $$sqrt(252)$$, $$rho$$ the correlation of the daily
+        returns over the trailing 252 days on which both traded, $$q_1$$ and $$q_2$$ the dividend yields as
+        $$ln(1 + Dividend Yield)$$ and T the days to expiration divided by 365.
+        - The American value is checked against a Leisen-Reimer tree of 999 steps on the call it equals
+        (QuantLib's AnalyticAmericanMargrabeEngine takes the Bjerksund-Stensland (1993) approximation, a lower
+        bound about 1% below it).
+        - Options on other two-asset payoffs, and the exchange option on prices and correlations of your own, are
+        priced by the model functions in `financetoolkit.options.multiasset.multi_asset_model`.
+        - Related measures: `get_spread_option`.
 
         As an example:
 
@@ -261,7 +281,7 @@ class MultiAssetOptions:
         start_date, second, inputs = self._two_asset_inputs(start_date, second_ticker)
 
         time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            expiration_time_range, days_to_expiration
         )
 
         exchange_option: dict[str, dict[float, float]] = {}
@@ -307,6 +327,7 @@ class MultiAssetOptions:
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         show_input_info: bool = False,
         rounding: int | None = None,
@@ -315,7 +336,7 @@ class MultiAssetOptions:
         """
         Calculate the price of a European spread option of each ticker over a second asset (the benchmark by
         default): what an option on how much the ticker gains over the second asset is worth, with the closed-form
-        approximation of Bjerksund and Stensland (2011) or of Kirk (1995).
+        approximation of Bjerksund and Stensland (2014) or of Kirk (1995).
 
         A spread option pays the difference between two prices less a strike: a call pays max(S1 - S2 - K, 0) at
         expiration and a put max(K - S1 + S2, 0). Spread options trade on the crack spread between crude oil and its
@@ -323,28 +344,27 @@ class MultiAssetOptions:
         and on two stocks they price the right to the outperformance of one over the other. The difference of two
         lognormal prices is not lognormal and can be negative, so a spread option has no exact closed-form price,
         except at a strike of zero, where it is the option to exchange one asset for the other that Margrabe priced
-        exactly (get_exchange_option). The approximations work on the forward prices of the two assets and are exact
-        at that strike of zero.
+        exactly.
 
         The Kirk Approximation (Kirk, 1995) treats the second asset's forward price plus the strike as the price of
         one lognormal asset, which turns the spread option into an option to exchange that asset for the first and
-        prices it with Margrabe's formula. It is the simplest closed form for a spread option.
+        prices it with Margrabe's formula.
 
-        The formula for the Kirk Approximation starts from the forward prices F_1 and F_2 of the two assets, with S_1
-        and S_2 their prices today, r the continuously compounded risk free rate, q_1 and q_2 their continuously
-        compounded dividend yields and T the time to expiration in years:
+        The formula for the Kirk Approximation starts from the forward prices $$F_1$$ and $$F_2$$ of the two assets, with
+        $$S_1$$ and $$S_2$$ their prices today, r the continuously compounded risk free rate, $$q_1$$ and $$q_2$$ their
+        continuously compounded dividend yields and T the time to expiration in years:
 
         - F_1 = S_1 * exp((r - q_1) * T)
         - F_2 = S_2 * exp((r - q_2) * T)
 
-        The volatility sigma_K of the ratio of F_1 to F_2 + K, with K the strike price, combines the volatilities
-        sigma_1 and sigma_2 of the two assets and the correlation rho of their returns, with the second volatility
-        weighted by the share b of F_2 in F_2 + K:
+        The volatility $$sigma_K$$ of the ratio of $$F_1$$ to $$F_2 + K$$, with K the strike price, combines the
+        volatilities $$sigma_1$$ and $$sigma_2$$ of the two assets and the correlation rho of their returns, with the
+        second volatility weighted by the share b of $$F_2$$ in $$F_2 + K$$:
 
         - b = F_2 / (F_2 + K)
         - sigma_K^2 = sigma_1^2 - 2 * rho * sigma_1 * sigma_2 * b + sigma_2^2 * b^2
 
-        The call is the exchange option of the first asset for F_2 + K, with N the standard normal cumulative
+        The call is the exchange option of the first asset for $$F_2 + K$$, with N the standard normal cumulative
         distribution function, and the put follows from put-call parity:
 
         - d_1 = (ln(F_1 / (F_2 + K)) + sigma_K^2 * T / 2) / (sigma_K * sqrt(T))
@@ -353,7 +373,7 @@ class MultiAssetOptions:
         - Put = Call - exp(-r * T) * (F_1 - F_2 - K)
 
         At a strike of zero b is 1 and the price is Margrabe's exact value. The further the strike lies from zero,
-        the less F_2 + K behaves like a lognormal price and the larger the error, which becomes large as F_2 + K
+        the less $$F_2 + K$$ behaves like a lognormal price and the larger the error, which becomes large as $$F_2 + K$$
         approaches zero (a strike near minus the second asset's forward price): there the put can be worth several
         tenths where the exact value is close to zero.
 
@@ -362,16 +382,16 @@ class MultiAssetOptions:
         forward price, a boundary fitted to the exact exercise region. As that strategy is a feasible one, the price
         is a lower bound of the exact value, and it lies closer to the exact value than the Kirk Approximation.
 
-        The formula for the Bjerksund-Stensland Approximation starts from the forward prices F_1 and F_2 of the two
-        assets, with S_1 and S_2 their prices today, r the continuously compounded risk free rate, q_1 and q_2 their
-        continuously compounded dividend yields and T the time to expiration in years:
+        The formula for the Bjerksund-Stensland Approximation starts from the forward prices $$F_1$$ and $$F_2$$ of the
+        two assets, with $$S_1$$ and $$S_2$$ their prices today, r the continuously compounded risk free rate, $$q_1$$ and
+        $$q_2$$ their continuously compounded dividend yields and T the time to expiration in years:
 
         - F_1 = S_1 * exp((r - q_1) * T)
         - F_2 = S_2 * exp((r - q_2) * T)
 
-        The volatility sigma_K combines the volatilities sigma_1 and sigma_2 of the two assets and the correlation rho
-        of their returns, with the second volatility weighted by the share b of F_2 in F_2 + K, with K the strike
-        price:
+        The volatility $$sigma_K$$ combines the volatilities $$sigma_1$$ and $$sigma_2$$ of the two assets and the
+        correlation rho of their returns, with the second volatility weighted by the share b of $$F_2$$ in $$F_2 + K$$,
+        with K the strike price:
 
         - b = F_2 / (F_2 + K)
         - sigma_K^2 = sigma_1^2 - 2 * rho * sigma_1 * sigma_2 * b + sigma_2^2 * b^2
@@ -388,7 +408,7 @@ class MultiAssetOptions:
         - Call = exp(-r * T) * (F_1 * N(e_1) - F_2 * N(e_2) - K * N(e_3))
         - Put = Call - exp(-r * T) * (F_1 - F_2 - K)
 
-        At a strike of zero the price is Margrabe's exact value. Both approximations take F_2 + K as a lognormal price
+        At a strike of zero the price is Margrabe's exact value. Both approximations take $$F_2 + K$$ as a lognormal price
         and lose accuracy as it approaches zero, but the Bjerksund-Stensland Approximation stays close to the exact
         value there, where the Kirk Approximation can overprice the put by several tenths.
 
@@ -402,12 +422,13 @@ class MultiAssetOptions:
         Pricing Formulas." 2nd edition, McGraw-Hill, chapter 5.
 
         Also known as:
-        - Bjerksund-Stensland Approximation: spread option, relative performance option, closed form spread option
-        - Kirk Approximation: Kirk's approximation, Kirk's formula, crack spread option, spark spread option
+        - Bjerksund-Stensland Approximation: Bjerksund-Stensland spread option formula
+        - Kirk Approximation: Kirk's approximation, Kirk's formula
 
         Referenced against:
         - QuantLib, BjerksundStenslandSpreadEngine (Bjerksund-Stensland Approximation): https://www.quantlib.org/reference/class_quant_lib_1_1_bjerksund_stensland_spread_engine.html
         - QuantLib, KirkEngine (Kirk Approximation): https://www.quantlib.org/reference/class_quant_lib_1_1_kirk_engine.html
+
         Args:
             start_date (str | None, optional): The date whose prices, volatilities, correlation and rates the values
             start from; a date without prices (a weekend or a holiday) uses the last trading day before it, and a
@@ -426,9 +447,12 @@ class MultiAssetOptions:
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-            risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+            risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
             quote to continuous compounding. A rate passed here is used as given, as a continuously compounded rate.
             show_input_info (bool, optional): Whether to show the input information. Defaults to False.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -449,18 +473,19 @@ class MultiAssetOptions:
 
         Notes:
         - The option is on one share of the ticker less the units of the second asset worth the same today, so
-        S_2 = S_1, the spread starts at 0 and S_1 - S_2 at expiration is what the ticker gained over the second asset
-        per share. The strikes run from the strike price range below to the strike price range above a spread of 0,
+        $$S_2 = S_1$$, the spread starts at 0 and $$S_1 - S_2$$ at expiration is what the ticker gained over the second
+        asset per share. The strikes run from the strike price range below to the strike price range above a spread of 0,
         as a share of the ticker's price.
-        - S_1 is the ticker's traded close on the pricing date, r the Toolkit's risk free rate converted to continuous
-        compounding, q_1 and q_2 the dividend yields as ln(1 + dividend yield), sigma_1 and sigma_2 the standard
-        deviations of the daily returns over the trailing 252 trading days times sqrt(252), rho the correlation of
-        the daily returns over the trailing 252 days on which both traded and T the days to expiration divided by
-        365.
+        - $$S_1$$ is the ticker's traded close on the pricing date, r the Toolkit's risk free rate converted to continuous
+        compounding, $$q_1$$ and $$q_2$$ the dividend yields as $$ln(1 + Dividend Yield)$$, $$sigma_1$$ and $$sigma_2$$
+        the standard deviations of the daily returns over the trailing 252 trading days times $$sqrt(252)$$, $$rho$$ the
+        correlation of the daily returns over the trailing 252 days on which both traded and T the days to expiration
+        divided by 365.
         - The Bjerksund-Stensland Approximation follows the 2014 article, which was a working paper from 2006 and
         revised in 2011.
         - Spread options on prices, strikes and correlations of your own (such as a crack or a calendar spread of
-        futures) are priced by the model function financetoolkit.options.multiasset.multi_asset_model.get_spread_option.
+        futures) are priced by the model function `financetoolkit.options.multiasset.multi_asset_model.get_spread_option`.
+        - Related measures: `get_exchange_option`.
 
         As an example:
 
@@ -524,7 +549,7 @@ class MultiAssetOptions:
         )
 
         time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            expiration_time_range, days_to_expiration
         )
 
         spread_option: dict[str, dict[float, dict[float, float]]] = {}

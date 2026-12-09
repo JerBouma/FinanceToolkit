@@ -26,7 +26,7 @@ def get_periodogram(
     - f_k = k / n
     - P(f_k) = 2 * abs(X_k)^2 / n
 
-    for k = 0, ..., floor(n / 2), with i the imaginary unit. The density is one-sided: the
+    for $$k = 0$$, ..., $$floor(n / 2)$$, with i the imaginary unit. The density is one-sided: the
     frequency 0 and, for an even n, 0.5 are not doubled.
 
     So the density integrates to the variance (with n in the denominator) over the frequencies
@@ -69,10 +69,10 @@ def get_cross_spectrum(
     - X_s(f_k) = sum(t=0..L-1, w_t * (x_t - bar(x_s)) * exp(-2 * pi * i * k * t / L))
     - S_xy(f_k) = 2 / (S * U) * sum(s=1..S, Conj(X_s(f_k)) * Y_s(f_k))
 
-    with the segments s = 1, ..., S starting every floor(L / 2) values, L = `segment_length`,
-    w_t the periodic Hann window, i the imaginary unit, Y_s the same as X_s for the second
+    with the segments $$s = 1$$, ..., S starting every $$floor(L / 2)$$ values, L = `segment_length`,
+    $$w_t$$ the periodic Hann window, i the imaginary unit, $$Y_s$$ the same as $$X_s$$ for the second
     series and Conj the complex conjugate. The cross-spectrum is one-sided (the frequency 0
-    and, for an even L, 0.5 not doubled); S_xx and S_yy are the same with x and y alone.
+    and, for an even L, 0.5 not doubled); $$S_xx$$ and $$S_yy$$ are the same with x and y alone.
 
     Referenced against:
     - scipy, signal.csd: https://docs.scipy.org/doc/scipy/reference/generated/scipy.signal.csd.html
@@ -192,9 +192,9 @@ def get_coherence(
     - Phase(f) = Arg(S_xy(f))
 
     with the Welch estimates of the spectra over the dates both series have (see
-    get_cross_spectrum). The coherence lies between 0 (unrelated at f) and 1. Arg is the
+    `get_cross_spectrum`). The coherence lies between 0 (unrelated at f) and 1. Arg is the
     angle of a complex number, so the phase is in radians between -pi and pi; a negative
-    phase means the second series lags the first by -Phase(f) / (2 * pi * f) periods.
+    phase means the second series lags the first by -Phase(f) / ($$2 * pi * f$$) periods.
 
     - Granger, C.W.J. and Hatanaka, M. (1964). "Spectral Analysis of Economic Time Series."
       Princeton University Press.

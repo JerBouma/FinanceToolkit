@@ -29,6 +29,9 @@ logger = logger_model.get_logger()
 
 # The raw name of the row holding each fiscal period's last day, mapped to Period End Date by statistics_yf.csv as FinancialModelingPrep's periodEndDate is by statistics.csv.  # noqa: E501
 PERIOD_END_DATE_ITEM = "periodEndDate"
+# The operating income as the company reports it, which stands in for Yahoo Finance's own
+# OperatingIncome (see get_financial_statement).
+AS_REPORTED_OPERATING_INCOME = "TotalOperatingIncomeAsReported"
 
 # The fiscal quarter of each period (Q1 to Q4, FY for a year), mapped to Period by statistics_yf.csv as FinancialModelingPrep's period is by statistics.csv.  # noqa: E501
 FISCAL_PERIOD_ITEM = "period"
@@ -85,7 +88,7 @@ def report_cache_database_error(error: Exception) -> None:
     Report a cache database error of yfinance that is not a passing lock, since a missing table,
     a read-only file or a disk error fails every download until it is fixed and says nothing
     about the ticker. The message is the same for every ticker, so a caller running inside
-    logger_model.log_each_message_once writes it once.
+    `logger_model.log_each_message_once` writes it once.
 
     Args:
         error (Exception): The OperationalError raised by the cache database.
@@ -125,6 +128,10 @@ def get_financial_statement(
     Returns:
         pd.DataFrame: A pandas DataFrame containing the requested financial statement.
                       The columns are periods (yearly or quarterly), and the rows are financial items.
+                      The OperatingIncome of the income statement is the operating income as
+                      reported (TotalOperatingIncomeAsReported) wherever Yahoo Finance has it,
+                      and Yahoo Finance's own OperatingIncome, which leaves out items it
+                      considers unusual, elsewhere.
                       Returns an empty DataFrame if the data cannot be retrieved or if the
                       ticker is invalid.
     """
@@ -177,6 +184,21 @@ def get_financial_statement(
         # yfinance only hands back a dict when asked with as_dict=True, which never
         # happens here; treating anything else as "no data" keeps the fallback path.
         return pd.DataFrame()
+
+    if (
+        statement == "income"
+        and AS_REPORTED_OPERATING_INCOME in financial_statement.index
+    ):
+        # Yahoo Finance's OperatingIncome leaves out items it considers unusual (restructuring,
+        # impairments), so it differs from the operating income the company reports and the one
+        # FinancialModelingPrep gives (Coca-Cola's 2024: 14.0bn against 10.0bn). The reported
+        # figure is the Operating Income wherever Yahoo Finance has it.
+        reported = financial_statement.loc[AS_REPORTED_OPERATING_INCOME]
+        financial_statement.loc["OperatingIncome"] = (
+            reported.combine_first(financial_statement.loc["OperatingIncome"])
+            if "OperatingIncome" in financial_statement.index
+            else reported
+        )
 
     if not financial_statement.empty:
         record_source(policy_model.YAHOO_FINANCE)
@@ -235,11 +257,11 @@ def get_statistics_statement(
           same value is repeated across every period, matching the shape
           FinancialModelingPrep returns.
         - The last day of each fiscal period (``periodEndDate``, the Period End Date), the
-          column date Yahoo Finance reports before get_financial_statement relabels it to a
+          column date Yahoo Finance reports before `get_financial_statement` relabels it to a
           calendar period. Apple's fiscal year labelled 2023 ends on 30 September 2023,
           which is the day from which daily ratios apply its figures and over which
           currency translation takes its closing and average rates. It is read from the
-          ``periodEndDate`` row get_financial_statement adds to the statement; when the
+          ``periodEndDate`` row `get_financial_statement` adds to the statement; when the
           statement does not hold it (such as a statement cached without it), the row is
           left out and the Toolkit falls back to the latest date the period can end on.
           Yahoo Finance reports the end of the month a period stands for, so a 52/53-week
@@ -249,7 +271,7 @@ def get_statistics_statement(
           year), as FinancialModelingPrep reports it. It is derived from the last fiscal year
           end on the quote summary (``lastFiscalYearEnd``): the quarter ending in the month
           the fiscal year ends is Q4. Left out when Yahoo Finance does not report a fiscal
-          year end. Yahoo Finance reports no filing dates, so point_in_time leaves its tickers
+          year end. Yahoo Finance reports no filing dates, so `point_in_time` leaves its tickers
           out.
 
     Args:
@@ -495,6 +517,12 @@ def get_historical_data(
                     historical_data = yf.Ticker(
                         to_yahoo_finance_symbol(ticker)
                     ).history(**history_parameters, repair=False)
+
+                    if "Dividends" in historical_data:
+                        # Yahoo Finance's unrepaired adjusted close of a share quoted in pence holds a hundredth of each dividend (IMB.L on 2024-02-15: 0.52p for a dividend of 51.82p), which the repair corrects. It is rebuilt from the close and the dividends, both in pence, so the return holds the dividends with or without the extra.  # noqa: E501
+                        historical_data["Adj Close"] = helpers.dividend_adjusted_close(
+                            historical_data["Close"], historical_data["Dividends"]
+                        )
                 break
             except CACHE_DATABASE_ERRORS as error:
                 # A cache database locked by another thread's download is retried once; a second lock, or any other database error (which a retry would hit again), counts as a failed download.  # noqa: E501
@@ -567,13 +595,16 @@ def get_historical_data(
         # No prices in the range, such as before the listing.
         return pd.DataFrame()
 
-    record_source(policy_model.YAHOO_FINANCE)
-
     if historical_data.loc[start:end].empty:
-        logger.warning(
-            "The given start and end date result in no data found for %s", ticker
-        )
+        # Prices around the range but none in it: the range holds no trading day of the
+        # ticker, such as a holiday and a weekend the cache fills in (31 December 2021 to
+        # 2 January 2022 on Xetra), or lies before its listing. It says nothing about the
+        # ticker, so it is no warning; a ticker without prices in the range it was asked for
+        # is reported by historical_model.get_historical_data.
+        logger.debug("No prices of %s from %s to %s.", ticker, start, end)
         return pd.DataFrame()
+
+    record_source(policy_model.YAHOO_FINANCE)
 
     historical_data.index = pd.to_datetime(historical_data.index)
 

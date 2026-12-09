@@ -14,6 +14,10 @@ from scipy import sparse
 from scipy.sparse.linalg import spsolve
 
 from financetoolkit.utilities import logger_model
+from financetoolkit.utilities.dataframe_model import (
+    apply_over_trading_days,
+    get_days_without_values,
+)
 from financetoolkit.utilities.error_model import InvalidArgumentError, join_options
 
 logger = logger_model.get_logger()
@@ -87,7 +91,7 @@ def parse_transform(
     transform: str | list[str] | None,
 ) -> list[tuple[str, float | None]]:
     """
-    Read the steps of a transform: "sma:12", ["log", "diff"] or "pct_change:3,annualize:3".
+    Read the steps of a transform: "sma:12", ["log", "diff"] or "`pct_change`:3,annualize:3".
 
     Args:
         transform (str | list[str] | None): The steps, as a list or one text separated by
@@ -165,7 +169,7 @@ def get_hodrick_prescott_trend(series: pd.Series, smoothing: float) -> pd.Series
     uses observations after it, so the last values change as new data arrives.
 
     The formula is as follows, with τ the trend, y the series, I the identity and D the
-    (n - 2) by n second-difference matrix:
+    ($$n - 2$$) by n second-difference matrix:
 
     - (I + lambda * D' * D) * tau = y
 
@@ -249,7 +253,7 @@ def get_hamilton_trend(series: pd.Series, horizon: int, lags: int) -> pd.Series:
     - Cycle_{t+h} = v_{t+h}
 
     The first line is fitted by least squares, the trend is its fitted value and the cycle
-    its residual; the first h + p - 1 dates have none. For quarterly data h = 8 and p = 4,
+    its residual; the first $$h + p - 1$$ dates have none. For quarterly data $$h = 8$$ and $$p = 4$$,
     two years ahead from the last year of values.
 
     Reference: Hamilton, J.D. (2018). "Why You Should Never Use the Hodrick-Prescott Filter."
@@ -294,13 +298,14 @@ def get_beveridge_nelson_trend(
 
     Beveridge and Nelson (1981) define the trend as the long-horizon forecast of the series
     minus the drift; with an autoregression of the growth the forecast follows in closed form.
-    Kamber, Morley and Wong (2018) impose a signal-to-noise ratio δ, the share of the variance
+    Kamber, Morley and Wong (2018) impose a signal-to-noise ratio $$delta$$, the share of the variance
     of one-period forecast errors that is a shock to the trend, through the sum of the
     autoregressive coefficients, which turns the small and noisy cycle of a freely estimated
     autoregression into a persistent one of business cycle size (the "BN filter").
 
-    The formula is as follows, with μ the average growth, δ the signal-to-noise ratio,
-    X_t = (x_t, ..., x_t-p+1)' and F the companion matrix of the autoregression:
+    The formula is as follows, with $$mu$$ the average growth, $$delta$$ the signal-to-noise ratio,
+    $$X_t$$ the vector of $$x_t$$ and its lags down to $$x(t-p+1)$$, $$e_1$$ the first unit vector and F
+    the companion matrix of the autoregression:
 
     - x_t = Delta y_t - mu
     - x_t = sum(j=1..p, phi_j * x_{t-j}) + e_t
@@ -311,7 +316,7 @@ def get_beveridge_nelson_trend(
     - Cycle_t = -e_1' * F * (I - F)^(-1) * X_t
     - Trend_t = y_t - Cycle_t
 
-    The values of x before the first one are backcast at the average (x_t = 0), as Kamber,
+    The values of x before the first one are backcast at the average ($$x_t = 0$$), as Kamber,
     Morley and Wong (2018) do. Without δ the second line is fitted by least squares; with δ
     the third (the Dickey-Fuller form) is, with ρ set by the fourth line, and the fifth and
     sixth lines give the coefficients φ_j back. The cycle is minus the expected growth above
@@ -415,7 +420,7 @@ def get_baxter_king_cycle(
     shifted so they add up to zero, which removes a trend up to a quadratic one. The first and
     last `each_side` dates have no cycle.
 
-    The formula is as follows, with K = `each_side` and B_j the ideal band-pass weights (see
+    The formula is as follows, with K = `each_side` and $$B_j$$ the ideal band-pass weights (see
     `get_band_pass_weights`):
 
     - Cycle_t = sum(j=-K..K, a_j * y_{t-j})
@@ -423,7 +428,7 @@ def get_baxter_king_cycle(
     - theta = sum(j=-K..K, B_j) / (2 * K + 1)
     - B_{-j} = B_j
 
-    For quarterly data the cycles kept are 6 to 32 quarters with K = 12.
+    For quarterly data the cycles kept are 6 to 32 quarters with $$K = 12$$.
 
     Reference: Baxter, M. and King, R.G. (1999). "Measuring Business Cycles: Approximate
     Band-Pass Filters for Economic Time Series." The Review of Economics and Statistics,
@@ -469,7 +474,7 @@ def get_christiano_fitzgerald_cycle(
     every date (unlike Baxter-King) at the cost of revisions to the last values. The drift is
     removed first, as Christiano and Fitzgerald recommend for a random walk with drift.
 
-    The formula is as follows, for t = 1 to T, with z the series without its drift, B_j the
+    The formula is as follows, for $$t = 1$$ to T, with z the series without its drift, $$B_j$$ the
     ideal band-pass weights (see `get_band_pass_weights`) and C the weights of the first and
     last values:
 
@@ -624,11 +629,17 @@ def log_interior_gaps(
         size (int): Its window.
         reported (list | None): The columns to name; None names every column.
     """
+    # A day the series' ticker did not trade is no gap in its own history.
+    days_without_values = get_days_without_values(dataset)
+
     for column in dataset.columns:
         if reported is not None and column not in reported:
             continue
 
         values = dataset[column]
+        if not days_without_values.empty:
+            ticker = column[-1] if isinstance(column, tuple) else column
+            values = values[~days_without_values[ticker].to_numpy()]
         valid = values.notna().to_numpy()
 
         if not valid.any():
@@ -668,7 +679,7 @@ FREQUENCY_NAMES = {
 def periods_needed(dataset: pd.DataFrame, steps: list[tuple[str, float | None]]) -> int:
     """
     The number of consecutive periods a series needs for the steps to give their first value:
-    a rolling step of n periods needs n - 1 before the current one, a change over n periods n
+    a rolling step of n periods needs $$n - 1$$ before the current one, a change over n periods n
     and the yoy a year, each step on top of the ones before it.
 
     Args:
@@ -984,7 +995,7 @@ def apply_transform(
     - sma:n, ema:n, wma:n, median:n: the simple (equally weighted), exponential (seeded with
       the simple average of the first n values), weighted (linear weights n for the latest
       value down to 1 for the oldest) and median moving average over n periods
-    - sum:n, std:n, min:n, max:n: the rolling sum, standard deviation (ddof = 1), minimum and
+    - sum:n, std:n, min:n, max:n: the rolling sum, standard deviation (with $$n - 1$$ in the denominator), minimum and
       maximum over n periods
     - zscore:n: (x - rolling mean) / rolling standard deviation over n periods
     - percentile:n: the share of the last n values at or below the current one (0 to 1)
@@ -992,32 +1003,33 @@ def apply_transform(
       where the value stands in its range (0 at the low, 1 at the high)
     - skew:n, kurt:n: the rolling skewness and excess kurtosis over n periods (both
       corrected for the sample size, as Excel's SKEW and KURT)
-    - shift:n: the value of n periods earlier, with n = 1 by default
-    - diff:n: x(t) - x(t - n), with n = 1 by default
-    - pct_change:n: (x(t) - x(t - n)) / |x(t - n)|, with n = 1 by default
-    - yoy: the pct_change over the number of periods in a year (12 for monthly data)
-    - yoy_diff: x(t) - x(t - periods in a year), the change in points over a year (for rates)
-    - log_diff:n: ln x(t) - ln x(t - n), with n = 1 by default
+    - shift:n: the value of n periods earlier, with $$n = 1$$ by default
+    - diff:n: $$x(t) - x(t - n)$$, with $$n = 1$$ by default
+    - `pct_change`:n: (x(t) - x(t - n)) / |x(t - n)|, with $$n = 1$$ by default
+    - yoy: the `pct_change` over the number of periods in a year (12 for monthly data)
+    - `yoy_diff`: x(t) - x(t - periods in a year), the change in points over a year (for rates)
+    - `log_diff`:n: ln x(t) - ln $$x(t - n)$$, with $$n = 1$$ by default
     - annualize:n: (1 + x)^(periods per year / n) - 1, for a change over n periods
     - log: ln x
-    - reciprocal: 1 / x (an earnings yield from a P/E), missing where x is 0
+    - reciprocal: $$1 / x$$ (an earnings yield from a P/E), missing where x is 0
     - cumsum: the running total
     - compound: (1 + x(1)) * ... * (1 + x(t)) - 1, the cumulative return of returns
     - drawdown: x / the highest x so far - 1, the fall from the running peak of a level
-    - deseasonalize, stl_trend, stl_seasonal: the series without its seasonal part, its trend
+    - deseasonalize, `stl_trend`, `stl_seasonal`: the series without its seasonal part, its trend
       and its seasonal part from the STL decomposition (Cleveland et al., 1990) with a year of
       periods as the season (4 quarters, 12 months, 52 weeks), robust to outliers
-    - hp_trend:λ, hp_cycle:λ: the Hodrick-Prescott trend and the series minus it, with λ by
-      default 6.25, 1,600, 129,600 or 45,697,600 for yearly, quarterly, monthly or weekly data
-    - hamilton_trend:h, hamilton_cycle:h: the Hamilton (2018) trend, the prediction of the value
+    - `hp_trend`:lambda, `hp_cycle`:lambda: the Hodrick-Prescott trend and the series minus it, with
+      $$lambda$$ by default 6.25, 1,600, 129,600 or 45,697,600 for yearly, quarterly, monthly or weekly data
+    - `hamilton_trend`:h, `hamilton_cycle`:h: the Hamilton (2018) trend, the prediction of the value
       h periods ahead from the last year of values (4 quarters, 12 months), and the series minus
       it, with h by default two years of periods (8 quarters, 24 months)
-    - bn_trend:δ, bn_cycle:δ: the Beveridge-Nelson trend, the long-run forecast of the level
-      without its drift, and the series minus it (Beveridge and Nelson, 1981), from an
+    - `bn_trend`:delta, `bn_cycle`:delta: the Beveridge-Nelson trend, the long-run forecast of the
+      level without its drift, and the series minus it (Beveridge and Nelson, 1981), from an
       autoregression of the growth of 12 lags (3 for yearly data) whose coefficients sum to
-      1 - 1 / √δ, the BN filter of Kamber, Morley and Wong (2018) with the signal-to-noise
-      ratio δ by default 0.25; for the output gap, apply it to the log of the level
-    - bk_cycle, cf_cycle: the Baxter-King (1999) and Christiano-Fitzgerald (2003) band-pass
+      $$1 - 1 / sqrt(delta)$$, the BN filter of Kamber, Morley and Wong (2018) with the
+      signal-to-noise ratio $$delta$$ by default 0.25; for the output gap, apply it to the log of
+      the level
+    - `bk_cycle`, `cf_cycle`: the Baxter-King (1999) and Christiano-Fitzgerald (2003) band-pass
       cycles of 1.5 to 8 years (6 to 32 quarters; 2 to 8 years for yearly data), Baxter-King
       with 3 years of values on each side
 
@@ -1085,10 +1097,12 @@ def apply_transform(
     is_series = isinstance(frame, pd.Series)
     frame = frame.to_frame() if is_series else frame
 
+    # Each ticker of a daily table that mixes calendars runs the steps over its own trading
+    # days, so a holiday of its exchange is neither a move nor a gap in its windows.
     for name, window in steps:
         if name in ROLLING_STEPS and window is not None:
             log_interior_gaps(frame, name, int(window), reported)
-        frame = apply_step(frame, name, window)
+        frame = apply_over_trading_days(frame, apply_step, name, window)
 
     frame = frame.replace([np.inf, -np.inf], np.nan)
 
@@ -1217,7 +1231,7 @@ def transform_time_series(
 def transform_result(function: Callable) -> Callable:
     """
     Wrap a method so that its transform argument is applied to its result, see
-    transform_time_series, rounded to the method's rounding (or that of its class).
+    `transform_time_series`, rounded to the method's rounding (or that of its class).
 
     Args:
         function (Callable): The method, with a transform parameter.

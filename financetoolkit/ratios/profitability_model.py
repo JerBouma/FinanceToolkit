@@ -1122,7 +1122,7 @@ def get_dirty_surplus(
     Delta Book Equity is the change in book equity over the period and Book Equity(t-1) the book equity at its
     start.
 
-    Passing the change in accumulated other comprehensive income as change_in_book_equity,
+    Passing the change in accumulated other comprehensive income as `change_in_book_equity`,
     with zero net income, dividends and stock issued, gives the other comprehensive income
     of the period. A book equity of zero or less gives NaN.
 

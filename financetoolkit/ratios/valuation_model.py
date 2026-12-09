@@ -829,7 +829,7 @@ def get_composite_equity_issuance(
     a company that pays dividends without issuing shares has a negative value. A value
     of zero or less in either ratio gives NaN.
 
-    Also known as: CEI, iota, composite share issuance.
+    Also known as: CEI, $$iota$$, composite share issuance.
 
     Args:
         market_cap (float or pd.Series): Market capitalization at the end of the window.
@@ -865,10 +865,9 @@ def get_net_external_financing(
 
     The formula is as follows:
 
-    - Net External Financing = (Net Equity Financing + Net Debt Financing)
+    - Net External Financing = (Net Equity Financing + Net Debt Issued)
       / Average Total Assets
     - Net Equity Financing = Net Stock Issued + Dividends Paid
-    - Net Debt Financing = Net Debt Issued
 
     The flows carry the signs of the cash flow statement: stock repurchases and
     dividends are negative outflows, so the net equity financing is the stock issued
@@ -1443,7 +1442,7 @@ def get_revenue_growth_rank(
     - Revenue Growth Rank = sum(k=0..n-1, (n - k) * Rank(t-k)) / sum(k=1..n, k)
 
     Rank(t-k) is the percentile rank of the revenue growth k years earlier (`year` periods per year)
-    across the companies and n the number of `years`. The percentile ranks run from 1 / N to 1 for N
+    across the companies and n the number of `years`. The percentile ranks run from $$1 / N$$ to 1 for N
     companies with a growth. A company
     without a growth in one of the years gives NaN.
 

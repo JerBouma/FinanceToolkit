@@ -76,34 +76,39 @@ class ForecastingEconometrics:
         Calculate the Diebold-Mariano (1995) test per asset: whether one of two volatility
         forecasting methods predicts the realized (squared return) Variance more accurately.
 
-        Rather than comparing two different assets, this compares two different ways
-        of forecasting the *same* asset's next-day Variance -- e.g. the simpler
-        exponentially weighted (EWMA, see `Risk.get_ewma_volatility`) approach against a
-        plain rolling-window Standard Deviation -- to determine whether one is
-        significantly more accurate than the other for a given asset.
+        The Diebold-Mariano test asks whether two forecasts of the same series are equally accurate: the null
+        hypothesis is that their expected losses are equal, the alternative that one of them is more accurate. Here it
+        compares two ways of forecasting the same asset's next-day variance, the exponentially weighted moving average
+        (EWMA) and a plain rolling-window variance, to find whether one is significantly more accurate than the other
+        for that asset.
 
-        The squared return is a noisy stand-in for the true Variance. Patton (2011) shows
-        that the squared-error loss still ranks two volatility forecasts correctly with such
-        a proxy, while the absolute-error loss can rank them the wrong way round, so the
-        squared-error loss is the safer choice. A negative statistic favors the first method.
+        The test takes the difference of the losses of the two forecasts in every period and asks whether its mean
+        differs from zero. The squared return is a noisy stand-in for the true variance. Patton (2011) shows that the
+        squared-error loss still ranks two volatility forecasts correctly with such a proxy, while the absolute-error
+        loss can rank them the wrong way round, so the squared-error loss is the safer choice.
 
-        The formula is as follows:
+        The formula for the Diebold-Mariano test is as follows:
 
-        - Realized Variance_t = r_t^2
         - sigma_t^2 = lambda * sigma(t-1)^2 + (1 - lambda) * r(t-1)^2
         - d_t = L(r_t^2 - f_{a,t}) - L(r_t^2 - f_{b,t})
-        - L(e) = e^2
-        - L(e) = abs(e)
         - DM = mean(d) / sqrt(gamma_0 / n) * sqrt((n - 1) / n)
         - gamma_0 = sum(t=1..n, (d_t - mean(d))^2) / n
         - P Value = 2 * (1 - T_{n-1}(abs(DM)))
 
-        with sigma_t^2 the EWMA forecast, lambda = `lambda_` (0.94 by default), so the forecast for
-        t uses returns up to t - 1. The rolling forecast is the sample variance (ddof=1) of the
-        `window` (22 by default) returns up to t - 1. f_{a,t} and f_{b,t} are the two forecasts,
-        and the loss L is squared (e^2) or absolute (abs(e)). DM includes the Harvey, Leybourne
-        and Newbold (1997) correction for a one-step horizon, and T_{n-1} is the distribution
-        function of the Student-t distribution with n - 1 degrees of freedom.
+        Where $$r_t$$ is the return, $$r_t^2$$ the realized variance and $$sigma_t^2$$ the EWMA forecast with the decay
+        $$lambda$$, so the forecast for t uses returns up to $$t - 1$$. The rolling forecast is the sample variance (with
+        $$n - 1$$ in the denominator) of the returns in a window up to $$t - 1$$. $$f_{a,t}$$ and $$f_{b,t}$$ are the two
+        forecasts, $$d_t$$ the difference of their losses over n periods, and the loss L is squared ($$e^2$$) or absolute
+        ($$abs(e)$$). DM includes the Harvey, Leybourne and Newbold (1997) correction for a one-step horizon, and
+        $$T_{n-1}$$ is the distribution function of the Student-t distribution with $$n - 1$$ degrees of freedom.
+
+        The first method, $$f_a$$, is the EWMA forecast and the second, $$f_b$$, the rolling variance unless chosen
+        otherwise. A negative statistic means the first method had the smaller losses and a positive one the second; a
+        p-value below the significance level says the difference in accuracy is unlikely to be chance. A p-value above it
+        does not make the two forecasts equally good, only indistinguishable on this sample, which with a noisy proxy such
+        as the squared return takes a long history. The test compares the forecasts, not the models behind them, and holds
+        for a fixed pair chosen in advance: picking the best of many forecasts first calls for a correction for data
+        snooping.
 
         For more information about the method, see the following papers:
 
@@ -111,8 +116,11 @@ class ForecastingEconometrics:
         Journal of Business & Economic Statistics, 13(3), 253-263.
         - Patton, A.J. (2011). "Volatility Forecast Comparison Using Imperfect Volatility
         Proxies." Journal of Econometrics, 160(1), 246-256.
+        - Harvey, D., Leybourne, S., & Newbold, P. (1997). "Testing the Equality of
+        Prediction Mean Squared Errors." International Journal of Forecasting, 13(2),
+        281-291.
 
-        Also known as: DM test, forecast comparison test.
+        Also known as: DM test.
 
         Args:
             period (str, optional): The data frequency for returns (daily, weekly, monthly, quarterly, or yearly).
@@ -141,13 +149,15 @@ class ForecastingEconometrics:
             favors `method_a`) and the number of observations used, per asset.
 
         Notes:
-        - Both forecasts for period t use only the returns up to, and including, period t - 1, so this
+        - Both forecasts for period t use only the returns up to, and including, period $$t - 1$$, so this
         is a genuinely out-of-sample forecast comparison rather than an in-sample fit comparison.
         - Each asset uses its own return history, so an asset with a shorter history does not shorten
         the comparison of the others.
         - Like `Risk.get_var_backtest`, this is calculated over the full return history rather than the
         `within_period` slices used elsewhere in this module, since the rolling/EWMA forecasts need more
         history than a single sub-period provides.
+        - $$lambda$$ is 0.94 and the rolling window 22 returns by default.
+        - Related measures: `Risk.get_ewma_volatility`.
 
         As an example:
 
@@ -223,30 +233,32 @@ class ForecastingEconometrics:
         Calculate the Mincer-Zarnowitz test per asset: whether a volatility forecast is unbiased
         and efficient, judged by regressing the realized variance on the forecast.
 
-        A good forecast has an intercept of 0 and a slope of 1: the realized variance is on
-        average what was forecast. A slope below 1 means the forecast moves more than the
-        variance that follows (it overreacts), above 1 that it moves too little. The R-squared
-        shows how much of the variation in the realized variance the forecast explains, the
-        usual way to rank volatility forecasts of the same asset (Andersen and Bollerslev, 1998).
-        The squared return is a noisy measure of the variance, so the R-squared stays low even
-        for a good forecast.
+        The Mincer-Zarnowitz test asks whether a forecast is unbiased and efficient: the null hypothesis is that a
+        regression of the realized values on the forecast has an intercept of 0 and a slope of 1, so the realized
+        value is on average what was forecast, and the alternative is that it does not. For a volatility forecast, the
+        realized value is the realized variance, measured by the squared return.
 
-        The formula is as follows:
+        The formula for the Mincer-Zarnowitz test is as follows:
 
         - Realized Variance_t = r_t^2
         - sigma_t^2 = lambda * sigma(t-1)^2 + (1 - lambda) * r(t-1)^2
         - r_t^2 = a + b * hat(sigma_t)^2 + e_t
         - W = D' * cov(hat(beta))^(-1) * D
-        - where D = hat(beta) - beta_0
+        - D = hat(beta) - beta_0
         - F = W / 2
 
-        with sigma_t^2 the EWMA forecast, lambda = `lambda_` (0.94 by default), so the forecast for
-        t uses returns up to t - 1. The rolling forecast is the sample variance (ddof=1) of the
-        `window` (22 by default) returns up to t - 1. The regression is fitted by least squares
-        with hat(beta) = (a, b)' and beta_0 = (0, 1)', so W is the Wald statistic of a = 0 and
-        b = 1, and F is F-distributed with 2 and n - 2 degrees of freedom. cov(hat(beta)) is the
-        ordinary least squares covariance, or the Newey-West covariance with `lags` lags (0 by
-        default).
+        Where $$r_t$$ is the return and $$sigma_t^2$$ the EWMA forecast with the decay $$lambda$$, so the forecast for t
+        uses returns up to $$t - 1$$; the rolling forecast is the sample variance (with $$n - 1$$ in the denominator) of
+        the returns in a window up to $$t - 1$$. The regression is fitted by least squares, with $$hat(beta)$$ the fitted
+        a and b and $$beta_0$$ their values 0 and 1, so W is the Wald statistic of $$a = 0$$ and $$b = 1$$, and F is
+        F-distributed with 2 and
+        $$n - 2$$ degrees of freedom. $$cov(hat(beta))$$ is the ordinary least squares covariance, or the Newey-West
+        covariance.
+
+        A slope below 1 means the forecast moves more than the variance that follows (it overreacts), above 1 that it
+        moves too little. The R-squared shows how much of the variation in the realized variance the forecast
+        explains, the measure Andersen and Bollerslev (1998) judge volatility forecasts of the same asset by. The
+        squared return is a noisy measure of the variance, so the R-squared stays low even for a good forecast.
 
         For more information about the method, see the following papers:
 
@@ -257,7 +269,7 @@ class ForecastingEconometrics:
         Volatility Models do Provide Accurate Forecasts." International Economic Review, 39(4),
         885-905.
 
-        Also known as: MZ regression, forecast efficiency test, forecast unbiasedness test.
+        Also known as: MZ regression, Mincer-Zarnowitz regression.
 
         Referenced against:
         - statsmodels, RegressionResults.wald_test: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.RegressionResults.wald_test.html
@@ -287,9 +299,11 @@ class ForecastingEconometrics:
             observations per asset.
 
         Notes:
-        - The forecasts for period t use only the returns up to period t - 1, as in
+        - The forecasts for period t use only the returns up to period $$t - 1$$, as in
         `get_diebold_mariano_test`, which compares two of these forecasts with each other.
         - Each asset uses its own return history.
+        - $$lambda$$ is 0.94 and the rolling window 22 returns by default; the Newey-West covariance applies with lags
+          above 0 (0 by default).
 
         As an example:
 
@@ -359,15 +373,16 @@ class ForecastingEconometrics:
         Calculate the Clark-West test per asset: whether an autoregressive forecast predicts the
         next return better than the historical average, the model it nests.
 
-        The historical average is the benchmark of return predictability (Welch and Goyal,
-        2008); the AR(1) forecast adds yesterday's return as a predictor. The larger model has
-        to estimate a slope that is zero when returns are unpredictable, which adds noise to
-        its forecasts, so comparing the plain mean squared prediction errors (as the
-        Diebold-Mariano test does) favours the historical average too much. Clark and West
-        correct the larger model's errors for that noise and test one-sided: a positive
-        statistic above 1.645 (5%) means the AR(1) forecast is better.
+        The Clark-West test asks whether a larger forecasting model predicts better than a smaller model nested in it:
+        the null hypothesis is that both are equally accurate, the one-sided alternative that the larger model is more
+        accurate. Here the smaller model is the historical average, the benchmark of return predictability (Welch and
+        Goyal, 2008), and the larger one the AR(1) forecast, which adds yesterday's return as a predictor.
 
-        The formula is as follows:
+        The larger model has to estimate a slope that is zero when returns are unpredictable, which adds noise to its
+        forecasts, so comparing the plain mean squared prediction errors (as the Diebold-Mariano test does) favours
+        the historical average too much. Clark and West correct the larger model's errors for that noise.
+
+        The formula for the Clark-West test is as follows:
 
         - hat(y_{1,t}) = sum(i=1..`window`, r(t-i)) / `window`
         - hat(y_{2,t}) = a + b * r(t-1)
@@ -376,11 +391,12 @@ class ForecastingEconometrics:
         - SE(mean(f)) = s / sqrt(n)
         - P Value = 1 - Phi(CW)
 
-        with hat(y_{1,t}) the historical average of the `window` (252 by default) returns up to
-        t - 1 and hat(y_{2,t}) the AR(1) forecast, with a and b fitted by least squares on the
-        `window` pairs of returns up to t - 1. s is the standard deviation of f (ddof = 1); with
-        `lags` above 0 (0 by default) the standard error is its Newey-West version. The p-value
-        is one-sided, with Phi the standard normal distribution function.
+        Where $$r_t$$ is the return, $$hat(y_{1,t})$$ the historical average of the returns in the window up to $$t - 1$$
+        and $$hat(y_{2,t})$$ the AR(1) forecast, with a and b fitted by least squares on the pairs of returns in that
+        window. $$f_t$$ is the adjusted difference of the squared errors over n forecasts, s its standard deviation (ddof
+        = 1) and $$Phi$$ the standard normal distribution function.
+
+        The p-value is one-sided: a positive statistic above 1.645 (5%) means the AR(1) forecast is better.
 
         For more information about the method, see the following papers:
 
@@ -417,9 +433,11 @@ class ForecastingEconometrics:
             the AR(1) forecast and the number of observations per asset.
 
         Notes:
-        - Both forecasts are out of sample: the forecast for period t uses the returns up to t - 1
+        - Both forecasts are out of sample: the forecast for period t uses the returns up to $$t - 1$$
         only. They are the forecasts `get_directional_accuracy_test` evaluates by their sign.
         - Each asset uses its own return history.
+        - The window is 252 returns by default. With lags above 0 (0 by default) the standard error is its Newey-West
+          version.
 
         As an example:
 
@@ -492,14 +510,12 @@ class ForecastingEconometrics:
         projections: how much a ticker moves 0, 1, 2, ... periods after a one-unit move in the
         shock ticker (the independent ticker, the Benchmark by default), with a confidence band.
 
-        Each horizon has its own regression of the ticker h periods ahead on the shock today,
-        with lags of both as controls (Jordà, 2005), so no VAR has to describe the whole
-        system and a misspecified one does not carry its errors into the later horizons. On
-        returns, the response at horizon 0 is close to the beta to the shock ticker, and the
-        later horizons show whether the move continues or reverses; the cumulative response is
-        that of the sum of the returns up to each horizon, close to the response of the price.
+        Local projections (Jordà, 2005) estimate an impulse response, how much a series moves 0, 1, 2, ... periods after
+        a one-unit move in another series, the shock, with a separate regression for each horizon: the series h periods
+        ahead on the shock today, with lags of both as controls. No VAR has to describe the whole system, so a
+        misspecified one does not carry its errors into the later horizons.
 
-        The formula is as follows:
+        The formula for the local projections is as follows:
 
         - y(t+h) = alpha_h + beta_h * s_t + sum(l=1..p, gamma_{h,l} * y(t-l) + delta_{h,l} * s(t-l)) + epsilon(t+h)
         - Y(t+h) = sum(j=0..h, y(t+j))
@@ -507,11 +523,13 @@ class ForecastingEconometrics:
         - Upper Band_h = beta_h + z * SE(beta_h)
         - z = Phi_inv((1 + `confidence`) / 2)
 
-        with y the ticker's `column` (Return by default), s the shock ticker's, h = 0, ..., H,
-        H = `periods` (10 by default) and p = `lags` (1 by default). The cumulative response puts
-        Y(t+h) on the left instead of y(t+h). The response at horizon h is beta_h, with SE the
-        Newey-West standard error with h + 1 lags and Phi_inv the standard normal quantile
-        function.
+        Where y is the series, s the shock, $$h = 0$$, ..., H the horizon and p the number of lags. The cumulative
+        response puts $$Y(t+h)$$ on the left instead of $$y(t+h)$$. The response at horizon h is $$beta_h$$, with SE the
+        Newey-West standard error with $$h + 1$$ lags and $$Phi_inv$$ the standard normal quantile function.
+
+        On returns, the response at horizon 0 is close to the beta to the shock ticker, and the later horizons show
+        whether the move continues or reverses. The cumulative response is that of the sum of the returns up to each
+        horizon, close to the response of the price.
 
         For more information about the method, see the following paper:
 
@@ -552,6 +570,8 @@ class ForecastingEconometrics:
         - Each ticker is paired with the shock ticker on the dates both have.
         - The response is to a move of 1 in the shock's units, so for returns to a 100% return;
         multiply by a typical move (such as 0.01) to read it as the response to a 1% move.
+        - y is the ticker's column (Return by default) and s that of the shock ticker, the independent ticker (the
+          Benchmark by default). H is 10 periods and p 1 lag by default.
 
         As an example:
 
@@ -635,31 +655,24 @@ class ForecastingEconometrics:
         Fit an ARIMA(p, d, q) model to every ticker's price series and forecast it: the future
         path of each series from its own past values and past forecast errors.
 
-        The model is fitted with statsmodels' ARIMA.
+        An ARIMA(p, d, q) model, the Box-Jenkins model, forecasts a series from its own past values and past forecast
+        errors. It differences the series d times to remove a (stochastic) trend, then fits an
+        autoregressive-moving-average model to the result, with p past values and q past errors.
 
-        Also known as: Box-Jenkins model, autoregressive integrated moving average, auto ARIMA,
-        automatic ARIMA order selection.
-
-        An ARIMA(p, d, q) model differences the series `d` times to remove a
-        (stochastic) trend, then fits an autoregressive-moving-average model to the
-        result -- see `time_series_model.get_arima_forecast` for the full formula,
-        estimation method (exact Maximum Likelihood via the Kalman filter) and its
-        practical caveats.
-
-        The formula is as follows:
+        The formula for the ARIMA model is as follows:
 
         - y_t = Delta^d * Y_t
         - y_t - mu = sum(i=1..p, phi_i * (y(t-i) - mu)) + epsilon_t + sum(j=1..q, theta_j * epsilon(t-j))
         - hat(Y_{T+h}) = E(Y_{T+h})
 
-        with Y_t the `column` level (Adj Close by default), differenced d times (d = 1 by
-        default), p = q = 1 by default and mu the mean (d = 0) or drift (d >= 1) of y_t when a
-        constant is added, and mu = 0 otherwise. The model is fitted by exact Maximum Likelihood
-        via the Kalman filter (statsmodels ARIMA). The forecast is the conditional mean given
-        Y_1, ..., Y_T for h = 1, ..., `forecast_steps`, in levels.
+        Where $$Y_t$$ is the level of the series, $$y_t$$ that level differenced d times, $$mu$$ the mean ($$d = 0$$) or
+        drift ($$d >= 1$$) of $$y_t$$ when a constant is added and 0 otherwise, $$phi_i$$ and $$theta_j$$ the
+        autoregressive and moving-average coefficients and $$epsilon_t$$ the forecast error. The model is fitted by exact
+        Maximum Likelihood via the Kalman filter. The forecast is the conditional mean given $$Y_1$$, ..., $$Y_T$$ for
+        every step h ahead, in levels.
 
-        With `select_order`, every ticker gets its own order from the stepwise search of
-        Hyndman and Khandakar (2008), as R's auto.arima does without seasonality:
+        The order can also be chosen for every series with the stepwise search of Hyndman and Khandakar (2008), without
+        seasonality:
 
         - d: the series is differenced until the KPSS test no longer rejects stationarity at 5%, at most
           twice
@@ -668,8 +681,41 @@ class ForecastingEconometrics:
           lowers the AICc, with 1 ≤ p + q ≤ 5
         - The constant is kept only for d ≤ 1
 
-        For more information about the order selection, see the following paper:
+        Box and Jenkins (1970) built the approach as a cycle of identification, estimation and diagnostic checking:
+        difference the series until it looks stationary, pick p and q from the autocorrelations, fit, and check that
+        the residuals are white noise before forecasting. The stepwise search automates the first two steps, with the
+        KPSS test of Kwiatkowski, Phillips, Schmidt and Shin (1992) for d and the small-sample corrected AIC of
+        Hurvich and Tsai (1989) for p and q; the third, the check of the residuals, is still the user's (the
+        Ljung-Box test does it).
 
+        The forecast is a conditional mean, the single most likely path, not a range of outcomes. For a price level
+        with $$d = 1$$ the series is a random walk plus short-lived corrections, so the forecast quickly settles into a
+        straight line: the last price plus the drift for every step ahead, with the autoregressive and moving-average
+        terms adding a small adjustment over the first few steps only. That straight line is the honest answer for a
+        price that follows a random walk, not a sign of a fault, and it means ARIMA adds little to a forecast of a
+        liquid asset's price beyond the drift. The drift itself is the average change over the history fitted, so a
+        strong rally in the sample extends into the forecast, which is why removing the constant can give a more
+        cautious forecast of a price level.
+
+        The model assumes a constant variance and a linear, stable process. Volatility clustering, structural breaks
+        and regime changes break that, and the fitted coefficients then describe an average of periods that may not
+        resemble the next one. A high order fits the sample closely but forecasts worse, as noisy coefficients
+        compound over the horizon; the information criteria guard against that only within the orders they compare.
+        Forecast accuracy shows only out of sample, which the forecast error measures and the Diebold-Mariano test
+        compare across models; exponential smoothing is the main alternative family for forecasting a single series,
+        and a Vector Autoregression forecasts several series jointly.
+
+        Also known as: Box-Jenkins model, auto ARIMA.
+
+        For more information, see the following sources:
+
+        - Box, G.E.P. and Jenkins, G.M. (1970). "Time Series Analysis: Forecasting and Control."
+          Holden-Day.
+        - Hurvich, C.M. and Tsai, C.-L. (1989). "Regression and Time Series Model Selection in Small
+          Samples." Biometrika, 76(2), 297-307.
+        - Kwiatkowski, D., Phillips, P.C.B., Schmidt, P. and Shin, Y. (1992). "Testing the Null
+          Hypothesis of Stationarity Against the Alternative of a Unit Root." Journal of Econometrics,
+          54(1-3), 159-178.
         - Hyndman, R.J. and Khandakar, Y. (2008). "Automatic Time Series Forecasting: The
         forecast Package for R." Journal of Statistical Software, 27(3), 1-22.
 
@@ -705,13 +751,15 @@ class ForecastingEconometrics:
             its own history; a ticker without enough data has an empty (NaN) column.
 
         Notes:
-        - The method retrieves historical price data based on the specified `period`
-        for every ticker in the Toolkit instance and fits an ARIMA model to each.
         - See `time_series_model.get_arima_forecast`'s `Notes` for this estimator's
         practical limitations (in particular, keep `p + q` small).
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).
         - The order search fits 10 to 30 models per ticker and takes several seconds per ticker
           of daily data; the order chosen for every ticker is logged.
+        - $$Y_t$$ is the column level (Adj Close by default), with $$d = 1$$ and p = q = 1 by default; the stepwise search
+          runs with `select_order`.
+        - The model is fitted with statsmodels' ARIMA. The model function `time_series_model.get_arima_forecast`
+          explains the formula, the estimation and its practical caveats in more depth.
 
         As an example:
 
@@ -809,15 +857,15 @@ class ForecastingEconometrics:
         fades and a seasonal pattern. Each is fitted here as a state space model with additive errors (Hyndman, Koehler,
         Ord and Snyder, 2008) by maximum likelihood, which gives the smoothing parameters and a prediction interval
         around the forecast that widens with the horizon. Exponential smoothing and the Theta Method serve as baselines
-        that a more elaborate model has to beat. For the price of a liquid asset, which is close to a random walk, the
-        forecasts say little beyond the last price: the prediction interval is the more informative part.
+        that a more elaborate model has to beat. For a price that follows a random walk, the forecasts say little
+        beyond the last price: the prediction interval is the more informative part.
 
         The Simple Exponential Smoothing (SES) of Brown (1959) tracks only the level of a series: it suits a series
         without a trend or season, whose mean wanders over time.
 
-        The formula for the Simple Exponential Smoothing updates the level ell_t, the smoothed value of the series y_t,
-        as a weighted average of the newest value and the previous level, with the smoothing parameter alpha between 0
-        and 1:
+        The formula for the Simple Exponential Smoothing updates the level $$ell_t$$, the smoothed value of the series
+        $$y_t$$, as a weighted average of the newest value and the previous level, with the smoothing parameter alpha
+        between 0 and 1:
 
         - ell_t = alpha * y_t + (1 - alpha) * ell(t-1)
 
@@ -831,13 +879,14 @@ class ForecastingEconometrics:
         The Holt Linear Trend Method of Holt (1957) adds a trend to the level, so that the forecast continues the recent
         direction of the series instead of staying flat.
 
-        The formula for the Holt Linear Trend Method updates the level ell_t of the series y_t as a weighted average of
-        the newest value and the previous level moved on by the previous trend b, with alpha between 0 and 1:
+        The formula for the Holt Linear Trend Method updates the level $$ell_t$$ of the series $$y_t$$ as a weighted
+        average of the newest value and the previous level moved on by the previous trend b, with $$alpha$$ between 0 and
+        1:
 
         - ell_t = alpha * y_t + (1 - alpha) * (ell(t-1) + b(t-1))
 
-        The trend b_t is a weighted average of the latest change in the level and the previous trend, with beta between
-        0 and 1:
+        The trend $$b_t$$ is a weighted average of the latest change in the level and the previous trend, with beta
+        between 0 and 1:
 
         - b_t = beta * (ell_t - ell(t-1)) + (1 - beta) * b(t-1)
 
@@ -848,45 +897,45 @@ class ForecastingEconometrics:
         The forecast is a straight line, which suits a series with a steady trend. Trends rarely last indefinitely, so
         at long horizons the forecast tends to overshoot.
 
-        The Damped Trend Method of Gardner and McKenzie (1985) adds a damping parameter phi to the trend of the Holt
+        The Damped Trend Method of Gardner and McKenzie (1985) adds a damping parameter $$phi$$ to the trend of the Holt
         Linear Trend Method, so that the trend fades with the horizon. It answers the tendency of a linear trend to
         overshoot at long horizons.
 
-        The formula for the Damped Trend Method updates the level ell_t of the series y_t as a weighted average of the
-        newest value and the previous level moved on by the damped previous trend b, with alpha between 0 and 1 and phi
-        between 0 and 1:
+        The formula for the Damped Trend Method updates the level $$ell_t$$ of the series $$y_t$$ as a weighted average of
+        the newest value and the previous level moved on by the damped previous trend b, with $$alpha$$ between 0 and 1
+        and $$phi$$ between 0 and 1:
 
         - ell_t = alpha * y_t + (1 - alpha) * (ell(t-1) + phi * b(t-1))
 
-        The trend b_t is a weighted average of the latest change in the level and the damped previous trend, with beta
+        The trend $$b_t$$ is a weighted average of the latest change in the level and the damped previous trend, with beta
         between 0 and 1:
 
         - b_t = beta * (ell_t - ell(t-1)) + (1 - beta) * phi * b(t-1)
 
-        The forecast h periods ahead adds the trend damped by phi for every period ahead:
+        The forecast h periods ahead adds the trend damped by $$phi$$ for every period ahead:
 
         - hat(y_{t+h}) = ell_t + sum(i=1..h, phi^i) * b_t
 
-        The forecast follows the trend at short horizons and levels off at ell_t + phi / (1 - phi) * b_t at long ones. A
-        phi close to 1 gives the Holt Linear Trend Method, a phi close to 0 a flat forecast.
+        The forecast follows the trend at short horizons and levels off at $$ell_t + phi / (1 - phi) * b_t$$ at long ones.
+        A $$phi$$ close to 1 gives the Holt Linear Trend Method, a $$phi$$ close to 0 a flat forecast.
 
         The Holt-Winters Method of Winters (1960) adds a seasonal pattern of m periods to the level and trend of Holt
         (1957):
         the season is additive, a fixed amount above or below the trend at each position in the season.
 
-        The formula for the Holt-Winters Method updates the level ell_t as a weighted average of the newest value of the
-        series y_t without its seasonal part s and the previous level moved on by the previous trend b, with alpha
+        The formula for the Holt-Winters Method updates the level $$ell_t$$ as a weighted average of the newest value of
+        the series $$y_t$$ without its seasonal part s and the previous level moved on by the previous trend b, with alpha
         between 0 and 1:
 
         - ell_t = alpha * (y_t - s(t-m)) + (1 - alpha) * (ell(t-1) + b(t-1))
 
-        The trend b_t is a weighted average of the latest change in the level and the previous trend, with beta between
-        0 and 1:
+        The trend $$b_t$$ is a weighted average of the latest change in the level and the previous trend, with beta
+        between 0 and 1:
 
         - b_t = beta * (ell_t - ell(t-1)) + (1 - beta) * b(t-1)
 
-        The seasonal part s_t is a weighted average of the newest deviation from the level and trend and the seasonal
-        part one season of m periods earlier, with gamma between 0 and 1:
+        The seasonal part $$s_t$$ is a weighted average of the newest deviation from the level and trend and the seasonal
+        part one season of m periods earlier, with $$gamma$$ between 0 and 1:
 
         - s_t = gamma * (y_t - ell(t-1) - b(t-1)) + (1 - gamma) * s(t-m)
 
@@ -895,20 +944,20 @@ class ForecastingEconometrics:
 
         - hat(y_{t+h}) = ell_t + h * b_t + s(t+h-m)
 
-        It suits a series with a stable seasonal pattern, such as monthly sales or energy demand; the prices of liquid
-        assets have little season. A season that grows with the level of the series fits better on its logarithm.
+        It suits a series with a stable seasonal pattern, such as monthly sales or energy demand. A season that
+        grows with the level of the series fits better on its logarithm.
 
         The Theta Method of Assimakopoulos and Nikolopoulos (2000) splits a series into lines of different curvature,
         the theta lines, forecasts each and combines them. Hyndman and Billah (2003) showed that its standard form is
         the Simple Exponential Smoothing with a drift of half the slope of a straight line fitted to the series. It was
         the most accurate method of the M3 forecasting competition (Makridakis and Hibon, 2000).
 
-        The formula for the Theta Method smooths the series y_t with Simple Exponential Smoothing into the level ell_t,
-        with alpha between 0 and 1:
+        The formula for the Theta Method smooths the series $$y_t$$ with Simple Exponential Smoothing into the level
+        $$ell_t$$, with $$alpha$$ between 0 and 1:
 
         - ell_t = alpha * y_t + (1 - alpha) * ell(t-1)
 
-        The forecast h periods ahead adds half the slope b_0 of a straight line fitted to the series by least squares,
+        The forecast h periods ahead adds half the slope $$b_0$$ of a straight line fitted to the series by least squares,
         with a correction for the t values the smoothing started from:
 
         - hat(y_{t+h}) = ell_t + b_0 * (h - 1 + 1 / alpha - (1 - alpha)^t / alpha) / 2
@@ -938,8 +987,7 @@ class ForecastingEconometrics:
         implications." International Journal of Forecasting, 16(4), 451-476.
 
         Also known as:
-        - Simple Exponential Smoothing: SES, exponential smoothing, ETS(A,N,N), exponentially weighted moving average
-        forecast, baseline forecast
+        - Simple Exponential Smoothing: SES, ETS(A,N,N)
         - Holt Linear Trend Method: Holt's linear trend method, Holt's method, double exponential smoothing, ETS(A,A,N)
         - Damped Trend Method: damped trend exponential smoothing, damped Holt method, ETS(A,Ad,N)
         - Holt-Winters Method: Holt-Winters additive method, triple exponential smoothing, seasonal exponential
@@ -979,8 +1027,8 @@ class ForecastingEconometrics:
         Notes:
         - Each asset is fitted on its own history; one without enough data (ten values, or two
           seasons for Holt-Winters) is logged and left out.
-        - The series y_t is `column` (Adj Close by default) and the season m is `seasonal_periods`. The
-          parameters alpha, beta, gamma and phi and the initial states are fitted by maximum likelihood
+        - The series $$y_t$$ is `column` (Adj Close by default) and the season m is `seasonal_periods`. The
+          parameters $$alpha$$, $$beta$$, $$gamma$$ and $$phi$$ and the initial states are fitted by maximum likelihood
           (statsmodels ETSModel and ThetaModel), and the Lower and Upper Bound are the prediction interval
           at `confidence` (95% by default). The interval of the Theta Method is that of Simple Exponential
           Smoothing with drift.
@@ -1073,10 +1121,10 @@ class ForecastingEconometrics:
 
         A seasonal decomposition splits a series into a trend, the slow movement of its level; a seasonal part, the
         pattern that repeats every year, quarter or week; and a remainder, what neither explains. The series without its
-        seasonal part is the seasonally adjusted series, the form in which statistical offices publish most
-        macroeconomic data, as it shows whether a change is more than the usual pattern of the time of year. Seasonal
-        patterns are strong in series published without seasonal adjustment, such as retail sales, employment, energy
-        demand and consumer prices, and weak in the prices of liquid assets. The decompositions here are additive, the
+        seasonal part is the seasonally adjusted series, the form in which statistical offices publish many
+        macroeconomic series, as it shows whether a change is more than the usual pattern of the time of year. Series
+        published without seasonal adjustment, such as retail sales, employment, energy demand and consumer prices,
+        still hold their seasonal pattern. The decompositions here are additive, the
         parts add up to the series, so a pattern that grows with the level of the series fits better on its logarithm.
         The trend and the season near the ends of the sample are the least certain and move as new data arrives.
 
@@ -1085,15 +1133,15 @@ class ForecastingEconometrics:
         lets the seasonal pattern change slowly over the years, gives a trend up to the last date and, in its robust
         form, keeps outliers from bending the season.
 
-        The formula for the Seasonal-Trend Decomposition Based on Loess splits the series x_t into the trend T_t, the
-        seasonal part S_t and the remainder R_t:
+        The formula for the Seasonal-Trend Decomposition Based on Loess splits the series $$x_t$$ into the trend $$T_t$$,
+        the seasonal part $$S_t$$ and the remainder $$R_t$$:
 
         - x_t = T_t + S_t + R_t
 
         In an inner loop, the series without its trend is smoothed by Loess separately for every position in the season,
-        which gives S_t, and the series without S_t is smoothed by Loess into T_t. In the outer, robust loop the
-        observations with a large remainder get lower (bisquare) weights and the inner loop runs again, so outliers end
-        up in the remainder rather than in the season. The seasonally adjusted series is x_t - S_t.
+        which gives $$S_t$$, and the series without $$S_t$$ is smoothed by Loess into $$T_t$$. In the outer, robust loop
+        the observations with a large remainder get lower (bisquare) weights and the inner loop runs again, so outliers
+        end up in the remainder rather than in the season. The seasonally adjusted series is $$x_t - S_t$$.
 
         The decomposition is descriptive: it shows how large the seasonal swings are and whether they change, and it
         makes the seasonally adjusted series comparable from one month (or quarter) to the next. The spans of the Loess
@@ -1102,13 +1150,14 @@ class ForecastingEconometrics:
         The Multiple Seasonal-Trend Decomposition Based on Loess (MSTL) of Bandara, Hyndman and Bergmeir (2021) extends
         STL to a series with several seasonal patterns at once, such as daily data with a weekly and a yearly season.
 
-        The formula for the Multiple Seasonal-Trend Decomposition Based on Loess splits the series x_t into the trend
-        T_t, k seasonal parts S_{i,t} of m_1 < ... < m_k periods and the remainder R_t:
+        The formula for the Multiple Seasonal-Trend Decomposition Based on Loess splits the series $$x_t$$ into the trend
+        $$T_t$$, k seasonal parts $$S_{i,t}$$ of $$m_1$$ to $$m_k$$ periods, from the shortest season to the longest,
+        and the remainder $$R_t$$:
 
         - x_t = T_t + sum(i=1..k, S_{i,t}) + R_t
 
         It runs STL for each season in turn, from the shortest, on the series without the other seasonal parts, and
-        repeats the round twice so that the seasons settle. The seasonally adjusted series is x_t minus every seasonal
+        repeats the round twice so that the seasons settle. The seasonally adjusted series is $$x_t$$ minus every seasonal
         part.
 
         Each season has its own part, which shows how much of the variation each pattern explains. Seasons whose lengths
@@ -1118,18 +1167,18 @@ class ForecastingEconometrics:
         part with the average deviation from that trend at each position in the season. It is the oldest form of
         seasonal adjustment and the base of the methods that followed, such as X-11.
 
-        The formula for the Classical Decomposition starts from the trend T_t, the centred moving average of the series
-        x_t over a season of m periods; for an even m = 2 * k it is the 2 x m moving average, which gives the two ends
-        half weight:
+        The formula for the Classical Decomposition starts from the trend $$T_t$$, the centred moving average of the
+        series $$x_t$$ over a season of m periods; for an even $$m = 2 * k$$ it is the 2 x m moving average, which gives
+        the two ends half weight:
 
         - T_t = (x(t-k) / 2 + sum(j=1-k..k-1, x(t+j)) + x(t+k) / 2) / m
 
-        For an odd m = 2 * k + 1 it is the plain average of the m values around t:
+        For an odd $$m = 2 * k + 1$$ it is the plain average of the m values around t:
 
         - T_t = sum(j=-k..k, x(t+j)) / m
 
-        The seasonal part S_t is the average A_p of the detrended series x_t - T_t over the dates at the same position p
-        in the season as t, minus the average of those m averages, so the season sums to zero:
+        The seasonal part $$S_t$$ is the average $$A_p$$ of the detrended series $$x_t - T_t$$ over the dates at the same
+        position p in the season as t, minus the average of those m averages, so the season sums to zero:
 
         - S_t = A_p - sum(q=1..m, A_q) / m
 
@@ -1152,10 +1201,9 @@ class ForecastingEconometrics:
         3rd edition, OTexts, section 3.4.
 
         Also known as:
-        - Seasonal-Trend Decomposition Based on Loess: STL, STL decomposition, seasonal adjustment, deseasonalize, trend
-        and seasonal component
+        - Seasonal-Trend Decomposition Based on Loess: STL, STL decomposition
         - Multiple Seasonal-Trend Decomposition Based on Loess: MSTL, multiple seasonal decomposition
-        - Classical Decomposition: classical seasonal decomposition, moving average decomposition, seasonal_decompose
+        - Classical Decomposition: classical seasonal decomposition, moving average decomposition
 
         Shares similar logic:
         - statsmodels, STL (Seasonal-Trend Decomposition Based on Loess): https://www.statsmodels.org/stable/generated/statsmodels.tsa.seasonal.STL.html
@@ -1191,7 +1239,7 @@ class ForecastingEconometrics:
 
         Notes:
         - A series needs two full seasons; one with fewer values is logged and left out.
-        - The series x_t is `column` (Adj Close by default) and the season m is `seasonal_periods`. STL and
+        - The series $$x_t$$ is `column` (Adj Close by default) and the season m is `seasonal_periods`. STL and
           MSTL use statsmodels' default spans, and `robust` switches their outer loop on or off.
         - The trend and season near the ends of the sample move as new data arrives.
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).
@@ -1199,35 +1247,34 @@ class ForecastingEconometrics:
         As an example:
 
         ```python
-        from financetoolkit import Economics, Econometrics
+        from financetoolkit import Toolkit
 
-        economics = Economics(start_date="2015-01-01", end_date="2025-12-31")
-
-        consumer_prices = economics.get_consumer_price_index(
-            countries=["Germany"], period="monthly"
+        toolkit = Toolkit(
+            ["XLE", "XLU"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2015-01-01",
+            end_date="2025-12-31",
         )
 
-        econometrics = Econometrics(data=consumer_prices)
-
-        econometrics.get_seasonal_decomposition()["Germany"].tail(12)
+        toolkit.econometrics.get_seasonal_decomposition(period="monthly")["XLE"].tail(12)
         ```
 
         Which returns:
 
-        |            |   Trend |   Seasonal |   Remainder |   Seasonally Adjusted |
-        |:-----------|--------:|-----------:|------------:|----------------------:|
-        | 2025-01-31 | 130.613 |    -0.8784 |      0.1653 |               130.778 |
-        | 2025-02-28 | 130.843 |    -0.4037 |      0.0909 |               130.934 |
-        | 2025-03-31 | 131.077 |    -0.1021 |      0.0354 |               131.112 |
-        | 2025-04-30 | 131.312 |     0.3577 |     -0.0193 |               131.292 |
-        | 2025-05-31 | 131.547 |     0.1905 |      0.0228 |               131.57  |
-        | 2025-06-30 | 131.782 |     0.209  |     -0.1206 |               131.661 |
-        | 2025-07-31 | 132.016 |     0.5188 |     -0.155  |               131.861 |
-        | 2025-08-31 | 132.25  |     0.2493 |     -0.0298 |               132.221 |
-        | 2025-09-30 | 132.485 |     0.3737 |     -0.0884 |               132.396 |
-        | 2025-10-31 | 132.719 |     0.4889 |     -0.0378 |               132.681 |
-        | 2025-11-30 | 132.953 |    -0.4441 |      0.1408 |               133.094 |
-        | 2025-12-31 | 133.188 |    -0.4974 |      0.1093 |               133.297 |
+        | Date    |   Trend |   Seasonal |   Remainder |   Seasonally Adjusted |
+        |:--------|--------:|-----------:|------------:|----------------------:|
+        | 2025-01 | 42.0379 |    -1.189  |      0.7307 |               42.7686 |
+        | 2025-02 | 42.0466 |     0.3014 |      0.8258 |               42.8723 |
+        | 2025-03 | 42.0752 |     2.4826 |      0.1241 |               42.1993 |
+        | 2025-04 | 42.1088 |    -1.4475 |     -2.1713 |               39.9375 |
+        | 2025-05 | 42.1428 |    -3.2566 |      0.0963 |               42.2391 |
+        | 2025-06 | 42.1768 |    -0.805  |     -0.4912 |               41.6856 |
+        | 2025-07 | 42.2108 |     0.8304 |     -1.0037 |               41.207  |
+        | 2025-08 | 42.2454 |     1.4042 |     -0.0793 |               42.1661 |
+        | 2025-09 | 42.2817 |     0.8484 |      0.3015 |               42.5832 |
+        | 2025-10 | 42.3205 |     0.0777 |      0.4453 |               42.7658 |
+        | 2025-11 | 42.3625 |     2.0401 |     -0.4313 |               41.9312 |
+        | 2025-12 | 42.4079 |     0.3568 |      1.0765 |               43.4843 |
         """
         check_option("method", method, ["stl", "mstl", "classical"])
         period = period if period else "daily"
@@ -1277,27 +1324,31 @@ class ForecastingEconometrics:
         Fit a Vector Autoregression (VAR) across every ticker and forecast it: how the tickers
         move together, each driven by the past values of all of them.
 
-        A VAR models several series jointly: each ticker's value is regressed on `lags` past
-        values of all tickers, including its own. Each asset's future can therefore depend on
-        its own history and on the history of the others, without deciding in advance which
-        one drives which.
+        A Vector Autoregression (VAR) models several series jointly: each series is regressed on past values of all of
+        them, including its own. Each asset's future can therefore depend on its own history and on the history of the
+        others, without deciding in advance which one drives which.
 
-        The formula is as follows:
+        The formula for the Vector Autoregression is as follows:
 
         - Y_t = c + sum(l=1..`lags`, Phi_l * Y(t-l)) + e_t
         - hat(Y_{T+h}) = c + sum(l=1..`lags`, Phi_l * hat(Y_{T+h-l}))
         - hat(Y_s) = Y_s if s <= T
 
-        Where Y_t holds the values of all tickers' `column` (Return by default) at time t, `lags`
-        is 1 by default and each Phi_l is a matrix of coefficients. Each equation is an OLS
-        regression on a constant and the `lags` lagged values of all tickers. Because every equation has the same regressors, the model is estimated
-        exactly by a separate OLS regression per ticker. Forecasts are produced by running the
-        fitted equations forward one step at a time, feeding each forecast back in as the
-        most recent lag. The coefficients show how shocks spread between assets;
-        `get_impulse_response_function` and `get_variance_decomposition` summarise that, and
-        `get_granger_causality` tests whether one ticker helps predict another. A VAR assumes
-        stationary series, so returns are generally more suitable than prices (see
-        `get_unit_root_test`).
+        Where $$Y_t$$ holds the values of all tickers at time t, c the constants, each $$Phi_l$$ a matrix of coefficients,
+        $$e_t$$ the errors and T the last observation. Each equation is an OLS regression on a constant and the lagged
+        values of all tickers. Because every equation has the same regressors, the model is estimated exactly by a
+        separate OLS regression per ticker. Forecasts are produced by running the fitted equations forward one step at a
+        time, feeding each forecast back in as the most recent lag.
+
+        The coefficients show how shocks spread between assets: a significant coefficient of one ticker's lagged return
+        in the equation of another means the first moves ahead of the second. A VAR assumes stationary series, so
+        returns are generally more suitable than prices, and for returns the forecast reverts within a few steps to
+        the average return, as their autocorrelations are small. The value of the model then lies less in the forecast
+        than in the impulse responses and variance decomposition built on it, which trace how a shock to one asset
+        spreads to the others. Every lag adds a coefficient for every pair of tickers, so a few lags on many tickers
+        already spend a lot of observations; the lag order selection weighs that with information criteria. For price
+        levels that are cointegrated, the Vector Error Correction Model keeps the long-run relation a VAR on returns
+        leaves out.
 
         For more information about the method, see the following paper:
 
@@ -1332,13 +1383,14 @@ class ForecastingEconometrics:
             indexed `1, ..., forecast_steps` (periods ahead).
 
         Notes:
-        - The method retrieves historical data based on the specified `period` for every
-        ticker in the Toolkit instance and fits the VAR model jointly across all of them.
         - Unlike `get_vecm_forecast`, this operates on `column` directly (typically
         "Return", a stationary series) rather than price levels -- a VAR in levels is
         misspecified for non-stationary series (see
         `cointegration_model.get_johansen_cointegration`); use `get_vecm_forecast`
         instead if the assets' price levels are cointegrated.
+        - $$Y_t$$ holds every ticker's column (Return by default), with 1 lag by default.
+        - Related measures: `get_impulse_response_function`, `get_variance_decomposition`, `get_granger_causality`,
+          `get_unit_root_test`.
 
         As an example:
 
@@ -1406,15 +1458,13 @@ class ForecastingEconometrics:
     ) -> pd.DataFrame:
         """
         Calculate the information criteria of a Vector Autoregression (VAR) across every ticker
-        for every lag order: how many past periods the VAR of `get_var_forecast` needs.
+        for every lag order: how many past periods the VAR forecast needs.
 
-        More lags always fit the sample better but cost k² coefficients each, with k the number
-        of tickers. The criteria weigh the fit against those coefficients; the order with the
-        lowest value is the one to use, and `get_var_forecast(lags="bic")` picks it directly.
+        The lag order of a Vector Autoregression is the number of past periods each of its equations uses. More lags
+        always fit the sample better but cost k² coefficients each, with k the number of tickers. Information criteria
+        weigh the fit against those coefficients, and the order with the lowest value is the one to use.
 
-        The formula is as follows, with every order fitted on the same T observations (those
-        after the first `max_lag`) and Σ̂ₚ = E'E / T the residual covariance of the VAR(p) with a
-        constant on every ticker's `column` (Return by default):
+        The formula for the information criteria is as follows:
 
         - AIC(p) = ln(Det(hat(Sigma_p))) + 2 * m / T
         - m = p * k^2 + k
@@ -1422,10 +1472,12 @@ class ForecastingEconometrics:
         - HQ(p) = ln(Det(hat(Sigma_p))) + 2 * ln(ln(T)) * m / T
         - FPE(p) = ((T + k * p + 1) / (T - k * p - 1))^k * Det(hat(Sigma_p))
 
-        with m the coefficients, k the tickers and Det the determinant.
+        Where p is the lag order, every order is fitted on the same T observations (those after the largest order
+        tried), Σ̂ₚ = E'E / T is the residual covariance of the VAR(p) with a constant, m the number of coefficients,
+        k the number of tickers and Det the determinant.
 
-        The BIC and HQ pick the true order as the sample grows; the AIC and FPE tend to pick
-        longer lags, which can suit forecasting.
+        The BIC and HQ pick the true order as the sample grows; the AIC and FPE tend to pick longer lags, which can
+        suit forecasting.
 
         For more information about the method, see the following books and papers:
 
@@ -1438,7 +1490,7 @@ class ForecastingEconometrics:
         - Hannan, E.J. and Quinn, B.G. (1979). "The Determination of the Order of an
         Autoregression." Journal of the Royal Statistical Society, Series B, 41(2), 190-195.
 
-        Also known as: VAR lag selection, lag order selection, VARselect, information criteria.
+        Also known as: VAR lag selection, VAR order selection.
 
         Referenced against:
         - statsmodels, VAR.select_order: https://www.statsmodels.org/stable/generated/statsmodels.tsa.vector_ar.var_model.VAR.select_order.html
@@ -1459,6 +1511,11 @@ class ForecastingEconometrics:
 
         Returns:
             pd.DataFrame: The AIC, BIC, HQ and FPE per lag order from 0 to `max_lag`.
+
+        Notes:
+        - The VAR is fitted on every ticker's column (Return by default) for every order up to `max_lag`, and
+          `get_var_forecast(lags="bic")` picks the order directly.
+        - Related measures: `get_var_forecast`.
 
         As an example:
 
@@ -1508,34 +1565,39 @@ class ForecastingEconometrics:
     ) -> pd.Series:
         """
         Calculate the diagnostics of a Vector Autoregression (VAR) across every ticker: whether
-        the VAR of `get_var_forecast` is stable and whether its residuals are free of
+        the VAR forecast is stable and whether its residuals are free of
         autocorrelation, normal and without volatility clustering.
 
-        A VAR whose largest root reaches 1 explodes or wanders instead of returning to its
-        mean, so its forecasts and impulse responses do not settle. Autocorrelated residuals
-        say it needs more lags; non-normal residuals and volatility clustering, which daily
-        returns nearly always have, leave the coefficients valid but make the classical
-        standard errors and forecast intervals too narrow.
+        The diagnostics of a Vector Autoregression check whether the fitted model can be trusted: whether it is stable,
+        and whether its residuals are free of autocorrelation, normal and without volatility clustering. Each residual
+        test has the absence of its problem as the null hypothesis. The stability check takes the moduli of the
+        eigenvalues of the companion matrix of the coefficient matrices $$A_1$$, ..., $$A_p$$: the VAR is stable when the
+        largest is below 1.
 
-        The formula is as follows, with k the tickers, T the observations of the fit, p its lags
-        and uₜ its residuals, Cⱼ = Σₜ uₜuₜ₋ⱼ' / T their autocovariances:
+        The formula for the residual tests is as follows:
 
         - Q = T^2 * sum(j=1..h, Tr(C_j' * C_0^(-1) * C_j * C_0^(-1)) / (T - j))
         - w_t = P^(-1) * (u_t - bar(u))
+        - b_1 = sum(t=1..T, w_t^3) / T
+        - b_2 = sum(t=1..T, w_t^4) / T - 3
         - JB = T * b_1' * b_1 / 6 + T * b_2' * b_2 / 24
         - R_m^2 = 1 - 2 * Tr(hat(Omega) * hat(Omega_0)^(-1)) / (k * (k + 1))
         - LM = T_a * k * (k + 1) * R_m^2 / 2
 
-        The stability check takes the moduli of the eigenvalues of the companion matrix of
-        A_1, ..., A_p: the VAR is stable when the largest is below 1. Q is the portmanteau
-        (Hosking) statistic, chi-squared with k^2 * (h - p) degrees of freedom, h = `max_lag`
-        (10 by default), and Tr the trace. The normality (Lütkepohl) test uses P with P * P' the
-        residual covariance and b_1 and b_2 the skewness and excess kurtosis of every component
-        of w; JB is chi-squared with 2k degrees of freedom. The ARCH (multivariate LM) test
-        regresses vech(u_t * u_t') on a constant and its q = 5 lags, with hat(Omega) and
-        hat(Omega_0) the residual covariances of that regression and of the constant only; LM
-        is over its T_a observations and chi-squared with q * k^2 * (k + 1)^2 / 4 degrees of
-        freedom.
+        Where k is the number of tickers, T the observations of the fit, p its lags, uₜ its residuals and Cⱼ = Σₜ uₜuₜ₋ⱼ'
+        / T their autocovariances. Q is the portmanteau (Hosking) statistic, chi-squared with $$k^2 * (h - p)$$ degrees of
+        freedom up to the lag h, and Tr the trace. The normality (Lütkepohl) test uses P with $$P * P'$$ the residual
+        covariance and $$b_1$$ and $$b_2$$ the skewness and excess kurtosis of every component of $$w_t$$, the powers
+        taken element by element; JB is chi-squared with 2k degrees of freedom. The ARCH (multivariate LM) test regresses
+        the distinct elements of $$u_t * u_t'$$ (vech) on a constant and its $$q = 5$$ lags, with $$hat(Omega)$$ and
+        $$hat(Omega_0)$$ the residual
+        covariances of that regression and of the constant only; LM is over its $$T_a$$ observations and chi-squared with
+        $$q * k^2 * (k + 1)^2 / 4$$ degrees of freedom.
+
+        A VAR whose largest root reaches 1 explodes or wanders instead of returning to its mean, so its forecasts and
+        impulse responses do not settle. Autocorrelated residuals say it needs more lags. Non-normal residuals and
+        volatility clustering leave the coefficients valid but make the classical standard errors and forecast
+        intervals too narrow.
 
         For more information about the method, see the following books and papers:
 
@@ -1544,9 +1606,7 @@ class ForecastingEconometrics:
         - Hosking, J.R.M. (1980). "The Multivariate Portmanteau Statistic." Journal of the
         American Statistical Association, 75(371), 602-608.
 
-        Also known as: VAR stability, VAR roots, multivariate portmanteau test, multivariate
-        Ljung-Box test, multivariate Jarque-Bera test, multivariate ARCH test, VAR residual
-        diagnostics.
+        Also known as: VAR residual diagnostics, VAR stability check.
 
         Referenced against:
         - statsmodels, VARResults.is_stable, test_whiteness and test_normality: https://www.statsmodels.org/stable/generated/statsmodels.tsa.vector_ar.var_model.VARResults.html
@@ -1575,6 +1635,7 @@ class ForecastingEconometrics:
         Notes:
         - The ARCH test has 5·k²(k + 1)² / 4 degrees of freedom, 45 for two tickers, so it needs a long
           sample; without enough observations for the regression it is NaN.
+        - The VAR is the one of `get_var_forecast`, and h is `max_lag` (10 by default).
 
         As an example:
 
@@ -1638,18 +1699,13 @@ class ForecastingEconometrics:
         ticker: how a shock to each ticker propagates through the whole system over the periods
         ahead.
 
-        The shock is one standard deviation of the orthogonalized innovation by default and a
-        unit shock to the reduced-form residual otherwise.
+        An Impulse Response Function (IRF) traces how a shock to one series of a Vector Autoregression propagates
+        through the whole system over the periods ahead: the response of every ticker to a shock in every ticker,
+        including itself. Rather than forecasting the levels forward, it shows the dynamics the VAR has estimated. The
+        shock is one standard deviation of the orthogonalized innovation by default and a unit shock to the
+        reduced-form residual otherwise.
 
-        Also known as: IRF.
-
-        A natural companion to `get_var_forecast`: rather than forecasting the levels
-        forward, this traces out each ticker's dynamic response to a shock in every
-        ticker (including itself) -- see `time_series_model.get_impulse_response_function`
-        for the full formula, the Cholesky-orthogonalization used to identify the
-        shocks, and why the ordering of tickers is an identifying assumption.
-
-        The formula is as follows:
+        The formula for the Impulse Response Function is as follows:
 
         - Psi_0 = I
         - Psi_n = sum(l=1..min(n, p), Phi_l * Psi_{n-l})
@@ -1658,12 +1714,41 @@ class ForecastingEconometrics:
         - Theta_n = Psi_n * P
         - Response_{i,j}(n) = Theta_{n,i,j}
 
-        with Psi_n the moving-average matrices of the VAR(p) fitted on every ticker's `column`
-        (Return by default), p = `lags` (1 by default), and P the lower-triangular Cholesky
-        factor. Theta_n = Psi_n * P is orthogonalized (a one-standard-deviation shock); without
-        orthogonalization Theta_n = Psi_n (a unit reduced-form shock). The response of ticker i,
-        n periods after a shock to ticker j, is the (i, j) element of Theta_n, for n = 0, ...,
-        `periods`.
+        Where $$Psi_n$$ are the moving-average matrices of the VAR(p), $$Phi_l$$ its coefficient matrices, $$hat(U)$$ its
+        residuals over T observations of k tickers, $$Sigma_u$$ their covariance and P its lower-triangular Cholesky
+        factor. $$Theta_n = Psi_n * P$$ is orthogonalized (a one-standard-deviation shock); without orthogonalization
+        $$Theta_n = Psi_n$$ (a unit reduced-form shock). The response of ticker i, n periods after a shock to ticker j, is
+        the (i, j) element of $$Theta_n$$.
+
+        Because the orthogonalized shocks come from a Cholesky factor, the order of the tickers is an identifying
+        assumption.
+
+        Sims (1980) put impulse responses at the centre of the analysis of Vector Autoregressions: the coefficient
+        matrices of a VAR are hard to read on their own, while the response of every series to a shock shows what the
+        system as a whole implies. Each response is in the unit of the column modelled, so with returns a response of
+        0.002 at horizon 1 says that one period after a typical shock to ticker j, ticker i's return is 0.2 percentage
+        points higher than it would otherwise have been. The impact response at horizon 0 shows how the tickers move
+        together within the period, and responses that die out quickly mark a system whose shocks are absorbed fast,
+        as returns of liquid assets tend to be; summing the responses gives the cumulative effect on the price.
+
+        The Cholesky ordering is the main way the function misleads. The first ticker's shock moves every other
+        ticker within the period, while the last ticker's shock moves none of the others on impact, so the same data
+        can show a strong spillover from one ticker to another in one ordering and almost none in the reverse;
+        Lütkepohl (2005) discusses this choice. With returns of tickers that trade at the same time there is usually
+        no economic ordering, so a conclusion that only holds in one ordering is fragile. The generalized impulse
+        responses of Pesaran and Shin (1998) do not depend on the ordering; the Diebold-Yilmaz connectedness builds on
+        them. The responses also inherit the VAR: too few lags leave dynamics in the residuals, a VAR on price levels
+        rather than returns makes the responses persist almost indefinitely, and without standard errors a small
+        response is not distinguishable from zero.
+
+        Also known as: IRF.
+
+        For more information, see the following sources:
+
+        - Sims, C.A. (1980). "Macroeconomics and Reality." Econometrica, 48(1), 1-48.
+        - Lütkepohl, H. (2005). "New Introduction to Multiple Time Series Analysis." Springer.
+        - Pesaran, H.H. and Shin, Y. (1998). "Generalized Impulse Response Analysis in Linear Multivariate
+          Models." Economics Letters, 58(1), 17-29.
 
         Referenced against:
         - statsmodels, VARResults.irf: https://www.statsmodels.org/stable/generated/statsmodels.tsa.vector_ar.var_model.VARResults.irf.html
@@ -1699,6 +1784,11 @@ class ForecastingEconometrics:
         instance's own ticker order and is not configurable here -- reorder the
         Toolkit instance's tickers themselves to change the Cholesky identification
         order -- see `time_series_model.get_impulse_response_function`'s `Notes`.
+        - The VAR is fitted on every ticker's column (Return by default) with $$p = 1$$ lag by default, and n runs from 0
+          to the number of periods.
+        - The model function `time_series_model.get_impulse_response_function` explains the formula and the Cholesky
+          orthogonalization in more depth.
+        - Related measures: `get_var_forecast`.
 
         As an example:
 
@@ -1717,7 +1807,7 @@ class ForecastingEconometrics:
 
         Which returns:
 
-        |   Horizon |   ('^VIX', '^VIX') |   ('^VIX', '^OVX') |   ('^OVX', '^VIX') |   ('^OVX', '^OVX') |
+        |   Horizon |   ^VIX ^VIX        |   ^VIX ^OVX        |   ^OVX ^VIX        |   ^OVX ^OVX        |
         |----------:|-------------------:|-------------------:|-------------------:|-------------------:|
         |         0 |             1.8147 |             1.122  |             0      |             2.4283 |
         |         1 |             1.6949 |             1.1722 |             0.0222 |             2.2316 |
@@ -1773,27 +1863,46 @@ class ForecastingEconometrics:
         Autoregression across every ticker: which share of each ticker's forecast error variance
         comes from the shock of each ticker.
 
-        The shares are calculated for every horizon h = 1, ..., periods.
+        The Forecast Error Variance Decomposition (FEVD) of a Vector Autoregression splits the variance of each
+        ticker's forecast error at every horizon into the shares that come from the shock of each ticker. It is built
+        from the orthogonalized impulse responses: the share of a shock is the part of the squared responses it
+        accounts for.
 
-        Also known as: FEVD, variance decomposition.
-
-        The other natural companion to `get_var_forecast` (alongside
-        `get_impulse_response_function`, which the FEVD is built from) -- see
-        `time_series_model.get_variance_decomposition` for the full formula. A large
-        own-shock share at short horizons that decays as the horizon grows is the
-        classic signature of a ticker that is initially self-driven but increasingly
-        explained by the rest of the system over time.
-
-        The formula is as follows:
+        The formula for the Forecast Error Variance Decomposition is as follows:
 
         - Theta_n = Psi_n * P
         - omega_{i,j}(h) = sum(n=0..h-1, Theta_{n,i,j}^2) / sum(m=1..k, sum(n=0..h-1, Theta_{n,i,m}^2))
 
-        with Theta_n the orthogonalized moving-average matrices of
-        `get_impulse_response_function`, from a VAR(p) on every ticker's `column` (Return by
-        default), p = `lags` (1 by default), and Theta_{n,i,j} their (i, j) element.
-        omega_{i,j}(h) is the share of ticker j's shock in ticker i's h-step forecast error
-        variance, for h = 1, ..., `periods`.
+        Where $$Theta_n$$ are the orthogonalized moving-average matrices of the impulse response function, from the
+        moving-average matrices $$Psi_n$$ of the VAR(p) and the Cholesky factor P of its residual covariance,
+        $$Theta_{n,i,j}$$ their (i, j) element and k the number of tickers. $$omega_{i,j}(h)$$ is the share of ticker j's
+        shock in ticker i's h-step forecast error variance.
+
+        A large own-shock share at short horizons that decays as the horizon grows marks a ticker that is self-driven
+        at first and increasingly explained by the rest of the system over time.
+
+        Sims (1980) introduced the decomposition alongside the impulse responses as a way to read a Vector
+        Autoregression. The shares are decimals that sum to 1 for every ticker and horizon, so 0.3 for ticker j in
+        ticker i's row at horizon 5 says that 30% of the uncertainty of ticker i's five-step forecast comes from
+        ticker j's shocks. They answer which tickers matter for which, rather than in which direction, as squared
+        responses lose their sign.
+
+        The shares depend on the Cholesky ordering in the same way the orthogonalized impulse responses do: the
+        common part of two tickers' shocks within a period is credited entirely to the ticker ordered first, so a
+        ticker that comes first looks more influential and one that comes last more dependent than the data alone
+        says (Lütkepohl, 2005). For returns that move together on the same day this can dominate the result. The
+        generalized decomposition of Pesaran and Shin (1998), on which the Diebold-Yilmaz connectedness rests, avoids
+        the ordering at the cost of shares that need rescaling to sum to 1. With returns the shares usually settle
+        after a few periods, as the responses die out, so long horizons add little beyond the first ones.
+
+        Also known as: FEVD, variance decomposition.
+
+        For more information, see the following sources:
+
+        - Sims, C.A. (1980). "Macroeconomics and Reality." Econometrica, 48(1), 1-48.
+        - Lütkepohl, H. (2005). "New Introduction to Multiple Time Series Analysis." Springer.
+        - Pesaran, H.H. and Shin, Y. (1998). "Generalized Impulse Response Analysis in Linear Multivariate
+          Models." Economics Letters, 58(1), 17-29.
 
         Referenced against:
         - statsmodels, VARResults.fevd: https://www.statsmodels.org/stable/generated/statsmodels.tsa.vector_ar.var_model.VARResults.fevd.html
@@ -1823,6 +1932,10 @@ class ForecastingEconometrics:
         Notes:
         - See `get_impulse_response_function`'s `Notes` on the Cholesky ordering --
         the same identifying assumption applies here.
+        - The VAR is fitted on every ticker's column (Return by default) with $$p = 1$$ lag by default, and the shares are
+          calculated for every horizon $$h = 1$$ up to the number of periods.
+        - The model function `time_series_model.get_variance_decomposition` explains the formula in more depth.
+        - Related measures: `get_impulse_response_function`, `get_var_forecast`.
 
         As an example:
 
@@ -1841,7 +1954,7 @@ class ForecastingEconometrics:
 
         Which returns:
 
-        |   Horizon |   ('^VIX', '^VIX') |   ('^VIX', '^GVZ') |   ('^GVZ', '^VIX') |   ('^GVZ', '^GVZ') |
+        |   Horizon |   ^VIX ^VIX        |   ^VIX ^GVZ        |   ^GVZ ^VIX        |   ^GVZ ^GVZ        |
         |----------:|-------------------:|-------------------:|-------------------:|-------------------:|
         |         1 |             1      |             0      |             0.1846 |             0.8154 |
         |         2 |             1      |             0      |             0.194  |             0.806  |
@@ -1896,15 +2009,14 @@ class ForecastingEconometrics:
         variance comes from shocks to the other tickers, in total, from and to each ticker and between each
         pair.
 
-        A VAR(`lags`) is fitted on every ticker's `column` (Return by default) and its Generalized Forecast
-        Error Variance Decomposition (Pesaran and Shin 1998) at horizon `periods` is read as a network: the
-        share in row i and column j is how much ticker j transmits to ticker i. Unlike
-        `get_variance_decomposition`, the generalized decomposition does not depend on the order of the
-        tickers. On returns it measures return spillovers, on volatilities volatility spillovers. A total
-        connectedness that rises sharply marks a crisis, when shocks travel between markets; a positive net
-        connectedness marks a transmitter of shocks and a negative one a receiver.
+        Connectedness, as Diebold and Yilmaz define it, measures how much of each series' forecast error variance
+        comes from shocks to the other series: in total, from and to each series and between each pair. A Vector
+        Autoregression is fitted on the series, and its Generalized Forecast Error Variance Decomposition (Pesaran and
+        Shin, 1998) at a horizon is read as a network: the share in row i and column j is how much ticker j transmits
+        to ticker i. Unlike the orthogonalized variance decomposition, the generalized decomposition does not depend
+        on the order of the tickers. On returns it measures return spillovers, on volatilities volatility spillovers.
 
-        The formula is as follows:
+        The formula for the connectedness is as follows:
 
         - theta_{i,j}(H) = sum(h=0..H-1, (e_i' * Psi_h * Sigma * e_j)^2) / (sigma_{j,j} * sum(h=0..H-1, e_i' * Psi_h * Sigma * Psi_h' * e_i))
         - S_{i,j}(H) = theta_{i,j}(H) / sum(j=1..N, theta_{i,j}(H))
@@ -1913,11 +2025,13 @@ class ForecastingEconometrics:
         - Net_i = To Others_i - From Others_i
         - Total Connectedness = sum(i=1..N, From Others_i) / N
 
-        Where Psi_h are the moving-average matrices of the VAR (Psi_0 = I), Sigma the residual
-        covariance matrix with diagonal sigma_{j,j}, e_i the i-th unit vector, S_{i,j}(H) the
-        normalized share, H = `periods` and N the number of tickers. Every value is a
-        decimal: a total connectedness of 0.45 means 45% of the forecast error variance comes from shocks to
-        other tickers.
+        Where $$Psi_h$$ are the moving-average matrices of the VAR ($$Psi_0 = I$$), $$Sigma$$ the residual covariance
+        matrix with diagonal $$sigma_{j,j}$$, $$e_i$$ the i-th unit vector, $$S_{i,j}(H)$$ the normalized share, H the
+        horizon and N the number of tickers.
+
+        Every value is a decimal: a total connectedness of 0.45 means 45% of the forecast error variance comes from
+        shocks to other tickers. A total connectedness that rises sharply marks a crisis, when shocks travel between
+        markets; a positive net connectedness marks a transmitter of shocks and a negative one a receiver.
 
         For more information about the method, see the following papers:
 
@@ -1930,7 +2044,7 @@ class ForecastingEconometrics:
         - Pesaran, H.H. and Shin, Y. (1998). "Generalized Impulse Response Analysis in Linear Multivariate
         Models." Economics Letters, 58(1), 17-29.
 
-        Also known as: spillover index, Diebold-Yilmaz spillover table, generalized variance decomposition.
+        Also known as: spillover index, Diebold-Yilmaz spillover table.
 
         Shares similar logic:
         - statsmodels, VARResults.ma_rep: https://www.statsmodels.org/stable/generated/statsmodels.tsa.vector_ar.var_model.VARResults.ma_rep.html
@@ -1959,6 +2073,9 @@ class ForecastingEconometrics:
         - The VAR uses the dates every ticker has a value on, and is the one of `get_var_forecast`.
         - The generalized decomposition is checked against one built from statsmodels' VAR moving-average
         matrices and residual covariance, which agree to machine precision.
+        - The VAR is fitted on every ticker's column (Return by default) with 1 lag by default, and H is the number of
+          periods (10 by default).
+        - Related measures: `get_variance_decomposition`, `get_rolling_connectedness`.
 
         As an example:
 
@@ -2018,21 +2135,24 @@ class ForecastingEconometrics:
         Calculate the Diebold-Yilmaz connectedness of the tickers over a rolling window: how the total
         connectedness and each ticker's net connectedness move over time.
 
-        Every window of `window` observations gets its own VAR(`lags`) fit on every ticker's `column` (Return
-        by default) and its own Generalized Forecast Error Variance Decomposition at horizon `periods` (see
-        `get_connectedness`), dated by the last observation of the window, so a value only uses data up to its
-        date. Diebold and Yilmaz (2012) use 200-day windows and a 10-day horizon. A total connectedness that
-        jumps marks a period in which shocks travel between the tickers (2008, March 2020); a ticker whose net
-        connectedness turns positive becomes a transmitter of shocks.
+        Rolling connectedness follows the Diebold-Yilmaz connectedness of the tickers over time: how the total
+        connectedness and each ticker's net connectedness move. Every window of observations gets its own Vector
+        Autoregression and its own Generalized Forecast Error Variance Decomposition, dated by the last observation of
+        the window, so a value only uses data up to its date. Diebold and Yilmaz (2012) use 200-day windows and a
+        10-day horizon.
 
-        The formula is as follows:
+        The formula for the rolling connectedness is as follows:
 
         - Total Connectedness_t = sum(i=1..N, sum(j=1..N, S_{i,j,t}(H)) - S_{i,i,t}(H)) / N
         - Net_{i,t} = sum(j=1..N, S_{j,i,t}(H) - S_{i,j,t}(H))
 
-        Where S_{i,j,t}(H) is the normalized generalized variance share of ticker i's H-step
-        forecast error variance due to shocks to ticker j, from the VAR fitted on the `window`
-        observations up to t, and N the number of tickers. Both are decimals.
+        Where $$S_{i,j,t}(H)$$ is the normalized generalized variance share of ticker i's H-step forecast error variance
+        due to shocks to ticker j, from the VAR fitted on the window of observations up to t, and N the number of
+        tickers. The Total Connectedness and the Net Connectedness are decimals.
+
+        A total connectedness that jumps marks a period in which shocks travel between the tickers (2008 in Diebold and
+        Yilmaz, 2012);
+        a ticker whose net connectedness turns positive becomes a transmitter of shocks.
 
         For more information about the method, see the following papers:
 
@@ -2074,6 +2194,9 @@ class ForecastingEconometrics:
         Notes:
         - Every date fits a VAR and decomposes it, which takes a few thousandths of a second, so five years of
         daily data take about ten seconds.
+        - Every window holds 200 observations by default, and its VAR is fitted on every ticker's column (Return by
+          default) with 1 lag by default, with H the number of periods (10 by default).
+        - Related measures: `get_connectedness`.
 
         As an example:
 
@@ -2130,31 +2253,45 @@ class ForecastingEconometrics:
         it: how the prices move back towards their long-run equilibrium while following their
         short-run dynamics.
 
-        The model is fitted with statsmodels' VECM.
+        A Vector Error Correction Model (VECM) describes prices that are cointegrated: each wanders on its own, but a
+        combination of them returns to a long-run equilibrium. It keeps a VAR's short-run dynamics while also letting
+        each asset's price change react to how far the system sits from that equilibrium, the cointegrating
+        relationships among the tickers.
 
-        Also known as: VECM, error correction model (for the multivariate/cointegrated
-        case).
-
-        A VECM keeps a VAR's short-run dynamics while ALSO letting each asset's price
-        change react to how far the system currently sits from its long-run
-        equilibrium (the cointegrating relationship(s) among the tickers, taken from
-        `cointegration_model.get_johansen_cointegration`) -- see
-        `time_series_model.get_vecm_forecast` for the full formula, estimation method
-        and verification notes.
-
-        The formula is as follows:
+        The formula for the Vector Error Correction Model is as follows:
 
         - Delta Y_t = alpha * beta' * Y(t-1) + sum(i=1..k, Gamma_i * Delta Y(t-i)) + c + epsilon_t
 
-        with Y_t every ticker's `column` level (Adj Close by default), k = `lags` (1 by default)
-        and c a constant outside the cointegrating relation (statsmodels VECM with an
-        unrestricted constant), fitted by Maximum Likelihood. The rank r, the number of columns
-        of alpha and beta, is the number of leading Johansen trace statistics (with a constant
-        and `lags` lagged differences) that exceed their critical value at `significance` (5% by
-        default); r = 0 raises an error. The forecast runs the fitted recursion forward
-        `forecast_steps` periods, in levels.
+        Where $$Y_t$$ holds every ticker's level and $$Delta Y_t$$ its change, $$beta' * Y(t-1)$$ are the deviations from
+        the cointegrating relations, $$alpha$$ how strongly each price reacts to them, $$Gamma_i$$ the short-run
+        coefficients of k lags and c a constant outside the cointegrating relation (an unrestricted constant), fitted by
+        Maximum Likelihood. The rank r, the number of columns of alpha and beta, is the number of leading Johansen trace
+        statistics (with a constant and the lagged differences) that exceed their critical value at the significance
+        level, at least one. The forecast runs the fitted recursion forward, in levels.
+
+        Engle and Granger (1987) showed that cointegrated series always have such an error-correction form, and
+        Johansen (1988, 1991) gave the maximum likelihood estimates of alpha and beta and the trace test that sets the
+        rank. Reading the result starts from alpha: a ticker with a large adjustment coefficient does the correcting
+        when the system is away from equilibrium, while one with an adjustment close to zero leads and the others
+        follow it. A forecast from a VECM therefore bends back towards the equilibrium relation, unlike a forecast of
+        each price on its own, and the further the latest prices sit from that relation, the stronger the pull in the
+        first steps.
+
+        The model stands or falls with the cointegration. The trace test has low power in short samples and is
+        sensitive to the lag length and the deterministic terms, so the rank, and with it the forecast, can change
+        with a few more observations or one more lag; a relation found in one window can break in the next, as when a
+        merger, index change or change in business model separates two stocks that moved together before. With the
+        rank r, any r combinations of the cointegrating vectors describe the same equilibrium, so the individual
+        coefficients of beta are only meaningful after a normalization. The model is fitted on price levels, not
+        returns, so the input needs to be the levels of series that are themselves non-stationary; for tickers that
+        are not cointegrated, a Vector Autoregression on their returns is the model to use.
+
+        Also known as: VECM, vector error correction model.
 
         For more information, see the following papers:
+
+        - Johansen, S. (1988). "Statistical Analysis of Cointegration Vectors." Journal of Economic
+          Dynamics and Control, 12(2-3), 231-254.
 
         - Engle, R.F. and Granger, C.W.J. (1987). "Co-integration and Error Correction: Representation,
           Estimation, and Testing." Econometrica, 55(2), 251-276.
@@ -2198,10 +2335,12 @@ class ForecastingEconometrics:
             returns instead.
 
         Notes:
-        - The method retrieves historical price data based on the specified `period`
-        for every ticker in the Toolkit instance and fits the VECM jointly across all
-        of them.
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).
+        - $$Y_t$$ is every ticker's column level (Adj Close by default), with $$k = 1$$ lag and a significance level of 5%
+          by default.
+        - The model is fitted with statsmodels' VECM. The model function `time_series_model.get_vecm_forecast` explains
+          the formula, the estimation and its verification in more depth, and the cointegrating relationships come
+          from `cointegration_model.get_johansen_cointegration`.
 
         As an example:
 
@@ -2261,31 +2400,33 @@ class ForecastingEconometrics:
         A forecast error measure sums up how far a forecast lies from the values it forecasts in one number, in the
         units of the series itself. Here it compares two tickers directly, one taken as the forecast of the other: a
         simple, tracking-error style measure of how closely two series move together, such as a fund and its index or
-        two listings of the same asset. A lower value means the two series track each other more closely. Both measures
-        are per period, so a daily value is usually multiplied by the square root of 252 to annualize it.
+        two listings of the same asset. A lower value means the two series track each other more closely. On returns the
+        measure is per period, so a daily value is multiplied by the square root of 252 to annualize it, as a tracking
+        error is; on prices it stays in price units and has no annual equivalent.
 
-        The Root Mean Squared Error (RMSE) is the square root of the average squared difference between the two series.
-        It is the forecast error measure that least squares minimizes and the one behind most model comparisons.
+        The Root Mean Squared Error (RMSE) is the square root of the average squared difference between a series and its
+        forecast, here a second ticker. It is the forecast error measure that least squares minimizes.
 
         The formula for the Root Mean Squared Error is as follows:
 
         - RMSE = sqrt(sum(t=1..n, (a_t - b_t)^2) / n)
 
-        Where a_t and b_t are the values of the two series on the n dates where both have one. Squaring the differences
-        makes the Root Mean Squared Error dominated by a few large gaps. For a fund against its index it comes close to
-        the tracking error but is not the same: the tracking error is the standard deviation of the return differences,
-        which leaves out their average, while the Root Mean Squared Error includes it.
+        Where $$a_t$$ and $$b_t$$ are the values of the two series on the n dates where both have one. Squaring the
+        differences makes the Root Mean Squared Error dominated by a few large gaps. For a fund against its index it comes
+        close to the tracking error but is not the same: the tracking error is the standard deviation of the return
+        differences, which leaves out their average, while the Root Mean Squared Error includes it.
 
-        The Mean Absolute Error (MAE) is the average absolute difference between the two series: every difference counts
-        in proportion to its size.
+        The Mean Absolute Error (MAE) is the average absolute difference between a series and its forecast, here a second
+        ticker: every difference counts in proportion to its size.
 
         The formula for the Mean Absolute Error is as follows:
 
         - MAE = sum(t=1..n, abs(a_t - b_t)) / n
 
-        Where a_t and b_t are the values of the two series on the n dates where both have one. As it does not square the
-        differences, the Mean Absolute Error is less sensitive to occasional outliers than the Root Mean Squared Error,
-        and it is never larger than it: the gap between the two shows how uneven the differences are.
+        Where $$a_t$$ and $$b_t$$ are the values of the two series on the n dates where both have one. As it does not
+        square the differences, the Mean Absolute Error is less sensitive to occasional outliers than the Root Mean
+        Squared Error, and it is never larger than it: the gap between the Mean Absolute Error and the Root Mean Squared
+        Error shows how uneven the differences are.
 
         For more information, see the following paper:
 
@@ -2293,8 +2434,8 @@ class ForecastingEconometrics:
         Measures of Forecast Accuracy." International Journal of Forecasting, 22(4), 679-688.
 
         Also known as:
-        - Root Mean Squared Error: RMSE, RMSD, root mean squared deviation, forecast accuracy
-        - Mean Absolute Error: MAE, MAD, mean absolute deviation
+        - Root Mean Squared Error: RMSE, RMSD, root mean squared deviation
+        - Mean Absolute Error: MAE
 
         Referenced against:
         - statsmodels, rmse (Root Mean Squared Error): https://www.statsmodels.org/stable/generated/statsmodels.tools.eval_measures.rmse.html
@@ -2321,7 +2462,7 @@ class ForecastingEconometrics:
             `(Ticker A, Ticker B)` pair.
 
         Notes:
-        - The series a_t and b_t are the two tickers' `column` (Return by default).
+        - The series $$a_t$$ and $$b_t$$ are the two tickers' `column` (Return by default).
         - The tracking error is `Performance.get_tracking_error`. To evaluate a forecasting model (ARIMA or
           VAR) rather than one asset as a naive forecast of another, use `get_out_of_sample_validation`.
 
@@ -2342,11 +2483,11 @@ class ForecastingEconometrics:
 
         Which returns:
 
-        |                      |   RMSE |
-        |:---------------------|-------:|
-        | ('IVV', 'VOO')       | 0.0004 |
-        | ('IVV', 'Benchmark') | 0.0009 |
-        | ('VOO', 'Benchmark') | 0.001  |
+        |     |           |   RMSE |
+        |:----|:----------|-------:|
+        | IVV | VOO       | 0.0004 |
+        | IVV | Benchmark | 0.0009 |
+        | VOO | Benchmark | 0.001  |
         """
         check_option("method", method, ("rmse", "mae"))
 
@@ -2401,36 +2542,27 @@ class ForecastingEconometrics:
         Calculate the out-of-sample forecast error of an ARIMA or VAR forecast of every ticker:
         its RMSE and MAE on a holdout the model was not fitted on.
 
-        The model is fitted only on a training portion of the history, forecasts the held-out
-        remainder, and the forecast is scored against what actually happened.
+        Out-of-sample validation measures how well a model forecasts data it was not fitted on. The model is fitted
+        only on a training portion of the history and forecasts the held-out remainder, and the forecast is scored
+        against what actually happened with the Root Mean Squared Error (RMSE) and the Mean Absolute Error (MAE).
 
-        Also known as: hold-out validation, train/test split validation.
+        The model is either an ARIMA fitted on each ticker's own training series, or a VAR fitted on the training
+        series of each ticker together with the other tickers, of which only the ticker's own forecast is scored
+        against its holdout.
 
-        See `forecast_evaluation_model.get_out_of_sample_validation` for the general
-        harness this wraps. Since that function takes a raw Python callable (not
-        serializable for e.g. the MCP-facing tool layer), this controller method
-        instead hardcodes the choice between the two forecasting models:
-
-        - ARIMA: `time_series_model.get_arima_forecast` is fit on each
-          ticker's own training-period series (`p`, `d`, `q`, `add_constant`
-          control the model, same as `get_arima_forecast`).
-        - VAR: `time_series_model.get_var_forecast` is fit on the
-          training-period series of each ticker together with `other_tickers`
-          (`lags` controls the VAR order, defaulting to every other ticker in the
-          Toolkit instance if not given); only that ticker's own forecast column
-          is scored against its holdout.
-
-        The formula is as follows:
+        The formula for the out-of-sample validation is as follows:
 
         - Training Size = floor(`train_fraction` * n)
         - RMSE = sqrt(sum((Y_t - hat(Y_t))^2) / H)
         - MAE = sum(abs(Y_t - hat(Y_t))) / H
 
-        with the training sample the first observations (80% by default) of the `column` level
-        (Adj Close by default) and the remaining H observations the holdout, over which both
-        sums run. hat(Y_t) is the H-step forecast of the model fitted on the training sample
-        only, an ARIMA(p, d, q) (ARIMA(1, 1, 1) by default) or a VAR(`lags`) on the ticker and
-        `other_tickers`.
+        Where n is the number of observations, the training sample the first of them, $$Y_t$$ the level of the series and
+        $$hat(Y_t)$$ the H-step forecast of the model fitted on the training sample only, over the remaining H
+        observations of the holdout, over which both sums run.
+
+        Both errors are in the units of the series, and a lower value means a more accurate forecast.
+
+        Also known as: hold-out validation, train/test split validation.
 
         For more information, see the following papers:
 
@@ -2487,6 +2619,14 @@ class ForecastingEconometrics:
         Notes:
         - Requires statsmodels for the ARIMA model, the default; the VAR model does not
         (`pip install financetoolkit[econometrics]`).
+        - The training sample is the first 80% by default of the column level (Adj Close by default). The ARIMA model
+          (`time_series_model.get_arima_forecast`) is an ARIMA(1, 1, 1) by default, with p, d, q and `add_constant` as in
+          `get_arima_forecast`. The VAR model (`time_series_model.get_var_forecast`) has the order lags and uses
+          `other_tickers`, by default every other ticker in the Toolkit instance.
+        - The model function `forecast_evaluation_model.get_out_of_sample_validation` is the general harness. It takes a
+          Python callable, which cannot pass through the MCP-facing tool layer, so the choice between the two models
+          is fixed here.
+        - Related measures: `get_arima_forecast`, `get_var_forecast`, `get_forecast_error`.
 
         As an example:
 
@@ -2606,34 +2746,36 @@ class ForecastingEconometrics:
         Calculate Berkowitz's likelihood ratio test of the one-period-ahead density forecasts of a return model:
         whether the forecast distributions match the returns in mean, variance and independence.
 
-        A Value at Risk backtest only looks at one quantile; a density forecast says how likely every return
-        is. The test transforms each realized return with the distribution function of its forecast (the
-        probability integral transform, PIT), which is uniform and independent over time when the forecasts
-        are right, takes the normal quantile of the PITs and tests whether those are independent standard
-        normal: a mean away from 0 means the forecasts are biased, a standard deviation above 1 that they
-        understate the risk and an autocorrelation that they miss its dynamics. With a tail probability, only
-        the tail below that quantile is tested, the part a Value at Risk at that level depends on.
+        Berkowitz's test asks whether the one-period-ahead density forecasts of a return model are right: the null
+        hypothesis is that the forecast distributions match the returns in mean, variance and independence, the
+        alternative that they do not. A Value at Risk backtest only looks at one quantile, while a density forecast
+        says how likely every return is.
 
-        The formula is as follows (with the default GARCH model and daily returns, for which the window is 504):
+        The test transforms each realized return with the distribution function of its forecast (the probability
+        integral transform, PIT), which is uniform and independent over time when the forecasts are right. It takes
+        the normal quantile of the PITs and tests with a likelihood ratio whether those are independent standard
+        normal. With a tail probability, only the tail below that quantile is tested, the part a Value at Risk at that
+        level depends on.
+
+        The formula for the Berkowitz test, with the default GARCH model and daily returns, for which the window is
+        504, is as follows:
 
         - PIT_t = F((Return_t - Mu) / Volatility_t)
         - z_t = Phi_inv(PIT_t)
         - z_t - mu = rho * (z(t-1) - mu) + epsilon_t
         - Berkowitz Statistic = -2 * (ln(L(0, 1, 0)) - ln(L(hat(mu), hat(sigma), hat(rho))))
-        - q = Phi_inv(alpha)
         - Berkowitz Statistic_alpha = -2 * (ln(L(0, 1)) - ln(L(hat(mu), hat(sigma))))
 
-        The PITs come from a GARCH(1, 1) with normal innovations fitted on the 504 returns before
-        t, refitted every 21 returns, and epsilon_t is normal with mean 0 and variance sigma^2.
-        The Berkowitz Statistic is compared with a chi-squared distribution with 3 degrees of
-        freedom. With alpha, every z_t above q is censored at q, the AR(1) term is left out and
-        the statistic is compared with a chi-squared distribution with 2 degrees of freedom.
+        Where F is the distribution function of the standardized innovations with their fitted Shape and Skew, Mu the mean
+        and $$Volatility_t$$ the volatility forecast, $$Phi_inv$$ the standard normal quantile function, $$epsilon_t$$
+        normal with mean 0 and variance $$sigma^2$$, L the exact Gaussian AR(1) likelihood and $$alpha$$ the tail
+        probability. The PITs come from a GARCH(1, 1) with normal innovations fitted on the 504 returns before t, refitted
+        every 21 returns. The Berkowitz Statistic is compared with a chi-squared distribution with 3 degrees of freedom.
+        With alpha, every $$z_t$$ above $$q = Phi_inv(alpha)$$ is censored at q, the AR(1) term is left out and the
+        statistic is compared with a chi-squared distribution with 2 degrees of freedom.
 
-        Where L is the exact Gaussian AR(1) likelihood (see `forecast_evaluation_model.get_berkowitz_test`) and F
-        the distribution function of the standardized innovations with their fitted Shape and Skew.
-        The Gaussian model uses a normal distribution with the mean and standard deviation (ddof=1) of the
-        `window` returns before t and the EWMA model a normal distribution with mean zero and the RiskMetrics
-        variance with decay `lambda_`.
+        A low p-value rejects the forecasts: a mean away from 0 means they are biased, a standard deviation above 1
+        that they understate the risk and an autocorrelation that they miss its dynamics.
 
         For more information about the method, see the following papers:
 
@@ -2690,6 +2832,10 @@ class ForecastingEconometrics:
         observation, the statistic here maximizes the exact likelihood of the paper, which differs by about 1%
         of the statistic on 800 observations.
         - A GARCH fit takes one to five seconds per asset and every refit a fraction of a second.
+        - The Gaussian model uses a normal distribution with the mean and standard deviation (with $$n - 1$$ in the
+          denominator) of the window of returns before t, and the EWMA model a normal distribution with mean zero and the
+          RiskMetrics variance with the decay lambda_.
+        - The model function `forecast_evaluation_model.get_berkowitz_test` gives the exact Gaussian AR(1) likelihood L.
 
         As an example:
 
@@ -2797,15 +2943,19 @@ class ForecastingEconometrics:
         Calculate the nonparametric density forecast test of Hong and Li: whether the one-period-ahead forecast
         densities of a return model have the right shape and capture the dependence of the returns.
 
-        Correct density forecasts turn the realized returns into probability integral transforms (PITs) that
-        are independent and uniform on (0, 1), so every pair of a PIT and the PIT j periods before it is spread
-        evenly over the unit square. The test estimates the joint density of those pairs with a kernel and
-        measures how far it is from flat, for every lag: a forecast density of the wrong shape (too thin
-        tails, a missed skew) and dependence the model misses (volatility clustering it does not follow) both
-        move it away. Where `get_berkowitz_test` checks the mean, variance and first autocorrelation of the
-        normal quantiles of the PITs, this test looks at the whole joint density.
+        The nonparametric density forecast test of Hong and Li asks whether the one-period-ahead forecast densities of
+        a return model have the right shape and capture the dependence of the returns: the null hypothesis is that the
+        probability integral transforms (PITs) of the returns are independent and uniform on (0, 1), the alternative
+        that they are not. Where the Berkowitz test checks the mean, variance and first autocorrelation of the normal
+        quantiles of the PITs, this test looks at their whole joint density.
 
-        The formula is as follows (with the default GARCH model and daily returns, for which the window is 504):
+        Under correct density forecasts every pair of a PIT and the PIT j periods before it is spread evenly over the
+        unit square. The test estimates the joint density of those pairs with a kernel and measures how far it is from
+        flat, for every lag: a forecast density of the wrong shape (too thin tails, a missed skew) and dependence the
+        model misses (volatility clustering it does not follow) both move it away.
+
+        The formula for the Hong-Li test, with the default GARCH model and daily returns, for which the window is 504,
+        is as follows:
 
         - PIT_t = F((Return_t - Mu) / Volatility_t)
         - g_j(x_1, x_2) = sum(K_h(x_1, PIT_t) * K_h(x_2, PIT(t-j))) / (n - j)
@@ -2814,18 +2964,16 @@ class ForecastingEconometrics:
         - Q(j) = h * ((n - j) * M(j) - A_h) / sqrt(V_0)
         - W = sum(j=1..`lags`, Q(j)) / sqrt(`lags`)
 
-        The PITs come from a GARCH(1, 1) with normal innovations fitted on the 504 returns before
-        t, refitted every 21 returns (see `get_berkowitz_test`). K_h is the boundary-modified
-        quartic kernel and S the standard deviation of the PITs. M(j) is the double integral
-        over x_1 and x_2 on the unit square. Q(j) is computed for j = 1, ..., `lags` and W is the
+        Where the PITs come from a GARCH(1, 1) with normal innovations fitted on the 504 returns before t and refitted
+        every 21 returns, as in the Berkowitz test. $$g_j$$ is the kernel estimate of the joint density at lag j over n
+        PITs, $$K_h$$ the boundary-modified quartic kernel with the bandwidth h and S the standard deviation of the PITs.
+        $$M(j)$$ is the double integral over $$x_1$$ and $$x_2$$ on the unit square, and $$A_h$$ and $$V_0$$ are the
+        centring and scaling constants of Hong and Li (2005). $$Q(j)$$ is computed for every lag j and W is the
         portmanteau statistic.
 
-        Where A_h and V_0 are the centring and scaling constants of Hong and Li (2005), see
-        `forecast_evaluation_model.get_hong_li_test`. Only large values reject. The statistics are standard normal
-        under the null only as the sample grows, and slowly, so the p-values come from their distribution
-        simulated under the null (independent uniform PITs) for the same number of PITs and lags, see
-        `forecast_evaluation_model.get_hong_li_p_value`. The Gaussian and EWMA models give the density
-        forecasts of `get_berkowitz_test`.
+        Only large values reject. The statistics are standard normal under the null only as the sample grows, and
+        slowly, so the p-values come from their distribution simulated under the null (independent uniform PITs) for
+        the same number of PITs and lags.
 
         For more information about the method, see the following papers:
 
@@ -2834,8 +2982,7 @@ class ForecastingEconometrics:
         - Diebold, F.X., Gunther, T.A. and Tay, A.S. (1998). "Evaluating Density Forecasts with Applications to
         Financial Risk Management." International Economic Review, 39(4), 863-883.
 
-        Also known as: Hong-Li test, nonparametric density forecast test, PIT independence and uniformity
-        test, HL portmanteau test.
+        Also known as: Hong-Li portmanteau test.
 
         Shares similar logic:
         - rugarch (R), HLTest: https://github.com/cran/rugarch/blob/1.5-6/R/rugarch-tests.R#L607
@@ -2877,15 +3024,21 @@ class ForecastingEconometrics:
         - The statistic follows rugarch's HLTest as its documentation defines it. Unlike HLTest, which compares
         the statistics with the standard normal distribution, the p-values come from the simulated null
         distribution.
-        - The asymptotic normal distribution is reached slowly: on simulated independent uniform PITs every Q(j)
+        - The asymptotic normal distribution is reached slowly: on simulated independent uniform PITs every $$Q(j)$$
         has a mean of about 0 and a standard deviation of about 1.2 at 500 to 2,000 observations, and as the
-        Q(j) share the estimate of the marginal density of the PITs (a correlation of about 0.45), W has one of
+        $$Q(j)$$ share the estimate of the marginal density of the PITs (a correlation of about 0.45), W has one of
         about 1.8 with 4 lags. Compared with the standard normal distribution W would reject a correct model at
         5% about 16% to 20% of the time; with the simulated null distribution about 4.4% (1,000 PITs). The
         simulation treats the PITs as those of a known model: estimating the model parameters does not change
         the asymptotic distribution (Hong and Li, 2005), and the GARCH parameters here come from the returns
         before each forecast.
         - A GARCH fit takes one to five seconds per asset and every refit a fraction of a second.
+        - The lags run from 1 to 4 by default. The Gaussian and EWMA models give the density forecasts of
+          `get_berkowitz_test`.
+        - The model functions `forecast_evaluation_model.get_hong_li_test` and
+          `forecast_evaluation_model.get_hong_li_p_value` give the constants $$A_h$$ and $$V_0$$ and the simulated
+          p-values.
+        - Related measures: `get_berkowitz_test`.
 
         As an example:
 
@@ -2977,9 +3130,10 @@ class ForecastingEconometrics:
         chance: the null hypothesis is that the forecast and the return are independent, the one-sided alternative that
         the forecast gets the direction right more often (or, weighted by size, earns more) than chance. A forecast that
         is right about the sign more than half of the time is not necessarily useful: in a rising market a forecast that
-        is always positive is right on most days. These tests compare the forecast with what an uninformed forecast with
-        the same share of positive calls would achieve. The forecast is by default time-series momentum (Moskowitz, Ooi
-        and Pedersen, 2012), the average of the w returns before period t, a year of returns by default:
+        is always positive is right on most days. A directional accuracy test compares the forecast with what an
+        uninformed forecast with the same share of positive calls would achieve. The forecast is by default time-series
+        momentum (Moskowitz, Ooi and Pedersen, 2012), the average of the w returns before period t, a year of returns by
+        default:
 
         - Forecast_t = sum(i=1..w, Return(t-i)) / w
 
@@ -2991,14 +3145,14 @@ class ForecastingEconometrics:
         rewards a forecast for agreeing with the trend of the market, and needs no assumption on the distribution of the
         returns.
 
-        The formula for the Pesaran-Timmermann Test starts from whether each forecast Forecast_t has the sign of the
-        return Return_t that follows:
+        The formula for the Pesaran-Timmermann Test starts from whether each forecast $$Forecast_t$$ has the sign of the
+        return $$Return_t$$ that follows:
 
         - I_t = 1 if Forecast_t * Return_t > 0
         - I_t = 0 if Forecast_t * Return_t <= 0
 
-        The share of correct signs P over the n periods is compared with P_star, the share expected if forecasts and
-        returns were independent, with P_y and P_x the shares of positive returns and of positive forecasts:
+        The share of correct signs P over the n periods is compared with $$P_star$$, the share expected if forecasts and
+        returns were independent, with $$P_y$$ and $$P_x$$ the shares of positive returns and of positive forecasts:
 
         - P = sum(t=1..n, I_t) / n
         - P_star = P_y * P_x + (1 - P_y) * (1 - P_x)
@@ -3013,7 +3167,7 @@ class ForecastingEconometrics:
 
         - Pesaran Timmermann Statistic = (P - P_star) / sqrt(V(P) - V(P_star))
 
-        It is standard normal under the null hypothesis, and the p-value is one-sided, with Phi the standard normal
+        It is standard normal under the null hypothesis, and the p-value is one-sided, with $$Phi$$ the standard normal
         distribution function:
 
         - P Value = 1 - Phi(Pesaran Timmermann Statistic)
@@ -3028,7 +3182,7 @@ class ForecastingEconometrics:
         Pesaran-Timmermann Test does not.
 
         The formula for the Anatolyev-Gerko Test starts from the average return A of a position that is long when the
-        forecast Forecast_t is positive and short when it is negative, over the n periods with returns Return_t:
+        forecast $$Forecast_t$$ is positive and short when it is negative, over the n periods with returns $$Return_t$$:
 
         - A = sum(t=1..n, sign(Forecast_t) * Return_t) / n
 
@@ -3047,7 +3201,7 @@ class ForecastingEconometrics:
 
         - Anatolyev Gerko Statistic = (A - B) / sqrt(V)
 
-        It is standard normal under the null hypothesis, and the p-value is one-sided, with Phi the standard normal
+        It is standard normal under the null hypothesis, and the p-value is one-sided, with $$Phi$$ the standard normal
         distribution function:
 
         - P Value = 1 - Phi(Anatolyev Gerko Statistic)
@@ -3066,8 +3220,8 @@ class ForecastingEconometrics:
         Series Momentum." Journal of Financial Economics, 104(2), 228-250.
 
         Also known as:
-        - Pesaran-Timmermann Test: PT test, directional accuracy test, market timing test, sign test, DAC test
-        - Anatolyev-Gerko Test: AG test, excess profitability test, trading test of predictability
+        - Pesaran-Timmermann Test: PT test, directional accuracy test
+        - Anatolyev-Gerko Test: AG test, excess profitability test
 
         Referenced against:
         - rugarch (R), DACTest (Pesaran-Timmermann Test, Anatolyev-Gerko Test): https://github.com/cran/rugarch/blob/1.5-6/R/rugarch-tests.R#L384
@@ -3099,7 +3253,7 @@ class ForecastingEconometrics:
         - Every forecast only uses the returns before it, and each asset uses its own return history.
         - A return or forecast of exactly zero counts as a wrong sign in P and as no position in A.
         - The window w is `window` (a year of returns by default, 252 for daily returns). The
-          autoregressive forecast predicts each return with a + b * Return_(t-1), the least-squares AR(1)
+          autoregressive forecast predicts each return with $$a + b * Return(t-1)$$, the least-squares AR(1)
           over the `window` pairs of returns before it.
 
         As an example:
@@ -3173,14 +3327,19 @@ class ForecastingEconometrics:
         Calculate the Model Confidence Set (MCS) of Hansen, Lunde and Nason: the volatility forecasting models
         that cannot be told apart from the best one.
 
-        The Diebold-Mariano test compares two forecasts; the MCS compares any number of them. Every model forecasts
-        the next period's variance of each asset from the returns before it, and its loss against the squared return
-        is recorded. Starting from all models, the MCS tests whether they are equally good and, if not, eliminates
+        The Model Confidence Set (MCS) of Hansen, Lunde and Nason holds the forecasting models that cannot be told
+        apart from the best one. The Diebold-Mariano test compares two forecasts; the MCS compares any number of them.
+        Starting from all models, it tests whether they are equally good, the null hypothesis, and if not eliminates
         the worst and tests again, until the remaining models cannot be told apart. The models left over form a set
-        that contains the best model with a probability of at least 1 - alpha; the MCS p-value of a model says at
-        which size it would leave the set.
+        that contains the best model with a probability of at least $$1 - alpha$$.
 
-        The formula is as follows (with the default max statistic, QLIKE loss and daily returns):
+        Here every model forecasts the next period's variance of each asset from the returns before it, and its loss
+        against the squared return is recorded. The squared-error loss and QLIKE rank volatility forecasts correctly
+        with the squared return as a noisy proxy of the true variance (Patton, 2011); QLIKE (written without the terms
+        that do not depend on the forecast) is less sensitive to the largest returns.
+
+        The formula for the Model Confidence Set, with the default max statistic, QLIKE loss and daily returns, is as
+        follows:
 
         - Loss_{i,t} = Return_t^2 / Forecast_{i,t} + ln(Forecast_{i,t})
         - d_i = mean(Loss_i) - sum(j=1..m, mean(Loss_j)) / m
@@ -3190,26 +3349,23 @@ class ForecastingEconometrics:
         - I_b = 0 if T_b < T
         - P Value = sum(b=1..B, I_b) / B
 
-        The squared loss is (Return_t^2 - Forecast_{i,t})^2 instead. The p-value is over B
-        stationary bootstrap resamples. While the p-value is below alpha, the model with the
-        largest t_i is eliminated and the test repeated; the MCS P-Value of a model is the
-        largest p-value of the steps up to its elimination (1 for the last model).
+        Where $$Loss_{i,t}$$ is the loss of model i in period t, m the number of models still in the set, $$var(d_i)$$ the
+        bootstrap variance of $$d_i$$ and $$T_b$$ the statistic of the b-th of B stationary bootstrap resamples, centred
+        at the full sample. The squared loss is $$(Return_t^2 - Forecast_{i,t})^2$$ instead, and the range statistic takes
+        the largest $$abs(t_{i,j})$$ of all pairs. While the p-value is below alpha, the model with the largest $$t_i$$ is
+        eliminated and the test repeated.
 
-        Where m is the number of models still in the set, var(d_i) the bootstrap variance of d_i and T_b the
-        statistic of the b-th resample centered at the full sample (see
-        `forecast_evaluation_model.get_model_confidence_set`, also for the range statistic, the largest |t_ij|
-        of all pairs). The forecasts of the models are:
+        The forecasts of the models are:
 
-        - EWMA: the RiskMetrics variance λ·σₜ₋₁² + (1 - λ)·rₜ₋₁² with λ = `lambda_`
-        - Rolling: the sample variance (ddof=1) of the `window` returns before t
-        - GARCH, GJR-GARCH and the other models of `Risk.get_garch`: the one-step variance of the GARCH-family model
-          with a constant mean and normal innovations (quasi-maximum likelihood), refitted every `refit_every`
-          returns on the `garch_window` returns before t
+        - EWMA: the RiskMetrics variance λ·σₜ₋₁² + (1 - λ)·rₜ₋₁² with λ the decay
+        - Rolling: the sample variance (with $$n - 1$$ in the denominator) of a window of returns before t
+        - GARCH, GJR-GARCH and the other GARCH-family models of the risk module: the one-step variance of the model
+          with a constant mean and normal innovations (quasi-maximum likelihood), refitted at a fixed interval on a
+          window of returns before t
 
-        Every model is compared on the dates all of them have a forecast. The squared-error loss and QLIKE rank
-        volatility forecasts correctly with the squared return as a noisy proxy of the true variance (Patton
-        2011); QLIKE (written without the terms that do not depend on the forecast) is less sensitive to the
-        largest returns.
+        The MCS P-Value of a model is the largest p-value of the steps up to its elimination (1 for the last model):
+        it says at which size the model would leave the set. Every model is compared on the dates all of them have a
+        forecast.
 
         For more information about the method, see the following papers:
 
@@ -3218,7 +3374,7 @@ class ForecastingEconometrics:
         - Patton, A.J. (2011). "Volatility Forecast Comparison Using Imperfect Volatility Proxies." Journal of
         Econometrics, 160(1), 246-256.
 
-        Also known as: MCS, model confidence set, Hansen-Lunde-Nason test, forecast model selection.
+        Also known as: MCS, Hansen-Lunde-Nason procedure.
 
         Referenced against:
         - arch, MCS: https://bashtage.github.io/arch/multiple-comparison/generated/arch.bootstrap.MCS.html
@@ -3267,6 +3423,10 @@ class ForecastingEconometrics:
         the time at an alpha of 0.1 with four equally good models over 250 periods, against 8% for the max
         statistic), a property of the range statistic with the stationary bootstrap that arch's MCS shares;
         prefer the max statistic for short samples.
+        - alpha is 0.1 and B 1,000 by default.
+        - The model function `forecast_evaluation_model.get_model_confidence_set` explains the max and range statistics
+          in more depth.
+        - Related measures: `get_diebold_mariano_test`.
 
         As an example:
 
@@ -3285,16 +3445,16 @@ class ForecastingEconometrics:
 
         Which returns:
 
-        |                    |   Average Loss |   MCS P-Value | In Confidence Set   |   Rank |
-        |:-------------------|---------------:|--------------:|:--------------------|-------:|
-        | ('QQQ', 'gjr')     |        -7.7142 |         1     | True                |      1 |
-        | ('QQQ', 'garch')   |        -7.68   |         0.115 | True                |      2 |
-        | ('QQQ', 'ewma')    |        -7.67   |         0.115 | True                |      3 |
-        | ('QQQ', 'rolling') |        -7.6442 |         0.088 | False               |      4 |
-        | ('TLT', 'ewma')    |        -8.2518 |         1     | True                |      1 |
-        | ('TLT', 'gjr')     |        -8.2426 |         0.598 | True                |      2 |
-        | ('TLT', 'garch')   |        -8.2414 |         0.598 | True                |      3 |
-        | ('TLT', 'rolling') |        -8.2155 |         0.095 | False               |      4 |
+        |     |         |   Average Loss |   MCS P-Value | In Confidence Set   |   Rank |
+        |:----|:--------|---------------:|--------------:|:--------------------|-------:|
+        | QQQ | gjr     |        -7.7142 |         1     | True                |      1 |
+        | QQQ | garch   |        -7.68   |         0.115 | True                |      2 |
+        | QQQ | ewma    |        -7.67   |         0.115 | True                |      3 |
+        | QQQ | rolling |        -7.6442 |         0.088 | False               |      4 |
+        | TLT | ewma    |        -8.2518 |         1     | True                |      1 |
+        | TLT | gjr     |        -8.2426 |         0.598 | True                |      2 |
+        | TLT | garch   |        -8.2414 |         0.598 | True                |      3 |
+        | TLT | rolling |        -8.2155 |         0.095 | False               |      4 |
         """
         validate_alpha(alpha)
         period = period if period else "daily"
@@ -3428,15 +3588,15 @@ class ForecastingEconometrics:
         it leaves out the tickers that are clearly worse than the benchmark, which would otherwise widen the
         distribution of the best one and make the test conservative.
 
-        The formula for the Superior Predictive Ability Test starts from the excess return d_{k,t} of every ticker k
+        The formula for the Superior Predictive Ability Test starts from the excess return $$d_{k,t}$$ of every ticker k
         over the benchmark in period t and its average over the n periods:
 
         - d_{k,t} = Return_{k,t} - Benchmark Return_t
         - bar(d_k) = sum(t=1..n, d_{k,t}) / n
 
-        The variance of sqrt(n) * bar(d_k) under the stationary bootstrap, hat(omega_k)^2, weighs the autocovariances
-        gamma_i of the excess returns at lag i with the weights kappa(n, i) the bootstrap gives them, with q one over
-        the average block length:
+        The variance of $$sqrt(n) * bar(d_k)$$ under the stationary bootstrap, $$hat(omega_k)^2$$, weighs the
+        autocovariances $$gamma_i$$ of the excess returns at lag i with the weights $$kappa(n, i)$$ the bootstrap gives
+        them, with q one over the average block length:
 
         - hat(omega_k)^2 = gamma_0 + 2 * sum(i=1..n-1, kappa(n, i) * gamma_i)
         - kappa(n, i) = (1 - i / n) * (1 - q)^i + (i / n) * (1 - q)^(n - i)
@@ -3446,8 +3606,8 @@ class ForecastingEconometrics:
 
         - T = max(max(sqrt(n) * bar(d_k) / hat(omega_k)), 0)
 
-        Each bootstrap resample b gives the average excess return bar(d_{k,b}) of every ticker, recentered by hat(mu_k)
-        to impose the null hypothesis:
+        Each bootstrap resample b gives the average excess return $$bar(d_{k,b})$$ of every ticker, recentered by
+        $$hat(mu_k)$$ to impose the null hypothesis:
 
         - T_b = max(max(sqrt(n) * (bar(d_{k,b}) - hat(mu_k)) / hat(omega_k)), 0)
 
@@ -3457,8 +3617,8 @@ class ForecastingEconometrics:
         - hat(mu_k) = bar(d_k) if bar(d_k) >= -sqrt(hat(omega_k)^2 / n * 2 * ln(ln(n)))
         - hat(mu_k) = 0 if bar(d_k) < -sqrt(hat(omega_k)^2 / n * 2 * ln(ln(n)))
 
-        The lower and upper p-values bound it, with the recentering at max(bar(d_k), 0) for the lower and at bar(d_k)
-        for the upper:
+        The lower and upper p-values bound it, with the recentering at $$max(bar(d_k), 0)$$ for the lower and at
+        $$bar(d_k)$$ for the upper:
 
         - hat(mu_k) = max(bar(d_k), 0)
         - hat(mu_k) = bar(d_k)
@@ -3473,12 +3633,12 @@ class ForecastingEconometrics:
         after the search. The test says whether one does, not which ones; the Stepwise Multiple Testing Procedure names
         them.
 
-        The Reality Check of White (2000) was the first test of the best of many strategies that accounts for the
-        search: it compares the largest average excess return with its bootstrapped distribution when every strategy is
+        The Reality Check of White (2000) tests the best of many strategies in a way that accounts for the search: it
+        compares the largest average excess return with its bootstrapped distribution when every strategy is
         exactly as good as the benchmark.
 
-        The formula for the Reality Check starts from the excess return d_{k,t} of every ticker k over the benchmark in
-        period t and its average over the n periods:
+        The formula for the Reality Check starts from the excess return $$d_{k,t}$$ of every ticker k over the benchmark
+        in period t and its average over the n periods:
 
         - d_{k,t} = Return_{k,t} - Benchmark Return_t
         - bar(d_k) = sum(t=1..n, d_{k,t}) / n
@@ -3487,7 +3647,7 @@ class ForecastingEconometrics:
 
         - V = max(sqrt(n) * bar(d_k))
 
-        Each bootstrap resample b gives the average excess return bar(d_{k,b}) of every ticker, recentered at its own
+        Each bootstrap resample b gives the average excess return $$bar(d_{k,b})$$ of every ticker, recentered at its own
         average, as if every ticker were exactly as good as the benchmark:
 
         - V_b = max(sqrt(n) * (bar(d_{k,b}) - bar(d_k)))
@@ -3508,26 +3668,26 @@ class ForecastingEconometrics:
         (the familywise error rate) at alpha. Each step tests the tickers not yet found and removes the ones found,
         which makes it more powerful than testing every ticker against the same critical value.
 
-        The formula for the Stepwise Multiple Testing Procedure starts from the excess return d_{k,t} of every ticker k
-        over the benchmark in period t and its average over the n periods:
+        The formula for the Stepwise Multiple Testing Procedure starts from the excess return $$d_{k,t}$$ of every ticker
+        k over the benchmark in period t and its average over the n periods:
 
         - d_{k,t} = Return_{k,t} - Benchmark Return_t
         - bar(d_k) = sum(t=1..n, d_{k,t}) / n
 
-        The statistic T_k of each ticker is its studentized average excess return, with hat(omega_k) the standard
-        deviation of sqrt(n) * bar(d_k) under the stationary bootstrap:
+        The statistic $$T_k$$ of each ticker is its studentized average excess return, with $$hat(omega_k)$$ the standard
+        deviation of $$sqrt(n) * bar(d_k)$$ under the stationary bootstrap:
 
         - T_k = sqrt(n) * bar(d_k) / hat(omega_k)
 
-        In every step the critical value c is the 1 - alpha quantile Q_{1-alpha}, over the B bootstrap resamples with
-        averages bar(d_{k,b}), of the largest recentered statistic among the tickers not yet found:
+        In every step the critical value c is the $$1 - alpha$$ quantile $$Q_{1-alpha}$$, over the B bootstrap resamples
+        with averages $$bar(d_{k,b})$$, of the largest recentered statistic among the tickers not yet found:
 
         - c = Q_{1-alpha}(max(sqrt(n) * (bar(d_{k,b}) - bar(d_k)) / hat(omega_k)))
 
-        Every ticker not yet found with T_k above c outperforms the benchmark; the step repeats on the remaining tickers
-        until it finds no further one. The tickers found are those that beat the benchmark at the familywise error rate
-        alpha, and the step at which each was found shows how clear its lead is. A ticker not found may still beat the
-        benchmark by too little to tell apart from chance.
+        Every ticker not yet found with $$T_k$$ above c outperforms the benchmark; the step repeats on the remaining
+        tickers until it finds no further one. The tickers found are those that beat the benchmark at the familywise error
+        rate alpha, and the step at which each was found shows how clear its lead is. A ticker not found may still beat
+        the benchmark by too little to tell apart from chance.
 
         For more information, see the following papers:
 
@@ -3541,9 +3701,9 @@ class ForecastingEconometrics:
         1303-1313.
 
         Also known as:
-        - Superior Predictive Ability Test: SPA test, Hansen's SPA, data snooping, best strategy test
-        - Reality Check: White's Reality Check, RC test, data snooping test
-        - Stepwise Multiple Testing Procedure: StepM, Romano-Wolf, multiple testing of strategies
+        - Superior Predictive Ability Test: SPA test, Hansen's SPA test
+        - Reality Check: White's Reality Check, RC test
+        - Stepwise Multiple Testing Procedure: StepM, Romano-Wolf stepdown procedure
 
         Referenced against:
         - arch, SPA (Superior Predictive Ability Test): https://bashtage.github.io/arch/multiple-comparison/generated/arch.bootstrap.SPA.html
@@ -3582,8 +3742,8 @@ class ForecastingEconometrics:
         a short history shortens the sample of every ticker; a ticker without any return in the range is left out.
         - The Average Excess Return is per period (per day with daily returns), not annualized.
         - B is `n_bootstrap` and the average block length of the stationary bootstrap is `block_size`, so
-          q = 1 / `block_size`; hat(omega_k) comes from `forecast_evaluation_model.get_stationary_bootstrap_variance`.
-          With `studentize=False` the SPA and StepM tests do not divide by hat(omega_k).
+          q = 1 / `block_size`; $$hat(omega_k)$$ is the stationary bootstrap variance of the average excess return.
+          With `studentize=False` the SPA and StepM tests do not divide by $$hat(omega_k)$$.
         - The upper p-value of the unstudentized SPA test is the Reality Check. arch's SPA and StepM do not divide
         by ω̂ₖ, so they match `studentize=False`; arch's StepM also recenters the consistent way where Romano and
         Wolf recenter every ticker at its average, which gives the same tickers when no ticker is clearly worse

@@ -88,8 +88,10 @@ def get_money_flow_index(
 
     - Typical Price = (High + Low + Close) / 3
     - Raw Money Flow = Typical Price * Volume
-    - Money Ratio = Sum(Positive Raw Money Flow, `window`) / Sum(Negative Raw Money Flow, `window`)
+    - Money Ratio = Sum(Positive Raw Money Flow, n) / Sum(Negative Raw Money Flow, n)
     - MFI = 100 - (100 / (1 + Money Ratio))
+
+    Where $$n$$ is the `window`.
 
     Also known as: MFI, volume-weighted RSI.
 
@@ -202,9 +204,11 @@ def get_aroon_indicator(
 
     - Periods Since High = argmax(High(t-i))
     - Periods Since Low = argmin(Low(t-i))
-    - Aroon Up = ((`window` - Periods Since High) / `window`) * 100
-    - Aroon Down = ((`window` - Periods Since Low) / `window`) * 100
+    - Aroon Up = ((n - Periods Since High) / n) * 100
+    - Aroon Down = ((n - Periods Since Low) / n) * 100
     - Aroon Oscillator = Aroon Up - Aroon Down
+
+    Where $$n$$ is the `window`.
 
     Also known as: Aroon Up, Aroon Down, Aroon Oscillator, AROONOSC.
 
@@ -279,8 +283,10 @@ def get_commodity_channel_index(
     The formula is as follows:
 
     - Typical Price = (High + Low + Close) / 3
-    - Mean Deviation = Mean(abs(Typical Price - SMA(Typical Price, `window`)), `window`)
-    - CCI = (Typical Price - SMA(Typical Price, `window`)) / (`constant` * Mean Deviation)
+    - Mean Deviation = Mean(abs(Typical Price - SMA(Typical Price, n)), n)
+    - CCI = (Typical Price - SMA(Typical Price, n)) / (Constant * Mean Deviation)
+
+    Where $$n$$ is the `window` and Constant the `constant`.
 
     Also known as: CCI.
 
@@ -352,8 +358,10 @@ def get_relative_vigor_index(
       Open(t-3))) / 6
     - Denominator = ((High - Low) + 2 * (High(t-1) - Low(t-1)) + 2 * (High(t-2) - Low(t-2)) + (High(t-3) - Low(t-3))) /
       6
-    - RVI = SMA(Numerator, `window`) / SMA(Denominator, `window`)
+    - RVI = SMA(Numerator, n) / SMA(Denominator, n)
     - Signal Line = (RVI + 2 * RVI(t-1) + 2 * RVI(t-2) + RVI(t-3)) / 6
+
+    Where $$n$$ is the `window`.
 
     Also known as: RVI, RVGI, Relative Vigor Index.
 
@@ -417,7 +425,9 @@ def get_force_index(
     The formula is as follows:
 
     - Raw Force Index = (Close(t) - Close(t-1)) * Volume(t)
-    - Force Index = EMA(Raw Force Index, `window`)
+    - Force Index = EMA(Raw Force Index, n)
+
+    Where $$n$$ is the `window`.
 
     Also known as: FI, Elder's Force Index.
 
@@ -465,8 +475,10 @@ def get_ultimate_oscillator(
 
     - Buying Pressure = Close - min(Low, Close(t-1))
     - True Range = max(High - Low, abs(High - Close(t-1)), abs(Low - Close(t-1)))
-    - Average_i = Sum(Buying Pressure, `window_i`) / Sum(True Range, `window_i`)
+    - Average_i = Sum(Buying Pressure, n_i) / Sum(True Range, n_i)
     - Ultimate Oscillator = 100 * (4 * Average_1 + 2 * Average_2 + Average_3) / (4 + 2 + 1)
+
+    Where $$n_i$$ is the `window_i`.
 
     Also known as: UO.
 
@@ -539,9 +551,11 @@ def get_percentage_price_oscillator(
 
     The formula is as follows:
 
-    - PPO = (MA(Close, `short_window`) - MA(Close, `long_window`)) / MA(Close, `long_window`)
-    - Signal Line = EMA(PPO, `signal_window`)
+    - PPO = (MA(Close, n_short) - MA(Close, n_long)) / MA(Close, n_long)
+    - Signal Line = EMA(PPO, n_signal)
     - Histogram = PPO - Signal Line
+
+    Where $$n_short$$ is the `short_window`, $$n_long$$ the `long_window` and $$n_signal$$ the `signal_window`.
 
     with MA the Exponential Moving Average by default. The conventional parameters are 12,
     26 and 9 periods, as for MACD.
@@ -622,9 +636,11 @@ def get_percentage_volume_oscillator(
 
     The formula is as follows:
 
-    - PVO = (MA(Volume, `short_window`) - MA(Volume, `long_window`)) / MA(Volume, `long_window`)
-    - Signal Line = EMA(PVO, `signal_window`)
+    - PVO = (MA(Volume, n_short) - MA(Volume, n_long)) / MA(Volume, n_long)
+    - Signal Line = EMA(PVO, n_signal)
     - Histogram = PVO - Signal Line
+
+    Where $$n_short$$ is the `short_window`, $$n_long$$ the `long_window` and $$n_signal$$ the `signal_window`.
 
     with MA the Exponential Moving Average by default. With the Simple Moving Average
     it is the Volume Oscillator of StockCharts, pandas-ta-classic
@@ -633,10 +649,9 @@ def get_percentage_volume_oscillator(
 
     Also known as: PVO, volume oscillator, VOSC.
 
-    Reference: StockCharts ChartSchool, "Percentage Volume Oscillator (PVO)". The PVO is the
-    volume counterpart of the Percentage Price Oscillator, a normalized variant of Appel's
-    Moving Average Convergence Divergence (Appel, G. (1979). "The Moving Average
-    Convergence-Divergence Trading Method." Signalert Corp.).
+    Reference: the PVO is the volume counterpart of the Percentage Price Oscillator, a
+    normalized variant of Appel's Moving Average Convergence Divergence (Appel, G. (1979).
+    "The Moving Average Convergence-Divergence Trading Method." Signalert Corp.).
 
     Referenced against:
     - TA-Lib, PVO: https://ta-lib.org/functions/pvo.html
@@ -696,8 +711,10 @@ def get_detrended_price_oscillator(
 
     The formula is as follows:
 
-    - Displacement = floor(`window` / 2) + 1
+    - Displacement = floor(n / 2) + 1
     - DPO = Close(t - Displacement) - Moving Average(t)
+
+    Where $$n$$ is the `window`.
 
     Note that, unlike most oscillators, the moving average itself is *not* shifted — only the
     close price is looked up further back in time.
@@ -765,14 +782,16 @@ def get_directional_movement_index(
     - Plus DM_1 = 0 if Up Move <= max(Down Move, 0)
     - Minus DM_1 = Down Move if Down Move > max(Up Move, 0)
     - Minus DM_1 = 0 if Down Move <= max(Up Move, 0)
-    - Plus DM = `window` * Wilder MA(Plus DM_1, `window`)
-    - Minus DM = `window` * Wilder MA(Minus DM_1, `window`)
-    - Plus DI = 100 * Wilder MA(Plus DM_1, `window`) / Wilder MA(True Range, `window`)
-    - Minus DI = 100 * Wilder MA(Minus DM_1, `window`) / Wilder MA(True Range, `window`)
+    - Plus DM = n * Wilder MA(Plus DM_1, n)
+    - Minus DM = n * Wilder MA(Minus DM_1, n)
+    - Plus DI = 100 * Wilder MA(Plus DM_1, n) / Wilder MA(True Range, n)
+    - Minus DI = 100 * Wilder MA(Minus DM_1, n) / Wilder MA(True Range, n)
     - DX = 100 * abs(Plus DI - Minus DI) / (Plus DI + Minus DI)
 
-    Also known as: DMI, DMS, Directional Movement System, +DM/-DM, +DI/-DI, PLUS_DM,
-    MINUS_DM, PLUS_DI, MINUS_DI, DX.
+    Where $$n$$ is the `window`.
+
+    Also known as: DMI, DMS, Directional Movement System, +DM/-DM, +DI/-DI, `PLUS_DM`,
+    `MINUS_DM`, `PLUS_DI`, `MINUS_DI`, DX.
 
     Reference: Wilder, J.W. Jr. (1978). "New Concepts in Technical Trading Systems." Trend
     Research.
@@ -787,10 +806,10 @@ def get_directional_movement_index(
     Notes:
         - The True Range and both directional movements start on the second period, the
           first with a previous period, so every column starts on period `window`, as
-          TA-Lib's PLUS_DI, MINUS_DI and DX do. Wilder's smoothing is seeded with the sum
+          TA-Lib's `PLUS_DI`, `MINUS_DI` and DX do. Wilder's smoothing is seeded with the sum
           (average) of the first `window` values, as in `get_average_directional_index`, of
           which DX is the input. TA-Lib seeds its running sums with `window` - 1 values and
-          starts PLUS_DM and MINUS_DM one period earlier, a difference that decays by a
+          starts `PLUS_DM` and `MINUS_DM` one period earlier, a difference that decays by a
           factor 1 - 1 / `window` per period.
         - +DM and -DM are Wilder's running sums, as in his worksheets and TA-Lib, so they
           are in price units and `window` times the smoothed averages behind the +DI and -DI.
@@ -877,10 +896,12 @@ def get_average_directional_index(
     - Minus DM = Down Move if Down Move > max(Up Move, 0)
     - Minus DM = 0 if Down Move <= max(Up Move, 0)
     - True Range = max(High - Low, abs(High - Close(t-1)), abs(Low - Close(t-1)))
-    - Plus DI = 100 * Wilder MA(Plus DM, `window`) / Wilder MA(True Range, `window`)
-    - Minus DI = 100 * Wilder MA(Minus DM, `window`) / Wilder MA(True Range, `window`)
+    - Plus DI = 100 * Wilder MA(Plus DM, n) / Wilder MA(True Range, n)
+    - Minus DI = 100 * Wilder MA(Minus DM, n) / Wilder MA(True Range, n)
     - DX = 100 * abs(Plus DI - Minus DI) / (Plus DI + Minus DI)
-    - ADX = Wilder MA(DX, `window`)
+    - ADX = Wilder MA(DX, n)
+
+    Where $$n$$ is the `window`.
 
     The +DM, -DM, +DI, -DI and DX are returned by `get_directional_movement_index`.
 
@@ -931,7 +952,9 @@ def get_average_directional_index_rating(
 
     The formula is as follows:
 
-    - ADXR = (ADX(t) + ADX(t - (`window` - 1))) / 2
+    - ADXR = (ADX(t) + ADX(t - (n - 1))) / 2
+
+    Where $$n$$ is the `window`.
 
     with the ADX of `get_average_directional_index`.
 
@@ -979,13 +1002,15 @@ def get_chande_momentum_oscillator(
 
     The formula is as follows:
 
-    - CMO = 100 * (Sum(Up Changes, `window`) - Sum(Down Changes, `window`)) / (Sum(Up Changes, `window`) + Sum(Down
-      Changes, `window`))
-    - Smoothed CMO = 100 * (Wilder MA(Up Changes, `window`) - Wilder MA(Down Changes, `window`)) / (Wilder MA(Up
-      Changes, `window`) + Wilder MA(Down Changes, `window`))
+    - CMO = 100 * (Sum(Up Changes, n) - Sum(Down Changes, n)) / (Sum(Up Changes, n) + Sum(Down
+      Changes, n))
+    - Smoothed CMO = 100 * (Wilder MA(Up Changes, n) - Wilder MA(Down Changes, n)) / (Wilder MA(Up
+      Changes, n) + Wilder MA(Down Changes, n))
+
+      Where $$n$$ is the `window`.
 
     The smoothed CMO averages the gains and losses as the RSI does, so it equals
-    2 * RSI - 100.
+    $$2 * RSI - 100$$.
 
     Also known as: CMO, CMOU (the summed CMO), Chande momentum.
 
@@ -1048,10 +1073,13 @@ def get_ichimoku_cloud(
 
     The formula is as follows:
 
-    - Conversion Line = (Max(High, `conversion_window`) + Min(Low, `conversion_window`)) / 2
-    - Base Line = (Max(High, `base_window`) + Min(Low, `base_window`)) / 2
+    - Conversion Line = (Max(High, n_conversion) + Min(Low, n_conversion)) / 2
+    - Base Line = (Max(High, n_base) + Min(Low, n_base)) / 2
     - Leading Span A = (Conversion Line + Base Line) / 2
-    - Leading Span B = (Max(High, `lead_span_b_window`) + Min(Low, `lead_span_b_window`)) / 2
+    - Leading Span B = (Max(High, n_{Span B}) + Min(Low, n_{Span B})) / 2
+
+    Where $$n_conversion$$ is the `conversion_window`, $$n_base$$ the `base_window` and $$n_{Span B}$$ the
+    `lead_span_b_window`.
 
     Also known as: Ichimoku Kinko Hyo, Ichimoku, Kumo cloud.
 
@@ -1138,9 +1166,11 @@ def get_stochastic_oscillator(
     The formula is as follows:
 
     - Fast K = ((Close - Lowest Low) / (Highest High - Lowest Low)) * 100
-    - Fast D = SMA(Fast K, `smooth_window`)
-    - Slow K = SMA(Fast K, `smooth_window`)
-    - Slow D = SMA(Slow K, `smooth_window`)
+    - Fast D = SMA(Fast K, n_smooth)
+    - Slow K = SMA(Fast K, n_smooth)
+    - Slow D = SMA(Slow K, n_smooth)
+
+    Where $$n_smooth$$ is the `smooth_window`.
 
     The "Fast Stochastic" (the default) smooths the raw %K once to produce %D. The "Slow
     Stochastic" smooths %K itself with an SMA first, which is the stochastic
@@ -1203,9 +1233,11 @@ def get_moving_average_convergence_divergence(
 
     The formula is as follows:
 
-    - MACD Line = MA(Close, `short_window`) - MA(Close, `long_window`)
-    - Signal Line = MA(MACD Line, `signal_window`)
+    - MACD Line = MA(Close, n_short) - MA(Close, n_long)
+    - Signal Line = MA(MACD Line, n_signal)
     - Histogram = MACD Line - Signal Line
+
+    Where $$n_short$$ is the `short_window`, $$n_long$$ the `long_window` and $$n_signal$$ the `signal_window`.
 
     with MA the Exponential Moving Average by default. With `fixed`, the 12- and 26-period
     EMAs use Appel's fixed smoothing constants 0.15 and 0.075 instead of 2 / (window + 1).
@@ -1242,9 +1274,9 @@ def get_moving_average_convergence_divergence(
           period as the long one, which changes only the first values.
         - `moving_average` applies to both the short and the long average, as TA-Lib's
           MACDEXT with the same `fastmatype` and `slowmatype`.
-        - With "volume_weighted" for both averages the lines agree with pandas-ta-classic's
-          vwmacd, which also weights the signal line by volume. finta's VW_MACD instead
-          divides exponential averages of Close * Volume and of the volume, and its EV_MACD
+        - With `"volume_weighted"` for both averages the lines agree with pandas-ta-classic's
+          `vwmacd`, which also weights the signal line by volume. finta's `VW_MACD` instead
+          divides exponential averages of Close * Volume and of the volume, and its `EV_MACD`
           (20 and 40 periods by default) starts every eVWMA from 0 where the Toolkit seeds it
           with a simple average, so it equals this once that start has decayed.
 
@@ -1350,10 +1382,12 @@ def get_relative_strength_index(prices: pd.Series, window: int) -> pd.Series:
 
     The formula is as follows:
 
-    - Average Gain = Wilder MA(Upward Changes, `window`)
-    - Average Loss = Wilder MA(Downward Changes, `window`)
+    - Average Gain = Wilder MA(Upward Changes, n)
+    - Average Loss = Wilder MA(Downward Changes, n)
     - RS = Average Gain / Average Loss
     - RSI = 100 - (100 / (1 + RS))
+
+    Where $$n$$ is the `window`.
 
     Also known as: RSI.
 
@@ -1409,15 +1443,17 @@ def get_stochastic_relative_strength_index(
 
     The formula is as follows:
 
-    - RSI = Relative Strength Index(Close, `window`)
+    - RSI = Relative Strength Index(Close, n)
     - K = 100 * (RSI - Lowest RSI) / (Highest RSI - Lowest RSI)
-    - D = SMA(K, `smooth_window`)
+    - D = SMA(K, n_smooth)
+
+    Where $$n$$ is the `window` and $$n_smooth$$ the `smooth_window`.
 
     Chande and Kroll define it as a 14-period stochastic of a 14-period RSI, as StockCharts
     and TradingView do (a window and a stochastic window of 14). StockCharts shows this %K on a
     scale of 0 to 1; TradingView smooths it over 3 periods, so its %K equals this %D with
     a smoothing window of 3. TA-Lib's `STOCHRSI` defaults to a 5-period stochastic instead
-    (timeperiod 14, fastk_period 5, fastd_period 3 with a simple average), which is
+    (timeperiod 14, `fastk_period` 5, `fastd_period` 3 with a simple average), which is
     a stochastic window of 5 here and returns its fast %K and %D.
 
     Also known as: StochRSI, Stoch RSI.
@@ -1475,9 +1511,11 @@ def get_true_strength_index(
     The formula is as follows:
 
     - Momentum(t) = Close(t) - Close(t - 1)
-    - TSI = 100 * EMA(EMA(Momentum, `long_window`), `short_window`) / EMA(EMA(abs(Momentum), `long_window`),
-      `short_window`)
-    - Signal Line = EMA(TSI, `signal_window`)
+    - TSI = 100 * EMA(EMA(Momentum, n_long), n_short) / EMA(EMA(abs(Momentum), n_long),
+      n_short)
+    - Signal Line = EMA(TSI, n_signal)
+
+    Where $$n_long$$ is the `long_window`, $$n_short$$ the `short_window` and $$n_signal$$ the `signal_window`.
 
     Blau's parameters are 25 for the first and 13 for the second smoothing; the signal line
     of 7 periods is the one StockCharts uses.
@@ -1601,7 +1639,9 @@ def get_awesome_oscillator(
     The formula is as follows:
 
     - Median Price = (High + Low) / 2
-    - AO = SMA(Median Price, `short_window`) - SMA(Median Price, `long_window`)
+    - AO = SMA(Median Price, n_short) - SMA(Median Price, n_long)
+
+    Where $$n_short$$ is the `short_window` and $$n_long$$ the `long_window`.
 
     Also known as: AO, Bill Williams Awesome Oscillator.
 
@@ -1657,8 +1697,10 @@ def get_vortex_indicator(
 
     - VM Plus = abs(High - Low(t-1))
     - VM Minus = abs(Low - High(t-1))
-    - VI Plus = Sum(VM Plus, `window`) / Sum(True Range, `window`)
-    - VI Minus = Sum(VM Minus, `window`) / Sum(True Range, `window`)
+    - VI Plus = Sum(VM Plus, n) / Sum(True Range, n)
+    - VI Minus = Sum(VM Minus, n) / Sum(True Range, n)
+
+    Where $$n$$ is the `window`.
 
     Also known as: VI, Vortex Indicator +/-, trend direction indicator.
 
@@ -1716,8 +1758,10 @@ def get_elder_ray_index(
 
     The formula is as follows:
 
-    - Bull Power = High - EMA(Close, `window`)
-    - Bear Power = Low - EMA(Close, `window`)
+    - Bull Power = High - EMA(Close, n)
+    - Bear Power = Low - EMA(Close, n)
+
+    Where $$n$$ is the `window`.
 
     Also known as: Elder Ray, Bull Power, Bear Power.
 
@@ -1763,7 +1807,9 @@ def get_rate_of_change(
 
     The formula is as follows:
 
-    - ROC = Close(t) / Close(t-`window`) - 1
+    - ROC = Close(t) / Close(t-n) - 1
+
+    Where $$n$$ is the `window`.
 
     Also known as: ROC, Price Rate of Change, momentum (in its unscaled form Close(t) -
     Close(t - window)).
@@ -1814,7 +1860,9 @@ def get_choppiness_index(
 
     The formula is as follows:
 
-    - CHOP = 100 * log(Sum(True Range, `window`) / (Max(High, `window`) - Min(Low, `window`))) / log(`window`)
+    - CHOP = 100 * log(Sum(True Range, n) / (Max(High, n) - Min(Low, n))) / log(n)
+
+    Where $$n$$ is the `window`.
 
     With the true range as the box, the net range is that of the true highs and lows, the
     range the True Ranges themselves span, so a gap between periods counts in both:
@@ -1907,13 +1955,16 @@ def get_know_sure_thing(
     A signal line (a Simple Moving Average of the KST itself) is used to spot crossovers, in
     the same way the MACD line is compared to its signal line.
 
-    ROC Window_i, SMA Window_i and Weight_i are the i-th values of `roc_windows`, `sma_windows` and `weights`.
+    $$ROC Window_i$$, $$SMA Window_i$$ and $$Weight_i$$ are the i-th values of `roc_windows`, `sma_windows`
+    and `weights`.
 
     The formula is as follows:
 
     - RCMA_i = SMA(ROC(Close, ROC Window_i), SMA Window_i)
     - KST = sum(i=1..4, RCMA_i * Weight_i)
-    - Signal Line = SMA(KST, `signal_window`)
+    - Signal Line = SMA(KST, n_signal)
+
+    Where $$n_signal$$ is the `signal_window`.
 
     Pring smooths with Simple Moving Averages; `moving_average` and `signal_moving_average`
     take another moving average for the smoothing of the Rates of Change and the signal
@@ -2011,7 +2062,10 @@ def get_coppock_curve(
 
     The formula is as follows:
 
-    - Coppock Curve = WMA(ROC(Close, `long_roc_window`) + ROC(Close, `short_roc_window`), `wma_window`)
+    - Coppock Curve = WMA(ROC(Close, n_{ROC,long}) + ROC(Close, n_{ROC,short}), n_WMA)
+
+    Where $$n_{ROC,long}$$ is the `long_roc_window`, $$n_{ROC,short}$$ the `short_roc_window` and $$n_WMA$$ the
+    `wma_window`.
 
     with ROC(Close, n) = Close(t) / Close(t - n) - 1 and WMA the linearly Weighted Moving
     Average, so the defaults give WMA10(ROC14 + ROC11), in months for the original curve.
@@ -2067,7 +2121,9 @@ def get_absolute_price_oscillator(
 
     The formula is as follows:
 
-    - APO = MA(Close, `short_window`) - MA(Close, `long_window`)
+    - APO = MA(Close, n_short) - MA(Close, n_long)
+
+    Where $$n_short$$ is the `short_window` and $$n_long$$ the `long_window`.
 
     The conventional parameters are 12 and 26 periods, as for MACD.
 
@@ -2122,7 +2178,9 @@ def get_momentum(prices_close: pd.Series, window: int) -> pd.Series:
 
     The formula is as follows:
 
-    - Momentum = Close(t) - Close(t-`window`)
+    - Momentum = Close(t) - Close(t-n)
+
+    Where $$n$$ is the `window`.
 
     Also known as: MOM, price momentum, momentum oscillator.
 
@@ -2163,8 +2221,10 @@ def get_accelerator_oscillator(
     The formula is as follows:
 
     - Median Price = (High + Low) / 2
-    - AO = SMA(Median Price, `short_window`) - SMA(Median Price, `long_window`)
-    - AC = AO - SMA(AO, `signal_window`)
+    - AO = SMA(Median Price, n_short) - SMA(Median Price, n_long)
+    - AC = AO - SMA(AO, n_signal)
+
+    Where $$n_short$$ is the `short_window`, $$n_long$$ the `long_window` and $$n_signal$$ the `signal_window`.
 
     Also known as: AC, Acceleration/Deceleration Oscillator, AC oscillator.
 
@@ -2255,7 +2315,9 @@ def get_intraday_momentum_index(
 
     - Gain = max(Close - Open, 0)
     - Loss = max(Open - Close, 0)
-    - IMI = 100 * Sum(Gain, `window`) / (Sum(Gain, `window`) + Sum(Loss, `window`))
+    - IMI = 100 * Sum(Gain, n) / (Sum(Gain, n) + Sum(Loss, n))
+
+    Where $$n$$ is the `window`.
 
     Values above 70 are read as overbought and below 30 as oversold, as for the RSI.
 
@@ -2300,7 +2362,9 @@ def get_qstick(
 
     The formula is as follows:
 
-    - Qstick = SMA(Close - Open, `window`)
+    - Qstick = SMA(Close - Open, n)
+
+    Where $$n$$ is the `window`.
 
     Also known as: Qstick, QSTICK, candlestick body average.
 
@@ -2333,9 +2397,11 @@ def get_efficiency_ratio(prices_close: pd.Series, window: int) -> pd.Series:
 
     The formula is as follows:
 
-    - Change = abs(Close(t) - Close(t-`window`))
-    - Volatility = Sum(abs(Close(i) - Close(i - 1)), `window`)
+    - Change = abs(Close(t) - Close(t-n))
+    - Volatility = Sum(abs(Close(i) - Close(i - 1)), n)
     - ER = Change / Volatility
+
+    Where $$n$$ is the `window`.
 
     Also known as: ER, Kaufman Efficiency Ratio, fractal efficiency.
 
@@ -2376,7 +2442,9 @@ def get_vertical_horizontal_filter(prices_close: pd.Series, window: int) -> pd.S
 
     The formula is as follows:
 
-    - VHF = (Max(Close, `window`) - Min(Close, `window`)) / Sum(abs(Close(i) - Close(i - 1)), `window`)
+    - VHF = (Max(Close, n) - Min(Close, n)) / Sum(abs(Close(i) - Close(i - 1)), n)
+
+    Where $$n$$ is the `window`.
 
     Also known as: VHF.
 
@@ -2425,13 +2493,15 @@ def get_fisher_transform(
     The formula is as follows:
 
     - Median Price = (High + Low) / 2
-    - Position = (Median Price - Min(Median Price, `window`)) / (Max(Median Price, `window`) - Min(Median Price,
-      `window`))
+    - Position = (Median Price - Min(Median Price, n)) / (Max(Median Price, n) - Min(Median Price,
+      n))
     - Raw Value = 0.66 * (Position - 0.5) + 0.67 * Value(t-1)
     - Value = Raw Value if abs(Raw Value) <= 0.99
     - Value = 0.999 * sign(Raw Value) if abs(Raw Value) > 0.99
     - Fisher Transform = 0.5 * ln((1 + Value) / (1 - Value)) + 0.5 * Fisher Transform(t-1)
     - Trigger = Fisher Transform(t-1)
+
+      Where $$n$$ is the `window`.
 
     Value and Fisher Transform start from 0 on the period before the first full window, as
     in Ehlers' published formula.
@@ -2519,13 +2589,15 @@ def get_inverse_fisher_transform_rsi(
     overbought and oversold. Ehlers buys when it crosses above -0.5 and sells when it
     crosses below 0.5.
 
-    The IFT RSI equals the hyperbolic tangent of Value_2.
+    The IFT RSI equals the hyperbolic tangent of $$Value_2$$.
 
     The formula is as follows:
 
-    - Value_1 = 0.1 * (RSI(Close, `rsi_window`) - 50)
-    - Value_2 = WMA(Value_1, `wma_window`)
+    - Value_1 = 0.1 * (RSI(Close, n_RSI) - 50)
+    - Value_2 = WMA(Value_1, n_WMA)
     - IFT RSI = (exp(2 * Value_2) - 1) / (exp(2 * Value_2) + 1)
+
+    Where $$n_RSI$$ is the `rsi_window` and $$n_WMA$$ the `wma_window`.
 
     Ehlers uses a 5-period RSI and a 9-period weighted moving average.
 
@@ -2540,7 +2612,7 @@ def get_inverse_fisher_transform_rsi(
     Notes:
         - The RSI is that of `get_relative_strength_index` (Wilder's smoothing, seeded with
           a simple average), so the IFT RSI starts on period `rsi_window` + `wma_window` - 1.
-        - finta's IFT_RSI returns (Value 2² - 1) / (Value 2² + 1) instead of the hyperbolic
+        - finta's `IFT_RSI` returns $$(Value_2^2 - 1) / (Value_2^2 + 1)$$ instead of the hyperbolic
           tangent, with an RSI from an exponential average without a seed; this follows
           Ehlers' formula.
 
@@ -2583,14 +2655,19 @@ def get_kdj_indicator(
 
     The formula is as follows:
 
-    - RSV = 100 * (Close - Lowest Low(`window`)) / (Highest High(`window`) - Lowest Low(`window`))
-    - K = Wilder MA(RSV, `k_window`)
-    - D = Wilder MA(K, `d_window`)
+    - RSV = 100 * (Close - Lowest Low(n)) / (Highest High(n) - Lowest Low(n))
+    - K = Wilder MA(RSV, n_K)
+    - D = Wilder MA(K, n_D)
     - J = 3 * K - 2 * D
 
-    Wilder's moving average is the recursion K(t) = K(t - 1) + (RSV(t) - K(t - 1)) /
-    k_window, often written SMA(RSV, 3, 1) in the formula language of Asian platforms. The
-    common parameters are 9, 3 and 3.
+    Where $$n$$ is the `window`, $$n_K$$ the `k_window` and $$n_D$$ the `d_window`.
+
+    Wilder's moving average with window k is the following recursion, often written
+    SMA(RSV, 3, 1) in the formula language of Asian platforms:
+
+    - K(t) = K(t - 1) + (RSV(t) - K(t - 1)) / k
+
+    The common parameters are 9, 3 and 3.
 
     Also known as: KDJ, KDJ stochastic, random index.
 
@@ -2655,10 +2732,12 @@ def get_premier_stochastic_oscillator(
 
     The formula is as follows:
 
-    - K = 100 * (Close - Lowest Low(`window`)) / (Highest High(`window`) - Lowest Low(`window`))
+    - K = 100 * (Close - Lowest Low(n)) / (Highest High(n) - Lowest Low(n))
     - Normalized Stochastic = 0.1 * (K - 50)
-    - Smoothed Stochastic = EMA(EMA(Normalized Stochastic, `smooth_window`), `smooth_window`)
+    - Smoothed Stochastic = EMA(EMA(Normalized Stochastic, n_smooth), n_smooth)
     - PSO = (exp(Smoothed Stochastic) - 1) / (exp(Smoothed Stochastic) + 1)
+
+    Where $$n$$ is the `window` and $$n_smooth$$ the `smooth_window`.
 
     Leibfarth uses an 8-period stochastic and a smoothing of 5 periods (the square root of
     25).
@@ -2721,11 +2800,14 @@ def get_stochastic_momentum_index(
 
     The formula is as follows:
 
-    - Distance = Close - (Highest High(`window`) + Lowest Low(`window`)) / 2
-    - Range = Highest High(`window`) - Lowest Low(`window`)
-    - SMI = 100 * EMA(EMA(Distance, `long_window`), `short_window`) / (0.5 * EMA(EMA(Range, `long_window`),
-      `short_window`))
-    - Signal Line = EMA(SMI, `signal_window`)
+    - Distance = Close - (Highest High(n) + Lowest Low(n)) / 2
+    - Range = Highest High(n) - Lowest Low(n)
+    - SMI = 100 * EMA(EMA(Distance, n_long), n_short) / (0.5 * EMA(EMA(Range, n_long),
+      n_short))
+    - Signal Line = EMA(SMI, n_signal)
+
+    Where $$n$$ is the `window`, $$n_long$$ the `long_window`, $$n_short$$ the `short_window` and $$n_signal$$ the
+    `signal_window`.
 
     Blau uses a 13-period range, smoothed over 25 and then 2 periods.
 
@@ -2806,10 +2888,12 @@ def get_smi_ergodic_indicator(
     The formula is as follows:
 
     - Momentum = Close - Close(t-1)
-    - SMI Ergodic Indicator = 100 * EMA(EMA(Momentum, `long_window`), `short_window`) / EMA(EMA(abs(Momentum),
-      `long_window`), `short_window`)
-    - Signal Line = EMA(SMI Ergodic Indicator, `signal_window`)
+    - SMI Ergodic Indicator = 100 * EMA(EMA(Momentum, n_long), n_short) / EMA(EMA(abs(Momentum),
+      n_long), n_short)
+    - Signal Line = EMA(SMI Ergodic Indicator, n_signal)
     - SMI Ergodic Oscillator = SMI Ergodic Indicator - Signal Line
+
+    Where $$n_long$$ is the `long_window`, $$n_short$$ the `short_window` and $$n_signal$$ the `signal_window`.
 
     The common parameters are 20, 5 and 5.
 
@@ -2873,11 +2957,14 @@ def get_schaff_trend_cycle(
 
     The formula is as follows:
 
-    - MACD = EMA(Close, `short_window`) - EMA(Close, `long_window`)
-    - Fraction_1 = 100 * (MACD - Min(MACD, `cycle_window`)) / (Max(MACD, `cycle_window`) - Min(MACD, `cycle_window`))
-    - PF = PF(t-1) + `factor` * (Fraction_1 - PF(t-1))
-    - Fraction_2 = 100 * (PF - Min(PF, `cycle_window`)) / (Max(PF, `cycle_window`) - Min(PF, `cycle_window`))
-    - STC = STC(t-1) + `factor` * (Fraction_2 - STC(t-1))
+    - MACD = EMA(Close, n_short) - EMA(Close, n_long)
+    - Fraction_1 = 100 * (MACD - Min(MACD, n_cycle)) / (Max(MACD, n_cycle) - Min(MACD, n_cycle))
+    - PF = PF(t-1) + Factor * (Fraction_1 - PF(t-1))
+    - Fraction_2 = 100 * (PF - Min(PF, n_cycle)) / (Max(PF, n_cycle) - Min(PF, n_cycle))
+    - STC = STC(t-1) + Factor * (Fraction_2 - STC(t-1))
+
+    Where $$n_short$$ is the `short_window`, $$n_long$$ the `long_window`, $$n_cycle$$ the `cycle_window` and Factor the
+    `factor`.
 
     A fraction over a window without a range keeps its previous value, and each smoothing
     starts on its first input, as in Schaff (2008). Schaff uses 23, 50 and 10 with a factor
@@ -3000,11 +3087,13 @@ def get_wavetrend_oscillator(
     The formula is as follows:
 
     - Typical Price = (High + Low + Close) / 3
-    - ESA = EMA(Typical Price, `channel_window`)
-    - D = EMA(abs(Typical Price - ESA), `channel_window`)
+    - ESA = EMA(Typical Price, n_channel)
+    - D = EMA(abs(Typical Price - ESA), n_channel)
     - CI = (Typical Price - ESA) / (0.015 * D)
-    - WaveTrend = EMA(CI, `average_window`)
-    - Signal Line = SMA(WaveTrend, `signal_window`)
+    - WaveTrend = EMA(CI, n_average)
+    - Signal Line = SMA(WaveTrend, n_signal)
+
+    Where $$n_channel$$ is the `channel_window`, $$n_average$$ the `average_window` and $$n_signal$$ the `signal_window`.
 
     LazyBear's parameters are 10, 21 and 4.
 
@@ -3073,8 +3162,11 @@ def get_derivative_oscillator(
 
     The formula is as follows:
 
-    - Double Smoothed RSI = EMA(EMA(RSI(Close, `window`), `first_window`), `second_window`)
-    - Derivative Oscillator = Double Smoothed RSI - SMA(Double Smoothed RSI, `signal_window`)
+    - Double Smoothed RSI = EMA(EMA(RSI(Close, n), n_first), n_second)
+    - Derivative Oscillator = Double Smoothed RSI - SMA(Double Smoothed RSI, n_signal)
+
+    Where $$n$$ is the `window`, $$n_first$$ the `first_window`, $$n_second$$ the `second_window` and $$n_signal$$ the
+    `signal_window`.
 
     Brown uses a 14-period RSI, smoothed over 5 and then 3 periods, and a 9-period signal.
 
@@ -3144,8 +3236,10 @@ def get_swing_index(
     - R = C + 0.25 * D if C > B
     - K = max(A, B)
     - N = (Close - Close(t-1)) + 0.5 * (Close - Open) + 0.25 * (Close(t-1) - Open(t-1))
-    - Swing Index = 50 * (N / R) * (K / `limit_move`)
+    - Swing Index = 50 * (N / R) * (K / Limit Move)
     - Accumulative Swing Index = Accumulative Swing Index(t-1) + Swing Index
+
+    Where Limit Move is the `limit_move`.
 
     The limit move is the largest move a futures contract may make in one period. A stock
     has none, so `limit_move` is a scale in price units: the Swing Index stays within -100
@@ -3241,11 +3335,13 @@ def get_quantitative_qualitative_estimation(
 
     The formula is as follows:
 
-    - RSI Moving Average = EMA(RSI(Close, `window`), `smooth_window`)
-    - Average Move = EMA(EMA(abs(RSI Moving Average - RSI Moving Average(t-1)), 2 * `window` - 1), 2 * `window` - 1)
-    - Distance = `multiplier` * Average Move
+    - RSI Moving Average = EMA(RSI(Close, n), n_smooth)
+    - Average Move = EMA(EMA(abs(RSI Moving Average - RSI Moving Average(t-1)), 2 * n - 1), 2 * n - 1)
+    - Distance = Multiplier * Average Move
     - Long Line = max(QQE(t-1), RSI Moving Average - Distance)
     - Short Line = min(QQE(t-1), RSI Moving Average + Distance)
+
+    Where $$n$$ is the `window`, $$n_smooth$$ the `smooth_window` and Multiplier the `multiplier`.
 
     The EMA over 2 * window - 1 periods has the smoothing constant 1 / window of Wilder's
     average. The common parameters are 14, 5 and 4.236.
@@ -3340,9 +3436,11 @@ def get_dynamic_momentum_index(
 
     The formula is as follows:
 
-    - Volatility Index = StdDev(Close, `volatility_window`) / SMA(StdDev(Close, `volatility_window`), `average_window`)
-    - Period = floor(`window` / Volatility Index)
+    - Volatility Index = StdDev(Close, n_volatility) / SMA(StdDev(Close, n_volatility), n_average)
+    - Period = floor(n / Volatility Index)
     - DMI = 100 * Sum(Up Changes, Period) / (Sum(Up Changes, Period) + Sum(Down Changes, Period))
+
+    Where $$n_volatility$$ is the `volatility_window`, $$n_average$$ the `average_window` and $$n$$ the `window`.
 
     Chande uses a 14-period base, a 5-period standard deviation and its 10-period average.
 
@@ -3358,7 +3456,7 @@ def get_dynamic_momentum_index(
           recursive average, so the RSI of each period sums the gains and losses of its own
           last `Period` changes (Cutler's RSI), the summed form Chande also uses for his
           Momentum Oscillator.
-        - The standard deviation is the sample standard deviation (ddof=1). The DMI starts
+        - The standard deviation is the sample standard deviation (with $$n - 1$$ in the denominator). The DMI starts
           on period `volatility_window` + `average_window` - 2, the first Volatility Index,
           once the period has that many changes.
         - finta's DYMI rounds the Volatility Index before the division, bounds the period to
@@ -3427,7 +3525,9 @@ def get_price_zone_oscillator(prices: pd.Series, window: int) -> pd.Series:
     The formula is as follows:
 
     - Signed Close = sign(Close(t) - Close(t - 1)) * Close(t)
-    - PZO = 100 * EMA(Signed Close, `window`) / EMA(Close, `window`)
+    - PZO = 100 * EMA(Signed Close, n) / EMA(Close, n)
+
+    Where $$n$$ is the `window`.
 
     Both EMAs run over the periods with a change, so they start on the same period.
 
@@ -3483,7 +3583,9 @@ def get_connors_relative_strength_index(
     - Streak = min(Streak(t-1), 0) - 1 if Close < Close(t-1)
     - Streak = 0 if Close = Close(t-1)
     - Return = Close / Close(t-1) - 1
-    - ConnorsRSI = (RSI(Close, `window`) + RSI(Streak, `streak_window`) + 100 * PercentRank(Return, `rank_window`)) / 3
+    - ConnorsRSI = (RSI(Close, n) + RSI(Streak, n_streak) + 100 * PercentRank(Return, n_rank)) / 3
+
+    Where $$n$$ is the `window`, $$n_streak$$ the `streak_window` and $$n_rank$$ the `rank_window`.
 
     with the RSI of Wilder (`get_relative_strength_index`) and the percent rank of
     `get_percent_rank`: the share of the previous `rank_window` returns below the latest.
@@ -3560,9 +3662,11 @@ def get_inertia(
 
     The formula is as follows:
 
-    - RVI = Relative Volatility Index(Close, `rvi_window`, `std_window`)
+    - RVI = Relative Volatility Index(Close, n_RVI, n_std)
     - Refined RVI = (RVI(High) + RVI(Low)) / 2
-    - Inertia = Linear Regression(RVI, `window`)
+    - Inertia = Linear Regression(RVI, n)
+
+    Where $$n_RVI$$ is the `rvi_window`, $$n_std$$ the `std_window` and $$n$$ the `window`.
 
     with the RVI of `get_relative_volatility_index` and the linear regression of
     `get_linear_regression`.
@@ -3627,7 +3731,9 @@ def get_bias(
 
     The formula is as follows:
 
-    - Bias = Close / MA(Close, `window`) - 1
+    - Bias = Close / MA(Close, n) - 1
+
+    Where $$n$$ is the `window`.
 
     with MA the Simple Moving Average by default.
 
@@ -3686,8 +3792,10 @@ def get_brar(
 
     The formula is as follows:
 
-    - AR = 100 * Sum(High - Open, `window`) / Sum(Open - Low, `window`)
-    - BR = 100 * Sum(Max(High - Close(t-1), 0), `window`) / Sum(Max(Close(t-1) - Low, 0), `window`)
+    - AR = 100 * Sum(High - Open, n) / Sum(Open - Low, n)
+    - BR = 100 * Sum(Max(High - Close(t-1), 0), n) / Sum(Max(Close(t-1) - Low, 0), n)
+
+    Where $$n$$ is the `window`.
 
     Also known as: BRAR, AR BR, popularity and willingness indicators, sentiment indicator.
 
@@ -3751,7 +3859,9 @@ def get_pretty_good_oscillator(
 
     The formula is as follows:
 
-    - PGO = (Close - SMA(Close, `window`)) / EMA(ATR(`window`), `window`)
+    - PGO = (Close - SMA(Close, n)) / EMA(ATR(n), n)
+
+    Where $$n$$ is the `window`.
 
     with ATR the Average True Range of Wilder (`get_average_true_range`) and EMA the
     exponential moving average seeded with a simple average (`get_exponential_moving_average`).
@@ -3806,7 +3916,9 @@ def get_psychological_line(
 
     - Up = 1 if Close > Close(t-1)
     - Up = 0 if Close <= Close(t-1)
-    - PSL = 100 * Sum(Up, `window`) / `window`
+    - PSL = 100 * Sum(Up, n) / n
+
+    Where $$n$$ is the `window`.
 
     or with `method` "open", the periods that closed above their own open:
     100 * Count(Close > Open, window) / window.
@@ -3867,7 +3979,9 @@ def get_volatility_based_momentum(
 
     The formula is as follows:
 
-    - VBM = (Close(t) - Close(t-`window`)) / ATR(`atr_window`)
+    - VBM = (Close(t) - Close(t-n)) / ATR(n_ATR)
+
+    Where $$n$$ is the `window` and $$n_ATR$$ the `atr_window`.
 
     with ATR the Average True Range of Wilder (`get_average_true_range`).
 
@@ -3925,8 +4039,10 @@ def get_archer_moving_average_trends(
 
     The formula is as follows:
 
-    - Short Change = Short MA - Short MA(t-`lookback`)
-    - Long Change = Long MA - Long MA(t-`lookback`)
+    - Short Change = Short MA - Short MA(t-Lookback)
+    - Long Change = Long MA - Long MA(t-Lookback)
+
+    Where Lookback is the `lookback`.
 
     with MA the exponential moving average by default.
 
@@ -3939,7 +4055,7 @@ def get_archer_moving_average_trends(
     - pandas-ta-classic, amat: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/trend/amat.py#L15
 
     Notes:
-        - Equals pandas-ta-classic's amat (its long_run and short_run). Both flags are
+        - Equals pandas-ta-classic's amat (its `long_run` and `short_run`). Both flags are
           missing until both averages have `lookback` earlier values.
 
     Args:
@@ -3987,7 +4103,7 @@ def get_ttm_trend(
     (-1), which shows the direction of the trend.
 
     The TTM Trend colours each bar by the trend: up (1) when the close is above the average
-    midpoint (High + Low) / 2 of the previous `window` bars, and down (-1) when it is not.
+    midpoint $$(High + Low) / 2$$ of the previous `window` bars, and down (-1) when it is not.
     Carter uses it to stay in a trade while the bars keep their colour and to avoid trading
     against it: two bars of the opposite colour in a row signal the trend has turned.
 
@@ -3995,11 +4111,13 @@ def get_ttm_trend(
 
     The formula is as follows:
 
-    - Average Midpoint = sum(i=1..`window`, (High(t-i) + Low(t-i)) / 2) / `window`
+    - Average Midpoint = sum(i=1..n, (High(t-i) + Low(t-i)) / 2) / n
     - TTM Trend = 1 if Close > Average Midpoint
     - TTM Trend = -1 if Close <= Average Midpoint
 
-    Also known as: TTM Trend, TTM_TRND, trade the markets trend.
+    Where $$n$$ is the `window`.
+
+    Also known as: TTM Trend, `TTM_TRND`, trade the markets trend.
 
     Reference: Carter, J.F. (2005). "Mastering the Trade: Proven Techniques for Profiting
     from Intraday and Swing Trading Setups." McGraw-Hill.
@@ -4008,7 +4126,7 @@ def get_ttm_trend(
     - pandas-ta-classic, ttm_trend: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/trend/ttm_trend.py#L12
 
     Notes:
-        - Equals pandas-ta-classic's ttm_trend. The TTM Trend starts on period `window`,
+        - Equals pandas-ta-classic's `ttm_trend`. The TTM Trend starts on period `window`,
           the first with `window` earlier bars.
 
     Args:
@@ -4041,7 +4159,9 @@ def get_correlation_trend_indicator(prices: pd.Series, window: int = 20) -> pd.S
 
     The formula is as follows:
 
-    - CTI = corr(Close(t-i), `window` - 1 - i)
+    - CTI = corr(Close(t-i), n - 1 - i)
+
+    Where $$n$$ is the `window`.
 
     Also known as: CTI, correlation trend, Ehlers correlation trend indicator.
 
@@ -4095,13 +4215,15 @@ def get_forecast_oscillator(prices: pd.Series, window: int = 5) -> pd.Series:
     negative when below it. A forecast that keeps being too low points to a trend that
     accelerates, and the oscillator crossing zero to a change in the direction of the error.
 
-    b_0 and b_1 are the intercept and slope of the least-squares line over the `window` periods up to t - 1 (x from 0
-    to `window` - 1), so the Time Series Forecast extends that line to t.
+    $$b_0$$ and $$b_1$$ are the intercept and slope of the least-squares line over the `window` periods up to $$t - 1$$ (x
+    from 0 to `window` - 1), so the Time Series Forecast extends that line to t.
 
     The formula is as follows:
 
-    - Time Series Forecast = b_0 + b_1 * `window`
+    - Time Series Forecast = b_0 + b_1 * n
     - Forecast Oscillator = (Close - Time Series Forecast) / Close
+
+    Where $$n$$ is the `window`.
 
     Also known as: FOSC, Chande Forecast Oscillator, CFO, forecast error.
 
@@ -4173,7 +4295,7 @@ def get_projection_oscillator(
         - Widner gives the oscillator from 0 to 100; the Toolkit gives a decimal from 0 to 1.
         - pandas-ta-classic's po is a simpler measure under the same name, the distance of
           the close from the end point of its linear regression in percent,
-          100 * (Close - Linear Regression) / Linear Regression, which follows from
+          $$100 * (Close - Linear Regression) / Linear Regression$$, which follows from
           `get_linear_regression`.
         - A window whose bands coincide has no position within them and is missing.
 
@@ -4231,9 +4353,11 @@ def get_trend_detection_index(
 
     The formula is as follows:
 
-    - Momentum = Close(t) - Close(t-`window`)
-    - Direction Indicator = Sum(Momentum, `window`)
-    - TDI = abs(Direction Indicator) - (Sum(abs(Momentum), `multiple` * `window`) - Sum(abs(Momentum), `window`))
+    - Momentum = Close(t) - Close(t-n)
+    - Direction Indicator = Sum(Momentum, n)
+    - TDI = abs(Direction Indicator) - (Sum(abs(Momentum), Multiple * n) - Sum(abs(Momentum), n))
+
+    Where $$n$$ is the `window` and Multiple the `multiple`.
 
     Also known as: TDI, trend detection index, Pee's trend detection index.
 
@@ -4296,9 +4420,11 @@ def get_dv_intermediate_oscillator(
     - Direction = 1 if Close > Close(t-1)
     - Direction = -1 if Close <= Close(t-1)
     - Stretch = SMA((Sum(Direction, 10) + Sum(Direction, 100) / 10) / 2, 2)
-    - DVI Magnitude = Percent Rank(Magnitude, `window`)
-    - DVI Stretch = Percent Rank(Stretch, `window`)
-    - DVI = `magnitude_weight` * DVI Magnitude + (1 - `magnitude_weight`) * DVI Stretch
+    - DVI Magnitude = Percent Rank(Magnitude, n)
+    - DVI Stretch = Percent Rank(Stretch, n)
+    - DVI = Magnitude Weight * DVI Magnitude + (1 - Magnitude Weight) * DVI Stretch
+
+    Where $$n$$ is the `window` and Magnitude Weight the `magnitude_weight`.
 
     The Percent Rank is `get_percent_rank`: the share of the previous `window` values that are
     lower than the latest one.
@@ -4386,11 +4512,13 @@ def get_relative_momentum_index(
 
     The formula is as follows:
 
-    - Momentum = Close - Close(t-`momentum_window`)
+    - Momentum = Close - Close(t-n_momentum)
     - Up = max(Momentum, 0)
     - Down = max(-Momentum, 0)
-    - RS = Wilder MA(Up, `window`) / Wilder MA(Down, `window`)
+    - RS = Wilder MA(Up, n) / Wilder MA(Down, n)
     - RMI = 100 - 100 / (1 + RS)
+
+    Where $$n_momentum$$ is the `momentum_window` and $$n$$ the `window`.
 
     Also known as: RMI, Relative Momentum Index.
 
@@ -4433,10 +4561,12 @@ def get_polarized_fractal_efficiency(
 
     The formula is as follows:
 
-    - Distance = sqrt((Close - Close(t-`window`))^2 + `window`^2)
-    - Path = sum(i=0..`window`-1, sqrt((Close(t-i) - Close(t-i-1))^2 + 1))
-    - Raw PFE = sign(Close - Close(t-`window`)) * Distance / Path
-    - PFE = EMA(Raw PFE, `smooth_window`)
+    - Distance = sqrt((Close - Close(t-n))^2 + n^2)
+    - Path = sum(i=0..n-1, sqrt((Close(t-i) - Close(t-i-1))^2 + 1))
+    - Raw PFE = sign(Close - Close(t-n)) * Distance / Path
+    - PFE = EMA(Raw PFE, n_smooth)
+
+    Where $$n$$ is the `window` and $$n_smooth$$ the `smooth_window`.
 
     Also known as: PFE, Polarized Fractal Efficiency.
 
@@ -4486,7 +4616,7 @@ def get_random_walk_index(
     chance would carry them, an uptrend; a low index above 1 a downtrend. When both are below
     1 the market moves at random.
 
-    ATR_k is the average True Range over the last k periods, and the max runs over k from 2 to `window`.
+    $$ATR_k$$ is the average True Range over the last k periods, and the max runs over k from 2 to `window`.
 
     The formula is as follows:
 
@@ -4556,16 +4686,18 @@ def get_elder_impulse(
 
     The formula is as follows:
 
-    - EMA = EMA(Close, `window`)
-    - Histogram = MACD Histogram(Close, `short_window`, `long_window`, `signal_window`)
+    - EMA = EMA(Close, n)
+    - Histogram = MACD Histogram(Close, n_short, n_long, n_signal)
     - EMA Change = EMA - EMA(t-1)
     - Histogram Change = Histogram - Histogram(t-1)
+
+    Where $$n$$ is the `window`, $$n_short$$ the `short_window`, $$n_long$$ the `long_window` and $$n_signal$$ the
+    `signal_window`.
 
     Also known as: Elder Impulse System, Impulse System, Elder bars.
 
     Reference: Elder, A. (2002). "Come Into My Trading Room: A Complete Guide to Trading."
-    John Wiley & Sons. The calculation follows StockCharts ChartSchool, "Elder Impulse
-    System".
+    John Wiley & Sons.
 
     Notes:
         - A period without both slopes (the warm-up of the MACD signal line) is NaN.
@@ -4610,11 +4742,13 @@ def get_trend_intensity_index(
 
     The formula is as follows:
 
-    - Deviation = Close - SMA(Close, `window`)
-    - Positive Sum = sum(i=0..`deviation_window`-1, max(Deviation(t-i), 0))
-    - Negative Sum = sum(i=0..`deviation_window`-1, max(-Deviation(t-i), 0))
+    - Deviation = Close - SMA(Close, n)
+    - Positive Sum = sum(i=0..n_deviation-1, max(Deviation(t-i), 0))
+    - Negative Sum = sum(i=0..n_deviation-1, max(-Deviation(t-i), 0))
     - TII = 100 * Positive Sum / (Positive Sum + Negative Sum)
-    - Signal Line = EMA(TII, `signal_window`)
+    - Signal Line = EMA(TII, n_signal)
+
+    Where $$n$$ is the `window`, $$n_deviation$$ the `deviation_window` and $$n_signal$$ the `signal_window`.
 
     Also known as: TII, Trend Intensity Index.
 

@@ -439,6 +439,37 @@ def test_availability_dates_without_statistics_are_empty():
     assert availability.loc["AAPL"].isna().all()
 
 
+def test_availability_dates_with_a_deadline_fill_the_periods_without_a_filing():
+    periods = pd.PeriodIndex(["2022", "2023"], freq="Y")
+    period_end_dates = pd.DataFrame(
+        [pd.to_datetime(["2022-09-30", "2023-09-30"])] * 2,
+        index=["SEC", "NONSEC"],
+        columns=periods,
+    )
+    statistics = pd.DataFrame(
+        [["2022-10-28", "2023-11-03"], ["2022-09-30", "2023-09-30"]],
+        index=pd.MultiIndex.from_tuples(
+            [("SEC", "Filing Date"), ("NONSEC", "Filing Date")]
+        ),
+        columns=periods.astype(str),
+    )
+
+    availability = helpers.determine_availability_dates(
+        period_end_dates, statistics, deadline_months=4
+    )
+
+    # A real filing keeps its day; a period end given as the filing date counts from the deadline.
+    assert availability.loc["SEC"].tolist() == list(
+        pd.to_datetime(["2022-10-29", "2023-11-04"])
+    )
+    assert availability.loc["NONSEC"].tolist() == list(
+        pd.to_datetime(["2023-01-30", "2024-01-30"])
+    )
+    assert helpers.determine_availability_dates(
+        period_end_dates, None, deadline_months=3
+    ).loc["SEC"].tolist() == list(pd.to_datetime(["2022-12-30", "2023-12-30"]))
+
+
 def test_importing_the_package_keeps_runtime_warnings_visible():
     import subprocess  # noqa: PLC0415
     import sys  # noqa: PLC0415
@@ -961,3 +992,100 @@ def test_leading_sum_sums_each_period_with_the_next_ones():
     # 2027Q1 is missing, so the windows that include it are NaN.
     assert pd.isna(result.loc["A", pd.Period("2026Q2", freq="Q")])
     assert pd.Period("2027Q1", freq="Q") in result.columns
+
+
+def test_holdings_are_matched_on_an_identifier_both_funds_give():
+    holdings = pd.DataFrame(
+        {
+            "Weight": [0.3, 0.2, 0.1, 0.4, 0.5, 0.25, 0.2, 0.05, 0.6, 0.4],
+            "Name": [
+                "Pool 5%",
+                "Pool 5%",
+                "Apple",
+                "Ferrari",
+                "Pool 5%",
+                "Pool 5%",
+                "Apple",
+            ]
+            + ["Ferrari", "Ferrari", "Pool 5%"],
+            "ISIN": ["", "", "", "", "US31371AAA11", "US31371BBB22", "US0378331005"]
+            + ["NL0011585146", "NL0011585146", ""],
+            "CUSIP": ["31371AAA1", "31371BBB2", "", "", "31371AAA1", "31371BBB2", ""]
+            + ["N3167Y103", "", ""],
+        },
+        index=pd.MultiIndex.from_tuples(
+            [("BND", ""), ("BND", ""), ("BND", "AAPL"), ("BND", "RACE")]
+            + [("AGG", ""), ("AGG", ""), ("AGG", "AAPL"), ("AGG", "RACE.MI")]
+            + [("IWDA", "2FE.DE"), ("IWDA", "")],
+            names=[None, "Asset"],
+        ),
+    )
+
+    labels = list(helpers.match_holdings(holdings))
+
+    # The pools share a name but not a CUSIP, so each is its own holding, the same one in
+    # BND (by CUSIP) and AGG (by ISIN); Apple matches on its symbol, as only AGG has an ISIN;
+    # Ferrari matches on its ISIN under three tickers; a pool without any identifier keeps
+    # its name.
+    assert labels[0] == labels[4] == "Pool 5% (31371AAA1)"
+    assert labels[1] == labels[5] == "Pool 5% (31371BBB2)"
+    assert labels[2] == labels[6] == "AAPL"
+    assert labels[7] == labels[8] == "RACE.MI"
+    assert labels[3] == "RACE"
+    assert labels[9] == "Pool 5%"
+
+
+def _quarterly_statement(reported):
+    """A statement of 2024Q1 to 2025Q4 in which each ticker reports the given quarters."""
+    columns = pd.period_range("2024Q1", "2025Q4", freq="Q")
+    return pd.DataFrame(
+        {
+            (ticker, "Interest Expense"): [
+                1.0 if str(column) in quarters else np.nan for column in columns
+            ]
+            for ticker, quarters in reported.items()
+        },
+        index=columns,
+    ).T
+
+
+def test_reporting_spans_follow_how_often_each_ticker_reports():
+    every_quarter = [f"{year}Q{q}" for year in (2024, 2025) for q in range(1, 5)]
+    statement = _quarterly_statement(
+        {
+            "QUARTERLY": every_quarter,
+            "HALF_YEARLY": ["2024Q2", "2024Q4", "2025Q2", "2025Q4"],
+            "IRREGULAR": ["2024Q1", "2024Q4", "2025Q1", "2025Q3"],
+            "ONE_MISSING": [q for q in every_quarter if q != "2025Q2"],
+            "ONCE": ["2025Q4"],
+        }
+    )
+
+    spans = helpers.get_reporting_spans(statement)
+
+    assert spans.loc["QUARTERLY"].dropna().tolist() == [1.0] * 7
+    assert spans.loc["HALF_YEARLY"].dropna().tolist() == [2.0] * 3
+    assert spans.loc["IRREGULAR"].dropna().tolist() == [3.0, 1.0, 2.0]
+    assert spans.loc["ONE_MISSING"].dropna().tolist() == [1.0] * 4 + [2.0, 1.0]
+    assert spans.loc["ONCE"].isna().all()
+    # How often each reports: a missing filing leaves a quarterly reporter quarterly.
+    assert spans.median(axis=1).to_dict() == pytest.approx(
+        {
+            "HALF_YEARLY": 2.0,
+            "IRREGULAR": 2.0,
+            "ONCE": np.nan,
+            "ONE_MISSING": 1.0,
+            "QUARTERLY": 1.0,
+        },
+        nan_ok=True,
+    )
+
+
+def test_reporting_spans_need_periods_as_columns():
+    statement = pd.DataFrame(
+        [[1.0, 2.0]],
+        index=pd.MultiIndex.from_tuples([("A", "Revenue")]),
+        columns=["2024", "2025"],
+    )
+
+    assert helpers.get_reporting_spans(statement).isna().all().all()

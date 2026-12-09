@@ -50,14 +50,15 @@ class ProfitabilityModels:
         """
         Perform a Dupont analysis to breakdown the return on equity (ROE) into its components.
 
-        The return on equity (ROE) says how much a company earns on the capital of its shareholders, but not how it
-        earns it. The DuPont decomposition, developed at the DuPont Corporation in the early twentieth century,
-        writes the return on equity as a product of ratios that each stand for one driver, so that a change in the
-        return can be traced to the margin, the use of the assets or the leverage behind it. The value of the
-        decomposition is in comparing the factors with peers and over time: a retailer earns its return on equity
-        through asset turnover, a software company through its margin and a bank through leverage. Soliman (2008)
-        found that the components carry information about future profitability that the return on equity alone
-        does not.
+        The DuPont decomposition writes the return on equity (ROE) as a product of ratios that each stand for one
+        driver. The return on equity says how much a company earns on the capital of its shareholders, but not how
+        it earns it; the decomposition, named after the DuPont Corporation, traces a change in the return to the
+        margin, the use of the assets or the leverage behind it.
+
+        The value of the decomposition is in comparing the factors with peers and over time: two companies can
+        earn the same return on equity, one through its asset turnover and the other through its margin or its
+        leverage. Soliman (2008) found that the components carry information about future profitability that the
+        return on equity alone does not.
 
         The DuPont Analysis splits the return on equity into three factors: the Net Profit Margin (profitability),
         the Asset Turnover (efficiency) and the Equity Multiplier (leverage).
@@ -72,7 +73,7 @@ class ProfitabilityModels:
         - ROE = Net Profit Margin * Asset Turnover * Equity Multiplier
 
         A rising return on equity driven only by the Equity Multiplier, for example through share buybacks that
-        shrink the equity, is of lower quality than one driven by the margin or the turnover, and with negative
+        shrink the equity, comes from leverage rather than from the margin or the turnover, and with negative
         equity the decomposition stops being meaningful.
 
         The Extended DuPont Analysis splits the Net Profit Margin of the three-factor analysis further into the Tax
@@ -94,7 +95,7 @@ class ProfitabilityModels:
         An Interest Burden Ratio of 1 means no net interest expense, and it falls as interest costs rise; the Tax
         Burden Ratio is one minus the effective tax rate. The first three factors multiply back to the Net Profit
         Margin, so both analyses give the same return on equity. As with the three-factor analysis, a return on
-        equity that rises through the Equity Multiplier alone is of lower quality, and with negative equity the
+        equity that rises through the Equity Multiplier alone comes from leverage, and with negative equity the
         decomposition stops being meaningful.
 
         Also known as:
@@ -147,7 +148,7 @@ class ProfitabilityModels:
             operating profit survives the cost of debt financing. It equals 1 for a company with no
             net interest expense and falls as interest costs rise.
             - The Tax Burden Ratio (Net Income / Income Before Tax) measures how much of pre-tax
-            profit survives taxation, i.e. it equals (1 - Effective Tax Rate).
+            profit survives taxation, i.e. it equals ($$1 - Effective Tax Rate$$).
             - The Operating Profit Margin measures operating performance before financing and tax
             effects.
             - Asset Turnover measures the efficiency of a company's use of its assets to generate sales
@@ -268,19 +269,18 @@ class ProfitabilityModels:
         Perform the Nissim and Penman (2001) decomposition of the return on common equity (ROCE)
         into the return on the operations and the effect of how they are financed.
 
-        Where the DuPont analyses split the return on equity into margins, turnover and an equity
-        multiplier that mixes operating and financing liabilities, Nissim and Penman separate the
-        operating activities from the financing activities. The return on common equity becomes
-        the return on net operating assets (RNOA) plus a leverage effect: the financial leverage
-        (FLEV) times the spread between the RNOA and the net borrowing cost (NBC). Borrowing
-        raises the return on equity only while the operations earn more than the debt costs, and
-        a company with net financial assets (negative FLEV) has a return on equity below its
-        RNOA when its financial assets earn less than its operations.
+        The Nissim and Penman (2001) decomposition splits the return on common equity (ROCE) into the return
+        the operations earn and the effect of how they are financed. Where the DuPont analyses split the return
+        on equity into margins, turnover and an equity multiplier that mixes operating and financing
+        liabilities, Nissim and Penman separate the operating activities from the financing activities.
 
-        RNOA is the Return on Net Operating Assets, NBC the Net Borrowing Cost, FLEV the Financial
-        Leverage and ROCE the Return on Common Equity.
+        The return on common equity then becomes the return on net operating assets (RNOA) plus a leverage
+        effect: the financial leverage (FLEV) times the spread between the RNOA and the net borrowing cost
+        (NBC). Borrowing raises the return on equity only while the operations earn more than the debt costs,
+        and a company with net financial assets (negative FLEV) has a return on equity below its RNOA when its
+        financial assets earn less than its operations.
 
-        The formula is as follows:
+        The formula for the Nissim and Penman decomposition is as follows:
 
             - Net Financial Expense = (Interest Expense - Interest Income) * (1 - Effective Tax Rate)
             - Operating Income = Net Income + Net Financial Expense
@@ -295,11 +295,13 @@ class ProfitabilityModels:
             - Leverage Effect = FLEV * Spread
             - ROCE = RNOA + Leverage Effect
 
-        The return on net operating assets is the product of the margin and the turnover of the
-        operations. Soliman (2008) finds that the changes in the two predict future changes in the
-        RNOA and stock returns that analysts and investors only partly anticipate (the changes are
-        the result with growth or a "diff" transform). PM is the Operating Profit Margin and ATO the
-        Net Operating Asset Turnover.
+        Where RNOA is the Return on Net Operating Assets, NBC the Net Borrowing Cost, FLEV the Financial
+        Leverage and ROCE the Return on Common Equity.
+
+        The return on net operating assets is in turn the product of the margin and the turnover of the
+        operations, with PM the Operating Profit Margin and ATO the Net Operating Asset Turnover. Soliman (2008)
+        finds that the changes in the two predict future changes in the RNOA and stock returns that analysts
+        and investors only partly anticipate.
 
         The formula for the margin and the turnover is as follows:
 
@@ -362,6 +364,8 @@ class ProfitabilityModels:
                 Equity per ticker and period.
 
         Notes:
+            - The changes in the margin and the turnover that Soliman (2008) studies are the result
+              with growth or a "diff" transform.
             - The Return on Common Equity equals Net Income / Average Common Equity exactly, as the
             net operating assets are the net financial obligations plus the common equity and the
             operating income the net income plus the net financial expense. It differs from the
@@ -388,7 +392,7 @@ class ProfitabilityModels:
             window that holds it); the Financial Leverage remains.
             - The Return on Net Operating Assets, the Net Borrowing Cost and the Financial Leverage
             are also available as `Toolkit.ratios.get_return_on_net_operating_assets`,
-            `get_net_borrowing_cost` and `get_financial_leverage`.
+            the net borrowing cost and the financial leverage.
 
         As an example:
 
@@ -516,21 +520,20 @@ class ProfitabilityModels:
         The Return Decomposition splits the share price return over a window into the growth of
         the Earnings per Share and the change of the Price-to-Earnings ratio.
 
-        The ratio is the multiple, and it adds the dividends paid over the window for the total
-        return. It shows whether a share rose because the company earned more or because
-        investors paid more for the same earnings, e.g. a share whose earnings beat expectations
-        but whose price fell because its multiple contracted.
+        The return decomposition separates the two sources of a share's price return over a window: the growth
+        of its Earnings per Share and the change of the multiple investors pay for those earnings, the
+        Price-to-Earnings ratio. Adding the dividends paid over the window gives the total return.
+
+        It shows whether a share rose because the company earned more or because investors paid more for the
+        same earnings, e.g. a share whose earnings beat expectations but whose price fell because its multiple
+        contracted.
 
         Since the share price equals the Earnings per Share times the P/E ratio, the price
         relative over a window is the product of the earnings relative and the multiple
         relative, which is the earnings and valuation split of equity returns used in return
-        attribution (e.g. Bogle, "Common Sense on Mutual Funds", and the building blocks of
-        Grinold and Kroner, "The Equity Risk Premium", 2002).
+        attribution (e.g. Bogle, "Common Sense on Mutual Funds").
 
-        The window spans k periods (`lag`), so Price(t-k) and EPS(t-k) are those at its start, PE
-        Change is the P/E Change and Window Dividends the Dividends per Share paid over the window.
-
-        The formula is as follows:
+        The formula for the return decomposition is as follows:
 
             - 1 + Price Return = (1 + EPS Growth) * (1 + PE Change)
             - EPS Growth = EPS / EPS(t-k) - 1
@@ -538,6 +541,9 @@ class ProfitabilityModels:
             - Window Dividends = sum(j=0..k-1, Dividends per Share(t-j))
             - Dividend Return = Window Dividends / Price(t-k)
             - Total Return = Price Return + Dividend Return
+
+        Where the window spans k periods, so Price(t-k) and EPS(t-k) are those at its start, PE Change is the
+        change of the P/E ratio and Window Dividends the Dividends per Share paid over the window.
 
         In logarithmic form the parts are log returns that add up.
 
@@ -583,6 +589,7 @@ class ProfitabilityModels:
             Return per ticker (rows) and period (columns), as decimals.
 
         Notes:
+        - The window of k periods is the lag.
         - The share price is the traded Close (adjusted for splits, not for dividends) at the end
         of each fiscal period, and the Earnings per Share is the Net Income over the weighted
         average (diluted) shares, as in `ratios.get_earnings_per_share`.
@@ -593,7 +600,7 @@ class ProfitabilityModels:
         - Dividends are added as paid, without reinvestment, so the Total Return differs slightly
         from a return on the dividend-adjusted price.
         - The price is the close on the last trading day of each fiscal period (the filing day
-        with point_in_time), the date the earnings reported for it run up to, and the dividends
+        with `point_in_time`), the date the earnings reported for it run up to, and the dividends
         are those paid between two such days. The calendar period's close and dividends are
         used where the daily prices do not reach those days.
 
@@ -614,18 +621,18 @@ class ProfitabilityModels:
 
         Which returns:
 
-        |                             |    2022 |    2023 |    2024 |    2025 |
-        |:----------------------------|--------:|--------:|--------:|--------:|
-        | ('AMD', 'Price Return')     | -0.5568 |  1.2759 | -0.1507 |  0.7173 |
-        | ('AMD', 'EPS Growth')       | -0.6734 | -0.3745 |  0.9075 |  1.6433 |
-        | ('AMD', 'P/E Change')       |  0.3571 |  2.6387 | -0.5548 | -0.3503 |
-        | ('AMD', 'Dividend Return')  |  0      |  0      |  0      |  0      |
-        | ('AMD', 'Total Return')     | -0.5568 |  1.2759 | -0.1507 |  0.7173 |
-        | ('MSFT', 'Price Return')    | -0.0519 |  0.3259 |  0.3125 |  0.1129 |
-        | ('MSFT', 'EPS Growth')      |  0.1979 |  0.0039 |  0.2185 |  0.156  |
-        | ('MSFT', 'P/E Change')      | -0.2085 |  0.3208 |  0.0771 | -0.0373 |
-        | ('MSFT', 'Dividend Return') |  0.0089 |  0.0104 |  0.0086 |  0.0072 |
-        | ('MSFT', 'Total Return')    | -0.043  |  0.3363 |  0.3211 |  0.1201 |
+        |      |                 |    2022 |    2023 |    2024 |    2025 |
+        |:-----|:----------------|--------:|--------:|--------:|--------:|
+        | AMD  | Price Return    | -0.5568 |  1.2759 | -0.1507 |  0.7173 |
+        | AMD  | EPS Growth      | -0.6734 | -0.3745 |  0.9075 |  1.6433 |
+        | AMD  | P/E Change      |  0.3571 |  2.6387 | -0.5548 | -0.3503 |
+        | AMD  | Dividend Return |  0      |  0      |  0      |  0      |
+        | AMD  | Total Return    | -0.5568 |  1.2759 | -0.1507 |  0.7173 |
+        | MSFT | Price Return    | -0.0519 |  0.3259 |  0.3125 |  0.1129 |
+        | MSFT | EPS Growth      |  0.1979 |  0.0039 |  0.2185 |  0.156  |
+        | MSFT | P/E Change      | -0.2085 |  0.3208 |  0.0771 | -0.0373 |
+        | MSFT | Dividend Return |  0.0089 |  0.0104 |  0.0086 |  0.0072 |
+        | MSFT | Total Return    | -0.043  |  0.3363 |  0.3211 |  0.1201 |
         """
         if trailing is None and self._quarterly:
             trailing = 4
@@ -709,26 +716,50 @@ class ProfitabilityModels:
         The Sustainable Growth Rate (SGR) is the maximum rate at which a company can grow its
         revenue without new equity or more leverage.
 
-        It uses internally generated funds only.
+        The sustainable growth rate (SGR) is the fastest a company can grow its revenue without issuing new
+        equity or raising its leverage. Higgins (1977) introduced it to answer the question management faces when
+        growth outruns the cash: how much growth can the company afford with its current profitability, payout
+        and financial policy? The retained earnings add to the equity, the debt grows in step to keep the ratio
+        of debt to equity the same, and the assets those two fund carry the extra revenue, so the equity grows
+        by the return on equity times the share of the profit that is retained.
 
-        Beginning Total Shareholder Equity is the Total Shareholder Equity at the beginning of the
-        period.
+        The formula for the sustainable growth rate is as follows:
 
-        The formula is as follows:
+        - Return on Equity = Net Income / Beginning Total Shareholder Equity
+        - Retention Ratio = 1 - Dividend Payout Ratio
+        - SGR = Return on Equity * Retention Ratio
 
-            - Return on Equity = Net Income / Beginning Total Shareholder Equity
-            - Retention Ratio = 1 - Dividend Payout Ratio
-            - SGR = Return on Equity * Retention Ratio
+        Where Net Income is the bottom line of the income statement, Beginning Total Shareholder Equity the Total
+        Shareholder Equity of the balance sheet at the beginning of the period (the end of the previous one),
+        Dividend Payout Ratio the dividends paid of the cash flow statement (as a positive amount) over the Net
+        Income and Retention Ratio the share of the Net Income that is kept. The flows cover one period, or the
+        sum of the trailing periods when a trailing window is given, and the result is a decimal (0.05 is 5%) per
+        period of those flows.
+
+        Higgins (1977) reads the rate against the actual growth: a company that grows faster than its sustainable
+        growth rate has to raise its profitability, retain more, borrow more or issue shares, and one that grows
+        slower builds up cash it can pay out or invest. Splitting the return on equity into margin, asset
+        turnover and leverage (the DuPont analysis) shows which of these levers drives the rate. Compare it with
+        the company's actual revenue growth, its own history and its internal growth rate, which leaves out the
+        extra debt and is lower for a company that borrows.
 
         The SGR assumes the company keeps its leverage and pays out only through dividends. Companies that
         return cash mainly through share buybacks have a low payout ratio on paper and a return on equity
-        inflated by a shrinking equity base, so their SGR overstates what they can fund internally.
+        inflated by a shrinking equity base, so their SGR overstates what they can fund internally. A company with
+        negative equity has no meaningful return on equity, and in a loss year the payout ratio turns negative and
+        the rate says nothing. One-off gains and losses in the net income move the rate for a single year, and
+        goodwill impairments (IAS 36) shrink the equity and lift the return on equity of the following years without any
+        change in the business. A rate that holds only while the leverage holds is no guide for a company that is
+        deleveraging or near its borrowing limits.
 
         Also known as: SGR, self-sustainable growth rate.
 
-        For more information, see the following paper:
+        For more information, see the following sources:
 
         - Higgins, R.C. (1977). "How Much Growth Can a Firm Afford?" Financial Management, 6(3), 7-16.
+          https://doi.org/10.2307/3665251
+        - IFRS Foundation, IAS 36 Impairment of Assets:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-36-impairment-of-assets/
 
         Args:
             rounding (int, optional): The number of decimals to round the results to. Defaults to None.
@@ -753,7 +784,7 @@ class ProfitabilityModels:
             pd.DataFrame: DataFrame containing the Sustainable Growth Rate.
 
         Notes:
-        - Growing faster than the SGR without external financing typically requires either
+        - Growing faster than the SGR without external financing requires either
         improving profitability, reducing the dividend payout, or increasing leverage.
         - Following Higgins ("Analysis for Financial Management"), the Return on Equity is measured
         on the equity at the beginning of the period (the previous period's closing balance, or that of
@@ -826,15 +857,40 @@ class ProfitabilityModels:
         The Internal Growth Rate (IGR) is the maximum rate at which a company can grow its
         revenue using only its retained earnings.
 
-        It raises no external financing, neither debt nor equity.
+        The internal growth rate (IGR) is the fastest a company can grow its revenue using only its retained
+        earnings, without raising any external financing, neither debt nor equity. It answers a planning
+        question: how much growth can the business fund from its own profits, and from which growth rate on does
+        it need lenders or shareholders? The model behind it assumes that the assets grow in step with the revenue
+        and that the profit margin and the payout ratio stay as they are, so the retained earnings are the only
+        source of the new assets (Ross, Westerfield and Jordan, 2022).
 
-        Ending Total Assets are the Total Assets at the end of the period.
+        The formula for the internal growth rate is as follows:
 
-        The formula is as follows:
+        - Return on Assets = Net Income / Ending Total Assets
+        - Retention Ratio = 1 - Dividend Payout Ratio
+        - IGR = (Return on Assets * Retention Ratio) / (1 - (Return on Assets * Retention Ratio))
 
-            - Return on Assets = Net Income / Ending Total Assets
-            - Retention Ratio = 1 - Dividend Payout Ratio
-            - IGR = (Return on Assets * Retention Ratio) / (1 - (Return on Assets * Retention Ratio))
+        Where Net Income is the bottom line of the income statement, Ending Total Assets the Total Assets of the
+        balance sheet at the end of the period, Dividend Payout Ratio the dividends paid of the cash flow
+        statement (as a positive amount) over the Net Income and Retention Ratio the share of the Net Income
+        that is kept. The flows cover one period, or the sum of the trailing periods when a trailing window is
+        given, and the result is a decimal (0.05 is 5%) per period of those flows.
+
+        A company that grows its revenue faster than its internal growth rate has to borrow, issue shares or
+        stretch its suppliers to fund the extra assets, while one growing slower builds up cash or pays down
+        debt. The rate rises with the return on assets and with the share of the profit that is retained, so a
+        profitable company that pays no dividend has the highest one. Compare it with the company's actual
+        revenue growth and with its sustainable growth rate, which also lets the debt grow in step with the
+        equity and is therefore higher for a company with debt.
+
+        The payout ratio counts only dividends, so a company that returns its cash through share buybacks looks
+        as if it retains everything and gets an internal growth rate it cannot fund while it keeps buying back
+        shares. A loss makes the return on assets negative and the payout ratio meaningless, so the rate says
+        nothing in a loss year. The return on assets is measured on all the assets, including those funded by
+        suppliers and other non-interest-bearing liabilities, which grow with the revenue on their own; for
+        companies whose payables fund much of their assets the model therefore understates the growth they can
+        fund without new capital. A one-off gain in the net income lifts the rate for one year without any change
+        in the funding capacity of the business.
 
         Also known as: IGR.
 
@@ -952,13 +1008,15 @@ class ProfitabilityModels:
         """
         Calculate Damodaran's fundamental growth rate of operating income.
 
-        It is the growth that a company's reinvestment produces at its return on capital, with
-        the reinvestment rate and the sales-to-capital ratio it is built from. Where the
-        sustainable growth rate grows the equity with the retained net income, this grows the
-        operating income with the capital reinvested in the operations, the growth a discounted
-        cash flow valuation of the firm assumes.
+        Damodaran's fundamental growth rate is the growth in operating income that a company's reinvestment
+        produces at its return on capital. It comes with the reinvestment rate and the sales-to-capital ratio
+        it is built from.
 
-        The formula is as follows:
+        Where the sustainable growth rate grows the equity with the retained net income, the fundamental growth
+        rate grows the operating income with the capital reinvested in the operations. It is the growth a
+        discounted cash flow valuation of the firm assumes.
+
+        The formula for the fundamental growth rate is as follows:
 
             - NOPAT = EBIT * (1 - Tax Rate)
             - Net Capital Expenditure = Capital Expenditure - Depreciation and Amortization
@@ -969,12 +1027,12 @@ class ProfitabilityModels:
             - Fundamental Growth Rate = Reinvestment Rate * Return on Invested Capital
             - Sales to Capital = Revenue / Beginning Invested Capital
 
-        Beginning Invested Capital is the Invested Capital at the beginning of the period.
+        Where Beginning Invested Capital is the Invested Capital at the beginning of the period.
 
-        The reinvestment is NOPAT minus the Free Cash Flow to Firm of `get_free_cash_flow_to_firm`,
-        so a company that reinvests less than its depreciation has a negative reinvestment rate and
-        a negative fundamental growth. The sales-to-capital ratio links revenue growth to the
-        reinvestment it needs: Reinvestment = Change in Revenue / Sales to Capital.
+        The reinvestment is NOPAT minus the free cash flow to the firm, so a company that reinvests less than
+        its depreciation has a negative reinvestment rate and a negative fundamental growth. The
+        sales-to-capital ratio links revenue growth to the reinvestment it needs: Reinvestment = Change in
+        Revenue / Sales to Capital.
 
         For more information, see the following sources:
 
@@ -1012,8 +1070,9 @@ class ProfitabilityModels:
             on Invested Capital, Fundamental Growth Rate and Sales to Capital, rates as decimals.
 
         Notes:
+        - The reinvestment is NOPAT minus the free cash flow to firm.
         - The tax rate is the effective tax rate kept within 0 and 1 (0 without a pre-tax profit), as
-        in `get_economic_value_added`, and EBIT the reported Operating Income.
+        in the economic value added, and EBIT the reported Operating Income.
         - The Capital Expenditure is the purchase of property, plant and equipment of the cash flow
         statement; Damodaran also counts acquisitions, which are lumpy and left out here. The Change
         in Working Capital is that of the cash flow statement (an increase is positive here), the
@@ -1023,7 +1082,7 @@ class ProfitabilityModels:
         in place. A non-positive invested capital leaves the return and the ratio NaN, and a
         non-positive NOPAT the reinvestment rate.
         - This is a different measure from the retention ratio of the Ratios module
-        (`get_retention_ratio`, 1 minus the dividend payout), the equity counterpart that the
+        (the retention ratio, 1 minus the dividend payout), the equity counterpart that the
         sustainable growth rate multiplies with the return on equity.
 
         As an example:
@@ -1124,28 +1183,55 @@ class ProfitabilityModels:
         Calculate the Rule of 40 score: the revenue growth plus the profit margin, the measure
         of software and other subscription companies that trade growth against profitability.
 
-        A score of 40% (0.40) or more is seen as healthy: a company growing 30% a year should
-        keep a margin of at least 10%, one that grows 10% a margin of 30%.
+        The Rule of 40 is a rule of thumb for software and other subscription companies, which trade growth
+        against profitability: their revenue growth plus their profit margin should reach 40% (0.40) or more.
+        A company growing 30% a year should keep a margin of at least 10%, one that grows 10% a margin of 30%.
+        It answers the question an investor or a board asks of a company that spends heavily to grow: is the
+        growth worth the losses, or is a slow grower profitable enough to make up for it?
 
-        Revenue(t-1) is the revenue a year earlier, and Score is the Rule of 40 Score. The Score
-        adds the Free Cash Flow Margin or, with the EBITDA margin, the EBITDA Margin.
+        The rule comes from venture capital practice rather than research. Feld (2015) wrote it down after
+        hearing it from a late-stage investor, as a test for software companies at scale (he assumes revenue of at
+        least 50 million dollars), with the year-over-year growth of the recurring revenue as the growth and the
+        EBITDA margin as his preferred profit measure, checked against the operating, net and free cash flow
+        margins. It has no academic source, and the 40% is a convention, not an estimated threshold.
 
-        The formula is as follows:
+        The formula for the Rule of 40 is as follows:
 
-            - Revenue Growth = Revenue / Revenue(t-1) - 1
-            - Free Cash Flow Margin = Free Cash Flow / Revenue
-            - EBITDA Margin = EBITDA / Revenue
-            - Score = Revenue Growth + Free Cash Flow Margin
-            - Score = Revenue Growth + EBITDA Margin
+        - Revenue Growth = Revenue / Revenue(t-1) - 1
+        - Free Cash Flow Margin = Free Cash Flow / Revenue
+        - EBITDA Margin = EBITDA / Revenue
+        - Score = Revenue Growth + Free Cash Flow Margin
+        - Score = Revenue Growth + EBITDA Margin
 
-        The rule comes from venture capital practice for software companies (attributed to Brad
-        Feld, 2015) and has no academic source; investors use the free cash flow margin and the
-        EBITDA margin, which the `margin` parameter chooses between.
+        Where Revenue is that of the income statement over a year (the trailing four quarters on quarterly
+        data), Revenue(t-1) the revenue a year earlier, Free Cash Flow the Operating Cash Flow minus the Capital
+        Expenditure of the cash flow statement, EBITDA the earnings before interest, taxes, depreciation and
+        amortization of the income statement; the Score adds either the Free Cash Flow Margin or the EBITDA
+        Margin to the growth. Every part is a decimal, so the rule is met from a score of 0.40.
+
+        A score above 0.40 says the company balances growth and profitability as the rule asks; how far above
+        or below matters more than the crossing, and so does the mix: a score of 0.40 from 40% growth and no
+        margin depends on the growth lasting, one from 10% growth and a 30% margin does not. Compare the score
+        with the company's own history, to see whether it keeps its balance as it grows, and with peers that
+        report the same way, and look at the revenue growth and the margin of the components separately.
+
+        The two margins tell different stories. The EBITDA margin leaves out the capital expenditure, the interest and the
+        development costs a company capitalizes under IAS 38, so it flatters companies that invest heavily or capitalize
+        their software development. The free cash flow margin includes the cash collected in advance on annual
+        subscriptions, which lifts it while the billings grow, and leaves out the share-based compensation, an expense
+        under IFRS 2 but not a cash outflow; the free cash flow margin of a company that pays its staff largely in shares
+        overstates its profitability. Revenue growth from acquisitions counts as growth here, and so does a change in
+        revenue recognition. Outside software and subscription businesses, with their high gross margins and recurring
+        revenue, the rule has no basis.
 
         For more information, see the following sources:
 
         - Feld, B. (2015). "The Rule of 40% For a Healthy SaaS Company." Feld Thoughts
           (https://feld.com/archives/2015/02/rule-40-healthy-saas-company/).
+        - IFRS Foundation, IAS 38 Intangible Assets:
+          https://www.ifrs.org/issued-standards/list-of-standards/ias-38-intangible-assets/
+        - IFRS Foundation, IFRS 2 Share-based Payment:
+          https://www.ifrs.org/issued-standards/list-of-standards/ifrs-2-share-based-payment/
 
         Also known as: Rule of 40, 40% rule, growth plus margin, SaaS rule of 40.
 
@@ -1177,6 +1263,7 @@ class ProfitabilityModels:
             Margin) and the Rule of 40 Score, as decimals.
 
         Notes:
+        - The margin parameter chooses between the free cash flow margin and the EBITDA margin.
         - The revenue growth compares with the same period a year earlier (four quarters back on
         quarterly data), so the first year has no score. Growth from a negative or zero revenue is
         NaN.

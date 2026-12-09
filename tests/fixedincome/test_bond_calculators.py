@@ -139,6 +139,7 @@ def test_every_bond_calculator_works_without_arguments(fixedincome):
     for method, column in [
         ("get_present_value", "Present Value"),
         ("get_duration", "Modified Duration"),
+        ("get_convexity", "Convexity"),
         ("get_yield_to_maturity", "Yield to Maturity"),
         ("get_z_spread", "Z-Spread"),
         ("get_taylor_price_change", "Price Change"),
@@ -544,3 +545,205 @@ def test_rate_shift_ladder_leaves_out_a_zero_and_repeated_shifts(fixedincome):
 
     assert ladder.columns[6:].tolist() == ["-100bp", "+100bp", "Delta", "Gamma"]
     pd.testing.assert_frame_equal(ladder, plain)
+
+
+# QuantLib 1.44 BondFunctions (cleanPrice, duration, convexity) of bonds issued today, with a
+# 30/360 Bond Basis schedule and the yield compounded at the coupon frequency: a zero-coupon,
+# a par, a discount (4% at 4.5%) and a premium bond, and an annual 30-year bond.
+QUANTLIB_BONDS = pd.DataFrame(
+    [
+        (0.0, 10, 2, 0.045, 64.081647, 10.0, 9.779951, 100.429816),
+        (0.04, 10, 2, 0.04, 100.0, 8.339231, 8.175717, 78.897925),
+        (0.04, 10, 2, 0.045, 96.009072, 8.297798, 8.115206, 78.005251),
+        (0.06, 10, 2, 0.045, 111.972784, 7.810716, 7.638842, 71.588499),
+        (0.05, 30, 1, 0.03, 139.200883, 18.252534, 17.720907, 433.738177),
+    ],
+    columns=[
+        "Coupon",
+        "Years",
+        "Frequency",
+        "Yield",
+        "Price",
+        "Macaulay",
+        "Modified",
+        "Convexity",
+    ],
+)
+
+
+@pytest.mark.parametrize("given", ["yield_to_maturity", "price"])
+def test_bond_analytics_matches_quantlib(given):
+    fixedincome = fixedincome_controller.FixedIncome(rounding=None)
+    terms = {
+        "coupon_rate": QUANTLIB_BONDS["Coupon"].tolist(),
+        "years_to_maturity": QUANTLIB_BONDS["Years"].tolist(),
+        "frequency": QUANTLIB_BONDS["Frequency"].tolist(),
+        given: QUANTLIB_BONDS[
+            "Yield" if given == "yield_to_maturity" else "Price"
+        ].tolist(),
+    }
+
+    analytics = fixedincome.get_bond_analytics(**terms)
+
+    assert analytics.index.tolist() == [1, 2, 3, 4, 5]
+    expected = QUANTLIB_BONDS.set_axis(analytics.index)
+    np.testing.assert_allclose(analytics["Price"], expected["Price"], atol=1e-6)
+    np.testing.assert_allclose(
+        analytics["Yield to Maturity"], expected["Yield"], atol=1e-9
+    )
+    np.testing.assert_allclose(
+        analytics["Macaulay's Duration"], expected["Macaulay"], atol=1e-6
+    )
+    np.testing.assert_allclose(
+        analytics["Modified Duration"], expected["Modified"], atol=1e-6
+    )
+    # The one basis point repricing is within 1e-5 of QuantLib's analytical convexity.
+    np.testing.assert_allclose(analytics["Convexity"], expected["Convexity"], rtol=1e-5)
+    # On a coupon date the dirty price is the price, so the DV01 is Modified Duration * Price
+    # / 10,000 up to third-order terms (QuantLib's basisPointValue is the one-sided change,
+    # smaller by the convexity term).
+    np.testing.assert_allclose(
+        analytics["DV01"], expected["Modified"] * expected["Price"] / 10_000, rtol=1e-5
+    )
+    assert (analytics["Accrued Interest"] == 0).all()
+    assert "Price Change" not in analytics.columns
+
+
+def test_bond_analytics_of_the_ten_year_four_percent_bond_at_four_and_a_half():
+    fixedincome = fixedincome_controller.FixedIncome(rounding=4)
+
+    analytics = fixedincome.get_bond_analytics(
+        coupon_rate=0.04, years_to_maturity=10, yield_to_maturity=0.045
+    )
+
+    assert analytics.loc[1, "Price"] == 96.0091
+    assert analytics.loc[1, "Macaulay's Duration"] == 8.2978
+    assert analytics.loc[1, "Modified Duration"] == 8.1152
+    assert analytics.loc[1, "Convexity"] == 78.0053
+    assert analytics.loc[1, "DV01"] == 0.0779
+
+
+def test_bond_analytics_taylor_price_change_and_par_value():
+    fixedincome = fixedincome_controller.FixedIncome(rounding=None)
+    terms = {"coupon_rate": 0.05, "years_to_maturity": 2.75, "yield_to_maturity": 0.045}
+
+    per_100 = fixedincome.get_bond_analytics(**terms, yield_change=-0.01)
+    per_million = fixedincome.get_bond_analytics(
+        **terms, par_value=1_000_000, yield_change=-0.01
+    )
+
+    assert per_100.loc[1, "Price Change"] == pytest.approx(
+        bond_model.get_taylor_price_change(100, 0.05, 2.75, 0.045, 2, -0.01)
+    )
+    # Between coupon dates the price is clean: the accrued half coupon is on top of it.
+    assert per_100.loc[1, "Accrued Interest"] == pytest.approx(1.25)
+    assert per_100.loc[1, "Price"] == pytest.approx(
+        bond_model.get_bond_price(100, 0.05, 2.75, 0.045, 2)
+    )
+    # Prices stay quoted per 100 of par, the amounts scale with the face value.
+    for column in ["Price", "Accrued Interest", "Modified Duration", "Convexity"]:
+        assert per_million.loc[1, column] == pytest.approx(per_100.loc[1, column])
+    for column in ["DV01", "Dollar Duration"]:
+        assert per_million.loc[1, column] == pytest.approx(
+            per_100.loc[1, column] * 10_000
+        )
+
+    # A single price solves back to the yield it was priced at.
+    from_price = fixedincome.get_bond_analytics(
+        coupon_rate=0.05, years_to_maturity=2.75, price=per_100.loc[1, "Price"]
+    )
+    assert from_price.loc[1, "Yield to Maturity"] == pytest.approx(0.045, abs=1e-9)
+
+
+def test_bond_analytics_leaves_a_price_without_a_yield_empty():
+    fixedincome = fixedincome_controller.FixedIncome(rounding=None)
+
+    analytics = fixedincome.get_bond_analytics(
+        coupon_rate=0.05, years_to_maturity=10, price=[95, 1000]
+    )
+
+    assert analytics.loc[1, "Yield to Maturity"] > 0.05
+    assert analytics.loc[2, ["Yield to Maturity", "Convexity"]].isna().all()
+
+
+@pytest.mark.parametrize(
+    ("terms", "message"),
+    [
+        (
+            {"years_to_maturity": 10, "yield_to_maturity": 0.04},
+            "coupon_rate is missing",
+        ),
+        (
+            {"coupon_rate": 0.04, "yield_to_maturity": 0.04},
+            "years_to_maturity is missing",
+        ),
+        ({"coupon_rate": 0.04, "years_to_maturity": 10}, "either yield_to_maturity"),
+        (
+            {
+                "coupon_rate": 0.04,
+                "years_to_maturity": 10,
+                "yield_to_maturity": 0.04,
+                "price": 99,
+            },
+            "not both",
+        ),
+        (
+            {"coupon_rate": 4, "years_to_maturity": 10, "price": 99},
+            "coupon_rate must be",
+        ),
+        (
+            {"coupon_rate": 0.04, "years_to_maturity": 10, "yield_to_maturity": 4.5},
+            "a decimal",
+        ),
+        (
+            {"coupon_rate": 0.04, "years_to_maturity": 0, "price": 99},
+            "years_to_maturity must",
+        ),
+        (
+            {
+                "coupon_rate": 0.04,
+                "years_to_maturity": 10,
+                "price": 99,
+                "frequency": 1.5,
+            },
+            "frequency",
+        ),
+        (
+            {"coupon_rate": 0.04, "years_to_maturity": 10, "price": -1},
+            "price must be above 0",
+        ),
+        (
+            {"coupon_rate": "four", "years_to_maturity": 10, "price": 99},
+            "a number or a list",
+        ),
+        (
+            {"coupon_rate": [0.04, 0.05], "years_to_maturity": [1, 2, 3], "price": 99},
+            "equal length",
+        ),
+    ],
+)
+def test_bond_analytics_refuses_incomplete_terms(terms, message):
+    fixedincome = fixedincome_controller.FixedIncome()
+
+    with pytest.raises(InvalidArgumentError, match=message):
+        fixedincome.get_bond_analytics(**terms)
+
+
+def test_convexity_is_that_of_the_bond_statistics(fixedincome):
+    convexity = fixedincome.get_convexity()
+    statistics = fixedincome.collect_bond_statistics()
+
+    assert convexity.index.tolist() == BENCHMARKS
+    assert convexity.columns[:6].tolist() == bonds_controller.BOND_COLUMNS
+    pd.testing.assert_series_equal(convexity["Convexity"], statistics["Convexity"])
+    # Convexity grows with the maturity of the benchmark Treasuries.
+    assert convexity["Convexity"].is_monotonic_increasing
+
+    bill = fixedincome.get_convexity(bonds="912797WN3")
+    years = (date(2027, 1, 5) - PRICE_DATE).days / 365
+    bill_statistics = fixedincome.collect_bond_statistics(bonds="912797WN3")
+    bill_yield = bill_statistics.loc["912797WN3", "Yield to Maturity"]
+    # Priced as 100 / (1 + y * t), a bill's convexity is 2 * t^2 / (1 + y * t)^2.
+    assert bill.loc["912797WN3", "Convexity"] == pytest.approx(
+        2 * years**2 / (1 + bill_yield * years) ** 2, rel=1e-6
+    )

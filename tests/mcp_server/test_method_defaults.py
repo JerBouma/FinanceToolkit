@@ -296,17 +296,19 @@ def test_discovery_passes_a_range_only_when_one_is_given(monkeypatch):
 
     ranges = []
 
-    def calendar(self, start_date=None, end_date=None):  # noqa: ARG001
+    def filings(
+        self, start_date=None, end_date=None, limit=100, page=0
+    ):  # noqa: ARG001
         ranges.append((start_date, end_date))
         return pd.DataFrame({"Date": ["2026-10-12"]}, index=["AAPL"])
 
     monkeypatch.setattr(Discovery, "__init__", lambda self, **kwargs: None)
-    monkeypatch.setattr(Discovery, "get_ipo_calendar", calendar)
+    monkeypatch.setattr(Discovery, "get_sec_filings_8k", filings)
 
     def call(**arguments):
         asyncio.run(
             mcp_controller.mcp.call_tool(
-                "discovery", {"indicator": "get_ipo_calendar", **arguments}
+                "discovery", {"indicator": "get_sec_filings_8k", **arguments}
             )
         )
 
@@ -314,6 +316,42 @@ def test_discovery_passes_a_range_only_when_one_is_given(monkeypatch):
     call(start_date="2026-10-12", end_date="2026-10-31")
 
     assert ranges == [(None, None), ("2026-10-12", "2026-10-31")]
+
+
+@pytest.mark.parametrize("indicator", ["get_ipo_calendar", "get_stock_splits_calendar"])
+def test_the_ipo_and_split_calendars_default_to_the_weeks_around_today(
+    monkeypatch, indicator
+):
+    from financetoolkit.discovery.discovery_controller import Discovery
+
+    ranges = []
+
+    def calendar(self, start_date=None, end_date=None):  # noqa: ARG001
+        ranges.append((start_date, end_date))
+        return pd.DataFrame({"Date": ["2026-10-12"]}, index=["AAPL"])
+
+    monkeypatch.setattr(Discovery, "__init__", lambda self, **kwargs: None)
+    monkeypatch.setattr(Discovery, indicator, calendar)
+
+    def call(**arguments):
+        asyncio.run(
+            mcp_controller.mcp.call_tool(
+                "discovery", {"indicator": indicator, **arguments}
+            )
+        )
+
+    call()
+    call(start_date="2026-10-12", end_date="2026-10-31")
+
+    # Without dates the source answers with its last three months, without the ones ahead.
+    today = datetime.now()
+    assert ranges == [
+        (
+            (today - timedelta(days=14)).strftime("%Y-%m-%d"),
+            (today + timedelta(days=90)).strftime("%Y-%m-%d"),
+        ),
+        ("2026-10-12", "2026-10-31"),
+    ]
 
 
 def test_an_argument_the_indicator_does_not_take_is_named(captured):
@@ -662,15 +700,21 @@ def test_an_unknown_parameter_is_named_with_a_near_match(captured):
         "`alpa` is not a parameter of `risk` and was ignored; did you mean `alpha`?"
         in text
     )
-    assert "`colour` is not a parameter of `risk` and was ignored." in text
+    # Without a near match, the answer names what the indicator takes, which the tool
+    # schema lists only where another indicator of the tool takes it as well.
+    assert (
+        "`colour` is not a parameter of `risk` and was ignored; `get_value_at_risk` takes "
+        "`period`, `alpha`," in text
+    )
     assert "alpa" not in captured[-1] and "colour" not in captured[-1]
 
 
-def test_the_tool_schema_does_not_take_unknown_parameters():
+def test_the_tool_schema_allows_the_parameters_it_does_not_list():
     tools = asyncio.run(mcp_controller.mcp.list_tools())
     schema = next(tool for tool in tools if tool.name == "risk").inputSchema
 
-    assert schema.get("additionalProperties") in (None, False)
+    # The parameters only one indicator takes are left out of the schema but accepted.
+    assert schema["additionalProperties"] is True
 
 
 def test_a_series_that_lags_behind_the_last_rows_is_named(monkeypatch):
@@ -750,7 +794,8 @@ def test_a_parameter_of_another_tool_is_named_and_not_applied(captured):
 
     for pname in ("benchmark_ticker", "basket", "risk_free_rate"):
         assert (
-            f"`{pname}` is not a parameter of `macroeconomics` and was ignored." in text
+            f"`{pname}` is not a parameter of `macroeconomics` and was ignored; "
+            "`get_economic_calendar` takes `currencies`," in text
         )
     assert "QQQ" not in str(captured[-1])
     assert captured[-1].get("basket") in (None, False)

@@ -40,7 +40,7 @@ from financetoolkit.utilities.error_model import (
     check_option,
     join_options,
 )
-from financetoolkit.utilities.logger_model import get_logger
+from financetoolkit.utilities.logger_model import QUALIFIES_ANSWER, get_logger
 from financetoolkit.utilities.sources_model import record_source
 from financetoolkit.utilities.statistics_model import normalize_country_name
 
@@ -87,6 +87,60 @@ COUNTRY_CODES: dict[str, str] = {
     # Aggregates and the codes that differ from ISO 3166 in Eurostat and BIS data.
     "EL": "Greece", "LI": "Liechtenstein", "XM": "Euro Area", "EA": "Euro Area",
     "EU27_2020": "European Union",
+}  # fmt: skip
+
+# The time zone of each country's capital, where its statistics office and central bank
+# publish, so a release is dated by the day it came out there (Japan's 8:50 on Monday is
+# 23:50 UTC on Sunday). A country with several zones takes its capital's (New York for the
+# United States, Sydney for Australia); the euro area that of Eurostat in Luxembourg, which
+# shares the ECB's in Frankfurt; the World UTC. The zones are the IANA time zone database's.
+COUNTRY_TIME_ZONES: dict[str, str] = {
+    "AE": "Asia/Dubai", "AL": "Europe/Tirane", "AM": "Asia/Yerevan",
+    "AO": "Africa/Luanda", "AR": "America/Argentina/Buenos_Aires", "AT": "Europe/Vienna",
+    "AU": "Australia/Sydney", "AZ": "Asia/Baku", "BA": "Europe/Sarajevo",
+    "BD": "Asia/Dhaka", "BE": "Europe/Brussels", "BG": "Europe/Sofia",
+    "BH": "Asia/Bahrain", "BR": "America/Sao_Paulo", "BW": "Africa/Gaborone",
+    "BY": "Europe/Minsk", "CA": "America/Toronto", "CH": "Europe/Zurich",
+    "CL": "America/Santiago", "CN": "Asia/Shanghai", "CO": "America/Bogota",
+    "CR": "America/Costa_Rica", "CV": "Atlantic/Cape_Verde", "CY": "Asia/Nicosia",
+    "CZ": "Europe/Prague", "DE": "Europe/Berlin", "DK": "Europe/Copenhagen",
+    "DO": "America/Santo_Domingo", "EC": "America/Guayaquil", "EE": "Europe/Tallinn",
+    "EG": "Africa/Cairo", "ER": "Africa/Asmara", "ES": "Europe/Madrid",
+    "ET": "Africa/Addis_Ababa", "EU": "Europe/Luxembourg", "FI": "Europe/Helsinki",
+    "FJ": "Pacific/Fiji", "FR": "Europe/Paris", "GB": "Europe/London",
+    "GE": "Asia/Tbilisi", "GH": "Africa/Accra", "GN": "Africa/Conakry",
+    "GR": "Europe/Athens", "GT": "America/Guatemala", "HK": "Asia/Hong_Kong",
+    "HR": "Europe/Zagreb", "HU": "Europe/Budapest", "ID": "Asia/Jakarta",
+    "IE": "Europe/Dublin", "IL": "Asia/Jerusalem", "IN": "Asia/Kolkata",
+    "IQ": "Asia/Baghdad", "IS": "Atlantic/Reykjavik", "IT": "Europe/Rome",
+    "JM": "America/Jamaica", "JO": "Asia/Amman", "JP": "Asia/Tokyo",
+    "KE": "Africa/Nairobi", "KG": "Asia/Bishkek", "KH": "Asia/Phnom_Penh",
+    "KR": "Asia/Seoul", "KW": "Asia/Kuwait", "KZ": "Asia/Almaty", "LB": "Asia/Beirut",
+    "LK": "Asia/Colombo", "LT": "Europe/Vilnius", "LU": "Europe/Luxembourg",
+    "LV": "Europe/Riga", "LY": "Africa/Tripoli", "MA": "Africa/Casablanca",
+    "MD": "Europe/Chisinau", "ME": "Europe/Podgorica", "MK": "Europe/Skopje",
+    "ML": "Africa/Bamako", "MN": "Asia/Ulaanbaatar", "MO": "Asia/Macau",
+    "MT": "Europe/Malta", "MU": "Indian/Mauritius", "MV": "Indian/Maldives",
+    "MW": "Africa/Blantyre", "MX": "America/Mexico_City", "MY": "Asia/Kuala_Lumpur",
+    "MZ": "Africa/Maputo", "NA": "Africa/Windhoek", "NG": "Africa/Lagos",
+    "NL": "Europe/Amsterdam", "NO": "Europe/Oslo", "NP": "Asia/Kathmandu",
+    "NZ": "Pacific/Auckland", "OM": "Asia/Muscat", "PA": "America/Panama",
+    "PE": "America/Lima", "PG": "Pacific/Port_Moresby", "PH": "Asia/Manila",
+    "PK": "Asia/Karachi", "PL": "Europe/Warsaw", "PS": "Asia/Hebron",
+    "PT": "Europe/Lisbon", "PY": "America/Asuncion", "QA": "Asia/Qatar",
+    "RO": "Europe/Bucharest", "RS": "Europe/Belgrade", "RU": "Europe/Moscow",
+    "RW": "Africa/Kigali", "SA": "Asia/Riyadh", "SC": "Indian/Mahe",
+    "SE": "Europe/Stockholm", "SG": "Asia/Singapore", "SI": "Europe/Ljubljana",
+    "SK": "Europe/Bratislava", "SL": "Africa/Freetown", "SN": "Africa/Dakar",
+    "ST": "Africa/Sao_Tome", "SV": "America/El_Salvador", "TH": "Asia/Bangkok",
+    "TJ": "Asia/Dushanbe", "TM": "Asia/Ashgabat", "TN": "Africa/Tunis",
+    "TR": "Europe/Istanbul", "TW": "Asia/Taipei", "TZ": "Africa/Dar_es_Salaam",
+    "UA": "Europe/Kyiv", "UG": "Africa/Kampala", "UK": "Europe/London",
+    "US": "America/New_York", "UY": "America/Montevideo", "UZ": "Asia/Tashkent",
+    "VN": "Asia/Ho_Chi_Minh", "WL": "UTC", "XK": "Europe/Belgrade",
+    "ZA": "Africa/Johannesburg", "ZM": "Africa/Lusaka", "ZW": "Africa/Harare",
+    "EL": "Europe/Athens", "LI": "Europe/Vaduz", "XM": "Europe/Luxembourg",
+    "EA": "Europe/Luxembourg", "EU27_2020": "Europe/Luxembourg",
 }  # fmt: skip
 
 # The periods a high-frequency series can be returned in, with the PeriodIndex frequency
@@ -151,7 +205,7 @@ def stop_at_unreachable_sources() -> Generator[None]:
 
 def is_unreachable(source: str) -> bool:
     """
-    Whether a source could not be reached earlier in the current stop_at_unreachable_sources
+    Whether a source could not be reached earlier in the current `stop_at_unreachable_sources`
     block, for a caller that reports the parts it could not retrieve in one line.
 
     Args:
@@ -306,6 +360,7 @@ def collect_cached_data(
                 source,
                 description,
                 error,
+                extra=QUALIFIES_ANSWER,
             )
             return stale_data
 
@@ -346,7 +401,9 @@ def collect_cached_data(
         cache.set(source=source, dataset=dataset, entity=entity, data=data)
 
     if data.empty and not expect_empty:
-        logger.warning("%s returned no %s.", source, description)
+        logger.warning(
+            "%s returned no %s.", source, description, extra=QUALIFIES_ANSWER
+        )
 
     return data
 
@@ -427,6 +484,7 @@ def collect_ranged_data(
                 source,
                 description,
                 error,
+                extra=QUALIFIES_ANSWER,
             )
             return cached_data
 
@@ -455,6 +513,7 @@ def collect_ranged_data(
             fetch_start,
             fetch_end,
             error,
+            extra=QUALIFIES_ANSWER,
         )
         return cached_data
 
@@ -475,6 +534,7 @@ def collect_ranged_data(
             description,
             fetch_start,
             fetch_end,
+            extra=QUALIFIES_ANSWER,
         )
 
     if cached_data is not None and not cached_data.empty:
@@ -983,11 +1043,11 @@ def keep_quarter_end_of_repeated_quarters(data: pd.DataFrame) -> pd.DataFrame:
     quarterly to monthly publication keeps its monthly months while its earlier quarters
     are thinned out. A complete quarter counts as repeated when its three months hold a
     single value, and repeated quarters are thinned out only in runs of at least
-    MINIMUM_REPEATED_QUARTERS consecutive quarters, since a monthly series repeats a
+    `MINIMUM_REPEATED_QUARTERS` consecutive quarters, since a monthly series repeats a
     value over a single quarter now and then. A quarter cut off by the start or end of
     the range (two months with a single value) is thinned out as well when it adjoins
     such a run, keeping its last month in the range. A range that holds fewer complete
-    repeated quarters in a row than MINIMUM_REPEATED_QUARTERS, such as a range of a few
+    repeated quarters in a row than `MINIMUM_REPEATED_QUARTERS`, such as a range of a few
     months, cannot be told apart from a monthly series and is returned unchanged.
 
     Args:
@@ -1044,7 +1104,7 @@ def keep_quarter_end_of_repeated_quarters(data: pd.DataFrame) -> pd.DataFrame:
 def choose_sources(sources: list[pd.DataFrame]) -> dict[str, int]:
     """
     Per country, the position of the source with the most recent observation and, when
-    sources are equally recent, the first in the list (see combine_sources).
+    sources are equally recent, the first in the list (see `combine_sources`).
 
     Args:
         sources (list[pd.DataFrame]): The sources, most preferred first, each indexed by
@@ -1121,7 +1181,9 @@ def extend_with_recent(
     Only observations after the last one in the history are added, and only when both
     publishers agree on every month they share. When they do not, the recent source is
     not the same series after all and the history is returned unchanged, so a change in
-    definition can never introduce a break.
+    definition can never introduce a break. When the history has nothing for the country
+    (the slower publisher could not be reached or has not covered it), the faster
+    publisher's observations are the country's series on their own.
 
     Args:
         history (pd.DataFrame): The full series, one column per country.
@@ -1134,19 +1196,25 @@ def extend_with_recent(
     Returns:
         pd.DataFrame: The history with the newer observations added to that column.
     """
-    if (
-        history.empty
-        or recent.empty
-        or country not in history.columns
-        or country not in recent.columns
-    ):
+    if recent.empty or country not in recent.columns:
         return history
 
-    existing = history[country].dropna()
+    existing = history[country].dropna() if country in history.columns else pd.Series()
     newer = recent[country].dropna()
 
-    if existing.empty:
+    if newer.empty:
         return history
+
+    if existing.empty:
+        # Nothing to agree on or to extend: the same figures from the faster publisher are
+        # all there is for the country, which is better than leaving it out.
+        extended = history.reindex(history.index.union(newer.index))
+        extended[country] = newer
+
+        for source in recent_sources or ():
+            record_source(source)
+
+        return extended
 
     shared = existing.index.intersection(newer.index)
 
@@ -1283,6 +1351,7 @@ MAXIMUM_NAMED_COUNTRIES = 5
 def index_by_publication_date(
     data: pd.DataFrame,
     publication_dates: dict[str, pd.Series],
+    start_date: str | None = None,
     end_date: str | None = None,
 ) -> pd.DataFrame:
     """
@@ -1300,6 +1369,8 @@ def index_by_publication_date(
         data (pd.DataFrame): The result, indexed by period (a PeriodIndex or a DatetimeIndex).
         publication_dates (dict[str, pd.Series]): The day each observation was first published
             (see collect_first_releases), indexed by its observation date, per series.
+        start_date (str | None, optional): The first publication day to keep. Defaults to None,
+            which keeps every row.
         end_date (str | None, optional): The last publication day to keep. Defaults to None,
             which keeps every row.
 
@@ -1339,6 +1410,8 @@ def index_by_publication_date(
     data = data.set_index(PUBLICATION_DATE_NAME).sort_index(kind="stable")
     data = data[~data.index.duplicated(keep="last")]
 
+    if start_date is not None:
+        data = data.loc[pd.Timestamp(start_date) :]
     if end_date is not None:
         data = data.loc[: pd.Timestamp(end_date)]
 
@@ -1347,12 +1420,12 @@ def index_by_publication_date(
 
 def run_point_in_time(method: Callable, self, /, *args, **kwargs):
     """
-    Runs an Economics method point in time when its instance has point_in_time=True: the
-    methods of POINT_IN_TIME_METHODS return their data as first published, indexed by the day
+    Runs an Economics method point in time when its instance has `point_in_time`=True: the
+    methods of `POINT_IN_TIME_METHODS` return their data as first published, indexed by the day
     it was published, and the others, or arguments whose data has no first releases, nothing.
 
     The method and the instance are positional-only, as an Economics method may take an
-    argument named method itself (get_taylor_rule).
+    argument named method itself (`get_taylor_rule`).
 
     Args:
         method (Callable): The unwrapped method.
@@ -1388,8 +1461,19 @@ def run_point_in_time(method: Callable, self, /, *args, **kwargs):
         )
         return pd.DataFrame()
 
+    # Both dates apply to the day a row was published, so a release inside the range is kept
+    # whatever period it measures: the method runs from three years before the start date,
+    # which covers the publication lag of a quarter or a year and the earlier periods that
+    # growth and lags of the first rows need.
+    start_date = getattr(self, "_start_date", None)
+
     with collect_first_releases() as publication_dates:
-        result = method(self, *args, **kwargs)
+        if start_date:
+            self._start_date = buffered_start_date(start_date, "quarterly")
+        try:
+            result = method(self, *args, **kwargs)
+        finally:
+            self._start_date = start_date
 
     if not isinstance(result, pd.DataFrame) or result.empty:
         return result
@@ -1429,16 +1513,28 @@ def run_point_in_time(method: Callable, self, /, *args, **kwargs):
             )
         result = result[["United States"]]
 
-    return index_by_publication_date(
-        result, publication_dates, getattr(self, "_end_date", None)
+    end_date = getattr(self, "_end_date", None)
+    published = index_by_publication_date(
+        result, publication_dates, start_date, end_date
     )
+
+    if published.empty:
+        logger.warning(
+            "%s has no release published between %s and %s with point_in_time=True, as "
+            "the dates apply to the day each figure was published.",
+            name,
+            start_date,
+            end_date,
+        )
+
+    return published
 
 
 def _serve_point_in_time(method: Callable) -> Callable:
     """
-    Wraps an Economics method so that with point_in_time=True it returns its data as first
+    Wraps an Economics method so that with `point_in_time`=True it returns its data as first
     published, indexed by the day it was published, or nothing when its data has no first
-    releases (see run_point_in_time).
+    releases (see `run_point_in_time`).
 
     Args:
         method (Callable): The method.
@@ -1457,7 +1553,7 @@ def _serve_point_in_time(method: Callable) -> Callable:
 def serve_point_in_time(cls: ServedClass) -> ServedClass:
     """
     Class decorator that serves the public methods of Economics point in time when the class
-    is created with point_in_time=True: the methods of POINT_IN_TIME_METHODS return each FRED
+    is created with `point_in_time`=True: the methods of `POINT_IN_TIME_METHODS` return each FRED
     observation as first published, indexed by the day it was published, and the others
     return nothing, with a warning.
 

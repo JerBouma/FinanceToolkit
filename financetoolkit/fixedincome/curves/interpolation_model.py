@@ -42,8 +42,8 @@ def _monotone_convex(
     instantaneous forward curve (r(t) t) and the forward itself at `years`, for
     t up to the last maturity.
 
-    The discrete forwards f^d_i between the maturities are kept exactly: the forward
-    on each interval is f^d_i + g(x), with x the position in the interval and g a
+    The discrete forwards $$f^d_i$$ between the maturities are kept exactly: the forward
+    on each interval is $$f^d_i + g(x)$$, with x the position in the interval and g a
     quadratic that integrates to zero, through the instantaneous forwards at the
     interval's ends. Where that quadratic would make the forward overshoot (lose
     monotonicity or convexity), it is replaced by the piecewise forms of sectors (ii)
@@ -145,8 +145,8 @@ def _interpolate(
     interpolation: str,
 ) -> tuple[np.ndarray, np.ndarray]:
     """
-    The integral of the instantaneous forward curve, r(t) t = -ln P(t), and the
-    instantaneous forward f(t) = -d ln P(t) / dt, at `years` within the last maturity.
+    The integral of the instantaneous forward curve, r(t) t = -ln $$P(t)$$, and the
+    instantaneous forward $$f(t) = -d$$ ln P(t) / dt, at `years` within the last maturity.
 
     Args:
         maturities (np.ndarray): The maturities of the curve in years, ascending and above 0.
@@ -230,7 +230,7 @@ def _read(
     interpolation: str,
 ) -> tuple[np.ndarray, np.ndarray]:
     """
-    r(t) t and f(t) at any times: within the curve as `_interpolate` reads it, beyond its
+    r(t) t and $$f(t)$$ at any times: within the curve as `_interpolate` reads it, beyond its
     last maturity with the zero rate held at the last one, as the other curves of the
     Finance Toolkit do.
     """
@@ -269,8 +269,8 @@ def get_discount_factors(
     each time is worth today, with a choice of how the curve is read between its maturities
     (Hagan and West, 2006):
 
-    - Linear zero: the zero rate r(t) is linear between the maturities.
-    - Log-linear: ln P(t) = -r(t) t is linear between the maturities and from P(0) = 1,
+    - Linear zero: the zero rate $$r(t)$$ is linear between the maturities.
+    - Log-linear: ln P(t) = -r(t) t is linear between the maturities and from $$P(0) = 1$$,
       so the instantaneous forward is flat between two maturities. Hagan and West call
       this raw interpolation; it is also known as piecewise flat forward.
     - Natural cubic: a natural cubic spline (zero second derivative at both ends) on
@@ -377,7 +377,7 @@ def get_instantaneous_forward_rates(
     """
     Calculate the instantaneous forward rates of a zero-coupon curve: the continuously
     compounded rate, implied by the curve, for borrowing over an infinitesimal period
-    starting at t, f(t) = -d ln P(t) / dt = r(t) + t r'(t).
+    starting at t, $$f(t) = -d$$ ln P(t) / dt = r(t) + t r'(t).
 
     It is the rate the discrete forward rates of the curve converge to as their period
     shrinks, and shows the shape of the curve more sharply than the zero rates, which
@@ -385,8 +385,8 @@ def get_instantaneous_forward_rates(
 
     The curve is read between its maturities as `get_discount_factors` describes. The
     forward of the interpolations on the zero rates follows from the slope of the zero
-    rates, so it jumps at the maturities of "linear_zero" and is flat between those of
-    "log_linear"; "monotone_convex" gives a continuous forward curve. At a maturity of the
+    rates, so it jumps at the maturities of `"linear_zero"` and is flat between those of
+    `"log_linear"`; `"monotone_convex"` gives a continuous forward curve. At a maturity of the
     curve itself, the forward is that of the interval that starts there; beyond the last
     maturity it is the last zero rate.
 
@@ -440,13 +440,13 @@ def bootstrap_zero_curve(
     `curve_model.bill_yields_to_annual`). A longer maturity T is a bond paying its par
     yield c in `frequency` coupons a year, whose discount factor solves
 
-        P(T) = (1 + c/f a - c/f Σ_{t_i < T} P(t_i)) / (1 + c/f)
+        $$P(T) = (1 + c / f * a - c / f * sum(i=1..k, P(t_i))) / (1 + c / f)$$
 
-    with a the elapsed share of the current coupon period (0 on a coupon date) and the
-    discount factors of the earlier coupon dates read from the curve with the chosen
+    with $$t_1$$ to $$t_k$$ the coupon dates before T, a the elapsed share of the current coupon
+    period (0 on a coupon date) and the discount factors of the earlier coupon dates read from the curve with the chosen
     interpolation (see `get_discount_factors`). Those coupon dates lie between maturities
     whose zero rates are not known yet, so the bootstrap starts from the curve of
-    "linear_par" and repeats until no zero rate moves by more than 1e-13: for the
+    `"linear_par"` and repeats until no zero rate moves by more than 1e-13: for the
     interpolations whose shape between two maturities depends on the maturities further
     out (the cubic splines and monotone convex) this is the global bootstrap of Hagan and
     West.

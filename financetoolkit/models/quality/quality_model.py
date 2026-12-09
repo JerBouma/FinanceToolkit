@@ -586,7 +586,7 @@ def get_modified_jones_accruals(
     It is the part of the total accruals that the change in revenues and the fixed assets do
     not explain.
 
-    Every term is scaled by the total assets at the start of the period, A(t-1). Delta REV and
+    Every term is scaled by the total assets at the start of the period, $$A(t-1)$$. Delta REV and
     Delta REC are the changes in revenue and receivables. The second line is the estimation
     (Jones, 1991), without an intercept.
 
@@ -598,7 +598,7 @@ def get_modified_jones_accruals(
       a_3 * PPE / A(t-1)
     - Discretionary Accruals = Total Accruals - Non Discretionary Accruals
 
-    With an intercept a constant a_0 is added to the estimation and to the non-discretionary
+    With an intercept a constant $$a_0$$ is added to the estimation and to the non-discretionary
     accruals (Kothari, Leone and Wasley, 2005).
 
     In the time series method the coefficients of every period are estimated on the
@@ -723,7 +723,7 @@ def get_rank_z_score(frame: pd.DataFrame) -> pd.DataFrame:
     The cross-sectional z-score of the ranks of a ticker by period frame.
 
     In every period the tickers are ranked (the average rank for ties) and the ranks are
-    standardized to a mean of 0 and a standard deviation of 1 (ddof=1) across the tickers
+    standardized to a mean of 0 and a standard deviation of 1 (with $$n - 1$$ in the denominator) across the tickers
     with a value. Ranks make the score robust to outliers, as in Asness, Frazzini and
     Pedersen (2019).
 
@@ -814,7 +814,7 @@ def get_accrual_quality(
     The regression is estimated per company over the `window` years before the period; the
     second line, with the change in revenue and the property, plant and equipment, is the
     model of McNichols (2002). The Accrual Quality is the standard deviation of the residuals
-    e_t (ddof=1).
+    $$e_t$$ (with $$n - 1$$ in the denominator).
 
     The formula is as follows:
 
@@ -904,9 +904,9 @@ def get_earnings_attributes(
     The accounting-based earnings attributes of Francis, LaFond, Olsson and Schipper (2004),
     each over the N = `window` years up to the period.
 
-    The Persistence is the slope phi_1 of the regression in the first line, estimated per
+    The Persistence is the slope $$phi_1$$ of the regression in the first line, estimated per
     company, the Predictability the square root of the error variance of that regression, and
-    the standard deviations std are taken with ddof=1. EPS(t-1) is the EPS a year earlier.
+    the standard deviations std are taken with $$n - 1$$ in the denominator. EPS(t-1) is the EPS a year earlier.
 
     The formula is as follows:
 
@@ -1010,7 +1010,7 @@ def get_graham_criteria(
     condition of its line holds, 0 when not and NaN when the data does not reach back far
     enough. Recent EPS is the average EPS of the last 3 years and Past EPS that of the 3 years
     ending ten years earlier, (t-j) is j years earlier, and the minimum runs over the past 10
-    years (j = 0 to 9) for the earnings stability and the past 20 years (j = 0 to 19) for the
+    years ($$j = 0$$ to 9) for the earnings stability and the past 20 years ($$j = 0$$ to 19) for the
     dividend record. The strong financial condition asks for current assets of at least twice
     the current liabilities and long term debt of at most the net current assets, the earnings
     growth for a recent EPS at least a third above the past one, and the moderate price to
@@ -1329,7 +1329,7 @@ def get_earnings_management_measures(
     """
     The earnings management measures of Leuz, Nanda and Wysocki (2003), for one company over
     the `window` years up to each period. The Operating Earnings Smoothness (EM1, standard
-    deviations with ddof = 1) is below 1 when reported earnings vary less than the cash flows
+    deviations with $$n - 1$$ in the denominator) is below 1 when reported earnings vary less than the cash flows
     they come from. The Accruals and Cash Flow Correlation (EM2, Spearman the rank
     correlation, Delta the change from the year before) is strongly negative when accruals
     offset cash flow shocks. The Accruals Magnitude (EM3, Median the median over the years)

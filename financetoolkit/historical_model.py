@@ -12,26 +12,34 @@ from financetoolkit import fmp_model, helpers, yfinance_model
 from financetoolkit.cache import frame_model, policy_model
 from financetoolkit.cache.cache_controller import Cache
 from financetoolkit.utilities import error_model, logger_model
+from financetoolkit.utilities.logger_model import QUALIFIES_ANSWER
+from financetoolkit.utilities.sources_model import without_sources
 from financetoolkit.utilities.statistics_model import (
-    PERIOD_TRANSLATION,
+    WHOLE_RANGE_PERIOD,
     apply_rounding,
     drop_non_finite,
-    to_period_index,
+    get_period_labels,
     validate_period,
 )
 
 logger = logger_model.get_logger()
 
 
+# Intraday bars are labelled with the minute they start, also hourly ones (09:30 in New York).
 INTERVAL_STR = {
     "1min": "min",
     "5min": "min",
     "15min": "min",
     "30min": "min",
-    "1hour": "h",
-    "4hour": "h",
+    "1hour": "min",
+    "4hour": "min",
     "1d": "D",
 }
+
+# The exchanges FinancialModelingPrep quotes instruments without an exchange session on,
+# whose intraday bars it times in its own clock, New York time, rather than an exchange's.
+SESSIONLESS_EXCHANGES = {"CRYPTO", "FOREX", "COMMODITY"}
+FINANCIAL_MODELING_PREP_TIMEZONE = "America/New_York"
 
 # Minimum fraction of the requested span a response must itself span to be treated as "available" rather than a truncated data-plan limitation -- see _covers_requested_range's own docstring.  # noqa: E501
 MIN_COVERAGE_RATIO = 0.5
@@ -103,7 +111,7 @@ def _covers_requested_range(
     data: pd.DataFrame, fetch_start: str | None, fetch_end: str | None
 ) -> bool:
     """
-    Whether `data` actually covers the [fetch_start, fetch_end] span requested.
+    Whether `data` actually covers the [`fetch_start`, `fetch_end`] span requested.
 
     Guards against a provider returning a non-empty but truncated response, which
     a plain `.empty` check cannot see, so `get_historical_data`'s FMP-then-Yahoo
@@ -112,7 +120,7 @@ def _covers_requested_range(
 
     1. **A drastically shorter span.** Observed with lower-tier commodities data,
        which can return three months of history when twenty years were requested.
-       Caught by comparing the response's own span against MIN_COVERAGE_RATIO of
+       Caught by comparing the response's own span against `MIN_COVERAGE_RATIO` of
        the requested span.
     2. **A row cap.** The endpoint returns at most a fixed number of rows (5,000
        observed on a Premium key) rather than a fixed number of years. A capped
@@ -187,7 +195,7 @@ def _adjustment_changed(cached_data: pd.DataFrame, new_data: pd.DataFrame) -> bo
     Adj Close and Close are each compared on their own, not as a ratio: a dividend moves
     Adj Close only, while a split rescales both alike and so moves Close as well.
 
-    The median relative difference over at least MIN_SHARED_DATES dates is used, so a
+    The median relative difference over at least `MIN_SHARED_DATES` dates is used, so a
     single corrected price does not count as a new adjustment and the rounding of
     individual prices averages out. The latest cached date is left out, as it may have
     been retrieved during that day's trading and so hold an intraday price.
@@ -250,7 +258,7 @@ def get_historical_data(
     Modeling Prep imposes limits on Free plans (e.g. no tickers from outside the American exchanges) and in some
     cases Yahoo Finance has a broader universe.
 
-    By using a bounded pool of worker threads (see helpers.run_in_parallel), multiple API calls can
+    By using a bounded pool of worker threads (see `helpers.run_in_parallel`), multiple API calls can
     be made at the same time, which speeds up the process significantly for larger ticker universes.
 
     Args:
@@ -323,6 +331,8 @@ def get_historical_data(
         "divide_ohlc_by": divide_ohlc_by,
         # The dividend limit depends on the plan, so a Free frame is not a Premium one.
         "user_subscription": user_subscription,
+        # Intraday bars are stored in UTC, not in the local time of their exchange.
+        **({"clock": "UTC"} if interval not in ("1d", "1wk", "1mo", "1y") else {}),
     }
     # yfinance before 1.6 returned the repaired prices of a listing quoted in pence (GBp, ZAc,
     # ILA) in pounds, rand or shekels, so Yahoo Finance frames stored before it are not used.
@@ -386,6 +396,23 @@ def get_historical_data(
                 continue
 
             cached_data = plan.cached_frame(ticker)
+
+            if (
+                source == policy_model.YAHOO_FINANCE
+                and prefers_fmp
+                and cached_data is not None
+                and (
+                    frame_model.slice_frame(cached_data, start, end).empty
+                    or not _covers_requested_range(
+                        frame_model.slice_frame(cached_data, start, end), start, end
+                    )
+                )
+            ):
+                # Yahoo Finance's copy is remembered for a longer history than a capped
+                # FinancialModelingPrep response, but it starts after the requested start
+                # (EURUSD from December 2003), so FinancialModelingPrep is asked for the
+                # range, which it may cover in full when it is shorter than its row cap.
+                continue
 
             if cached_data is not None and not cached_data.empty:
                 return source, cached_data, plan.get_fetch_span(ticker)
@@ -462,6 +489,11 @@ def get_historical_data(
                     return_column=return_column,
                     sleep_timer=sleep_timer,
                     user_subscription=user_subscription,
+                    exchange_timezone=get_bar_timezone(
+                        ticker=ticker,
+                        api_key=api_key,
+                        user_subscription=user_subscription,
+                    ),
                 )
 
                 if not historical_data.empty:
@@ -581,6 +613,8 @@ def get_historical_data(
         # Nothing new is stored when the cached part is all there is, as storing it
         # under the missing range would mark that range as retrieved.
         retrieved = True
+        # Whether the stored prices are replaced rather than merged, see below.
+        rebased = False
 
         if cached_data is not None and not cached_data.empty:
             if historical_data.empty:
@@ -614,6 +648,7 @@ def get_historical_data(
                     )
                     fetch_start, fetch_end = start, end
                     cached_data = None
+                    rebased = True
                 else:
                     historical_data, cache_source = cached_data, cached_source
                     cached_data = None
@@ -626,6 +661,19 @@ def get_historical_data(
             and not incomplete
             and not historical_data.empty
         ):
+            if rebased:
+                # The stored prices outside the range retrieved again stay on the old basis (each
+                # FinancialModelingPrep window is adjusted up to its own last day), so merged with the
+                # new ones the day where they meet would show the difference as a return. The entry is
+                # replaced instead and the dropped ranges are retrieved again when asked for: rescaling
+                # them by the ratio on the overlap only holds when the bases differ by a constant.
+                cache.invalidate(
+                    source=cache_source,
+                    dataset=cache_dataset,
+                    entity=ticker,
+                    parameters=cache_parameters_by_source[cache_source],
+                )
+
             # Only for a non-empty response: an empty frame may just be a rate limit.
             cache.store(
                 source=cache_source,
@@ -734,16 +782,18 @@ def get_historical_data(
             ", ".join(yf_tickers),
         )
 
+    # FinancialModelingPrep was asked first (a key, no source enforced) but Yahoo Finance
+    # answered for every ticker.
     if (
         yf_tickers
         and not fmp_tickers
-        and enforce_source == "FinancialModelingPrep"
+        and api_key
+        and enforce_source is None
         and show_errors
     ):
         logger.warning(
-            "No data found using FinancialModelingPrep, this is usually due to Bandwidth "
-            "API limits or usage of the Free plan.\n"
-            "Therefore data was retrieved from YahooFinance instead for: %s",
+            "No historical data found for %s using FinancialModelingPrep, usually due to "
+            "its API limits or the Free plan, so it was retrieved from Yahoo Finance instead.",
             ", ".join(yf_tickers),
         )
 
@@ -782,7 +832,12 @@ def get_historical_data(
         historical_data = historical_data.reindex(reorder_tickers, level=1, axis=1)
 
         if "Dividends" in historical_data.columns:
-            historical_data["Dividends"] = historical_data["Dividends"].fillna(0)
+            # The days without a payment are 0; a ticker whose dividends could not be
+            # retrieved (all NaN) stays NaN, as its dividends are unknown rather than none.
+            dividends = historical_data["Dividends"]
+            historical_data["Dividends"] = dividends.fillna(
+                dict.fromkeys(dividends.columns[dividends.notna().any()], 0)
+            )
 
         if fill_nan:
             historical_data = fill_non_trading_days(historical_data, return_column)
@@ -807,6 +862,61 @@ def get_historical_data(
         return historical_data, no_data
 
     return pd.DataFrame(), no_data
+
+
+def get_bar_timezone(
+    ticker: str, api_key: str, user_subscription: str = "Free"
+) -> str | None:
+    """
+    The time zone FinancialModelingPrep times the intraday bars of a ticker in. A listing
+    on an exchange is timed in the time zone of its exchange, such as "Europe/Amsterdam"
+    for ASML.AS, as Yahoo Finance describes the listing (cached per ticker, as it rarely
+    changes; a detail of the bars rather than data of the answer, so Yahoo Finance is not
+    named as a source of it). An instrument without an exchange session, which
+    FinancialModelingPrep quotes on its CRYPTO, FOREX or COMMODITY exchange, is timed in
+    FinancialModelingPrep's own clock, New York time, whatever time zone another source
+    gives it (Yahoo Finance gives BTC-USD UTC and EURUSD=X London time).
+
+    Args:
+        ticker (str): The ticker.
+        api_key (str): The FinancialModelingPrep API key.
+        user_subscription (str): The FinancialModelingPrep subscription. Defaults to "Free".
+
+    Returns:
+        str | None: The IANA time zone, or None when it is not known, with a warning that
+        the ticker's bars stay in the exchange's own time.
+    """
+    quote, _ = fmp_model.get_quote(
+        tickers=ticker, api_key=api_key, user_subscription=user_subscription
+    )
+
+    exchange = (
+        quote.loc["Exchange"].iloc[0]
+        if not quote.empty and "Exchange" in quote.index
+        else None
+    )
+
+    if isinstance(exchange, str) and exchange.upper() in SESSIONLESS_EXCHANGES:
+        return FINANCIAL_MODELING_PREP_TIMEZONE
+
+    with without_sources():
+        statistics = yfinance_model.get_historical_statistics(ticker)
+
+    timezone = (
+        statistics.get("Exchange Timezone Name") if not statistics.empty else None
+    )
+
+    if isinstance(timezone, str) and timezone:
+        return timezone
+
+    logger.warning(
+        "The time zone of the exchange of %s is not known, so its intraday bars are in the "
+        "exchange's own time rather than in UTC like the others.",
+        ticker,
+        extra=QUALIFIES_ANSWER,
+    )
+
+    return None
 
 
 def fill_non_trading_days(
@@ -881,7 +991,7 @@ def convert_daily_to_other_period(
     stock's week is the same with or without a cryptocurrency in the data. It also
     calculates the following:
         - Return: The return for the given period.
-        - Cumulative Return: The growth of 1 invested at the start, the product of (1 + Return):
+        - Cumulative Return: The growth of 1 invested at the start, the product of ($$1 + Return$$):
           1.0 on the first date and 1.25 after a 25% gain.
 
     Args:
@@ -904,9 +1014,7 @@ def convert_daily_to_other_period(
     """
     validate_period(period)
 
-    period_str = PERIOD_TRANSLATION[period]
-
-    dates = to_period_index(daily_historical_data.index).asfreq(period_str)
+    dates = get_period_labels(daily_historical_data.index, period)
     dates.name = "Date"
 
     # Each column has to be aggregated on its own terms. Taking the last value of the period for every column would report the final day's Open, High, Low and Volume as if they described the whole period.  # noqa: E501
@@ -969,6 +1077,13 @@ def convert_daily_to_other_period(
         list(period_historical_data.columns)
     ).set_names(daily_historical_data.columns.names)
 
+    if "Dividends" in period_historical_data:
+        # A period without any known dividend (they could not be retrieved) stays NaN
+        # rather than summing to 0.
+        period_historical_data["Dividends"] = period_historical_data["Dividends"].where(
+            daily_historical_data["Dividends"].notna().groupby(dates).any()
+        )
+
     if trading_data is not daily_historical_data:
         flat_bars = daily_historical_data[open_high_low].groupby(dates).last()
         for column in open_high_low:
@@ -977,21 +1092,30 @@ def convert_daily_to_other_period(
             )
 
     if "Return" in period_historical_data:
+        # The whole date range runs from the first price of each column, as there is no
+        # period before it to start from.
+        previous_close = (
+            daily_historical_data[return_column].bfill().iloc[0].to_numpy()
+            if period == WHOLE_RANGE_PERIOD
+            else period_historical_data[return_column].shift()
+        )
         period_historical_data["Return"] = drop_non_finite(
-            period_historical_data[return_column]
-            / period_historical_data[return_column].shift()
-            - 1
+            period_historical_data[return_column] / previous_close - 1
         )
 
-    if "Cumulative Return" in period_historical_data:
+    if "Cumulative Return" in period_historical_data and period == WHOLE_RANGE_PERIOD:
+        period_historical_data["Cumulative Return"] = (
+            1 + period_historical_data["Return"]
+        ).fillna(1)
+    elif "Cumulative Return" in period_historical_data:
         if start:
             start = max(
-                pd.PeriodIndex([start], freq=period_str)[0],
+                get_period_labels(pd.PeriodIndex([start], freq="D"), period)[0],
                 period_historical_data.index[0],
             )
         if end:
             end = min(
-                pd.PeriodIndex([end], freq=period_str)[0],
+                get_period_labels(pd.PeriodIndex([end], freq="D"), period)[0],
                 period_historical_data.index[-1],
             )
 
@@ -1089,11 +1213,11 @@ def convert_historical_data_currency(
     traded price; a valuation at such a date takes `convert_prices_currency` instead. The
     Volume stays the number of shares. It also
     calculates again, for the tickers that are converted:
-        - Return: The return in the currency, (1 + Return) times the change in the exchange
+        - Return: The return in the currency, ($$1 + Return$$) times the change in the exchange
           rate since the ticker's previous trading day, minus 1. A date without a Return
           keeps none, such as a date the ticker did not trade (see `fill_non_trading_days`),
           so the return of its next trading day holds the move of the rate over both.
-        - Cumulative Return: The growth of 1 invested at the start, the product of (1 + Return).
+        - Cumulative Return: The growth of 1 invested at the start, the product of ($$1 + Return$$).
 
     A ticker listed in the currency keeps its data as it is, and data in which every ticker
     is, is returned as it was given. A ticker whose exchange rate is not available has no
@@ -1217,7 +1341,7 @@ def calculate_period_average(
             ],
         ]
 
-    dates = to_period_index(daily_data.index).asfreq(PERIOD_TRANSLATION[period])
+    dates = get_period_labels(daily_data.index, period)
     dates.name = "Date"
 
     period_average = daily_data.groupby(dates).mean().sort_index()

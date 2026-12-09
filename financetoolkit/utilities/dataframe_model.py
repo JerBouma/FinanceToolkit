@@ -8,6 +8,7 @@ import inspect
 from collections.abc import Callable, Mapping
 from typing import Any, TypeVar
 
+import numpy as np
 import pandas as pd
 
 from financetoolkit.utilities import logger_model
@@ -72,7 +73,7 @@ def filter_columns(
 
     Works on pd.DataFrame, dicts of pd.DataFrame (multi-ticker financial
     statements), and passes through pd.Series, scalars, and any other type
-    unchanged.  When *show_columns* is None the result is returned unmodified.
+    unchanged.  When *`show_columns`* is None the result is returned unmodified.
 
     Args:
         result: The value returned by a controller ``get_*`` method.
@@ -110,7 +111,7 @@ def filter_columns(
 
 def _shown_columns_method(function: Callable, position: int) -> Callable:
     """
-    Wrap a method so that its result keeps only the columns its show_columns argument names.
+    Wrap a method so that its result keeps only the columns its `show_columns` argument names.
 
     Args:
         function (Callable): The method, with a show_columns parameter.
@@ -136,9 +137,9 @@ def _shown_columns_method(function: Callable, position: int) -> Callable:
 
 def filter_shown_columns(cls: FilteredClass) -> FilteredClass:
     """
-    Class decorator that applies the show_columns parameter of every method that has one,
+    Class decorator that applies the `show_columns` parameter of every method that has one,
     so that each method returns its full result and the columns are selected in one place,
-    the same way for every method (see filter_columns).
+    the same way for every method (see `filter_columns`).
 
     Args:
         cls (FilteredClass): The class.
@@ -168,19 +169,19 @@ def _filter_dataframe_columns(
     df: pd.DataFrame,
     show_columns: list[str],
 ) -> pd.DataFrame:
-    """Internal helper: filter a single DataFrame to *show_columns*.
+    """Internal helper: filter a single DataFrame to *`show_columns`*.
 
     Resolution order:
         1. MultiIndex *columns* — filter by any column level, outermost first (e.g.
         OHLCV type in historical data where columns are ``(metric, ticker)``, or a
         coefficient name in a factor model where columns are ``(ticker, coefficient)``).
         2. Flat *columns* — filter columns whose string representation appears in
-        *show_columns*.
-        3. MultiIndex *index* (fallback) — filter by the last index level (e.g.
+        *`show_columns`*.
+        3. MultiIndex *index* (fallback) — filter by any index level (e.g.
         financial-statement line items in multi-ticker data where the row index
-        is ``(ticker, line_item)``).
+        is ``(ticker, `line_item`)``, or ``(`line_item`, lag)`` with several lags).
         4. Flat *index* (fallback) — filter by the index values whose string
-        representation appears in *show_columns* (e.g. single-ticker income
+        representation appears in *`show_columns`* (e.g. single-ticker income
         statement where rows are individual line items).
 
     If none of the above yield any matches the original DataFrame is returned
@@ -258,16 +259,32 @@ def _filter_dataframe_columns(
 
     # Row-index fallback (financial statements)
     if isinstance(df.index, pd.MultiIndex):
-        level_values = df.index.get_level_values(-1)
-        available_idx = [str(v) for v in level_values.unique()]
-        idx_map = {str(v): v for v in level_values.unique()}
-        valid_idx = [c for c in show_columns if c in available_idx]
-        if valid_idx:
-            mask = level_values.isin([idx_map[c] for c in valid_idx])
-            filtered = df[mask]
-            # A last level reduced to one value repeats, so drop it and index by ticker.
-            if len(filtered.index.get_level_values(-1).unique()) == 1:
-                filtered.index = filtered.index.droplevel(-1)
+        # Every level is searched, as for the columns: the line items are the last level of
+        # (ticker, line item), but the first of (line item, lag) with a list of lags. Names
+        # on one level add up, names on different levels narrow each other.
+        row_mask = np.ones(len(df), dtype=bool)
+        matched_idx: list[str] = []
+        for level in range(df.index.nlevels):
+            level_values = df.index.get_level_values(level).astype(str)
+            level_valid = [
+                c
+                for c in show_columns
+                if c in set(level_values) and c not in matched_idx
+            ]
+            if level_valid:
+                row_mask &= level_values.isin(level_valid)
+                matched_idx.extend(level_valid)
+        if matched_idx:
+            filtered = df[row_mask]
+            # A matched level reduced to one value repeats, so drop it: Revenue of several
+            # tickers is indexed by ticker.
+            for level in reversed(range(filtered.index.nlevels)):
+                if (
+                    filtered.index.nlevels > 1
+                    and len(filtered.index.unique(level)) == 1
+                    and str(filtered.index.get_level_values(level)[0]) in matched_idx
+                ):
+                    filtered.index = filtered.index.droplevel(level)
             return filtered
     else:
         available_idx = [str(v) for v in df.index.unique()]
@@ -284,7 +301,13 @@ def _filter_dataframe_columns(
     all_available = available_cols + (
         available_idx
         if not isinstance(df.index, pd.MultiIndex)
-        else [str(v) for v in df.index.get_level_values(-1).unique()]
+        else list(
+            dict.fromkeys(
+                str(v)
+                for level in range(df.index.nlevels)
+                for v in df.index.unique(level)
+            )
+        )
     )
     logger.warning(
         "show_columns %s not matched in columns or index. Available: %s",
@@ -381,3 +404,75 @@ def concat_frames(frames: Mapping[str, object]) -> pd.DataFrame:
             combined = combined.sort_index(axis=1)
 
     return combined
+
+
+def get_days_without_values(dataset: pd.Series | pd.DataFrame) -> pd.DataFrame:
+    """
+    The days each series of a daily table did not trade: dates on which a ticker (the last
+    level of the columns) has no value at all while another ticker has one. Tickers of
+    different exchanges share the dates of one table, so a ticker is empty on the holidays of
+    its own exchange, which are no periods of its own history. A ticker with a value in any of
+    its columns traded that day, so a series undefined on a day (an indicator dividing by zero)
+    is not counted.
+
+    Args:
+        dataset (pd.Series | pd.DataFrame): The values with dates as the index.
+
+    Returns:
+        pd.DataFrame: True on the days a ticker did not trade, by date (rows) and ticker
+        (columns); empty for anything other than a daily table.
+    """
+    if not (
+        isinstance(dataset, pd.DataFrame)
+        and isinstance(dataset.index, pd.PeriodIndex | pd.DatetimeIndex)
+        and str(dataset.index.freqstr or "").upper().startswith(("D", "B"))
+        and dataset.shape[1] > 1
+    ):
+        return pd.DataFrame()
+
+    has_value = dataset.notna()
+    traded = has_value.T.groupby(level=-1, sort=False).any().T
+
+    return (~traded).mul(has_value.any(axis=1), axis=0).astype(bool)
+
+
+def apply_over_trading_days(
+    dataset: pd.Series | pd.DataFrame,
+    function: Callable[..., pd.Series | pd.DataFrame],
+    *args: Any,
+    **kwargs: Any,
+) -> pd.Series | pd.DataFrame:
+    """
+    Apply a calculation along the dates of a table (a shift, a change, a rolling window) so
+    that each ticker counts its own trading days: a ticker that did not trade on some dates
+    (see `get_days_without_values`) is calculated on the dates it did and placed back, empty on
+    the others. The day after a holiday is then compared with the ticker's last trading day
+    rather than with the empty holiday, and a window of n periods holds n of its own days.
+
+    Args:
+        dataset (pd.Series | pd.DataFrame): The values with dates as the index.
+        function (Callable[..., pd.Series | pd.DataFrame]): The calculation, which takes the
+            values followed by `args` and `kwargs` and keeps their dates and columns (it may
+            add a column level after them, such as a lag).
+        *args: The further positional arguments of the function.
+        **kwargs: The further keyword arguments of the function.
+
+    Returns:
+        pd.Series | pd.DataFrame: The calculation over each ticker's own trading days.
+    """
+    result = function(dataset, *args, **kwargs)
+    days_without_values = get_days_without_values(dataset)
+
+    if days_without_values.empty or not days_without_values.to_numpy().any():
+        return result
+
+    tickers = dataset.columns.get_level_values(-1)
+
+    for ticker in days_without_values.columns[days_without_values.any()]:
+        traded = ~days_without_values[ticker].to_numpy()
+        own = function(dataset.loc[traded, tickers == ticker], *args, **kwargs).reindex(
+            dataset.index
+        )
+        result[own.columns] = own
+
+    return result

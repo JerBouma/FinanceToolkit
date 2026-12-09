@@ -137,34 +137,33 @@ class MarketsFixedIncome(CurvesFixedIncome):
         show_columns: str | list[str] | None = None,
     ):
         """
-        Retrieves the results of the US Treasury auctions held between the start and end
+        Retrieve the results of the US Treasury auctions held between the start and end
         date: every bill, note, bond, TIPS and floating rate note the Treasury sold, with the
         yield it sold at, how many times the offering was bid (the bid-to-cover ratio) and
-        who bought it. Auction results are the most direct read of the demand for US
-        government debt: a lower bid-to-cover ratio or a smaller share for indirect bidders
-        (which include foreign central banks) at a large auction is a sign of weak demand.
+        who bought it.
 
-        The data comes from the Treasury's Fiscal Data API, from 1979 on.
-        The Yield is the high yield of notes and bonds and the investment rate (the bond
-        equivalent yield) of bills; the High Discount Rate is the discount rate bills are
-        quoted at. The Bid-to-Cover Ratio is the Treasury's, which leaves out the Federal
-        Reserve's (SOMA) bids, while the Total Tendered and Total Accepted include them, so
-        their ratio is lower when the Federal Reserve rolls over maturing holdings. The
-        bidder shares are each class's part of the competitive awards:
-        primary dealers (who must bid at every auction), direct bidders (buying for their
-        own account) and indirect bidders (bidding through a dealer, such as foreign and
-        international monetary authorities and investment funds). Auctions that are
-        announced but not yet held, and older auctions for which the Treasury did not
-        publish a breakdown, show NaN for the missing results.
+        Treasury auction results record every bill, note, bond, TIPS and floating rate note the US
+        Treasury sold: the yield it sold at, how many times the offering was bid (the bid-to-cover
+        ratio) and who bought it. The U.S. Department of the Treasury publishes them through its Fiscal
+        Data API, from 1979 on. Auction results show the demand for US government debt at issuance: a
+        lower bid-to-cover ratio means fewer bids for every dollar offered, and the share for indirect
+        bidders (which include foreign central banks) shows who bought.
 
-        See definition: https://fiscaldata.treasury.gov/datasets/treasury-securities-auctions-data/
+        The yield of notes and bonds is the high yield of the auction, a bond-equivalent yield compounded
+        twice a year, and that of bills the investment rate (the bond equivalent yield); the high discount
+        rate is the discount rate bills are quoted at. The bidder shares are each class's part of the
+        competitive awards: primary dealers (who must bid at every auction), direct bidders (buying for
+        their own account) and indirect bidders (bidding through a dealer, such as foreign and
+        international monetary authorities and investment funds).
 
         Also known as: Treasury auction results, bid-to-cover ratio, auction demand,
         indirect bidders, Treasury issuance.
 
         Data source:
-        - U.S. Department of the Treasury, Fiscal Data, Treasury Securities Auctions Data (auctions_query):
+        - U.S. Department of the Treasury, Fiscal Data, Treasury Securities Auctions Data (`auctions_query`):
           https://fiscaldata.treasury.gov/datasets/treasury-securities-auctions-data/
+        - U.S. Department of the Treasury, TreasuryDirect, Treasury Auction Web Service (TA_WS), the auction results
+          the Fiscal Data API takes them from: https://www.treasurydirect.gov/TA_WS/securities/search
 
         Args:
             security_type (list[str] | str | None, optional): The kind of security, or several (a list or
@@ -183,6 +182,19 @@ class MarketsFixedIncome(CurvesFixedIncome):
             pd.DataFrame: One row per auction, indexed by the auction date, with the security,
             its dates, the Coupon Rate, Yield and High Discount Rate as decimals, the
             Bid-to-Cover Ratio, the amounts in dollars and the bidder shares as decimals.
+
+        Notes:
+        - The Yield is the high yield of notes and bonds and the investment rate of bills; the High Discount Rate is
+          the discount rate bills are quoted at.
+        - The Bid-to-Cover Ratio is the Treasury's, which leaves out the Federal Reserve's (SOMA) bids, while the Total
+          Tendered and Total Accepted include them, so their ratio is lower when the Federal Reserve rolls over
+          maturing holdings.
+        - Auctions that are announced but not yet held, and older auctions for which the Treasury did not publish a
+          breakdown, show NaN for the missing results.
+        - The Fiscal Data API adds the results some days after an auction and at times not for weeks. The auctions
+          after the last one it has results for come from TreasuryDirect until the Fiscal Data API publishes them: the
+          same results of the Treasury, with the same fields, units and spelling. When TreasuryDirect cannot be
+          reached either, the auctions the Fiscal Data API has are returned with a note.
 
         As an example:
 
@@ -283,40 +295,32 @@ class MarketsFixedIncome(CurvesFixedIncome):
         show_columns: str | list[str] | None = None,
     ):
         """
-        Retrieves thousands of individual US dollar bonds with their price, yield to maturity,
+        Retrieve thousands of individual US dollar bonds with their price, yield to maturity,
         modified duration and spread over Treasuries, read from the holdings of bond ETFs.
 
-        Individual bond prices are not published for free, but bond ETFs publish their
-        holdings every day: each bond's coupon and maturity (in its name), its par amount and
-        its market value, from which the price follows. By default this reads the iShares
-        iBoxx $ Investment Grade Corporate Bond ETF (LQD), the iShares 0-5 Year Investment
-        Grade Corporate Bond ETF (IGSB) and the iShares Broad USD High Yield Corporate Bond
-        ETF (USHY): together about 8,000 investment grade and high yield corporate bonds. A
-        bond held by several funds is listed once, with the funds that hold it, at the median
-        of their prices on the latest Price Date among them.
+        The bond universe is a set of thousands of individual US dollar corporate bonds with their price, yield to
+        maturity, modified duration and spread over Treasuries. Individual bond prices are not published for free,
+        but bond ETFs publish their holdings every day: each bond's coupon and maturity (in its name), its par amount
+        and its market value, from which the price follows. FinancialModelingPrep provides these holdings, and the
+        U.S. Department of the Treasury the par yield curve the spreads are taken over.
 
-        The formula is as follows:
+        The formula for the bond statistics is as follows:
 
         - Price = Market Value / Par Amount * 100
         - Price + Accrued Interest = sum(i=1..n, C / (1 + y / 2)^(2 * t_i)) + 100 / (1 + y / 2)^(2 * t_n)
         - Modified Duration = Macaulay Duration / (1 + y / 2)
         - G Spread = y - Treasury Par Yield(T)
 
-        The price is a clean price per 100 of par. The second line is solved for the yield to
-        maturity y (see `get_yield_to_maturity`), with C = 100 * Coupon / 2 the half-yearly
-        coupon and t_i the times of the remaining payments in years; the Macaulay Duration is
-        that of `get_duration`, and the G Spread (G-Spread) is taken over the Treasury par yield
-        at the bond's maturity T on the bond's Price Date.
+        Where the price is a clean price per 100 of par, the equation of the Price + Accrued Interest is solved for the
+        yield to maturity y, C =
+        100 * Coupon / 2 is the half-yearly coupon and $$t_i$$ the times of the remaining payments in years. The G Spread
+        (G-Spread) is taken over the Treasury par yield at the bond's maturity T on the bond's Price Date.
 
-        Coupons are semi-annual, the US convention for corporate bonds, and the yield is a
-        nominal annual rate compounded twice a year (bond-equivalent), like the Treasury par
-        yields it is compared with. The coupon periods fall on the bond's actual coupon dates,
-        counted back from maturity (on the last day of the month for a bond maturing on a
-        month's last day), and the time in the current period is counted on the 30/360 Bond
-        Basis, the day count of US corporate bonds: 30 days to a month and 180 days to a
-        coupon period. The Treasury par yield at a maturity is interpolated linearly between the
-        maturities of the US Treasury par yield curve on the price date (held at the 1-month
-        and 30-year yield beyond them).
+        Coupons are semi-annual, the US convention for corporate bonds, and the yield is a nominal annual rate
+        compounded twice a year (bond-equivalent), like the Treasury par yields it is compared with. The coupon
+        periods fall on the bond's actual coupon dates, counted back from maturity (on the last day of the month for
+        a bond maturing on a month's last day), and the time in the current period is counted on the 30/360 Bond
+        Basis, the day count of US corporate bonds: 30 days to a month and 180 days to a coupon period.
 
         Also known as: corporate bond prices, bond yields, bond screener, credit spreads per
         bond, G-spread.
@@ -369,7 +373,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
           day's close, which is the Price Date; FinancialModelingPrep serves only the latest
           holdings, so there is no history. For the Treasuries the funds hold, the yields are
           within about a basis point of the FedInvest prices of the same day (see
-          `get_treasury_securities`).
+          the Treasury securities).
         - Each bond is valued as of its Price Date: the accrued interest, the years to
           maturity and the Treasury par yield of the G-Spread are those of that day, not of a
           later settlement date.
@@ -380,8 +384,8 @@ class MarketsFixedIncome(CurvesFixedIncome):
           the date of the feed (the Vanguard holdings are those of the last month end), so
           their bonds are left out, with a warning.
         - The yield is to maturity. A callable bond that trades above its call price
-          yields less to its call date (the yield to worst), which is common among high
-          yield bonds; call schedules are not in the holdings.
+          yields less to its call date (the yield to worst); call schedules are not in the
+          holdings.
         - The fund prints the coupon to two decimals (2.125% shows as 2.13%), which moves the
           yield by well under a basis point a year of maturity.
         - Left out, with a count in the log: lines that are not fixed-coupon bonds (cash,
@@ -393,6 +397,14 @@ class MarketsFixedIncome(CurvesFixedIncome):
           assumes the fixed coupon to maturity.
         - Requires a FinancialModelingPrep API key for the holdings; the Treasury curve needs
           none.
+        - By default the holdings are those of the iShares iBoxx $ Investment Grade Corporate Bond ETF (LQD), the
+          iShares 0-5 Year Investment Grade Corporate Bond ETF (IGSB) and the iShares Broad USD High Yield Corporate
+          Bond ETF (USHY): together about 8,000 investment grade and high yield corporate bonds.
+        - A bond held by several funds is listed once, with the funds that hold it, at the median of their prices on
+          the latest Price Date among them.
+        - The yield is solved as in the yield to maturity and the Macaulay Duration is calculated as in the duration.
+        - The Treasury par yield at a maturity is interpolated linearly between the maturities of the US Treasury par
+          yield curve on the price date (held at the 1-month and 30-year yield beyond them).
 
         As an example:
 
@@ -634,27 +646,50 @@ class MarketsFixedIncome(CurvesFixedIncome):
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Compares the credit spreads of bond issuers at the same maturities: the G-Spread
+        Compare the credit spreads of bond issuers at the same maturities: the G-Spread
         (yield to maturity minus the Treasury par yield) of each issuer at, for example, 2, 5
-        and 10 years, interpolated between the issuer's own bonds from `get_bond_universe`.
-        Picking one bond per issuer by hand compares bonds of different maturities, and
-        spreads rise with maturity; at the same maturity the difference is the credit.
+        and 10 years, interpolated between the issuer's own bonds.
 
-        The formula is as follows:
+        Issuer spreads compare the credit of bond issuers at the same maturities: the G-Spread (yield to maturity minus
+        the Treasury par yield) of each issuer at, for example, 2, 5 and 10 years, interpolated between the issuer's own
+        bonds. Picking one bond per issuer by hand compares bonds of different maturities, and spreads differ by
+        maturity; at the same maturity the difference is the credit. It answers which issuers the market sees as
+        riskier, and how the market prices an issuer's credit over time.
+
+        The formula for the issuer spread is as follows:
 
         - Spread(T) = s(a) + (s(b) - s(a)) * (T - a) / (b - a)
 
-        for each issuer, where a and b are the years to maturity of the issuer's bonds closest below and above
-        T and s their G-Spreads (see `get_bond_universe`). Bonds of the same maturity count
-        with their average spread, and a maturity outside the range of the issuer's bonds
-        has no spread, as a spread curve is not extrapolated.
+        Where, for each issuer, a and b are the years to maturity of the issuer's bonds closest below and above T and s
+        their G-Spreads; bonds of the same maturity count with their average spread. The bonds come from the holdings of
+        bond ETFs, with their prices, yields and G-Spreads as the bond universe gives them, and the years to maturity
+        are counted on the 30/360 day count. The spreads are differences of bond-equivalent yields, compounded twice a
+        year, as decimals. The default maturities are 2, 3, 5, 7, 10, 20 and 30 years, and a maturity outside the range
+        of the issuer's bonds has no spread, as a spread curve is not extrapolated. The table also shows the number of
+        bonds and the shortest and longest maturity they cover.
+
+        A higher spread means the market asks more for lending to that issuer, and a spread curve that rises with
+        maturity the usual shape for strong issuers, whose risk grows with the horizon; an inverted one marks an issuer
+        in distress, where the near-term default risk dominates. Compare issuers of the same rating and sector at the
+        same maturity, and an issuer's spread with its rating to see whether the market agrees with the agencies.
+
+        A spread is not only credit risk: Elton, Gruber, Agrawal and Mann (2001) find that expected default losses
+        explain a small part of corporate spreads, with state taxes on corporate interest and a risk premium making up
+        most of the rest, and illiquid bonds trade at wider spreads than liquid ones of the same issuer. The G-Spread
+        compares with a par yield of the same maturity, not with a bond of the same cash flows, so a high coupon bond
+        and a low coupon bond of one issuer can differ in spread; the Z-spread of the bonds module avoids that. An
+        issuer with bonds at only a few maturities gets its curve from straight lines between them. Callable bonds and
+        bonds with other features carry spreads for their options, not only for the credit.
+
+        For more information, see the following sources:
+
+        - Tuckman, B. and Serrat, A. (2022). "Fixed Income Securities: Tools for Today's Markets." Wiley, 4th edition.
+        - Elton, E.J., Gruber, M.J., Agrawal, D. and Mann, C. (2001). "Explaining the Rate Spread on Corporate Bonds."
+          The Journal of Finance, 56(1), 247-277.
+          https://doi.org/10.1111/0022-1082.00324
 
         Also known as: issuer spread curve, credit curve, spread at a maturity, interpolated
         G-spread, credit spread comparison.
-
-        For more information, see the following book:
-
-        - Tuckman, B. and Serrat, A. (2022). "Fixed Income Securities: Tools for Today's Markets." Wiley, 4th edition.
 
         Data source:
         - FinancialModelingPrep, ETF & Fund Holdings (etf/holdings):
@@ -670,7 +705,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
                 as a list or comma-separated, e.g. "2,5,10". Defaults to None, which uses 2, 3,
                 5, 7, 10, 20 and 30 years.
             etfs (list[str] | str | None, optional): The bond ETFs to read the bonds from (see
-                `get_bond_universe`). Defaults to None, LQD, IGSB and USHY.
+                the bond universe). Defaults to None, LQD, IGSB and USHY.
             rounding (int | None, optional): The number of decimals to round the results to.
                 Defaults to None, which uses the rounding of the class.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -687,10 +722,12 @@ class MarketsFixedIncome(CurvesFixedIncome):
         - An issuer's bonds of one name can differ in seniority, and the funds list a
           finance subsidiary (such as Ford Motor Credit) under its own name, apart from its
           parent.
-        - The spreads are those of `get_bond_universe`: to maturity, at the funds' evaluated
+        - The spreads come from the bond universe: to maturity, at the funds' evaluated
           prices of the previous business day. A callable bond priced above its call price
           has a lower yield to worst.
         - Requires a FinancialModelingPrep API key for the holdings.
+        - The bonds and their G-Spreads come from the bond universe. Bonds of the same maturity count with their
+          average spread.
 
         As an example:
 
@@ -748,45 +785,41 @@ class MarketsFixedIncome(CurvesFixedIncome):
         show_columns: str | list[str] | None = None,
     ):
         """
-        Retrieves every marketable US Treasury (bills, notes, bonds, TIPS and floating rate
+        Retrieve every marketable US Treasury (bills, notes, bonds, TIPS and floating rate
         notes) with its price, yield to maturity and modified duration on a day, without an
         API key: what each Treasury trades at and yields.
 
-        Where the Treasury par yield curve gives one yield per constant maturity, this lists
-        the roughly 460 securities themselves, from the Bureau of the Fiscal Service's daily
-        FedInvest prices: the prices the Treasury values its own accounts at. That shows
-        where individual issues trade off the curve (old and new issues of the same maturity,
-        the cheapest notes to deliver into futures) and gives the yield of any maturity date.
+        The marketable US Treasuries are the bills, notes, bonds, TIPS and floating rate notes the US
+        government has issued, roughly 460 securities. The Bureau of the Fiscal Service publishes their
+        prices every day in FedInvest: the prices the Treasury values its own accounts at. Where the
+        Treasury par yield curve gives one yield per constant maturity, the securities themselves show
+        where individual issues trade off the curve (old and new issues of the same maturity, the
+        cheapest notes to deliver into futures) and give the yield of any maturity date.
 
-        The formula is as follows:
+        The formula for the yields and durations is as follows:
 
         - Price + Accrued Interest = sum(i=1..n, C / (1 + y / 2)^(2 * t_i)) + 100 / (1 + y / 2)^(2 * t_n)
         - Discount Yield = (100 - Price) / 100 * 360 / Days
         - Modified Duration = Macaulay Duration / (1 + y / 2)
         - FRN Yield = Index Rate + Discount Margin
 
-        For notes and bonds the first line is solved for the yield to maturity y (see
-        `get_yield_to_maturity`), with C = 100 * Coupon / 2 the half-yearly coupon and t_i the
-        times of the remaining payments in years. For bills the discount yield is restated as
-        the bond-equivalent yield (see `get_bond_equivalent_yield`). The Macaulay Duration is
-        that of `get_duration`. For floating rate notes the yield to maturity is the FRN Yield
-        and the modified duration the index duration (see `get_treasury_floating_rate_notes`).
+        Where, for notes and bonds, the equation of the Price + Accrued Interest is solved for the yield to maturity y,
+        with C = 100 *
+        Coupon / 2 the half-yearly coupon and $$t_i$$ the times of the remaining payments in years. For bills
+        the discount yield is restated as the bond-equivalent yield. For floating rate notes the yield to
+        maturity is the FRN Yield and the modified duration the index duration.
 
-        Coupons are semi-annual and fall on the actual coupon dates, counted back from
-        maturity (on the last day of the month for a note maturing on a month's last day,
-        such as 30 April); the time in the current period is counted in actual days (actual/actual,
-        the Treasury convention). Yields are nominal annual rates compounded twice a year
-        (bond-equivalent), as the Treasury quotes them. For TIPS the price is per 100 of
-        inflation-adjusted principal, so the yield is the real yield (see
-        `get_treasury_inflation_protected_securities` for the index ratio and breakeven).
-        Floating rate notes accrue at the 13-week bill rate plus a spread, which resets
-        every week: their yield is the index rate plus the discount margin, simple interest
-        on actual/360 compounded at each quarterly payment, the rate at which the Treasury's
-        pricing formula gives the price, and their duration that to the index rate, which
-        their coupons follow, so it is close to zero. The Coupon of a floating rate note is
-        the rate it accrues at, as FedInvest lists it.
+        Coupons are semi-annual and fall on the actual coupon dates, counted back from maturity (on the
+        last day of the month for a note maturing on a month's last day, such as 30 April); the time in the
+        current period is counted in actual days (actual/actual, the Treasury convention). Yields are
+        nominal annual rates compounded twice a year (bond-equivalent), as the Treasury quotes them. For
+        TIPS the price is per 100 of inflation-adjusted principal, so the yield is the real yield.
 
-        See definition: https://www.treasurydirect.gov/GA-FI/FedInvest/selectSecurityPriceDate
+        Floating rate notes accrue at the 13-week bill rate plus a spread, which resets every week: their
+        yield is the index rate plus the discount margin, simple interest on actual/360 compounded at each
+        quarterly payment, the rate at which the Treasury's pricing formula gives the price, and their
+        duration that to the index rate, which their coupons follow, so it is close to zero. The Coupon of
+        a floating rate note is the rate it accrues at, as FedInvest lists it.
 
         Also known as: Treasury bond prices, Treasury yields per security, CUSIP yields,
         off-the-run Treasuries, FedInvest prices.
@@ -836,6 +869,10 @@ class MarketsFixedIncome(CurvesFixedIncome):
         - The price is the end-of-day price. It is published the next business day, so the
           latest day uses the bid (FedInvest's Sell price) until then.
         - One request per day; a day with end-of-day prices is cached for good.
+        - The yield is solved as in the yield to maturity, the bill yield as in the bond equivalent yield and the
+          Macaulay Duration is calculated as in the duration.
+        - The floating rate notes are priced as in the Treasury floating rate notes; for TIPS, see
+          the Treasury inflation protected securities for the index ratio and breakeven.
 
         As an example:
 
@@ -935,20 +972,20 @@ class MarketsFixedIncome(CurvesFixedIncome):
         show_columns: str | list[str] | None = None,
     ):
         """
-        Fits the US Treasury zero-coupon curve to the prices of every Treasury note and bond
+        Fit the US Treasury zero-coupon curve to the prices of every Treasury note and bond
         on a day, from the Treasury's FedInvest prices: the term structure the bonds
         themselves imply, with each bond's residual showing whether it is rich (priced above
-        the curve) or cheap (below it), the relative value view of a bond desk.
+        the curve) or cheap (below it).
 
-        A constant maturity curve is quoted at a dozen maturities. Fitting the curve to the roughly 330 Treasury notes
-        and bonds themselves gives the term structure that what trades implies, at every maturity, and measures each
-        bond against it: a bond priced above the curve is rich, one priced below it cheap, the basis of relative value
-        trading. The curve is a discount function d(t), the value today of 1 paid t years from now, and the methods
-        differ in the shape they give it, from a parametric curve with a handful of parameters to a spline that
-        follows the prices more closely.
+        The fitted bond curve is the term structure that the roughly 330 Treasury notes and bonds themselves imply, at
+        every maturity, where a constant maturity curve is quoted at a dozen maturities. Fitting the curve to the bonds
+        also measures each bond against it: a bond priced above the curve is rich, one priced below it cheap. The curve
+        is a discount function $$d(t)$$, the value today of 1 paid t years from now, and the methods differ in the shape
+        they give it, from a parametric curve with a handful of parameters to a spline that follows the prices more
+        closely.
 
-        The fit is the same for every discount function. Each bond's price on the curve is its coupons and principal
-        discounted with it:
+        Every method fits its discount function to the bond prices. Each bond's price on the curve is its coupons and
+        principal discounted with it:
 
         - Model Price_i = sum(CF_{i,k} * d(t_{i,k}))
 
@@ -959,63 +996,63 @@ class MarketsFixedIncome(CurvesFixedIncome):
         - Objective = sum(i=1..N, w_i * (Model Price_i - P_i)^2)
         - w_i = 1 / D_i
 
-        Where P_i is the market price plus the accrued interest of bond i, CF_{i,k} its coupons and principal at times
-        t_{i,k} in years, D_i its modified duration and N the number of bonds. A price error is about the duration
-        times the price times the yield error, so the weights reduce the weight of the long bonds' larger price errors,
-        while still giving a basis point of a long bond more weight than one of a short bond (equal weight in yield
-        would need weights of 1 / D_i^2). The zero rates of the fitted curve are given annually compounded, while the
-        parametric models are fitted on continuously compounded rates, so their parameters compare with the Federal
-        Reserve's; the instantaneous forward rate is continuously compounded, and the yields of the bonds are
+        Where $$P_i$$ is the market price plus the accrued interest of bond i, $$CF_{i,k}$$ its coupons and principal at
+        times $$t_{i,k}$$ in years, $$D_i$$ its modified duration and N the number of bonds. A price error is about the
+        duration times the price times the yield error, so the weights reduce the weight of the long bonds' larger price
+        errors, while still giving a basis point of a long bond more weight than one of a short bond (equal weight in
+        yield would need weights of $$1 / D_i^2$$). The zero rates of the fitted curve are given annually compounded,
+        while the parametric models are fitted on continuously compounded rates, so their parameters compare with the
+        Federal Reserve's; the instantaneous forward rate is continuously compounded, and the yields of the bonds are
         bond-equivalent, compounded twice a year, as the Treasury quotes them. A residual is the gap between a bond's
         market price or yield and that on the curve: a positive price residual (a negative yield residual) marks a rich
-        bond, a negative price residual a cheap one. Residuals reflect more than mispricing, such as the liquidity of
-        the most recently issued bonds and the demand for particular bonds in the repo market.
+        bond, a negative price residual a cheap one. Residuals reflect more than mispricing, such as the liquidity of the
+        most recently issued bonds and the demand for particular bonds in the repo market.
 
         The Svensson Model is the Nelson-Siegel-Svensson zero rate of Svensson (1994): a level, a slope and two humps,
         with six parameters. It is the model of the Federal Reserve's Treasury curve (Gürkaynak, Sack and Wright,
         2007), fitted here to the bonds' prices rather than to a set of yields.
 
         The formula for the Svensson Model builds the continuously compounded zero rate at a maturity of t years from
-        the loadings of its factors. The slope loading L_1 is 1 at the shortest maturity and decays to 0 at a speed
-        set by the first decay tau_1, and the two curvature loadings are 0 at both ends and peak in between, the first
-        with the decay tau_1 and the second with its own decay tau_2:
+        the loadings of its factors. The slope loading $$L_1$$ is 1 at the shortest maturity and decays to 0 at a speed
+        set by the first decay $$tau_1$$, and the two curvature loadings are 0 at both ends and peak in between, the first
+        with the decay $$tau_1$$ and the second with its own decay $$tau_2$$:
 
         - L_1 = (1 - exp(-t / tau_1)) / (t / tau_1)
         - C_1 = L_1 - exp(-t / tau_1)
         - C_2 = (1 - exp(-t / tau_2)) / (t / tau_2) - exp(-t / tau_2)
 
-        The zero rate y(t) is the level plus each factor times its loading, and the discount function discounts at it
+        The zero rate $$y(t)$$ is the level plus each factor times its loading, and the discount function discounts at it
         continuously:
 
         - y(t) = beta_0 + beta_1 * L_1 + beta_2 * C_1 + beta_3 * C_2
         - d(t) = exp(-y(t) * t)
 
-        Where beta_0 is the level, the zero rate at an infinite maturity, beta_1 the slope, so that the shortest rate
-        is beta_0 + beta_1, and beta_2 and beta_3 the two curvatures. The second hump lets it fit the long end, where
-        the Nelson-Siegel Model often misses, but its six parameters are weakly identified: the level and the second
-        curvature can offset each other, so the curve is more reliable than its parameters. As a smooth curve it
-        leaves the bond-specific deviations in the residuals, which suits rich and cheap analysis.
+        Where $$beta_0$$ is the level, the zero rate at an infinite maturity, $$beta_1$$ the slope, so that the shortest
+        rate is $$beta_0 + beta_1$$, and $$beta_2$$ and $$beta_3$$ the two curvatures. The second hump lets it fit the
+        long end, where the Nelson-Siegel Model often misses, but its six parameters are weakly identified: the level and
+        the second curvature can offset each other, so the curve is more reliable than its parameters. As a smooth curve
+        it leaves the bond-specific deviations in the residuals, which suits rich and cheap analysis.
 
         The Nelson-Siegel Model is the three-factor zero rate of Nelson and Siegel (1987): a level, a slope and one
         hump, with four parameters, a parsimonious form that fits the usual shapes of the yield curve.
 
         The formula for the Nelson-Siegel Model builds the continuously compounded zero rate at a maturity of t years
-        from the loadings of its factors. The slope loading L_1 is 1 at the shortest maturity and decays to 0 at a
-        speed set by the decay tau_1, and the curvature loading C_1 is 0 at both ends and peaks in between:
+        from the loadings of its factors. The slope loading $$L_1$$ is 1 at the shortest maturity and decays to 0 at a
+        speed set by the decay $$tau_1$$, and the curvature loading $$C_1$$ is 0 at both ends and peaks in between:
 
         - L_1 = (1 - exp(-t / tau_1)) / (t / tau_1)
         - C_1 = L_1 - exp(-t / tau_1)
 
-        The zero rate y(t) is the level plus each factor times its loading, and the discount function discounts at it
+        The zero rate $$y(t)$$ is the level plus each factor times its loading, and the discount function discounts at it
         continuously:
 
         - y(t) = beta_0 + beta_1 * L_1 + beta_2 * C_1
         - d(t) = exp(-y(t) * t)
 
-        Where beta_0 is the level, the zero rate at an infinite maturity, beta_1 the slope, so that the shortest rate
-        is beta_0 + beta_1, and beta_2 the curvature, a hump that peaks at about 1.8 times tau_1 years. It is the
-        stiffest of the curves: its parameters are well identified and stable from day to day, but a single hump can
-        miss the shape of the long end, which then shows up as a pattern in the residuals of the long bonds.
+        Where $$beta_0$$ is the level, the zero rate at an infinite maturity, $$beta_1$$ the slope, so that the shortest
+        rate is $$beta_0 + beta_1$$, and $$beta_2$$ the curvature, a hump that peaks at about 1.8 times $$tau_1$$ years.
+        It is the stiffest of the curves, with the fewest parameters, but a single hump can miss the shape of the long
+        end, which then shows up as a pattern in the residuals of the long bonds.
 
         The Vasicek-Fong Exponential Spline writes the discount function as a sum of exponentials. Vasicek and Fong
         (1982) observed that a discount function decays roughly exponentially with maturity, so polynomial splines in
@@ -1027,11 +1064,11 @@ class MarketsFixedIncome(CurvesFixedIncome):
         - d(t) = sum(k=1..9, a_k * exp(-k * kappa * t))
         - sum(k=1..9, a_k) = 1
 
-        Where t is the maturity in years, kappa the decay rate, fitted with the coefficients, and a_k the coefficients
-        of the nine exponentials, which add up to 1 so that d(0) = 1. The slowest exponential governs the long end, so
-        the forward rates tend to kappa at long maturities rather than swing. With nine free parameters it follows the
-        prices more closely than the parametric models and leaves smaller residuals, but some of the bond-specific
-        deviations then end up in the curve.
+        Where t is the maturity in years, $$kappa$$ the decay rate, fitted with the coefficients, and $$a_k$$ the
+        coefficients of the nine exponentials, which add up to 1 so that $$d(0) = 1$$. The slowest exponential governs the
+        long end, so the forward rates tend to $$kappa$$ at long maturities rather than swing. With nine free parameters
+        it follows the prices more closely than the parametric models and leaves smaller residuals, but some of the
+        bond-specific deviations then end up in the curve.
 
         The McCulloch Cubic Spline fits the discount function with a cubic spline, a smooth curve made of cubic pieces
         joined at knots. McCulloch (1971, 1975) introduced the spline estimate of the term structure: the discount
@@ -1042,8 +1079,8 @@ class MarketsFixedIncome(CurvesFixedIncome):
 
         - d(t) = sum(j=1..J, c_j * B_j(t))
 
-        Where t is the maturity in years, B_j(t) the cubic B-spline basis functions on the knots, c_j their
-        coefficients and J the number of basis functions, about the square root of the number of bonds, with d(0) = 1.
+        Where t is the maturity in years, $$B_j(t)$$ the cubic B-spline basis functions on the knots, $$c_j$$ their
+        coefficients and J the number of basis functions, about the square root of the number of bonds, with $$d(0) = 1$$.
         The knots lie at quantiles of the maturities, so that as many bonds mature between every two knots, as
         McCulloch places them. It is the most flexible of the curves and fits the prices closest, but its forward
         rates can swing between knots and beyond the longest bond, so its residuals understate how rich or cheap a
@@ -1073,9 +1110,8 @@ class MarketsFixedIncome(CurvesFixedIncome):
         - QuantLib, CubicBSplinesFitting (McCulloch Cubic Spline): https://www.quantlib.org/reference/class_quant_lib_1_1_cubic_b_splines_fitting.html
 
         Also known as:
-        - Svensson Model: Nelson-Siegel-Svensson, NSS, Svensson curve on bond prices, fitted yield curve, Treasury
-          curve fitting, rich cheap analysis, bond relative value
-        - Nelson-Siegel Model: Nelson-Siegel curve, NS
+        - Svensson Model: Svensson curve on bond prices, fitted Treasury yield curve
+        - Nelson-Siegel Model: Nelson-Siegel curve on bond prices
         - Vasicek-Fong Exponential Spline: exponential spline, exponential splines fitting
         - McCulloch Cubic Spline: cubic spline, cubic B-spline, spline curve, regression spline
 
@@ -1108,16 +1144,16 @@ class MarketsFixedIncome(CurvesFixedIncome):
             Residual (Yield to Maturity minus Fitted Yield, positive for a bond that is cheap).
 
         Notes:
-        - Where `get_zero_coupon_curve` bootstraps the dozen constant maturity par yields of the Treasury's own
+        - Where the zero coupon curve bootstraps the dozen constant maturity par yields of the Treasury's own
         curve, this takes the notes and bonds themselves. As Gürkaynak, Sack and Wright do, bills, TIPS, floating rate
         notes and notes and bonds within three months of maturity are left out. Each day uses its own prices only.
-        - The times t_{i,k} are actual days / 365 from the price date, on each bond's actual coupon dates.
+        - The times $$t_{i,k}$$ are actual days / 365 from the price date, on each bond's actual coupon dates.
         - The Nelson-Siegel and Svensson fits are a bounded nonlinear least squares from fixed starts (the model
         fitted to the bonds' yields at their durations, and its betas with first decays of 0.5, 1, 2 and 5 years),
-        with the bounds of `get_nelson_siegel_svensson`; a fit whose parameters are not identified (a flat ridge of
+        with the bounds of the Nelson-Siegel-Svensson curve; a fit whose parameters are not identified (a flat ridge of
         equally good fits) raises an error rather than return an arbitrary point on it.
-        - The exponential spline searches kappa on a grid and refines it, with the coefficients fitted by weighted
-        least squares for every kappa; the cubic spline is linear in its coefficients and fitted exactly, with at
+        - The exponential spline searches $$kappa$$ on a grid and refines it, with the coefficients fitted by weighted
+        least squares for every $$kappa$$; the cubic spline is linear in its coefficients and fitted exactly, with at
         least 5 basis functions.
         - For prices of your own, use `fitted_curve_model.fit_bond_curve`.
 
@@ -1263,9 +1299,9 @@ class MarketsFixedIncome(CurvesFixedIncome):
         not matured on the price date.
 
         Args:
-            date (str | None): The day (YYYY-MM-DD), see get_treasury_securities.
+            date (str | None): The day (YYYY-MM-DD), see the Treasury securities.
             security_type (list[str] | str | None): The kinds of security, see
-                get_treasury_securities.
+                the Treasury securities.
             bonds (list[str] | str | None): The CUSIPs or ISINs.
             maturity_start (str | None, optional): The earliest maturity (YYYY-MM-DD).
                 Defaults to None.
@@ -1338,7 +1374,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
     ) -> pd.DataFrame:
         """
         The index rate, accrued interest, discount margin, yield and durations of Treasury
-        floating rate notes on the price date, see get_treasury_floating_rate_notes.
+        floating rate notes on the price date, see the Treasury floating rate notes.
 
         Args:
             notes (pd.DataFrame): The FedInvest prices of the notes (CUSIP, Maturity, Price).
@@ -1452,19 +1488,20 @@ class MarketsFixedIncome(CurvesFixedIncome):
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Calculates the discount margin, yield and durations of every US Treasury floating
+        Calculate the discount margin, yield and durations of every US Treasury floating
         rate note (FRN) from its FedInvest price: what each note pays over its index and how
         its price responds to the index and the margin, with the Treasury's own pricing
         formula (31 CFR 356, Appendix B, IV).
 
-        A Treasury FRN pays, each quarter, the interest accrued day by day at the index rate
-        (the high rate of the latest 13-week bill auction, as a money market yield) plus a
-        fixed spread set at its first auction. Its price is close to par, and how far it is
-        from par is read as the discount margin: the margin over the index rate at which the
-        projected interest and principal are worth the price plus accrued interest. A note
-        trading below par has a discount margin above its spread.
+        A Treasury floating rate note (FRN) pays, each quarter, the interest accrued day by day at the
+        index rate (the high rate of the latest 13-week bill auction, as a money market yield) plus a
+        fixed spread set at its first auction. Its price is close to par, and how far it is from par is
+        read as the discount margin: the margin over the index rate at which the projected interest and
+        principal are worth the price plus accrued interest. A note trading below par has a discount
+        margin above its spread. The prices are the Treasury's FedInvest prices, and the pricing follows
+        the Treasury's own formula (31 CFR 356, Appendix B, IV).
 
-        The formula is as follows:
+        The formula for the discount margin and durations is as follows:
 
         - Index Rate = d / (1 - d * t / 360)
         - Accrued Interest = sum(100 * max(r_j + s, 0) / 360)
@@ -1474,23 +1511,20 @@ class MarketsFixedIncome(CurvesFixedIncome):
         - Index Duration = (P(r - 0.0001) - P(r + 0.0001)) / (2 * P * 0.0001)
         - Spread Duration = (P(m - 0.0001) - P(m + 0.0001)) / (2 * P * 0.0001)
 
-        where d is the high rate of the 13-week bill auction of t days (see
-        `frn_model.get_index_rate`), the accrued interest sums over the days since the last
-        interest payment, each at the index rate r_j of its day, the accrued interest is added to
-        the first payment A_1 and 100 to the last, the discount margin m is the margin that
-        solves the price line, and the yield is simple interest on actual/360, compounded at
-        each payment. Here s is the spread, r the index rate that applies to the price date (held for
-        every later day), T_i the quarterly interest payment dates and P the price plus
-        accrued interest. Each day accrues at the index rate of the most recent 13-week bill
-        auction held before it, except that an auction held in the two business days before an
-        issue or interest payment date applies from the day after that date (the lockout, which
-        31 CFR 356 applies only to those dates, so not to a price date between them). The coupons follow the index, so the index duration is close to zero, while
-        the spread duration, the price change for a change in the discount margin, is about
-        the time to maturity.
+        Where d is the high rate of the 13-week bill auction of t days, s the spread, r the index rate that
+        applies to the price date (held for every later day), $$T_i$$ the quarterly interest payment dates and
+        P the price plus accrued interest. The accrued interest sums over the days since the last interest
+        payment, each at the index rate $$r_j$$ of its day, and is added to the first payment $$A_1$$, with 100
+        added to the last. The discount margin m is the margin that solves the price line, and the yield is
+        simple interest on actual/360, compounded at each payment.
 
-        The pricing reproduces the Treasury's: the reopening of 91282CRD5 on 25 September
-        2026 at a discount margin of 0.040% prices at 100.015499 with accrued interest of
-        0.603670, as announced.
+        The coupons follow the index, so the index duration is close to zero, while the spread duration,
+        the price change for a change in the discount margin, is about the time to maturity.
+
+        For more information, see the following sources:
+
+        - Electronic Code of Federal Regulations, 31 CFR 356, Appendix B:
+          https://www.ecfr.gov/current/title-31/part-356/appendix-Appendix%20B%20to%20Part%20356
 
         Referenced against:
         - FinancePy, BondFRN.dirty_price_from_dm: https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/products/bonds/bond_frn.py#L107
@@ -1498,8 +1532,6 @@ class MarketsFixedIncome(CurvesFixedIncome):
 
         Shares similar logic:
         - FinancePy, BondFRN.discount_margin: https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/products/bonds/bond_frn.py#L375
-
-        See definition: https://www.ecfr.gov/current/title-31/part-356/appendix-Appendix%20B%20to%20Part%20356
 
         Also known as: FRN discount margin, floating rate note yield, Treasury FRN spread,
         spread duration, credit duration, quoted margin.
@@ -1531,6 +1563,12 @@ class MarketsFixedIncome(CurvesFixedIncome):
         - The spreads and the 13-week bill rates come from TreasuryDirect's auction data. The
           business days of the lockout are weekdays, without the holidays.
         - The Treasury pays a minimum daily interest of zero; the formula keeps that floor.
+        - The index rate is that of `frn_model.get_index_rate`.
+        - Each day accrues at the index rate of the most recent 13-week bill auction held before it, except that an
+          auction held in the two business days before an issue or interest payment date applies from the day after
+          that date (the lockout, which 31 CFR 356 applies only to those dates, so not to a price date between them).
+        - The pricing reproduces the Treasury's: the reopening of 91282CRD5 on 25 September 2026 at a discount margin
+          of 0.040% prices at 100.015499 with accrued interest of 0.603670, as announced.
 
         As an example:
 
@@ -1645,20 +1683,20 @@ class MarketsFixedIncome(CurvesFixedIncome):
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Calculates the index ratio, inflation-adjusted price and breakeven inflation rate of
+        Calculate the index ratio, inflation-adjusted price and breakeven inflation rate of
         every US Treasury Inflation-Protected Security (TIPS) from its FedInvest price: how
         much inflation has lifted each security's principal and what inflation its price
         implies.
 
-        TIPS pay a fixed real coupon on a principal that grows with the Consumer Price Index
-        (CPI-U, not seasonally adjusted). They are quoted per 100 of inflation-adjusted
-        principal, a real price whose yield is a real yield; what a buyer pays per 100 of par
-        is that price times the index ratio, the inflation accrued since the security's dated
-        date. The nominal Treasury yield of the same maturity less the real yield is the
-        inflation rate at which the two earn the same: the breakeven inflation rate of the
-        security.
+        Treasury Inflation-Protected Securities (TIPS) pay a fixed real coupon on a principal that grows
+        with the Consumer Price Index (CPI-U, not seasonally adjusted). They are quoted per 100 of
+        inflation-adjusted principal, a real price whose yield is a real yield; what a buyer pays per 100
+        of par is that price times the index ratio, the inflation accrued since the security's dated date.
+        The nominal Treasury yield of the same maturity less the real yield is the inflation rate at which
+        the two earn the same: the breakeven inflation rate of the security. The prices are the Treasury's
+        FedInvest prices.
 
-        The formula is as follows:
+        The formula for the index ratio, adjusted price and breakeven is as follows:
 
         - Ref CPI(Date) = CPI_{M-3} + (t - 1) / D * (CPI_{M-2} - CPI_{M-3})
         - Index Ratio = Ref CPI(Date) / Ref CPI(Dated Date)
@@ -1667,24 +1705,23 @@ class MarketsFixedIncome(CurvesFixedIncome):
         - Price + Accrued Interest = sum(i=1..n, C / (1 + y / 2)^(2 * t_i)) + 100 / (1 + y / 2)^(2 * t_n)
         - Breakeven Inflation Rate = Nominal Yield - Real Yield
 
-        where the date is day t of month M with D days, the fifth line is solved for the Real
-        Yield y with C the real half-yearly coupon and t_i the times of the remaining payments
-        in years (see `get_yield_to_maturity`), the reference CPI and the index ratio are truncated to six decimal
-        places and rounded to five (31 CFR 356, Appendix B, I.B), the reference CPI of the dated date is the one
-        TreasuryDirect publishes with the security, and the Nominal Yield is the Treasury par yield (bond-equivalent,
-        compounded semi-annually) at the security's maturity on the price date, interpolated linearly between the
-        curve's maturities. Yields are compounded semi-annually; the time in the current coupon period is counted in
-        actual days (actual/actual). A month the BLS did not report the CPI for (October 2025) takes the index number
-        the Treasury announced in its place, from the last twelve-month change.
+        Where the date is day t of month M with D days, the fifth line is solved for the Real Yield y with C
+        the real half-yearly coupon and $$t_i$$ the times of the remaining payments in years, and the Nominal
+        Yield is the Treasury par yield (bond-equivalent, compounded semi-annually) at the security's
+        maturity on the price date, interpolated linearly between the curve's maturities. Yields are
+        compounded semi-annually; the time in the current coupon period is counted in actual days
+        (actual/actual).
 
-        QuantLib's CPI interpolation is linear with three months' lag. The Treasury's own
-        figures are reproduced: the reference CPI of 30 November 2026 is 336.87467, the index
-        ratio of 91282CRE3 on that day 1.00870.
+        The reference CPI and the index ratio are truncated to six decimal places and rounded to five (31
+        CFR 356, Appendix B, I.B), and the reference CPI of the dated date is the one TreasuryDirect
+        publishes with the security.
 
-        See definition: https://www.treasurydirect.gov/marketable-securities/tips/
+        For more information, see the following sources:
 
-        Also known as: TIPS index ratio, inflation-adjusted principal, real yield, TIPS
-        breakeven, inflation compensation, reference CPI.
+        - TreasuryDirect, Treasury Inflation-Protected Securities (TIPS):
+          https://www.treasurydirect.gov/marketable-securities/tips/
+
+        Also known as: TIPS, Treasury inflation-indexed securities, inflation-linked Treasuries.
 
         Referenced against:
         - QuantLib, CPI.laggedFixing: https://github.com/lballabio/QuantLib/blob/v1.44/ql/indexes/inflationindex.hpp#L39
@@ -1726,6 +1763,11 @@ class MarketsFixedIncome(CurvesFixedIncome):
           a date before that needs a FRED API key.
         - The breakeven rate compares with the par yield curve, not with a nominal note of the
           same maturity, and leaves out the inflation risk premium and the liquidity of TIPS.
+        - The real yield is solved as in the yield to maturity.
+        - A month the BLS did not report the CPI for (October 2025) takes the index number the Treasury announced in
+          its place, from the last twelve-month change.
+        - QuantLib's CPI interpolation is linear with three months' lag. The Treasury's own figures are reproduced:
+          the reference CPI of 30 November 2026 is 336.87467, the index ratio of 91282CRE3 on that day 1.00870.
 
         As an example:
 
@@ -1931,29 +1973,32 @@ class MarketsFixedIncome(CurvesFixedIncome):
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Calculates the forward price of every US Treasury bill, note and bond: the price for
+        Calculate the forward price of every US Treasury bill, note and bond: the price for
         delivery at a later date at which buying the security today with money borrowed in
-        the repo market and selling it forward breaks even (Tuckman and Serrat, 2022, Fixed
-        Income Securities, ch. 13). The difference with today's price is the carry: the
-        coupon income less the cost of financing the position.
+        the repo market and selling it forward breaks even.
 
-        The formula is as follows:
+        The forward price of a Treasury is the price for delivery at a later date at which buying the
+        security today with money borrowed in the repo market and selling it forward breaks even (Tuckman
+        and Serrat, 2022, Fixed Income Securities, ch. 13). The difference with today's price is the carry:
+        the coupon income less the cost of financing the position.
+
+        The formula for the forward price is as follows:
 
         - Forward Price = (P + AI_0) * (1 + r * d / 360) - sum(c_k * (1 + r * (d - d_k) / 360)) - AI_T
         - Carry = P - Forward Price
 
-        where the Forward Yield is the yield to maturity, compounded semi-annually, at the
-        forward price on the forward date (see `get_yield_to_maturity`; for a bill its
-        bond-equivalent yield), P is the clean price, AI_0 and AI_T the accrued interest (actual/actual) on the
-        price date and the forward date, r the repo rate (simple interest, actual/360), d the
-        days to the forward date and c_k the coupons paid d_k days from the price date, which
-        earn the repo rate until the forward date. A positive carry (coupon income above the
-        repo cost) makes the forward price lower than the price. The implied repo rate of a
-        quoted forward price inverts this formula (see `bond_futures_model.get_implied_repo_rate`).
+        Where P is the clean price, $$AI_0$$ and $$AI_T$$ the accrued interest (actual/actual) on the price date and
+        the forward date, r the repo rate (simple interest, actual/360), d the days to the forward date and
+        $$c_k$$ the coupons paid $$d_k$$ days from the price date, which earn the repo rate until the forward date.
+        The Forward Yield is the yield to maturity, compounded semi-annually, at the forward price on the
+        forward date (for a bill its bond-equivalent yield).
 
-        QuantLib's BondForward is equal without a coupon in between and within 0.0001 per 100
-        with one, as QuantLib discounts the coupon on the repo curve rather than reinvesting it
-        at simple interest.
+        A positive carry (coupon income above the repo cost) makes the forward price lower than the price.
+        The implied repo rate of a quoted forward price inverts this formula.
+
+        For more information, see the following book:
+
+        - Tuckman, B. and Serrat, A. (2022). "Fixed Income Securities: Tools for Today's Markets." Wiley, 4th edition.
 
         Also known as: bond forward price, repo carry, forward drop, cost of carry, forward
         yield, bond forward.
@@ -1999,6 +2044,10 @@ class MarketsFixedIncome(CurvesFixedIncome):
         - The overnight TGCR stands in for the term repo rate; a security in demand trades
           special, at a lower repo rate, which raises its forward price.
         - TIPS and floating rate notes are left out: their coupons are not fixed in dollars.
+        - The Forward Yield is solved as in the yield to maturity, and the implied repo rate of a quoted forward price
+          is that of `bond_futures_model.get_implied_repo_rate`.
+        - QuantLib's BondForward is equal without a coupon in between and within 0.0001 per 100 with one, as QuantLib
+          discounts the coupon on the repo curve rather than reinvesting it at simple interest.
 
         As an example:
 
@@ -2107,7 +2156,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Calculates the conversion factor, basis and implied repo rate of every Treasury that
+        Calculate the conversion factor, basis and implied repo rate of every Treasury that
         can be delivered into a CME US Treasury futures contract: what delivering each costs
         and earns against the futures price, and which of them is the cheapest to deliver.
 
@@ -2120,41 +2169,36 @@ class MarketsFixedIncome(CurvesFixedIncome):
         that security (Burghardt and Belton, 2005, The Treasury Bond Basis; Hull, 2022,
         Options, Futures and Other Derivatives, ch. 6.2).
 
-        The formula is as follows:
+        The formula for the conversion factor and the implied repo rate is as follows:
 
         - Conversion Factor = a * (c / 2 + C + d) - b
-        - where a = 1 / 1.03^(v / 6)
-        - where b = (c / 2) * (6 - v) / 6
-        - where C = 1 / 1.03^(2 * n) if z < 7
-        - where C = 1 / 1.03^(2 * n + 1) if z >= 7
-        - where d = (c / 0.06) * (1 - C)
-        - where v = z if z < 7
-        - where v = z - 6 if z >= 7
-        - Invoice Price = F * CF + AI_T
-        - Gross Basis = P - F * CF
-        - Carry = P - Forward Price
-        - Net Basis = Gross Basis - Carry
+        - a = 1 / 1.03^(v / 6)
+        - b = (c / 2) * (6 - v) / 6
+        - C = 1 / 1.03^(2 * n) if z < 7
+        - C = 1 / 1.03^(2 * n + 1) if z >= 7
+        - d = (c / 0.06) * (1 - C)
         - Implied Repo Rate = (F * CF + AI_T + sum(c_k) - (P + AI_0)) /
           ((P + AI_0) * Days / 360 - sum(c_k * (Days - d_k) / 360))
 
-        where the conversion factor CF is the price per 1 of par at a 6% yield on the first day
-        of the delivery month (CME Group, "Calculating U.S. Treasury Futures Conversion
-        Factors"), rounded to four decimals, with n and z the whole years and months to
-        maturity, and the carry is the coupon income less the repo cost to delivery (see
-        `get_treasury_forward_prices`). Here c is the coupon, P the clean price (FedInvest), F
-        the futures price, AI_0 and AI_T the accrued interest on the price date and the
-        delivery date, Days the days to the delivery date and c_k the coupons paid before it,
-        d_k days from the price date. The months to maturity are rounded
-        down to whole quarters for the 10-year (ZN), Ultra 10-year (TN), bond (ZB) and Ultra
-        bond (UB) contracts and to whole months for the 2-year (ZT) and 5-year (ZF) ones.
-        Rates are simple interest on actual/360. The cheapest to deliver has the highest
-        implied repo rate and the lowest net basis.
+        Where the conversion factor CF is the price per 1 of par at a 6% yield, compounded twice a year, on the first day
+        of the delivery month (CME Group, "Calculating U.S. Treasury Futures Conversion Factors"), rounded to four
+        decimals, with n and z the whole years and months to maturity and v equal to z, less 6 when z is 7 or more. Here c
+        is the coupon, P the clean price (FedInvest), F the futures price, $$AI_0$$ and $$AI_T$$ the accrued interest on
+        the price date and the delivery date, Days the days to the delivery date and $$c_k$$ the coupons paid before it,
+        $$d_k$$ days from the price date. Rates are simple interest on actual/360.
 
-        The conversion factors equal those of FinancePy's BondFuture and rateslib's BondFuture
-        (CME conventions) and Hull's examples (1.4623 for a 10% coupon with 20 years and 2
-        months).
+        The Invoice Price is the futures price times the conversion factor plus $$AI_T$$, and the Gross Basis the clean
+        price less the futures price times the conversion factor. The Net Basis is the Gross Basis less the carry, the
+        clean price less the forward price, which is the coupon income less the repo cost to delivery.
 
-        See definition: https://www.cmegroup.com/trading/interest-rates/treasury-conversion-factors.html
+        The cheapest to deliver has the highest implied repo rate and the lowest net basis.
+
+        For more information, see the following sources:
+
+        - CME Group, Treasury Conversion Factors:
+          https://www.cmegroup.com/trading/interest-rates/treasury-conversion-factors.html
+        - Burghardt, G.D. and Belton, T.M. (2005). "The Treasury Bond Basis." McGraw-Hill, 3rd edition.
+        - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition.
 
         Also known as: cheapest to deliver, CTD, Treasury basis, implied repo rate, IRR,
         conversion factor, net basis, gross basis, invoice price, delivery basket.
@@ -2215,6 +2259,11 @@ class MarketsFixedIncome(CurvesFixedIncome):
           ZF. The short's options on what and when to deliver are left out, so the net basis
           of the cheapest to deliver is the value the market puts on them. Business days are
           weekdays, without the holidays.
+        - The carry is calculated as in the Treasury forward prices.
+        - The months to maturity are rounded down to whole quarters for the 10-year (ZN), Ultra 10-year (TN), bond (ZB)
+          and Ultra bond (UB) contracts and to whole months for the 2-year (ZT) and 5-year (ZF) ones.
+        - The conversion factors equal those of FinancePy's BondFuture and rateslib's BondFuture (CME conventions)
+          and Hull's examples (1.4623 for a 10% coupon with 20 years and 2 months).
 
         As an example:
 

@@ -34,7 +34,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         put_option: bool = False,
@@ -48,64 +50,54 @@ class GreeksOptions:
         price of the underlying asset, the strike price, the volatility, time, the risk free rate and the dividend
         yield.
 
-        This will return the following Greeks per Strike Price and Expiration Date:
+        The Greeks are the sensitivities of an option's value to the inputs of its pricing model, most of them named
+        after Greek letters. Traders use them to measure and hedge the risks of an option position: how much it gains
+        or loses when the stock moves, when volatility changes, as time passes or when rates and dividends change.
+        Here they follow from the Black-Scholes model for European-style options, with a continuously compounded risk
+        free rate and dividend yield.
 
-        **First Order Greeks:**
+        The first order Greeks measure how the option value responds to a small change in one input:
 
-        - Delta: measures the rate of change of the theoretical option value with respect to changes in the underlying
-        asset's price.
+        - Delta: the rate of change of the theoretical option value with respect to the underlying asset's price.
         - Dual Delta: the first derivative of the option price with respect to the strike price. Up to the discount
         factor and a sign it is the risk-neutral probability of the option finishing in the money, negative for a
         call and positive for a put.
-        - Vega: measures sensitivity to volatility. Vega is the derivative of the option value with respect to the volatility
-        of the underlying asset.
-        - Theta: measures the sensitivity of the value of the derivative to the passage of time, the "time decay."
-        - Rho: measures sensitivity to the interest rate: it is the derivative of the option value with respect to
-        the risk-free interest rate (for the relevant outstanding term).
-        - Epsilon: measures the change in option value per unit (1.00) change in the dividend yield, the derivative of
-        the value with respect to the dividend yield, a measure of the dividend risk.
-        - Lambda: measures the percentage change in option value per percentage change in the underlying price, a measure of
+        - Vega: the sensitivity to volatility, the derivative of the option value with respect to the volatility of
+        the underlying asset.
+        - Theta: the sensitivity of the value of the option to the passage of time, the "time decay."
+        - Rho: the sensitivity to the interest rate, the derivative of the option value with respect to the
+        risk-free interest rate (for the relevant outstanding term).
+        - Epsilon: the change in option value per unit (1.00) change in the dividend yield, the derivative of the
+        value with respect to the dividend yield, a measure of the dividend risk.
+        - Lambda: the percentage change in option value per percentage change in the underlying price, a measure of
         leverage, sometimes called gearing. This greek is also sometimes called Omega or Elasticity.
 
-        **Second Order Greeks:**
+        The second order Greeks measure how the first order Greeks themselves change:
 
-        - Gamma: measures the rate of change in the delta with respect to changes in the underlying price. Gamma is
-        the second derivative of the value function with respect to the underlying price.
+        - Gamma: the rate of change in the delta with respect to changes in the underlying price, the second
+        derivative of the value function with respect to the underlying price.
         - Dual Gamma: the second derivative of the option value with respect to the strike price rather than the
         underlying price. It is the discounted risk-neutral probability density of the underlying at expiration.
-        - Vanna: also referred to as DvegaDspot and DdeltaDvol, is a second—order derivative of the option value,
+        - Vanna: also referred to as DvegaDspot and DdeltaDvol, a second-order derivative of the option value,
         once to the underlying spot price and once to volatility.
-        - Charm: Charm  or delta decay measures the instantaneous rate of change of delta over the passage of time.
-        - Vomma: also referred to as volga, vega convexity, or DvegaDvol measures second—order sensitivity to
-        volatility. Vomma is the second derivative of the option value with respect to the volatility, or,
-        stated another way, vomma measures the rate of change to vega as volatility changes.
-        - Veta: also referred to as DvegaDtime, measures the rate of change in the vega with respect to
-        the passage of time. Veta is the second derivative of the value function; once to volatility and once to time.
-        - Vera: also referred to as rhova, measures the rate of change in rho with respect to volatility. Vera is the
-        second derivative of the value function; once to volatility and once to interest rate.
+        - Charm: also referred to as delta decay, the instantaneous rate of change of delta over the passage of time.
+        - Vomma: also referred to as volga, vega convexity, or DvegaDvol, the second-order sensitivity to
+        volatility: the second derivative of the option value with respect to the volatility, or, stated another
+        way, the rate of change to vega as volatility changes.
+        - Veta: also referred to as DvegaDtime, the rate of change in the vega with respect to the passage of time,
+        the second derivative of the value function once to volatility and once to time.
+        - Vera: also referred to as rhova, the rate of change in rho with respect to volatility, the second
+        derivative of the value function once to volatility and once to interest rate.
         - Partial Derivative: the second derivative of the option price with respect to the strike price, the rate
         at which the dual delta changes with the strike.
 
-        **Third Order Greeks:**
+        The third order Greeks measure how the second order Greeks change in turn:
 
-        - Speed: measures the rate of change in Gamma with respect to changes in the underlying price.
-        - Zomma: measures the rate of change of Gamma with respect to changes in volatility.
-        - Color: also referred to as gamma decay or DgammaDtime measures the rate of change of gamma over
-        the passage of time.
-        - Ultima: measures the sensitivity of the option vomma with respect to change in volatility.
-
-        For a deeper explanation, please have a look at: https://en.wikipedia.org/wiki/Greeks_(finance) and the
-        references to the literature as found on this page.
-
-        By default the stock price (the traded close), risk free rate, dividend yield and volatility of the most recent
-        date are used; changing the start date prices the option as of that date instead. The volatility is the
-        annualized standard deviation of the daily returns over the year before that date (252 returns, or 365 for a
-        ticker that trades every day) and the dividend yield the dividends of the 365 days up to that date relative to
-        its close, so an earlier start date only uses what was known on that date. The exception is a date in the
-        first year of the price history: without a full year before it, the volatility is taken over the returns
-        there are (from 21 on) and the dividend yield is that of the first date that has one or, when no date has a
-        full year before it, that of the latest calendar year in the data. A warning then names the inputs used; set
-        the Toolkit's start_date a year or more before the pricing date to avoid this.
+        - Speed: the rate of change in Gamma with respect to changes in the underlying price.
+        - Zomma: the rate of change of gamma with respect to changes in volatility.
+        - Color: also referred to as gamma decay or DgammaDtime, the rate of change of gamma over the passage of
+        time.
+        - Ultima: the sensitivity of the option vomma with respect to change in volatility.
 
         For more information, see the following sources:
 
@@ -128,12 +120,18 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-            risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+            risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
             quote to continuous compounding. A rate passed here is used as given, as a continuously compounded rate.
             dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None, which
             uses the dividend yield on the pricing date (the dividends of the 365 days up to it relative to its close,
@@ -153,6 +151,18 @@ class GreeksOptions:
         Returns:
             pd.DataFrame: the greeks values containing the tickers and strike prices as the index and the
             time to expiration and greeks as the columns.
+
+        Notes:
+        - By default the stock price (the traded close), risk free rate, dividend yield and volatility of the most
+          recent date are used; changing the start date prices the option as of that date instead. The volatility is
+          the annualized standard deviation of the daily returns over the year before that date (252 returns, or 365
+          for a ticker that trades every day) and the dividend yield the dividends of the 365 days up to that date
+          relative to its close, so an earlier start date only uses what was known on that date.
+        - The exception is a date in the first year of the price history: without a full year before it, the
+          volatility is taken over the returns there are (from 21 on) and the dividend yield is that of the first
+          date that has one or, when no date has a full year before it, that of the latest calendar year in the
+          data. A warning then names the inputs used; set the Toolkit's `start_date` a year or more before the
+          pricing date to avoid this.
 
         As an example:
 
@@ -204,7 +214,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             put_option=put_option,
@@ -221,7 +233,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             put_option=put_option,
@@ -234,7 +248,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             show_input_info=show_input_info,
@@ -255,7 +271,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         put_option: bool = False,
@@ -269,35 +287,27 @@ class GreeksOptions:
         responds to the price of the underlying asset, the strike price, the volatility, time, the risk free rate
         and the dividend yield.
 
-        This will return the following Greeks per Strike Price and Expiration Date:
+        The Greeks are the sensitivities of an option's value to the inputs of its pricing model, most of them named
+        after Greek letters. Traders use them to measure and hedge the risks of an option position: how much it gains
+        or loses when the stock moves, when volatility changes, as time passes or when rates and dividends change.
+        Here they follow from the Black-Scholes model for European-style options, with a continuously compounded risk
+        free rate and dividend yield.
 
-        - Delta: measures the rate of change of the theoretical option value with respect to changes in the underlying
-        asset's price.
+        The first order Greeks measure how the option value responds to a small change in one input:
+
+        - Delta: the rate of change of the theoretical option value with respect to the underlying asset's price.
         - Dual Delta: the first derivative of the option price with respect to the strike price. Up to the discount
         factor and a sign it is the risk-neutral probability of the option finishing in the money, negative for a
         call and positive for a put.
-        - Vega: measures sensitivity to volatility. Vega is the derivative of the option value with respect to the volatility
-        of the underlying asset.
-        - Theta: measures the sensitivity of the value of the derivative to the passage of time, the "time decay."
-        - Rho: measures sensitivity to the interest rate: it is the derivative of the option value with respect to
-        the risk—free interest rate (for the relevant outstanding term).
-        - Epsilon: measures the change in option value per unit (1.00) change in the dividend yield, the derivative of
-        the value with respect to the dividend yield, a measure of the dividend risk.
-        - Lambda: measures the percentage change in option value per percentage change in the underlying price, a measure of
+        - Vega: the sensitivity to volatility, the derivative of the option value with respect to the volatility of
+        the underlying asset.
+        - Theta: the sensitivity of the value of the option to the passage of time, the "time decay."
+        - Rho: the sensitivity to the interest rate, the derivative of the option value with respect to the
+        risk-free interest rate (for the relevant outstanding term).
+        - Epsilon: the change in option value per unit (1.00) change in the dividend yield, the derivative of the
+        value with respect to the dividend yield, a measure of the dividend risk.
+        - Lambda: the percentage change in option value per percentage change in the underlying price, a measure of
         leverage, sometimes called gearing. This greek is also sometimes called Omega or Elasticity.
-
-        For a deeper explanation, please have a look at: https://en.wikipedia.org/wiki/Greeks_(finance) and the
-        references to the literature as found on this page.
-
-        By default the stock price (the traded close), risk free rate, dividend yield and volatility of the most recent
-        date are used; changing the start date prices the option as of that date instead. The volatility is the
-        annualized standard deviation of the daily returns over the year before that date (252 returns, or 365 for a
-        ticker that trades every day) and the dividend yield the dividends of the 365 days up to that date relative to
-        its close, so an earlier start date only uses what was known on that date. The exception is a date in the
-        first year of the price history: without a full year before it, the volatility is taken over the returns
-        there are (from 21 on) and the dividend yield is that of the first date that has one or, when no date has a
-        full year before it, that of the latest calendar year in the data. A warning then names the inputs used; set
-        the Toolkit's start_date a year or more before the pricing date to avoid this.
 
         For more information, see the following sources:
 
@@ -320,12 +330,18 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-            risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+            risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
             quote to continuous compounding. A rate passed here is used as given, as a continuously compounded rate.
             dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None, which
             uses the dividend yield on the pricing date (the dividends of the 365 days up to it relative to its close,
@@ -345,6 +361,18 @@ class GreeksOptions:
         Returns:
             pd.DataFrame: the first order greek values containing the tickers and strike prices as the index
             and the time to expiration and greeks as the columns.
+
+        Notes:
+        - By default the stock price (the traded close), risk free rate, dividend yield and volatility of the most
+          recent date are used; changing the start date prices the option as of that date instead. The volatility is
+          the annualized standard deviation of the daily returns over the year before that date (252 returns, or 365
+          for a ticker that trades every day) and the dividend yield the dividends of the 365 days up to that date
+          relative to its close, so an earlier start date only uses what was known on that date.
+        - The exception is a date in the first year of the price history: without a full year before it, the
+          volatility is taken over the returns there are (from 21 on) and the dividend yield is that of the first
+          date that has one or, when no date has a full year before it, that of the latest calendar year in the
+          data. A warning then names the inputs used; set the Toolkit's `start_date` a year or more before the
+          pricing date to avoid this.
 
         As an example:
 
@@ -382,7 +410,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             put_option=put_option,
@@ -395,7 +425,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             put_option=put_option,
@@ -408,7 +440,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             show_input_info=False,
@@ -420,7 +454,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             put_option=put_option,
@@ -433,7 +469,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             put_option=put_option,
@@ -446,7 +484,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             put_option=put_option,
@@ -459,7 +499,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             put_option=put_option,
@@ -487,7 +529,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         put_option: bool = False,
@@ -500,22 +544,19 @@ class GreeksOptions:
         Calculate the delta of an option based on the Black Scholes Model: how much the option value changes for a
         1.00 change in the price of the underlying asset.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        delta is the rate of change of the option price with respect to the price of the underlying asset.
+        The delta is the rate of change of an option's value with respect to the price of the underlying asset. It is a
+        theoretical value of the Black-Scholes model for European-style options, which assumes among others a constant
+        volatility and risk free rate; the actual delta can differ from it.
 
-        The delta calculation is the theoretical value of the delta. The actual delta can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the delta in the Black-Scholes model is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - Call Option Delta = exp(-q * t) * N(d_1)
         - Put Option Delta = -exp(-q * t) * N(-d_1)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
-        probability density and N the cumulative standard normal distribution.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years and N
+        the cumulative standard normal distribution.
 
         The Delta can be interpreted as follows:
 
@@ -524,18 +565,18 @@ class GreeksOptions:
         - For put options, Delta is negative, indicating that the option price tends to move in the opposite direction to the
         underlying asset's price.
 
-        Note that the delta of a call option is always between 0 and e^(—q * t), while the delta of a put option
-        is always between —e^(—q * t) and 0. Without a dividend yield those bounds collapse to the familiar
-        0 to 1 and —1 to 0.
+        Note that the delta of a call option is always between 0 and $$e^(-q * t)$$, while the delta of a put option
+        is always between -e^(-q * t) and 0. Without a dividend yield those bounds collapse to the familiar
+        0 to 1 and -1 to 0.
 
         Delta is read as the hedge ratio: a call with a delta of 0.6 moves about $0.60 for a $1 move in the stock,
         so a market maker that is short calls on 100 shares buys 60 shares to stay neutral. It is often used as a
         quick gauge of how far in or out of the money an option is (traders talk of "25-delta" puts), and loosely
-        as the chance of finishing in the money, although that (risk-neutral) probability is N(d2), which
-        `get_dual_delta` gives up to discounting and sign. Delta changes with the stock price and with time (see
+        as the chance of finishing in the money, although that (risk-neutral) probability is N(d2), which the
+        dual delta gives up to discounting and sign. Delta changes with the stock price and with time (see
         gamma and charm), so a delta hedge has to be rebalanced.
 
-        Also known as: option price sensitivity to underlying, hedge ratio.
+        Also known as: hedge ratio.
 
         For more information, see the following sources:
 
@@ -558,12 +599,18 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-            risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+            risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
             quote to continuous compounding. A rate passed here is used as given, as a continuously compounded rate.
             dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None, which
             uses the dividend yield on the pricing date (the dividends of the 365 days up to it relative to its close,
@@ -630,16 +677,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         delta: dict[str, dict[float, dict[float, float]]] = {}
@@ -702,7 +750,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         put_option: bool = False,
@@ -715,15 +765,10 @@ class GreeksOptions:
         Calculate the dual delta of an option based on the Black Scholes Model: how much the option value changes
         for a 1.00 change in the strike price.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        dual delta is the first derivative of the option price with respect to the strike price; up to the discount
-        factor and its sign it is the risk-neutral probability of the option finishing in the money.
+        The dual delta is the first derivative of an option's value with respect to the strike price rather than to the
+        price of the underlying asset.
 
-        The dual delta calculation is the theoretical value of the dual delta. The actual dual delta can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the dual delta in the Black-Scholes model is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - d_2 = d_1 - sigma * sqrt(t)
@@ -731,15 +776,14 @@ class GreeksOptions:
         - Put Dual Delta = exp(-r * t) * N(-d_2)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
-        probability density and N the cumulative standard normal distribution.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years and N
+        the cumulative standard normal distribution.
 
-        The Dual Delta is the sensitivity of the option value to the strike price rather than to the underlying price.
-        Up to the discount factor and a sign it is the risk-neutral probability that the option finishes in the money:
-        a call Dual Delta of —0.5 corresponds to a roughly 50% chance of finishing in the money. It is negative for a
-        call, since raising the strike lowers the call's value, and positive for a put.
+        Up to the discount factor and a sign the Dual Delta is the risk-neutral probability that the option finishes
+        in the money: a call Dual Delta of -0.5 corresponds to a roughly 50% chance of finishing in the money. It is
+        negative for a call, since raising the strike lowers the call's value, and positive for a put.
 
-        Also known as: strike delta, binary option delta.
+        Also known as: strike delta.
 
         For more information, see the following sources:
 
@@ -762,12 +806,18 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-            risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+            risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
             quote to continuous compounding. A rate passed here is used as given, as a continuously compounded rate.
             dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None, which
             uses the dividend yield on the pricing date (the dividends of the 365 days up to it relative to its close,
@@ -839,16 +889,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         dual_delta: dict[str, dict[float, dict[float, float]]] = {}
@@ -911,7 +962,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         show_input_info: bool = False,
@@ -923,42 +976,26 @@ class GreeksOptions:
         Calculate the vega of an option based on the Black Scholes Model: how much the option value changes for a
         one percentage point change in the volatility of the underlying asset.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        vega is the rate of change of the option price with respect to the volatility of the underlying asset.
+        The vega is the rate of change of an option's value with respect to the volatility of the underlying asset.
 
-        The vega calculation is the theoretical value of the vega. The actual vega can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the vega in the Black-Scholes model is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - Vega = S * exp(-q * t) * phi(d_1) * sqrt(t) / 100
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
-        probability density and N the cumulative standard normal distribution.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years and
+        $$phi$$ is the standard normal probability density.
 
-        The division by 100 expresses Vega per 1 percentage point change in volatility, the usual market quote. The
-        higher order volatility Greeks (Vanna, Vomma, Zomma, Vera, Ultima) are reported unscaled, per 1.00 of
-        volatility; only Vega and Veta carry this factor.
-
-        The Vega can be interpreted as follows:
-
-        - If Vega is positive, it indicates that the option value will increase as the volatility increases,
-        and vice versa.
-        - If Vega is negative, it implies that the option value will decrease as the volatility increases,
-        and vice versa.
-
-        Note that the vega of a call option and put option are equal to each other.
+        The vega of a call and a put with the same strike and expiration are equal, and never negative: a higher
+        volatility widens the range of prices the stock can reach by expiration, which raises the value of both. A
+        short option position therefore has a negative vega.
 
         Vega is quoted per volatility point: a vega of 0.25 means the option gains about $0.25 when volatility rises
         from 20% to 21%. It is largest for at-the-money options and grows with the square root of the time to
-        expiry, so long-dated options are mostly a bet on volatility while short-dated ones are mostly a bet on
-        gamma. Desks sum vega across positions per expiry, since short- and long-dated implied volatilities rarely
-        move by the same amount.
+        expiry, so a long-dated option is more sensitive to volatility than a short-dated one.
 
-        Also known as: option sensitivity to volatility changes.
+        Also known as: $$kappa$$.
 
         For more information, see the following sources:
 
@@ -981,12 +1018,18 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-            risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+            risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
             quote to continuous compounding. A rate passed here is used as given, as a continuously compounded rate.
             dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None, which
             uses the dividend yield on the pricing date (the dividends of the 365 days up to it relative to its close,
@@ -1004,6 +1047,11 @@ class GreeksOptions:
         Returns:
             pd.DataFrame: the vega values containing the tickers and strike prices as the index and the
             time to expiration as the columns.
+
+        Notes:
+        - The division by 100 expresses Vega per 1 percentage point change in volatility, the usual market quote. The
+          higher order volatility Greeks (Vanna, Vomma, Zomma, Vera, Ultima) are reported unscaled, per 1.00 of
+          volatility; only Vega and Veta carry this factor.
 
         As an example:
 
@@ -1051,16 +1099,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         vega: dict[str, dict[float, dict[float, float]]] = {}
@@ -1122,7 +1171,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         put_option: bool = False,
@@ -1135,14 +1186,9 @@ class GreeksOptions:
         Calculate the theta of an option based on the Black Scholes Model: how much the option value changes as time
         passes, its time decay.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        theta is the rate of change of the option price with respect to the passage of time.
+        The theta is the rate of change of an option's value as time passes, its time decay.
 
-        The theta calculation is the theoretical value of the theta. The actual theta can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the theta in the Black-Scholes model is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - d_2 = d_1 - sigma * sqrt(t)
@@ -1152,12 +1198,8 @@ class GreeksOptions:
           q * S * exp(-q * t) * N(-d_1)) / 365
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
-        probability density and N the cumulative standard normal distribution.
-
-        Theta is the derivative with respect to calendar time elapsed, not with respect to the remaining time to
-        maturity, and the division by 365 expresses it per calendar day rather than per year. Charm, Veta and Color
-        measure the same passage of time in the same direction.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years, $$phi$$
+        is the standard normal probability density and N the cumulative standard normal distribution.
 
         The Theta can be interpreted as follows:
 
@@ -1171,7 +1213,7 @@ class GreeksOptions:
         theta. Because it is per calendar day, a weekend counts as two days of decay; desks that use a trading-day
         convention divide the yearly figure by 252 instead, which gives a larger daily number.
 
-        Also known as: time decay, option time value erosion.
+        Also known as: time decay.
 
         For more information, see the following sources:
 
@@ -1194,12 +1236,18 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-            risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+            risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
             quote to continuous compounding. A rate passed here is used as given, as a continuously compounded rate.
             dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None, which
             uses the dividend yield on the pricing date (the dividends of the 365 days up to it relative to its close,
@@ -1219,6 +1267,11 @@ class GreeksOptions:
         Returns:
             pd.DataFrame: the theta values containing the tickers and strike prices as the index and the
             time to expiration as the columns.
+
+        Notes:
+        - Theta is the derivative with respect to calendar time elapsed, not with respect to the remaining time to
+          maturity, and the division by 365 expresses it per calendar day rather than per year. Charm, Veta and Color
+          measure the same passage of time in the same direction.
 
         As an example:
 
@@ -1263,16 +1316,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         theta: dict[str, dict[float, dict[float, float]]] = {}
@@ -1335,7 +1389,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         put_option: bool = False,
@@ -1348,14 +1404,9 @@ class GreeksOptions:
         Calculate the rho of an option based on the Black Scholes Model: how much the option value changes for a
         1.00 change in the risk free rate.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        rho is the rate of change of the option price with respect to the risk free interest rate.
+        The rho is the rate of change of an option's value with respect to the risk free interest rate.
 
-        The rho calculation is the theoretical value of the rho. The actual rho can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the rho in the Black-Scholes model is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - d_2 = d_1 - sigma * sqrt(t)
@@ -1363,22 +1414,13 @@ class GreeksOptions:
         - Put Rho = -K * t * exp(-r * t) * N(-d_2)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
-        probability density and N the cumulative standard normal distribution.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years and N
+        the cumulative standard normal distribution.
 
-        The Rho can be interpreted as follows:
-
-        - If Rho is positive, it indicates that the option value will increase as the risk free rate increases,
-        and vice versa.
-        - If Rho is negative, it implies that the option value will decrease as the risk free rate increases,
-        and vice versa.
-
-        Rho is reported unscaled, as the amount of money per share of the underlying that the value of the option
-        gains or loses per 1.00 change in the risk—free rate. Divide by 100 for the more commonly quoted move per
-        1.0% per annum (100 basis points). Epsilon and Vera follow the same unscaled convention, while Vega and Veta
-        are already divided by 100.
-
-        Also known as: option sensitivity to interest rate.
+        A call has a positive rho and a put a negative one: a higher rate lowers the present value of the strike, which
+        the holder of a call pays at expiration and the holder of a put receives. Rho is per 1.00 change in the rate, so
+        divide it by 100 for a one percentage point move. It grows with the time to expiration, so it matters most for
+        long-dated options.
 
         For more information, see the following sources:
 
@@ -1401,12 +1443,18 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-            risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+            risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
             quote to continuous compounding. A rate passed here is used as given, as a continuously compounded rate.
             dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None, which
             uses the dividend yield on the pricing date (the dividends of the 365 days up to it relative to its close,
@@ -1426,6 +1474,12 @@ class GreeksOptions:
         Returns:
             pd.DataFrame: the rho values containing the tickers and strike prices as the index and the
             time to expiration as the columns.
+
+        Notes:
+        - Rho is reported unscaled, as the amount of money per share of the underlying that the value of the option
+          gains or loses per 1.00 change in the risk-free rate. Divide by 100 for the more commonly quoted move per
+          1.0% per annum (100 basis points). Epsilon and Vera follow the same unscaled convention, while Vega and Veta
+          are already divided by 100.
 
         As an example:
 
@@ -1468,16 +1522,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         rho: dict[str, dict[float, dict[float, float]]] = {}
@@ -1540,7 +1595,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         put_option: bool = False,
@@ -1550,36 +1607,28 @@ class GreeksOptions:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Calculate the epsilon of an option based on the Black Scholes Model: how much the option value changes for a
+        Calculate the $$epsilon$$ of an option based on the Black Scholes Model: how much the option value changes for a
         1.00 change in the dividend yield.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        epsilon is the rate of change of the option price with respect to the dividend yield.
+        The epsilon is the rate of change of an option's value with respect to the dividend yield of the underlying asset,
+        a measure of the dividend risk.
 
-        The epsilon calculation is the theoretical value of the epsilon. The actual epsilon can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the $$epsilon$$ in the Black-Scholes model is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - Call Epsilon = -S * t * exp(-q * t) * N(d_1)
         - Put Epsilon = S * t * exp(-q * t) * N(-d_1)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
-        probability density and N the cumulative standard normal distribution.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years and N
+        the cumulative standard normal distribution.
 
-        Epsilon is reported unscaled, per 1.00 change in the dividend yield, matching Rho and Vera.
+        A call has a negative $$epsilon$$ and a put a positive one: a higher dividend yield lowers the expected price of
+        the stock at expiration, as the dividends leave the stock, which hurts the call and helps the put. Epsilon is
+        per 1.00 change in the yield, so divide it by 100 for a one percentage point move, and it grows with the time
+        to expiration.
 
-        The Epsilon can be interpreted as follows:
-
-        - If Epsilon is positive, it indicates that the option value will increase as the dividend yield increases,
-        and vice versa.
-        - If Epsilon is negative, it implies that the option value will decrease as the dividend yield increases,
-        and vice versa.
-
-        Also known as: option sensitivity to dividend yield.
+        Also known as: $$psi$$, dividend rho.
 
         For more information, see the following sources:
 
@@ -1602,12 +1651,18 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-            risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+            risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
             quote to continuous compounding. A rate passed here is used as given, as a continuously compounded rate.
             dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None, which
             uses the dividend yield on the pricing date (the dividends of the 365 days up to it relative to its close,
@@ -1627,6 +1682,9 @@ class GreeksOptions:
         Returns:
             pd.DataFrame: the epsilon values containing the tickers and strike prices as the index and the
             time to expiration as the columns.
+
+        Notes:
+        - Epsilon is reported unscaled, per 1.00 change in the dividend yield, matching Rho and Vera.
 
         As an example:
 
@@ -1670,16 +1728,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         epsilon: dict[str, dict[float, dict[float, float]]] = {}
@@ -1742,7 +1801,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         put_option: bool = False,
@@ -1752,40 +1813,32 @@ class GreeksOptions:
         show_columns: str | list[str] | None = None,
     ):
         """
-        Calculate the lambda of an option based on the Black Scholes Model: the percentage change in the option
+        Calculate the $$lambda$$ of an option based on the Black Scholes Model: the percentage change in the option
         value per percentage change in the price of the underlying asset, the leverage the option gives.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        lambda, or elasticity, is the percentage change in the option price for a 1% change in the price of the
+        The lambda, or elasticity, is the percentage change in an option's value for a 1% change in the price of the
         underlying asset, i.e. the leverage the option gives.
 
-        The lambda calculation is the theoretical value of the lambda. The actual lambda can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the $$lambda$$ in the Black-Scholes model is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - d_2 = d_1 - sigma * sqrt(t)
-        - Call Delta = exp(-q * t) * N(d_1)
-        - Put Delta = -exp(-q * t) * N(-d_1)
         - Call Option Price = S * exp(-q * t) * N(d_1) - K * exp(-r * t) * N(d_2)
         - Put Option Price = K * exp(-r * t) * N(-d_2) - S * exp(-q * t) * N(-d_1)
-        - Call Lambda = Call Delta * Stock Price / Call Option Price
-        - Put Lambda = Put Delta * Stock Price / Put Option Price
+        - Call Lambda = exp(-q * t) * N(d_1) * S / Call Option Price
+        - Put Lambda = -exp(-q * t) * N(-d_1) * S / Put Option Price
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
-        probability density and N the cumulative standard normal distribution.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years and N the
+        cumulative standard normal distribution. Each lambda is the delta of the option, $$exp(-q * t) * N(d_1)$$ for a
+        call and $$-exp(-q * t) * N(-d_1)$$ for a put, times the stock price over the option price.
 
-        The Lambda can be interpreted as follows:
+        The lambda of a call is always above 1 and grows the further the call is out of the money: a call with a
+        $$lambda$$ of 8 gains about 8% for a 1% rise in the stock. The lambda of a put is negative, and for an
+        out-of-the-money put often far below -1. This leverage on a small premium is why an option moves so much more, in
+        percentage terms, than its underlying.
 
-        - If Lambda is positive, it indicates that the option value will increase as the underlying price increases,
-        and vice versa.
-        - If Lambda is negative, it implies that the option value will decrease as the underlying price increases,
-        and vice versa.
-
-        Also known as: option elasticity, leverage factor.
+        Also known as: omega, option elasticity.
 
         For more information, see the following sources:
 
@@ -1808,12 +1861,18 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-            risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+            risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
             quote to continuous compounding. A rate passed here is used as given, as a continuously compounded rate.
             dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None, which
             uses the dividend yield on the pricing date (the dividends of the 365 days up to it relative to its close,
@@ -1880,16 +1939,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         lambda_greek: dict[str, dict[float, dict[float, float]]] = {}
@@ -1953,7 +2013,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         put_option: bool = False,
@@ -1966,37 +2028,31 @@ class GreeksOptions:
         Calculate the second order Greeks of an option based on the Black Scholes Model: how the first order Greeks
         themselves respond to the price of the underlying asset, the strike price, the volatility and time.
 
-        This will return the following Greeks per Strike Price and Expiration Date:
+        The Greeks are the sensitivities of an option's value to the inputs of its pricing model, most of them named
+        after Greek letters. Traders use them to measure and hedge the risks of an option position: how much it gains
+        or loses when the stock moves, when volatility changes, as time passes or when rates and dividends change.
+        Here they follow from the Black-Scholes model for European-style options, with a continuously compounded risk
+        free rate and dividend yield.
 
-        - Gamma: measures the rate of change in the delta with respect to changes in the underlying price. Gamma is
-        the second derivative of the value function with respect to the underlying price.
+        The second order Greeks measure how the first order Greeks themselves change with the price of the
+        underlying asset, the strike price, the volatility and time:
+
+        - Gamma: the rate of change in the delta with respect to changes in the underlying price, the second
+        derivative of the value function with respect to the underlying price.
         - Dual Gamma: the second derivative of the option value with respect to the strike price rather than the
         underlying price. It is the discounted risk-neutral probability density of the underlying at expiration.
-        - Vanna: also referred to as DvegaDspot and DdeltaDvol, is a second—order derivative of the option value,
+        - Vanna: also referred to as DvegaDspot and DdeltaDvol, a second-order derivative of the option value,
         once to the underlying spot price and once to volatility.
-        - Charm: Charm  or delta decay measures the instantaneous rate of change of delta over the passage of time.
-        - Vomma: also referred to as volga, vega convexity, or DvegaDvol measures second—order sensitivity to
-        volatility. Vomma is the second derivative of the option value with respect to the volatility, or,
-        stated another way, vomma measures the rate of change to vega as volatility changes.
-        - Veta: also referred to as DvegaDtime, measures the rate of change in the vega with respect to
-        the passage of time. Veta is the second derivative of the value function; once to volatility and once to time.
-        - Vera: also referred to as rhova, measures the rate of change in rho with respect to volatility. Vera is the
-        second derivative of the value function; once to volatility and once to interest rate.
+        - Charm: also referred to as delta decay, the instantaneous rate of change of delta over the passage of time.
+        - Vomma: also referred to as volga, vega convexity, or DvegaDvol, the second-order sensitivity to
+        volatility: the second derivative of the option value with respect to the volatility, or, stated another
+        way, the rate of change to vega as volatility changes.
+        - Veta: also referred to as DvegaDtime, the rate of change in the vega with respect to the passage of time,
+        the second derivative of the value function once to volatility and once to time.
+        - Vera: also referred to as rhova, the rate of change in rho with respect to volatility, the second
+        derivative of the value function once to volatility and once to interest rate.
         - Partial Derivative: the second derivative of the option price with respect to the strike price, the rate
         at which the dual delta changes with the strike.
-
-        For a deeper explanation, please have a look at: https://en.wikipedia.org/wiki/Greeks_(finance) and the
-        references to the literature as found on this page.
-
-        By default the stock price (the traded close), risk free rate, dividend yield and volatility of the most recent
-        date are used; changing the start date prices the option as of that date instead. The volatility is the
-        annualized standard deviation of the daily returns over the year before that date (252 returns, or 365 for a
-        ticker that trades every day) and the dividend yield the dividends of the 365 days up to that date relative to
-        its close, so an earlier start date only uses what was known on that date. The exception is a date in the
-        first year of the price history: without a full year before it, the volatility is taken over the returns
-        there are (from 21 on) and the dividend yield is that of the first date that has one or, when no date has a
-        full year before it, that of the latest calendar year in the data. A warning then names the inputs used; set
-        the Toolkit's start_date a year or more before the pricing date to avoid this.
 
         For more information, see the following sources:
 
@@ -2016,12 +2072,18 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-            risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+            risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
             quote to continuous compounding. A rate passed here is used as given, as a continuously compounded rate.
             dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None which
             means it will use the current dividend yield.
@@ -2040,6 +2102,18 @@ class GreeksOptions:
         Returns:
             pd.DataFrame: the second order greeks values containing the tickers and strike prices as the index and the
             time to expiration and greeks as the columns.
+
+        Notes:
+        - By default the stock price (the traded close), risk free rate, dividend yield and volatility of the most
+          recent date are used; changing the start date prices the option as of that date instead. The volatility is
+          the annualized standard deviation of the daily returns over the year before that date (252 returns, or 365
+          for a ticker that trades every day) and the dividend yield the dividends of the 365 days up to that date
+          relative to its close, so an earlier start date only uses what was known on that date.
+        - The exception is a date in the first year of the price history: without a full year before it, the
+          volatility is taken over the returns there are (from 21 on) and the dividend yield is that of the first
+          date that has one or, when no date has a full year before it, that of the latest calendar year in the
+          data. A warning then names the inputs used; set the Toolkit's `start_date` a year or more before the
+          pricing date to avoid this.
 
         As an example:
 
@@ -2077,7 +2151,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             show_input_info=False,
@@ -2089,7 +2165,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             show_input_info=False,
@@ -2101,7 +2179,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             show_input_info=False,
@@ -2113,7 +2193,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             put_option=put_option,
@@ -2126,7 +2208,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             show_input_info=False,
@@ -2138,7 +2222,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             show_input_info=show_input_info,
@@ -2150,7 +2236,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             show_input_info=show_input_info,
@@ -2162,7 +2250,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             show_input_info=show_input_info,
@@ -2189,7 +2279,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         show_input_info: bool = False,
@@ -2201,21 +2293,17 @@ class GreeksOptions:
         Calculate the gamma of an option based on the Black Scholes Model: how much the delta changes for a 1.00
         change in the price of the underlying asset.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        gamma is the rate of change of the delta with respect to the price of the underlying asset.
+        The gamma is the rate of change of the delta with respect to the price of the underlying asset, the second
+        derivative of the option value with respect to that price.
 
-        The gamma calculation is the theoretical value of the gamma. The actual gamma can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the gamma in the Black-Scholes model is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - Gamma = exp(-q * t) * phi(d_1) / (S * sigma * sqrt(t))
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
-        probability density and N the cumulative standard normal distribution.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years and
+        $$phi$$ is the standard normal probability density.
 
         The Gamma can be interpreted as follows:
 
@@ -2224,15 +2312,15 @@ class GreeksOptions:
         - If Gamma is low, it suggests that the option's Delta is relatively insensitive to changes in the
         underlying asset's price. The option's Delta changes more gradually with movements in the stock price.
 
-        Note that the gamma of a call option and put option are equal to each other.
+        The gamma of a call option and a put option are equal.
 
         Gamma is largest for at-the-money options close to expiry, which is where a delta hedge needs the most
         frequent rebalancing and where a short option position can lose money fastest on a sharp move. Because it
-        is per $1 move in the underlying, it is not comparable across stocks with different prices; risk reports
-        therefore use dollar gamma (Gamma x S^2 / 100, the change in the dollar delta for a 1% move) when they add
-        up gamma across underlyings.
+        is per $1 move in the underlying, it is not comparable across stocks with different prices; dollar gamma
+        (Gamma x S^2 / 100, the change in the dollar delta for a 1% move) puts it on a scale that can be added up
+        across underlyings.
 
-        Also known as: rate of change of delta, option convexity.
+        Also known as: option convexity.
 
         For more information, see the following sources:
 
@@ -2255,12 +2343,18 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-            risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+            risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
             quote to continuous compounding. A rate passed here is used as given, as a continuously compounded rate.
             dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None which
                 means it will use the current dividend yield.
@@ -2320,16 +2414,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         gamma: dict[str, dict[float, dict[float, float]]] = {}
@@ -2391,7 +2486,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         show_input_info: bool = False,
@@ -2403,30 +2500,24 @@ class GreeksOptions:
         Calculate the dual gamma of an option based on the Black Scholes Model: how much the dual delta changes for
         a 1.00 change in the strike price.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        dual gamma is the second derivative of the option price with respect to the strike price, i.e. the rate of
-        change of the dual delta as the strike price changes. It is the strike-space counterpart of gamma and
-        describes the (discounted) risk-neutral probability density of the underlying finishing at the strike.
+        The dual gamma is the second derivative of an option's value with respect to the strike price, i.e. the rate of
+        change of the dual delta as the strike price changes. It is the strike-space counterpart of gamma and describes
+        the (discounted) risk-neutral probability density of the underlying finishing at the strike.
 
-        The dual gamma calculation is the theoretical value of the dual gamma. The actual dual gamma can differ
-        from this value due to several factors such as the volatility of the underlying asset, the time to
-        expiration, the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the dual gamma in the Black-Scholes model is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - d_2 = d_1 - sigma * sqrt(t)
         - Dual Gamma = exp(-r * t) * phi(d_2) / (K * sigma * sqrt(t))
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
-        probability density and N the cumulative standard normal distribution. Note that Dual Gamma is a second
-        derivative with respect to the strike price, so it is the strike and not the stock price that appears in the
-        denominator.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years and
+        $$phi$$ is the standard normal probability density. Note that Dual Gamma is a second derivative with respect to
+        the strike price, so it is the strike and not the stock price that appears in the denominator.
 
-        Note that the dual gamma of a call option and put option are equal to each other.
+        The dual gamma of a call option and a put option are equal.
 
-        Also known as: strike gamma, binary option gamma.
+        Also known as: strike gamma.
 
         For more information, see the following sources:
 
@@ -2446,12 +2537,18 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-            risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+            risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
             quote to continuous compounding. A rate passed here is used as given, as a continuously compounded rate.
             dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None which
             means it will use the current dividend yield.
@@ -2511,16 +2608,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         dual_gamma: dict[str, dict[float, dict[float, float]]] = {}
@@ -2582,7 +2680,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         show_input_info: bool = False,
@@ -2594,33 +2694,26 @@ class GreeksOptions:
         Calculate the vanna of an option based on the Black Scholes Model: how much the delta changes for a 1.00
         change in the volatility, or equally the vega for a 1.00 change in the price of the underlying asset.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        vanna is the rate of change of the vega with respect to the price of the underlying asset.
+        The vanna is the rate of change of the vega with respect to the price of the underlying asset, or equally of the
+        delta with respect to the volatility.
 
-        The vanna calculation is the theoretical value of the vanna. The actual vanna can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the vanna in the Black-Scholes model is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - d_2 = d_1 - sigma * sqrt(t)
         - Vanna = -exp(-q * t) * phi(d_1) * (d_2 / sigma)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
-        probability density and N the cumulative standard normal distribution.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years and
+        $$phi$$ is the standard normal probability density.
 
-        The Vanna can be interpreted as follows:
+        The vanna is a cross-derivative: it says how the delta moves when the volatility changes, and equally how the vega
+        moves when the stock price changes. It is the same for a call and a put, positive for strikes above the forward
+        price ($$d_2$$ below 0) and negative below it. When volatility rises, the delta of an out-of-the-money call
+        therefore rises towards 0.5 and the delta of an out-of-the-money put falls towards -0.5, so a delta hedge set at
+        one volatility is off once the volatility moves.
 
-        - If Vanna is positive, it indicates that the Delta of the option becomes more positive as both the underlying
-        asset's price and implied volatility increase, and more negative as they both decrease.
-        - If Vanna is negative, it suggests that the Delta of the option becomes more negative as both the underlying
-        asset's price and implied volatility increase, and more positive as they both decrease.
-
-        Note that the vanna of a call option and put option are equal to each other.
-
-        Also known as: delta-vega cross-derivative.
+        Also known as: DdeltaDvol, DvegaDspot.
 
         For more information, see the following sources:
 
@@ -2640,12 +2733,18 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-            risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+            risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
             quote to continuous compounding. A rate passed here is used as given, as a continuously compounded rate.
             dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None which
             means it will use the current dividend yield.
@@ -2712,16 +2811,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         vanna: dict[str, dict[float, dict[float, float]]] = {}
@@ -2783,7 +2883,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         put_option: bool = False,
@@ -2796,14 +2898,9 @@ class GreeksOptions:
         Calculate the charm of an option based on the Black Scholes Model: how much the delta changes as time
         passes, the delta decay.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        charm is the rate of change of the delta with respect to the time to expiration.
+        The charm, or delta decay, is the rate of change of the delta as time passes.
 
-        The charm calculation is the theoretical value of the charm. The actual charm can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the charm in the Black-Scholes model is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - d_2 = d_1 - sigma * sqrt(t)
@@ -2813,21 +2910,17 @@ class GreeksOptions:
           (2 * t * sigma * sqrt(t))
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
-        probability density and N the cumulative standard normal distribution.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years, $$phi$$
+        is the standard normal probability density and N the cumulative standard normal distribution.
 
-        Charm is the derivative with respect to calendar time elapsed, in the same direction as Theta, but it is
-        reported per year rather than per day. Divide by 365 for delta decay per calendar day. Color follows the same
-        per-year convention.
+        Charm is the drift of the delta from the passing of time alone, per year (divide it by 365 for a day), so it
+        shows how much a delta hedge has to be adjusted over a weekend without the stock moving. As expiration
+        approaches, the delta of an in-the-money option moves towards 1 for a call (-1 for a put) and that of an
+        out-of-the-money option towards 0. Without a dividend yield the charm is therefore roughly positive for an
+        in-the-money call and an out-of-the-money put, and negative for an out-of-the-money call and an in-the-money
+        put.
 
-        The Charm can be interpreted as follows:
-
-        - If Charm is positive, it suggests that the option's Delta is becoming more positive over time. In
-        other words, the option is gaining sensitivity to changes in the underlying asset's price as time passes.
-        - If Charm is negative, it indicates that the option's Delta is becoming more negative over time. The
-        option is losing sensitivity to changes in the underlying asset's price as time passes.
-
-        Also known as: delta time decay, delta bleed.
+        Also known as: delta decay, delta bleed, DdeltaDtime.
 
         For more information, see the following sources:
 
@@ -2847,12 +2940,18 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-            risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+            risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
             quote to continuous compounding. A rate passed here is used as given, as a continuously compounded rate.
             dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None which
             means it will use the current dividend yield.
@@ -2871,6 +2970,11 @@ class GreeksOptions:
         Returns:
             pd.DataFrame: the charm values containing the tickers and strike prices as the index and the
             time to expiration as the columns.
+
+        Notes:
+        - Charm is the derivative with respect to calendar time elapsed, in the same direction as Theta, but it is
+          reported per year rather than per day. Divide by 365 for delta decay per calendar day. Color follows the
+          same per-year convention.
 
         As an example:
 
@@ -2925,16 +3029,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         charm: dict[str, dict[float, dict[float, float]]] = {}
@@ -2997,7 +3102,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         show_input_info: bool = False,
@@ -3009,30 +3116,23 @@ class GreeksOptions:
         Calculate the vomma of an option based on the Black Scholes Model: how much the vega changes for a 1.00
         change in the volatility, the convexity of the option value in the volatility.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        vomma is the rate of change of the vega with respect to the volatility of the underlying asset.
+        The vomma, or volga, is the rate of change of the vega with respect to the volatility of the underlying asset, the
+        convexity of the option value in the volatility.
 
-        The vomma calculation is the theoretical value of the vomma. The actual vomma can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the vomma in the Black-Scholes model is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - d_2 = d_1 - sigma * sqrt(t)
         - Vomma = S * exp(-q * t) * phi(d_1) * sqrt(t) * (d_1 * d_2) / sigma
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
-        probability density and N the cumulative standard normal distribution.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years and
+        $$phi$$ is the standard normal probability density.
 
-        The vomma can be interpreted as follows:
-
-        - If Vomma is high, it indicates that the option's Vega is highly sensitive to changes in implied
-        volatility. The option's value will experience more significant fluctuations with variations in
-        implied volatility.
-        - If Vomma is low, it suggests that the option's Vega is relatively less sensitive to changes in
-        implied volatility.
+        The vomma is the same for a call and a put. It is close to zero at the money and positive for options away from
+        the money, where $$d_1$$ and $$d_2$$ have the same sign: their vega grows as volatility rises, so a long position
+        in them gains more from a rise in volatility than it loses from an equal fall. It is per 1.00 of volatility, where
+        the vega is per percentage point.
 
         Also known as: volga, vega convexity.
 
@@ -3054,12 +3154,18 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-            risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+            risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
             quote to continuous compounding. A rate passed here is used as given, as a continuously compounded rate.
             dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None which
             means it will use the current dividend yield.
@@ -3129,16 +3235,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         vomma: dict[str, dict[float, dict[float, float]]] = {}
@@ -3200,7 +3307,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         show_input_info: bool = False,
@@ -3212,35 +3321,24 @@ class GreeksOptions:
         Calculate the vera of an option based on the Black Scholes Model: how much the rho changes for a 1.00 change
         in the volatility.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        vera is the rate of change of the rho with respect to volatility.
+        The vera, or rhova, is the rate of change of the rho with respect to the volatility.
 
-        The vera calculation is the theoretical value of the vera. The actual vera can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the vera in the Black-Scholes model is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - d_2 = d_1 - sigma * sqrt(t)
         - Vera = -K * t * exp(-r * t) * phi(d_2) * (d_1 / sigma)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
-        probability density and N the cumulative standard normal distribution.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years and
+        $$phi$$ is the standard normal probability density.
 
-        Vera is reported unscaled, per 1.00 of volatility and per 1.00 of the risk free rate, matching Rho.
+        The vera is the same for a call and a put: negative when $$d_1$$ is positive, roughly for strikes below the
+        forward price, and positive above it. A negative vera lowers the rho as volatility rises, so the positive rho of a
+        call shrinks while the negative rho of a put grows in size; a positive vera does the opposite. It is per 1.00 of
+        volatility and per 1.00 of the rate, as the rho is.
 
-        The Vera can be interpreted as follows:
-
-        - If Vera is positive, it indicates that the option's Rho becomes more positive as implied volatility rises.
-        In other words, the option gains sensitivity to the risk free rate when volatility increases.
-        - If Vera is negative, it suggests that the option's Rho becomes more negative as implied volatility rises.
-        The option loses sensitivity to the risk free rate when volatility increases.
-
-        Note that the vera of a call option and put option are equal to each other.
-
-        Also known as: rho-vega cross-derivative.
+        Also known as: rhova, DrhoDvol.
 
         For more information, see the following sources:
 
@@ -3260,12 +3358,18 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-            risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+            risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
             quote to continuous compounding. A rate passed here is used as given, as a continuously compounded rate.
             dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None which
             means it will use the current dividend yield.
@@ -3282,6 +3386,9 @@ class GreeksOptions:
         Returns:
             pd.DataFrame: the vera values containing the tickers and strike prices as the index and the
             time to expiration as the columns.
+
+        Notes:
+        - Vera is reported unscaled, per 1.00 of volatility and per 1.00 of the risk free rate, matching Rho.
 
         As an example:
 
@@ -3331,16 +3438,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         vera: dict[str, dict[float, dict[float, float]]] = {}
@@ -3402,7 +3510,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         show_input_info: bool = False,
@@ -3413,14 +3523,9 @@ class GreeksOptions:
         """
         Calculate the veta of an option based on the Black Scholes Model: how much the vega changes as time passes.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        veta is the rate of change of the vega with respect to the time to expiration.
+        The veta is the rate of change of the vega as time passes.
 
-        The veta calculation is the theoretical value of the veta. The actual veta can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the veta in the Black-Scholes model is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - d_2 = d_1 - sigma * sqrt(t)
@@ -3428,25 +3533,15 @@ class GreeksOptions:
           (q + ((r - q) * d_1) / (sigma * sqrt(t)) - (1 + d_1 * d_2) / (2 * t)) / (100 * 365)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
-        probability density and N the cumulative standard normal distribution.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years and
+        $$phi$$ is the standard normal probability density.
 
-        This expression equals dVega/dt, the change in Vega as calendar time passes (the negative of the derivative
-        with respect to the remaining time to maturity t), and is used as is, without a change of sign. Veta thus,
-        like Theta, Charm and Color, measures the change per unit of time that passes: an option close to the money
-        loses Vega as expiry approaches, so its Veta is typically negative.
+        The veta is the change in the vega, per percentage point of volatility, for each calendar day that passes, and
+        is the same for a call and a put. It is usually negative: as expiration approaches the vega shrinks, fastest for
+        options near the money. A positive veta, which occurs for long-dated options of a highly volatile stock near
+        the money, means the vega grows as time passes.
 
-        It is common practice to divide the mathematical result of veta by 100 times the number of days per year to
-        express it as the change in Vega (per percentage point of volatility) per calendar day. This is also done here.
-
-        The Veta can be interpreted as follows:
-
-        - If Veta is positive, it indicates that the option's Vega is becoming more positive over time. In
-        other words, the option is gaining sensitivity to changes in implied volatility as time passes.
-        - If Veta is negative, it suggests that the option's Vega is becoming more negative over time. The
-        option is losing sensitivity to changes in implied volatility as time passes.
-
-        Also known as: vega time decay.
+        Also known as: vega decay, DvegaDtime.
 
         For more information, see the following sources:
 
@@ -3466,12 +3561,18 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-            risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+            risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
             quote to continuous compounding. A rate passed here is used as given, as a continuously compounded rate.
             dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None which
             means it will use the current dividend yield.
@@ -3488,6 +3589,14 @@ class GreeksOptions:
         Returns:
             pd.DataFrame: the veta values containing the tickers and strike prices as the index and the
             time to expiration as the columns.
+
+        Notes:
+        - This expression equals dVega/dt, the change in Vega as calendar time passes (the negative of the derivative
+          with respect to the remaining time to maturity t), and is used as is, without a change of sign. Veta thus,
+          like Theta, Charm and Color, measures the change per unit of time that passes: an option close to the money
+          loses Vega as expiry approaches, so its Veta is typically negative.
+        - The mathematical result of veta is divided by 100 times the number of days per year to express it as the
+          change in Vega (per percentage point of volatility) per calendar day.
 
         As an example:
 
@@ -3535,16 +3644,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         veta: dict[str, dict[float, dict[float, float]]] = {}
@@ -3606,7 +3716,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         show_input_info: bool = False,
@@ -3618,29 +3730,28 @@ class GreeksOptions:
         Calculate the partial derivative of an option based on the Black Scholes Model: how fast the dual delta
         changes with the strike price, the second derivative of the option value with respect to the strike price.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        partial derivative is the second derivative of the option price with respect to the strike price, the rate
-        at which the dual delta changes with the strike.
+        The partial derivative is the dual gamma written out in full: the second derivative of an option's value with
+        respect to the strike price, the rate at which the dual delta changes with the strike, which gives the same
+        values as the dual gamma.
 
-        Note that this uses a single, flat assumed volatility (the same value at every strike price) rather than
-        the market's actual implied volatility smile. This means it is NOT the Breeden-Litzenberger risk-neutral
-        density -- with a flat volatility input the second derivative can only ever recover a lognormal density,
-        regardless of what the real market smile looks like, which defeats the entire purpose of that theorem. For
-        the actual market-implied (smile-consistent) risk-neutral density, see `get_risk_neutral_density`, which
-        uses this same second-derivative relationship but applied to a volatility surface calibrated to real
-        market option prices instead of a flat assumption.
-
-        The formula is as follows:
+        The formula for the partial derivative in the Black-Scholes model is as follows:
 
         - Partial Derivative = exp(-r * t) * (1 / K) * (1 / sqrt(2 * pi * sigma^2 * t)) *
           exp(-(1 / (2 * sigma^2 * t)) * (ln(K / S) - ((r - q) - (0.5 * sigma^2)) * t)^2)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility and t is the time to expiration. This expression is algebraically
-        identical to exp(-r * t) * phi(d_2) / (K * σ * sqrt(t)), i.e. to the Dual Gamma, since both are the second
-        derivative of the option price with respect to the strike price.
+        continuous dividend yield, $$sigma$$ is the annualized volatility and t is the time to expiration in years. This
+        expression is algebraically identical to $$exp(-r * t) * phi(d_2) / (K * sigma * sqrt(t))$$, i.e. to the Dual
+        Gamma, since both are the second derivative of the option price with respect to the strike price.
 
-        Also known as: second strike derivative, lognormal risk-neutral density.
+        The partial derivative uses a single, flat assumed volatility (the same value at every strike price) rather
+        than the market's actual implied volatility smile. It is therefore not the Breeden-Litzenberger risk-neutral
+        density: with a flat volatility input the second derivative can only ever recover a lognormal density,
+        regardless of what the real market smile looks like, so it does not show the density the market implies.
+        The market-implied (smile-consistent) risk-neutral density applies this same second-derivative relationship
+        to a volatility surface calibrated to real market option prices instead.
+
+        Also known as: lognormal risk-neutral density.
 
         For more information, see the following sources:
 
@@ -3648,6 +3759,8 @@ class GreeksOptions:
           Economy, 81(3), 637-654.
         - Merton, R.C. (1973). "Theory of Rational Option Pricing." The Bell Journal of Economics and Management Science,
           4(1), 141-183.
+        - Breeden, D.T. and Litzenberger, R.H. (1978). "Prices of State-Contingent Claims Implicit in Option Prices."
+          The Journal of Business, 51(4), 621-651.
         - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 19.
         - Haug, E.G. (2007). "The Complete Guide to Option Pricing Formulas." McGraw-Hill, 2nd edition.
 
@@ -3660,12 +3773,18 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-            risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+            risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
             quote to continuous compounding. A rate passed here is used as given, as a continuously compounded rate.
             dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None which
             means it will use the current dividend yield.
@@ -3682,6 +3801,9 @@ class GreeksOptions:
         Returns:
             pd.DataFrame: the partial derivative values containing the tickers and strike prices as the index and the
             time to expiration as the columns.
+
+        Notes:
+        - Related measures: `get_dual_gamma`, `get_risk_neutral_density`.
 
         As an example:
 
@@ -3737,16 +3859,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         partial_derivative: dict[str, dict[float, dict[float, float]]] = {}
@@ -3809,7 +3932,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         show_input_info: bool = False,
@@ -3821,26 +3946,20 @@ class GreeksOptions:
         Calculate the third order Greeks of an option based on the Black Scholes Model: how the second order Greeks
         themselves respond to the price of the underlying asset, the volatility and time.
 
-        This will return the following Greeks per Strike Price and Expiration Date:
+        The Greeks are the sensitivities of an option's value to the inputs of its pricing model, most of them named
+        after Greek letters. Traders use them to measure and hedge the risks of an option position: how much it gains
+        or loses when the stock moves, when volatility changes, as time passes or when rates and dividends change.
+        Here they follow from the Black-Scholes model for European-style options, with a continuously compounded risk
+        free rate and dividend yield.
 
-        - Speed: measures the rate of change in Gamma with respect to changes in the underlying price.
-        - Zomma: measures the rate of change of gamma with respect to changes in volatility.
-        - Color: also referred to as gamma decay or DgammaDtime measures the rate of change of gamma over
-        the passage of time.
-        - Ultima: measures the sensitivity of the option vomma with respect to change in volatility.
+        The third order Greeks measure how the second order Greeks change in turn with the price of the underlying
+        asset, the volatility and time:
 
-        For a deeper explanation, please have a look at: https://en.wikipedia.org/wiki/Greeks_(finance) and the
-        references to the literature as found on this page.
-
-        By default the stock price (the traded close), risk free rate, dividend yield and volatility of the most recent
-        date are used; changing the start date prices the option as of that date instead. The volatility is the
-        annualized standard deviation of the daily returns over the year before that date (252 returns, or 365 for a
-        ticker that trades every day) and the dividend yield the dividends of the 365 days up to that date relative to
-        its close, so an earlier start date only uses what was known on that date. The exception is a date in the
-        first year of the price history: without a full year before it, the volatility is taken over the returns
-        there are (from 21 on) and the dividend yield is that of the first date that has one or, when no date has a
-        full year before it, that of the latest calendar year in the data. A warning then names the inputs used; set
-        the Toolkit's start_date a year or more before the pricing date to avoid this.
+        - Speed: the rate of change in Gamma with respect to changes in the underlying price.
+        - Zomma: the rate of change of gamma with respect to changes in volatility.
+        - Color: also referred to as gamma decay or DgammaDtime, the rate of change of gamma over the passage of
+        time.
+        - Ultima: the sensitivity of the option vomma with respect to change in volatility.
 
         For more information, see the following sources:
 
@@ -3860,12 +3979,18 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-            risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+            risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
             quote to continuous compounding. A rate passed here is used as given, as a continuously compounded rate.
             dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None which
             means it will use the current dividend yield.
@@ -3882,6 +4007,18 @@ class GreeksOptions:
         Returns:
             pd.DataFrame: the third order greeks values containing the tickers and strike prices as the index and the
             time to expiration and greeks as the columns.
+
+        Notes:
+        - By default the stock price (the traded close), risk free rate, dividend yield and volatility of the most
+          recent date are used; changing the start date prices the option as of that date instead. The volatility is
+          the annualized standard deviation of the daily returns over the year before that date (252 returns, or 365
+          for a ticker that trades every day) and the dividend yield the dividends of the 365 days up to that date
+          relative to its close, so an earlier start date only uses what was known on that date.
+        - The exception is a date in the first year of the price history: without a full year before it, the
+          volatility is taken over the returns there are (from 21 on) and the dividend yield is that of the first
+          date that has one or, when no date has a full year before it, that of the latest calendar year in the
+          data. A warning then names the inputs used; set the Toolkit's `start_date` a year or more before the
+          pricing date to avoid this.
 
         As an example:
 
@@ -3937,7 +4074,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             show_input_info=False,
@@ -3949,7 +4088,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             show_input_info=False,
@@ -3961,7 +4102,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             show_input_info=False,
@@ -3973,7 +4116,9 @@ class GreeksOptions:
             start_date=start_date,
             strike_price_range=strike_price_range,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             expiration_time_range=expiration_time_range,
+            days_to_expiration=days_to_expiration,
             risk_free_rate=risk_free_rate,
             dividend_yield=dividend_yield,
             show_input_info=show_input_info,
@@ -4000,7 +4145,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         show_input_info: bool = False,
@@ -4012,21 +4159,16 @@ class GreeksOptions:
         Calculate the speed of an option based on the Black Scholes Model: how much the gamma changes for a 1.00
         change in the price of the underlying asset.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        speed is the rate of change of the gamma with respect to the price of the underlying asset.
+        The speed is the rate of change of the gamma with respect to the price of the underlying asset.
 
-        The speed calculation is the theoretical value of the speed. The actual speed can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the speed in the Black-Scholes model is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - Speed = -exp(-q * t) * ((phi(d_1) / (S ^2 * sigma * sqrt(t)))) * ((d_1 / (sigma * sqrt(t))) + 1)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration and phi is the standard normal
-        probability density.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years and
+        $$phi$$ is the standard normal probability density.
 
         The Speed can be interpreted as follows:
 
@@ -4035,9 +4177,9 @@ class GreeksOptions:
         - If Speed is negative, the option's Gamma falls as the underlying price rises, which is the usual case just
         below the strike where Gamma is already close to its peak.
 
-        Note that the speed of a call option and put option are equal to each other.
+        The speed of a call option and a put option are equal.
 
-        Also known as: gamma rate of change.
+        Also known as: DgammaDspot.
 
         For more information, see the following sources:
 
@@ -4057,12 +4199,18 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-            risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+            risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
             quote to continuous compounding. A rate passed here is used as given, as a continuously compounded rate.
             dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None which
             means it will use the current dividend yield.
@@ -4119,16 +4267,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         speed: dict[str, dict[float, dict[float, float]]] = {}
@@ -4190,7 +4339,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         show_input_info: bool = False,
@@ -4202,23 +4353,17 @@ class GreeksOptions:
         Calculate the zomma of an option based on the Black Scholes Model: how much the gamma changes for a 1.00
         change in the volatility.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        zomma is the rate of change of the gamma with respect to volatility.
+        The zomma is the rate of change of the gamma with respect to the volatility.
 
-        The zomma calculation is the theoretical value of the zomma. The actual zomma can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the zomma in the Black-Scholes model is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - d_2 = d_1 - sigma * sqrt(t)
         - Zomma = exp(-q * t) * (phi(d_1) * (d_1 * d_2 - 1)) / (S * sigma^2 * sqrt(t))
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration and phi is the standard normal
-        probability density. This is equivalently Gamma * (d_1 * d_2 - 1) / σ, and it is reported unscaled, per 1.00 of
-        volatility.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years and
+        $$phi$$ is the standard normal probability density. This is equivalently $$Gamma * (d_1 * d_2 - 1) / sigma$$.
 
         The Zomma can be interpreted as follows:
 
@@ -4227,9 +4372,9 @@ class GreeksOptions:
         - If Zomma is negative, the option's Gamma falls as implied volatility rises, which is typical for strikes
         near the money where Gamma is already at its peak.
 
-        Note that the zomma of a call option and put option are equal to each other.
+        The zomma of a call option and a put option are equal.
 
-        Also known as: gamma sensitivity to volatility.
+        Also known as: DgammaDvol.
 
         For more information, see the following sources:
 
@@ -4249,12 +4394,18 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-            risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+            risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
             quote to continuous compounding. A rate passed here is used as given, as a continuously compounded rate.
             dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None which
             means it will use the current dividend yield.
@@ -4271,6 +4422,9 @@ class GreeksOptions:
         Returns:
             pd.DataFrame: the zomma values containing the tickers and strike prices as the index and the
             time to expiration as the columns.
+
+        Notes:
+        - Zomma is reported unscaled, per 1.00 of volatility.
 
         As an example:
 
@@ -4316,16 +4470,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         zomma: dict[str, dict[float, dict[float, float]]] = {}
@@ -4387,7 +4542,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         show_input_info: bool = False,
@@ -4399,14 +4556,9 @@ class GreeksOptions:
         Calculate the color of an option based on the Black Scholes Model: how much the gamma changes as time
         passes.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        color is the rate of change of the gamma with respect to time to expiration.
+        The color, or gamma decay, is the rate of change of the gamma as time passes.
 
-        The color calculation is the theoretical value of the color. The actual color can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the color in the Black-Scholes model is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - d_2 = d_1 - sigma * sqrt(t)
@@ -4414,14 +4566,8 @@ class GreeksOptions:
           (2 * q * t + 1 + ((2 * (r - q) * t - d_2 * sigma * sqrt(t)) / (sigma * sqrt(t))) * d_1)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration and phi is the standard normal
-        probability density.
-
-        This expression equals dGamma/dt, the change in Gamma as calendar time passes (the negative of the derivative
-        with respect to the remaining time to maturity t), so Color, like Theta, Charm and Veta, measures the change
-        per unit of time that passes. Tables that print the expression with a leading minus sign give the derivative
-        with respect to the time to maturity instead. The result is per year, matching Charm; divide by 365 for gamma
-        decay per calendar day.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years and
+        $$phi$$ is the standard normal probability density.
 
         The Color can be interpreted as follows:
 
@@ -4430,9 +4576,9 @@ class GreeksOptions:
         - If Color is negative, the option's Gamma bleeds away with each day that passes, which is what happens to a
         strike far from the money that is running out of time to reach it.
 
-        Note that the color of a call option and put option are equal to each other.
+        The color of a call option and a put option are equal.
 
-        Also known as: gamma time decay.
+        Also known as: gamma decay, DgammaDtime.
 
         For more information, see the following sources:
 
@@ -4452,12 +4598,18 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-            risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+            risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
             quote to continuous compounding. A rate passed here is used as given, as a continuously compounded rate.
             dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None which
             means it will use the current dividend yield.
@@ -4474,6 +4626,13 @@ class GreeksOptions:
         Returns:
             pd.DataFrame: the color values containing the tickers and strike prices as the index and the
             time to expiration as the columns.
+
+        Notes:
+        - This expression equals dGamma/dt, the change in Gamma as calendar time passes (the negative of the
+          derivative with respect to the remaining time to maturity t), so Color, like Theta, Charm and Veta, measures
+          the change per unit of time that passes. Tables that print the expression with a leading minus sign give the
+          derivative with respect to the time to maturity instead. The result is per year, matching Charm; divide by
+          365 for gamma decay per calendar day.
 
         As an example:
 
@@ -4516,16 +4675,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         color: dict[str, dict[float, dict[float, float]]] = {}
@@ -4587,7 +4747,9 @@ class GreeksOptions:
         start_date: str | None = None,
         strike_price_range: float = 0.25,
         strike_step_size: float = 5,
+        strike_price: float | list[float] | None = None,
         expiration_time_range: int = 30,
+        days_to_expiration: int | list[int] | None = None,
         risk_free_rate: float | None = None,
         dividend_yield: float | None = None,
         show_input_info: bool = False,
@@ -4599,23 +4761,17 @@ class GreeksOptions:
         Calculate the ultima of an option based on the Black Scholes Model: how much the vomma changes for a 1.00
         change in the volatility.
 
-        The Black Scholes Model is a mathematical model used to estimate the price of European—style options. The
-        ultima is the rate of change of the vomma with respect to volatility.
+        The ultima is the rate of change of the vomma with respect to the volatility.
 
-        The ultima calculation is the theoretical value of the ultima. The actual gamma can differ from this
-        value due to several factors such as the volatility of the underlying asset, the time to expiration,
-        the risk free rate and more.
-
-        The formula is as follows:
+        The formula for the ultima in the Black-Scholes model is as follows:
 
         - d_1 = (ln(S / K) + (r - q + sigma^2 / 2) * t) / (sigma * sqrt(t))
         - d_2 = d_1 - sigma * sqrt(t)
         - Ultima = (-Vega / sigma^2) * (d_1 * d_2 * (1 - d_1 * d_2) + d_1^2 + d_2^2)
 
         Where S is the stock price, K is the strike price, r is the continuously compounded risk free rate, q is the
-        continuous dividend yield, σ is the volatility, t is the time to expiration, phi is the standard normal
-        probability density and Vega is the unscaled S * exp(-q * t) * phi(d_1) * sqrt(t), i.e. the Vega before the
-        division by 100 that `get_vega` applies. Ultima itself is likewise reported unscaled, per 1.00 of volatility.
+        continuous dividend yield, $$sigma$$ is the annualized volatility, t is the time to expiration in years, $$phi$$
+        is the standard normal probability density and Vega is the unscaled vega.
 
         The Ultima can be interpreted as follows:
 
@@ -4624,9 +4780,9 @@ class GreeksOptions:
         - If Ultima is negative, the option's Vomma falls as implied volatility rises, which is the usual case for
         strikes near the money.
 
-        Note that the ultima of a call option and put option are equal to each other.
+        The ultima of a call option and a put option are equal.
 
-        Also known as: third-order vega.
+        Also known as: DvommaDvol.
 
         For more information, see the following sources:
 
@@ -4646,12 +4802,18 @@ class GreeksOptions:
             25% and thus results in strike prices from 75 to 125 if the current stock price is 100.
             strike_step_size (float): The step size to use for the strike prices, above 0. Defaults to 5 which means that the
             strike prices will be 75, 80, 85, ..., 120 and 125 if the current stock price is 100.
+            strike_price (float | list[float] | None, optional): The strike price or strike prices to value, each above 0,
+            such as 250 or [240, 250, 260], instead of the range around the stock price (strike_price_range and
+            strike_step_size are then not used). Defaults to None, which uses the range.
             expiration_time_range (int): The number of days to use for the time to expiration: the columns are the
             expirations 1 up to expiration_time_range - 1 days after the start date, so at least 2. Defaults to 30, which gives
             expirations of 1 to 29 days.
+            days_to_expiration (int | list[int] | None, optional): The days to expiration to value, each a whole
+            number of at least 1, such as 60 or [30, 60, 90], instead of the range of expiration_time_range (which is
+            then not used). Defaults to None, which uses the range.
             risk_free_rate (float, optional): The risk free rate to use for the calculation. Defaults to None, which
             uses the Toolkit's risk-free rate on the pricing date: the 10-year Treasury yield unless the Toolkit's
-            risk_free_rate parameter selects '13w', '5y' or '30y', converted from its semi-annual bond-equivalent
+            risk_free_rate parameter selects another rate, converted from its semi-annual bond-equivalent
             quote to continuous compounding. A rate passed here is used as given, as a continuously compounded rate.
             dividend_yield (float, optional): The dividend yield to use for the calculation. Defaults to None which
             means it will use the current dividend yield.
@@ -4668,6 +4830,10 @@ class GreeksOptions:
         Returns:
             pd.DataFrame: the ultima values containing the tickers and strike prices as the index and the
             time to expiration as the columns.
+
+        Notes:
+        - Vega in the formula is the unscaled $$S * exp(-q * t) * phi(d_1) * sqrt(t)$$, i.e. the vega before the division
+          by 100 of the vega measure. Ultima itself is likewise reported unscaled, per 1.00 of volatility.
 
         As an example:
 
@@ -4710,16 +4876,17 @@ class GreeksOptions:
             else self._risk_free_rate.loc[start_date]
         )
 
+        time_to_expiration_list = helpers.define_times_to_expiration(
+            expiration_time_range, days_to_expiration
+        )
+
         strike_prices_per_ticker = helpers.define_strike_prices(
             tickers=self._tickers,
             stock_price=stock_price,
             strike_step_size=strike_step_size,
+            strike_price=strike_price,
             strike_price_range=strike_price_range,
-            values_per_strike=expiration_time_range,
-        )
-
-        time_to_expiration_list = helpers.define_times_to_expiration(
-            expiration_time_range
+            values_per_strike=len(time_to_expiration_list),
         )
 
         ultima: dict[str, dict[float, dict[float, float]]] = {}

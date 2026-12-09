@@ -214,6 +214,51 @@ def test_transactions_without_prices_are_completed(monkeypatch):
     assert set(completed["Currency"]) == {"USD"}
 
 
+def test_a_ticker_without_a_currency_is_bought_in_the_currency_of_its_prices(
+    monkeypatch,
+):
+    prices = pd.read_pickle("tests/datasets/historical_dataset.pickle")
+    euros_per_dollar = pd.DataFrame({"EURUSD=X": 1.25}, index=prices.index)
+    monkeypatch.setattr(Portfolio, "_price_toolkit", _offline_price_toolkit)
+    monkeypatch.setattr(
+        Portfolio,
+        "_get_exchange_rates",
+        lambda self, rate_tickers, start_date: euros_per_dollar[
+            [ticker for ticker in rate_tickers if ticker in euros_per_dollar]
+        ],
+    )
+    monkeypatch.setattr(
+        Toolkit,
+        "get_historical_statistics",
+        lambda self, *args, **kwargs: pd.DataFrame(),
+    )
+    trades = pd.DataFrame(
+        {
+            "Date": ["2021-01-05", "2021-06-01"],
+            "Ticker": ["AAPL", "MSFT"],
+            "Volume": [2, 3],
+        }
+    )
+
+    # AAPL stands in for an index such as ^STOXX50E: its prices have no known currency and
+    # stay unconverted in a euro account, so its purchase is booked at the close in euros too.
+    monkeypatch.setattr(Portfolio, "_ticker_currencies", lambda self, toolkit: {})
+    in_euros = Portfolio(transactions=trades, currency="EUR")
+    dataset = in_euros._portfolio_dataset
+    assert set(dataset["Currency"]) == {"EUR"}
+    historical = in_euros.collect_historical_data()
+    for (day, ticker), price in dataset["Price"].items():
+        assert price == pytest.approx(float(prices.loc[day, ("Close", ticker)]))
+        assert float(historical.loc[day, ("Close", ticker)]) == pytest.approx(price)
+
+    # Next to a ticker in dollars, without a currency of the Portfolio, it is booked in dollars.
+    monkeypatch.setattr(
+        Portfolio, "_ticker_currencies", lambda self, toolkit: {"MSFT": "USD"}
+    )
+    mixed = Portfolio(transactions=trades)._portfolio_dataset
+    assert set(mixed["Currency"]) == {"USD"}
+
+
 def test_holdings_are_bought_at_the_traded_close(monkeypatch):
     monkeypatch.setattr(Portfolio, "_price_toolkit", _offline_price_toolkit)
     monkeypatch.setattr(
@@ -1363,7 +1408,10 @@ def test_the_money_weighted_return_does_not_take_the_rounding_of_the_portfolio()
     )
 
 
-def test_a_purchase_from_before_a_split_is_restated(monkeypatch):
+@pytest.mark.parametrize(("numerator", "denominator"), [(4, 1), (8, 9)])
+def test_a_purchase_from_before_a_split_is_restated(
+    monkeypatch, numerator, denominator
+):
     from financetoolkit.portfolio import portfolio_controller  # noqa: PLC0415
 
     held = _offline_portfolio()
@@ -1373,9 +1421,12 @@ def test_a_purchase_from_before_a_split_is_restated(monkeypatch):
     ][0]
     volume = held._portfolio_dataset.loc[first, held._volume_column]
     price = held._portfolio_dataset.loc[first, held._price_column]
-    # The purchase as confirmed before a four for one split the day after it.
-    held._portfolio_dataset.loc[first, held._volume_column] = volume / 4
-    held._portfolio_dataset.loc[first, held._price_column] = price * 4
+    ratio = numerator / denominator
+    # The purchase as confirmed before a split the day after it. An eight for nine
+    # consolidation moves the price by 12.5%, within the range a trade can fill at, and is
+    # still found as the splits of every ticker with a transaction are looked up.
+    held._portfolio_dataset.loc[first, held._volume_column] = volume / ratio
+    held._portfolio_dataset.loc[first, held._price_column] = price * ratio
     split_date = first[0].to_timestamp() + pd.Timedelta(days=1)
 
     class _SplitToolkit:
@@ -1383,10 +1434,16 @@ def test_a_purchase_from_before_a_split_is_restated(monkeypatch):
             self.tickers = list(tickers)
 
         def get_stock_splits(self):
-            assert self.tickers == [ticker]
-            return pd.DataFrame(
-                {"Numerator": [4], "Denominator": [1]},
-                index=pd.Index([split_date], name="Date"),
+            assert self.tickers == list(
+                dict.fromkeys(held._portfolio_dataset.index.get_level_values(1))
+            )
+            return pd.concat(
+                {
+                    ticker: pd.DataFrame(
+                        {"Numerator": [numerator], "Denominator": [denominator]},
+                        index=pd.Index([split_date], name="Date"),
+                    )
+                }
             )
 
     monkeypatch.setattr(portfolio_controller, "Toolkit", _SplitToolkit)
@@ -1651,3 +1708,92 @@ def test_pence_alone_are_expressed_in_pounds(monkeypatch):
     assert dataset.loc["SHEL.L", "Price"] == pytest.approx(23.705)
     assert dataset.loc["SHEL.L", "Costs"] == pytest.approx(-5.0)
     assert dataset.loc["VOD.L", "Price"] == pytest.approx(0.7)
+
+
+def _converted_holdings_next_to_a_coin(monkeypatch, cryptocurrency):
+    """
+    An account in dollars holding AAPL and MSFT, MSFT quoted in pence, with or without a
+    cryptocurrency whose data runs into the weekend after the stocks' last close.
+    """
+    prices = pd.read_pickle("tests/datasets/historical_dataset.pickle")
+    holdings = prices.drop(columns="Benchmark", level=1)
+    if cryptocurrency:
+        # The coin's last two dates, Saturday and Sunday, come after the stocks' last Friday.
+        holdings = _with_a_cryptocurrency(
+            holdings.reindex(
+                holdings.index.append(
+                    pd.period_range("2022-12-31", periods=2, freq="D")
+                )
+            )
+        )
+    # A rate on every calendar day, the same with or without the coin.
+    days = pd.period_range("2019-12-31", "2023-01-01", freq="D")
+    rates = pd.Series(np.linspace(0.7, 0.9, len(days)), index=days)
+
+    def price_toolkit(self, tickers, start_date):  # noqa: ARG001
+        self._toolkit = Toolkit(
+            tickers=tickers,
+            historical=holdings,
+            benchmark_ticker=None,
+            start_date="2019-12-31",
+            sleep_timer=False,
+        )
+        return self._toolkit
+
+    monkeypatch.setattr(Portfolio, "_price_toolkit", price_toolkit)
+    monkeypatch.setattr(
+        Portfolio,
+        "_ticker_currencies",
+        lambda self, toolkit: {"AAPL": "USD", "MSFT": "GBp", "BTC": "USD"},
+    )
+    monkeypatch.setattr(
+        Portfolio,
+        "_get_exchange_rates",
+        lambda self, rate_tickers, start_date: pd.DataFrame(
+            dict.fromkeys(rate_tickers, rates)
+        ),
+    )
+    # The currency each ticker's data is quoted in.
+    monkeypatch.setattr(
+        Toolkit,
+        "get_historical_statistics",
+        lambda self, *args, **kwargs: pd.DataFrame(
+            {"AAPL": ["USD"], "MSFT": ["GBp"], "BTC": ["USD"]}, index=["Currency"]
+        )[self._tickers],
+    )
+
+    trades = pd.DataFrame(
+        {
+            "Date": ["2020-06-01", "2020-06-01", "2020-06-06"],
+            "Ticker": ["AAPL", "MSFT", "BTC"],
+            "Volume": [10.0, 10.0, 0.001],
+            "Costs": [0.0, 0.0, 0.0],
+            "Currency": ["USD", "USD", "USD"],
+        }
+    )
+    account = Portfolio(
+        transactions=trades if cryptocurrency else trades.iloc[:2], currency="USD"
+    )
+    account._benchmark_tickers = dict.fromkeys(account._original_tickers, "AAPL")
+    account._benchmark_toolkit = Toolkit(
+        tickers=["AAPL"],
+        historical=prices.xs("AAPL", level=1, axis=1, drop_level=False),
+        benchmark_ticker=None,
+        start_date="2019-12-31",
+        sleep_timer=False,
+    )
+
+    return account.get_portfolio_overview(rounding=12)
+
+
+def test_a_converted_stock_keeps_its_volatility_next_to_a_coin_on_a_weekend(
+    monkeypatch,
+):
+    stocks = _converted_holdings_next_to_a_coin(monkeypatch, cryptocurrency=False)
+    with_coin = _converted_holdings_next_to_a_coin(monkeypatch, cryptocurrency=True)
+
+    # The converted MSFT has no returns on the weekend after its last close, so its trailing year is the same.
+    for ticker in ["AAPL", "MSFT"]:
+        assert with_coin.loc[ticker, "Volatility"] == pytest.approx(
+            stocks.loc[ticker, "Volatility"]
+        )

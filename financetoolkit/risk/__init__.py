@@ -148,6 +148,7 @@ _MODULES = {
     ],
     "financetoolkit.risk.value_at_risk.backtesting_model": [
         "get_acerbi_szekely_test",
+        "get_breach_counts",
         "get_christoffersen_test",
         "get_conditional_coverage_test",
         "get_duration_test",
@@ -274,6 +275,7 @@ __all__ = [
     "get_average_drawdown",
     "get_backcast",
     "get_bekker_parkinson_volatility",
+    "get_breach_counts",
     "get_bulk_volume_classification",
     "get_central_moment",
     "get_christoffersen_test",
@@ -606,6 +608,7 @@ if TYPE_CHECKING:
     )
     from financetoolkit.risk.value_at_risk.backtesting_model import (
         get_acerbi_szekely_test,
+        get_breach_counts,
         get_christoffersen_test,
         get_conditional_coverage_test,
         get_duration_test,

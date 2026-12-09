@@ -5,7 +5,10 @@ from typing import TYPE_CHECKING
 
 import pandas as pd
 
-from financetoolkit.helpers import label_holdings
+from financetoolkit.helpers import match_holdings
+from financetoolkit.portfolio.construction.attribution.attribution_model import (
+    SECTOR_NAMES,
+)
 from financetoolkit.utilities import logger_model
 
 logger = logger_model.get_logger()
@@ -73,7 +76,9 @@ def get_fund_weights(
     """
     Retrieve the sector, country or holding weights of funds.
 
-    The data of the caller's own tickers is read from its Toolkit, so it is retrieved once;
+    The sectors a fund names as an index provider does (Information Technology, Financials)
+    are named as those of a stock's profile and of `SECTOR_ETFS` (Technology, Financial
+    Services), see `SECTOR_NAMES`. The data of the caller's own tickers is read from its Toolkit, so it is retrieved once;
     other funds (a benchmark) come from a Toolkit of their own.
 
     Args:
@@ -106,6 +111,12 @@ def get_fund_weights(
     )
     if kind == "sector":
         result = fund_data("sector_weightings")
+        # A sector under another name (Information Technology for Technology) is added to
+        # its own, so funds and stocks share one name per sector.
+        if isinstance(result, pd.DataFrame | pd.Series) and not result.empty:
+            result = result.groupby(
+                lambda sector: SECTOR_NAMES.get(sector, sector), sort=False
+            ).sum(min_count=1)
     elif kind == "country":
         result = fund_data("country_weightings")
     elif kind == "information":
@@ -119,16 +130,18 @@ def get_fund_weights(
             holdings = pd.concat({tickers[0]: holdings})
         # A holding without a symbol (a bond, cash, physical gold) is named by its ISIN or
         # name, so it stays a line of its own rather than joining every other one in an
-        # empty name.
+        # empty name, and the funds' holdings are matched on an identifier both give (the
+        # ISIN, else the CUSIP), so one security counts once whichever way a fund lists it.
+        weights = pd.Series(
+            pd.to_numeric(holdings["Weight"], errors="coerce").to_numpy(),
+            index=pd.MultiIndex.from_arrays(
+                [holdings.index.get_level_values(0), match_holdings(holdings)]
+            ),
+        )
         result = pd.DataFrame(
             {
-                fund: pd.Series(
-                    pd.to_numeric(lines["Weight"], errors="coerce").to_numpy(),
-                    index=label_holdings(lines.droplevel(0)),
-                )
-                .groupby(level=0)
-                .sum()
-                for fund, lines in holdings.groupby(level=0, sort=False)
+                fund: lines.droplevel(0).groupby(level=0).sum()
+                for fund, lines in weights.groupby(level=0, sort=False)
             }
         )
     if result is None:

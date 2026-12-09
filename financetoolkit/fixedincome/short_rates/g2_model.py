@@ -105,11 +105,11 @@ def get_g2_bond_price(
 ) -> float | np.ndarray:
     """
     Calculate the price at time t of zero-coupon bonds paying 1 at the maturities T in the
-    G2++ model, given the factors x(t) and y(t): what the bonds are worth in the two-factor
+    G2++ model, given the factors $$x(t)$$ and $$y(t)$$: what the bonds are worth in the two-factor
     model of the short rate.
 
     The deterministic shift φ is chosen so that the model reproduces the zero curve, so at t
-    = 0 the price is the curve's discount factor P(0, T), and at a later t the price follows
+    = 0 the price is the curve's discount factor $$P(0, T)$$, and at a later t the price follows
     from the factors alone, without φ itself.
 
     The formula is as follows:
@@ -122,12 +122,12 @@ def get_g2_bond_price(
       3 / (2 * b)) + 2 * rho * sigma * eta / (a * b) * (T - t + (exp(-a * (T - t)) - 1) / a +
       (exp(-b * (T - t)) - 1) / b - (exp(-(a + b) * (T - t)) - 1) / (a + b))
 
-    where a and b are the speeds of mean reversion of the factors x and y, sigma and eta their
-    volatilities and rho their correlation. V(t, T) is the variance of the integral of
+    where a and b are the speeds of mean reversion of the factors x and y, $$sigma$$ and $$eta$$ their
+    volatilities and rho their correlation. $$V(t, T)$$ is the variance of the integral of
     x + y from t to T. With η = 0 the price is the Hull-White price of the G1++ form.
 
     The model's rates are continuously compounded; the zero curve is annually compounded
-    and read with P(0, t) = (1 + r(t))^(-t).
+    and read with $$P(0, t) = (1 + r(t))^(-t)$$.
 
     For more information, see the following sources:
 
@@ -220,7 +220,7 @@ def get_g2_zero_coupon_bond_option(
 ) -> float | np.ndarray:
     """
     Calculate the price of a European option on a zero-coupon bond in the G2++ model, in
-    closed form: what a call or put expiring at T on a bond paying 1 at S > T, struck at K,
+    closed form: what a call or put expiring at T on a bond paying 1 at $$S > T$$, struck at K,
     is worth.
 
     The bond price at T is lognormal, as in Hull-White, with a variance that adds the two
@@ -232,14 +232,14 @@ def get_g2_zero_coupon_bond_option(
 
     - ZBC = P(0, S) * N(h) - K * P(0, T) * N(h - Sigma)
     - ZBP = K * P(0, T) * N(-h + Sigma) - P(0, S) * N(-h)
-    - where h = ln(P(0, S) / (K * P(0, T))) / Sigma + Sigma / 2
+    - h = ln(P(0, S) / (K * P(0, T))) / Sigma + Sigma / 2
     - Sigma^2 = sigma^2 / (2 * a^3) * (1 - exp(-a * (S - T)))^2 * (1 - exp(-2 * a * T)) +
       eta^2 / (2 * b^3) * (1 - exp(-b * (S - T)))^2 * (1 - exp(-2 * b * T)) +
       2 * rho * sigma * eta / (a * b * (a + b)) * (1 - exp(-a * (S - T))) * (1 - exp(-b * (S - T))) *
       (1 - exp(-(a + b) * T))
 
-    where N is the standard normal distribution, P(0, t) the discount factors of the zero
-    curve, a and b the speeds of mean reversion, sigma and eta the volatilities and rho the
+    where N is the standard normal distribution, $$P(0, t)$$ the discount factors of the zero
+    curve, a and b the speeds of mean reversion, $$sigma$$ and $$eta$$ the volatilities and rho the
     correlation of the factors. With η = 0 this is the Hull-White bond option.
 
     The model's rates are continuously compounded; the zero curve is annually compounded.
@@ -341,11 +341,11 @@ def get_g2_swaption(
     integral: what the right to enter a swap at the fixed rate is worth in the two-factor
     model of the short rate.
 
-    At expiry T a payer swaption is worth max(1 - CB, 0), with CB the coupon bond paying the
-    fixed rate on the fixed leg's dates and 1 at the end. Given the first factor x(T) the
+    At expiry T a payer swaption is worth $$max(1 - CB, 0)$$, with CB the coupon bond paying the
+    fixed rate on the fixed leg's dates and 1 at the end. Given the first factor $$x(T)$$ the
     coupon bond falls as the second factor rises, so there is one value ȳ(x) at which it is
     worth 1, and the expectation over y given x is a sum of normal distribution values. What
-    is left is an integral over the normal density of x(T) under the T-forward measure.
+    is left is an integral over the normal density of $$x(T)$$ under the T-forward measure.
 
     The formula is as follows:
 
@@ -368,17 +368,17 @@ def get_g2_swaption(
     - sigma_y = eta * sqrt((1 - exp(-2 * b * T)) / (2 * b))
     - rho_xy = rho * sigma * eta / ((a + b) * sigma_x * sigma_y) * (1 - exp(-(a + b) * T))
 
-    where bar(y) = bar(y)(x) is the value of the second factor that solves the sum line for
-    each x, Integral(a, b, f) the integral of f over x from a to b, N the standard normal
-    distribution, c_i = K * tau_i the fixed coupons (plus 1 on the last date t_n), tau_i the
-    accrual of the i-th fixed period (1 / fixed_frequency, no day count, a short first
+    where $$bar(y)$$, a function of x, is the value of the second factor that solves the sum line
+    for each x, $$Integral(a, b, f)$$ the integral of f over x from a to b, N the standard normal
+    distribution, $$c_i = K * tau_i$$ the fixed coupons (plus 1 on the last date $$t_n$$), $$tau_i$$ the
+    accrual of the i-th fixed period (1 / `fixed_frequency`, no day count, a short first
     period when the tenor is not a whole number of periods), B and V those of
-    `get_g2_bond_price`, mu_x, mu_y, sigma_x, sigma_y and rho_xy the moments of the factors
-    at T under the T-forward measure and phi(x, mu, sigma) the normal density. The floating leg is worth par at the
+    `get_g2_bond_price`, $$mu_x$$, $$mu_y$$, $$sigma_x$$, $$sigma_y$$ and $$rho_xy$$ the moments of the factors
+    at T under the T-forward measure and $$phi(x, mu, sigma)$$ the normal density. The floating leg is worth par at the
     start of the swap (one curve both projects and discounts). The integral is evaluated with adaptive quadrature over
     μ_x ± 12 σ_x.
 
-    The fixed rate is a nominal rate paid fixed_frequency times a year; the model's rates
+    The fixed rate is a nominal rate paid `fixed_frequency` times a year; the model's rates
     are continuously compounded and the zero curve annually compounded.
 
     For more information, see the following sources:

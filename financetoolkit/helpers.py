@@ -73,8 +73,8 @@ DEFAULT_MAX_WORKERS = 10
 def determine_max_workers() -> int:
     """
     Determines the number of worker threads used for concurrent API calls, taking the
-    FINANCETOOLKIT_MAX_WORKERS environment variable when it is set to a positive integer
-    and falling back to DEFAULT_MAX_WORKERS otherwise.
+    `FINANCETOOLKIT_MAX_WORKERS` environment variable when it is set to a positive integer
+    and falling back to `DEFAULT_MAX_WORKERS` otherwise.
 
     Returns:
         int: The number of worker threads to use.
@@ -115,11 +115,11 @@ def run_in_parallel(
     kinder to both the data providers' rate limits and the local machine.
 
     A worker that fails on its data, with a KeyError, IndexError, ValueError or
-    ZeroDivisionError (as handle_errors reports them), is logged and left out of the
+    ZeroDivisionError (as `handle_errors` reports them), is logged and left out of the
     result, so one ticker without usable data does not discard the others' results. Any
     other exception, such as an AttributeError or TypeError that points to a defect, is
     re-raised here instead of dying silently inside its thread, as is every exception
-    when FINANCETOOLKIT_STRICT_ERRORS is set.
+    when `FINANCETOOLKIT_STRICT_ERRORS` is set.
 
     Args:
         worker (Callable): The function to execute for each tuple of arguments.
@@ -220,7 +220,7 @@ def convert_period_end_dates_to_calendar_periods(
 
     A fiscal period is a span of time, not a point, and the date a provider reports is
     only its final day. Labelling by that final day alone puts NVIDIA's fiscal year
-    February 2023 - January 2024 in calendar 2024, even though eleven of its twelve
+    February $$2023 - January$$ 2024 in calendar 2024, even though eleven of its twelve
     months are 2023. The convention applied here is therefore the majority rule:
 
         - Yearly: a fiscal year ending in January through May has at least seven of its
@@ -236,14 +236,14 @@ def convert_period_end_dates_to_calendar_periods(
     Both rules are the same rule at two frequencies: NVIDIA's fiscal 2024 is labelled 2023
     and its four quarters are labelled 2023Q1 through 2023Q4. A year ending in November,
     December or January keeps its four quarters within the label of its year. Any other
-    year end splits them over two calendar years: Oracle's fiscal 2024 (June 2023 - May
+    year end splits them over two calendar years: Oracle's fiscal 2024 (June $$2023 - May$$
     2024) is labelled 2023 with quarters 2023Q3 through 2024Q2, and Apple's fiscal 2024
-    (October 2023 - September 2024) is labelled 2024 with quarters 2023Q4 through 2024Q3.
+    (October $$2023 - September$$ 2024) is labelled 2024 with quarters 2023Q4 through 2024Q3.
     A yearly figure is therefore not the sum of the four quarters with the same year label
     for such a company.
 
     A period ending in the first five days of a month is treated as ending in the month
-    before (see determine_period_end_months). Companies with a 52/53-week fiscal year end
+    before (see `determine_period_end_months`). Companies with a 52/53-week fiscal year end
     their periods on a fixed weekday, up to a few days past a month end: Home Depot's
     quarter ending 3 August 2025 covers May to July and Western Digital's fiscal year
     ending 1 July 2022 covers July 2021 to June 2022. Yahoo Finance reports such periods at
@@ -319,7 +319,7 @@ def determine_period_end_dates(
     Determines the last day of the fiscal period behind every statement column per ticker.
 
     Statements are labelled with calendar periods (see
-    convert_period_end_dates_to_calendar_periods), but a fiscal period ends on its own date:
+    `convert_period_end_dates_to_calendar_periods`), but a fiscal period ends on its own date:
     Microsoft's fiscal year labelled 2023 ends on 30 June 2023 and NVIDIA's fiscal year
     labelled 2023 on 28 January 2024. That date is what daily ratios need (the figures of a
     period apply from its end) and what currency translation needs (the closing rate on the
@@ -330,11 +330,11 @@ def determine_period_end_dates(
     supplied to the Toolkit), the end of the last month the period can end in given its label
     is used, so that figures are not applied before the period ended (a 52/53-week period
     ending in the first five days of the next month counts as ending in that month, see
-    convert_period_end_dates_to_calendar_periods):
+    `convert_period_end_dates_to_calendar_periods`):
 
         - A label that was not moved from its fiscal period ends at the end of the labelled
           period (31 December for a year, the last day of the quarter for a quarter).
-        - A label that was moved back (listed in fiscal_year_adjustments) belongs to a fiscal
+        - A label that was moved back (listed in `fiscal_year_adjustments`) belongs to a fiscal
           year ending in January through May of the next year, so it ends at the latest on
           31 May of that year, or to a fiscal quarter ending in the month after the labelled
           quarter, so it ends at the latest on the last day of that month.
@@ -423,10 +423,18 @@ MINIMUM_FILING_DAYS = 7
 # day's prices.
 MARKET_CLOSE_HOUR = 16
 
+# The latest common deadlines for filing a period's figures: four months after a fiscal year (the
+# annual report of the EU Transparency Directive and a foreign private issuer's 20-F; a US 10-K is due
+# within 90 days) and three months after a half year or quarter (the EU half-yearly report; a US 10-Q
+# is due within 45 days). A backtest applies the figures of a period without a filing date from then.
+ANNUAL_FILING_DEADLINE_MONTHS = 4
+QUARTERLY_FILING_DEADLINE_MONTHS = 3
+
 
 def determine_availability_dates(
     period_end_dates: pd.DataFrame,
     statistics_statement: pd.DataFrame | None,
+    deadline_months: int | None = None,
 ) -> pd.DataFrame:
     """
     Determines the first day the figures of every statement period were public per ticker.
@@ -442,7 +450,9 @@ def determine_availability_dates(
     A filing date within a week of the period end is not a real filing date
     (FinancialModelingPrep reports about the period end for companies that do not file with
     the SEC), so such a period has no availability date, as has a period without either date
-    (Yahoo Finance and supplied statements report none).
+    (Yahoo Finance and supplied statements report none). With `deadline_months`, such a period
+    is available from its period end plus that many months instead, the latest day it can have
+    been filed by.
 
     Args:
         period_end_dates (pd.DataFrame): The last day of the fiscal period behind every
@@ -451,22 +461,32 @@ def determine_availability_dates(
         statistics_statement (pd.DataFrame | None): The statistics statement with a
             (ticker, item) index and the periods as columns, holding the Accepted Date and
             Filing Date rows when the source reports them.
+        deadline_months (int | None, optional): The months after the period end from which a
+            period without a filing date is available. Defaults to None, which leaves such a
+            period without an availability date (NaT).
 
     Returns:
-        pd.DataFrame: The availability dates (Timestamps, NaT without a filing date) with the
-        tickers as index and the periods as columns.
+        pd.DataFrame: The availability dates (Timestamps, NaT without a filing date unless
+        deadline_months is given) with the tickers as index and the periods as columns.
     """
     period_ends = period_end_dates.apply(pd.to_datetime).astype("datetime64[ns]")
     availability = pd.DataFrame(
         pd.NaT, index=period_ends.index, columns=period_ends.columns
     ).astype("datetime64[ns]")
+    deadline = (
+        availability
+        if deadline_months is None
+        else period_ends.apply(
+            lambda column: column + pd.DateOffset(months=deadline_months)
+        )
+    )
 
     if (
         statistics_statement is None
         or statistics_statement.empty
         or not isinstance(statistics_statement.index, pd.MultiIndex)
     ):
-        return availability
+        return deadline
 
     items = statistics_statement.index.get_level_values(1)
 
@@ -496,7 +516,36 @@ def determine_availability_dates(
     accepted_day = accepted_day.where(accepted_day > earliest_filing)
     filed_day = filed_day.where(filed_day > earliest_filing + pd.Timedelta(days=1))
 
-    return accepted_day.fillna(filed_day)
+    return accepted_day.fillna(filed_day).fillna(deadline)
+
+
+def dividend_adjusted_close(close: pd.Series, dividends: pd.Series) -> pd.Series:
+    """
+    Adjusts the close for the dividends the way FinancialModelingPrep and Yahoo Finance do:
+    every ex-dividend date multiplies the closes before it by one minus the dividend divided
+    by the close of the day before, so the return of an ex-dividend day is Close /
+    (Previous Close - Dividend) - 1.
+
+    The formula is as follows, with the product over the E ex-dividend dates after the day, $$Dividend_e$$ the dividend
+    and $$Previous Close_e$$ the close of the day before ex-dividend date e:
+
+    - Adj Close = Close * prod(e=1..E, 1 - Dividend_e / Previous Close_e)
+
+    Args:
+        close (pd.Series): The split-adjusted close.
+        dividends (pd.Series): The split-adjusted dividends on their ex-dividend dates, in the
+            unit of the close.
+
+    Returns:
+        pd.Series: The dividend-adjusted close on the dates of the close.
+    """
+    paid = dividends.reindex(close.index).fillna(0)
+    step = (1 - paid / close.shift(1)).where(paid > 0).fillna(1)
+
+    # The factor of a day is the product of the steps of the ex-dividend dates after it.
+    factor = step[::-1].cumprod()[::-1].shift(-1, fill_value=1.0)
+
+    return close * factor
 
 
 def enrich_historical_data(
@@ -510,7 +559,7 @@ def enrich_historical_data(
     following columns:
 
         - Return: The return for the given period.
-        - Cumulative Return: The growth of 1 invested at the start, the product of (1 + Return):
+        - Cumulative Return: The growth of 1 invested at the start, the product of ($$1 + Return$$):
           1.0 on the first date and 1.25 after a 25% gain.
 
     The return is calculated as the percentage change in the given return column.
@@ -520,8 +569,8 @@ def enrich_historical_data(
 
     Volatility, Excess Return and Excess Volatility are not calculated here. These are
     available as dedicated, reusable calculations in the Risk module (e.g.
-    risk_model.get_volatility, risk_model.get_excess_volatility) and the Performance module
-    (e.g. performance_model.get_excess_return).
+    `risk_model.get_volatility`, `risk_model.get_excess_volatility`) and the Performance module
+    (e.g. `performance_model.get_excess_return`).
 
     Args:
         historical_data (pd.DataFrame): A pandas DataFrame object containing the historical stock data
@@ -578,7 +627,7 @@ def prepare_supplied_historical_data(
         - A date that occurs more than once keeps its last row, with a warning, as a repeated
           day would otherwise count twice in every average, sum and volatility.
         - Without a Return or Cumulative Return column, both are calculated per ticker from
-          Adj Close, as for retrieved data (see enrich_historical_data). Supplied returns are
+          Adj Close, as for retrieved data (see `enrich_historical_data`). Supplied returns are
           used as given.
 
     The supplied frame itself is not changed.
@@ -928,6 +977,104 @@ def label_holdings(holdings: pd.DataFrame) -> pd.Index:
     return pd.Index(labels.to_numpy(), name=holdings.index.name)
 
 
+def _identifiers(holdings: pd.DataFrame, column: str) -> np.ndarray:
+    """The ISIN or CUSIP of every holding, empty where the source has none."""
+    if column not in holdings:
+        return np.full(len(holdings), "", dtype=object)
+    values = holdings[column].fillna("").astype(str).str.strip()
+    return values.where(~values.isin(["nan", "None", "<NA>"]), "").to_numpy(
+        dtype=object
+    )
+
+
+def _link_groups(keys: np.ndarray, rows: np.ndarray, starts: list, ends: list) -> None:
+    """Links every row of a group of equal keys to the group's first row."""
+    if len(rows) == 0:
+        return
+    first = (
+        pd.Series(rows)
+        .groupby(keys[rows], sort=False, dropna=False)
+        .transform("first")
+        .to_numpy()
+    )
+    starts.extend(rows)
+    ends.extend(first)
+
+
+def match_holdings(holdings: pd.DataFrame) -> pd.Index:
+    """
+    Labels the holdings of one or more funds so that the same security has the same label in
+    every fund. Two holdings are matched on an identifier both give: the ISIN when both have
+    one, else the CUSIP, else their label (see `label_holdings`). A security keeps the label of
+    its first holding; securities that share a label (bonds of one issuer with the same name
+    but another CUSIP) get their ISIN or CUSIP added to it, so they stay apart.
+
+    Args:
+        holdings (pd.DataFrame): The holdings, indexed by fund and symbol (or by symbol for one
+            fund), with the ISIN, CUSIP and Name columns where the source has them.
+
+    Returns:
+        pd.Index: The label of every holding, in the order of the rows.
+    """
+    # Imported when first used, so the Finance Toolkit loads only what is needed.
+    from scipy.sparse import coo_matrix  # noqa: PLC0415
+    from scipy.sparse.csgraph import connected_components  # noqa: PLC0415
+
+    lines = (
+        holdings.droplevel(0) if isinstance(holdings.index, pd.MultiIndex) else holdings
+    )
+    labels = label_holdings(lines).to_numpy(dtype=object)
+    isins, cusips = _identifiers(lines, "ISIN"), _identifiers(lines, "CUSIP")
+    has_isin, has_cusip = isins != "", cusips != ""
+    rows = np.arange(len(lines))
+    starts: list = []
+    ends: list = []
+
+    _link_groups(isins, rows[has_isin], starts, ends)
+    # A CUSIP links the holdings that share it unless both have an ISIN, which then decides:
+    # where the CUSIP's holdings carry more than one ISIN only those without one are linked.
+    isins_per_cusip = (
+        pd.Series(isins[has_cusip & has_isin])
+        .groupby(cusips[has_cusip & has_isin])
+        .nunique()
+    )
+    ambiguous_cusip = pd.Series(cusips).map(isins_per_cusip).fillna(0).to_numpy() > 1
+    _link_groups(cusips, rows[has_cusip & ~ambiguous_cusip], starts, ends)
+    _link_groups(cusips, rows[has_cusip & ambiguous_cusip & ~has_isin], starts, ends)
+    # A label links the holdings that carry it unless they differ in an identifier both give,
+    # so bonds with one name and another CUSIP stay apart; those without either still match.
+    distinct = pd.DataFrame({"label": labels, "isin": isins, "cusip": cusips})
+    counts = (
+        distinct.replace("", np.nan).groupby("label")[["isin", "cusip"]].nunique()
+    )  # noqa: PD101
+    conflict = pd.Series(labels).map(counts.gt(1).any(axis=1)).to_numpy(dtype=bool)
+    _link_groups(labels, rows[~conflict], starts, ends)
+    _link_groups(labels, rows[conflict & ~has_isin & ~has_cusip], starts, ends)
+
+    graph = coo_matrix(
+        (np.ones(len(starts)), (starts, ends)), shape=(len(rows), len(rows))
+    )
+    _, security = connected_components(graph, directed=False)
+
+    # The label and the first ISIN (else CUSIP) of every security.
+    first = (
+        pd.DataFrame(
+            {
+                "label": labels,
+                "identifier": np.where(has_isin, isins, cusips),
+            }
+        )
+        .replace({"identifier": {"": np.nan}})
+        .groupby(security, sort=False)
+        .first()
+    )
+    shared = first["label"].duplicated(keep=False) & first["identifier"].notna()
+    keys = first["label"].where(
+        ~shared, first["label"] + " (" + first["identifier"] + ")"
+    )
+    return pd.Index(keys.reindex(security).to_numpy(), name=lines.index.name)
+
+
 def require_api_key(api_key: str | None, data: str) -> None:
     """
     Warns and raises when data from FinancialModelingPrep is requested without an API key.
@@ -1121,6 +1268,39 @@ def calendar_periods(frame: pd.DataFrame) -> pd.DataFrame:
     return frame.reindex(
         columns=pd.period_range(columns.min(), columns.max(), freq=columns.freq)
     )
+
+
+def get_reporting_spans(statement: pd.DataFrame) -> pd.DataFrame:
+    """
+    The number of statement periods each reported column of every ticker covers: the periods
+    since the ticker's previous reported column. A company reports its flows over the time
+    since its previous report, so on quarterly columns a company that reports every quarter
+    has spans of 1, one that reports half-yearly (only a second and a fourth quarter) spans
+    of 2, and one that reports irregularly spans that differ. A single missing filing makes
+    one span longer; how often a ticker reports is the typical (median) span.
+
+    Args:
+        statement (pd.DataFrame): A statement with the tickers (and line items) as index and
+            the periods (a PeriodIndex) as columns.
+
+    Returns:
+        pd.DataFrame: The span per ticker (rows) and period (columns), NaN for a period the
+        ticker did not report and for its first reported period, which has none before it.
+        Without periods as columns, every span is NaN.
+    """
+    reported = statement.notna().groupby(level=0).any()
+
+    if not isinstance(statement.columns, pd.PeriodIndex) or reported.empty:
+        return reported.astype(float) * np.nan
+
+    ordinals = pd.DataFrame(
+        np.tile(statement.columns.asi8.astype(float), (len(reported), 1)),
+        index=reported.index,
+        columns=statement.columns,
+    ).where(reported)
+    previous = ordinals.shift(1, axis=1).ffill(axis=1)
+
+    return (ordinals - previous).where(reported)
 
 
 def trailing_sum(frame: pd.DataFrame, trailing: int | None) -> pd.DataFrame:
@@ -1377,7 +1557,7 @@ def deflate_with_price_index(
     price index such as the consumer price index, so that values from decades apart can be
     compared in real terms ("in September 2026 dollars").
 
-    The formula is as follows, with Price Index_Latest the index of the latest month:
+    The formula is as follows, with $$Price Index_Latest$$ the index of the latest month:
 
     - Real Value = Nominal Value * Price Index_Latest / Price Index
 
@@ -1562,8 +1742,9 @@ def get_non_trading_days(historical_data: pd.DataFrame, column: str) -> pd.DataF
 def delay_embedding(values: np.ndarray, dimension: int, delay: int = 1) -> np.ndarray:
     """
     The delay embedding of a series (Takens, 1981): every row holds `dimension` values of
-    the series, `delay` observations apart, X_i = [x_i, x_(i + delay), ...,
-    x_(i + (dimension - 1) * delay)], for every i the series is long enough for.
+    the series, `delay` observations apart: row $$X_i$$ holds $$x_i$$, $$x_{i+delay}$$ and so on up to the
+    value $$(`dimension` - 1) * `delay`$$ observations after $$x_i$$, for every i the series is long
+    enough for.
 
     Args:
         values (np.ndarray): The series.

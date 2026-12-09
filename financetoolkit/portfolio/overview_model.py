@@ -8,14 +8,20 @@ from financetoolkit.portfolio.helpers import (
     get_trading_day_locations,
     get_transaction_order,
 )
+from financetoolkit.risk.helpers import get_observations_per_year
 from financetoolkit.utilities import logger_model
 from financetoolkit.utilities.error_model import check_option
-from financetoolkit.utilities.statistics_model import drop_non_finite, to_period_index
+from financetoolkit.utilities.statistics_model import (
+    drop_non_finite,
+    get_returns_between_shared_dates,
+    to_period_index,
+)
 
 logger = logger_model.get_logger()
 
 
-# Trading days used to annualize, matching the Risk module's convention.
+# The trailing window in daily returns; each window is annualized by its own observations per year (252 for
+# a stock, 365 for a cryptocurrency), as the Risk module does.
 TRADING_DAYS_PER_YEAR = 252
 # Units left to sell below this are floating point residue of the volumes, not an oversold position.
 OVERSOLD_TOLERANCE = 1e-9
@@ -139,8 +145,11 @@ def calculate_trailing_volatility(
     Calculate the annualized volatility over the most recent trading days.
 
     The volatility is the standard deviation of the last `window` daily returns, multiplied by
-    the square root of 252 trading days. A trailing window always holds a full year of returns,
-    whereas the current calendar year holds only a handful of returns early in January.
+    the square root of the asset's returns per year: 252 for an asset that trades on weekdays
+    and 365 for one that also trades on weekends, such as a cryptocurrency (see
+    `risk.helpers.get_observations_per_year`). A trailing window always holds a full year of
+    trading days of a stock, whereas the current calendar year holds only a handful of returns
+    early in January.
 
     The window is taken per asset over the dates it has a return, so a date without one (a day
     the asset did not trade while another did, such as a weekend next to a cryptocurrency) does
@@ -155,13 +164,17 @@ def calculate_trailing_volatility(
         float | pd.Series: The annualized volatility, per column for a DataFrame.
     """
     if isinstance(returns, pd.Series):
-        return returns.dropna().iloc[-window:].std() * np.sqrt(TRADING_DAYS_PER_YEAR)
+        recent = returns.dropna().iloc[-window:]
+        return recent.std() * np.sqrt(get_observations_per_year(recent))
 
     return pd.Series(
-        [returns[column].dropna().iloc[-window:].std() for column in returns.columns],
+        [
+            calculate_trailing_volatility(returns[column], window)
+            for column in returns.columns
+        ],
         index=returns.columns,
         dtype=float,
-    ) * np.sqrt(TRADING_DAYS_PER_YEAR)
+    )
 
 
 def calculate_trailing_beta(
@@ -171,14 +184,17 @@ def calculate_trailing_beta(
 ) -> pd.Series:
     """
     Calculate the beta of every asset against the benchmark over the most recent trading days,
-    i.e. Cov(R_i, R_m) / Var(R_m) over the last `window` daily returns.
+    i.e. $$Cov(R_i, R_m) / Var(R_m)$$ over the last `window` daily returns.
 
     The covariance and the variance are taken over the same sample per asset: the last `window`
     dates on which both the asset and the benchmark have a return. An asset with a shorter
     history would otherwise be divided by a variance measured over a longer window than its own
     covariance, and a date only another asset traded on (a weekend next to a cryptocurrency)
-    would shorten the window. The window equals the one of `calculate_trailing_volatility`, so
-    the Volatility and Beta columns describe the same year.
+    would shorten the window. The returns on those dates are the ones since the previous date
+    both traded: the returns of the dates only one of them traded (a cryptocurrency's weekend)
+    are compounded into the next date both traded, as `performance.get_beta` does, so no move
+    is left out. The window equals the one of `calculate_trailing_volatility`, so the Volatility
+    and Beta columns describe the same year.
 
     Args:
         asset_returns (pd.DataFrame): Daily returns, one column per asset, NaN on the dates an
@@ -196,11 +212,9 @@ def calculate_trailing_beta(
 
     betas = {}
     for ticker in recent_assets.columns:
-        paired_returns = (
+        paired_returns = get_returns_between_shared_dates(
             pd.concat([recent_assets[ticker], recent_benchmark], axis=1)
-            .dropna()
-            .iloc[-window:]
-        )
+        ).iloc[-window:]
 
         if len(paired_returns) < 2:  # noqa: PLR2004
             betas[ticker] = float("nan")
@@ -220,15 +234,14 @@ def _calculate_portfolio_volatility(
 ) -> float:
     """
     Calculate the annualized portfolio volatility using the full covariance matrix of
-    asset returns, i.e. Var_p = w^T * Cov * w (Markowitz, 1952).
+    asset returns, i.e. $$Var_p = w^T * Cov * w$$ (Markowitz, 1952).
 
-    This is the theoretically correct way to combine individual asset volatilities into a
-    single portfolio-level volatility because variance is not linear in weights -- unlike a
-    weighted average, it captures diversification benefits from imperfectly correlated
-    (or negatively correlated) assets. A naive weighted average of individual volatilities
-    (sum_i w_i * sigma_i) is only equal to the true portfolio volatility when every pair of
-    assets is perfectly correlated (rho_ij = 1); in every other case it overstates the true
-    portfolio volatility.
+    This is the theoretically correct way to combine individual asset volatilities into a single portfolio-level
+    volatility because variance is not linear in weights -- unlike a weighted average, it captures diversification
+    benefits from imperfectly correlated (or negatively correlated) assets. A naive weighted average of individual
+    volatilities ($$sigma_avg = sum(i=1..N, w_i * sigma_i)$$ over the N assets) is only equal to the true portfolio
+    volatility when every pair of assets is perfectly correlated ($$rho_ij = 1$$); in every other case it overstates the
+    true portfolio volatility.
 
     Args:
         weights (pd.Series): The portfolio weight of each asset (e.g. based on latest value),
@@ -246,6 +259,8 @@ def _calculate_portfolio_volatility(
             Each pair estimated on the dates it shares and each variance on the asset's own dates
             would mix windows into a matrix that need not be a covariance matrix of any one set of
             returns, and can make the volatility of two opposite assets much larger than it was.
+            The covariance matrix is annualized by the returns per year of those dates: 365 when
+            they include weekends (a cryptocurrency is held), else 252.
 
     Returns:
         float: The annualized portfolio volatility (standard deviation).
@@ -274,7 +289,12 @@ def _calculate_portfolio_volatility(
         ].fillna(0.0)
 
         if len(recent_returns) > 1:
-            annualized_covariance = recent_returns.cov() * TRADING_DAYS_PER_YEAR
+            # Every column has a return on each date of the window after the fill, so each gives the observations per
+            # year of the portfolio's dates: calendar days when a cryptocurrency is held, as a stock's 0 on a weekend
+            # spreads its weekly variance over seven days.
+            annualized_covariance = recent_returns.cov() * float(
+                get_observations_per_year(recent_returns).max()
+            )
             aligned_weights = weights.reindex(annualized_covariance.index).fillna(0.0)
 
             portfolio_variance = (
@@ -437,12 +457,12 @@ def create_portfolio_overview(
           invested-amount weighted average of the individual asset returns. The "Benchmark Return"
           uses the same denominator, so the portfolio "Alpha" compares like with like.
         - The portfolio "Beta" is a weighted average of individual betas, which is mathematically exact
-          because beta is linear in portfolio weights: Cov(sum_i w_i * R_i, R_m) / Var(R_m)
-          = sum_i w_i * Beta_i.
+          because beta is linear in portfolio weights:
+          $$Cov(sum(i=1..N, w_i * R_i), R_m) / Var(R_m) = sum(i=1..N, w_i * Beta_i)$$.
         - The portfolio "Volatility" is fundamentally different: variance is NOT linear in weights, so a
           weighted average of individual volatilities is only an upper-bound approximation (exact only
           if all assets are perfectly correlated). The correct formula is the full covariance matrix
-          form Var_p = w^T * Cov * w (Markowitz, H. (1952). "Portfolio Selection". The Journal of
+          form $$Var_p = w^T * Cov * w$$ (Markowitz, H. (1952). "Portfolio Selection". The Journal of
           Finance, 7(1), 77-91.). This is used whenever `asset_returns` is supplied.
         - The portfolio row's "Volume", "Price" and "Latest Price" sum or average units of different
           assets and therefore carry no economic meaning; they are reported only for completeness.
@@ -1432,10 +1452,10 @@ def get_turnover(
 ) -> pd.DataFrame:
     """
     The turnover of a portfolio per day, the value traded as a share of the value held, as
-    defined in pyfolio (Quantopian) by get_turnover.
+    defined in pyfolio (Quantopian) by `get_turnover`.
 
-    The formula is as follows, with Volume_k and Price_k the units and price of each of the K
-    transactions of the day and Value_i the value of each of the N positions:
+    The formula is as follows, with $$Volume_k$$ and $$Price_k$$ the units and price of each of the K
+    transactions of the day and $$Value_i$$ the value of each of the N positions:
 
     - Traded Value_t = sum(k=1..K, abs(Volume_k * Price_k))
     - Gross Value_t = sum(i=1..N, abs(Value_i))
@@ -1445,7 +1465,7 @@ def get_turnover(
 
     The first turnover divides by the average of the gross value (pyfolio's "actual gross
     book") of the day and the day before, half the gross value on the first day; the second
-    by the net value (pyfolio's "portfolio_value").
+    by the net value (pyfolio's `"portfolio_value"`).
 
     A purchase of a whole portfolio in one day is a turnover of 2 on that day, as the
     gross value averages to half its size.
@@ -1483,8 +1503,8 @@ def get_gross_leverage(position_values: pd.DataFrame) -> pd.DataFrame:
     The gross leverage of a portfolio per day: its long and short positions together as a
     multiple of its net value.
 
-    It is defined in pyfolio (Quantopian) by gross_lev. The formula is as follows, with
-    Value_i the value of each of the N positions:
+    It is defined in pyfolio (Quantopian) by `gross_lev`. The formula is as follows, with
+    $$Value_i$$ the value of each of the N positions:
 
     - Gross Leverage_t = sum(i=1..N, abs(Value_i)) / sum(i=1..N, Value_i)
 

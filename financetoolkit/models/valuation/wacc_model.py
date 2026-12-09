@@ -192,13 +192,13 @@ def get_weighted_average_cost_of_capital(
     Notes:
     - The market value of equity is calculated as the share price multiplied by the total shares outstanding.
     - The market value of debt is the total debt unless it is given. This is a simplification, as the market value
-    of debt is the present value of all future cash flows of the debt (see get_market_value_of_debt).
+    of debt is the present value of all future cash flows of the debt (see `get_market_value_of_debt`).
     - The cost of equity is calculated using the Capital Asset Pricing Model (CAPM).
     - The cost of debt is calculated as the interest expense divided by the total debt at the end of
     the period. Debt that is raised or repaid during the period makes this differ from the rate on the
     average debt outstanding.
     - A period with debt but an interest expense of 0 has an unknown cost of debt (see
-    get_cost_of_debt), so its Cost of Debt and Weighted Average Cost of Capital are NaN rather
+    `get_cost_of_debt`), so its Cost of Debt and Weighted Average Cost of Capital are NaN rather
     than a WACC that treats the debt as free. Without any debt the WACC is the cost of equity.
     - The corporate tax rate is calculated as the income tax expense divided by the income before taxes,
     kept within 0 and 1, and 0 when there is no pre-tax profit (no taxable income for the interest to
@@ -311,19 +311,19 @@ def get_unlevered_beta(
     The unlevered (asset) beta: the beta the equity would have without debt, the business risk
     of the company apart from its financial leverage, under the debt policy each method assumes.
 
-    The formulas are as follows, with D / E the debt over the equity, T the tax rate, beta_L
-    the levered beta, beta_D the beta of the debt and k_d the cost of debt:
+    The formulas are as follows, with $$D / E$$ the debt over the equity, T the tax rate, $$beta_L$$
+    the levered beta, $$beta_D$$ the beta of the debt and $$k_d$$ the cost of debt:
 
         - Hamada Beta = (beta_L + beta_D * (1 - T) * D / E) / (1 + (1 - T) * D / E)
         - Harris Pringle Beta = (beta_L + beta_D * D / E) / (1 + D / E)
         - Miles Ezzell Beta = (beta_L + beta_D * x * D / E) / (1 + x * D / E)
-        - where x = 1 - T * k_d / (1 + k_d)
+        - x = 1 - T * k_d / (1 + k_d)
 
     Each line is the Unlevered Beta of one method. Hamada (1972) assumes a fixed amount of debt
-    whose tax shields are as risky as the debt; with beta_D = 0 it is beta_L / (1 + (1 - T) *
-    D / E). Harris and Pringle (1985) keep the debt at a fixed share of the firm's value, so
-    its tax shields are as risky as the assets; with beta_D = 0 this is the "practitioners'"
-    beta_L / (1 + D / E) of Fernandez (2004). Miles and Ezzell (1985) rebalance the debt once a
+    whose tax shields are as risky as the debt; with $$beta_D = 0$$ it is
+    $$beta_L / (1 + (1 - T) * D / E)$$. Harris and Pringle (1985) keep the debt at a fixed share of the firm's value, so
+    its tax shields are as risky as the assets; with $$beta_D = 0$$ this is the "practitioners'"
+    $$beta_L / (1 + D / E)$$ of Fernandez (2004). Miles and Ezzell (1985) rebalance the debt once a
     year, so the tax shield of the coming year is as risky as the debt.
 
     Args:
@@ -484,7 +484,7 @@ def get_market_value_of_debt(
         - Market Value of Debt = Interest Expense * (1 - (1 + k_d)^-T) / k_d + Total Debt /
           (1 + k_d)^T
 
-    with k_d the pre-tax cost of debt (annually compounded) and T the average maturity of the
+    with $$k_d$$ the pre-tax cost of debt (annually compounded) and T the average maturity of the
     debt in years.
 
     Args:

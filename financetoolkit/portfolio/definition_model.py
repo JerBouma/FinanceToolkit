@@ -326,7 +326,7 @@ def _normalize(text: str) -> str:
 def find_preset(name: str) -> PortfolioDefinition:
     """
     A classic portfolio by its identifier, name or one of its aliases, e.g.
-    "balanced_60_40", "60/40 Balanced" or "60/40".
+    `"balanced_60_40"`, "60/40 Balanced" or "60/40".
 
     Args:
         name (str): The identifier, name or alias.

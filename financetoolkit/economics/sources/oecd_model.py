@@ -10,7 +10,7 @@ import requests
 
 from financetoolkit.cache import frame_model, policy_model
 from financetoolkit.cache.cache_controller import get_active_cache
-from financetoolkit.utilities.logger_model import get_logger
+from financetoolkit.utilities.logger_model import QUALIFIES_ANSWER, get_logger
 from financetoolkit.utilities.requests_model import get_request
 
 logger = get_logger()
@@ -308,7 +308,7 @@ def _validate_no_country_name_collision(
     oecd_data: pd.DataFrame, original_areas: pd.Series, oecd_data_string: str
 ) -> None:
     """
-    Verify that no two REF_AREA codes in the response map to the same country name.
+    Verify that no two `REF_AREA` codes in the response map to the same country name.
 
     `CODE_TO_COUNTRY` translates the API's area codes into readable column names. When two
     codes in the same response translate to one name -- for example a current aggregate and
@@ -406,7 +406,7 @@ def name_euro_area(data: pd.DataFrame) -> pd.DataFrame:
     Names the euro area column of an OECD dataset "Euro Area", as every other source does.
 
     Most OECD datasets (financial market statistics, consumer prices, share prices, exchange rates, confidence
-    indicators) publish the euro area in its current composition under the code EA20, which CODE_TO_COUNTRY keeps
+    indicators) publish the euro area in its current composition under the code EA20, which `CODE_TO_COUNTRY` keeps
     apart from the fixed compositions of other datasets. Those fixed compositions keep their own names ("Euro Area
     17", "Euro Area 19"), so a dataset that publishes EA19 next to EA20 returns both, with the current composition as
     "Euro Area". A dataset that already publishes a column named "Euro Area" (the code EA) keeps it and leaves EA20 as
@@ -516,6 +516,7 @@ def collect_oecd_data(
                 "period. The series may not cover these dates, or may have been "
                 "discontinued.",
                 oecd_data_string,
+                extra=QUALIFIES_ANSWER,
             )
             return pd.DataFrame()
 
@@ -528,12 +529,14 @@ def collect_oecd_data(
                 logger.warning(
                     "OECD API rate limit reached (429 Too Many Requests) -- serving the most "
                     "recently cached response for this query instead (opted in via "
-                    "configure_oecd_cache); this may not be the most up-to-date data."
+                    "configure_oecd_cache); this may not be the most up-to-date data.",
+                    extra=QUALIFIES_ANSWER,
                 )
                 return cached_data
             logger.warning(
                 "OECD API rate limit reached (429 Too Many Requests). "
-                "Please wait a moment before retrying."
+                "Please wait a moment before retrying.",
+                extra=QUALIFIES_ANSWER,
             )
             return pd.DataFrame()
 
@@ -545,6 +548,7 @@ def collect_oecd_data(
                 "response for this query instead; this may not be the most up-to-date data.",
                 status_code,
                 oecd_data_string,
+                extra=QUALIFIES_ANSWER,
             )
             return cached_data
 
@@ -562,6 +566,7 @@ def collect_oecd_data(
                 "response for this query instead; this may not be the most up-to-date "
                 "data.",
                 error,
+                extra=QUALIFIES_ANSWER,
             )
             return cached_data
 
@@ -1114,8 +1119,6 @@ def get_household_savings_rate(
     momentum (a falling savings rate can temporarily prop up spending even as income
     growth slows) and a household sector's buffer against future income shocks.
 
-    See definition: https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_HHDASH%40DF_HHDASH_INDIC
-
     Also known as: household savings ratio, personal savings rate.
 
     Args:
@@ -1160,8 +1163,6 @@ def get_household_debt_to_income_ratio(
     or interest rate increases (debt-servicing costs rise directly with rates on
     variable-rate or refinanced debt), and has historically preceded credit-cycle
     downturns (e.g. in the lead-up to the 2008 financial crisis).
-
-    See definition: https://data-explorer.oecd.org/vis?df[ds]=dsDisseminateFinalDMZ&df[id]=DSD_HHDASH%40DF_HHDASH_INDIC
 
     Also known as: household leverage ratio, debt-to-income ratio.
 

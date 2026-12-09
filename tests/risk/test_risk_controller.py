@@ -2443,3 +2443,44 @@ def test_get_price_delay(recorder, risk_module):
     for method in ("d1", "d2", "d3"):
         recorder.capture(risk_module.get_price_delay(method=method))
     recorder.capture(risk_module.get_price_delay(period="quarterly"))
+
+
+def test_whole_range_period(recorder, risk_module):
+    for method in (
+        risk_module.get_value_at_risk,
+        risk_module.get_conditional_value_at_risk,
+        risk_module.get_maximum_drawdown,
+        risk_module.get_volatility,
+        risk_module.get_skewness,
+    ):
+        result = method(period="all")
+        assert list(result.index) == ["2019-12-31 to 2022-12-30"]
+        recorder.capture(result)
+
+
+def test_whole_range_volatility_and_var_match_the_daily_returns(
+    risk_module, test_toolkit
+):
+    daily_returns = test_toolkit.get_historical_data(period="daily")["Return"]
+    daily_returns = daily_returns.loc["2019-12-31":"2023-01-01"].dropna()
+
+    volatility = risk_module.get_volatility(period="all", rounding=10)
+    value_at_risk = risk_module.get_value_at_risk(period="all", rounding=10)
+
+    np.testing.assert_allclose(
+        volatility.iloc[0],
+        (daily_returns.std() * np.sqrt(252))[volatility.columns],
+        rtol=1e-6,
+    )
+    np.testing.assert_allclose(
+        value_at_risk.iloc[0],
+        daily_returns.quantile(0.05)[value_at_risk.columns],
+        rtol=1e-6,
+    )
+
+
+def test_whole_range_period_refuses_measures_over_several_periods(risk_module):
+    with pytest.raises(InvalidArgumentError, match="period='all'"):
+        risk_module.get_hurst_exponent(period="all")
+    with pytest.raises(InvalidArgumentError, match="period='all'"):
+        risk_module.get_drawdown_series(period="all")

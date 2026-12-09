@@ -27,27 +27,31 @@ from financetoolkit.discovery.discovery_controller import Discovery
 from financetoolkit.economics.economics_controller import Economics
 from financetoolkit.fixedincome.fixedincome_controller import FixedIncome
 from financetoolkit.mcp_server.analytics.analytics_model import hold_lock
-from financetoolkit.mcp_server.auth.auth_model import (
-    resolve_api_key,
-    resolve_fred_api_key,
-)
+from financetoolkit.mcp_server.auth.auth_model import resolve_api_key
 from financetoolkit.mcp_server.registry.diagnostics_model import (
     FMP_KEY_HINT,
     add_call_input_info,
     call_input_info,
     current_call_messages,
+    current_call_qualifiers,
+    set_call_state_notes,
 )
 from financetoolkit.portfolio.portfolio_controller import Portfolio
-from financetoolkit.utilities import validation_model
+from financetoolkit.toolkit_controller import ANALYST_ESTIMATES_POINT_IN_TIME_DAYS
+from financetoolkit.utilities import error_model, validation_model
 from financetoolkit.utilities.logger_model import get_logger
-from financetoolkit.utilities.sources_model import collect_sources, record_source
+from financetoolkit.utilities.sources_model import (
+    collect_sources,
+    record_source,
+    without_sources,
+)
 
 logger = get_logger()
 
 # Used as the Toolkit's default API key when set as an environment variable.
 API_KEY: str = os.environ.get("FINANCIAL_MODELING_PREP_API_KEY", "")
 
-# Optional — only gates the subset of Economics/FixedIncome tools backed by FRED.
+# The server's own FRED key, which serves every request: users sign in with an FMP key only.
 FRED_API_KEY: str = os.environ.get("FRED_API_KEY", "")
 
 # The most Toolkit instances (per tickers, dates and key) and Economics, Fixed Income or
@@ -188,6 +192,43 @@ def substitute_benchmark(tickers: list[str]) -> tuple[str | None, str]:
     )
 
 
+def request_notes(
+    tickers: list[str], benchmark_ticker: str | None, toolkit_currency: str = ""
+) -> list[str]:
+    """
+    The notes of a ticker request that follow from the request alone: a requested ticker
+    that is the benchmark, and the currency of an investor that an answer is in (it reads
+    like one in the listing currencies, so it says which it is).
+
+    Args:
+        tickers (list[str]): The ticker symbols of the request.
+        benchmark_ticker (str | None): The benchmark ticker of the request.
+        toolkit_currency (str, optional): The currency every amount of money is converted
+            to. Defaults to "", each ticker in its listing currency.
+
+    Returns:
+        list[str]: The notes, empty when there are none.
+    """
+    notes: list[str] = []
+    _, benchmark_note = resolve_benchmark_ticker(tickers, benchmark_ticker)
+
+    if benchmark_note:
+        notes.append(benchmark_note)
+
+    if toolkit_currency:
+        notes.append(
+            f"Amounts of money are converted to {toolkit_currency}: prices and dividends at "
+            "the exchange rate of each day, financial statements at the closing rate "
+            "(balance sheet) and the fiscal-period average rate (income and cash flow), "
+            "quotes and profiles at the latest rate, analyst estimates at the rate of the "
+            "end date; rates, yields and exchange rates (a currency pair such as EURUSD) "
+            "are not, nor the prices of a ticker another note names as left unconverted or "
+            "without an exchange rate."
+        )
+
+    return notes
+
+
 def resolve_benchmark_ticker(
     tickers: list[str], benchmark_ticker: str | None
 ) -> tuple[str | None, str | None]:
@@ -293,11 +334,11 @@ class ToolkitProvider:
             api_key (str, optional): FinancialModelingPrep API key used to
                 initialize Toolkit and Discovery instances. Defaults to the value
                 of the FINANCIAL_MODELING_PREP_API_KEY environment variable.
-            fred_api_key (str, optional): FRED API key used to unlock the subset
-                of Economics/FixedIncome tools backed by FRED data (e.g. Nonfarm
-                Payrolls, ICE BofA bond indices). Optional — those specific tools
-                simply error informatively when it's absent. Defaults to the
-                value of the FRED_API_KEY environment variable.
+            fred_api_key (str, optional): The server's FRED API key, used for every
+                request by the Economics and Fixed Income indicators backed by FRED data
+                (e.g. Nonfarm Payrolls, ICE BofA bond indices); without one those
+                indicators say a key is needed. Defaults to the value of the FRED_API_KEY
+                environment variable.
             cache_enabled (bool, optional): Whether this server caches anything at
                 all. When False no database is opened and every layer runs
                 uncached, including the source data behind a tool response.
@@ -359,7 +400,7 @@ class ToolkitProvider:
         countries: list[str] | None = None,
         start_date: str = "",
         end_date: str = "",
-        quarterly: bool = False,
+        quarterly: bool | None = False,
         benchmark_ticker: str = "SPY",
         toolkit_risk_free_rate: str = "10y",
         toolkit_basket: bool = False,
@@ -390,12 +431,14 @@ class ToolkitProvider:
                 an empty string which is handled gracefully by the modules.
             end_date (str): ISO-format end date (``YYYY-MM-DD``). Defaults to an
                 empty string.
-            quarterly (bool): Whether to request quarterly granularity. Defaults
+            quarterly (bool | None): Whether to request quarterly granularity, None when
+                the caller did not say: the modules then take False, and an indicator with
+                a quarterly of its own (get_house_prices) keeps its own default. Defaults
                 to ``False`` (annual).
             benchmark_ticker (str): Benchmark symbol used by ticker-category
                 modules. Defaults to ``"SPY"``.
-            toolkit_risk_free_rate (str): The Treasury yield the Toolkit uses as the risk-free
-                rate ("13w", "5y", "10y" or "30y"). Defaults to ``"10y"``.
+            toolkit_risk_free_rate (str): The risk-free rate of the Toolkit, a Treasury yield
+                ("13w", "5y", "10y" or "30y") or a euro spot rate ("eur_3m" to "eur_30y"). Defaults to ``"10y"``.
             toolkit_basket (bool): Whether the Toolkit adds up the tickers into a "Total"
                 (Toolkit(basket=True)). Defaults to ``False``.
             toolkit_currency (str): The currency every amount of money of the Toolkit is
@@ -405,9 +448,10 @@ class ToolkitProvider:
                 call: transactions, holdings, weights or a preset, with optional
                 start_date, initial_value, rebalancing and currency (see
                 ``registry_controller._portfolio_inputs``). Defaults to None.
-            point_in_time (bool): Whether Economics returns its FRED series as first
-                published, indexed by the day they were published (Economics(point_in_time=True)).
-                Defaults to ``False``.
+            point_in_time (bool): Whether the data is as it was public on each day: the
+                Toolkit's statements from the day they were filed (Toolkit(point_in_time=True))
+                and Economics' FRED series as first published, indexed by the day they were
+                published (Economics(point_in_time=True)). Defaults to ``False``.
             **method_kwargs: Additional keyword arguments forwarded verbatim to
                 the underlying controller method.
 
@@ -415,9 +459,10 @@ class ToolkitProvider:
             Any: The raw result from the underlying Finance Toolkit method —
                 typically a ``pd.DataFrame``, ``pd.Series``, scalar, or dict.
         """
-        # Per-request key for hosted HTTP, falling back to the env key on stdio.
+        # Per-request key for hosted HTTP, falling back to the env key on stdio. The FRED
+        # key is the server's own for every request.
         effective_key = resolve_api_key() or self._api_key
-        effective_fred_key = resolve_fred_api_key() or self._fred_api_key
+        effective_fred_key = self._fred_api_key
         current_time = time.time()
 
         if self._cache_ttl and (current_time - self._last_eviction) > self._cache_ttl:
@@ -479,12 +524,19 @@ class ToolkitProvider:
                     ttl=self._cache_ttl,
                 )
                 call_messages = current_call_messages()
-                if cached_messages is not None and call_messages is not None:
-                    kinds = (
-                        cached_messages["Kind"]
-                        if "Kind" in cached_messages.columns
-                        else pd.Series("warning", index=cached_messages.index)
+                kinds = (
+                    cached_messages["Kind"]
+                    if cached_messages is not None and "Kind" in cached_messages.columns
+                    else pd.Series(
+                        "warning",
+                        index=(
+                            cached_messages.index
+                            if cached_messages is not None
+                            else pd.RangeIndex(0)
+                        ),
                     )
+                )
+                if cached_messages is not None and call_messages is not None:
                     call_messages.extend(
                         cached_messages.loc[kinds == "warning", "Message"].astype(str)
                     )
@@ -493,6 +545,13 @@ class ToolkitProvider:
                             cached_messages.loc[kinds == "input", "Message"].astype(str)
                         )
                     )
+                # The notes made from the Toolkit that worked the answer out, which a
+                # Toolkit serving it from the cache (another process) never filled.
+                set_call_state_notes(
+                    list(cached_messages.loc[kinds == "note", "Message"].astype(str))
+                    if cached_messages is not None
+                    else []
+                )
                 # The sources of the call that produced it, as nothing is retrieved now.
                 if cached_messages is not None and "Kind" in cached_messages.columns:
                     for source in cached_messages.loc[
@@ -506,9 +565,15 @@ class ToolkitProvider:
         )
         call_messages = current_call_messages()
         first_message = len(call_messages) if call_messages is not None else 0
+        call_qualifiers = current_call_qualifiers()
+        first_qualifier = len(call_qualifiers) if call_qualifiers is not None else 0
 
-        # The sources the answer's data comes from (see sources_model.track_sources).
-        with collect_sources() as call_sources:
+        # The sources the answer's data comes from (see sources_model.track_sources), and
+        # the requests that failed while it was worked out (see the cache write below).
+        with (
+            collect_sources() as call_sources,
+            error_model.count_request_failures() as failed_requests,
+        ):
             if category == "ticker":
                 # Functionality reached through a sub-module property (ratios, models, options).
                 if not tickers:
@@ -522,11 +587,12 @@ class ToolkitProvider:
                     tickers=tickers,
                     start_date=start_date,
                     end_date=end_date,
-                    quarterly=quarterly,
+                    quarterly=bool(quarterly),
                     benchmark_ticker=benchmark_ticker,
                     toolkit_risk_free_rate=toolkit_risk_free_rate,
                     toolkit_basket=toolkit_basket,
                     toolkit_currency=toolkit_currency,
+                    point_in_time=point_in_time,
                     api_key=effective_key,
                     fred_api_key=effective_fred_key,
                     **method_kwargs,
@@ -543,11 +609,12 @@ class ToolkitProvider:
                     tickers=tickers,
                     start_date=start_date,
                     end_date=end_date,
-                    quarterly=quarterly,
+                    quarterly=bool(quarterly),
                     benchmark_ticker=benchmark_ticker,
                     toolkit_risk_free_rate=toolkit_risk_free_rate,
                     toolkit_basket=toolkit_basket,
                     toolkit_currency=toolkit_currency,
+                    point_in_time=point_in_time,
                     api_key=effective_key,
                     fred_api_key=effective_fred_key,
                     **method_kwargs,
@@ -621,16 +688,47 @@ class ToolkitProvider:
                     else readable_name(method_name)
                 )
             )
+        # The notes made from the state of the Toolkit that answered (its relabelled fiscal
+        # years, converted statements, tickers without prices, what point_in_time leaves
+        # out), worked out now and kept with
+        # the answer, so a cached answer has them in any process.
+        state_notes = (
+            self.get_transformation_notes(
+                tickers=tickers,
+                start_date=start_date,
+                end_date=end_date,
+                quarterly=bool(quarterly),
+                benchmark_ticker=benchmark_ticker,
+                api_key=effective_key,
+                fred_api_key=effective_fred_key,
+                toolkit_risk_free_rate=toolkit_risk_free_rate,
+                toolkit_basket=toolkit_basket,
+                toolkit_currency=toolkit_currency,
+                point_in_time=point_in_time,
+            )
+            if category in ("ticker", "toolkit") and tickers
+            else []
+        )
+        set_call_state_notes(state_notes)
+
         # An empty result is not cached: it usually means a missing API key or an
         # unreachable source, and a cached copy would keep answering "No data available"
-        # after the key is added or the source is back. Neither is one in which a ticker
-        # was left unconverted or without prices because its currency or exchange rate was
-        # not found: the cached copy would outlive the Toolkit that could not find it.
+        # after the key is added or the source is back. Nor is one worked out while a
+        # request failed (a key the provider refused, a rate limit, which the request layers
+        # count) or while something it should hold went missing (a source that could not be
+        # reached, a stale copy standing in for one: the messages that qualify an answer, see
+        # diagnostics_model.qualifies_answer): what it lacks would be served until the copy
+        # expires, also after the key is put right or the source is back. Nor one in which a
+        # ticker was left unconverted or without prices because its currency or exchange
+        # rate was not found: the cached copy would outlive the Toolkit that could not find
+        # it.
         if (
             self._cache_ttl
             and isinstance(result, pd.DataFrame)
             and not result.empty
             and bool(result.notna().to_numpy().any())
+            and failed_requests() == 0
+            and not (call_qualifiers or [])[first_qualifier:]
             and not any(
                 str(message).startswith(
                     ("No currency found for", "No exchange rate to")
@@ -650,17 +748,31 @@ class ToolkitProvider:
             )
             inputs = call_input_info()
             sources = sorted(call_sources)
-            if warnings or inputs or sources:
+            # Everything the answer's notes are made from, so a cached answer reads as the
+            # one worked out now.
+            stored = {
+                "warning": warnings,
+                "input": inputs,
+                "source": sources,
+                "note": state_notes,
+            }
+            if any(stored.values()):
                 self._cache.set(
                     source=MCP_CACHE_SOURCE,
                     dataset=MCP_CACHE_MESSAGES_DATASET,
                     entity=f"{module_name}.{method_name}",
                     data=pd.DataFrame(
                         {
-                            "Message": [*warnings, *inputs, *sources],
-                            "Kind": ["warning"] * len(warnings)
-                            + ["input"] * len(inputs)
-                            + ["source"] * len(sources),
+                            "Message": [
+                                message
+                                for messages in stored.values()
+                                for message in messages
+                            ],
+                            "Kind": [
+                                kind
+                                for kind, messages in stored.items()
+                                for _ in messages
+                            ],
                         }
                     ),
                     parameters=cache_params,
@@ -689,9 +801,7 @@ class ToolkitProvider:
             resolve_api_key() or toolkit_arguments.get("api_key") or self._api_key
         )
         toolkit_arguments["fred_api_key"] = (
-            resolve_fred_api_key()
-            or toolkit_arguments.get("fred_api_key")
-            or self._fred_api_key
+            toolkit_arguments.get("fred_api_key") or self._fred_api_key
         )
         try:
             toolkit = self.get_toolkit_instance(**toolkit_arguments)
@@ -735,13 +845,12 @@ class ToolkitProvider:
             resolve_api_key() or toolkit_arguments.get("api_key") or self._api_key
         )
         toolkit_arguments["fred_api_key"] = (
-            resolve_fred_api_key()
-            or toolkit_arguments.get("fred_api_key")
-            or self._fred_api_key
+            toolkit_arguments.get("fred_api_key") or self._fred_api_key
         )
         try:
             toolkit = self.get_toolkit_instance(**toolkit_arguments)
-            with hold_lock(self.instance_lock(toolkit)):
+            # The exchange and currency are details for the notes, not data of the answer.
+            with hold_lock(self.instance_lock(toolkit)), without_sources():
                 statistics = toolkit.get_historical_statistics()
         except Exception:  # noqa: BLE001
             return {}
@@ -774,10 +883,12 @@ class ToolkitProvider:
         toolkit_risk_free_rate: str = "10y",
         toolkit_basket: bool = False,
         toolkit_currency: str = "",
+        point_in_time: bool = False,
     ) -> list[str]:
         """Return human-readable notes describing data transformations applied to
         the most recent result for the given Toolkit instance (benchmark handling, the
-        currency of an investor, fiscal-year relabelling and currency conversion).
+        currency of an investor, fiscal-year relabelling, currency conversion and what
+        point_in_time left out).
 
         Args:
             tickers (list[str]): The ticker symbols of the request.
@@ -787,46 +898,29 @@ class ToolkitProvider:
             benchmark_ticker (str): The benchmark ticker of the request.
             api_key (str, optional): FinancialModelingPrep API key, used when the request carries
                 none. Defaults to "".
-            fred_api_key (str, optional): FRED API key, used when the request carries none.
+            fred_api_key (str, optional): FRED API key, used instead of the server's own.
                 Defaults to "".
-            toolkit_risk_free_rate (str, optional): The Treasury yield used as the risk-free rate
-                ("13w", "5y", "10y" or "30y"). Defaults to "10y".
+            toolkit_risk_free_rate (str, optional): The Treasury yield or euro spot rate used as the risk-free rate
+                ("13w", "5y", "10y" or "30y") or a euro spot rate ("eur_3m" to "eur_30y"). Defaults to "10y".
             toolkit_basket (bool, optional): Whether the Toolkit adds up the tickers into a
                 "Total" (Toolkit(basket=True)). Defaults to False.
             toolkit_currency (str, optional): The currency every amount of money of the
                 Toolkit is converted to (Toolkit(currency="EUR")). Defaults to "", each ticker in
                 its listing currency.
+            point_in_time (bool, optional): Whether the Toolkit uses each period's figures only
+                from the day they were filed (Toolkit(point_in_time=True)). Defaults to False.
 
         Returns:
             list[str]: The notes. An empty list when no transformations were applied or
                 when the Toolkit instance has not yet fetched any financial statements,
                 apart from the benchmark note, which depends on the request alone.
         """
-        notes: list[str] = []
-
         # Derived from the request alone, so it is reported even when the data fetch below fails.
-        _, benchmark_note = resolve_benchmark_ticker(tickers, benchmark_ticker)
-        if benchmark_note:
-            notes.append(benchmark_note)
-
-        # From the request as well: an answer in the currency of an investor reads like one in
-        # the listing currencies, so it says which it is.
-        if toolkit_currency:
-            notes.append(
-                f"Amounts of money are converted to {toolkit_currency}: prices and dividends at "
-                "the exchange rate of each day, financial statements at the closing rate "
-                "(balance sheet) and the fiscal-period average rate (income and cash flow), "
-                "quotes and profiles at the latest rate, analyst estimates at the rate of the "
-                "end date; rates and yields "
-                "are not, nor the prices of a ticker another note names as left unconverted or "
-                "without an exchange rate."
-            )
+        notes: list[str] = request_notes(tickers, benchmark_ticker, toolkit_currency)
 
         try:
             effective_key = resolve_api_key() or api_key or self._api_key
-            effective_fred_key = (
-                resolve_fred_api_key() or fred_api_key or self._fred_api_key
-            )
+            effective_fred_key = fred_api_key or self._fred_api_key
             toolkit = self.get_toolkit_instance(
                 tickers=tickers,
                 start_date=start_date,
@@ -836,6 +930,7 @@ class ToolkitProvider:
                 toolkit_risk_free_rate=toolkit_risk_free_rate,
                 toolkit_basket=toolkit_basket,
                 toolkit_currency=toolkit_currency,
+                point_in_time=point_in_time,
                 api_key=effective_key,
                 fred_api_key=effective_fred_key,
             )
@@ -845,6 +940,30 @@ class ToolkitProvider:
         with hold_lock(self.instance_lock(toolkit)):
             fy_adj: dict = dict(getattr(toolkit, "_fiscal_year_adjustments", {}))
             prices = getattr(toolkit, "_daily_historical_data", pd.DataFrame())
+            without_filing_dates = list(getattr(toolkit, "_point_in_time_excluded", []))
+            without_estimates = bool(
+                getattr(toolkit, "_analyst_estimates_point_in_time_logged", False)
+            )
+
+        # The Toolkit logs what point_in_time leaves out once, when it first retrieves the
+        # statements or estimates, so every later answer of the kept Toolkit says it from
+        # what the Toolkit holds. Naming the tickers also keeps them from being reported as
+        # unknown symbols.
+        if without_filing_dates:
+            notes.append(
+                f"With point_in_time, {', '.join(without_filing_dates)} "
+                f"{'is' if len(without_filing_dates) == 1 else 'are'} left out of the financial "
+                "statements and everything calculated from them: point in time needs the filing "
+                "dates of FinancialModelingPrep, which has none for "
+                f"{'it' if len(without_filing_dates) == 1 else 'them'} (as for companies that do "
+                "not file with the SEC)."
+            )
+        if without_estimates:
+            notes.append(
+                "With point_in_time, analyst estimates and everything calculated from them are "
+                f"empty for an end_date more than {ANALYST_ESTIMATES_POINT_IN_TIME_DAYS} days "
+                "ago: FinancialModelingPrep only has today's estimates, not those known then."
+            )
 
         # A ticker without prices keeps an empty column in the Toolkit; its absence is only
         # logged by the call that downloads the prices, so every later answer of the kept
@@ -965,12 +1084,14 @@ class ToolkitProvider:
         toolkit_risk_free_rate: str = "10y",
         toolkit_basket: bool = False,
         toolkit_currency: str = "",
+        point_in_time: bool = False,
     ) -> Toolkit:
         """
         Return a (potentially cached) Toolkit instance for the requested tickers and date range.
 
         This method will attempt to return a cached Toolkit instance if one exists for the
-        combination of tickers, start_date, end_date, quarterly flag and the provider API hash.
+        combination of tickers, start_date, end_date, quarterly flag, the Toolkit's settings
+        (benchmark, risk-free rate, basket, currency, point_in_time) and the provider API hash.
         The cache key holds the uppercase tickers in the order given, as the Toolkit
         takes its first ticker as the dependent one (econometrics, pairs trading) and
         orders its answers by them. Access to the cache is guarded by an
@@ -989,13 +1110,15 @@ class ToolkitProvider:
             api_key (str, optional): FinancialModelingPrep API key. Defaults to "".
             fred_api_key (str, optional): FRED API key, used by the Toolkit's
                 `.economics`/`.fixedincome` properties. Optional. Defaults to "".
-            toolkit_risk_free_rate (str, optional): The Treasury yield used as the risk-free rate
-                ("13w", "5y", "10y" or "30y"). Defaults to "10y".
+            toolkit_risk_free_rate (str, optional): The Treasury yield or euro spot rate used as the risk-free rate
+                ("13w", "5y", "10y" or "30y") or a euro spot rate ("eur_3m" to "eur_30y"). Defaults to "10y".
             toolkit_basket (bool, optional): Whether the Toolkit adds up the tickers into a
                 "Total" (Toolkit(basket=True)). Defaults to False.
             toolkit_currency (str, optional): The currency every amount of money of the
                 Toolkit is converted to (Toolkit(currency="EUR")). Defaults to "", each ticker in
                 its listing currency.
+            point_in_time (bool, optional): Whether the Toolkit uses each period's figures only
+                from the day they were filed (Toolkit(point_in_time=True)). Defaults to False.
 
         Returns:
             Toolkit: A Toolkit instance configured for the requested tickers and parameters.
@@ -1019,7 +1142,7 @@ class ToolkitProvider:
             f"{','.join(upper_tickers)}"
             f"|{start_date}|{end_date}|{quarterly}"
             f"|{benchmark_ticker or 'none'}|{toolkit_risk_free_rate}|{toolkit_basket}"
-            f"|{toolkit_currency}"
+            f"|{toolkit_currency}|{point_in_time}"
             f"|{key_hash}"
         )
 
@@ -1043,6 +1166,7 @@ class ToolkitProvider:
                 risk_free_rate=toolkit_risk_free_rate,
                 basket=toolkit_basket,
                 currency=toolkit_currency or None,
+                point_in_time=point_in_time,
                 use_cached_data=self._use_cached_data,
                 rounding=None,
             )
@@ -1062,6 +1186,7 @@ class ToolkitProvider:
         toolkit_risk_free_rate: str = "10y",
         toolkit_basket: bool = False,
         toolkit_currency: str = "",
+        point_in_time: bool = False,
         **kwargs: Any,
     ) -> pd.DataFrame | pd.Series | dict | float | int | str:
         """
@@ -1080,13 +1205,15 @@ class ToolkitProvider:
             api_key (str, optional): FinancialModelingPrep API key. Defaults to "".
             fred_api_key (str, optional): FRED API key, used by the Toolkit's
                 `.economics`/`.fixedincome` sub-modules. Optional. Defaults to "".
-            toolkit_risk_free_rate (str, optional): The Treasury yield used as the risk-free rate
-                ("13w", "5y", "10y" or "30y"). Defaults to "10y".
+            toolkit_risk_free_rate (str, optional): The Treasury yield or euro spot rate used as the risk-free rate
+                ("13w", "5y", "10y" or "30y") or a euro spot rate ("eur_3m" to "eur_30y"). Defaults to "10y".
             toolkit_basket (bool, optional): Whether the Toolkit adds up the tickers into a
                 "Total" (Toolkit(basket=True)). Defaults to False.
             toolkit_currency (str, optional): The currency every amount of money of the
                 Toolkit is converted to (Toolkit(currency="EUR")). Defaults to "", each ticker in
                 its listing currency.
+            point_in_time (bool, optional): Whether the Toolkit uses each period's figures only
+                from the day they were filed (Toolkit(point_in_time=True)). Defaults to False.
             **kwargs: Arbitrary keyword arguments forwarded to the resolved sub-module method.
 
         Returns:
@@ -1104,6 +1231,7 @@ class ToolkitProvider:
             toolkit_risk_free_rate=toolkit_risk_free_rate,
             toolkit_basket=toolkit_basket,
             toolkit_currency=toolkit_currency,
+            point_in_time=point_in_time,
         )
         with hold_lock(self.instance_lock(toolkit_instance)):
             module = getattr(toolkit_instance, module_name)
@@ -1122,6 +1250,7 @@ class ToolkitProvider:
         toolkit_risk_free_rate: str = "10y",
         toolkit_basket: bool = False,
         toolkit_currency: str = "",
+        point_in_time: bool = False,
         **kwargs: Any,
     ) -> pd.DataFrame | pd.Series | dict | float | int | str:
         """
@@ -1140,13 +1269,15 @@ class ToolkitProvider:
             benchmark_ticker (str): Benchmark ticker symbol used for comparative analyses (e.g., "SPY").
             api_key (str, optional): FinancialModelingPrep API key. Defaults to "".
             fred_api_key (str, optional): FRED API key. Optional. Defaults to "".
-            toolkit_risk_free_rate (str, optional): The Treasury yield used as the risk-free rate
-                ("13w", "5y", "10y" or "30y"). Defaults to "10y".
+            toolkit_risk_free_rate (str, optional): The Treasury yield or euro spot rate used as the risk-free rate
+                ("13w", "5y", "10y" or "30y") or a euro spot rate ("eur_3m" to "eur_30y"). Defaults to "10y".
             toolkit_basket (bool, optional): Whether the Toolkit adds up the tickers into a
                 "Total" (Toolkit(basket=True)). Defaults to False.
             toolkit_currency (str, optional): The currency every amount of money of the
                 Toolkit is converted to (Toolkit(currency="EUR")). Defaults to "", each ticker in
                 its listing currency.
+            point_in_time (bool, optional): Whether the Toolkit uses each period's figures only
+                from the day they were filed (Toolkit(point_in_time=True)). Defaults to False.
             **kwargs (Any): Additional keyword arguments forwarded to the invoked Toolkit method.
 
         Returns:
@@ -1164,6 +1295,7 @@ class ToolkitProvider:
             toolkit_risk_free_rate=toolkit_risk_free_rate,
             toolkit_basket=toolkit_basket,
             toolkit_currency=toolkit_currency,
+            point_in_time=point_in_time,
         )
         with hold_lock(self.instance_lock(toolkit_instance)):
             return getattr(toolkit_instance, method_name)(**kwargs)
@@ -1318,7 +1450,7 @@ class ToolkitProvider:
         method_name: str,
         start_date: str,
         end_date: str,
-        quarterly: bool,
+        quarterly: bool | None,
         countries: list[str] | None = None,
         api_key: str = "",
         fred_api_key: str = "",
@@ -1337,8 +1469,11 @@ class ToolkitProvider:
                 module instances (ignored for discovery).
             end_date (str): ISO formatted end date (YYYY-MM-DD) used when creating
                 module instances (ignored for discovery).
-            quarterly (bool): Whether the module instance should operate on quarterly
-                data (used for Economics and FixedIncome).
+            quarterly (bool | None): Whether the module instance should operate on quarterly
+                data (used for Economics and FixedIncome), None when the caller did not say
+                (False for the instance). A method with a quarterly of its own (the house and
+                rent prices, the household savings rate and debt to income) receives it as
+                well when it is given, and keeps its own default otherwise.
             countries (list[str] | None): Optional list of country identifiers to pass
                 to the called method or to use for post-call column filtering if the
                     method does not accept a 'countries' parameter.
@@ -1359,6 +1494,8 @@ class ToolkitProvider:
         # Keyed by whichever key affects the module, so users and keys never collide.
         effective_key = api_key or self._api_key
         effective_fred_key = fred_api_key or self._fred_api_key
+        requested_quarterly = quarterly
+        quarterly = bool(quarterly)
         if point_in_time and module_name != "economics":
             raise ValueError(
                 f"point_in_time applies to the macroeconomic indicators of FRED only: {method_name} "
@@ -1413,11 +1550,15 @@ class ToolkitProvider:
                 self._standalone_cache.keep(cache_key, instance)
 
         method = getattr(instance, method_name)
+        sig = inspect.signature(method)
+
+        # The instance's quarterly does not reach a method that decides it itself.
+        if requested_quarterly is not None and "quarterly" in sig.parameters:
+            kwargs["quarterly"] = requested_quarterly
 
         # If the method accepts a 'countries' parameter, pass it through.
         countries_handled = False
         if countries:
-            sig = inspect.signature(method)
             if "countries" in sig.parameters:
                 kwargs["countries"] = countries
                 countries_handled = True

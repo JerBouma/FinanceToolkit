@@ -22,6 +22,8 @@ services:
       # ranges allowed), whose X-Forwarded-For header names the client. Requests from any
       # other address are taken at face value. 127.0.0.1 by default.
       FORWARDED_ALLOW_IPS: "${FORWARDED_ALLOW_IPS:-127.0.0.1}"
+      # The FRED key the server uses for every request; users sign in with an FMP key only.
+      FRED_API_KEY: "${FRED_API_KEY:-}"
     volumes:
       # The server runs as the non-root user financetoolkit (uid 10001); see the Dockerfile.
       - ft_cache:/home/financetoolkit/.config/financetoolkit

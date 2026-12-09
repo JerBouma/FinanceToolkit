@@ -795,6 +795,30 @@ def test_capture_ratios_use_geometric_averages():
     ) == pytest.approx(up["A"])
 
 
+def test_get_currency_contribution():
+    local_returns = pd.DataFrame({"US": [0.10, -0.02], "EU": [0.03, 0.0]})
+    returns = pd.DataFrame({"US": [0.045, 0.029], "EU": [0.03, 0.0]})
+
+    table = performance_model.get_currency_contribution(local_returns, returns)
+
+    # A 10% gain while the currency loses 5% is a 4.5% gain: 5.5 percentage points less.
+    assert table["US"].iloc[0].to_dict() == pytest.approx(
+        {
+            "Local Return": 0.10,
+            "Currency Return": -0.05,
+            "Return": 0.045,
+            "Currency Contribution": -0.055,
+        }
+    )
+    # A 2% loss while the currency gains 5% is a 2.9% gain.
+    assert table[("US", "Currency Return")].iloc[1] == pytest.approx(0.05)
+    assert table[("US", "Currency Contribution")].iloc[1] == pytest.approx(0.049)
+    assert (table["EU"][["Currency Return", "Currency Contribution"]] == 0).all(
+        axis=None
+    )
+    assert table.columns.get_level_values(0).unique().tolist() == ["US", "EU"]
+
+
 def test_get_returns_keeps_periods_without_data_missing():
     dates = pd.period_range("2023-01-02", "2023-12-29", freq="D")
     rng = np.random.default_rng(3)
@@ -3136,3 +3160,158 @@ def test_correlation_matrix_matches_pyportfolioopt():
     result = performance_model.get_correlation_matrix(REFERENCE_FRAME)
 
     np.testing.assert_allclose(result.to_numpy(), expected, rtol=1e-12)
+
+
+def test_matrices_pair_a_coins_week_with_the_stocks_week():
+    dates = pd.period_range("2024-01-01", periods=364, freq="D")
+    rng = np.random.default_rng(3)
+    returns = pd.DataFrame(
+        {
+            "Coin": rng.normal(0, 0.03, 364),
+            "Stock": rng.normal(0, 0.01, 364),
+            "Other": rng.normal(0, 0.01, 364),
+        },
+        index=dates,
+    )
+    returns.loc[dates.dayofweek >= 5, ["Stock", "Other"]] = np.nan  # noqa: PLR2004
+
+    correlation = performance_model.get_correlation_matrix(returns, "weekly")
+    covariance = performance_model.get_covariance_matrix(returns, "weekly")
+
+    # The coin's weekend goes into the Monday, so both weeks run from Friday to Friday.
+    growth = (1 + returns["Coin"].fillna(0)).cumprod()
+    weekdays = returns["Stock"].dropna().index
+    pair = pd.concat(
+        [growth.loc[weekdays].pct_change(), returns["Stock"].loc[weekdays]], axis=1
+    )
+    pair.iloc[0, 0] = returns["Coin"].loc[weekdays[0]]
+    weekly = performance_model.get_returns(pair, "weekly")
+    assert correlation.loc["Coin", "Stock"] == pytest.approx(
+        weekly["Coin"].corr(weekly["Stock"])
+    )
+    assert covariance.loc["Stock", "Coin"] == pytest.approx(
+        weekly["Coin"].cov(weekly["Stock"])
+    )
+    # The stocks trade on the same days and the diagonal holds each one's own returns.
+    stocks = performance_model.get_returns(returns[["Stock", "Other"]], "weekly")
+    assert correlation.loc["Stock", "Other"] == pytest.approx(
+        stocks["Stock"].corr(stocks["Other"])
+    )
+    assert covariance.loc["Coin", "Coin"] == pytest.approx(
+        performance_model.get_returns(returns["Coin"], "weekly").var()
+    )
+    assert performance_model.get_correlation_matrix(returns).equals(returns.corr())
+
+
+def _vasicek_on_own_trading_days(returns, benchmark, holiday):
+    """
+    The Vasicek betas from scipy's least squares slopes and standard errors, each asset on
+    its own trading days (the third has no return on `holiday`, the benchmark's return of
+    that day is compounded into the next day), with the prior from the three OLS betas
+    together.
+    """
+    from scipy import stats  # noqa: PLC0415
+
+    fits = {}
+    for column in returns.columns:
+        asset, market = returns[column].copy(), benchmark.copy()
+        if column == "C":
+            after = returns.index[returns.index.get_loc(holiday) + 1]
+            market[after] = (1 + benchmark[holiday]) * (1 + market[after]) - 1
+            asset, market = asset.drop(holiday), market.drop(holiday)
+        fit = stats.linregress(market.to_numpy(), asset.to_numpy())
+        fits[column] = (fit.slope, fit.stderr**2)
+
+    betas = pd.Series({column: fit[0] for column, fit in fits.items()})
+    prior_mean, prior_variance = betas.mean(), betas.var(ddof=1)
+    return pd.Series(
+        {
+            column: (prior_variance * beta + variance * prior_mean)
+            / (prior_variance + variance)
+            for column, (beta, variance) in fits.items()
+        }
+    )
+
+
+def test_the_vasicek_prior_comes_from_every_asset_when_they_trade_on_other_days():
+    rng = np.random.default_rng(7)
+    dates = pd.period_range("2024-01-01", periods=60, freq="D")
+    benchmark = pd.Series(rng.normal(0, 0.01, len(dates)), index=dates)
+    # Betas around 2.5, far from the single-asset prior mean of 1, so the two priors pull
+    # the betas in opposite directions.
+    returns = pd.DataFrame(
+        {
+            column: beta * benchmark + rng.normal(0, 0.02, len(dates))
+            for column, beta in (("A", 2.0), ("B", 2.5), ("C", 3.0))
+        }
+    )
+    holiday = dates[30]
+    expected = _vasicek_on_own_trading_days(returns, benchmark, holiday)
+
+    on_other_days = returns.copy()
+    on_other_days.loc[holiday, "C"] = np.nan
+    vasicek = performance_model.get_beta_estimate(on_other_days, benchmark, "vasicek")
+    ols = performance_model.get_beta_estimate(on_other_days, benchmark, "ols")
+
+    pd.testing.assert_series_equal(vasicek, expected, check_names=False)
+    # Towards the mean of the three (about 2.5), so up for the lowest beta, where the
+    # single-asset prior of 1 would pull it down.
+    assert vasicek["A"] > ols["A"]
+
+    # Per period: the prior of each period from the betas of that period.
+    two_periods = pd.concat({"2024": on_other_days, "2025": on_other_days})
+    within = performance_model.get_beta_estimate(
+        two_periods, pd.concat({"2024": benchmark, "2025": benchmark}), "vasicek"
+    )
+    for period in ("2024", "2025"):
+        pd.testing.assert_series_equal(within.loc[period], expected, check_names=False)
+
+    # A rolling window shrinks towards the mean of the assets as well.
+    rolling = performance_model.get_beta_estimate(
+        on_other_days, benchmark, "vasicek", window_size=40
+    )
+    rolling_ols = performance_model.get_beta_estimate(
+        on_other_days, benchmark, "ols", window_size=40
+    )
+    assert rolling["A"].iloc[-1] > rolling_ols["A"].iloc[-1]
+
+
+def test_get_fama_and_french_model_multi_full_results_match_statsmodels():
+    sm = pytest.importorskip("statsmodels.api")
+    rng = np.random.default_rng(7)
+    factors = pd.DataFrame(
+        rng.normal(0, 0.01, size=(250, 3)), columns=["Mkt-RF", "SMB", "HML"]
+    )
+    excess_returns = pd.Series(
+        0.0002 + factors @ np.array([1.1, -0.3, 0.05]) + rng.normal(0, 0.005, size=250)
+    )
+
+    results, _, _ = performance_model.get_fama_and_french_model_multi(
+        excess_returns=excess_returns,
+        factor_dataset=factors,
+        show_full_results=True,
+    )
+    reference = sm.OLS(excess_returns, sm.add_constant(factors)).fit()
+
+    for name, label in zip(
+        ["const", *factors.columns], ["Intercept", *factors.columns]
+    ):
+        coefficient = (
+            results["Intercept"] if label == "Intercept" else results[f"{label} Slope"]
+        )
+        assert coefficient == pytest.approx(reference.params[name], rel=1e-9)
+        assert results[f"{label} Standard Error"] == pytest.approx(
+            reference.bse[name], rel=1e-9
+        )
+        assert results[f"{label} t-Statistic"] == pytest.approx(
+            reference.tvalues[name], rel=1e-9
+        )
+        assert results[f"{label} P-Value"] == pytest.approx(
+            reference.pvalues[name], rel=1e-6, abs=1e-12
+        )
+    assert results["R Squared"] == pytest.approx(reference.rsquared, rel=1e-9)
+
+    without_statistics, _, _ = performance_model.get_fama_and_french_model_multi(
+        excess_returns=excess_returns, factor_dataset=factors
+    )
+    assert "Mkt-RF Standard Error" not in without_statistics

@@ -114,31 +114,40 @@ class LabelingTechnicals:
         Calculate the events of an event filter: the dates something happens that is worth labeling, such as a run
         of returns in one direction.
 
-        Sampling on events rather than on every date keeps the labels of a quiet market from outnumbering those of
-        the moves that matter, and the events are the dates `get_triple_barrier_labels(events=...)` labels.
+        An event filter picks out the dates on which something happens that is worth labeling, so that a model is
+        trained on those dates rather than on every date. Sampling on events keeps the labels of a quiet market from
+        outnumbering those of the moves that matter.
 
         - CUSUM filter: the symmetric CUSUM filter of López de Prado, after the quality control
           charts of Page (1954) and the trading rule of Lam and Yam (1997). It sums the log
           returns since the last event of each direction and reports an event when a sum moves
-          beyond `threshold` daily volatilities, after which that sum starts again from zero. A
+          beyond a threshold of daily volatilities, after which that sum starts again from zero. A
           price hovering around a level triggers no events, unlike a band crossing, as it takes
           a full run of the threshold to set one off.
-        - Z-score filter: the z-score filter: an event when the price lies at least `threshold`
-          standard deviations from its average over `window` periods, a filter after the
-          z-score peak detection of van Brakel (2014).
+        - Z-score filter: an event when the price lies at least a threshold of standard deviations
+          from its average over the last n periods, a filter after the z-score peak detection of
+          van Brakel (2014).
 
-        The CUSUM filter uses h_t = `threshold` * sigma_t, with sigma_t the AFML daily volatility (an EWM standard
-        deviation of the returns with `span`). It gives an event of -1 when the Lower Sum falls below -h_t (the Lower
-        Sum then resets to 0), or else of 1 when the Upper Sum rises above h_t (the Upper Sum resets). The Z-score
-        filter gives an event of 1 when z_t >= `threshold` and of -1 when z_t <= -`threshold`.
+        The formula for the CUSUM filter is as follows:
 
-        The formula is as follows:
-
-        - y_t = ln(p_t / p(t-1))
         - Upper Sum = max(0, Upper Sum(t-1) + y_t)
         - Lower Sum = min(0, Lower Sum(t-1) + y_t)
-        - h_t = `threshold` * sigma_t
-        - z_t = (p_t - mean(p, `window`)) / std(p, `window`)
+        - Event_t = -1 if Lower Sum < -h_t
+        - Event_t = 1 if Upper Sum > h_t
+
+        Where $$p_t$$ is the price, $$y_t = ln(p_t / p(t-1))$$ its log return, $$h_t$$ the threshold times $$sigma_t$$ and
+        $$sigma_t$$ the daily volatility of López de Prado (2018), an exponentially weighted standard deviation of the
+        returns. A Lower Sum below $$-h_t$$ comes first and resets to 0, and an Upper Sum above $$h_t$$ resets likewise.
+
+        The formula for the Z-score filter is as follows:
+
+        - z_t = (p_t - mean(p, n)) / std(p, n)
+        - Event_t = 1 if z_t >= theta
+        - Event_t = -1 if z_t <= -theta
+
+        Where $$n$$ is the `window` and $$theta$$ the `threshold`.
+
+        Every other date has an $$Event_t$$ of 0.
 
         Each value uses the prices up to its date only.
 
@@ -191,6 +200,8 @@ class LabelingTechnicals:
           for its volatility, so the first event comes after the third price.
         - The z-score filter reports prices both above and below the band and takes one window
           for the average and the standard deviation.
+        - The volatility of the CUSUM filter is an exponentially weighted standard deviation over the span.
+        - Related measures: the triple barrier labels, which labels the events through its events argument.
         - The CUSUM test of `toolkit.econometrics.get_cusum_test` is a different tool: a test of
           a stable mean over the whole sample rather than a filter that marks dates.
 
@@ -270,34 +281,34 @@ class LabelingTechnicals:
         Calculate the triple-barrier labels of López de Prado: for every date (or event) the first of three barriers
         the price reaches.
 
-        A profit-taking barrier lies `profit_taking` daily volatilities above the price, a stop-loss barrier
-        `stop_loss` daily volatilities below it and a vertical barrier `horizon` periods later. The label is 1 when
-        the upper barrier is reached first, -1 for the lower barrier and the sign of the return at the vertical
-        barrier. Unlike a label on the return over a fixed horizon, it follows the path of the price the way a trade
-        with a profit target, a stop-loss and a time limit does, and its barriers widen and narrow with the
-        volatility.
+        The triple-barrier method labels a date by what the price does next, the way a trade with a profit target,
+        a stop-loss and a time limit would end. A profit-taking barrier lies a multiple of the daily volatility above
+        the price, a stop-loss barrier a multiple below it and a vertical barrier a fixed number of periods later.
+        The label is 1 when the upper barrier is reached first and -1 when the lower barrier is; when the vertical
+        barrier comes first, the label is the sign of the return at that point. Unlike a label on the return over a
+        fixed horizon, it follows the path of the price, and its barriers widen and narrow with the volatility.
 
-        With a `side`, such as the crossovers of `get_signals`, the labels are meta-labels: the
-        returns are those of the bet (multiplied by the side) and the label is 1 when the bet
-        made money and 0 when it did not. A second model trained on them learns when to act on
-        the first model's signals and how much to bet, rather than which side to take.
+        With a side for each bet, such as the crossovers of a moving average, the labels are meta-labels: the
+        returns are those of the bet (multiplied by the side) and the label is 1 when the bet made money and 0 when
+        it did not. A second model trained on them learns when to act on the first model's signals and how much to
+        bet, rather than which side to take.
 
-        sigma_t is the EWM standard deviation of the returns with `span` up to t, and Side_t is the `side` (1 without a
-        `side`). k_B is the first k from 1 to `horizon` with R_{t,k} > Upper_t or R_{t,k} < Lower_t, else `horizon`. The
-        Label is 1 at the upper barrier, -1 at the lower barrier and sign(R_{t,k_B}) at the vertical barrier; with a
-        `side` it is 1 when R_{t,k_B} > 0, else 0.
-
-        The formula is as follows:
+        The formula for the triple-barrier labels is as follows:
 
         - R_{t,k} = (p(t+k) / p_t - 1) * Side_t
-        - Upper_t = `profit_taking` * sigma_t
-        - Lower_t = -`stop_loss` * sigma_t
+        - Upper_t = Profit Taking * sigma_t
+        - Lower_t = -Stop Loss * sigma_t
 
-        Labels look forward by construction: the label of a date describes the prices after it,
-        up to `horizon` periods later, and is only known once a barrier is reached. The volatility
-        of the barriers uses the returns up to the date only. Train a model on the labels with
-        the features of the date itself and leave the labels' spans out of the test set (purging,
-        see `get_label_uniqueness`).
+        Where $$sigma_t$$ is the exponentially weighted standard deviation of the returns up to t, and $$Side_t$$ is the
+        side of the bet (1 without a side). $$k_B$$ is the first k from 1 to the horizon with $$R_{t,k} > Upper_t$$ or
+        $$R_{t,k} < Lower_t$$, else the horizon. The Label is 1 at the upper barrier, -1 at the lower barrier and
+        the sign of $$R_{t,k}$$ at $$k = k_B$$, the vertical barrier; with a side it is 1 when that return is above 0,
+        else 0. Here Profit Taking is the `profit_taking` and Stop Loss the `stop_loss`.
+
+        Labels look forward by construction: the label of a date describes the prices after it, up to the vertical
+        barrier, and is only known once a barrier is reached. The volatility of the barriers uses the returns up to
+        the date only. A model is trained on the labels with the features of the date itself, and the labels' spans
+        are left out of the test set (purging).
 
         For more information, see the following book:
 
@@ -328,12 +339,12 @@ class LabelingTechnicals:
             minimum_target (float, optional): The volatility a date needs to exceed to be labeled.
                 Defaults to 0.0.
             events (str | pd.DataFrame | None, optional): The dates to label. Options are: "cusum" (the events
-                of the CUSUM filter of `get_event_filter` with its defaults), "z_score" (the events of its
+                of the CUSUM filter of the event filter with its defaults), "z_score" (the events of its
                 z-score filter with its defaults), or a DataFrame per date and ticker that is non-zero on the
-                dates to label, such as the result of `get_event_filter` with other settings. Defaults to None,
+                dates to label, such as the result of the event filter with other settings. Defaults to None,
                 which labels every date.
             side (str | pd.DataFrame | None, optional): The side of the bets for meta-labels: the
-                name of a signal of `get_signals`, such as "Moving Average Crossover" or "MACD
+                name of a signal of the signals, such as "Moving Average Crossover" or "MACD
                 Crossover", whose crossovers are the bets, or a DataFrame per date and ticker of
                 1 (long), -1 (short) and 0 (no bet). Only the dates with a bet are labeled.
                 Defaults to None, which gives the triple-barrier labels themselves.
@@ -353,6 +364,8 @@ class LabelingTechnicals:
             volatility) per date, with the Side for meta-labels, a column per measure and ticker.
 
         Notes:
+        - Related measures: the signals for the sides of the bets, the label uniqueness for the
+          overlap of the labels' spans.
         - The holding period counts each ticker's own trading days. A date whose barriers are not
           reached before the end of the data and whose vertical barrier lies beyond it has no
           label yet (NaN), so the last `horizon` dates are mostly empty.
@@ -442,26 +455,27 @@ class LabelingTechnicals:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Calculate the fixed-horizon labels: the sign of the return over the next `horizon` periods, 0 when it stays
+        Calculate the fixed-horizon labels: the sign of the return over the next horizon periods, 0 when it stays
         within the threshold, the most common labels of financial machine learning.
 
-        The return can be the ticker's own or relative: its excess over the mean or median return of the tickers (a
-        cross-sectional label, for which only the ranking matters) or over the Benchmark.
+        Fixed-horizon labels mark each date by the sign of the return over a fixed number of periods that follow:
+        1 for a rise beyond a threshold, -1 for a fall beyond it and 0 in between. The return can be the ticker's own
+        or relative: its excess over the mean or median return of the tickers (a cross-sectional label, for which
+        only the ranking matters) or over the Benchmark.
 
-        x_t is r_t, or r_t minus the mean or median r_t of the tickers, or minus the Benchmark's r_t (`relative_to`).
-        The threshold tau_t is `threshold`, or the Scaled Threshold when volatility scaled. The Label is 1 when x_t >
-        tau_t, -1 when x_t < -tau_t and 0 otherwise.
+        The formula for the fixed-horizon labels is as follows:
 
-        The formula is as follows:
+        - r_t = p(t+h) / p_t - 1
+        - Scaled Threshold = theta * sigma_t * sqrt(h)
 
-        - r_t = p(t+`horizon`) / p_t - 1
-        - Scaled Threshold = `threshold` * sigma_t * sqrt(`horizon`)
+        Where $$x_t$$ is $$r_t$$, or $$r_t$$ minus the mean or median $$r_t$$ of the tickers, or minus the Benchmark's
+        $$r_t$$. The threshold $$tau_t$$ is the fixed threshold, or the Scaled Threshold when the threshold is scaled by
+        volatility, with $$sigma_t$$ the volatility of the returns up to the date. The Label is 1 when $$x_t > tau_t$$, -1
+        when $$x_t < -tau_t$$ and 0 otherwise. Here $$h$$ is the `horizon` and $$theta$$ the `threshold`.
 
-        Labels look forward by construction: the label of a date is the return of the `horizon`
-        periods after it. The volatility of a scaled threshold uses the returns up to the date
-        only. López de Prado points out that a fixed threshold ignores the volatility, so that
-        quiet periods are labeled 0 and volatile ones rarely, which the scaled threshold and the
-        triple-barrier labels (`get_triple_barrier_labels`) address.
+        Labels look forward by construction: the label of a date is the return of the periods after it. López de
+        Prado points out that a fixed threshold ignores the volatility, so that quiet periods are labeled 0 and
+        volatile ones rarely, which the scaled threshold and the triple-barrier labels address.
 
         For more information, see the following books:
 
@@ -502,6 +516,7 @@ class LabelingTechnicals:
             (the horizon) per date, a column per measure and ticker.
 
         Notes:
+        - Related measures: the triple barrier labels.
         - The horizon counts each ticker's own trading days, and the last `horizon` dates have no
           label.
         - A relative label leaves out the Benchmark (and a Portfolio) as tickers; the mean or
@@ -598,23 +613,23 @@ class LabelingTechnicals:
         Calculate López de Prado's trend-scanning labels: the sign of the most significant linear trend in the
         prices after every date.
 
-        For every date it fits a linear trend to the prices of each forward window from `minimum_window` to
-        `maximum_window` periods and takes the window whose slope is the most significant. The label is the sign of
-        that slope and its t-value the strength of the trend. Unlike a fixed horizon, the method lets the data
-        decide how long the trend after a date lasts, and labels the dates without a clear trend with a small
-        t-value rather than a forced sign.
+        Trend scanning labels each date by the trend that follows it. For every date a linear trend is fitted to the
+        prices of each forward window between a shortest and a longest length, and the window whose slope is the
+        most significant is kept. The label is the sign of that slope and its t-value the strength of the trend.
+        Unlike a fixed horizon, the method lets the data decide how long the trend after a date lasts, and labels the
+        dates without a clear trend with a small t-value rather than a forced sign.
 
-        For every L from `minimum_window` to `maximum_window` an OLS fits p(t+l) = b_0 + b_1 * l + e over l = 0 to L -
-        1, with SSR its sum of squared residuals. L_B is the L with the largest abs(t(b_1)) (the shortest on a tie).
-        The Label is sign(t(b_1)) at L_B, the t-Value is t(b_1) at L_B and the Holding Period is L_B - 1.
-
-        The formula is as follows:
+        The formula for the trend-scanning labels is as follows:
 
         - t(b_1) = b_1 / sqrt(SSR / (L - 2) / sum(l=0..L-1, (l - mean(l))^2))
         - Return = p(t+L_B-1) / p_t - 1
 
-        Labels look forward by construction: the label of a date describes the prices of up to
-        `maximum_window` periods after it.
+        Where, for every window length L, an OLS fits $$p(t+l) = b_0 + b_1 * l + e$$ over $$l = 0$$ to $$L - 1$$, with SSR
+        its sum of squared residuals. $$L_B$$ is the L with the largest $$abs(t(b_1))$$ (the shortest on a tie). The Label
+        is $$sign(t(b_1))$$ at $$L_B$$, the t-Value is $$t(b_1)$$ at $$L_B$$ and the Holding Period is $$L_B - 1$$.
+
+        Labels look forward by construction: the label of a date describes the prices of up to the longest window
+        after it.
 
         For more information, see the following book:
 
@@ -650,6 +665,7 @@ class LabelingTechnicals:
             measure and ticker.
 
         Notes:
+        - The window lengths run from `minimum_window` to `maximum_window` periods.
         - The windows count each ticker's own trading days. A date gets a label once all its
           windows are complete, so the last `maximum_window - 1` dates have none.
         - The trend is fitted on the prices, as in López de Prado's Snippet 5.1; a tie between
@@ -718,26 +734,25 @@ class LabelingTechnicals:
     ) -> pd.DataFrame:
         """
         Calculate the tail-set labels: per date, rank the tickers on their volatility-adjusted return over the next
-        `horizon` periods and label the top `quantile` 1, the bottom `quantile` -1 and the rest 0.
+        horizon periods and label the top quantile 1, the bottom quantile -1 and the rest 0.
 
-        A model trained on them learns to tell the best from the worst performers of a universe, the question a
-        long-short portfolio asks, without being distracted by the noisy middle. The labels need a universe of
-        tickers, such as the constituents of an index.
+        Tail sets are the best and the worst performers of a universe on each date. Huerta, Corbacho and Elkan
+        (2013) label the stocks with the highest and lowest volatility-adjusted returns and leave the middle out. A
+        model trained on them learns to tell the best from the worst performers, the question a long-short portfolio
+        asks, without being distracted by the noisy middle. The labels need a universe of tickers, such as the
+        constituents of an index.
 
-        sigma_t is the EWM volatility up to t (the Score is the return itself without volatility adjustment), and q is
-        the percentile rank among the N tickers with a score. The Label is 1 when q >= 1 - `quantile`, -1 when q <=
-        `quantile` and 0 otherwise.
+        The formula for the tail-set labels is as follows:
 
-        The formula is as follows:
-
-        - Score_t = (p(t+`horizon`) / p_t - 1) / sigma_t
+        - Score_t = (p(t+h) / p_t - 1) / sigma_t
         - q = (Rank - 1) / (N - 1)
 
-        Labels look forward by construction: the score of a date is the return of the `horizon`
-        periods after it, divided by the volatility known at the date.
+        Where $$sigma_t$$ is the exponentially weighted volatility up to t (the Score is the return itself without
+        volatility adjustment), and q is the percentile rank among the N tickers with a score. With Q the share in
+        each tail, the Label is 1 when $$q >= 1 - Q$$, -1 when $$q <= Q$$ and 0 otherwise. Here $$h$$ is the `horizon`.
 
-        The tail sets follow Huerta, Corbacho and Elkan (2013), who label the stocks with the
-        highest and lowest volatility-adjusted returns and leave the middle out.
+        Labels look forward by construction: the score of a date is the return of the periods after it, divided by
+        the volatility known at the date.
 
         For more information, see the following sources:
 
@@ -847,24 +862,26 @@ class LabelingTechnicals:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Calculate the matrix flag labels: how closely the prices of the last `window` periods fit a bull (or bear)
+        Calculate the matrix flag labels: how closely the prices of the last window periods fit a bull (or bear)
         flag, a sharp move followed by a consolidation that chartists read as the pause before the move continues.
 
-        The window's prices are laid out as a 10 x 10 grid of their price deciles (rows) over ten consecutive parts
-        of the window (columns), and a template of weights rewards the cells the flag passes through and penalises
-        the others. The score is the sum of the weighted grid; with a threshold the label is 1 from that score.
+        Matrix flag labels measure by template matching how closely prices fit a flag, a chart pattern of a sharp move
+        followed by a consolidation, which chartists read as the pause before the move continues. The prices of a window
+        are laid out as a 10 x 10 grid of their price deciles (rows) over ten consecutive parts of the window (columns),
+        and a template of weights rewards the cells the flag passes through and penalises the others. The score is the
+        sum of the weighted grid. With a threshold, the label is 1 when the score reaches the threshold and 0 otherwise.
 
-        The templates are those of Leigh, Modani, Purvis and Roberts (2002), "leigh_bull", and of
-        Cervelló-Royo, Guijarro and Michniuk (2015), "cervello_royo_bull", who proposed a flag
-        whose weights are concentrated in the consolidation. The bear templates are the bull
-        templates upside down, the highest decile becoming the lowest.
+        The templates are those of Leigh, Modani, Purvis and Roberts (2002) and of Cervelló-Royo, Guijarro and
+        Michniuk (2015), who proposed a flag whose weights are concentrated in the consolidation. The bear templates
+        are the bull templates upside down, the highest decile becoming the lowest.
 
-        D_{d,j} is the share of the prices of part j of the `window` in price decile d of the whole `window`, with the
-        highest decile in the top row, and W is the `template`. The Label is 1 when the Score >= `threshold`, else 0.
-
-        The formula is as follows:
+        The formula for the matrix flag labels is as follows:
 
         - Score = sum(d=1..10, sum(j=1..10, W_{d,j} * D_{d,j}))
+
+        Where $$D_{d,j}$$ is the share of the prices of part j of the window in price decile d of the whole window, with
+        the highest decile in the top row, and W is the template. The Label is 1 when the Score reaches the
+        threshold, else 0.
 
         Unlike the other labels, the score looks back: it uses the prices of the window up to and
         including the date, so a flag is known at the close of the date.
@@ -973,17 +990,17 @@ class LabelingTechnicals:
         López de Prado uses it to weigh the labels, to bootstrap them in proportion to their uniqueness (sequential
         bootstrap) and to set the number of samples a bagging classifier draws.
 
-        Open_{i,t} is 1 when label i is open on t (Start_i <= t <= End_i, with End_i the date `Holding Period` periods
-        after Start_i) and 0 otherwise, the sum runs over the labels i, and the mean of u_i runs over the dates from
-        Start_i to End_i.
-
-        The formula is as follows:
+        The formula for the label uniqueness is as follows:
 
         - c_t = sum(Open_{i,t})
         - u_i = mean(1 / c_t)
 
-        Both look forward by construction, as the spans of the labels do: the uniqueness of a
-        label depends on the labels after it.
+        Where $$Open_{i,t}$$ is 1 when label i is open on t (from $$Start_i$$ to $$End_i$$, where $$End_i$$ is the date
+        one holding period after $$Start_i$$) and 0 otherwise, the sum runs over the labels i, and the mean of $$u_i$$
+        runs over the dates from $$Start_i$$ to $$End_i$$.
+
+        The concurrency and the uniqueness look forward by construction, as the spans of the labels do: the uniqueness
+        of a label depends on the labels after it.
 
         For more information, see the following book:
 
@@ -998,8 +1015,8 @@ class LabelingTechnicals:
 
         Args:
             labels (pd.DataFrame | None, optional): Labels with a Holding Period per date and
-                ticker, such as the result of `get_triple_barrier_labels`,
-                `get_fixed_horizon_labels` or `get_trend_scanning_labels`. Defaults to None, which
+                ticker, such as the result of the triple barrier labels,
+                the fixed horizon labels or the trend scanning labels. Defaults to None, which
                 uses the triple-barrier labels with their defaults.
             period (str, optional): The time period of the labels. Options are: "intraday" (intraday prices),
                 "daily" (daily prices), "weekly" (weekly prices), "monthly" (monthly prices),
@@ -1081,25 +1098,30 @@ class LabelingTechnicals:
         Calculate the sample weights of labels for training a model: how much each label should count, by its
         uniqueness, its return or its age, as López de Prado proposes for labels that overlap.
 
+        Sample weights set how much each label counts when a model is trained on it. Labels that overlap share
+        information, and López de Prado weighs them by their uniqueness, their return or their age so that a stretch
+        of many overlapping labels does not dominate the training.
+
         - Return attribution: the weight by return attribution. Each period's log return is shared among
           the labels whose span includes it, and a label's weight is the absolute sum of its
           shares. Labels whose spans saw large moves, and that share them with few other labels,
           count most, while a label over a flat stretch counts little. The weights add up to the
           number of labels.
         - Time decay: the weight by time decay. The weights fall linearly with the cumulative
-          average uniqueness from 1 for the newest label to `decay` for the oldest, so that
+          average uniqueness from 1 for the newest label to a decay factor d for the oldest, so that
           older observations count less, measured in unique information rather than in dates.
 
-        The return attribution sums run over the dates t with Start_i < t <= End_i and over the N labels j, with c_t the
-        concurrency. For the time `decay`, x_i is the cumulative average uniqueness up to label i and X the total, and
-        the Slope is (1 - `decay`) / X when `decay` >= 0 and 1 / ((`decay` + 1) * X) otherwise.
-
-        The formula is as follows:
+        The formula for the sample weights is as follows:
 
         - r_t = ln(p_t / p(t-1))
         - Raw Weight_i = abs(sum(r_t / c_t))
         - Weight_i = Raw Weight_i * N / sum(Raw Weight_j)
         - Decay Weight_i = max(0, 1 - Slope * X + Slope * x_i)
+
+        Where the return attribution sums run over the dates t after $$Start_i$$ up to $$End_i$$ and over the N labels j,
+        with
+        $$c_t$$ the concurrency. For the time decay, $$x_i$$ is the cumulative average uniqueness up to label i and X the
+        total, and the Slope is $$(1 - d) / X$$ when $$d >= 0$$ and $$1 / ((d + 1) * X)$$ otherwise.
 
         The weights look forward by construction, as the spans of the labels do.
 
@@ -1118,8 +1140,8 @@ class LabelingTechnicals:
             method (str, optional): The weighting. Options are: "return" (return attribution),
                 "time_decay" (time decay). Defaults to "return".
             labels (pd.DataFrame | None, optional): Labels with a Holding Period per date and
-                ticker, such as the result of `get_triple_barrier_labels`,
-                `get_fixed_horizon_labels` or `get_trend_scanning_labels`. Defaults to None, which
+                ticker, such as the result of the triple barrier labels,
+                the fixed horizon labels or the trend scanning labels. Defaults to None, which
                 uses the triple-barrier labels with their defaults.
             decay (float, optional): The weight of the oldest label of "time_decay", in (-1, 1]: 1
                 for no decay, 0 for a decay to zero and a negative value to give the oldest share
@@ -1213,9 +1235,10 @@ class LabelingTechnicals:
         Calculate López de Prado's bet size for meta-labelled bets: how much of the budget to put on each date, from
         -1 (fully short) to 1 (fully long).
 
-        It follows from the sides of the bets a primary model takes and, for the probability bet size, how often its
-        bets have paid off. A model that only says which side to take does not say how much to bet; sizing the bets
-        keeps a strategy from betting the same on a weak signal as on a strong one.
+        The bet size is the share of the budget a strategy puts on a position, from -1 (fully short) to 1 (fully
+        long). A model that only says which side to take does not say how much to bet; sizing the bets keeps a
+        strategy from betting the same on a weak signal as on a strong one. López de Prado sizes the bets from the
+        sides a primary model takes and, for the probability bet size, from how often its bets have paid off.
 
         - Budget bet size: the open long bets as a share of the most long bets ever open, minus the same
           share of the short bets, a size that spreads the budget over the bets the strategy
@@ -1229,15 +1252,7 @@ class LabelingTechnicals:
           rate of the bets closed before it was placed (the share whose meta-label is 1), and the
           sizes averaged over the bets still open. A hit rate of 50% or less gives no bet.
 
-        Long Bets_t and Short Bets_t are the bets open on t: placed on or before t and closing after t, `Holding Period`
-        periods after they were placed. F is the mixture of two normal distributions that matches the first five moments
-        of c_t on the dates bets are placed, and the reserve bet size uses the first of its two lines for c_t >= 0 and
-        the second otherwise. For the probability bet size, p is the hit rate known when bet i is placed, N the
-        standard normal distribution function, m_i is 0 when p <= 0.5, and m_t averages m_i over the bets open on t (0
-        without an open bet). With a `step_size`, Steps is m_t / `step_size` rounded to the nearest whole number and
-        the Discrete m_t is capped at -1 and 1.
-
-        The formula is as follows:
+        The formula for the bet sizes is as follows:
 
         - Budget m_t = Long Bets_t / max(Long Bets) - Short Bets_t / max(Short Bets)
         - c_t = Long Bets_t - Short Bets_t
@@ -1245,11 +1260,18 @@ class LabelingTechnicals:
         - Reserve m_t = (F(c_t) - F(0)) / F(0) if c_t < 0
         - z_i = (p - 0.5) / sqrt(p * (1 - p))
         - m_i = Side_i * (2 * N(z_i) - 1) if p > 0.5
-        - Discrete m_t = Steps * `step_size`
+        - Discrete m_t = Steps * Step Size
 
-        Where N is the standard normal distribution function. The bets come from the meta-labels:
-        the Side is the side of a bet, the Holding Period the periods until it closes at a
-        barrier and the Label (1 or 0) whether it made money.
+        Where $$Long Bets_t$$ and $$Short Bets_t$$ are the bets open on t: placed on or before t and closing after t, at
+        the end of their holding period. F is the mixture of two normal distributions that matches the first five moments
+        of $$c_t$$ on the dates bets are placed, and the reserve bet size uses the first of its two lines for $$c_t >= 0$$
+        and the second otherwise. For the probability bet size, p is the hit rate known when bet i is placed, N the
+        standard normal distribution function, $$m_i$$ is 0 when $$p <= 0.5$$, and $$m_t$$ averages $$m_i$$ over the bets
+        open on t (0 without an open bet). With a step size s, Steps is $$m_t / s$$ rounded to the nearest whole number
+        and the Discrete $$m_t$$ is capped at -1 and 1. Here Step Size is the `step_size`.
+
+        The bets come from the meta-labels: the Side is the side of a bet, the Holding Period the periods until it
+        closes at a barrier and the Label (1 or 0) whether it made money.
 
         For more information, see the following book and paper:
 
@@ -1270,7 +1292,7 @@ class LabelingTechnicals:
             method (str, optional): The bet size. Options are: "budget" (the budget bet size), "reserve" (the
                 reserve bet size), "probability" (the probability bet size). Defaults to "budget".
             labels (pd.DataFrame | None, optional): Meta-labels with a Side, Holding Period and
-                Label per date and ticker, such as the result of `get_triple_barrier_labels` with a
+                Label per date and ticker, such as the result of the triple barrier labels with a
                 side. Defaults to None, which uses the triple-barrier meta-labels of the CUSUM
                 filter's events with the direction of each event as the side (a trend-following
                 primary model) and the other defaults.

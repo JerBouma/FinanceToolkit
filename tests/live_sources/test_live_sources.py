@@ -1342,6 +1342,25 @@ def test_treasury_auctions(name):
     ).all(), f"{name} has an implausible bid-to-cover ratio"
 
 
+@pytest.mark.parametrize("name", ["TreasuryDirect auction results"])
+def test_treasurydirect_auction_results(name):
+    # The recent auctions the Fiscal Data API has not published yet come from here.
+    results = treasurydirect_model.get_auction_results(
+        (TODAY - timedelta(days=42)).strftime("%Y-%m-%d"), TODAY.strftime("%Y-%m-%d")
+    )
+
+    assert not results.empty, f"{name} returned no auctions"
+    for column in treasurydirect_model.AUCTION_RESULT_FIELDS.values():
+        assert column in results.columns, f"{name} has no {column} field"
+    bid_to_cover = pd.to_numeric(
+        results["bid_to_cover_ratio"], errors="coerce"
+    ).dropna()
+    assert not bid_to_cover.empty, f"{name} has no auction with results"
+    assert (
+        (bid_to_cover > 1) & (bid_to_cover < 10)
+    ).all(), f"{name} has an implausible bid-to-cover ratio"
+
+
 @pytest.mark.parametrize("name", ["FINRA short sale volume"])
 def test_finra_short_sale_volume(name):
     # FINRA publishes a file every trading day, so the last two weeks hold several.

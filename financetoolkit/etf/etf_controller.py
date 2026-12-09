@@ -922,7 +922,7 @@ class ETF:
         concentration and the overlap between funds complete the picture.
 
         The sector names follow Financial Modeling Prep's classification, which can differ from the Global Industry
-        Classification Standard (GICS) of MSCI and S&P Dow Jones Indices that many fund providers report, so the weights
+        Classification Standard of MSCI and S&P Dow Jones Indices that many fund providers report, so the weights
         need not match a factsheet sector for sector; a company such as an online retailer or a payments firm can sit in
         different sectors under different schemes. Each company counts fully towards one sector, however diversified its
         businesses. Holdings disclosures run behind the actual portfolio, so the weightings show the fund as of its last
@@ -931,7 +931,7 @@ class ETF:
 
         For more information, see the following sources:
 
-        - MSCI, Global Industry Classification Standard (GICS): https://www.msci.com/our-solutions/indexes/gics
+        - MSCI, Global Industry Classification Standard: https://www.msci.com/our-solutions/indexes/gics
         - Ben-David, I., Franzoni, F. and Moussawi, R. (2017). "Exchange-Traded Funds." Annual Review of Financial
           Economics, 9, 169-189.
           https://doi.org/10.1146/annurev-financial-110716-032538

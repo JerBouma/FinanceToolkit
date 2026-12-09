@@ -2101,7 +2101,7 @@ class ForecastingEconometrics:
         | JPM       | 0.0893 |  0.0725 |  0.7402 |  0.0979 |        0.2598 |
         | XOM       | 0.0314 |  0.0061 |  0.1124 |  0.8501 |        0.1499 |
         | To Others | 0.3898 |  0.3365 |  0.2539 |  0.1312 |        0.2778 |
-        | Net       | 0.0283 | -0.0038 | -0.0058 | -0.0187 |      nan      |
+        | Net       | 0.0283 | -0.0038 | -0.0058 | -0.0187 |               |
         """
         period = period if period else "daily"
         tickers = self._get_tickers(include_benchmark=include_benchmark)

@@ -286,8 +286,8 @@ class StabilityEconomics:
         | 2015 |        0 |
         | 2016 |        0 |
         | 2017 |        0 |
-        | 2018 |      nan |
-        | 2019 |      nan |
+        | 2018 |          |
+        | 2019 |          |
         """
 
         currency_crisis = gmdb_model.get_currency_crisis(

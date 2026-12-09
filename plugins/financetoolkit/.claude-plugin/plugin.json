@@ -1,7 +1,7 @@
 {
   "name": "financetoolkit",
   "displayName": "Finance Toolkit",
-  "version": "2.4.3",
+  "version": "2.4.4",
   "description": "1400+ transparent financial metrics calculated from raw financial statements and official data: ratios, valuation, risk and performance, technical indicators, options and bonds, econometrics and macroeconomic data by country.",
   "author": {
     "name": "Jeroen Bouma",

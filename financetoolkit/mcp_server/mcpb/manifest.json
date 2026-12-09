@@ -2,7 +2,7 @@
   "manifest_version": "0.4",
   "name": "finance-toolkit",
   "display_name": "Finance Toolkit",
-  "version": "2.4.3",
+  "version": "2.4.4",
   "description": "Give AI assistants access to 1400+ financial methods calculated transparently from raw financial statements, not pulled from third-party endpoints.",
   "long_description": "The Finance Toolkit gives AI assistants access to 1400+ financial methods calculated transparently from raw financial statements. This includes financial statements, historical prices, analyst estimates, 170+ fundamental ratios, 150+ technical indicators, 160+ risk and performance metrics, 75+ valuation, quality and distress models, 95+ econometric tests and estimators, 60+ option pricing models and Greeks, 55+ portfolio construction methods and 200+ macroeconomic and fixed income indicators. Every method shows its formula and the paper, library or data source it is checked against.\n\nA Financial Modeling Prep API key is required to access 30+ years of financial data. Obtain one at [jeroenbouma.com/fmp](https://jeroenbouma.com/fmp). Authenticate once via OAuth, no key is stored on the server. Rate limit fallback to Yahoo Finance is built in, and macroeconomic data comes directly from 50+ official sources, among them FRED, the OECD, the IMF, the BIS, the ECB, Eurostat and the Global Macro Database.",
   "author": {

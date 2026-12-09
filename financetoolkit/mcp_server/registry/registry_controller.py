@@ -799,7 +799,7 @@ def _documented_formulas() -> frozenset[str]:
     package = importlib.import_module("financetoolkit").__path__[0]
     names = set()
     for path in sorted(Path(package).rglob("*_controller.py")):
-        for node in ast.walk(ast.parse(path.read_text())):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.FunctionDef) and FORMULA_PATTERN.search(
                 ast.get_docstring(node) or ""
             ):

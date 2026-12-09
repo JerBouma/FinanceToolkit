@@ -2357,6 +2357,9 @@ prompts:
       - name: candidates
         description: None when left empty. Or tickers that could be added, e.g. JPM,XOM,JNJ.
         default: none
+      - name: limits
+        description: None when left empty. Or limits per sector or country, e.g. United States at most 70%, Technology at most 40%.
+        default: none
     text: >-
       Check the portfolio {tickers} with {weights} using the Finance Toolkit. In every
       portfolio call pass tickers='{tickers}', the weights as a mapping (weights that sum
@@ -2365,7 +2368,9 @@ prompts:
       otherwise, and start_date three years back unless dates were given: three years is
       the usual window for risk statistics. Holdings in different currencies are not
       converted, each return is in its own currency, which the notes say, unless the user
-      names their currency: then pass it as currency= on every portfolio call.
+      names their currency: then pass it as currency= on every portfolio and performance
+      call, and for the euro also risk_free_rate='eur_10y', so the Sharpe and Sortino ratios
+      are measured against the euro area government rate rather than the US Treasury yield.
       1. portfolio get_risk_contributions with risk_measure='volatility': each holding's
       weight, volatility, correlation with the portfolio and share of the risk. A share
       above 100% or below 0 is real (a holding that offsets the others) and needs a sentence.
@@ -2378,13 +2383,23 @@ prompts:
       5. If a holding is a fund, portfolio get_look_through_exposure with by='sector' and
       with by='country', and benchmark_ticker set to a fund such as SPY or URTH to
       compare with (an index has no weightings).
-      6. Candidates: {candidates}. For each one, repeat steps 1 and 2 with the candidate
+      6. When a currency was named, performance get_currency_contribution with
+      period='yearly': per year each holding's return in its own currency, the move of that
+      currency and the part of the return in the named currency that came from it.
+      7. Limits: {limits}. portfolio get_weight_limit_check with the weights and the limits
+      as sector_bounds or country_bounds, a minimum and maximum per name (United States
+      from 0 to 0.7), and
+      look_through=true when a holding is a fund: a fund then counts towards each sector or
+      country by what it holds rather than by its own profile. Skip this step when there are
+      none.
+      8. Candidates: {candidates}. For each one, repeat steps 1 and 2 with the candidate
       added at 10% and the other weights scaled to 90%, and compare the volatility and the
       diversification ratio with the portfolio as it is. Skip this step when there are none.
       Then say where the risk sits, how diversified the portfolio is (correlations tend to
       rise in a sell-off, so the diversification is smallest when it is needed most), how
-      it held up in the scenarios, and what the figures cannot show (the past three years
-      are one sample; the scenarios are history, not a forecast).
+      it held up in the scenarios, how much of the returns the currency made, which limits
+      the weights break and by how much, and what the figures cannot show (the past three
+      years are one sample; the scenarios are history, not a forecast).
 
   - name: economy_check
     title: Economy check

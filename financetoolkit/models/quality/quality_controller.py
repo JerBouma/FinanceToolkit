@@ -2036,14 +2036,14 @@ class QualityModels:
 
         Which returns:
 
-        |                            |    2018 |    2019 |   2020 |   2021 |   2022 |   2023 |   2024 |   2025 |
-        |:---------------------------|--------:|--------:|-------:|-------:|-------:|-------:|-------:|-------:|
-        | ('AAPL', 'Persistence')    |  0.9719 |  0.8779 | 0.8644 | 1.3562 | 1.1528 | 0.9926 | 0.9229 | 1.015  |
-        | ('AAPL', 'Predictability') |  0.3459 |  0.3408 | 0.3384 | 0.7336 | 0.7608 | 0.7721 | 0.7744 | 0.8457 |
-        | ('AAPL', 'Smoothness')     |  0.7622 |  0.7474 | 0.7391 | 0.8799 | 0.8643 | 0.9365 | 0.9284 | 1.1048 |
-        | ('MSFT', 'Persistence')    | -0.0581 | -0.3582 | 0.6982 | 1.1725 | 1.1663 | 1.0312 | 1.0803 | 1.0464 |
-        | ('MSFT', 'Predictability') |  0.5798 |  1.0244 | 1.2588 | 1.4298 | 1.3595 | 1.4282 | 1.4569 | 1.2686 |
-        | ('MSFT', 'Smoothness')     |  1.2413 |  1.2008 | 1.2202 | 1.1846 | 1.5726 | 1.616  | 1.4189 | 1.3102 |
+        |      |                |    2018 |    2019 |   2020 |   2021 |   2022 |   2023 |   2024 |   2025 |
+        |:-----|:---------------|--------:|--------:|-------:|-------:|-------:|-------:|-------:|-------:|
+        | AAPL | Persistence    |  0.9719 |  0.8779 | 0.8644 | 1.3562 | 1.1528 | 0.9926 | 0.9229 | 1.015  |
+        | AAPL | Predictability |  0.3459 |  0.3408 | 0.3384 | 0.7336 | 0.7608 | 0.7721 | 0.7744 | 0.8457 |
+        | AAPL | Smoothness     |  0.7622 |  0.7474 | 0.7391 | 0.8799 | 0.8643 | 0.9365 | 0.9284 | 1.1048 |
+        | MSFT | Persistence    | -0.0581 | -0.3582 | 0.6982 | 1.1725 | 1.1663 | 1.0312 | 1.0803 | 1.0464 |
+        | MSFT | Predictability |  0.5798 |  1.0244 | 1.2588 | 1.4298 | 1.3595 | 1.4282 | 1.4569 | 1.2686 |
+        | MSFT | Smoothness     |  1.2413 |  1.2008 | 1.2202 | 1.1846 | 1.5726 | 1.616  | 1.4189 | 1.3102 |
         """
         check_option("method", method, ("francis", "leuz"))
         if window is None:
@@ -2328,12 +2328,12 @@ class QualityModels:
 
         Which returns:
 
-        |                                          |    2021 |    2022 |    2023 |    2024 |    2025 |
-        |:-----------------------------------------|--------:|--------:|--------:|--------:|--------:|
-        | ('AAPL', 'Balance Sheet Accruals Ratio') | -0.1047 | -0.0446 | -0.0115 | -0.0285 | -0.108  |
-        | ('AAPL', 'Cash Flow Accruals Ratio')     |  0.0154 |  0      | -0.0489 | -0.0765 | -0.0405 |
-        | ('MSFT', 'Balance Sheet Accruals Ratio') | -0.0687 | -0.1109 | -0.0683 | -0.1017 | -0.0735 |
-        | ('MSFT', 'Cash Flow Accruals Ratio')     |  0.0381 |  0.0401 |  0.0192 |  0.144  |  0.0677 |
+        |      |                              |    2021 |    2022 |    2023 |    2024 |    2025 |
+        |:-----|:-----------------------------|--------:|--------:|--------:|--------:|--------:|
+        | AAPL | Balance Sheet Accruals Ratio | -0.1047 | -0.0446 | -0.0115 | -0.0285 | -0.108  |
+        | AAPL | Cash Flow Accruals Ratio     |  0.0154 |  0      | -0.0489 | -0.0765 | -0.0405 |
+        | MSFT | Balance Sheet Accruals Ratio | -0.0687 | -0.1109 | -0.0683 | -0.1017 | -0.0735 |
+        | MSFT | Cash Flow Accruals Ratio     |  0.0381 |  0.0401 |  0.0192 |  0.144  |  0.0677 |
         """
         # The scores were estimated on yearly statements, so quarterly data is summed into a
         # year (a trailing twelve months) unless a trailing period is given.
@@ -2513,16 +2513,16 @@ class QualityModels:
 
         Which returns:
 
-        |                                                  |    2021 |    2022 |    2023 |    2024 |    2025 |
-        |:-------------------------------------------------|--------:|--------:|--------:|--------:|--------:|
-        | ('AAPL', 'Total Accruals')                       | -0.0289 | -0.0637 | -0.0384 | -0.0695 |  0.0014 |
-        | ('AAPL', 'Non-Discretionary Accruals')           | -0.1208 | -0.084  | -0.0696 | -0.0707 | -0.0794 |
-        | ('AAPL', 'Discretionary Accruals')               |  0.0919 |  0.0203 |  0.0312 |  0.0012 |  0.0808 |
-        | ('AAPL', 'Discretionary Accruals to Net Income') |  0.3142 |  0.0714 |  0.1135 |  0.0044 |  0.2634 |
-        | ('MSFT', 'Total Accruals')                       | -0.0513 | -0.0488 | -0.0417 | -0.0738 | -0.067  |
-        | ('MSFT', 'Non-Discretionary Accruals')           | -0.1076 | -0.0973 | -0.1047 | -0.0961 | -0.1061 |
-        | ('MSFT', 'Discretionary Accruals')               |  0.0563 |  0.0485 |  0.063  |  0.0223 |  0.039  |
-        | ('MSFT', 'Discretionary Accruals to Net Income') |  0.2769 |  0.2224 |  0.3175 |  0.104  |  0.1964 |
+        |      |                                      |    2021 |    2022 |    2023 |    2024 |    2025 |
+        |:-----|:-------------------------------------|--------:|--------:|--------:|--------:|--------:|
+        | AAPL | Total Accruals                       | -0.0289 | -0.0637 | -0.0384 | -0.0695 |  0.0014 |
+        | AAPL | Non-Discretionary Accruals           | -0.1208 | -0.084  | -0.0696 | -0.0707 | -0.0794 |
+        | AAPL | Discretionary Accruals               |  0.0919 |  0.0203 |  0.0312 |  0.0012 |  0.0808 |
+        | AAPL | Discretionary Accruals to Net Income |  0.3142 |  0.0714 |  0.1135 |  0.0044 |  0.2634 |
+        | MSFT | Total Accruals                       | -0.0513 | -0.0488 | -0.0417 | -0.0738 | -0.067  |
+        | MSFT | Non-Discretionary Accruals           | -0.1076 | -0.0973 | -0.1047 | -0.0961 | -0.1061 |
+        | MSFT | Discretionary Accruals               |  0.0563 |  0.0485 |  0.063  |  0.0223 |  0.039  |
+        | MSFT | Discretionary Accruals to Net Income |  0.2769 |  0.2224 |  0.3175 |  0.104  |  0.1964 |
         """
         validate_window("min_observations", min_observations, 4 if intercept else 3)
 
@@ -2670,30 +2670,30 @@ class QualityModels:
 
         Which returns:
 
-        |                                                         |    2021 |    2022 |    2023 |    2024 |    2025 |
-        |:--------------------------------------------------------|--------:|--------:|--------:|--------:|--------:|
-        | ('AAPL', 'Change in Current Operating Assets')          |  0.0576 |  0.0424 | -0.0144 |  0.0162 |  0.015  |
-        | ('AAPL', 'Change in Current Operating Liabilities')     |  0.0541 |  0.0654 | -0.0096 |  0.0725 | -0.0282 |
-        | ('AAPL', 'Change in Working Capital')                   |  0.0035 | -0.023  | -0.0049 | -0.0563 |  0.0432 |
-        | ('AAPL', 'Change in Non-Current Operating Assets')      |  0.0267 |  0.0235 |  0.0338 |  0.0336 |  0.036  |
-        | ('AAPL', 'Change in Non-Current Operating Liabilities') | -0.0035 | -0.0119 |  0.002  | -0.011  | -0.012  |
-        | ('AAPL', 'Change in Net Non-Current Operating Assets')  |  0.0301 |  0.0354 |  0.0318 |  0.0446 |  0.048  |
-        | ('AAPL', 'Change in Short Term Investments')            | -0.0748 | -0.0086 |  0.0197 |  0.0101 | -0.0455 |
-        | ('AAPL', 'Change in Long Term Investments')             |  0.08   | -0.0201 | -0.0575 | -0.0253 | -0.038  |
-        | ('AAPL', 'Change in Financial Liabilities')             |  0.0364 | -0.0132 | -0.0255 | -0.0124 | -0.022  |
-        | ('AAPL', 'Change in Net Financial Assets')              | -0.0312 | -0.0155 | -0.0123 | -0.0027 | -0.0614 |
-        | ('AAPL', 'Total Accruals')                              |  0.0025 | -0.0032 |  0.0146 | -0.0144 |  0.0298 |
-        | ('MSFT', 'Change in Current Operating Assets')          |  0.0276 |  0.0309 |  0.0208 |  0.0242 |  0.0219 |
-        | ('MSFT', 'Change in Current Operating Liabilities')     |  0.0379 |  0.0336 |  0.0169 |  0.0377 |  0.0387 |
-        | ('MSFT', 'Change in Working Capital')                   | -0.0103 | -0.0028 |  0.0039 | -0.0135 | -0.0168 |
-        | ('MSFT', 'Change in Non-Current Operating Assets')      |  0.0849 |  0.1285 |  0.0761 |  0.2597 |  0.1324 |
-        | ('MSFT', 'Change in Non-Current Operating Liabilities') |  0.0061 |  0.0089 |  0.0088 |  0.0348 |  0.0326 |
-        | ('MSFT', 'Change in Net Non-Current Operating Assets')  |  0.0788 |  0.1195 |  0.0673 |  0.2248 |  0.0998 |
-        | ('MSFT', 'Change in Short Term Investments')            | -0.0218 | -0.0722 | -0.0367 | -0.0418 |  0.0125 |
-        | ('MSFT', 'Change in Long Term Investments')             |  0.0095 |  0.0026 |  0.0077 |  0.0102 |  0.0009 |
-        | ('MSFT', 'Change in Financial Liabilities')             | -0.0163 | -0.0239 | -0.0065 |  0.0095 | -0.015  |
-        | ('MSFT', 'Change in Net Financial Assets')              |  0.004  | -0.0456 | -0.0225 | -0.0411 |  0.0285 |
-        | ('MSFT', 'Total Accruals')                              |  0.0725 |  0.0711 |  0.0487 |  0.1702 |  0.1115 |
+        |      |                                             |    2021 |    2022 |    2023 |    2024 |    2025 |
+        |:-----|:--------------------------------------------|--------:|--------:|--------:|--------:|--------:|
+        | AAPL | Change in Current Operating Assets          |  0.0576 |  0.0424 | -0.0144 |  0.0162 |  0.015  |
+        | AAPL | Change in Current Operating Liabilities     |  0.0541 |  0.0654 | -0.0096 |  0.0725 | -0.0282 |
+        | AAPL | Change in Working Capital                   |  0.0035 | -0.023  | -0.0049 | -0.0563 |  0.0432 |
+        | AAPL | Change in Non-Current Operating Assets      |  0.0267 |  0.0235 |  0.0338 |  0.0336 |  0.036  |
+        | AAPL | Change in Non-Current Operating Liabilities | -0.0035 | -0.0119 |  0.002  | -0.011  | -0.012  |
+        | AAPL | Change in Net Non-Current Operating Assets  |  0.0301 |  0.0354 |  0.0318 |  0.0446 |  0.048  |
+        | AAPL | Change in Short Term Investments            | -0.0748 | -0.0086 |  0.0197 |  0.0101 | -0.0455 |
+        | AAPL | Change in Long Term Investments             |  0.08   | -0.0201 | -0.0575 | -0.0253 | -0.038  |
+        | AAPL | Change in Financial Liabilities             |  0.0364 | -0.0132 | -0.0255 | -0.0124 | -0.022  |
+        | AAPL | Change in Net Financial Assets              | -0.0312 | -0.0155 | -0.0123 | -0.0027 | -0.0614 |
+        | AAPL | Total Accruals                              |  0.0025 | -0.0032 |  0.0146 | -0.0144 |  0.0298 |
+        | MSFT | Change in Current Operating Assets          |  0.0276 |  0.0309 |  0.0208 |  0.0242 |  0.0219 |
+        | MSFT | Change in Current Operating Liabilities     |  0.0379 |  0.0336 |  0.0169 |  0.0377 |  0.0387 |
+        | MSFT | Change in Working Capital                   | -0.0103 | -0.0028 |  0.0039 | -0.0135 | -0.0168 |
+        | MSFT | Change in Non-Current Operating Assets      |  0.0849 |  0.1285 |  0.0761 |  0.2597 |  0.1324 |
+        | MSFT | Change in Non-Current Operating Liabilities |  0.0061 |  0.0089 |  0.0088 |  0.0348 |  0.0326 |
+        | MSFT | Change in Net Non-Current Operating Assets  |  0.0788 |  0.1195 |  0.0673 |  0.2248 |  0.0998 |
+        | MSFT | Change in Short Term Investments            | -0.0218 | -0.0722 | -0.0367 | -0.0418 |  0.0125 |
+        | MSFT | Change in Long Term Investments             |  0.0095 |  0.0026 |  0.0077 |  0.0102 |  0.0009 |
+        | MSFT | Change in Financial Liabilities             | -0.0163 | -0.0239 | -0.0065 |  0.0095 | -0.015  |
+        | MSFT | Change in Net Financial Assets              |  0.004  | -0.0456 | -0.0225 | -0.0411 |  0.0285 |
+        | MSFT | Total Accruals                              |  0.0725 |  0.0711 |  0.0487 |  0.1702 |  0.1115 |
         """
         if trailing is None and self._quarterly:
             trailing = 4
@@ -2805,10 +2805,10 @@ class QualityModels:
 
         Which returns:
 
-        |                                     |   2021 |   2022 |   2023 |    2024 |   2025 |
-        |:------------------------------------|-------:|-------:|-------:|--------:|-------:|
-        | ('AAPL', 'Accounting Conservatism') | 0.0554 | 0.0093 | -0.006 | -0.0185 | 0.0447 |
-        | ('MSFT', 'Accounting Conservatism') | 0.0442 | 0.0528 |  0.045 |  0.0445 | 0.0541 |
+        |      |                         |   2021 |   2022 |   2023 |    2024 |   2025 |
+        |:-----|:------------------------|-------:|-------:|-------:|--------:|-------:|
+        | AAPL | Accounting Conservatism | 0.0554 | 0.0093 | -0.006 | -0.0185 | 0.0447 |
+        | MSFT | Accounting Conservatism | 0.0442 | 0.0528 |  0.045 |  0.0445 | 0.0541 |
         """
         validate_window("years", years, 1)
         lag = 4 if self._quarterly else 1
@@ -2928,16 +2928,16 @@ class QualityModels:
 
         Which returns:
 
-        |                                          |     2021 |     2022 |     2023 |     2024 |     2025 |
-        |:-----------------------------------------|---------:|---------:|---------:|---------:|---------:|
-        | ('AAPL', 'Items')                        |  97      |  99      |  97      |  95      |  95      |
-        | ('AAPL', 'Mean Absolute Deviation')      |   0.0313 |   0.0315 |   0.0361 |   0.0264 |   0.032  |
-        | ('AAPL', 'Kolmogorov-Smirnov Statistic') |   0.1217 |   0.0828 |   0.0701 |   0.0806 |   0.0767 |
-        | ('AAPL', 'Critical Value')               |   0.1381 |   0.1367 |   0.1381 |   0.1395 |   0.1395 |
-        | ('MSFT', 'Items')                        | 103      | 103      | 103      | 104      | 103      |
-        | ('MSFT', 'Mean Absolute Deviation')      |   0.0318 |   0.0279 |   0.0393 |   0.028  |   0.0305 |
-        | ('MSFT', 'Kolmogorov-Smirnov Statistic') |   0.0888 |   0.0878 |   0.0684 |   0.0613 |   0.0403 |
-        | ('MSFT', 'Critical Value')               |   0.134  |   0.134  |   0.134  |   0.1334 |   0.134  |
+        |      |                              |     2021 |     2022 |     2023 |     2024 |     2025 |
+        |:-----|:-----------------------------|---------:|---------:|---------:|---------:|---------:|
+        | AAPL | Items                        |  97      |  99      |  97      |  95      |  95      |
+        | AAPL | Mean Absolute Deviation      |   0.0313 |   0.0315 |   0.0361 |   0.0264 |   0.032  |
+        | AAPL | Kolmogorov-Smirnov Statistic |   0.1217 |   0.0828 |   0.0701 |   0.0806 |   0.0767 |
+        | AAPL | Critical Value               |   0.1381 |   0.1367 |   0.1381 |   0.1395 |   0.1395 |
+        | MSFT | Items                        | 103      | 103      | 103      | 104      | 103      |
+        | MSFT | Mean Absolute Deviation      |   0.0318 |   0.0279 |   0.0393 |   0.028  |   0.0305 |
+        | MSFT | Kolmogorov-Smirnov Statistic |   0.0888 |   0.0878 |   0.0684 |   0.0613 |   0.0403 |
+        | MSFT | Critical Value               |   0.134  |   0.134  |   0.134  |   0.1334 |   0.134  |
         """
         statements = pd.concat(
             [
@@ -3062,12 +3062,12 @@ class QualityModels:
 
         Which returns:
 
-        |                                      |   2021 |   2022 |   2023 |   2024 |   2025 |
-        |:-------------------------------------|-------:|-------:|-------:|-------:|-------:|
-        | ('AAPL', 'Earnings Increase Streak') | 2      | 3      |      4 | 0      | 1      |
-        | ('AAPL', 'Earnings Consistency')     | 0.994  | 0.9937 |      1 | 0.9655 | 0.9487 |
-        | ('MSFT', 'Earnings Increase Streak') | 3      | 4      |      5 | 6      | 7      |
-        | ('MSFT', 'Earnings Consistency')     | 0.6818 | 1      |      1 | 1      | 1      |
+        |      |                          |   2021 |   2022 |   2023 |   2024 |   2025 |
+        |:-----|:-------------------------|-------:|-------:|-------:|-------:|-------:|
+        | AAPL | Earnings Increase Streak | 2      | 3      |      4 | 0      | 1      |
+        | AAPL | Earnings Consistency     | 0.994  | 0.9937 |      1 | 0.9655 | 0.9487 |
+        | MSFT | Earnings Increase Streak | 3      | 4      |      5 | 6      | 7      |
+        | MSFT | Earnings Consistency     | 0.6818 | 1      |      1 | 1      | 1      |
         """
         validate_window("window", window, 1)
         lag = 4 if self._quarterly else 1

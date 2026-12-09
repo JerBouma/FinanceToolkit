@@ -3328,62 +3328,62 @@ class ValuationModels:
 
         Which returns:
 
-        |                                         |     2024 |
-        |:----------------------------------------|---------:|
-        | ('CPB', 'Price-to-Earnings')            |  24.7354 |
-        | ('CPB', 'Expected Growth')              |   0.0437 |
-        | ('CPB', 'Payout Ratio')                 |   0.7848 |
-        | ('CPB', 'Beta')                         |  -0.1615 |
-        | ('CPB', 'Predicted Price-to-Earnings')  |  25.1809 |
-        | ('CPB', 'Mispricing')                   |  -0.0177 |
-        | ('GIS', 'Price-to-Earnings')            |  13.0255 |
-        | ('GIS', 'Expected Growth')              |   0.0086 |
-        | ('GIS', 'Payout Ratio')                 |   0.5859 |
-        | ('GIS', 'Beta')                         |  -0.2218 |
-        | ('GIS', 'Predicted Price-to-Earnings')  |  18.4263 |
-        | ('GIS', 'Mispricing')                   |  -0.2931 |
-        | ('HSY', 'Price-to-Earnings')            |  15.5141 |
-        | ('HSY', 'Expected Growth')              |   0.0768 |
-        | ('HSY', 'Payout Ratio')                 |   0.4884 |
-        | ('HSY', 'Beta')                         |   0.0874 |
-        | ('HSY', 'Predicted Price-to-Earnings')  |  16.1007 |
-        | ('HSY', 'Mispricing')                   |  -0.0364 |
-        | ('K', 'Price-to-Earnings')              |  20.912  |
-        | ('K', 'Expected Growth')                |  -0.0349 |
-        | ('K', 'Payout Ratio')                   |   0.5778 |
-        | ('K', 'Beta')                           |  -0.3181 |
-        | ('K', 'Predicted Price-to-Earnings')    |  16.4525 |
-        | ('K', 'Mispricing')                     |   0.2711 |
-        | ('KHC', 'Price-to-Earnings')            |  13.5846 |
-        | ('KHC', 'Expected Growth')              |  -0.0025 |
-        | ('KHC', 'Payout Ratio')                 |   0.7037 |
-        | ('KHC', 'Beta')                         |   0.101  |
-        | ('KHC', 'Predicted Price-to-Earnings')  |  15.1732 |
-        | ('KHC', 'Mispricing')                   |  -0.1047 |
-        | ('KO', 'Price-to-Earnings')             |  25.2999 |
-        | ('KO', 'Expected Growth')               |   0.0678 |
-        | ('KO', 'Payout Ratio')                  |   0.7863 |
-        | ('KO', 'Beta')                          |   0.0507 |
-        | ('KO', 'Predicted Price-to-Earnings')   |  23.5547 |
-        | ('KO', 'Mispricing')                    |   0.0741 |
-        | ('MDLZ', 'Price-to-Earnings')           |  17.4488 |
-        | ('MDLZ', 'Expected Growth')             |   0.0826 |
-        | ('MDLZ', 'Payout Ratio')                |   0.5094 |
-        | ('MDLZ', 'Beta')                        |   0.1636 |
-        | ('MDLZ', 'Predicted Price-to-Earnings') |  15.8118 |
-        | ('MDLZ', 'Mispricing')                  |   0.1035 |
-        | ('PEP', 'Price-to-Earnings')            |  21.9965 |
-        | ('PEP', 'Expected Growth')              |   0.0494 |
-        | ('PEP', 'Payout Ratio')                 |   0.7548 |
-        | ('PEP', 'Beta')                         |   0.0216 |
-        | ('PEP', 'Predicted Price-to-Earnings')  |  21.817  |
-        | ('PEP', 'Mispricing')                   |   0.0082 |
-        | ('Regression', 'Intercept')             |  -0.7743 |
-        | ('Regression', 'Expected Growth')       |  77.5695 |
-        | ('Regression', 'Payout Ratio')          |  25.3281 |
-        | ('Regression', 'Beta')                  | -16.6498 |
-        | ('Regression', 'R Squared')             |   0.6487 |
-        | ('Regression', 'Observations')          |   8      |
+        |            |                             |     2024 |
+        |:-----------|:----------------------------|---------:|
+        | CPB        | Price-to-Earnings           |  24.7354 |
+        | CPB        | Expected Growth             |   0.0437 |
+        | CPB        | Payout Ratio                |   0.7848 |
+        | CPB        | Beta                        |  -0.1615 |
+        | CPB        | Predicted Price-to-Earnings |  25.1809 |
+        | CPB        | Mispricing                  |  -0.0177 |
+        | GIS        | Price-to-Earnings           |  13.0255 |
+        | GIS        | Expected Growth             |   0.0086 |
+        | GIS        | Payout Ratio                |   0.5859 |
+        | GIS        | Beta                        |  -0.2218 |
+        | GIS        | Predicted Price-to-Earnings |  18.4263 |
+        | GIS        | Mispricing                  |  -0.2931 |
+        | HSY        | Price-to-Earnings           |  15.5141 |
+        | HSY        | Expected Growth             |   0.0768 |
+        | HSY        | Payout Ratio                |   0.4884 |
+        | HSY        | Beta                        |   0.0874 |
+        | HSY        | Predicted Price-to-Earnings |  16.1007 |
+        | HSY        | Mispricing                  |  -0.0364 |
+        | K          | Price-to-Earnings           |  20.912  |
+        | K          | Expected Growth             |  -0.0349 |
+        | K          | Payout Ratio                |   0.5778 |
+        | K          | Beta                        |  -0.3181 |
+        | K          | Predicted Price-to-Earnings |  16.4525 |
+        | K          | Mispricing                  |   0.2711 |
+        | KHC        | Price-to-Earnings           |  13.5846 |
+        | KHC        | Expected Growth             |  -0.0025 |
+        | KHC        | Payout Ratio                |   0.7037 |
+        | KHC        | Beta                        |   0.101  |
+        | KHC        | Predicted Price-to-Earnings |  15.1732 |
+        | KHC        | Mispricing                  |  -0.1047 |
+        | KO         | Price-to-Earnings           |  25.2999 |
+        | KO         | Expected Growth             |   0.0678 |
+        | KO         | Payout Ratio                |   0.7863 |
+        | KO         | Beta                        |   0.0507 |
+        | KO         | Predicted Price-to-Earnings |  23.5547 |
+        | KO         | Mispricing                  |   0.0741 |
+        | MDLZ       | Price-to-Earnings           |  17.4488 |
+        | MDLZ       | Expected Growth             |   0.0826 |
+        | MDLZ       | Payout Ratio                |   0.5094 |
+        | MDLZ       | Beta                        |   0.1636 |
+        | MDLZ       | Predicted Price-to-Earnings |  15.8118 |
+        | MDLZ       | Mispricing                  |   0.1035 |
+        | PEP        | Price-to-Earnings           |  21.9965 |
+        | PEP        | Expected Growth             |   0.0494 |
+        | PEP        | Payout Ratio                |   0.7548 |
+        | PEP        | Beta                        |   0.0216 |
+        | PEP        | Predicted Price-to-Earnings |  21.817  |
+        | PEP        | Mispricing                  |   0.0082 |
+        | Regression | Intercept                   |  -0.7743 |
+        | Regression | Expected Growth             |  77.5695 |
+        | Regression | Payout Ratio                |  25.3281 |
+        | Regression | Beta                        | -16.6498 |
+        | Regression | R Squared                   |   0.6487 |
+        | Regression | Observations                |   8      |
         """
         check_option(
             "method", method, ("price_to_earnings", "price_to_book", "price_to_sales")
@@ -3804,24 +3804,24 @@ class ValuationModels:
 
         Which returns:
 
-        |                                        |   2021 |   2022 |   2023 |   2024 |   2025 |
-        |:---------------------------------------|-------:|-------:|-------:|-------:|-------:|
-        | ('AAPL', 'Industry Unlevered Beta')    | 1.1386 | 1.2488 | 1.227  | 1.1004 | 1.12   |
-        | ('AAPL', 'Debt to Equity')             | 0.0551 | 0.0539 | 0.0458 | 0.0339 | 0.0293 |
-        | ('AAPL', 'Tax Rate')                   | 0.133  | 0.162  | 0.1472 | 0.2409 | 0.1561 |
-        | ('AAPL', 'Bottom-Up Beta')             | 1.1929 | 1.3052 | 1.2749 | 1.1287 | 1.1477 |
-        | ('ASML.AS', 'Industry Unlevered Beta') | 1.3669 | 1.4989 | 1.8277 | 1.743  | 1.8275 |
-        | ('ASML.AS', 'Debt to Equity')          | 0.0158 | 0.0212 | 0.0172 | 0.0175 | 0.0076 |
-        | ('ASML.AS', 'Tax Rate')                | 0.1479 | 0.1471 | 0.1548 | 0.1816 | 0.1732 |
-        | ('ASML.AS', 'Bottom-Up Beta')          | 1.3853 | 1.5261 | 1.8543 | 1.768  | 1.8389 |
-        | ('KO', 'Industry Unlevered Beta')      | 0.7063 | 1.1155 | 1.2014 | 0.7018 | 0.51   |
-        | ('KO', 'Debt to Equity')               | 0.1733 | 0.1467 | 0.1698 | 0.17   | 0.1566 |
-        | ('KO', 'Tax Rate')                     | 0.2109 | 0.181  | 0.1736 | 0.1862 | 0.1788 |
-        | ('KO', 'Bottom-Up Beta')               | 0.8029 | 1.2496 | 1.37   | 0.7989 | 0.5756 |
-        | ('MSFT', 'Industry Unlevered Beta')    | 0.8935 | 1.1225 | 1.413  | 1.2725 | 1.22   |
-        | ('MSFT', 'Debt to Equity')             | 0.0399 | 0.0405 | 0.0312 | 0.0293 | 0.0302 |
-        | ('MSFT', 'Tax Rate')                   | 0.1383 | 0.1311 | 0.1898 | 0.1823 | 0.1763 |
-        | ('MSFT', 'Bottom-Up Beta')             | 0.9243 | 1.1619 | 1.4487 | 1.303  | 1.2504 |
+        |         |                         |   2021 |   2022 |   2023 |   2024 |   2025 |
+        |:--------|:------------------------|-------:|-------:|-------:|-------:|-------:|
+        | AAPL    | Industry Unlevered Beta | 1.1386 | 1.2488 | 1.227  | 1.1004 | 1.12   |
+        | AAPL    | Debt to Equity          | 0.0551 | 0.0539 | 0.0458 | 0.0339 | 0.0293 |
+        | AAPL    | Tax Rate                | 0.133  | 0.162  | 0.1472 | 0.2409 | 0.1561 |
+        | AAPL    | Bottom-Up Beta          | 1.1929 | 1.3052 | 1.2749 | 1.1287 | 1.1477 |
+        | ASML.AS | Industry Unlevered Beta | 1.3669 | 1.4989 | 1.8277 | 1.743  | 1.8275 |
+        | ASML.AS | Debt to Equity          | 0.0158 | 0.0212 | 0.0172 | 0.0175 | 0.0076 |
+        | ASML.AS | Tax Rate                | 0.1479 | 0.1471 | 0.1548 | 0.1816 | 0.1732 |
+        | ASML.AS | Bottom-Up Beta          | 1.3853 | 1.5261 | 1.8543 | 1.768  | 1.8389 |
+        | KO      | Industry Unlevered Beta | 0.7063 | 1.1155 | 1.2014 | 0.7018 | 0.51   |
+        | KO      | Debt to Equity          | 0.1733 | 0.1467 | 0.1698 | 0.17   | 0.1566 |
+        | KO      | Tax Rate                | 0.2109 | 0.181  | 0.1736 | 0.1862 | 0.1788 |
+        | KO      | Bottom-Up Beta          | 0.8029 | 1.2496 | 1.37   | 0.7989 | 0.5756 |
+        | MSFT    | Industry Unlevered Beta | 0.8935 | 1.1225 | 1.413  | 1.2725 | 1.22   |
+        | MSFT    | Debt to Equity          | 0.0399 | 0.0405 | 0.0312 | 0.0293 | 0.0302 |
+        | MSFT    | Tax Rate                | 0.1383 | 0.1311 | 0.1898 | 0.1823 | 0.1763 |
+        | MSFT    | Bottom-Up Beta          | 0.9243 | 1.1619 | 1.4487 | 1.303  | 1.2504 |
         """
         if region is not None:
             check_option("region", region, damodaran_model.INDUSTRY_REGIONS)
@@ -7981,32 +7981,32 @@ class ValuationModels:
 
         Which returns:
 
-        |                                         |   Periods = 5 |
-        |:----------------------------------------|--------------:|
-        | ('KO', 'Unlevered Cost of Capital')     |   0.0447      |
-        | ('KO', 'Cost of Debt')                  |   0.035       |
-        | ('KO', 'Tax Rate')                      |   0.1788      |
-        | ('KO', 'Unlevered Firm Value')          |   1.74415e+11 |
-        | ('KO', 'Present Value of Tax Shields')  |   2.67777e+10 |
-        | ('KO', 'Adjusted Present Value')        |   2.01193e+11 |
-        | ('KO', 'Equity Value')                  |   1.65745e+11 |
-        | ('KO', 'Intrinsic Value')               |  38.4291      |
-        | ('PEP', 'Unlevered Cost of Capital')    |   0.0482      |
-        | ('PEP', 'Cost of Debt')                 |   0.0225      |
-        | ('PEP', 'Tax Rate')                     |   0.1903      |
-        | ('PEP', 'Unlevered Firm Value')         |   3.43893e+11 |
-        | ('PEP', 'Present Value of Tax Shields') | nan           |
-        | ('PEP', 'Adjusted Present Value')       | nan           |
-        | ('PEP', 'Equity Value')                 | nan           |
-        | ('PEP', 'Intrinsic Value')              | nan           |
-        | ('T', 'Unlevered Cost of Capital')      |   0.0457      |
-        | ('T', 'Cost of Debt')                   |   0.0391      |
-        | ('T', 'Tax Rate')                       |   0.1341      |
-        | ('T', 'Unlevered Firm Value')           |   5.50618e+11 |
-        | ('T', 'Present Value of Tax Shields')   |   2.76518e+10 |
-        | ('T', 'Adjusted Present Value')         |   5.7827e+11  |
-        | ('T', 'Equity Value')                   |   4.04559e+11 |
-        | ('T', 'Intrinsic Value')                |  56.3531      |
+        |     |                              |   Periods = 5 |
+        |:----|:-----------------------------|--------------:|
+        | KO  | Unlevered Cost of Capital    |   0.0447      |
+        | KO  | Cost of Debt                 |   0.035       |
+        | KO  | Tax Rate                     |   0.1788      |
+        | KO  | Unlevered Firm Value         |   1.74415e+11 |
+        | KO  | Present Value of Tax Shields |   2.67777e+10 |
+        | KO  | Adjusted Present Value       |   2.01193e+11 |
+        | KO  | Equity Value                 |   1.65745e+11 |
+        | KO  | Intrinsic Value              |  38.4291      |
+        | PEP | Unlevered Cost of Capital    |   0.0482      |
+        | PEP | Cost of Debt                 |   0.0225      |
+        | PEP | Tax Rate                     |   0.1903      |
+        | PEP | Unlevered Firm Value         |   3.43893e+11 |
+        | PEP | Present Value of Tax Shields | nan           |
+        | PEP | Adjusted Present Value       | nan           |
+        | PEP | Equity Value                 | nan           |
+        | PEP | Intrinsic Value              | nan           |
+        | T   | Unlevered Cost of Capital    |   0.0457      |
+        | T   | Cost of Debt                 |   0.0391      |
+        | T   | Tax Rate                     |   0.1341      |
+        | T   | Unlevered Firm Value         |   5.50618e+11 |
+        | T   | Present Value of Tax Shields |   2.76518e+10 |
+        | T   | Adjusted Present Value       |   5.7827e+11  |
+        | T   | Equity Value                 |   4.04559e+11 |
+        | T   | Intrinsic Value              |  56.3531      |
         """
         validate_window("periods", periods, 1)
         if trailing is None and self._quarterly:
@@ -8845,20 +8845,20 @@ class ValuationModels:
 
         Which returns:
 
-        |                                        |   Company |   Peer Median |   Peer Mean |   Percentile |   Peers |
-        |:---------------------------------------|----------:|--------------:|------------:|-------------:|--------:|
-        | ('MSFT', 'Price-to-Earnings')          |   36.4636 |       30.6062 |     29.3028 |          0.7 |      10 |
-        | ('MSFT', 'EV-to-EBITDA')               |   22.9332 |       20.9841 |     19.0334 |          0.6 |      10 |
-        | ('MSFT', 'Price-to-Book')              |   10.8105 |        7.3435 |      6.5553 |          0.7 |      10 |
-        | ('MSFT', 'Price-to-Sales')             |   13.1802 |        6.2949 |      4.5172 |          1   |      10 |
-        | ('MSFT', 'Gross Margin')               |    0.6882 |        0.6508 |      0.6211 |          0.5 |      10 |
-        | ('MSFT', 'Operating Margin')           |    0.4562 |        0.1875 |      0.2187 |          1   |      10 |
-        | ('MSFT', 'Net Profit Margin')          |    0.3615 |        0.1602 |      0.1816 |          1   |      10 |
-        | ('MSFT', 'Return on Equity')           |    0.3328 |        0.2406 |      0.3172 |          0.6 |      10 |
-        | ('MSFT', 'Return on Invested Capital') |    0.2576 |        0.1339 |      0.1691 |          0.8 |      10 |
-        | ('MSFT', 'Revenue Growth')             |    0.1493 |        0.0962 |      0.1108 |          0.8 |      10 |
-        | ('MSFT', 'Debt-to-Equity')             |    0.3266 |        0.22   |      0.9011 |          0.6 |      10 |
-        | ('MSFT', 'Dividend Yield')             |    0.0065 |        0.008  |      0.009  |          0.5 |      10 |
+        |      |                            |   Company |   Peer Median |   Peer Mean |   Percentile |   Peers |
+        |:-----|:---------------------------|----------:|--------------:|------------:|-------------:|--------:|
+        | MSFT | Price-to-Earnings          |   36.4636 |       30.6062 |     29.3028 |          0.7 |      10 |
+        | MSFT | EV-to-EBITDA               |   22.9332 |       20.9841 |     19.0334 |          0.6 |      10 |
+        | MSFT | Price-to-Book              |   10.8105 |        7.3435 |      6.5553 |          0.7 |      10 |
+        | MSFT | Price-to-Sales             |   13.1802 |        6.2949 |      4.5172 |          1   |      10 |
+        | MSFT | Gross Margin               |    0.6882 |        0.6508 |      0.6211 |          0.5 |      10 |
+        | MSFT | Operating Margin           |    0.4562 |        0.1875 |      0.2187 |          1   |      10 |
+        | MSFT | Net Profit Margin          |    0.3615 |        0.1602 |      0.1816 |          1   |      10 |
+        | MSFT | Return on Equity           |    0.3328 |        0.2406 |      0.3172 |          0.6 |      10 |
+        | MSFT | Return on Invested Capital |    0.2576 |        0.1339 |      0.1691 |          0.8 |      10 |
+        | MSFT | Revenue Growth             |    0.1493 |        0.0962 |      0.1108 |          0.8 |      10 |
+        | MSFT | Debt-to-Equity             |    0.3266 |        0.22   |      0.9011 |          0.6 |      10 |
+        | MSFT | Dividend Yield             |    0.0065 |        0.008  |      0.009  |          0.5 |      10 |
         """
         if self._peer_function is None:
             raise InvalidArgumentError(

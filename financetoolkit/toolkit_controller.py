@@ -4459,13 +4459,13 @@ class Toolkit:
 
         Which returns:
 
-        |                                                               |   Salary |   Incentive Plan Compensation |
-        |:--------------------------------------------------------------|---------:|------------------------------:|
-        | (2025, 'Douglas Petno Co-CEO, Commercial & Investment Bank')  |  1000000 |                      26500000 |
-        | (2025, 'James Dimon Chairman and CEO')                        |  1500000 |                      41500000 |
-        | (2025, 'Jeremy Barnum CFO')                                   |  1000000 |                      18500000 |
-        | (2025, 'Mary Callahan Erdoes CEO, Asset & Wealth Management') |  1000000 |                      30000000 |
-        | (2025, 'Troy Rohrbaugh Co-CEO, Commercial & Investment Bank') |  1000000 |                      26500000 |
+        |      |                                                     |   Salary |   Incentive Plan Compensation |
+        |:-----|:----------------------------------------------------|---------:|------------------------------:|
+        | 2025 | Douglas Petno Co-CEO, Commercial & Investment Bank  |  1000000 |                      26500000 |
+        | 2025 | James Dimon Chairman and CEO                        |  1500000 |                      41500000 |
+        | 2025 | Jeremy Barnum CFO                                   |  1000000 |                      18500000 |
+        | 2025 | Mary Callahan Erdoes CEO, Asset & Wealth Management |  1000000 |                      30000000 |
+        | 2025 | Troy Rohrbaugh Co-CEO, Commercial & Investment Bank |  1000000 |                      26500000 |
         """
         if not self._api_key:
             self._missing_api_key_message()
@@ -5890,34 +5890,34 @@ class Toolkit:
 
         Which returns:
 
-        |                                         | Previous Grade   | New Grade      | Action   |
-        |:----------------------------------------|:-----------------|:---------------|:---------|
-        | ('2025-10-01', 'Barclays')              | Equal Weight     | Equal Weight   | Maintain |
-        | ('2025-10-01', 'JP Morgan')             | Overweight       | Overweight     | Maintain |
-        | ('2025-10-01', 'Morgan Stanley')        | Equal Weight     | Equal Weight   | Maintain |
-        | ('2025-10-01', 'Needham')               | Buy              | Buy            | Maintain |
-        | ('2025-10-01', 'Piper Sandler')         | Overweight       | Overweight     | Maintain |
-        | ('2025-10-01', 'Stifel')                | Hold             | Hold           | Maintain |
-        | ('2025-10-01', 'Telsey Advisory Group') | Market Perform   | Market Perform | Maintain |
-        | ('2025-10-01', 'Truist Securities')     | Buy              | Buy            | Maintain |
-        | ('2025-10-02', 'Keybanc')               | Sector Weight    | Overweight     | Upgrade  |
-        | ('2025-11-13', 'Wells Fargo')           | Equal Weight     | Overweight     | Upgrade  |
-        | ('2025-12-09', 'Citigroup')             | Neutral          | Neutral        | Maintain |
-        | ('2025-12-10', 'Telsey Advisory Group') | Market Perform   | Market Perform | Maintain |
-        | ('2025-12-12', 'BTIG')                  | Buy              | Buy            | Maintain |
-        | ('2025-12-19', 'B of A Securities')     | Buy              | Buy            | Maintain |
-        | ('2025-12-19', 'Barclays')              | Equal Weight     | Equal Weight   | Maintain |
-        | ('2025-12-19', 'Bernstein')             | Outperform       | Outperform     | Maintain |
-        | ('2025-12-19', 'Citigroup')             | Neutral          | Neutral        | Maintain |
-        | ('2025-12-19', 'Goldman Sachs')         | Buy              | Buy            | Maintain |
-        | ('2025-12-19', 'Guggenheim')            | Buy              | Buy            | Maintain |
-        | ('2025-12-19', 'Needham')               | Buy              | Buy            | Maintain |
-        | ('2025-12-19', 'Piper Sandler')         | Overweight       | Overweight     | Maintain |
-        | ('2025-12-19', 'Stifel')                | Hold             | Hold           | Maintain |
-        | ('2025-12-19', 'Telsey Advisory Group') | Market Perform   | Market Perform | Maintain |
-        | ('2025-12-19', 'Truist Securities')     | Buy              | Buy            | Maintain |
-        | ('2025-12-19', 'UBS')                   | Neutral          | Neutral        | Maintain |
-        | ('2025-12-19', 'Wells Fargo')           | Overweight       | Overweight     | Maintain |
+        |            |                       | Previous Grade   | New Grade      | Action   |
+        |:-----------|:----------------------|:-----------------|:---------------|:---------|
+        | 2025-10-01 | Barclays              | Equal Weight     | Equal Weight   | Maintain |
+        | 2025-10-01 | JP Morgan             | Overweight       | Overweight     | Maintain |
+        | 2025-10-01 | Morgan Stanley        | Equal Weight     | Equal Weight   | Maintain |
+        | 2025-10-01 | Needham               | Buy              | Buy            | Maintain |
+        | 2025-10-01 | Piper Sandler         | Overweight       | Overweight     | Maintain |
+        | 2025-10-01 | Stifel                | Hold             | Hold           | Maintain |
+        | 2025-10-01 | Telsey Advisory Group | Market Perform   | Market Perform | Maintain |
+        | 2025-10-01 | Truist Securities     | Buy              | Buy            | Maintain |
+        | 2025-10-02 | Keybanc               | Sector Weight    | Overweight     | Upgrade  |
+        | 2025-11-13 | Wells Fargo           | Equal Weight     | Overweight     | Upgrade  |
+        | 2025-12-09 | Citigroup             | Neutral          | Neutral        | Maintain |
+        | 2025-12-10 | Telsey Advisory Group | Market Perform   | Market Perform | Maintain |
+        | 2025-12-12 | BTIG                  | Buy              | Buy            | Maintain |
+        | 2025-12-19 | B of A Securities     | Buy              | Buy            | Maintain |
+        | 2025-12-19 | Barclays              | Equal Weight     | Equal Weight   | Maintain |
+        | 2025-12-19 | Bernstein             | Outperform       | Outperform     | Maintain |
+        | 2025-12-19 | Citigroup             | Neutral          | Neutral        | Maintain |
+        | 2025-12-19 | Goldman Sachs         | Buy              | Buy            | Maintain |
+        | 2025-12-19 | Guggenheim            | Buy              | Buy            | Maintain |
+        | 2025-12-19 | Needham               | Buy              | Buy            | Maintain |
+        | 2025-12-19 | Piper Sandler         | Overweight       | Overweight     | Maintain |
+        | 2025-12-19 | Stifel                | Hold             | Hold           | Maintain |
+        | 2025-12-19 | Telsey Advisory Group | Market Perform   | Market Perform | Maintain |
+        | 2025-12-19 | Truist Securities     | Buy              | Buy            | Maintain |
+        | 2025-12-19 | UBS                   | Neutral          | Neutral        | Maintain |
+        | 2025-12-19 | Wells Fargo           | Overweight       | Overweight     | Maintain |
         """
         if not self._api_key:
             self._missing_api_key_message()

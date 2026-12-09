@@ -884,10 +884,10 @@ class StationarityEconometrics:
 
         Which returns:
 
-        |               |   Engle-Granger Statistic |   P-Value |   Critical Value 5% | Cointegrated (5%)   |
-        |:--------------|--------------------------:|----------:|--------------------:|:--------------------|
-        | ('KO', 'PEP') |                   -1.0287 |    0.8973 |              -3.341 | False               |
-        | ('PEP', 'KO') |                   -2.0562 |    0.4993 |              -3.341 | False               |
+        |     |     |   Engle-Granger Statistic |   P-Value |   Critical Value 5% | Cointegrated (5%)   |
+        |:----|:----|--------------------------:|----------:|--------------------:|:--------------------|
+        | KO  | PEP |                   -1.0287 |    0.8973 |              -3.341 | False               |
+        | PEP | KO  |                   -2.0562 |    0.4993 |              -3.341 | False               |
         """
         check_option(
             "method", method, ("engle_granger", "phillips_ouliaris", "gregory_hansen")
@@ -1274,10 +1274,10 @@ class StationarityEconometrics:
 
         Which returns:
 
-        |               |   Intercept |   Slope |   Slope Standard Error |   Slope P-Value |
-        |:--------------|------------:|--------:|-----------------------:|----------------:|
-        | ('KO', 'PEP') |      35.951 |  0.1389 |                 0.0687 |          0.0431 |
-        | ('PEP', 'KO') |     117.559 |  0.4902 |                 0.2451 |          0.0455 |
+        |     |     |   Intercept |   Slope |   Slope Standard Error |   Slope P-Value |
+        |:----|:----|------------:|--------:|-----------------------:|----------------:|
+        | KO  | PEP |      35.951 |  0.1389 |                 0.0687 |          0.0431 |
+        | PEP | KO  |     117.559 |  0.4902 |                 0.2451 |          0.0455 |
         """
         check_option(
             "method",
@@ -1430,10 +1430,10 @@ class StationarityEconometrics:
 
         Which returns:
 
-        |               |   F Statistic |   F Upper Bound 5% | Bounds Decision (5%)   |   Long-Run Coefficient |
-        |:--------------|--------------:|-------------------:|:-----------------------|-----------------------:|
-        | ('KO', 'PEP') |        0.1158 |               5.73 | Not Cointegrated       |                 0.0174 |
-        | ('PEP', 'KO') |        1.5994 |               5.73 | Not Cointegrated       |                -0.5913 |
+        |     |     |   F Statistic |   F Upper Bound 5% | Bounds Decision (5%)   |   Long-Run Coefficient |
+        |:----|:----|--------------:|-------------------:|:-----------------------|-----------------------:|
+        | KO  | PEP |        0.1158 |               5.73 | Not Cointegrated       |                 0.0174 |
+        | PEP | KO  |        1.5994 |               5.73 | Not Cointegrated       |                -0.5913 |
         """
         period = period if period else "daily"
         prices = self._get_series_column(period, column)
@@ -1673,10 +1673,10 @@ class StationarityEconometrics:
 
         Which returns:
 
-        |                  |   F-Statistic |   P-Value | Granger-Causes (5%)   |
-        |:-----------------|--------------:|----------:|:----------------------|
-        | ('CLUSD', 'XLE') |        4.2749 |    0.0007 | True                  |
-        | ('XLE', 'CLUSD') |        1.5533 |    0.1705 | False                 |
+        |       |       |   F-Statistic |   P-Value | Granger-Causes (5%)   |
+        |:------|:------|--------------:|----------:|:----------------------|
+        | CLUSD | XLE   |        4.2749 |    0.0007 | True                  |
+        | XLE   | CLUSD |        1.5533 |    0.1705 | False                 |
         """
         period = period if period else "daily"
         returns = self._get_series_column(period, column)
@@ -2329,12 +2329,12 @@ class StationarityEconometrics:
 
         Which returns:
 
-        |             | Start                 | End                   |   Duration | Peak Date             |   Peak Statistic |
-        |:------------|:----------------------|:----------------------|-----------:|:----------------------|-----------------:|
-        | ('NVDA', 1) | 2020-08-03/2020-08-09 | 2020-09-07/2020-09-13 |          6 | 2020-08-24/2020-08-30 |           1.0849 |
-        | ('NVDA', 2) | 2021-10-25/2021-10-31 | 2021-12-27/2022-01-02 |         10 | 2021-11-15/2021-11-21 |           1.409  |
-        | ('NVDA', 3) | 2023-05-22/2023-05-28 | 2023-07-31/2023-08-06 |         11 | 2023-06-12/2023-06-18 |           1.0915 |
-        | ('NVDA', 4) | 2024-01-29/2024-02-04 | 2025-01-20/2025-01-26 |         52 | 2024-06-10/2024-06-16 |           1.5086 |
+        |      |   | Start                 | End                   |   Duration | Peak Date             |   Peak Statistic |
+        |:-----|:--|:----------------------|:----------------------|-----------:|:----------------------|-----------------:|
+        | NVDA | 1 | 2020-08-03/2020-08-09 | 2020-09-07/2020-09-13 |          6 | 2020-08-24/2020-08-30 |           1.0849 |
+        | NVDA | 2 | 2021-10-25/2021-10-31 | 2021-12-27/2022-01-02 |         10 | 2021-11-15/2021-11-21 |           1.409  |
+        | NVDA | 3 | 2023-05-22/2023-05-28 | 2023-07-31/2023-08-06 |         11 | 2023-06-12/2023-06-18 |           1.0915 |
+        | NVDA | 4 | 2024-01-29/2024-02-04 | 2025-01-20/2025-01-26 |         52 | 2024-06-10/2024-06-16 |           1.5086 |
         """
         period = period if period else "daily"
         levels = self._get_levels(period, column, log_prices, include_benchmark)

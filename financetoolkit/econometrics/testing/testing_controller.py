@@ -329,11 +329,11 @@ class TestingEconometrics:
 
         Which returns:
 
-        |                  |   t-Statistic |   Degrees of Freedom |   P-Value |   Mean A |   Mean B |
-        |:-----------------|--------------:|---------------------:|----------:|---------:|---------:|
-        | ('MSFT', 'ORCL') |       -0.5252 |              2176.18 |    0.5995 |   0.0008 |   0.0012 |
-        | ('MSFT', 'SAP')  |        0.141  |              2504.08 |    0.8879 |   0.0008 |   0.0007 |
-        | ('ORCL', 'SAP')  |        0.6315 |              2210.58 |    0.5278 |   0.0012 |   0.0007 |
+        |      |      |   t-Statistic |   Degrees of Freedom |   P-Value |   Mean A |   Mean B |
+        |:-----|:-----|--------------:|---------------------:|----------:|---------:|---------:|
+        | MSFT | ORCL |       -0.5252 |              2176.18 |    0.5995 |   0.0008 |   0.0012 |
+        | MSFT | SAP  |        0.141  |              2504.08 |    0.8879 |   0.0008 |   0.0007 |
+        | ORCL | SAP  |        0.6315 |              2210.58 |    0.5278 |   0.0012 |   0.0007 |
         """
         check_option("method", method, hypothesis_testing_model.TWO_SAMPLE_METHODS)
 

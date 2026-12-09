@@ -1807,7 +1807,7 @@ class ForecastingEconometrics:
 
         Which returns:
 
-        |   Horizon |   ('^VIX', '^VIX') |   ('^VIX', '^OVX') |   ('^OVX', '^VIX') |   ('^OVX', '^OVX') |
+        |   Horizon |   ^VIX ^VIX        |   ^VIX ^OVX        |   ^OVX ^VIX        |   ^OVX ^OVX        |
         |----------:|-------------------:|-------------------:|-------------------:|-------------------:|
         |         0 |             1.8147 |             1.122  |             0      |             2.4283 |
         |         1 |             1.6949 |             1.1722 |             0.0222 |             2.2316 |
@@ -1954,7 +1954,7 @@ class ForecastingEconometrics:
 
         Which returns:
 
-        |   Horizon |   ('^VIX', '^VIX') |   ('^VIX', '^GVZ') |   ('^GVZ', '^VIX') |   ('^GVZ', '^GVZ') |
+        |   Horizon |   ^VIX ^VIX        |   ^VIX ^GVZ        |   ^GVZ ^VIX        |   ^GVZ ^GVZ        |
         |----------:|-------------------:|-------------------:|-------------------:|-------------------:|
         |         1 |             1      |             0      |             0.1846 |             0.8154 |
         |         2 |             1      |             0      |             0.194  |             0.806  |
@@ -2483,11 +2483,11 @@ class ForecastingEconometrics:
 
         Which returns:
 
-        |                      |   RMSE |
-        |:---------------------|-------:|
-        | ('IVV', 'VOO')       | 0.0004 |
-        | ('IVV', 'Benchmark') | 0.0009 |
-        | ('VOO', 'Benchmark') | 0.001  |
+        |     |           |   RMSE |
+        |:----|:----------|-------:|
+        | IVV | VOO       | 0.0004 |
+        | IVV | Benchmark | 0.0009 |
+        | VOO | Benchmark | 0.001  |
         """
         check_option("method", method, ("rmse", "mae"))
 
@@ -3445,16 +3445,16 @@ class ForecastingEconometrics:
 
         Which returns:
 
-        |                    |   Average Loss |   MCS P-Value | In Confidence Set   |   Rank |
-        |:-------------------|---------------:|--------------:|:--------------------|-------:|
-        | ('QQQ', 'gjr')     |        -7.7142 |         1     | True                |      1 |
-        | ('QQQ', 'garch')   |        -7.68   |         0.115 | True                |      2 |
-        | ('QQQ', 'ewma')    |        -7.67   |         0.115 | True                |      3 |
-        | ('QQQ', 'rolling') |        -7.6442 |         0.088 | False               |      4 |
-        | ('TLT', 'ewma')    |        -8.2518 |         1     | True                |      1 |
-        | ('TLT', 'gjr')     |        -8.2426 |         0.598 | True                |      2 |
-        | ('TLT', 'garch')   |        -8.2414 |         0.598 | True                |      3 |
-        | ('TLT', 'rolling') |        -8.2155 |         0.095 | False               |      4 |
+        |     |         |   Average Loss |   MCS P-Value | In Confidence Set   |   Rank |
+        |:----|:--------|---------------:|--------------:|:--------------------|-------:|
+        | QQQ | gjr     |        -7.7142 |         1     | True                |      1 |
+        | QQQ | garch   |        -7.68   |         0.115 | True                |      2 |
+        | QQQ | ewma    |        -7.67   |         0.115 | True                |      3 |
+        | QQQ | rolling |        -7.6442 |         0.088 | False               |      4 |
+        | TLT | ewma    |        -8.2518 |         1     | True                |      1 |
+        | TLT | gjr     |        -8.2426 |         0.598 | True                |      2 |
+        | TLT | garch   |        -8.2414 |         0.598 | True                |      3 |
+        | TLT | rolling |        -8.2155 |         0.095 | False               |      4 |
         """
         validate_alpha(alpha)
         period = period if period else "daily"

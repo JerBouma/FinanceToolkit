@@ -779,10 +779,10 @@ class Models(
 
         Which returns:
 
-        |                                      |   Mean IC |   IC Standard Deviation |   IC Information Ratio |   t-Statistic |   P-Value |   IC Skewness |   IC Kurtosis |   Positive Share |   Observations |   Top Minus Bottom |   Annualized Alpha |    Beta |   Quantile Turnover |   Rank Autocorrelation |
-        |:-------------------------------------|----------:|------------------------:|-----------------------:|--------------:|----------:|--------------:|--------------:|-----------------:|---------------:|-------------------:|-------------------:|--------:|--------------------:|-----------------------:|
-        | ('get_piotroski_score', '12 Months') |   -0.1676 |                  0.323  |                -0.5189 |       -5.1631 |    0      |        0.6207 |        0.2244 |           0.2323 |             99 |            -0.188  |             0.011  | -0.3713 |              0.081  |                 0.9331 |
-        | ('get_altman_z_score', '12 Months')  |    0.1218 |                  0.3919 |                 0.3107 |        3.0918 |    0.0026 |       -0.5604 |       -0.2424 |           0.6465 |             99 |             0.1604 |            -0.1645 |  1.3172 |              0.0256 |                 0.9939 |
+        |                     |           |   Mean IC |   IC Standard Deviation |   IC Information Ratio |   t-Statistic |   P-Value |   IC Skewness |   IC Kurtosis |   Positive Share |   Observations |   Top Minus Bottom |   Annualized Alpha |    Beta |   Quantile Turnover |   Rank Autocorrelation |
+        |:--------------------|:----------|----------:|------------------------:|-----------------------:|--------------:|----------:|--------------:|--------------:|-----------------:|---------------:|-------------------:|-------------------:|--------:|--------------------:|-----------------------:|
+        | get_piotroski_score | 12 Months |   -0.1676 |                  0.323  |                -0.5189 |       -5.1631 |    0      |        0.6207 |        0.2244 |           0.2323 |             99 |            -0.188  |             0.011  | -0.3713 |              0.081  |                 0.9331 |
+        | get_altman_z_score  | 12 Months |    0.1218 |                  0.3919 |                 0.3107 |        3.0918 |    0.0026 |       -0.5604 |       -0.2424 |           0.6465 |             99 |             0.1604 |            -0.1645 |  1.3172 |              0.0256 |                 0.9939 |
         """
         # The scores count from the day their figures were filed, whether or not the Toolkit is
         # point in time, so that no return of the analysis uses figures that were not public yet.

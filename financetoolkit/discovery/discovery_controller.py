@@ -3583,13 +3583,13 @@ class Discovery:
 
         Which returns:
 
-        |                                | Period   |   ESG Score |
-        |:-------------------------------|:---------|------------:|
-        | (2024, 'ADVERTISING AGENCIES') | Q1       |       66.31 |
-        | (2024, 'ADVERTISING AGENCIES') | Q3       |       67.02 |
-        | (2024, 'ADVERTISING AGENCIES') | FY       |       63.89 |
-        | (2024, 'ADVERTISING AGENCIES') | Q2       |       65.86 |
-        | (2024, 'AEROSPACE & DEFENSE')  | Q3       |       65.74 |
+        |      |                      | Period   |   ESG Score |
+        |:-----|:---------------------|:---------|------------:|
+        | 2024 | ADVERTISING AGENCIES | Q1       |       66.31 |
+        | 2024 | ADVERTISING AGENCIES | Q3       |       67.02 |
+        | 2024 | ADVERTISING AGENCIES | FY       |       63.89 |
+        | 2024 | ADVERTISING AGENCIES | Q2       |       65.86 |
+        | 2024 | AEROSPACE & DEFENSE  | Q3       |       65.74 |
         """
         if year is not None and (
             isinstance(year, bool) or not isinstance(year, numbers.Integral)

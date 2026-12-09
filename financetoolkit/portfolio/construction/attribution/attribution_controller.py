@@ -304,27 +304,39 @@ class AttributionConstruction:
                 "PortfolioConstruction class."
             )
 
-        funds = self._fund_function(by, assets)
+        # The fund data is asked only of the assets the profiles do not mark as stocks, so
+        # a stock is not reported as missing fund weightings it never has. Without profiles
+        # (no API key) every asset is asked, as the fund data tells the funds apart, and
+        # the stocks among them raise the error of the profiles, which is not retried.
+        profile_error = None
+        try:
+            self._get_profile(alternative)
+            known_stocks = self._get_known_stocks(assets)
+        except ValueError as error:
+            profile_error, known_stocks = error, []
+        candidates = [asset for asset in assets if asset not in known_stocks]
+        funds = self._fund_function(by, candidates) if candidates else None
         exposures: dict[str, pd.Series] = {}
-        stocks = []
+        stocks = list(known_stocks)
+        without_exposure = []
 
-        for asset in assets:
+        for asset in candidates:
             if funds is not None and asset in funds.columns:
                 exposure = self._get_fund_exposure(funds[asset], by)
                 if not exposure.empty:
                     exposures[asset] = exposure
                     continue
-            stocks.append(asset)
+            without_exposure.append(asset)
 
-        if stocks and by != "holdings":
+        if without_exposure and by != "holdings":
             # A fund without weightings of this kind (a gold fund has no countries) is not
             # classified by its profile, which holds where the fund itself is registered or
             # the sector of its manager, so it counts as "Unclassified". Only ETFs and funds
             # have fund information.
-            information = self._fund_function("information", stocks)
+            information = self._fund_function("information", without_exposure)
             funds_without = [
                 asset
-                for asset in stocks
+                for asset in without_exposure
                 if information is not None and asset in information.columns
             ]
             if funds_without:
@@ -334,13 +346,18 @@ class AttributionConstruction:
                     by,
                     ", ".join(funds_without),
                 )
-            stocks = [asset for asset in stocks if asset not in funds_without]
+            without_exposure = [
+                asset for asset in without_exposure if asset not in funds_without
+            ]
+        stocks = [asset for asset in assets if asset in stocks + without_exposure]
 
         if stocks:
             if by == "holdings":
                 for asset in stocks:
                     exposures[asset] = pd.Series({asset: 1.0})
             else:
+                if profile_error is not None:
+                    raise profile_error
                 classification = self._get_classification(
                     stocks,
                     "Sector" if by == "sector" else "Country",

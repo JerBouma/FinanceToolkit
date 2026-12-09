@@ -78,8 +78,9 @@ def get_fund_weights(
 
     The sectors a fund names as an index provider does (Information Technology, Financials)
     are named as those of a stock's profile and of `SECTOR_ETFS` (Technology, Financial
-    Services), see `SECTOR_NAMES`. The data of the caller's own tickers is read from its Toolkit, so it is retrieved once;
-    other funds (a benchmark) come from a Toolkit of their own.
+    Services), see `SECTOR_NAMES`. The data of all of the caller's own tickers is read from
+    its Toolkit, so it is retrieved once; other funds (a benchmark), or some of the own
+    tickers, come from a Toolkit of their own.
 
     Args:
         kind (str): The weights to retrieve. Options are: "sector" (sector weightings),
@@ -104,9 +105,12 @@ def get_fund_weights(
     # using them reports once, rather than every request.
     if not api_key:
         return pd.DataFrame()
+    # The own data covers every ticker of the Toolkit, stocks included, each of which
+    # would be reported as without fund data; other tickers, or some of the own, get a
+    # Toolkit of their own, which shares the cache.
     fund_data = (
         own_fund_data
-        if set(tickers) <= set(own_tickers)
+        if set(tickers) == set(own_tickers)
         else other_toolkit(tickers, start, end)._collect_fund_data  # noqa: SLF001
     )
     if kind == "sector":

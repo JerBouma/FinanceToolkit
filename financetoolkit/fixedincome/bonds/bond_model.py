@@ -289,7 +289,9 @@ def get_bond_price(
     A yield of zero, a coupon rate of zero (a zero-coupon bond) and a negative yield
     are all handled correctly; only a yield of $$-m$$ (as a decimal) or below is undefined.
 
-    For more information, see: https://en.wikipedia.org/wiki/Bond_valuation
+    For more information, see:
+
+    - Fabozzi, F.J. (2016). "Bond Markets, Analysis, and Strategies." Pearson, 9th edition.
 
     Referenced against:
     - QuantLib, BondFunctions.cleanPrice: https://www.quantlib.org/reference/struct_quant_lib_1_1_bond_functions.html
@@ -360,7 +362,9 @@ def get_effective_yield(coupon_rate: float, frequency: int) -> float:
 
     where m = frequency.
 
-    For more information, see: https://en.wikipedia.org/wiki/Effective_interest_rate
+    For more information, see:
+
+    - Fabozzi, F.J. (2016). "Bond Markets, Analysis, and Strategies." Pearson, 9th edition.
 
     Args:
         coupon_rate (float): The annual coupon rate (in decimal).
@@ -471,7 +475,9 @@ def get_yield_to_call(
     call date, $$t_c = `years_to_call` * m$$ is the time of the call and $$a_c$$ is the elapsed
     fraction of the coupon period the call date falls in (0 when it is a coupon date).
 
-    For more information, see: https://www.investopedia.com/terms/y/yieldtocall.asp
+    For more information, see:
+
+    - Fabozzi, F.J. (2016). "Bond Markets, Analysis, and Strategies." Pearson, 9th edition.
 
     Referenced against:
     - QuantLib, BondFunctions.yield: https://www.quantlib.org/reference/struct_quant_lib_1_1_bond_functions.html
@@ -598,7 +604,9 @@ def get_yield_to_worst(
     where YTM is the yield to maturity and $$YTC_min$$ the lowest of the yields $$YTC_1$$ to $$YTC_k$$, with
     $$YTC_j$$ the yield to the j-th call date at its call price, see `get_yield_to_call`.
 
-    For more information, see: https://www.investopedia.com/terms/y/yieldtoworst.asp
+    For more information, see:
+
+    - Fabozzi, F.J. (2016). "Bond Markets, Analysis, and Strategies." Pearson, 9th edition.
 
     Args:
         par_value (float): The face value of the bond.
@@ -710,7 +718,10 @@ def get_macaulays_duration(
     $$PV(CF_i)$$ is its present value, discounted at $$(1 + y / m)^(t_i)$$. On a coupon date the
     dirty price equals the price `get_bond_price` returns.
 
-    For more information, see: https://en.wikipedia.org/wiki/Bond_duration#Macaulay_duration
+    For more information, see:
+
+    - Macaulay, F.R. (1938). "Some Theoretical Problems Suggested by the Movements of Interest Rates, Bond Yields
+    and Stock Prices in the United States Since 1856." National Bureau of Economic Research.
 
     Referenced against:
     - QuantLib, BondFunctions.duration: https://www.quantlib.org/reference/struct_quant_lib_1_1_bond_functions.html
@@ -767,7 +778,9 @@ def get_modified_duration(
     change for a one unit (100 percentage point) change in yield, so a modified duration
     of 4.18 implies a 4.18% price fall for a 100 basis point rise in yield.
 
-    For more information, see: https://en.wikipedia.org/wiki/Bond_duration#Modified_duration
+    For more information, see:
+
+    - Hicks, J.R. (1939). "Value and Capital." Oxford University Press.
 
     Referenced against:
     - QuantLib, BondFunctions.duration: https://www.quantlib.org/reference/struct_quant_lib_1_1_bond_functions.html
@@ -826,7 +839,9 @@ def get_effective_duration(
     full (dirty) prices, as for modified duration; on a coupon date they equal the price
     `get_bond_price` returns.
 
-    For more information, see: https://en.wikipedia.org/wiki/Bond_duration#Effective_duration
+    For more information, see:
+
+    - Fabozzi, F.J. (2007). "Fixed Income Analysis." 2nd edition, CFA Institute Investment Series, Wiley.
 
     Args:
         par_value (float): The face value of the bond.
@@ -931,7 +946,9 @@ def get_dv01(par_value, coupon_rate, years_to_maturity, yield_to_maturity, frequ
     Numerically this equals Modified Duration * Dirty Price / 10,000; the accrued
     interest does not move with the yield, so the clean and dirty price changes are equal.
 
-    For more information, see: https://en.wikipedia.org/wiki/Bond_duration#DV01
+    For more information, see:
+
+    - Fabozzi, F.J. (2007). "Fixed Income Analysis." 2nd edition, CFA Institute Investment Series, Wiley.
 
     Args:
         par_value (float): The face value of the bond.
@@ -991,7 +1008,11 @@ def get_convexity(
     %ΔPrice ≈ -Modified Duration * Δy + 0.5 * Convexity * Δy^2 — see
     `get_taylor_price_change`.
 
-    For more information, see: https://en.wikipedia.org/wiki/Bond_convexity
+    For more information, see:
+
+    - Redington, F.M. (1952). "Review of the Principles of Life-office Valuations." Journal of the Institute of
+    Actuaries, 78(3), 286-340.
+    - Fabozzi, F.J. (2007). "Fixed Income Analysis." 2nd edition, CFA Institute Investment Series, Wiley.
 
     Referenced against:
     - QuantLib, BondFunctions.convexity: https://www.quantlib.org/reference/struct_quant_lib_1_1_bond_functions.html
@@ -1129,7 +1150,9 @@ def get_z_spread(
     iteratively using the secant method — the same numerical approach used by
     `get_yield_to_maturity`.
 
-    For more information, see: https://en.wikipedia.org/wiki/Z-spread
+    For more information, see:
+
+    - Fabozzi, F.J. (2016). "Bond Markets, Analysis, and Strategies." Pearson, 9th edition.
 
     Shares similar logic:
     - QuantLib, BondFunctions.zSpread: https://www.quantlib.org/reference/struct_quant_lib_1_1_bond_functions.html
@@ -1214,7 +1237,9 @@ def get_bond_equivalent_yield(discount_yield: float, days_to_maturity: float) ->
     A 365-day year is assumed throughout; the Treasury substitutes 366 when the holding
     period spans a 29 February, which shifts the result by well under a basis point.
 
-    For more information, see: https://en.wikipedia.org/wiki/Bond_equivalent_yield
+    For more information, see:
+
+    - Fabozzi, F.J. (2016). "Bond Markets, Analysis, and Strategies." Pearson, 9th edition.
 
     Args:
         discount_yield (float): The money-market discount yield of the instrument (in decimal).
@@ -1295,7 +1320,10 @@ def get_key_rate_duration(
     (dirty) prices, as for `get_modified_duration`, and the spot rates are read as
     nominal annual rates compounded `frequency` times per year.
 
-    For more information, see: https://en.wikipedia.org/wiki/Key_rate_duration
+    For more information, see:
+
+    - Ho, T.S.Y. (1992). "Key Rate Durations: Measures of Interest Rate Risks." The Journal of Fixed Income, 2(2),
+    29-44.
 
     Args:
         par_value (float): The face value of the bond.
@@ -1385,7 +1413,11 @@ def get_taylor_price_change(
     returns. This function calls `get_modified_duration` and `get_convexity` directly rather than
     recomputing them.
 
-    For more information, see: https://en.wikipedia.org/wiki/Bond_convexity
+    For more information, see:
+
+    - Redington, F.M. (1952). "Review of the Principles of Life-office Valuations." Journal of the Institute of
+    Actuaries, 78(3), 286-340.
+    - Fabozzi, F.J. (2007). "Fixed Income Analysis." 2nd edition, CFA Institute Investment Series, Wiley.
 
     Args:
         par_value (float): The face value of the bond.
@@ -1477,7 +1509,7 @@ def get_amortizing_cash_flows(
     par value is the principal outstanding today.
 
     For more information, see Fabozzi (2012), Bond Markets, Analysis, and Strategies, 8th
-    edition, chapter 2, and https://en.wikipedia.org/wiki/Amortizing_loan.
+    edition, chapter 2.
 
     Args:
         par_value (float): The principal outstanding today.

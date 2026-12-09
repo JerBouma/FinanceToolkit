@@ -662,7 +662,6 @@ def get_bachelier_price(
     - Bachelier, L. (1900). "Théorie de la spéculation." Annales scientifiques de l'ENS, 17,
       21-86.
     - Mercurio, F. (2008). "Cash-Settled Swaptions and No-Arbitrage." Risk, 21(2), 96-98.
-    - https://en.wikipedia.org/wiki/Bachelier_model
 
     Referenced against:
     - QuantLib, BachelierSwaptionEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_bachelier_swaption_engine.html

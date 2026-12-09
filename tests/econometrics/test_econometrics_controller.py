@@ -290,11 +290,10 @@ def test_get_f_test(recorder, econometrics_module):
 
 
 def test_get_f_test_invalid_nesting(econometrics_module):
-    # @handle_errors returns an empty Series rather than propagating the ValueError.
-    result = econometrics_module.get_f_test(
-        "AAPL", ["MSFT", "Benchmark"], "MSFT", period="weekly"
-    )
-    assert result.empty
+    with pytest.raises(InvalidArgumentError):
+        econometrics_module.get_f_test(
+            "AAPL", ["MSFT", "Benchmark"], "MSFT", period="weekly"
+        )
 
 
 def test_get_likelihood_ratio_test(recorder, econometrics_module):
@@ -332,12 +331,12 @@ def test_get_wald_test_single_coefficient_matches_ols_t_test(econometrics_module
 
 
 def test_get_wald_test_invalid_shape(econometrics_module):
-    result = econometrics_module.get_wald_test(
-        restriction_matrix=[[1, 0]],
-        independent_tickers=["MSFT", "Benchmark"],
-        period="weekly",
-    )
-    assert result.empty
+    with pytest.raises(InvalidArgumentError):
+        econometrics_module.get_wald_test(
+            restriction_matrix=[[1, 0]],
+            independent_tickers=["MSFT", "Benchmark"],
+            period="weekly",
+        )
 
 
 def test_get_hausman_wu_test(recorder, econometrics_module):
@@ -408,11 +407,10 @@ def test_get_ramsey_reset_test(recorder, econometrics_module):
 
 
 def test_get_ramsey_reset_test_invalid_power(econometrics_module):
-    # @handle_errors returns an empty Series rather than propagating the ValueError.
-    result = econometrics_module.get_ramsey_reset_test(
-        independent_tickers=["MSFT", "Benchmark"], period="weekly", power=1
-    )
-    assert result.empty
+    with pytest.raises(InvalidArgumentError):
+        econometrics_module.get_ramsey_reset_test(
+            independent_tickers=["MSFT", "Benchmark"], period="weekly", power=1
+        )
 
 
 def test_get_chow_test(recorder, econometrics_module):
@@ -426,13 +424,12 @@ def test_get_chow_test(recorder, econometrics_module):
 
 
 def test_get_chow_test_break_date_near_edge_of_sample(econometrics_module):
-    # @handle_errors returns an empty Series rather than propagating the ValueError.
-    result = econometrics_module.get_chow_test(
-        break_date="2019-12-31",
-        independent_tickers=["MSFT", "Benchmark"],
-        period="weekly",
-    )
-    assert result.empty
+    with pytest.raises(InvalidArgumentError):
+        econometrics_module.get_chow_test(
+            break_date="2019-12-31",
+            independent_tickers=["MSFT", "Benchmark"],
+            period="weekly",
+        )
 
 
 def test_get_iv_2sls(recorder, econometrics_module):
@@ -456,14 +453,13 @@ def test_get_iv_2sls_with_the_instrument_as_exogenous_is_refused(econometrics_mo
 
 
 def test_get_iv_2sls_underidentified(econometrics_module):
-    # @handle_errors returns an empty Series rather than propagating the ValueError.
-    result = econometrics_module.get_iv_2sls(
-        "AAPL",
-        ["MSFT", "Benchmark"],
-        instrument_tickers="Benchmark",
-        period="weekly",
-    )
-    assert result.empty
+    with pytest.raises(InvalidArgumentError):
+        econometrics_module.get_iv_2sls(
+            "AAPL",
+            ["MSFT", "Benchmark"],
+            instrument_tickers="Benchmark",
+            period="weekly",
+        )
 
 
 def test_get_difference_in_differences(recorder, econometrics_module):
@@ -574,9 +570,8 @@ def test_get_arima_forecast_no_constant(recorder, econometrics_module):
 
 
 def test_get_arima_forecast_invalid_order(econometrics_module):
-    # @handle_errors returns an empty DataFrame rather than propagating the ValueError.
-    result = econometrics_module.get_arima_forecast(period="quarterly", p=0, q=0)
-    assert result.empty
+    with pytest.raises(InvalidArgumentError):
+        econometrics_module.get_arima_forecast(period="quarterly", p=0, q=0)
 
 
 def test_get_var_forecast(recorder, econometrics_module):
@@ -590,8 +585,8 @@ def test_get_var_forecast_multiple_lags(recorder, econometrics_module):
 
 
 def test_get_var_forecast_invalid_lags(econometrics_module):
-    result = econometrics_module.get_var_forecast(period="quarterly", lags=0)
-    assert result.empty
+    with pytest.raises(InvalidArgumentError):
+        econometrics_module.get_var_forecast(period="quarterly", lags=0)
 
 
 def test_get_impulse_response_function(recorder, econometrics_module):
@@ -609,10 +604,8 @@ def test_get_impulse_response_function_reduced_form(recorder, econometrics_modul
 
 
 def test_get_impulse_response_function_invalid_periods(econometrics_module):
-    result = econometrics_module.get_impulse_response_function(
-        period="weekly", periods=0
-    )
-    assert result.empty
+    with pytest.raises(InvalidArgumentError):
+        econometrics_module.get_impulse_response_function(period="weekly", periods=0)
 
 
 def test_get_variance_decomposition(recorder, econometrics_module):
@@ -622,8 +615,8 @@ def test_get_variance_decomposition(recorder, econometrics_module):
 
 
 def test_get_variance_decomposition_invalid_periods(econometrics_module):
-    result = econometrics_module.get_variance_decomposition(period="weekly", periods=0)
-    assert result.empty
+    with pytest.raises(InvalidArgumentError):
+        econometrics_module.get_variance_decomposition(period="weekly", periods=0)
 
 
 def test_get_vecm_forecast_not_cointegrated_returns_empty(econometrics_module):
@@ -633,8 +626,8 @@ def test_get_vecm_forecast_not_cointegrated_returns_empty(econometrics_module):
 
 
 def test_get_vecm_forecast_invalid_lags(econometrics_module):
-    result = econometrics_module.get_vecm_forecast(period="weekly", lags=0)
-    assert result.empty
+    with pytest.raises(InvalidArgumentError):
+        econometrics_module.get_vecm_forecast(period="weekly", lags=0)
 
 
 def test_get_forecast_error(recorder, econometrics_module):
@@ -1522,8 +1515,8 @@ def test_get_chow_dickey_fuller_test(recorder, econometrics_module):
 
 
 def test_log_prices_need_positive_values(econometrics_module):
-    # @handle_errors returns an empty Series for the ValueError on a non-positive series.
-    assert econometrics_module.get_fractional_difference(column="Return").empty
+    with pytest.raises(InvalidArgumentError, match="log_prices=False"):
+        econometrics_module.get_fractional_difference(column="Return")
 
 
 def test_get_entropy(recorder, econometrics_module):
@@ -1609,7 +1602,8 @@ def test_get_model_confidence_set(recorder, econometrics_module):
 
 
 def test_get_model_confidence_set_needs_two_models(econometrics_module):
-    assert econometrics_module.get_model_confidence_set(models=["ewma"]).empty
+    with pytest.raises(InvalidArgumentError):
+        econometrics_module.get_model_confidence_set(models=["ewma"])
 
 
 def test_get_data_snooping_test(recorder, econometrics_module):

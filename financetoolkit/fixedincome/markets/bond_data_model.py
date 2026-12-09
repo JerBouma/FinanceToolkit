@@ -11,7 +11,7 @@ from dateutil.relativedelta import relativedelta
 
 from financetoolkit.fixedincome.bonds import bond_model
 from financetoolkit.fixedincome.curves import curve_model
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 # US Treasuries and corporate bonds pay their coupon twice a year.
 FREQUENCY = 2
@@ -227,7 +227,7 @@ def get_coupon_dates(
             4, 6 or 12).
     """
     if frequency not in (1, 2, 3, 4, 6, 12):
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The frequency must be 1, 2, 3, 4, 6 or 12 coupons a year, got {frequency}."
         )
     months = 12 // frequency

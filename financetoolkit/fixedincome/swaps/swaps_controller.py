@@ -21,7 +21,11 @@ from financetoolkit.fixedincome.sources import eiopa_model
 from financetoolkit.fixedincome.swaps import forward_model, swap_model
 from financetoolkit.utilities import logger_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
-from financetoolkit.utilities.error_model import check_option, handle_errors
+from financetoolkit.utilities.error_model import (
+    InvalidArgumentError,
+    check_option,
+    handle_errors,
+)
 from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import apply_rounding
 
@@ -373,7 +377,7 @@ class SwapsFixedIncome(MarketsFixedIncome):
                     float(months) for months in str(fra).lower().split("x")
                 )
             except ValueError as error:
-                raise ValueError(
+                raise InvalidArgumentError(
                     f"A FRA is given as 'start x end' in months, such as '3x6', not {fra!r}."
                 ) from error
             fra_rate, _ = forward_model.get_forward_rate_agreement(

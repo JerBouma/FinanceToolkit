@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 
 from financetoolkit.fixedincome.bonds import bond_model
+from financetoolkit.utilities.error_model import InvalidArgumentError
 
 # The spacing of the log stock price over the standard deviation of a step without a call (the
 # λ of Kamrad and Ritchken, 1991): √(3/2) gives a middle probability of about 1/3.
@@ -149,9 +150,11 @@ def get_convertible_bond_value(
             positive, or a probability of the tree is negative.
     """
     if volatility <= 0 or steps < 2:  # noqa: PLR2004
-        raise ValueError("The volatility must be positive and the steps at least 2.")
+        raise InvalidArgumentError(
+            "The volatility must be positive and the steps at least 2."
+        )
     if years_to_maturity <= 0:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"years_to_maturity must be positive, received {years_to_maturity!r}."
         )
 
@@ -173,7 +176,7 @@ def get_convertible_bond_value(
     down_probability = 0.5 * (second_moment - drift * step / spacing)
     middle_probability = 1 - second_moment
     if min(up_probability, down_probability) < 0:
-        raise ValueError(
+        raise InvalidArgumentError(
             "The tree has no risk-neutral probabilities for these inputs: use more steps."
         )
     equity_discount = np.exp(-risk_free_rate * step)

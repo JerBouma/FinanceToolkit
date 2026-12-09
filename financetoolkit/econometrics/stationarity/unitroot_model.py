@@ -600,7 +600,7 @@ def get_zivot_andrews_test(
             "(both)."
         )
     if trim < 0 or trim >= 1 / 3:
-        raise ValueError("trim must be in the range [0, 1/3).")
+        raise InvalidArgumentError("trim must be in the range [0, 1/3).")
 
     values = series.dropna().to_numpy()
     stattools = import_optional("statsmodels.tsa.stattools", "The Zivot-Andrews test")

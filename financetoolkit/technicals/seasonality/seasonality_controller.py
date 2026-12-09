@@ -457,8 +457,9 @@ class SeasonalityTechnicals:
             )
         prices = self._close_prices(period, close_column)
         if "Benchmark" not in prices:
-            raise ValueError(
-                "The relative strength needs the Benchmark of the Toolkit."
+            raise InvalidArgumentError(
+                "The relative strength needs the Benchmark of the Toolkit; set benchmark_ticker in "
+                "the Toolkit."
             )
         tickers = [
             ticker

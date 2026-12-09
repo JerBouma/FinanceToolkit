@@ -16,6 +16,7 @@ from financetoolkit.portfolio.construction.optimization import (
 from financetoolkit.portfolio.helpers import BENCHMARK_TICKER, PORTFOLIO_TICKER
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
+    InvalidArgumentError,
     check_option,
     handle_errors,
     validate_alpha,
@@ -4829,7 +4830,10 @@ class OptimizationConstruction:
             expected_returns_span,
         )
         if BENCHMARK_TICKER not in covariance_matrix.index:
-            raise ValueError("The tracking error needs the returns of a benchmark.")
+            raise InvalidArgumentError(
+                "The tracking error needs the returns of a benchmark; set benchmark_ticker in the "
+                "Toolkit."
+            )
         current = self._get_current_weights(
             current_weights,
             covariance_matrix.index.drop(BENCHMARK_TICKER).tolist(),
@@ -5653,11 +5657,11 @@ class OptimizationConstruction:
         methods = ("standard", "augmented", "bayesian")
         check_option("method", method, methods)
         if method == "standard" and factor_views:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "Factor views need method='augmented' or method='bayesian'."
             )
         if method == "bayesian" and views:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "The Bayesian model takes views on factors only; use factor_views."
             )
         returns, _, covariance_matrix, risk_free_rate = self._get_inputs(
@@ -5668,14 +5672,17 @@ class OptimizationConstruction:
         if risk_aversion == "market":
             benchmark = self._get_benchmark_returns(period, returns.index)
             if benchmark is None:
-                raise ValueError("The market risk aversion needs a benchmark.")
+                raise InvalidArgumentError(
+                    "The market risk aversion needs a benchmark; set benchmark_ticker in the Toolkit "
+                    "or pass a number as risk_aversion."
+                )
             risk_aversion = optimization_model.get_market_implied_risk_aversion(
                 benchmark,
                 self._get_periods_per_year(period, returns.index),
                 risk_free_rate,
             )
         elif isinstance(risk_aversion, str):
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"The risk aversion must be a number or 'market', not '{risk_aversion}'."
             )
 
@@ -5998,7 +6005,7 @@ class OptimizationConstruction:
         if weights is None and latest.empty:
             # Equal weights, the default of the measures of a portfolio, are no holdings
             # to check: a row could read "Within" for weights nobody has.
-            raise ValueError(
+            raise InvalidArgumentError(
                 "No weights are given and the Toolkit does not come from a Portfolio, so "
                 "there are no weights to check: pass the weights."
             )
@@ -6010,7 +6017,7 @@ class OptimizationConstruction:
             given = pd.Series(weights, dtype=float)
             unknown = [asset for asset in given.index if asset not in assets]
             if unknown:
-                raise ValueError(
+                raise InvalidArgumentError(
                     f"The weights name assets that are not loaded: {', '.join(unknown)}."
                 )
             given = given.reindex(assets, fill_value=0.0)

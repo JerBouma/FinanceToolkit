@@ -2353,8 +2353,10 @@ def test_labeling_invalid_parameters(technical_module):
         technical_module.get_fixed_horizon_labels(relative_to="unknown")
     with pytest.raises(InvalidArgumentError, match="template must be one of"):
         technical_module.get_matrix_flag_labels(template="unknown")
-    assert technical_module.get_sample_weights(method="time_decay", decay=-1).empty
-    assert technical_module.get_triple_barrier_labels(side="unknown").empty
+    with pytest.raises(InvalidArgumentError, match="The decay must lie in"):
+        technical_module.get_sample_weights(method="time_decay", decay=-1)
+    with pytest.raises(InvalidArgumentError, match="side must be a signal"):
+        technical_module.get_triple_barrier_labels(side="unknown")
 
 
 def test_get_bet_sizes(recorder, technical_module):
@@ -2372,7 +2374,8 @@ def test_get_bet_sizes(recorder, technical_module):
     assert budget["Bet Size"].abs().max().max() <= 1
     with pytest.raises(InvalidArgumentError, match="method must be one of"):
         technical_module.get_bet_sizes(method="unknown")
-    assert technical_module.get_bet_sizes(step_size=2).empty
+    with pytest.raises(InvalidArgumentError, match="step_size must lie in"):
+        technical_module.get_bet_sizes(step_size=2)
 
 
 # Robustness: invalid windows, columns and options raise, and a window longer than the data

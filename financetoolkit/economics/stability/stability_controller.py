@@ -31,6 +31,7 @@ from financetoolkit.economics.sources import (
 from financetoolkit.economics.stability import credit_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
+    InvalidArgumentError,
     check_option,
     handle_errors,
 )
@@ -1317,7 +1318,7 @@ class StabilityEconomics:
                 )
             stress_test = esrb_model.get_macro_financial_scenario(scenario)
         else:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"The authority must be 'federal_reserve' or 'esrb', not {authority!r}."
             )
 

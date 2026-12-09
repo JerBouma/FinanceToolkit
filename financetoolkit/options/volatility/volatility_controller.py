@@ -25,6 +25,7 @@ from financetoolkit.options.volatility import (
 from financetoolkit.utilities import logger_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
+    InvalidArgumentError,
     check_option,
     handle_errors,
     validate_window,
@@ -257,7 +258,7 @@ class VolatilityOptions:
             if expiration_date is None:
                 raise ValueError("No expiration date lies a day or more away.")
         elif expiration_date not in expiration_dates:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"The expiration date {expiration_date} is not a valid date. Choose from "
                 f"{', '.join(expiration_dates)}"
             )
@@ -340,7 +341,10 @@ class VolatilityOptions:
             expiration_date, self._current_time()
         )
         if time_to_expiration <= 0:
-            raise ValueError(f"The options expiring on {expiration_date} have expired.")
+            raise InvalidArgumentError(
+                f"The options expiring on {expiration_date} have expired. Choose an expiration "
+                "date that lies ahead."
+            )
 
         # The chains straight from the source, which keep the price of the underlying.
         option_chains = options_model.get_option_chains(
@@ -468,7 +472,7 @@ class VolatilityOptions:
                 if expiration_date not in all_expiration_dates
             ]
             if invalid_dates:
-                raise ValueError(
+                raise InvalidArgumentError(
                     f"The expiration date(s) {', '.join(invalid_dates)} are not valid. "
                     f"Choose from {', '.join(all_expiration_dates)}"
                 )

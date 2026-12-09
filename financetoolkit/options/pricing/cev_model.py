@@ -9,6 +9,7 @@ from scipy.stats import ncx2
 
 from financetoolkit.options.helpers import validate_numeric_inputs
 from financetoolkit.options.pricing.black_scholes_model import get_black_scholes
+from financetoolkit.utilities.error_model import InvalidArgumentError
 
 # From this many degrees of freedom (β of 0.99 and above) or from this non-centrality (a short
 # expiration or a low volatility) the distribution function of the non-central chi-squared
@@ -214,7 +215,7 @@ def get_cev(
         arrays=True, strike_price=strike_price, time_to_expiration=time_to_expiration
     )
     if not 0 <= beta <= 1:
-        raise ValueError(f"beta must be between 0 and 1, received {beta!r}.")
+        raise InvalidArgumentError(f"beta must be between 0 and 1, received {beta!r}.")
     if volatility <= 0:
         raise ValueError(f"volatility must be positive, received {volatility!r}.")
 

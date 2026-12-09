@@ -1211,7 +1211,7 @@ class RegressionEconometrics:
             # The factor is read from the loaded data, so it has to be one of its tickers.
             missing = [ticker for ticker in independent_tickers if ticker not in prices]
             if missing:
-                raise ValueError(
+                raise InvalidArgumentError(
                     f"independent_tickers {', '.join(missing)} are not among the loaded "
                     "tickers: add them to the tickers, or use 'Benchmark' for the "
                     "benchmark."
@@ -1232,7 +1232,7 @@ class RegressionEconometrics:
                 )
 
             if not dependent_tickers:
-                raise ValueError(
+                raise InvalidArgumentError(
                     "No dependent (entity) tickers remain after excluding "
                     "independent_tickers -- provide dependent_tickers explicitly."
                 )
@@ -1258,7 +1258,7 @@ class RegressionEconometrics:
                 )
 
             if not dependent_tickers:
-                raise ValueError(
+                raise InvalidArgumentError(
                     "No dependent (entity) tickers -- provide dependent_tickers "
                     "explicitly."
                 )

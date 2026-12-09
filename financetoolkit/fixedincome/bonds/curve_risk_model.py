@@ -18,6 +18,7 @@ import pandas as pd
 
 from financetoolkit.fixedincome.curves import curve_model
 from financetoolkit.fixedincome.helpers import discount_factors
+from financetoolkit.utilities.error_model import InvalidArgumentError
 
 # A basis point, the move the bucketed deltas are expressed per.
 BASIS_POINT = 0.0001
@@ -92,7 +93,7 @@ def get_par_to_zero_jacobian(
         ValueError: If the bump is not positive.
     """
     if bump <= 0:
-        raise ValueError(f"bump must be positive, received {bump!r}.")
+        raise InvalidArgumentError(f"bump must be positive, received {bump!r}.")
     par_curve = par_curve.dropna().sort_index()
     maturities = par_curve.index.to_numpy(dtype=float)
     par_yields = par_curve.to_numpy(dtype=float)
@@ -256,7 +257,7 @@ def get_forward_rate_delta(
         ValueError: If the bump is not positive.
     """
     if bump <= 0:
-        raise ValueError(f"bump must be positive, received {bump!r}.")
+        raise InvalidArgumentError(f"bump must be positive, received {bump!r}.")
     ends = np.sort(
         np.asarray(
             zero_curve.dropna().index if buckets is None else buckets, dtype=float
@@ -332,7 +333,7 @@ def get_parallel_shift_ladder(
         ValueError: If the bump is not positive.
     """
     if bump <= 0:
-        raise ValueError(f"bump must be positive, received {bump!r}.")
+        raise InvalidArgumentError(f"bump must be positive, received {bump!r}.")
     shifts = np.asarray(DEFAULT_SHIFTS if shifts is None else shifts, dtype=float)
     zero_curve = zero_curve.dropna().sort_index()
 

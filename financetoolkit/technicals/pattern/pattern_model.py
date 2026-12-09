@@ -9,6 +9,7 @@ from financetoolkit.technicals.helpers import get_observations_per_year
 from financetoolkit.technicals.momentum import momentum_model
 from financetoolkit.technicals.overlap import overlap_model
 from financetoolkit.technicals.volatility import volatility_model
+from financetoolkit.utilities.error_model import InvalidArgumentError
 from financetoolkit.utilities.statistics_model import PERIODS_PER_YEAR
 
 # The first candle each pattern is evaluated on: the previous candles its reference sizes average plus the candles
@@ -467,7 +468,7 @@ def get_candlestick_patterns(
     """
     unknown = set(patterns or []) - set(PATTERN_LOOKBACK)
     if unknown:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"Unknown pattern(s) {sorted(unknown)}, choose from {list(PATTERN_LOOKBACK)}."
         )
 
@@ -1253,7 +1254,7 @@ def get_williams_fractal(
         0 otherwise, empty for the first left_bars + right_bars bars.
     """
     if left_bars < 1 or right_bars < 1:
-        raise ValueError("left_bars and right_bars must be at least 1.")
+        raise InvalidArgumentError("left_bars and right_bars must be at least 1.")
 
     window = left_bars + right_bars
     position = pd.Series(np.arange(len(prices_high)), index=prices_high.index)

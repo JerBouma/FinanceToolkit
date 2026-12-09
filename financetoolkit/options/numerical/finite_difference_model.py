@@ -12,7 +12,7 @@ from scipy.special import ndtr
 
 from financetoolkit.options.helpers import validate_numeric_inputs
 from financetoolkit.options.pricing.black_scholes_model import get_black_scholes
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 # The weight θ of the new time level in the θ-scheme of each finite difference scheme.
 SCHEMES = {"explicit": 0.0, "implicit": 1.0, "crank_nicolson": 0.5}
@@ -80,7 +80,7 @@ def _validate(
     if volatility <= 0:
         raise ValueError(f"volatility must be above zero, received {volatility!r}.")
     if time_to_expiration < 0:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"time_to_expiration must be at least zero, received {time_to_expiration!r}."
         )
     check_option("scheme", scheme, SCHEMES)
@@ -95,7 +95,7 @@ def _validate(
             or isinstance(value, bool)
             or value < minimum
         ):
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"{name} must be an integer of at least {minimum}, received {value!r}."
             )
 
@@ -334,7 +334,7 @@ def _theta_scheme(
         longest = max(step for step, _ in steps)
         if longest * (2 * diffusion + risk_free_rate) > 1:
             needed = int(np.ceil(times[-1] * (2 * diffusion + risk_free_rate)))
-            raise ValueError(
+            raise InvalidArgumentError(
                 "The explicit scheme is unstable at these steps: it needs Δτ ≤ Δx² / σ², "
                 f"at least {needed:,} time steps for {grid.size - 1:,} price steps."
             )
@@ -986,7 +986,7 @@ def get_finite_difference_barrier_option(
     check_option("barrier_direction", barrier_direction, ("down", "up"))
     check_option("knock_type", knock_type, ("out", "in"))
     if barrier <= 0:
-        raise ValueError(f"barrier must be above zero, received {barrier!r}.")
+        raise InvalidArgumentError(f"barrier must be above zero, received {barrier!r}.")
 
     sign = -1 if put_option else 1
     european = float(

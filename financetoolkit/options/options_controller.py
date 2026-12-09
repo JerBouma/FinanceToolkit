@@ -18,7 +18,7 @@ from financetoolkit.ratios import valuation_model
 from financetoolkit.risk.helpers import get_observations_per_year
 from financetoolkit.utilities import logger_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
-from financetoolkit.utilities.error_model import handle_errors
+from financetoolkit.utilities.error_model import InvalidArgumentError, handle_errors
 from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import apply_rounding
 
@@ -298,8 +298,8 @@ class OptionsBase:
         try:
             requested = pd.Period(start_date, freq="D")
         except ValueError as error:
-            raise ValueError(
-                f"The start date {start_date} is not a valid date."
+            raise InvalidArgumentError(
+                f"The start date {start_date} is not a valid date. Pass it as 'YYYY-MM-DD', such as '2024-01-02'."
             ) from error
 
         position = dates.searchsorted(requested, side="right") - 1
@@ -586,7 +586,7 @@ class OptionsBase:
                 raise ValueError(
                     f"Yahoo Finance has no options of {', '.join(self._tickers)}."
                 )
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"The expiration date {expiration_date} is not a valid date. Choose from "
                 + "; ".join(
                     f"{ticker}: {', '.join(available)}"

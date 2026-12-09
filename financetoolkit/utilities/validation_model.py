@@ -9,6 +9,7 @@ from datetime import datetime
 
 from financetoolkit import currencies_model, yfinance_model
 from financetoolkit.utilities import logger_model
+from financetoolkit.utilities.error_model import InvalidArgumentError
 
 logger = logger_model.get_logger()
 
@@ -144,27 +145,31 @@ def validate_toolkit_parameters(
         TypeError: If tickers is neither a string nor a list of strings.
     """
     if start_date and not is_valid_date(start_date):
-        raise ValueError("Please input a valid start date (%Y-%m-%d) like '2010-01-01'")
+        raise InvalidArgumentError(
+            "Please input a valid start date (%Y-%m-%d) like '2010-01-01'"
+        )
     if end_date and not is_valid_date(end_date):
-        raise ValueError("Please input a valid end date (%Y-%m-%d) like '2020-01-01'")
+        raise InvalidArgumentError(
+            "Please input a valid end date (%Y-%m-%d) like '2020-01-01'"
+        )
     if start_date and end_date and start_date > end_date:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"Please ensure the start date {start_date} is before the end date {end_date}"
         )
     # Without an end date the data runs up to today, so a later start holds nothing.
     if start_date and not end_date and start_date > datetime.now().strftime("%Y-%m-%d"):
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The start date {start_date} is after today. Please input an earlier start date."
         )
 
     if risk_free_rate not in RISK_FREE_RATE_OPTIONS:
-        raise ValueError(
+        raise InvalidArgumentError(
             "Please select a valid risk free rate: "
             f"{', '.join(RISK_FREE_RATE_OPTIONS)}."
         )
 
     if enforce_source not in ENFORCE_SOURCE_OPTIONS:
-        raise ValueError(
+        raise InvalidArgumentError(
             "Please select either FinancialModelingPrep or YahooFinance as the "
             "enforced source."
         )
@@ -179,17 +184,19 @@ def validate_toolkit_parameters(
         or currencies_model.get_major_currency(currency.strip()).upper()
         not in currencies_model.CURRENCY_CODES
     ):
-        raise ValueError("Please input a valid currency code like 'EUR' or 'USD'")
+        raise InvalidArgumentError(
+            "Please input a valid currency code like 'EUR' or 'USD'"
+        )
 
     if intraday_period and intraday_period not in INTRADAY_PERIOD_OPTIONS:
-        raise ValueError(
+        raise InvalidArgumentError(
             "Please select a valid intraday period (1min, 5min, 15min, 30min or 1hour)"
         )
 
     if isinstance(tickers, str):
         tickers = [tickers]
     elif tickers is None:
-        raise ValueError("Please input a ticker or a list of tickers.")
+        raise InvalidArgumentError("Please input a ticker or a list of tickers.")
     elif not isinstance(tickers, list) or not all(
         isinstance(ticker, str) for ticker in tickers
     ):
@@ -201,7 +208,7 @@ def validate_toolkit_parameters(
     ]
 
     if not tickers or not all(tickers):
-        raise ValueError("Please input a ticker or a list of tickers.")
+        raise InvalidArgumentError("Please input a ticker or a list of tickers.")
 
     # Check whether the ticker is in ISIN format and if so convert it to a ticker
     ticker_list = [yfinance_model.convert_isin_to_ticker(ticker) for ticker in tickers]
@@ -221,7 +228,7 @@ def validate_toolkit_parameters(
 
     # Dropping a benchmark that is the only ticker would leave nothing to analyse.
     if ticker_list == [benchmark_ticker]:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"{benchmark_ticker} is both the only ticker and the benchmark. Please set "
             "benchmark_ticker to another ticker, or to None when no benchmark is needed."
         )

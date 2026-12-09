@@ -20,6 +20,7 @@ from financetoolkit.options.volatility.levy_model import (
     get_merton_characteristic_function,
 )
 from financetoolkit.utilities import logger_model
+from financetoolkit.utilities.error_model import InvalidArgumentError
 
 logger = logger_model.get_logger()
 
@@ -350,9 +351,9 @@ def get_heston_price(
         dividend_yield=dividend_yield,
     )
     if min(v0, kappa, theta, sigma) <= 0:
-        raise ValueError("v0, kappa, theta and sigma must be positive.")
+        raise InvalidArgumentError("v0, kappa, theta and sigma must be positive.")
     if not -1 <= rho <= 1:
-        raise ValueError(f"rho must be between -1 and 1, received {rho!r}.")
+        raise InvalidArgumentError(f"rho must be between -1 and 1, received {rho!r}.")
 
     if method == "fft" and (
         get_heston_moment_explosion_time(FFT_MOMENT_ORDER, kappa, sigma, rho)
@@ -508,11 +509,13 @@ def get_bates_price(
         dividend_yield=dividend_yield,
     )
     if min(v0, kappa, theta, sigma) <= 0:
-        raise ValueError("v0, kappa, theta and sigma must be positive.")
+        raise InvalidArgumentError("v0, kappa, theta and sigma must be positive.")
     if not -1 <= rho <= 1:
-        raise ValueError(f"rho must be between -1 and 1, received {rho!r}.")
+        raise InvalidArgumentError(f"rho must be between -1 and 1, received {rho!r}.")
     if jump_intensity < 0 or jump_volatility < 0:
-        raise ValueError("jump_intensity and jump_volatility must be 0 or above.")
+        raise InvalidArgumentError(
+            "jump_intensity and jump_volatility must be 0 or above."
+        )
 
     if method == "fft" and (
         get_heston_moment_explosion_time(FFT_MOMENT_ORDER, kappa, sigma, rho)

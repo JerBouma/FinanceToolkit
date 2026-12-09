@@ -1857,14 +1857,15 @@ def test_toolkit_currency_names_prices_from_before_the_exchange_rate(
     )
 
 
-def test_the_currency_contribution_splits_a_return_in_the_currency(monkeypatch, caplog):
+def test_the_currency_contribution_splits_a_return_in_the_currency(monkeypatch):
     listing = {"US": "USD", "EU": "EUR"}
     prices = {"US": [100.0, 102.0, 105.0, 107.0, 110.0], "EU": 50.0}
     listed, _ = _currency_toolkit(monkeypatch, None, listing, prices=prices)
     local_returns = listed.performance.get_returns(period="weekly", rounding=None)
-    with caplog.at_level("ERROR", logger="financetoolkit"):
-        assert listed.performance.get_currency_contribution().empty
-    assert "it needs a Toolkit with a currency" in caplog.text
+    with pytest.raises(
+        InvalidArgumentError, match="it needs a Toolkit with a currency"
+    ):
+        listed.performance.get_currency_contribution()
 
     # A fund gains 10% in dollars while the dollar loses 5% against the euro.
     toolkit, rates = _currency_toolkit(monkeypatch, "EUR", listing, prices=prices)

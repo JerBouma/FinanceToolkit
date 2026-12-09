@@ -2218,9 +2218,10 @@ def _variance_step(method: str, variance_weights):
     (the family GARCH models and GARCH-in-mean) and the simulation over many paths.
     """
     if method in HISTORY_METHODS:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"method={method!r} has no one-step variance update: FIGARCH needs the history "
-            "of the squared residuals and the realized GARCH a realized measure."
+            "of the squared residuals and the realized GARCH a realized measure. Please pass "
+            "another method."
         )
 
     w = [float(weight) for weight in variance_weights]
@@ -4402,7 +4403,7 @@ def get_garch_simulation(
 
     check_option("output", output, ("returns", "cumulative_returns", "volatility"))
     if bootstrap_fits is not None and bootstrap_fits < 0:
-        raise ValueError("bootstrap_fits must be 0 or more.")
+        raise InvalidArgumentError("bootstrap_fits must be 0 or more.")
 
     returns = np.asarray(returns, dtype=float)
 
@@ -4880,7 +4881,7 @@ def get_garch_family_rolling_forecast(
             "is known without the next return."
         )
     if refit_every < 1:
-        raise ValueError("refit_every must be at least 1.")
+        raise InvalidArgumentError("refit_every must be at least 1.")
     if method == "realized":
         raise InvalidArgumentError(
             "The rolling forecast takes the models of the returns alone; method='realized' "

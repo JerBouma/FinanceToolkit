@@ -1000,6 +1000,8 @@ class PricingOptions:
                         show_unique_combinations=show_unique_combinations,
                     )
                 )
+            except InvalidArgumentError:
+                raise
             except ValueError as error:
                 # One ticker without a usable volatility (such as constant prices) leaves out
                 # only that ticker.

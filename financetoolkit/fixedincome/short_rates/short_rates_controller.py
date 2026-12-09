@@ -17,6 +17,7 @@ from financetoolkit.fixedincome.swaps import swap_model
 from financetoolkit.utilities import logger_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
+    InvalidArgumentError,
     check_option,
     handle_errors,
     validate_window,
@@ -173,7 +174,7 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
         )
         curve = self._yield_curves(country, period)[country]
         if short_rate not in curve.columns:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"The {country} yield curve has no {short_rate} maturity. Choose from "
                 f"{', '.join(curve.columns)}."
             )
@@ -358,14 +359,14 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
         validate_window("simulations", simulations)
         validate_window("steps_per_year", steps_per_year)
         if simulations * years * steps_per_year > MAX_SIMULATED_VALUES:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"The simulation of {simulations:,} paths over {years * steps_per_year:,.0f} steps is "
                 f"too large; keep simulations times steps under {MAX_SIMULATED_VALUES:,}."
             )
 
         curve = self._yield_curves(country, period)[country]
         if short_rate not in curve.columns:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"The {country} yield curve has no {short_rate} maturity. Choose from "
                 f"{', '.join(curve.columns)}."
             )
@@ -598,13 +599,13 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
         check_option("exercise", exercise, ("european", "bermudan"))
         validate_window("fixed_frequency", fixed_frequency)
         if exercise == "bermudan" and model != "hull_white":
-            raise ValueError(
+            raise InvalidArgumentError(
                 "Bermudan swaptions are valued on a Hull-White tree; use model='hull_white'."
             )
 
         curve = self._yield_curves(country, period)[country]
         if short_rate not in curve.columns:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"The {country} yield curve has no {short_rate} maturity. Choose from "
                 f"{', '.join(curve.columns)}."
             )

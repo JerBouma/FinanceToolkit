@@ -5,6 +5,8 @@ __docformat__ = "google"
 import numpy as np
 import pandas as pd
 
+from financetoolkit.utilities.error_model import InvalidArgumentError
+
 
 def get_net_operating_profit_after_taxes(
     ebit: float | pd.Series | pd.DataFrame,
@@ -305,7 +307,7 @@ def get_research_and_development_asset(
       (research and development expenses), and his spreadsheet R&D.xls.
     """
     if amortization_years < 1:
-        raise ValueError("The amortizable life must be at least one year.")
+        raise InvalidArgumentError("The amortizable life must be at least one year.")
 
     def year(k: int) -> pd.DataFrame:
         return research_and_development.shift(k * periods_per_year, axis=1)

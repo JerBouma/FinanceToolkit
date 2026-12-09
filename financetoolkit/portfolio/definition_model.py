@@ -12,6 +12,7 @@ import pandas as pd
 import yaml
 
 from financetoolkit.portfolio import portfolio_model
+from financetoolkit.utilities.error_model import InvalidArgumentError
 
 # How often a model portfolio is brought back to its target weights.
 REBALANCING_FREQUENCIES = {
@@ -95,12 +96,14 @@ class PortfolioDefinition:
             for holding in self.holdings
         ]
         if not self.holdings:
-            raise ValueError("A portfolio needs at least one holding.")
+            raise InvalidArgumentError("A portfolio needs at least one holding.")
         total = sum(holding.weight for holding in self.holdings)
         if abs(total - 1) > WEIGHT_TOLERANCE:
-            raise ValueError(f"The weights of {self.name!r} sum to {total:.4f}, not 1.")
+            raise InvalidArgumentError(
+                f"The weights of {self.name!r} sum to {total:.4f}, not 1."
+            )
         if self.rebalancing not in REBALANCING_FREQUENCIES:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "The rebalancing must be one of "
                 f"{', '.join(REBALANCING_FREQUENCIES)}, not {self.rebalancing!r}."
             )
@@ -109,12 +112,12 @@ class PortfolioDefinition:
             weights = checkpoint.get("weights", {})
             unknown = set(weights) - tickers
             if unknown:
-                raise ValueError(
+                raise InvalidArgumentError(
                     f"The schedule of {self.name!r} names tickers without a holding: "
                     f"{', '.join(sorted(unknown))}."
                 )
             if abs(sum(weights.values()) - 1) > WEIGHT_TOLERANCE:
-                raise ValueError(
+                raise InvalidArgumentError(
                     f"The weights of year {checkpoint.get('year')} in the schedule of "
                     f"{self.name!r} do not sum to 1."
                 )
@@ -214,7 +217,9 @@ class PortfolioDefinition:
         )
         data = yaml.safe_load(text)
         if not isinstance(data, dict):
-            raise ValueError("The YAML does not describe a portfolio definition.")
+            raise InvalidArgumentError(
+                "The YAML does not describe a portfolio definition."
+            )
         return cls.from_dict(data)
 
     @classmethod
@@ -269,7 +274,7 @@ def parse_weights(
     """
     if isinstance(weights, pd.DataFrame):
         if "Weight" not in weights.columns:
-            raise ValueError("A table of weights needs a Weight column.")
+            raise InvalidArgumentError("A table of weights needs a Weight column.")
         weights = weights["Weight"].drop(["Portfolio", "Total"], errors="ignore")
     if isinstance(weights, str):
         pairs = [
@@ -280,7 +285,9 @@ def parse_weights(
         parsed: dict[str, float] = {}
         for pair in pairs:
             if ":" not in pair:
-                raise ValueError(f"Write the weights as 'TICKER:weight', not {pair!r}.")
+                raise InvalidArgumentError(
+                    f"Write the weights as 'TICKER:weight', not {pair!r}."
+                )
             ticker, value = pair.split(":", 1)
             parsed[ticker.strip()] = float(value.strip().rstrip("%")) / (
                 100 if value.strip().endswith("%") else 1
@@ -289,7 +296,9 @@ def parse_weights(
     series = pd.Series(weights, dtype=float)
     series = series[series.abs() > 0]
     if series.empty or series.sum() <= 0:
-        raise ValueError("The weights must contain at least one positive weight.")
+        raise InvalidArgumentError(
+            "The weights must contain at least one positive weight."
+        )
     return (series / series.sum()).to_dict()
 
 
@@ -343,7 +352,7 @@ def find_preset(name: str) -> PortfolioDefinition:
         candidates = [identifier, definition.name, *definition.aliases]
         if wanted in {_normalize(candidate) for candidate in candidates}:
             return definition
-    raise ValueError(
+    raise InvalidArgumentError(
         f"No classic portfolio is called {name!r}. Choose from: "
         + ", ".join(
             f"{identifier} ({definition.name})"

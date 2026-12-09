@@ -667,7 +667,7 @@ class Ratios:
             listed = ", ".join(
                 f"{ticker} ({currency})" for ticker, currency in currencies.items()
             )
-            raise ValueError(
+            raise InvalidArgumentError(
                 "The market caps of a basket are summed in one currency, but the tickers are "
                 f"listed in different currencies: {listed}. Choose tickers listed in the same "
                 "currency."
@@ -19961,7 +19961,7 @@ class Ratios:
 
         if inflation_adjusted:
             if self._consumer_price_index_function is None:
-                raise ValueError(
+                raise InvalidArgumentError(
                     "The inflation adjustment needs the consumer price index, which the Toolkit "
                     "provides (toolkit.ratios). Set inflation_adjusted=False to leave it out."
                 )
@@ -23364,13 +23364,13 @@ class Ratios:
         currency = self._get_basket_currency()
 
         if currency not in (None, "USD"):
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"The GDP is in US dollars, but the tickers are listed in {currency}. Choose "
                 "tickers listed in US dollars."
             )
 
         if self._gross_domestic_product_function is None:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "The market cap to GDP ratio needs the Gross Domestic Product, which the "
                 "Toolkit provides (toolkit.ratios)."
             )
@@ -23381,7 +23381,7 @@ class Ratios:
         require_input(gross_domestic_product, "Gross Domestic Product")
 
         if country not in gross_domestic_product.columns:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"There is no GDP in US dollars for {country}. Choose a country as named in "
                 "toolkit.economics.get_gross_domestic_product(usd=True)."
             )

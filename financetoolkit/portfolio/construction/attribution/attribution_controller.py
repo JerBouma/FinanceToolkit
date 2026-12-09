@@ -694,7 +694,9 @@ class AttributionConstruction:
             )
         check_option("linking", linking, attribution_model.LINKING_METHODS)
         if not self._benchmark_name or self._fund_function is None:
-            raise ValueError("The attribution needs a benchmark fund, e.g. SPY.")
+            raise InvalidArgumentError(
+                "The attribution needs a benchmark fund, e.g. SPY."
+            )
 
         resolved = self._resolve_weights(weights, self._get_assets(), cash=False)
         # Only the assets held take part: one without weight adds no sector slice, and its

@@ -222,9 +222,9 @@ def get_owa_l_moment_crm_weights(
     """
     check_option("method", method, L_MOMENT_RISK_METHODS)
     if order < 2 or int(order) != order:  # noqa: PLR2004
-        raise ValueError("The order must be an integer of 2 or higher.")
+        raise InvalidArgumentError("The order must be an integer of 2 or higher.")
     if not 0 < risk_aversion < 1 or not 0 < max_weight < 1:
-        raise ValueError(
+        raise InvalidArgumentError(
             "The risk aversion and the maximum weight lie between 0 and 1."
         )
 
@@ -245,7 +245,7 @@ def get_owa_l_moment_crm_weights(
         return np.maximum.accumulate(weights)
 
     if max_weight * moments < 1:
-        raise ValueError(
+        raise InvalidArgumentError(
             "The maximum weight times the number of L-moments must be at least 1."
         )
 
@@ -282,7 +282,7 @@ def get_owa_l_moment_crm_weights(
         or phi.max() > max_weight + tolerance
         or (differences @ phi).min() * observations**2 < -tolerance
     ):
-        raise ValueError(
+        raise InvalidArgumentError(
             "No L-moment weights meet the constraints: use a higher max_weight or order, "
             "or method='crra'."
         )
@@ -320,7 +320,7 @@ def get_central_moment(
     - Riskfolio-Lib's kurtosis is the square root of the fourth central moment.
     """
     if order < 2 or int(order) != order:  # noqa: PLR2004
-        raise ValueError("The order must be an integer of 2 or higher.")
+        raise InvalidArgumentError("The order must be an integer of 2 or higher.")
 
     return risk_model.apply_to_observations(
         returns,
@@ -467,7 +467,7 @@ def get_l_moment(
         pd.Series | pd.DataFrame | float: The L-moment or L-moment ratio.
     """
     if order < 1 or int(order) != order or (ratio and order < 2):  # noqa: PLR2004
-        raise ValueError(
+        raise InvalidArgumentError(
             "The order must be an integer of 1 or higher, and 2 or higher for a ratio."
         )
 
@@ -533,9 +533,9 @@ def get_l_moment_risk_measure(
     # The parameters are validated up front, as a period fails on them only when it is calculated.
     check_option("method", method, L_MOMENT_RISK_METHODS)
     if order < 2 or int(order) != order:  # noqa: PLR2004
-        raise ValueError("The order must be an integer of 2 or higher.")
+        raise InvalidArgumentError("The order must be an integer of 2 or higher.")
     if method != "crra" and max_weight * (order - 1) < 1:
-        raise ValueError(
+        raise InvalidArgumentError(
             "The maximum weight times the number of L-moments must be at least 1."
         )
 
@@ -608,7 +608,7 @@ def get_risk_range(
         get_owa_tail_gini_weights(2, alpha, points)
         get_owa_tail_gini_weights(2, beta, points)
     elif measure != "range" and not (0 < alpha < 1 and 0 < beta < 1):
-        raise ValueError("Alpha and beta lie between 0 and 1.")
+        raise InvalidArgumentError("Alpha and beta lie between 0 and 1.")
 
     def risk_range(samples: np.ndarray) -> np.ndarray:
         if measure == "range":

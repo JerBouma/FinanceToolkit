@@ -8,6 +8,7 @@ import pandas as pd
 from financetoolkit import currencies_model
 from financetoolkit.portfolio import helpers
 from financetoolkit.utilities import logger_model
+from financetoolkit.utilities.error_model import InvalidArgumentError
 
 logger = logger_model.get_logger()
 
@@ -132,7 +133,9 @@ def read_portfolio_dataset(
         file_datasets.append(portfolio_dataset)
 
     if not file_datasets:
-        raise ValueError("No Excel or CSV files were found to read the portfolio from.")
+        raise InvalidArgumentError(
+            "No Excel or CSV files were found to read the portfolio from."
+        )
 
     combined_portfolio_dataset = pd.concat(file_datasets)
 
@@ -215,7 +218,7 @@ def parse_dates(dates: pd.Series, date_format_options: list[str]) -> pd.Datetime
         except ValueError:
             continue
 
-    raise ValueError(
+    raise InvalidArgumentError(
         "The date column could not be formatted to a datetime object. Please check the format of the "
         f"date column and whether it is correct. The options are: {date_format_options}"
     )
@@ -290,7 +293,7 @@ def format_portfolio_dataset(
     date_column_first = _first_column(dataset, date_columns)
 
     if date_column_first is None:
-        raise ValueError(
+        raise InvalidArgumentError(
             "No date columns found in the portfolio dataset. Please ensure in your dataset "
             f"there is a column named one of the following: {date_columns}"
         )
@@ -308,7 +311,7 @@ def format_portfolio_dataset(
     tickers_column_first = _first_column(dataset, tickers_columns)
 
     if tickers_column_first is None:
-        raise ValueError(
+        raise InvalidArgumentError(
             "No ticker columns found in the portfolio dataset. Please ensure in your dataset "
             f"there is a column named one of the following: {tickers_columns}"
         )
@@ -327,7 +330,7 @@ def format_portfolio_dataset(
     price_column_first = _first_column(dataset, price_columns)
 
     if price_column_first is None:
-        raise ValueError(
+        raise InvalidArgumentError(
             "No price columns found in the portfolio dataset. Please ensure in your dataset "
             f"there is a column named one of the following: {price_columns}"
         )
@@ -339,7 +342,7 @@ def format_portfolio_dataset(
     volume_column_first = _first_column(dataset, volume_columns)
 
     if volume_column_first is None:
-        raise ValueError(
+        raise InvalidArgumentError(
             "No volume columns found in the portfolio dataset. Please ensure in your dataset "
             f"there is a column named one of the following: {volume_columns}"
         )
@@ -360,7 +363,7 @@ def format_portfolio_dataset(
             volume_column_first,
         ]
 
-        raise ValueError(
+        raise InvalidArgumentError(
             "The portfolio dataset contains transactions without a price or a volume. "
             "Please complete or remove the following row(s):\n"
             f"{incomplete_rows[reported_columns].to_string()}"
@@ -370,7 +373,7 @@ def format_portfolio_dataset(
     negative_rows = dataset[dataset[price_column_first] < 0]
 
     if not negative_rows.empty:
-        raise ValueError(
+        raise InvalidArgumentError(
             "The portfolio dataset contains transactions with a negative price. A price is the "
             "amount paid or received per unit (zero for a gift, spin-off or stock dividend); a "
             "sale is a negative volume. Please correct the following row(s):\n"
@@ -415,7 +418,7 @@ def format_portfolio_dataset(
             dataset[currency_column_first] = None
         else:
             if (dataset[currency_column_first].str.len() != CURRENCY_CODE_LENGTH).any():
-                raise ValueError(
+                raise InvalidArgumentError(
                     "Currency column must contain 3-letter currency codes only (e.g. EUR, USD or JPY)."
                 )
 
@@ -430,7 +433,7 @@ def format_portfolio_dataset(
 
     elif isinstance(currency_columns, str):
         if len(currency_columns) != CURRENCY_CODE_LENGTH:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "Currency must be a 3-letter currency code (e.g. EUR, USD or JPY)."
             )
         # A single currency code applies to every transaction, so it becomes a column of its own.

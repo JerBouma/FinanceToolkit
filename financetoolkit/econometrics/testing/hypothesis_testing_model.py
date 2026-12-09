@@ -12,7 +12,7 @@ from financetoolkit.econometrics.regression.regression_model import (
     _to_target_vector,
     get_ols,
 )
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 SIGNIFICANCE_LEVEL = 0.05
 
@@ -467,14 +467,14 @@ def _validate_nested_models(result_restricted: dict, result_unrestricted: dict) 
     restrictions (the difference in parameter counts).
     """
     if result_unrestricted["n_parameters"] <= result_restricted["n_parameters"]:
-        raise ValueError(
+        raise InvalidArgumentError(
             "result_unrestricted must have strictly more parameters than "
             f'result_restricted, received {result_unrestricted["n_parameters"]} and '
             f'{result_restricted["n_parameters"]} respectively -- are these the right '
             "way around?"
         )
     if result_unrestricted["n_observations"] != result_restricted["n_observations"]:
-        raise ValueError(
+        raise InvalidArgumentError(
             "result_restricted and result_unrestricted must be fit on the same "
             f'number of observations, received {result_restricted["n_observations"]} '
             f'and {result_unrestricted["n_observations"]} respectively -- are both '
@@ -494,7 +494,7 @@ def _require_fit(result: dict) -> None:
     the result for that fit rather than for an unweighted, non-robust one.
     """
     if "log_likelihood" not in result:
-        raise ValueError(
+        raise InvalidArgumentError(
             "This regression result carries no fitted model, so it cannot be used in a "
             "nested-model test. Fit it with get_ols, get_wls or get_gls first."
         )
@@ -641,7 +641,7 @@ def get_wald_test(
     n_restrictions, n_coefficients = restriction_matrix.shape
 
     if n_coefficients != result["n_parameters"]:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"restriction_matrix has {n_coefficients} columns but the fitted model "
             f'has {result["n_parameters"]} coefficients -- these must match.'
         )
@@ -651,7 +651,7 @@ def get_wald_test(
     else:
         restriction_values = np.asarray(restriction_values, dtype=float).ravel()
         if restriction_values.shape[0] != n_restrictions:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"restriction_values has {restriction_values.shape[0]} entries but "
                 f"restriction_matrix has {n_restrictions} rows -- these must match."
             )
@@ -783,7 +783,7 @@ def _combine_regressors(
         names_list.extend(names)
 
     if not values_list:
-        raise ValueError("At least one regressor block must be provided.")
+        raise InvalidArgumentError("At least one regressor block must be provided.")
 
     return np.column_stack(values_list), names_list
 

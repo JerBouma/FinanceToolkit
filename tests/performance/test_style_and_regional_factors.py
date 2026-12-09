@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 
 from financetoolkit.performance import performance_controller, performance_model
+from financetoolkit.utilities.error_model import InvalidArgumentError
 
 
 def zipped(text: str) -> bytes:
@@ -282,10 +283,10 @@ def test_style_analysis_retrieves_styles_outside_the_toolkit(performance_module)
         "AAPL", performance_controller.STYLE_TICKERS
     ].sum() == pytest.approx(1, abs=1e-3)
 
-    # Without a way to retrieve them, styles outside the Toolkit are refused (and
-    # @handle_errors returns an empty result).
+    # Without a way to retrieve them, styles outside the Toolkit are refused.
     module._returns_function = None
-    assert module.get_style_analysis(period="weekly").empty
+    with pytest.raises(InvalidArgumentError, match="are not part of the Toolkit"):
+        module.get_style_analysis(period="weekly")
 
 
 def test_style_returns_on_dates_the_toolkit_lacks_stay_in_date_order(

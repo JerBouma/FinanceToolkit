@@ -452,12 +452,10 @@ def test_taylor_price_change_from_an_earlier_day(fixedincome, monkeypatch):
     )
 
     # A yield change of your own or the bonds' own, not both; and the earlier day first.
-    assert fixedincome.get_taylor_price_change(
-        yield_change=0.01, from_date="2026-10-28"
-    ).empty
-    assert fixedincome.get_taylor_price_change(
-        from_date="2026-11-05", date="2026-10-28"
-    ).empty
+    with pytest.raises(InvalidArgumentError):
+        fixedincome.get_taylor_price_change(yield_change=0.01, from_date="2026-10-28")
+    with pytest.raises(InvalidArgumentError):
+        fixedincome.get_taylor_price_change(from_date="2026-11-05", date="2026-10-28")
 
 
 def test_bucketed_delta(fixedincome, recorder):

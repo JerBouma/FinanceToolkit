@@ -10,6 +10,7 @@ from scipy.spatial import KDTree
 from scipy.special import gammaln
 
 from financetoolkit.helpers import delay_embedding
+from financetoolkit.utilities.error_model import InvalidArgumentError
 
 # The most pairwise distances held in memory at once (32 MB of float64).
 DISTANCE_BLOCK = 4_000_000
@@ -90,7 +91,7 @@ def get_generalized_hurst_exponent(
     if not isinstance(data, pd.Series | np.ndarray):
         raise TypeError("Expects pd.Series or np.ndarray, no other value.")
     if q <= 0:
-        raise ValueError("The order q should be positive.")
+        raise InvalidArgumentError("The order q should be positive.")
 
     values = np.asarray(data, dtype=float)
     values = values[np.isfinite(values)]
@@ -874,7 +875,7 @@ def get_lyapunov_spectrum(
     names = [f"Exponent {number}" for number in range(1, matrix_dimension + 1)]
     too_small = matrix_dimension < 2  # noqa: PLR2004
     if too_small or (embedding - 1) % (matrix_dimension - 1):
-        raise ValueError(
+        raise InvalidArgumentError(
             "The embedding - 1 should be a multiple of the matrix_dimension - 1."
         )
 

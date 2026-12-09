@@ -12,6 +12,7 @@ from scipy.optimize import minimize
 from financetoolkit.options.helpers import validate_numeric_inputs
 from financetoolkit.options.volatility.fourier_model import get_fourier_price
 from financetoolkit.risk.volatility.garch_model import get_backcast
+from financetoolkit.utilities.error_model import InvalidArgumentError
 
 TRADING_DAYS_PER_YEAR = 252
 
@@ -389,7 +390,9 @@ def get_heston_nandi_price(
         dividend_yield=dividend_yield,
     )
     if min(next_variance, omega, alpha, beta) < 0:
-        raise ValueError("next_variance, omega, alpha and beta must be 0 or above.")
+        raise InvalidArgumentError(
+            "next_variance, omega, alpha and beta must be 0 or above."
+        )
 
     risk_neutral_gamma = gamma + risk_premium + 0.5
     steps = int(periods_to_expiration)

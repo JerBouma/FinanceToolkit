@@ -6,7 +6,11 @@ from scipy import stats
 
 from financetoolkit.risk import risk_model
 from financetoolkit.risk.value_at_risk import var_model
-from financetoolkit.utilities.error_model import validate_window
+from financetoolkit.utilities.error_model import (
+    InvalidArgumentError,
+    validate_alpha,
+    validate_window,
+)
 from financetoolkit.utilities.logger_model import get_logger
 from financetoolkit.utilities.statistics_model import by_own_trading_days
 
@@ -179,8 +183,7 @@ def get_cvar_kernel(
     Returns:
         pd.Series | pd.DataFrame | float: The CVaR as a return, negative for a loss.
     """
-    if not 0 < alpha < 1:
-        raise ValueError("Alpha must lie between 0 and 1.")
+    validate_alpha(alpha)
 
     def kernel_cvar(samples: np.ndarray) -> np.ndarray:
         value_at_risk = var_model.get_var_kernel_samples(samples, alpha)[:, np.newaxis]
@@ -221,9 +224,9 @@ def get_weighted_cvar(
         pd.Series | pd.DataFrame: The Weighted CVaR as a return, negative for a loss.
     """
     if len(weights) != len(conditional_values_at_risk):
-        raise ValueError("Give one weight per alpha.")
+        raise InvalidArgumentError("Give one weight per alpha.")
     if min(weights) < 0 or not np.isclose(sum(weights), 1):
-        raise ValueError("The weights must be non-negative and sum to 1.")
+        raise InvalidArgumentError("The weights must be non-negative and sum to 1.")
 
     return sum(
         weight * conditional_value_at_risk
@@ -793,10 +796,9 @@ def get_higher_moment_coherent_risk(
     Returns:
         pd.Series | pd.DataFrame | float: The HMCR as a return, negative for a loss.
     """
-    if not 0 < alpha < 1:
-        raise ValueError("Alpha must lie between 0 and 1.")
+    validate_alpha(alpha)
     if order < 1:
-        raise ValueError("The order must be at least 1.")
+        raise InvalidArgumentError("The order must be at least 1.")
 
     return risk_model.apply_to_observations(
         returns,
@@ -865,8 +867,7 @@ def get_expected_quadratic_shortfall(
     Returns:
         pd.Series | pd.DataFrame | float: The EQS in squared returns, positive.
     """
-    if not 0 < alpha < 1:
-        raise ValueError("Alpha must lie between 0 and 1.")
+    validate_alpha(alpha)
 
     return risk_model.apply_to_observations(
         returns,

@@ -212,7 +212,10 @@ def test_new_methods_refuse_unknown_options():
         FixedIncome().get_eiopa_risk_free_rate(curve="forward")
     with pytest.raises(InvalidArgumentError, match="curve must be one of"):
         FixedIncome().get_bank_of_england_yield_curve(curve="corporate")
-    assert FixedIncome().get_bank_of_england_yield_curve(curve="inflation").empty
+    with pytest.raises(
+        InvalidArgumentError, match="get_breakeven_inflation_expectations"
+    ):
+        FixedIncome().get_bank_of_england_yield_curve(curve="inflation")
     with pytest.raises(InvalidArgumentError, match="measure must be one of"):
         Economics(gmdb_source=False).get_life_table(
             countries="Germany", measure="height"

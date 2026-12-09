@@ -10,7 +10,11 @@ from financetoolkit.helpers import check_trailing, trailing_mean, trailing_sum
 from financetoolkit.models.profitability import dupont_model, growth_model
 from financetoolkit.ratios import profitability_model, valuation_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
-from financetoolkit.utilities.error_model import check_option, handle_errors
+from financetoolkit.utilities.error_model import (
+    InvalidArgumentError,
+    check_option,
+    handle_errors,
+)
 from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import (
     apply_rounding,
@@ -639,7 +643,7 @@ class ProfitabilityModels:
         lag = lag if lag is not None else (4 if self._quarterly else 1)
 
         if not isinstance(lag, int) or lag < 1:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "The lag is the number of periods of the window: 1 or more."
             )
 

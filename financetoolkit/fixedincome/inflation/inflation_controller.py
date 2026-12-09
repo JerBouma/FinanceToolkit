@@ -21,7 +21,11 @@ from financetoolkit.fixedincome.markets.markets_controller import MarketsFixedIn
 from financetoolkit.fixedincome.sources import bundesbank_model
 from financetoolkit.utilities import logger_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
-from financetoolkit.utilities.error_model import check_option, handle_errors
+from financetoolkit.utilities.error_model import (
+    InvalidArgumentError,
+    check_option,
+    handle_errors,
+)
 from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import apply_rounding
 from financetoolkit.utilities.transform_model import transform_result
@@ -246,7 +250,7 @@ class InflationFixedIncome(MarketsFixedIncome):
         nominal_zero, real_zero, real_par = self._inflation_curves(country, date)
         years = parse_maturities(maturities, list(real_par.index))
         if not len(years) or min(years) <= 0:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"The maturities must be positive numbers of years, received {maturities!r}."
             )
         longest = float(min(nominal_zero.index.max(), real_zero.index.max()))

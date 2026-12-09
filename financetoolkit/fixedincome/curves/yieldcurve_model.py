@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 
 from financetoolkit.fixedincome.bonds import bond_model
+from financetoolkit.utilities.error_model import InvalidArgumentError
 
 
 def get_forward_rate(
@@ -73,7 +74,7 @@ def get_forward_rate(
         else (far_maturity, near_maturity)
     )
     if np.any(np.asarray(far <= near)):
-        raise ValueError(
+        raise InvalidArgumentError(
             "The far maturity must be greater than the near maturity to derive "
             "a forward rate."
         )
@@ -160,9 +161,9 @@ def get_par_yield(
             f"Expected par_value to be a float or int, received {type(par_value)} instead."
         )
     if years_to_maturity <= 0:
-        raise ValueError("years_to_maturity must be greater than 0.")
+        raise InvalidArgumentError("years_to_maturity must be greater than 0.")
     if frequency <= 0:
-        raise ValueError("frequency must be greater than 0.")
+        raise InvalidArgumentError("frequency must be greater than 0.")
 
     spot_rates_sorted = spot_rates.sort_index()
 
@@ -267,7 +268,7 @@ def get_carry_and_roll_down(
             f"Expected short_rate to be a float, int or None, received {type(short_rate)} instead."
         )
     if horizon <= 0:
-        raise ValueError("The horizon must be greater than 0.")
+        raise InvalidArgumentError("The horizon must be greater than 0.")
 
     curve = spot_rates.dropna().sort_index()
     curve_maturities = curve.index.to_numpy(dtype=float)

@@ -176,7 +176,7 @@ class MarketOptions:
         if expiration_dates is not None:
             invalid = [date for date in expiration_dates if date not in available]
             if invalid:
-                raise ValueError(
+                raise InvalidArgumentError(
                     f"The expiration date(s) {', '.join(invalid)} are not available for "
                     f"{ticker}. Choose from {', '.join(available)}"
                 )
@@ -234,8 +234,9 @@ class MarketOptions:
             expiration_date, self._current_time()
         )
         if time_to_expiration <= 0:
-            raise ValueError(
-                f"The options of {ticker} expiring on {expiration_date} have expired."
+            raise InvalidArgumentError(
+                f"The options of {ticker} expiring on {expiration_date} have expired. Choose an "
+                "expiration date that lies ahead."
             )
         risk_free_rate = float(self._risk_free_rate.dropna().iloc[-1])
         # The trailing dividend yield on the last historical date, continuously compounded

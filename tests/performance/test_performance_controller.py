@@ -1561,7 +1561,8 @@ def test_get_m2_ratio_sortino_and_excess(recorder, performance_module):
         performance_module.get_m2_ratio(method="sortino", excess="arithmetic")
     )
     # The M2 for Sortino has no rolling form.
-    assert performance_module.get_m2_ratio(method="sortino", rolling=6).empty
+    with pytest.raises(InvalidArgumentError, match="not rolling"):
+        performance_module.get_m2_ratio(method="sortino", rolling=6)
 
 
 def test_get_gain_to_pain_ratio_omega_sharpe(recorder, performance_module):
@@ -1826,8 +1827,9 @@ def test_get_probability_of_backtest_overfitting(recorder, performance_module):
         performance_module.get_probability_of_backtest_overfitting(blocks=8)
     )
 
-    # An odd number of blocks gives an empty result through handle_errors.
-    assert performance_module.get_probability_of_backtest_overfitting(blocks=7).empty
+    # An odd number of blocks is a mistake in the call, so it raises.
+    with pytest.raises(InvalidArgumentError, match="even integer"):
+        performance_module.get_probability_of_backtest_overfitting(blocks=7)
 
 
 def test_get_smoothing_index(recorder, performance_module):

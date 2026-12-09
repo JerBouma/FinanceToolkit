@@ -21,7 +21,7 @@ from scipy.special import ndtr
 from financetoolkit.fixedincome.bonds import bond_model
 from financetoolkit.fixedincome.helpers import discount_factors
 from financetoolkit.fixedincome.inflation import inflation_swap_model
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 # The standard normal distribution, computed as scipy.stats.norm computes it, without
 # importing scipy.stats, which takes around a second and is only needed elsewhere.
@@ -194,7 +194,7 @@ def _check_method(method: str, forward_rate, strike_rate, shift: float) -> None:
         np.any(np.asarray(forward_rate, dtype=float) + shift <= 0)
         or np.any(np.asarray(strike_rate, dtype=float) + shift <= 0)
     ):
-        raise ValueError(
+        raise InvalidArgumentError(
             "Black's model assumes a lognormally distributed (shifted) rate and is "
             "undefined when the forward or strike rate plus the shift "
             f"({shift}) is not positive. Raise the shift or use the Bachelier model, "
@@ -256,7 +256,7 @@ def _convert_volatility(
         ("target_type", target_type),
     ):
         if value not in VOLATILITY_TYPES:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"Expected {name} to be one of {VOLATILITY_TYPES}, received "
                 f"'{value}' instead."
             )
@@ -265,7 +265,7 @@ def _convert_volatility(
         return volatility
 
     if forward_rate == 0:
-        raise ValueError(
+        raise InvalidArgumentError(
             "A volatility cannot be converted between the lognormal and normal "
             "conventions around a forward rate of zero. Quote the volatility on the "
             f"'{target_type}' basis directly instead."
@@ -360,7 +360,7 @@ def _get_annuity_factor(
     payment_times = years_to_maturity + np.cumsum(accruals)
 
     if discount_curve is None and risk_free_rate is None:
-        raise ValueError(
+        raise InvalidArgumentError(
             "A swaption's annuity is discounted with a risk-free rate or a discount curve; "
             "give either one."
         )
@@ -374,7 +374,7 @@ def _get_annuity_factor(
 
     if settlement == "cash":
         if forward_rate is None:
-            raise ValueError("The cash annuity needs the forward swap rate.")
+            raise InvalidArgumentError("The cash annuity needs the forward swap rate.")
         growth = np.cumprod(1 + accruals * forward_rate)
         return float(
             discount(np.array([years_to_maturity]))[0] * np.sum(accruals / growth)
@@ -1006,7 +1006,9 @@ def get_implied_volatility(
     check_option("option_type", option_type, OPTION_TYPES)
     _check_method(method, forward_rate, strike_rate, shift)
     if years_to_expiry <= 0 or annuity <= 0:
-        raise ValueError("The years to expiry and the annuity must be positive.")
+        raise InvalidArgumentError(
+            "The years to expiry and the annuity must be positive."
+        )
 
     is_call = option_type == "call"
     value = price / annuity
@@ -1091,7 +1093,7 @@ def _cap_floor_table(
     """
     check_option("option_type", option_type, CAP_FLOOR_TYPES)
     if option_type == "collar" and floor_strike_rate is None:
-        raise ValueError("A collar needs the strike rate of its floor.")
+        raise InvalidArgumentError("A collar needs the strike rate of its floor.")
     volatilities = np.broadcast_to(
         np.asarray(volatility, dtype=float), forward_rates.shape
     )
@@ -1150,14 +1152,16 @@ def _cap_periods(
         tuple: The starts, ends, forward rates and discount factors.
     """
     if maturity <= 0:
-        raise ValueError(f"The maturity of a cap must be positive, not {maturity}.")
+        raise InvalidArgumentError(
+            f"The maturity of a cap must be positive, not {maturity}."
+        )
     ends = bond_model.get_cash_flow_periods(maturity, frequency) / frequency
     starts = np.maximum(ends - 1 / frequency, 0.0)
     # The first rate is fixed today, so its period is known and not an option.
     later = ~np.isclose(starts, 0.0, rtol=0.0, atol=1e-12)
     starts, ends = starts[later], ends[later]
     if len(ends) == 0:
-        raise ValueError(
+        raise InvalidArgumentError(
             "The cap has no period that fixes after today: lengthen the maturity."
         )
     start_discounts = discount_factors(zero_curve, starts)
@@ -1568,7 +1572,7 @@ def get_year_on_year_inflation_cap_floor(
     ```
     """
     if maturity < 1 or float(maturity) != int(maturity):
-        raise ValueError(
+        raise InvalidArgumentError(
             "A year-on-year inflation cap pays once a year: its maturity must be a "
             "positive whole number of years."
         )

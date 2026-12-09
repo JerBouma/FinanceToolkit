@@ -349,7 +349,7 @@ class PatternTechnicals:
         patterns = [by_lowercase.get(name.lower(), name) for name in patterns or []]
         unknown = set(patterns) - set(pattern_model.PATTERN_LOOKBACK)
         if unknown:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"Unknown pattern(s) {sorted(unknown)}, choose from "
                 f"{list(pattern_model.PATTERN_LOOKBACK)}."
             )
@@ -1362,7 +1362,7 @@ class PatternTechnicals:
         if isinstance(forward_periods, int):
             forward_periods = [forward_periods]
         if forward_periods and below is None and above is None:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "Please set below or above: the forward returns are measured after the "
                 "crossings of that line."
             )

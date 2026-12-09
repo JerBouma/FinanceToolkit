@@ -24,7 +24,11 @@ from financetoolkit.portfolio.sources import benchmark_model
 from financetoolkit.toolkit_controller import Toolkit
 from financetoolkit.utilities import logger_model, validation_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
-from financetoolkit.utilities.error_model import check_option, check_period
+from financetoolkit.utilities.error_model import (
+    InvalidArgumentError,
+    check_option,
+    check_period,
+)
 from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import apply_rounding, to_period_index
 from financetoolkit.utilities.transform_model import transform_result
@@ -236,7 +240,7 @@ class Portfolio:
                 location=self._configuration_file
             )
         else:
-            raise ValueError("File type not supported. Please use .yaml")
+            raise InvalidArgumentError("File type not supported. Please use .yaml")
 
         self._rounding: int = rounding
         self._quarterly: bool = quarterly
@@ -312,7 +316,7 @@ class Portfolio:
             )
         elif portfolio_dataset is not None and not example:
             if isinstance(portfolio_dataset, pd.DataFrame) and portfolio_dataset.empty:
-                raise ValueError("The portfolio has no transactions.")
+                raise InvalidArgumentError("The portfolio has no transactions.")
             portfolio_dataset = self._complete_transactions(portfolio_dataset)
 
         # Portfolio Dataset
@@ -2245,7 +2249,7 @@ class Portfolio:
             try:
                 self.get_transactions_overview()
             except ValueError as error:
-                raise ValueError(
+                raise type(error)(
                     f"Failed to get transactions overview due to {error}"
                 ) from error
 
@@ -2263,7 +2267,7 @@ class Portfolio:
                     costs_column=self._costs_column,
                 )
             except ValueError as error:
-                raise ValueError(
+                raise type(error)(
                     f"Failed to create positions overview due to {error}"
                 ) from error
 
@@ -2509,7 +2513,9 @@ class Portfolio:
                 contributed_capital=contributed_capital,
             )
         except ValueError as error:
-            raise ValueError(f"Failed to create portfolio overview: {error}") from error
+            raise type(error)(
+                f"Failed to create portfolio overview: {error}"
+            ) from error
 
         if exclude_sold_positions:
             open_positions = self._open_positions(self._portfolio_overview["Volume"])
@@ -2657,7 +2663,7 @@ class Portfolio:
             try:
                 self.get_positions_overview()
             except ValueError as error:
-                raise ValueError(
+                raise type(error)(
                     f"Failed to get positions overview: {error}"
                 ) from error
 
@@ -2671,7 +2677,7 @@ class Portfolio:
                 period_string=period_symbol,
             )
         except ValueError as error:
-            raise ValueError(
+            raise type(error)(
                 f"Failed to create portfolio performance: {error}"
             ) from error
 
@@ -2844,7 +2850,7 @@ class Portfolio:
                 ),
             )
         except ValueError as error:
-            raise ValueError(
+            raise type(error)(
                 f"Failed to create transaction overview: {error}"
             ) from error
 
@@ -2853,7 +2859,7 @@ class Portfolio:
                 [self._portfolio_dataset, new_columns], axis=1
             )
         except ValueError as error:
-            raise ValueError(
+            raise type(error)(
                 f"Failed to add transaction overview to portfolio dataset: {error}"
             ) from error
 
@@ -3078,7 +3084,7 @@ class Portfolio:
                 benchmark_transaction_dividends=self._benchmark_transaction_dividends,
             )
         except ValueError as error:
-            raise ValueError(
+            raise type(error)(
                 f"Failed to create transaction performance metrics: {error}"
             ) from error
 

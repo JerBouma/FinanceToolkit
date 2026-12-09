@@ -313,7 +313,9 @@ def get_commodity_channel_index(
     """
     # A single-period window has no deviation from its own mean, so every value would be 0 / 0.
     if window < MINIMUM_WINDOW:
-        raise ValueError("window must be at least 2 for the Commodity Channel Index.")
+        raise InvalidArgumentError(
+            "window must be at least 2 for the Commodity Channel Index."
+        )
 
     typical_prices = (prices_high + prices_low + prices_close) / 3
     sma_typical_prices = typical_prices.rolling(window=window).mean()
@@ -1320,7 +1322,9 @@ def get_moving_average_convergence_divergence(
     ):
         check_option(parameter, name, [*MOVING_AVERAGES, *VOLUME_MOVING_AVERAGES])
         if name in VOLUME_MOVING_AVERAGES and volumes is None:
-            raise ValueError(f"The {name} moving average needs the volumes.")
+            raise InvalidArgumentError(
+                f"The {name} moving average needs the volumes; pass volumes or another moving average."
+            )
 
     def moving_average_of(values: pd.Series, name: str, window: int) -> pd.Series:
         if name in VOLUME_MOVING_AVERAGES:
@@ -1332,7 +1336,7 @@ def get_moving_average_convergence_divergence(
             moving_average != "exponential"
             or (short_window, long_window) != FIXED_MACD_WINDOWS
         ):
-            raise ValueError(
+            raise InvalidArgumentError(
                 "fixed needs the exponential moving average with windows of 12 and 26."
             )
 
@@ -1909,7 +1913,9 @@ def get_choppiness_index(
         )
     # The index divides by log10(window), which is 0 for a single period.
     if window < MINIMUM_WINDOW:
-        raise ValueError("window must be at least 2 for the Choppiness Index.")
+        raise InvalidArgumentError(
+            "window must be at least 2 for the Choppiness Index."
+        )
     check_option("range_method", range_method, ("high_low", "true_range"))
 
     true_range = get_true_range(prices_high, prices_low, prices_close)
@@ -2027,7 +2033,7 @@ def get_know_sure_thing(
         or len(sma_windows) != KST_COMPONENT_COUNT
         or len(weights) != KST_COMPONENT_COUNT
     ):
-        raise ValueError(
+        raise InvalidArgumentError(
             "roc_windows, sma_windows and weights must each contain exactly 4 values."
         )
 
@@ -3022,8 +3028,9 @@ def get_schaff_trend_cycle(
     )
     if moving_average == "elastic_volume_weighted":
         if volumes is None:
-            raise ValueError(
-                "The elastic volume weighted moving average needs the volumes."
+            raise InvalidArgumentError(
+                "The elastic volume weighted moving average needs the volumes; pass volumes or "
+                "another moving average."
             )
         macd_line = get_elastic_volume_weighted_moving_average(
             prices, volumes, short_window
@@ -4185,7 +4192,7 @@ def get_correlation_trend_indicator(prices: pd.Series, window: int = 20) -> pd.S
         pd.Series: CTI values between -1 and 1.
     """
     if window < 2:  # noqa: PLR2004
-        raise ValueError("The window of a correlation is at least 2 periods.")
+        raise InvalidArgumentError("The window of a correlation is at least 2 periods.")
 
     values = prices.to_numpy(dtype=float)
     correlation = np.full(len(values), np.nan)
@@ -4460,7 +4467,7 @@ def get_dv_intermediate_oscillator(
         ValueError: If `magnitude_weight` is not between 0 and 1.
     """
     if not 0 <= magnitude_weight <= 1:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"magnitude_weight must be between 0 and 1, not {magnitude_weight}."
         )
 
@@ -4648,7 +4655,7 @@ def get_random_walk_index(
         pd.DataFrame: The "RWI High" and "RWI Low".
     """
     if window < 2:  # noqa: PLR2004
-        raise ValueError("The window must be at least 2 periods.")
+        raise InvalidArgumentError("The window must be at least 2 periods.")
 
     true_range = get_true_range(prices_high, prices_low, prices_close)
 

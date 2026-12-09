@@ -18,7 +18,7 @@ from financetoolkit.options.helpers import (
 )
 from financetoolkit.options.options_model import SIMULATION_CHUNK_SIZE
 from financetoolkit.options.pricing.black_scholes_model import get_black_scholes
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 # The most prices (paths times time steps times series) a function that keeps whole paths
 # holds at once, about 160 MB.
@@ -41,7 +41,7 @@ def _check_size(simulations: int, time_steps: int, series: int = 1) -> None:
             variance of the Heston model). Defaults to 1.
     """
     if simulations * (time_steps + 1) * series > MAX_PATH_VALUES:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"{simulations:,} paths of {time_steps:,} steps and {series} series is too "
             f"large; keep paths times steps (plus one) times series under "
             f"{MAX_PATH_VALUES:,}."
@@ -170,7 +170,9 @@ def simulate_gbm_paths(
         else np.asarray(correlation_matrix, dtype=float)
     )
     if correlation.shape != (assets, assets):
-        raise ValueError("correlation_matrix must have a row and column per stock.")
+        raise InvalidArgumentError(
+            "correlation_matrix must have a row and column per stock."
+        )
     if (prices <= 0).any() or (volatilities < 0).any() or time_to_expiration < 0:
         raise ValueError(
             "Stock prices must be above zero and the volatility and time to expiration "
@@ -181,7 +183,9 @@ def simulate_gbm_paths(
     try:
         cholesky = np.linalg.cholesky(correlation)
     except np.linalg.LinAlgError as error:
-        raise ValueError("correlation_matrix must be positive definite.") from error
+        raise InvalidArgumentError(
+            "correlation_matrix must be positive definite."
+        ) from error
     _check_size(simulations, time_steps, assets)
 
     time_delta = time_to_expiration / time_steps
@@ -370,7 +374,7 @@ def simulate_heston_paths(
         or not -1 <= correlation <= 1
         or time_to_expiration < 0
     ):
-        raise ValueError(
+        raise InvalidArgumentError(
             "The stock price, speed of mean reversion, long-run variance and volatility of "
             "variance must be above zero, the variance and time at least zero and the "
             "correlation between -1 and 1."
@@ -818,7 +822,9 @@ def get_longstaff_schwartz_option_prices(
     _variance_reduction(variance_reduction)
     check_option("basis", basis, LEAST_SQUARES_BASES)
     if not isinstance(degree, numbers.Integral) or degree < 1:
-        raise ValueError(f"degree must be a positive integer, received {degree!r}.")
+        raise InvalidArgumentError(
+            f"degree must be a positive integer, received {degree!r}."
+        )
 
     # The regression is on the stock price over the strike price.
     validate_positive_inputs(strike_prices=strike_prices)

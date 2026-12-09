@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 from financetoolkit.fixedincome.helpers import discount_factors
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 # The days in a year of the day counts a forward rate agreement can accrue on. The curve's
 # times are years of 365 days, so an ACT/360 accrual is 365 / 360 times as long.
@@ -76,7 +76,7 @@ def get_forward_rate_agreement(
     """
     check_option("day_count", day_count, DAY_COUNTS)
     if end <= start or start < 0:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"A forward rate agreement runs from a start ({start}) of at least 0 to a later "
             f"end ({end})."
         )
@@ -155,7 +155,7 @@ def get_futures_convexity_adjustment(
         ValueError: If the end is not after the start.
     """
     if end <= start or start < 0:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"A futures period runs from a start ({start}) of at least 0 to a later end ({end})."
         )
 

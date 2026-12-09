@@ -27,7 +27,7 @@ from scipy.stats import norm
 
 from financetoolkit.fixedincome.bonds.bond_model import get_cash_flow_periods
 from financetoolkit.fixedincome.helpers import discount_factors
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 # The swaption integral runs over the first factor at expiry within this many standard
 # deviations of its mean: the density beyond 12 standard deviations is below 1e-32.
@@ -46,11 +46,13 @@ def _check_parameters(
     not negative and a correlation between -1 and 1.
     """
     if speed_x <= 0 or speed_y <= 0:
-        raise ValueError("The speeds of mean reversion a and b must be positive.")
+        raise InvalidArgumentError(
+            "The speeds of mean reversion a and b must be positive."
+        )
     if volatility_x < 0 or volatility_y < 0:
-        raise ValueError("The volatilities σ and η cannot be negative.")
+        raise InvalidArgumentError("The volatilities σ and η cannot be negative.")
     if not -1 <= correlation <= 1:
-        raise ValueError("The correlation ρ must lie between -1 and 1.")
+        raise InvalidArgumentError("The correlation ρ must lie between -1 and 1.")
 
 
 def _decay(speed: float, time: float | np.ndarray) -> float | np.ndarray:
@@ -185,7 +187,7 @@ def get_g2_bond_price(
     _check_parameters(speed_x, speed_y, volatility_x, volatility_y, correlation)
     maturities = np.asarray(maturities, dtype=float)
     if time < 0 or np.any(maturities < time):
-        raise ValueError(
+        raise InvalidArgumentError(
             "The bonds must mature at or after the time t, itself not before today."
         )
     parameters = (speed_x, speed_y, volatility_x, volatility_y, correlation)
@@ -298,7 +300,7 @@ def get_g2_zero_coupon_bond_option(
     maturity = np.asarray(bond_maturity, dtype=float)
     strike = np.asarray(strike, dtype=float)
     if np.any(expiry <= 0) or np.any(maturity <= expiry):
-        raise ValueError(
+        raise InvalidArgumentError(
             "The option must expire after today and before the bond matures."
         )
     a, b, sigma, eta = speed_x, speed_y, volatility_x, volatility_y
@@ -435,17 +437,19 @@ def get_g2_swaption(
     """
     _check_parameters(speed_x, speed_y, volatility_x, volatility_y, correlation)
     if volatility_x <= 0 or volatility_y <= 0:
-        raise ValueError(
+        raise InvalidArgumentError(
             "The swaption integral needs positive volatilities σ and η; for η = 0 the "
             "model is Hull-White (short_rate_model.get_swaption)."
         )
     if not -1 < correlation < 1:
-        raise ValueError(
+        raise InvalidArgumentError(
             "The swaption integral needs a correlation strictly within -1 and 1."
         )
     check_option("swaption_type", swaption_type, ("payer", "receiver"))
     if option_expiry <= 0 or tenor <= 0:
-        raise ValueError("The expiry and the tenor of the swaption must be positive.")
+        raise InvalidArgumentError(
+            "The expiry and the tenor of the swaption must be positive."
+        )
 
     a, b, sigma, eta, rho = speed_x, speed_y, volatility_x, volatility_y, correlation
     parameters = (a, b, sigma, eta, rho)

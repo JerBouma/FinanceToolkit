@@ -217,13 +217,13 @@ def get_johansen_cointegration(
         )
 
     if lags < 0:
-        raise ValueError("lags must be a non-negative integer.")
+        raise InvalidArgumentError("lags must be a non-negative integer.")
 
     aligned = data.dropna()
     number_of_series = aligned.shape[1]
 
     if number_of_series < JOHANSEN_MINIMUM_NUMBER_OF_SERIES:
-        raise ValueError(
+        raise InvalidArgumentError(
             "data must have at least 2 columns (series) -- Johansen cointegration "
             "requires at least 2 series."
         )
@@ -1258,7 +1258,7 @@ def get_johansen_restriction_test(
     aligned = data.dropna()
     number_of_series = aligned.shape[1]
     if number_of_series < JOHANSEN_MINIMUM_NUMBER_OF_SERIES:
-        raise ValueError(
+        raise InvalidArgumentError(
             "data must have at least 2 columns (series) -- the Johansen tests need at "
             "least 2 series."
         )
@@ -1269,7 +1269,7 @@ def get_johansen_restriction_test(
         rank = int(np.argmin(rejected)) if not rejected.all() else number_of_series
 
     if not 1 <= rank < number_of_series:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The restriction tests need a cointegration rank between 1 and "
             f"{number_of_series - 1}, not {rank}: with rank 0 there is no long-run relation "
             "to restrict and with full rank every series is stationary."

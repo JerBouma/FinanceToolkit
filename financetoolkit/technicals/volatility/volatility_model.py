@@ -1815,7 +1815,9 @@ def get_standard_deviation_channel(
     fitted = prices.dropna()
     if window is not None:
         if window < 2:  # noqa: PLR2004
-            raise ValueError("The window of a linear regression is at least 2 periods.")
+            raise InvalidArgumentError(
+                "The window of a linear regression is at least 2 periods."
+            )
         fitted = fitted.iloc[-window:]
 
     channel = pd.DataFrame(index=prices.index)

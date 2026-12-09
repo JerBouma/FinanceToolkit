@@ -293,7 +293,7 @@ def get_feller_ratio(speed: float, mean: float, volatility: float) -> float:
     ```
     """
     if volatility <= 0:
-        raise ValueError("The volatility must be above zero.")
+        raise InvalidArgumentError("The volatility must be above zero.")
     return float(2 * speed * mean / volatility**2)
 
 
@@ -388,7 +388,7 @@ def simulate_short_rate(
     check_option("model", model, (*MODELS, "hull_white"))
     check_option("scheme", scheme, SCHEMES)
     if steps_per_year < 1 or simulations < 1:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"steps_per_year and simulations must be at least 1, received {steps_per_year!r} "
             f"and {simulations!r}."
         )
@@ -507,16 +507,18 @@ def _check_option_model(
     """
     check_option("model", model, OPTION_MODELS)
     if model in ("hull_white", "cir++") and zero_curve is None:
-        raise ValueError(f"The {model} model is fitted to a curve; pass zero_curve.")
+        raise InvalidArgumentError(
+            f"The {model} model is fitted to a curve; pass zero_curve."
+        )
     if model in ("vasicek", "cir") and zero_curve is not None:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The {model} model implies its own curve; use 'hull_white' or 'cir++' to fit "
             "the zero_curve."
         )
     if model != "hull_white" and (mean is None or rate is None):
-        raise ValueError(f"The {model} model needs the mean and the rate.")
+        raise InvalidArgumentError(f"The {model} model needs the mean and the rate.")
     if model in ("cir", "cir++") and volatility <= 0:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The {model} model needs a volatility above zero, received {volatility!r}."
         )
 
@@ -765,7 +767,7 @@ def get_zero_coupon_bond_option(
     maturity = np.asarray(bond_maturity, dtype=float)
     strike = np.asarray(strike, dtype=float)
     if np.any(expiry <= 0) or np.any(maturity <= expiry):
-        raise ValueError(
+        raise InvalidArgumentError(
             "The option must expire after today and before the bond matures."
         )
 
@@ -1007,7 +1009,9 @@ def get_swaption(
     _check_option_model(model, mean, rate, zero_curve, volatility)
     check_option("swaption_type", swaption_type, ("payer", "receiver"))
     if option_expiry <= 0 or tenor <= 0:
-        raise ValueError("The expiry and the tenor of the swaption must be positive.")
+        raise InvalidArgumentError(
+            "The expiry and the tenor of the swaption must be positive."
+        )
 
     times = (
         option_expiry + get_cash_flow_periods(tenor, fixed_frequency) / fixed_frequency
@@ -1304,9 +1308,9 @@ def get_option_adjusted_spread(
     periods = years_to_maturity * frequency
     coupons = int(np.ceil(periods - 1e-9))
     if coupons < 1:
-        raise ValueError("The bond must have at least one coupon left.")
+        raise InvalidArgumentError("The bond must have at least one coupon left.")
     if coupons * STEPS_PER_PERIOD > MAX_TREE_STEPS:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"A tree of {coupons * STEPS_PER_PERIOD:,} steps ({coupons:,} coupons of "
             f"{STEPS_PER_PERIOD} steps) is too large; keep the coupons (years to maturity "
             f"times frequency) under {MAX_TREE_STEPS // STEPS_PER_PERIOD:,}."
@@ -1400,7 +1404,7 @@ def get_implied_default_probability(
         dict[str, float]: The Hazard Rate and the default probability per horizon.
     """
     if not 0 <= recovery_rate < 1:
-        raise ValueError("The recovery rate must lie between 0 and 1.")
+        raise InvalidArgumentError("The recovery rate must lie between 0 and 1.")
     hazard = spread / (1 - recovery_rate)
     result = {"Hazard Rate": hazard}
     for horizon in horizons:

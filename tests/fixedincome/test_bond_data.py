@@ -452,7 +452,8 @@ def test_get_treasury_securities(monkeypatch):
     assert notes["Security Type"].tolist() == ["Bond", "Note"]
 
     # An unknown type is logged and gives an empty result.
-    assert fixedincome.get_treasury_securities(security_type="Strip").empty
+    with pytest.raises(InvalidArgumentError):
+        fixedincome.get_treasury_securities(security_type="Strip")
 
 
 def holding(

@@ -368,7 +368,7 @@ def get_change_points(
     """
     check_option("cost", cost, CHANGE_POINT_COST_PARAMETERS)
     if minimum_segment < 1 or (cost != "mean" and minimum_segment < 2):  # noqa: PLR2004
-        raise ValueError(
+        raise InvalidArgumentError(
             "A segment needs at least 1 observation for a mean and 2 for a variance."
         )
 

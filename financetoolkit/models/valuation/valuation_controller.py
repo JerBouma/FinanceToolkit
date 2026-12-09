@@ -7484,7 +7484,7 @@ class ValuationModels:
         so that no period is valued with a yield that was only known later.
         """
         if self._corporate_bond_yield_function is None:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "No source for the AAA corporate bond yield was given, so pass a bond_yield."
             )
 

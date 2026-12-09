@@ -970,7 +970,7 @@ def aggregate_weekly_series(
         ValueError: When the aggregation is not one of the options.
     """
     if aggregation not in WEEKLY_AGGREGATIONS:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The aggregation '{aggregation}' does not exist. Choose from "
             f"{', '.join(repr(option) for option in WEEKLY_AGGREGATIONS)}."
         )

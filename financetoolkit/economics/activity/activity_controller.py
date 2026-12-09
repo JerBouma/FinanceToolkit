@@ -1932,7 +1932,7 @@ class ActivityEconomics:
         }
 
         if period not in frequencies:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"period='{period}' is not available. Choose from "
                 f"{', '.join(frequencies)}."
             )

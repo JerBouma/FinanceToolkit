@@ -30,7 +30,11 @@ from financetoolkit.fixedincome.sources import (
 )
 from financetoolkit.utilities import logger_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
-from financetoolkit.utilities.error_model import check_option, handle_errors
+from financetoolkit.utilities.error_model import (
+    InvalidArgumentError,
+    check_option,
+    handle_errors,
+)
 from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import apply_rounding, finalize_dataset
 
@@ -1159,7 +1163,9 @@ class CreditFixedIncome:
 
         check_option("rating_type", rating_type, esma_model.RATING_TYPES)
         if horizon < 1:
-            raise ValueError(f"The horizon must be at least 1 year, not {horizon}.")
+            raise InvalidArgumentError(
+                f"The horizon must be at least 1 year, not {horizon}."
+            )
 
         # The statistics of a year are published in the first half of the next one.
         years = [year] if year else [datetime.now().year - 1, datetime.now().year - 2]
@@ -1461,7 +1467,7 @@ class CreditFixedIncome:
             if unknown := [
                 rating for rating in requested if rating not in spread_series.index
             ]:
-                raise ValueError(
+                raise InvalidArgumentError(
                     f"No spread is available for the rating {', '.join(unknown)}. Choose from "
                     f"{', '.join(spread_series.index)}."
                 )
@@ -1541,7 +1547,7 @@ class CreditFixedIncome:
             if unknown := [
                 rating for rating in requested if rating not in spreads.index
             ]:
-                raise ValueError(
+                raise InvalidArgumentError(
                     f"No spread is available for the rating {', '.join(unknown)}. Choose from "
                     f"{', '.join(spreads.index)}."
                 )

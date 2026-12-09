@@ -88,7 +88,11 @@ from financetoolkit.normalization_model import (
 )
 from financetoolkit.utilities import logger_model, validation_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
-from financetoolkit.utilities.error_model import check_period, validate_window
+from financetoolkit.utilities.error_model import (
+    InvalidArgumentError,
+    check_period,
+    validate_window,
+)
 from financetoolkit.utilities.sources_model import track_sources, without_sources
 from financetoolkit.utilities.statistics_model import (
     WHOLE_RANGE_PERIOD,
@@ -580,7 +584,7 @@ class Toolkit:
         )
         # Prices passed to the Toolkit come without the currency they are listed in.
         if self._currency and not historical.empty:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "The historical data passed to the Toolkit has no currency to convert from. "
                 "Please convert it before passing it and leave out the currency."
             )
@@ -3241,7 +3245,7 @@ class Toolkit:
             "FinancialModelingPrep",
             "YahooFinance",
         ]:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "The enforce_source parameter must be either 'FinancialModelingPrep' or 'YahooFinance'."
             )
 
@@ -3423,7 +3427,7 @@ class Toolkit:
             # The first row of the window has no preceding observation, so its Return stays NaN; Cumulative Return is already anchored at 1 there by its own calculation, so nothing depends on fabricating a zero.
 
         else:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "Please choose from daily, weekly, monthly, quarterly or yearly as period."
             )
 
@@ -3552,7 +3556,7 @@ class Toolkit:
             return None
 
         if period not in ["1min", "5min", "15min", "30min", "1hour"]:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "Please choose from 1min, 5min, 15min, 30min or 1hour as period."
             )
 
@@ -6792,7 +6796,7 @@ class Toolkit:
         }
 
         if risk_free_rate and risk_free_rate not in risk_free_names:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "Please choose from 13w, 5y, 10y or 30y as risk_free_rate."
             )
 
@@ -6818,7 +6822,7 @@ class Toolkit:
             "FinancialModelingPrep",
             "YahooFinance",
         ]:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "The enforce_source parameter must be either 'FinancialModelingPrep' or 'YahooFinance'."
             )
 
@@ -6899,7 +6903,7 @@ class Toolkit:
                     ),
                 )
         else:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "Please choose from daily, weekly, monthly, quarterly or yearly as period."
             )
 
@@ -7247,7 +7251,7 @@ class Toolkit:
 
             return historical_data
 
-        raise ValueError(
+        raise InvalidArgumentError(
             "Please choose from daily, weekly, monthly, quarterly or yearly as period."
         )
 
@@ -7361,7 +7365,7 @@ class Toolkit:
             "FinancialModelingPrep",
             "YahooFinance",
         ]:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "The enforce_source parameter must be either 'FinancialModelingPrep' or 'YahooFinance'."
             )
 
@@ -7609,7 +7613,7 @@ class Toolkit:
             "FinancialModelingPrep",
             "YahooFinance",
         ]:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "The enforce_source parameter must be either 'FinancialModelingPrep' or 'YahooFinance'."
             )
 
@@ -7874,7 +7878,7 @@ class Toolkit:
             "FinancialModelingPrep",
             "YahooFinance",
         ]:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "The enforce_source parameter must be either 'FinancialModelingPrep' or 'YahooFinance'."
             )
 
@@ -8132,7 +8136,7 @@ class Toolkit:
             "FinancialModelingPrep",
             "YahooFinance",
         ]:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "The enforce_source parameter must be either 'FinancialModelingPrep' or 'YahooFinance'."
             )
 
@@ -10052,7 +10056,7 @@ class Toolkit:
         is_full_clear = source is None and dataset is None and ticker is None
 
         if is_full_clear and not confirm:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "This would remove the entire cache. Narrow it down with the source, "
                 "dataset or ticker parameter, or pass confirm=True to remove "
                 "everything. Use get_cache_contents() to see what is currently stored."

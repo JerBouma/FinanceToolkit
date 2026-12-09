@@ -2310,7 +2310,7 @@ class PricesEconomics:
                 currency, rate_start, self._end_date
             )
             if exchange_rate.empty:
-                raise ValueError(
+                raise InvalidArgumentError(
                     f"The BIS publishes no monthly average exchange rate of {currency} against "
                     "the US dollar to convert the prices with. Pass an ISO 4217 code such as "
                     "'EUR', 'GBP' or 'JPY'."

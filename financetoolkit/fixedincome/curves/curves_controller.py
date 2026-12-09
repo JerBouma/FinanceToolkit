@@ -3366,7 +3366,7 @@ class CurvesFixedIncome:
 
         Which returns:
 
-        |         |   ('Euro Area', '1Y') |   ('United Kingdom', '1Y') |   ('Euro Area', '10Y') |   ('United Kingdom', '10Y') |   ('Euro Area', '30Y') |   ('United Kingdom', '30Y') |   ('Euro Area', '60Y') |   ('United Kingdom', '60Y') |   ('Euro Area', '150Y') |   ('United Kingdom', '150Y') |
+        |         |   Euro Area 1Y        |   United Kingdom 1Y        |   Euro Area 10Y        |   United Kingdom 10Y        |   Euro Area 30Y        |   United Kingdom 30Y        |   Euro Area 60Y        |   United Kingdom 60Y        |   Euro Area 150Y        |   United Kingdom 150Y        |
         |:--------|----------------------:|---------------------------:|-----------------------:|----------------------------:|-----------------------:|----------------------------:|-----------------------:|----------------------------:|------------------------:|-----------------------------:|
         | 2026-07 |                0.0283 |                     0.0415 |                 0.0316 |                      0.0468 |                 0.0337 |                      0.0518 |                 0.0335 |                      0.0443 |                  0.0332 |                       0.0375 |
         | 2026-09 |                0.0327 |                     0.0445 |                 0.0358 |                      0.0501 |                 0.0351 |                      0.0533 |                 0.0342 |                      0.0447 |                  0.0335 |                       0.0376 |

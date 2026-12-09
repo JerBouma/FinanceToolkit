@@ -697,7 +697,7 @@ class AnalysisConstruction:
         | MSFT    |      0.3 |                  0.0306 |              0.0092 |                    0.3492 |
         | JNJ     |      0.2 |                  0.0082 |              0.0016 |                    0.0625 |
         | XOM     |      0.1 |                  0.0136 |              0.0014 |                    0.0518 |
-        | Total   |      1   |                nan      |              0.0263 |                    1      |
+        | Total   |      1   |                         |              0.0263 |                    1      |
         """
         validate_alpha(alpha)
         measures = (
@@ -1149,8 +1149,8 @@ class AnalysisConstruction:
         | MSFT          |  483.62 |       16 |  7737.92 |          0.3121 |   0.3095 |
         | JNJ           |  206.95 |       24 |  4966.8  |          0.1998 |   0.1987 |
         | XOM           |  120.34 |       99 | 11913.7  |          0.4741 |   0.4765 |
-        | Leftover Cash |  nan    |      nan |   109.76 |          0      |   0.0044 |
-        | Total         |  nan    |      nan | 25000    |          1      |   1      |
+        | Leftover Cash |         |          |   109.76 |          0      |   0.0044 |
+        | Total         |         |          | 25000    |          1      |   1      |
         """
         closes = self._historical_data["daily"]["Close"].loc[: self._end_date]
         assets = [
@@ -1383,7 +1383,7 @@ class AnalysisConstruction:
         | Maximum Diversification  |              0.1225 |                  0.1426 |         0.6085 |            -0.1357 |             0.0617 |             0.0007 |             0.1468 |                   0.8404 |
         | Inverse Volatility       |              0.122  |                  0.151  |         0.5798 |            -0.1484 |             0.0415 |             0.0005 |             0.1408 |                   0.7745 |
         | Equal Weight             |              0.1407 |                  0.1624 |         0.6519 |            -0.1594 |             0.0388 |             0.0005 |             0.1582 |                   0.8381 |
-        | Benchmark                |              0.1285 |                  0.1799 |         0.545  |            -0.221  |           nan      |           nan      |           nan      |                 nan      |
+        | Benchmark                |              0.1285 |                  0.1799 |         0.545  |            -0.221  |                    |                    |                    |                          |
         """
         check_option("output", output, ("summary", "returns", "weights"))
         if isinstance(methods, str):
@@ -4154,8 +4154,8 @@ class AnalysisConstruction:
         | HML      |    -0.1765 |                 -0.0437 |              0.0077 |                    0.0415 |
         | RMW      |     0.2806 |                  0.0337 |              0.0095 |                    0.051  |
         | CMA      |     0.1144 |                  0.0184 |              0.0021 |                    0.0113 |
-        | Other    |   nan      |                nan      |              0      |                    0      |
-        | Total    |   nan      |                nan      |              0.1855 |                    1      |
+        | Other    |            |                         |              0      |                    0      |
+        | Total    |            |                         |              0.1855 |                    1      |
         """
         validate_alpha(alpha)
         resolved = self._get_held_weights(weights, period, include_benchmark)

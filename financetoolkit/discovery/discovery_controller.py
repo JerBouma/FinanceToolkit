@@ -658,14 +658,14 @@ class Discovery:
 
         | Symbol   | Date                |   Free Float |   Float Shares |   Outstanding Shares |
         |:---------|:--------------------|-------------:|---------------:|---------------------:|
-        | IDWR.L   | 2026-11-16 17:32:35 |   nan        |  nan           |          9.11957e+07 |
-        | IDX      | 2026-11-16 23:32:25 |   nan        |  nan           |          3.45107e+06 |
+        | IDWR.L   | 2026-11-16 17:32:35 |              |                |          9.11957e+07 |
+        | IDX      | 2026-11-16 23:32:25 |              |                |          3.45107e+06 |
         | IDX.AX   | 2026-11-16 17:06:10 |     0.909021 |    3.39173e+08 |          3.73119e+08 |
         | IDXAF    | 2026-11-16 09:56:30 |     0.68609  |    5.30409e+07 |          7.73089e+07 |
         | IDXG     | 2026-11-17 01:05:50 |     0.783684 |    4.62527e+06 |          5.90196e+06 |
-        | IDXQX    | 2026-11-16 03:17:15 |   nan        |  nan           |          4.23143e+07 |
+        | IDXQX    | 2026-11-16 03:17:15 |              |                |          4.23143e+07 |
         | IDXX     | 2026-11-16 08:17:45 |     0.99621  |    7.84877e+07 |          7.87863e+07 |
-        | IDY      | 2020-10-23 18:08:55 |   nan        |  nan           |          1.09281e+06 |
+        | IDY      | 2020-10-23 18:08:55 |              |                |          1.09281e+06 |
         | IDYA     | 2026-11-16 14:12:30 |     0.93357  |    9.02712e+07 |          9.66946e+07 |
         | IDYLF    | 2026-11-16 23:55:30 |     0.477036 |    4.92996e+06 |          1.03346e+07 |
 
@@ -1097,15 +1097,15 @@ class Discovery:
 
         | Symbol       | Name                                 | Exchange   | ICO Date   |   Circulating Supply |   Total Supply |
         |:-------------|:-------------------------------------|:-----------|:-----------|---------------------:|---------------:|
-        | .ALPHAUSD    | .Alpha USD                           | CCC        | 2022-03-16 |          0           |  nan           |
+        | .ALPHAUSD    | .Alpha USD                           | CCC        | 2022-03-16 |          0           |                |
         | 00USD        | 00 Token USD                         | CCC        | 2022-10-11 |          2.32688e+08 |    1e+09       |
         | 0NEUSD       | Stone USD                            | CCC        | 2022-04-26 |          9.77209e+14 |    9.77213e+14 |
         | 0X0USD       | 0x0.ai USD                           | CCC        | 2023-01-31 |          8.68563e+08 |    8.9125e+08  |
-        | 0X1USD       | 0x1.tools: AI Multi-tool Plaform USD | CCC        | 2023-01-04 |          0           |  nan           |
-        | 0XAUSD       | 0xApe USD                            | CCC        | 2022-11-26 |          0           |  nan           |
+        | 0X1USD       | 0x1.tools: AI Multi-tool Plaform USD | CCC        | 2023-01-04 |          0           |                |
+        | 0XAUSD       | 0xApe USD                            | CCC        | 2022-11-26 |          0           |                |
         | 0XBTCUSD     | 0xBitcoin USD                        | CCC        | 2018-06-04 |          9.70675e+06 |    2.09989e+07 |
-        | 0XENCRYPTUSD | Encryption AI USD                    | CCC        | 2023-04-27 |          8.68563e+08 |  nan           |
-        | 0XGASUSD     | 0xGasless USD                        | CCC        | 2023-06-07 |          9.52864e+06 |  nan           |
+        | 0XENCRYPTUSD | Encryption AI USD                    | CCC        | 2023-04-27 |          8.68563e+08 |                |
+        | 0XGASUSD     | 0xGasless USD                        | CCC        | 2023-06-07 |          9.52864e+06 |                |
         | 0XMRUSD      | 0xMonero USD                         | CCC        | 2022-09-01 |          1.86525e+06 |    1.86525e+06 |
         """
         crypto_list = discovery_model.get_crypto_list(
@@ -1210,16 +1210,16 @@ class Discovery:
 
         | Symbol   | Name                   |   Exchange | Trade Month   | Currency   |
         |:---------|:-----------------------|-----------:|:--------------|:-----------|
-        | ALIUSD   | Aluminum Futures       |        nan | Jan           | USD        |
-        | BZUSD    | Brent Crude Oil        |        nan | Dec           | USD        |
-        | CCUSD    | Cocoa                  |        nan | Dec           | USD        |
-        | CLUSD    | Crude Oil              |        nan | Dec           | USD        |
-        | CTUSX    | Cotton                 |        nan | Dec           | USX        |
-        | DCUSD    | Class III Milk Futures |        nan | Nov           | USD        |
-        | DXUSD    | US Dollar              |        nan | Sep           | USD        |
-        | ESUSD    | E-Mini S&P 500         |        nan | Dec           | USD        |
-        | GCUSD    | Gold Futures           |        nan | Dec           | USD        |
-        | GFUSX    | Feeder Cattle Futures  |        nan | Jan           | USX        |
+        | ALIUSD   | Aluminum Futures       |            | Jan           | USD        |
+        | BZUSD    | Brent Crude Oil        |            | Dec           | USD        |
+        | CCUSD    | Cocoa                  |            | Dec           | USD        |
+        | CLUSD    | Crude Oil              |            | Dec           | USD        |
+        | CTUSX    | Cotton                 |            | Dec           | USX        |
+        | DCUSD    | Class III Milk Futures |            | Nov           | USD        |
+        | DXUSD    | US Dollar              |            | Sep           | USD        |
+        | ESUSD    | E-Mini S&P 500         |            | Dec           | USD        |
+        | GCUSD    | Gold Futures           |            | Dec           | USD        |
+        | GFUSX    | Feeder Cattle Futures  |            | Jan           | USX        |
         """
         commodity_list = discovery_model.get_commodity_list(
             api_key=self._api_key, user_subscription=self._fmp_plan
@@ -1425,7 +1425,7 @@ class Discovery:
 
         | Symbol   | Name                    | Date Added   | Date Removed   |
         |:---------|:------------------------|:-------------|:---------------|
-        | AAPL     | Apple Inc.              | 1982-11-18   | nan            |
+        | AAPL     | Apple Inc.              | 1982-11-18   |                |
         | FNMA     | Fannie Mae (FNMA)       | 1988-08-11   | 2008-09-10     |
         | LEHMQ    | Lehman Brothers Holding | 1998-01-09   | 2008-09-16     |
         | MER      | Merrill Lynch & Co      | 1982-04-08   | 2008-12-31     |
@@ -1512,12 +1512,12 @@ class Discovery:
 
         | Date       | Added Ticker   | Removed Ticker   | Change Type   |
         |:-----------|:---------------|:-----------------|:--------------|
-        | 2020-08-31 | nan            | PFE              | Removal       |
-        | 2020-08-31 | AMGN           | nan              | Addition      |
-        | 2020-08-31 | nan            | XOM              | Removal       |
-        | 2020-08-31 | HON            | nan              | Addition      |
-        | 2020-08-31 | nan            | RTX              | Removal       |
-        | 2020-08-31 | CRM            | nan              | Addition      |
+        | 2020-08-31 |                | PFE              | Removal       |
+        | 2020-08-31 | AMGN           |                  | Addition      |
+        | 2020-08-31 |                | XOM              | Removal       |
+        | 2020-08-31 | HON            |                  | Addition      |
+        | 2020-08-31 |                | RTX              | Removal       |
+        | 2020-08-31 | CRM            |                  | Addition      |
         | 2024-02-26 | AMZN           | WBA              | Replacement   |
         | 2024-11-08 | SHW            | DOW              | Replacement   |
         | 2024-11-08 | NVDA           | INTC             | Replacement   |
@@ -2242,10 +2242,10 @@ class Discovery:
 
         | Symbol    | Date                | Date (ISO)               | Company                  | Exchange   | Status   |        Shares | Price Range   |   Deal Size |    Market Cap |
         |:----------|:--------------------|:-------------------------|:-------------------------|:-----------|:---------|--------------:|:--------------|------------:|--------------:|
-        | ARTMS.IS  | 2024-03-03 00:00:00 | 2024-03-04T00:00:00.000Z | ARTEMIS HALI             | IST        | Priced   | nan           | 57.00 - 57.00 |   nan       |   1.20534e+09 |
+        | ARTMS.IS  | 2024-03-03 00:00:00 | 2024-03-04T00:00:00.000Z | ARTEMIS HALI             | IST        | Priced   |               | 57.00 - 57.00 |             |   1.20534e+09 |
         | 472230.KQ | 2024-03-03 00:00:00 | 2024-03-04T00:00:00.000Z | SK Securities No.11 SPAC | KOE        | Priced   |   3.89671e+06 | 2000 - 2130   |     8.3e+09 |   8.7255e+09  |
-        | 0JUZ.L    | 2024-03-03 00:00:00 | 2024-03-04T00:00:00.000Z | Edgio, Inc.              | LSE        | Priced   | nan           | 10.07 - 10.07 |   nan       |   9.22057e+08 |
-        | PLAN.NS   | 2024-03-04 00:00:00 | 2024-03-05T00:00:00.000Z | Platinum Industries Ltd  | NSE        | Priced   |   1.05843e+07 | 171 - 226.75  |     2.4e+09 | nan           |
+        | 0JUZ.L    | 2024-03-03 00:00:00 | 2024-03-04T00:00:00.000Z | Edgio, Inc.              | LSE        | Priced   |               | 10.07 - 10.07 |             |   9.22057e+08 |
+        | PLAN.NS   | 2024-03-04 00:00:00 | 2024-03-05T00:00:00.000Z | Platinum Industries Ltd  | NSE        | Priced   |   1.05843e+07 | 171 - 226.75  |     2.4e+09 |               |
         | 473370.KQ | 2024-03-04 00:00:00 | 2024-03-05T00:00:00.000Z | BNK SPAC 2               | KOE        | Priced   |   4.12776e+06 | 2000 - 2035   |     8.4e+09 |   8.44105e+09 |
         """
         _validate_arguments(start_date=start_date, end_date=end_date)
@@ -3509,17 +3509,17 @@ class Discovery:
 
         | Date                | Name                                 | Is Closed   | Adjusted Close Time   |
         |:--------------------|:-------------------------------------|:------------|:----------------------|
-        | 2026-01-19 00:00:00 | Martin Luther King, Jr. Day          | True        | nan                   |
-        | 2026-02-16 00:00:00 | Washington's Birthday                | True        | nan                   |
-        | 2026-04-03 00:00:00 | Good Friday                          | True        | nan                   |
-        | 2026-05-25 00:00:00 | Memorial Day                         | True        | nan                   |
-        | 2026-06-19 00:00:00 | Juneteenth                           | True        | nan                   |
-        | 2026-07-03 00:00:00 | Independence Day                     | True        | nan                   |
-        | 2026-09-07 00:00:00 | Labor Day                            | True        | nan                   |
-        | 2026-11-26 00:00:00 | Thanksgiving Day                     | True        | nan                   |
+        | 2026-01-19 00:00:00 | Martin Luther King, Jr. Day          | True        |                       |
+        | 2026-02-16 00:00:00 | Washington's Birthday                | True        |                       |
+        | 2026-04-03 00:00:00 | Good Friday                          | True        |                       |
+        | 2026-05-25 00:00:00 | Memorial Day                         | True        |                       |
+        | 2026-06-19 00:00:00 | Juneteenth                           | True        |                       |
+        | 2026-07-03 00:00:00 | Independence Day                     | True        |                       |
+        | 2026-09-07 00:00:00 | Labor Day                            | True        |                       |
+        | 2026-11-26 00:00:00 | Thanksgiving Day                     | True        |                       |
         | 2026-11-27 00:00:00 | Day after Thanksgiving (early close) | False       | 13:00                 |
         | 2026-12-24 00:00:00 | Christmas Eve (early close)          | False       | 13:00                 |
-        | 2026-12-25 00:00:00 | Christmas                            | True        | nan                   |
+        | 2026-12-25 00:00:00 | Christmas                            | True        |                       |
         """
         if not isinstance(exchange, str) or not exchange.strip():
             raise InvalidArgumentError(

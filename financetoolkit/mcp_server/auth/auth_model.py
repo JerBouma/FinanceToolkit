@@ -117,7 +117,7 @@ SETUP_GUIDE_URL = "https://www.jeroenbouma.com/projects/financetoolkit/mcp"
 # Lobe Icons (MIT, licence next to the files).
 _LOGO_PATH = pathlib.Path(__file__).parent / "static" / "logos"
 LOGOS = {
-    f"logo_{name}": (_LOGO_PATH / f"{name}.svg").read_text().strip()
+    f"logo_{name}": (_LOGO_PATH / f"{name}.svg").read_text(encoding="utf-8").strip()
     for name in ("openai", "claude", "gemini", "grok", "copilot")
 }
 

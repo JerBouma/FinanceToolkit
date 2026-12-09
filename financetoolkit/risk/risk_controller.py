@@ -40,7 +40,7 @@ from financetoolkit.utilities.statistics_model import (
 logger = get_logger()
 
 
-def get_period_historical_data(
+def _get_period_historical_data(
     historical_data: Mapping[str, pd.DataFrame], period: str
 ) -> pd.DataFrame:
     """
@@ -137,7 +137,7 @@ class RiskBase:
         # period and is refused rather than answered from one return.
         source_historical_data = historical_data if historical_data is not None else {}
         self._historical_data = LazyDict(
-            lambda period: get_period_historical_data(source_historical_data, period)
+            lambda period: _get_period_historical_data(source_historical_data, period)
         )
         self._annualized_risk_free_rate_data = (
             risk_free_rate_data if risk_free_rate_data is not None else {}

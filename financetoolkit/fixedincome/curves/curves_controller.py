@@ -341,7 +341,7 @@ class CurvesFixedIncome:
         |----------------:|---------:|-------:|-------:|
         |               1 |   0.0473 | 0.0501 | 0.0548 |
         |               2 |   0.0474 | 0.0505 | 0.0551 |
-        |               5 | nan      | 0.0524 | 0.056  |
+        |               5 |          | 0.0524 | 0.056  |
         """
         par_curve = self._latest_yield_curve(country, date)
         maturities, zero_rates = self._curve_nodes(par_curve, country, interpolation)

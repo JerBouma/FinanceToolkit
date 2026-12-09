@@ -64,7 +64,7 @@ def read_yaml_file(location: str):
         Exception: For any other general exceptions that may occur during file reading or parsing.
     """
     try:
-        with open(location) as yaml_file:
+        with open(location, encoding="utf-8") as yaml_file:
             data = yaml.safe_load(yaml_file)
         return data
     except FileNotFoundError as exc:

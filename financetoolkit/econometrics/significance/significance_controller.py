@@ -250,7 +250,7 @@ class SignificanceEconometrics:
         | Largest Drawdown     | -0.5355    | -0.4556    | -0.5176    |
         | Drawdown Peak Date   | 2007-10-31 | 2011-08-22 | 2020-08-04 |
         | Drawdown Trough Date | 2008-11-20 | 2015-12-17 | 2023-10-19 |
-        | Recovery Date        | 2011-01-03 | 2020-07-29 | nan        |
+        | Recovery Date        | 2011-01-03 | 2020-07-29 |            |
         """
         period = period if period else "daily"
         levels = self._get_spreads(
@@ -402,7 +402,7 @@ class SignificanceEconometrics:
 
         |     |   Return |   Volatility Multiple |   VaR Multiple |   Percentile | Largest Since   |
         |:----|---------:|----------------------:|---------------:|-------------:|:----------------|
-        | QQQ |   0.12   |                8.9602 |         4.6648 |       1      | nan             |
+        | QQQ |   0.12   |                8.9602 |         4.6648 |       1      |                 |
         | IWM |   0.085  |                6.143  |         3.9147 |       0.9985 | 2020-03-24      |
         | XLE |   0.0774 |                5.4919 |         3.1663 |       0.9946 | 2020-11-09      |
         """

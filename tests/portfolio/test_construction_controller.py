@@ -755,6 +755,29 @@ def _construction_with_a_fund(
     return construction
 
 
+def test_look_through_asks_the_fund_data_of_funds_only(test_toolkit):
+    """A stock the profiles mark as one is not asked for fund weightings, which it never has."""
+    construction = _construction_with_a_fund(
+        test_toolkit,
+        {"MSFT": {"country": {"United States": 0.9, "Japan": 0.1}}},
+        funds=("MSFT",),
+    )
+    fund_function = construction._fund_function
+    asked = []
+
+    def recording(kind, tickers):
+        asked.append((kind, list(tickers)))
+        return fund_function(kind, tickers)
+
+    construction._fund_function = recording
+
+    exposures = construction._get_exposures(["AAPL", "MSFT"], "country")
+
+    assert asked == [("country", ["MSFT"])]
+    assert exposures["MSFT"].to_dict() == {"United States": 0.9, "Japan": 0.1}
+    assert exposures["AAPL"].to_dict() == {"United States": 1.0}
+
+
 def test_sector_and_country_bounds_can_look_through_funds(test_toolkit):
     construction = _construction_with_a_fund(
         test_toolkit,

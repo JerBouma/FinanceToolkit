@@ -799,7 +799,7 @@ def _documented_formulas() -> frozenset[str]:
     package = importlib.import_module("financetoolkit").__path__[0]
     names = set()
     for path in sorted(Path(package).rglob("*_controller.py")):
-        for node in ast.walk(ast.parse(path.read_text())):
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.FunctionDef) and FORMULA_PATTERN.search(
                 ast.get_docstring(node) or ""
             ):
@@ -1038,6 +1038,8 @@ def unknown_parameter_notes(
     parameters: list[str],
     indicator: str = "",
     indicator_parameters: list[str] | None = None,
+    series: str | None = None,
+    values: dict[str, Any] | None = None,
 ) -> list[str]:
     """Name the arguments that are no parameter of a tool, with the parameter meant.
 
@@ -1049,11 +1051,15 @@ def unknown_parameter_notes(
         indicator_parameters (list[str] | None, optional): The parameters of the indicator
             itself, named when no parameter is near enough, as the tool schema leaves out
             those that only this indicator takes. Defaults to None.
+        series (str | None, optional): The `series` of an econometrics call, whose
+            references take the arguments of their own indicators. Defaults to None.
+        values (dict[str, Any] | None, optional): The value given for each unknown
+            argument, shown in the reference it belongs in. Defaults to None.
 
     Returns:
         list[str]: A note per unknown argument, with the closest parameter when one is
             near enough to be what was meant (`perid` for `period`), else the indicator's
-            own parameters.
+            own parameters, and with series the reference the argument may belong in.
     """
     notes = []
     for pname in unknown:
@@ -1067,6 +1073,16 @@ def unknown_parameter_notes(
             hint += " besides the parameters of the tool."
         else:
             hint = "."
+        # An argument of the indicator a series reference collects (measure='core_pce' for
+        # get_inflation_rate) is given in the reference itself, as a call has one set of
+        # arguments for the analysis and each reference its own.
+        if series and not near:
+            reference = str(series).split(";")[0].strip()
+            value = (values or {}).get(pname, "...")
+            hint += (
+                f" An argument of the indicator in `series` is written in its reference, "
+                f"e.g. series='{reference}:{pname}={value}'."
+            )
         notes.append(
             f"`{pname}` is not a parameter of `{tool_name}` and was ignored{hint}"
         )
@@ -3321,11 +3337,12 @@ class ToolRegistry:
                     else value != wrapper.__signature__.parameters[pname].default
                 )
             }
-            unknown_arguments = [
-                pname for pname in kwargs if pname not in tool_parameters
-            ]
-            for pname in unknown_arguments:
-                kwargs.pop(pname)
+            unknown_values = {
+                pname: kwargs.pop(pname)
+                for pname in list(kwargs)
+                if pname not in tool_parameters
+            }
+            unknown_arguments = list(unknown_values)
 
             raw_indicator = kwargs.pop("indicator", None)
             if not raw_indicator:
@@ -3977,6 +3994,8 @@ class ToolRegistry:
                 tool_parameters,
                 method_name,
                 own_parameters,
+                series=raw_series,
+                values=unknown_values,
             )
 
             # A period the toolkit does not know would surface as a confusing missing-item

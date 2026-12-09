@@ -2317,7 +2317,7 @@ class ValuationModels:
 
         |    |        2022 |        2023 |        2024 |         2025 |
         |:---|------------:|------------:|------------:|-------------:|
-        | HD | 1.51589e+10 | 1.23635e+10 | 1.2118e+10  | nan          |
+        | HD | 1.51589e+10 | 1.23635e+10 | 1.2118e+10  |              |
         | MA | 8.7863e+09  | 9.8349e+09  | 1.15046e+10 |   1.3298e+10 |
         | V  | 1.1435e+10  | 1.30387e+10 | 1.5465e+10  |   1.5322e+10 |
         """
@@ -2698,9 +2698,9 @@ class ValuationModels:
 
         |      |   2021 |   2022 |     2023 |    2024 |   2025 |
         |:-----|-------:|-------:|---------:|--------:|-------:|
-        | COST |    nan |    nan |   0.0657 |  0.2493 |    nan |
-        | TGT  |    nan |    nan |   1.3141 | -0.0469 |    nan |
-        | WMT  |    nan |    nan | nan      |  0.264  |    nan |
+        | COST |        |        |   0.0657 |  0.2493 |        |
+        | TGT  |        |        |   1.3141 | -0.0469 |        |
+        | WMT  |        |        |          |  0.264  |        |
         """
         validate_window("years", years, 1)
         trailing, periods_per_year = self._annual_trailing(trailing)
@@ -3030,7 +3030,7 @@ class ValuationModels:
         |:-----|------------:|------------:|------------:|------------:|--------------:|
         | NUE  | 4.76162e+09 | 6.74758e+09 | 5.9373e+09  | 5.3169e+09  |   5.63271e+09 |
         | STLD | 2.48048e+09 | 3.51991e+09 | 3.0545e+09  | 2.90834e+09 |   2.98828e+09 |
-        | X    | 1.11321e+09 | 1.60929e+09 | 1.50028e+09 | 1.28996e+09 | nan           |
+        | X    | 1.11321e+09 | 1.60929e+09 | 1.50028e+09 | 1.28996e+09 |               |
         """
         check_option("method", method, ("margin", "return_on_capital", "average"))
         validate_window("window", window, 2)
@@ -4243,13 +4243,13 @@ class ValuationModels:
         |                                     |         2022 |          2023 |        2024 |        2025 |
         |:------------------------------------|-------------:|--------------:|------------:|------------:|
         | Research and Development Expenses   |   1.3548e+10 |   3.0531e+10  | 1.7938e+10  | 1.2514e+10  |
-        | Research Asset                      | nan          |   8.18812e+10 | 8.74511e+10 | 8.65212e+10 |
-        | Amortization of Research Asset      | nan          |   1.00653e+10 | 1.23681e+10 | 1.34439e+10 |
-        | Adjusted Operating Income           | nan          |   2.34197e+10 | 2.57909e+10 | 2.25561e+10 |
-        | Adjusted Net Income                 | nan          |   2.08307e+10 | 2.26869e+10 | 1.73241e+10 |
-        | Adjusted Total Equity               | nan          |   1.19516e+11 | 1.33823e+11 | 1.39183e+11 |
-        | Adjusted Invested Capital           | nan          |   1.55784e+11 | 1.72093e+11 | 1.89717e+11 |
-        | Adjusted Return on Invested Capital | nan          | nan           | 0.1423      | 0.1136      |
+        | Research Asset                      |              |   8.18812e+10 | 8.74511e+10 | 8.65212e+10 |
+        | Amortization of Research Asset      |              |   1.00653e+10 | 1.23681e+10 | 1.34439e+10 |
+        | Adjusted Operating Income           |              |   2.34197e+10 | 2.57909e+10 | 2.25561e+10 |
+        | Adjusted Net Income                 |              |   2.08307e+10 | 2.26869e+10 | 1.73241e+10 |
+        | Adjusted Total Equity               |              |   1.19516e+11 | 1.33823e+11 | 1.39183e+11 |
+        | Adjusted Invested Capital           |              |   1.55784e+11 | 1.72093e+11 | 1.89717e+11 |
+        | Adjusted Return on Invested Capital |              |               | 0.1423      | 0.1136      |
         """
         validate_window("amortization_years", amortization_years, 1)
         periods_per_year = 4 if self._quarterly else 1
@@ -7026,7 +7026,7 @@ class ValuationModels:
         | 2022   |  84.5011 |  18.9955 |  44.4789 |
         | 2023   |  91.829  |  51.8345 |  96.3404 |
         | 2024   | 196.881  | 124.329  | 136.656  |
-        | 2025   | 193.895  | nan      | 119.909  |
+        | 2025   | 193.895  |          | 119.909  |
         """
         # Full precision, so that the rounding of the display does not move the no-growth value.
         cost_of_equity = self._weighted_average_cost_of_capital(
@@ -7373,9 +7373,9 @@ class ValuationModels:
 
         |     |   2021 |   2022 |    2023 |     2024 |     2025 |
         |:----|-------:|-------:|--------:|---------:|---------:|
-        | JNJ |    nan |    nan | 630.081 |  51.9832 | 349.49   |
-        | KO  |    nan |    nan |  72.556 |  50.1366 |  76.9353 |
-        | PEP |    nan |    nan | 160.224 | 138.396  |  74.4379 |
+        | JNJ |        |        | 630.081 |  51.9832 | 349.49   |
+        | KO  |        |        |  72.556 |  50.1366 |  76.9353 |
+        | PEP |        |        | 160.224 | 138.396  |  74.4379 |
         """
         # Graham's formula values the earnings of the last twelve months, so a quarterly Earnings per Share is the trailing twelve months.  # noqa: E501
         if trailing is None and self._quarterly:
@@ -7995,10 +7995,10 @@ class ValuationModels:
         | PEP | Cost of Debt                 |   0.0225      |
         | PEP | Tax Rate                     |   0.1903      |
         | PEP | Unlevered Firm Value         |   3.43893e+11 |
-        | PEP | Present Value of Tax Shields | nan           |
-        | PEP | Adjusted Present Value       | nan           |
-        | PEP | Equity Value                 | nan           |
-        | PEP | Intrinsic Value              | nan           |
+        | PEP | Present Value of Tax Shields |               |
+        | PEP | Adjusted Present Value       |               |
+        | PEP | Equity Value                 |               |
+        | PEP | Intrinsic Value              |               |
         | T   | Unlevered Cost of Capital    |   0.0457      |
         | T   | Cost of Debt                 |   0.0391      |
         | T   | Tax Rate                     |   0.1341      |

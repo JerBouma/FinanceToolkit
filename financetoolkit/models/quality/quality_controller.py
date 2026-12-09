@@ -960,7 +960,7 @@ class QualityModels:
         | GOOGL |      4 |      4 |      6 |
         | META  |      6 |      5 |      4 |
         | MSFT  |      4 |      5 |      3 |
-        | NVDA  |      3 |      3 |    nan |
+        | NVDA  |      3 |      3 |        |
         """
         # A variance needs two values at least.
         validate_window("variance_periods", variance_periods, 2)
@@ -1417,8 +1417,8 @@ class QualityModels:
         | INTC  | -0.6124 | -0.6124 | -1.0206 | -1.4289 | -1.4289 | -1.4289 |  -1.3363 |
         | META  |  1.0206 |  1.4289 |  1.4289 |  0.2041 | -0.2041 |  0.2041 |   0.2673 |
         | MSFT  |  0.2041 |  1.0206 |  0.6124 |  1.0206 |  0.2041 | -0.2041 |  -0.8018 |
-        | NVDA  |  1.4289 |  0.2041 | -0.2041 | -0.2041 |  1.4289 |  1.4289 | nan      |
-        | ORCL  | -0.2041 | -0.2041 | -1.4289 | -1.0206 | -1.0206 | -1.0206 | nan      |
+        | NVDA  |  1.4289 |  0.2041 | -0.2041 | -0.2041 |  1.4289 |  1.4289 |          |
+        | ORCL  | -0.2041 | -0.2041 | -1.4289 | -1.0206 | -1.0206 | -1.0206 |          |
         """
         if len(self._peer_tickers) < quality_model.QUALITY_MINIMUM_TICKERS:
             logger.warning(
@@ -1638,8 +1638,8 @@ class QualityModels:
         | INTC  |  1.4289 |  1.4289 | -0.2054 |  0.2041 |   0.2673 |
         | META  |  0.6124 |  1.0206 |  0.8214 |  0.6124 |   1.3363 |
         | MSFT  | -1.0206 | -0.6124 | -1.0268 | -1.0206 |  -1.3363 |
-        | NVDA  | -1.4289 | -1.4289 | -1.4375 | -1.4289 | nan      |
-        | ORCL  |  0.2041 | -1.0206 |  0.2054 | -0.2041 | nan      |
+        | NVDA  | -1.4289 | -1.4289 | -1.4375 | -1.4289 |          |
+        | ORCL  |  0.2041 | -1.0206 |  0.2054 | -0.2041 |          |
         """
         if len(self._peer_tickers) < quality_model.QUALITY_MINIMUM_TICKERS:
             logger.warning(

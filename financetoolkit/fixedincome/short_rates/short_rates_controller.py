@@ -148,12 +148,12 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
 
         | Parameter               |   Vasicek |    CIR |   Market |
         |:------------------------|----------:|-------:|---------:|
-        | Speed of Mean Reversion |    0.0873 | 0.1481 | nan      |
-        | Long-Run Mean           |    0.0144 | 0.017  | nan      |
-        | Volatility              |    0.0059 | 0.0558 | nan      |
+        | Speed of Mean Reversion |    0.0873 | 0.1481 |          |
+        | Long-Run Mean           |    0.0144 | 0.017  |          |
+        | Volatility              |    0.0059 | 0.0558 |          |
         | Current Rate            |    0.0425 | 0.0425 |   0.0425 |
-        | Half-Life               |    7.9398 | 4.6816 | nan      |
-        | Feller Ratio            |  nan      | 1.6148 | nan      |
+        | Half-Life               |    7.9398 | 4.6816 |          |
+        | Feller Ratio            |           | 1.6148 |          |
         | Zero Rate 1M            |    0.0424 | 0.0424 |   0.041  |
         | Zero Rate 1.5M          |    0.0424 | 0.0423 |   0.041  |
         | Zero Rate 2M            |    0.0423 | 0.0422 |   0.0415 |

@@ -665,6 +665,16 @@ def finalize_dataset(
     # does not turn the growth or Z-Scores of the whole series into NaN.
     dataset = drop_non_finite(dataset)
 
+    # Series combined side by side (countries or tickers with their own dates) keep the
+    # dates of the first and add the others' after them, so the dates are put in order:
+    # the last rows of the answer, a growth rate and a window all assume they are.
+    if (
+        axis == "rows"
+        and isinstance(dataset.index, pd.DatetimeIndex | pd.PeriodIndex)
+        and not dataset.index.is_monotonic_increasing
+    ):
+        dataset = dataset.sort_index()
+
     # A month, quarter or year a source skipped (a month a statistics office did not
     # publish) becomes an empty row, so the periods stay consecutive and a growth rate
     # never compares the wrong ones: November with September when October is missing.

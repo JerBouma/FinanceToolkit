@@ -191,3 +191,28 @@ def test_an_unknown_parameter_names_what_the_indicator_takes(offline):
     assert misspelt["_notes"] == [
         "`d_windw` is not a parameter of `momentum` and was ignored; did you mean `d_window`?"
     ]
+
+
+def test_an_argument_of_a_series_indicator_is_shown_in_its_reference():
+    from financetoolkit.mcp_server.registry.registry_controller import (
+        unknown_parameter_notes,
+    )
+
+    notes = unknown_parameter_notes(
+        "econometrics",
+        ["measure", "perid"],
+        ["period", "series", "level"],
+        "get_level_significance",
+        ["period", "level"],
+        series="macroeconomics:get_inflation_rate:United States",
+        values={"measure": "core_pce", "perid": "monthly"},
+    )
+
+    # The indicator's own argument goes in the reference; a misspelt one is the one meant.
+    assert notes[0].endswith(
+        "An argument of the indicator in `series` is written in its reference, e.g. "
+        "series='macroeconomics:get_inflation_rate:United States:measure=core_pce'."
+    )
+    assert notes[1] == (
+        "`perid` is not a parameter of `econometrics` and was ignored; did you mean `period`?"
+    )

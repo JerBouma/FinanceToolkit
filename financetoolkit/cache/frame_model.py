@@ -11,6 +11,7 @@ import pandas as pd
 from financetoolkit.cache import serialization_model
 from financetoolkit.cache.coverage_model import Interval, normalize_date
 from financetoolkit.utilities import logger_model
+from financetoolkit.utilities.error_model import InvalidArgumentError
 
 logger = logger_model.get_logger()
 
@@ -38,7 +39,7 @@ def get_date_axis(data: pd.DataFrame | pd.Series, date_axis: int = 0) -> pd.Inde
     if date_axis == 1:
         return data.columns
 
-    raise ValueError(f"The date_axis must be 0 or 1, received {date_axis}.")
+    raise InvalidArgumentError(f"The date_axis must be 0 or 1, received {date_axis}.")
 
 
 def axis_as_dates(axis: pd.Index) -> pd.DatetimeIndex | None:

@@ -184,7 +184,7 @@ def get_shrunk_covariance(
       T rather than T - 1), which is T / (T - 1) times smaller.
     """
     if not 0 <= shrinkage <= 1:
-        raise ValueError("The shrinkage intensity must lie between 0 and 1.")
+        raise InvalidArgumentError("The shrinkage intensity must lie between 0 and 1.")
     sample = returns.cov().to_numpy(dtype=float)
     target = np.trace(sample) / len(sample) * np.eye(len(sample))
     return pd.DataFrame(
@@ -286,7 +286,7 @@ def get_gerber_covariance(
       semidefinite variant.
     """
     if not 0 < threshold < 1:
-        raise ValueError("The Gerber threshold must lie between 0 and 1.")
+        raise InvalidArgumentError("The Gerber threshold must lie between 0 and 1.")
     check_option("statistic", statistic, GERBER_STATISTICS)
     values = returns.to_numpy(dtype=float)
     volatility = values.std(axis=0, ddof=1)
@@ -359,7 +359,7 @@ def get_detoned_covariance(
     """
     assets = returns.shape[1]
     if not 1 <= components < assets:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The number of components removed must lie between 1 and {assets - 1}."
         )
     sample = (
@@ -473,7 +473,7 @@ def get_minimum_covariance_determinant(
     elif 0 < support_fraction <= 1:
         size = int(support_fraction * periods)
     else:
-        raise ValueError("The support fraction must lie between 0 and 1.")
+        raise InvalidArgumentError("The support fraction must lie between 0 and 1.")
     if size <= assets:
         raise ValueError(
             "The minimum covariance determinant needs more periods than assets."
@@ -756,7 +756,7 @@ def get_geodesic_shrinkage_covariance(
         pd.DataFrame: The covariance matrix per period.
     """
     if not 0 <= shrinkage <= 1:
-        raise ValueError("The shrinkage intensity must lie between 0 and 1.")
+        raise InvalidArgumentError("The shrinkage intensity must lie between 0 and 1.")
     check_option("target", target, ("scaled_identity", "diagonal"))
     sample = returns.cov().to_numpy(dtype=float)
     try:
@@ -837,7 +837,7 @@ def get_regime_adjusted_exponential_covariance(
       HAC correction.
     """
     if half_life <= 0:
-        raise ValueError("The half-life must be positive.")
+        raise InvalidArgumentError("The half-life must be positive.")
     values = returns.to_numpy(dtype=float)
     periods, assets = values.shape
     if periods < max(1, int(half_life)):
@@ -1228,7 +1228,7 @@ def get_comoment_weights(periods: int, method: str, span: int) -> np.ndarray:
     if method != "exponential":
         return np.full(periods, 1 / periods)
     if span < 1:
-        raise ValueError("The span must be at least 1.")
+        raise InvalidArgumentError("The span must be at least 1.")
     weights = (1 - 2 / (span + 1)) ** np.arange(periods - 1, -1, -1)
     return weights / weights.sum()
 
@@ -1434,7 +1434,7 @@ def get_bootstrap_indices(
         them per history with `simulations`.
     """
     if not 1 <= block_size < periods:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The block size must lie between 1 and {periods - 1} for {periods} periods."
         )
     generator = generator if generator is not None else np.random.default_rng()
@@ -1536,9 +1536,9 @@ def get_bootstrap_estimates(
     """
     check_option("method", method, BOOTSTRAP_METHODS)
     if not 0 < confidence_level < 1:
-        raise ValueError("The confidence level must lie between 0 and 1.")
+        raise InvalidArgumentError("The confidence level must lie between 0 and 1.")
     if n_bootstrap < 2:  # noqa: PLR2004
-        raise ValueError("At least two bootstrap samples are needed.")
+        raise InvalidArgumentError("At least two bootstrap samples are needed.")
     values = returns.to_numpy(dtype=float)
     periods, assets = values.shape
     generator = np.random.default_rng(seed)
@@ -1731,7 +1731,7 @@ def get_principal_components_loadings(
         pd.Series: The Intercept and the loading of every factor.
     """
     if components <= 0:
-        raise ValueError("The number of components must be positive.")
+        raise InvalidArgumentError("The number of components must be positive.")
     data = factors.to_numpy(dtype=float)
     mean = data.mean(axis=0)
     deviation = data.std(axis=0, ddof=1)
@@ -1963,7 +1963,7 @@ def get_entropy_pooling(
         else np.asarray(prior_probabilities, dtype=float)
     )
     if len(prior) != periods or np.any(prior < 0) or not np.isclose(prior.sum(), 1):
-        raise ValueError(
+        raise InvalidArgumentError(
             "The prior probabilities must be one non-negative number per period, summing "
             "to one."
         )
@@ -1986,7 +1986,7 @@ def get_entropy_pooling(
             else tuple(view_value)
         )
         if operator not in VIEW_OPERATORS:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"A view is a number or a pair (operator, value) with the operator one of "
                 f"{', '.join(VIEW_OPERATORS)}, not {operator!r}."
             )
@@ -2046,9 +2046,9 @@ def get_entropy_pooling(
             or residual[equalities : equalities + inequalities].max(initial=0)
             > VIEW_TOLERANCE
         ):
-            raise ValueError(
+            raise InvalidArgumentError(
                 "The views cannot be met by reweighting the scenarios; they conflict or "
-                f"are too extreme ({solution.message})."
+                f"are too extreme ({solution.message}). Please loosen or leave out some of the views."
             )
         return posterior(solution.x)
 
@@ -2069,7 +2069,7 @@ def get_entropy_pooling(
     if ranking is not None:
         unknown = [str(name) for name in ranking if name not in names]
         if unknown or len(set(ranking)) != len(ranking) or len(ranking) <= 1:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "The ranking lists at least two different assets of the returns, from the "
                 "highest expected return to the lowest"
                 + (f"; unknown: {', '.join(unknown)}." if unknown else ".")
@@ -2086,7 +2086,9 @@ def get_entropy_pooling(
         selected = np.zeros(assets, dtype=bool)
         for view, value in volatility_views.items():
             if view not in names:
-                raise ValueError(f"The volatility view {view!r} names no asset.")
+                raise InvalidArgumentError(
+                    f"The volatility view {view!r} names no asset."
+                )
             index = names.get_loc(view)
             add_view(
                 value,
@@ -2104,7 +2106,7 @@ def get_entropy_pooling(
         for view, value in correlation_views.items():
             pick = get_view_vector(view, names)
             if np.count_nonzero(pick) != 2:  # noqa: PLR2004
-                raise ValueError(
+                raise InvalidArgumentError(
                     f"The correlation view {view!r} must name two assets, 'NAME-NAME'."
                 )
             first, second = np.flatnonzero(pick == 1)[0], np.flatnonzero(pick == -1)[0]
@@ -2145,7 +2147,7 @@ def get_opinion_entropy_pooling(
         "ranking",
     }
     if unknown:
-        raise ValueError(
+        raise InvalidArgumentError(
             "An opinion holds views, volatility_views, correlation_views and "
             f"ranking, not {', '.join(sorted(unknown))}."
         )
@@ -2226,7 +2228,7 @@ def get_opinion_pooling(
     """
     check_option("method", method, POOLING_METHODS)
     if divergence_penalty < 0:
-        raise ValueError("The divergence penalty must not be negative.")
+        raise InvalidArgumentError("The divergence penalty must not be negative.")
     opinions = probabilities.to_numpy(dtype=float).T
     count, periods = opinions.shape
     weights = (
@@ -2235,9 +2237,9 @@ def get_opinion_pooling(
         else np.asarray(opinion_weights, dtype=float)
     )
     if len(weights) != count:
-        raise ValueError("There must be one weight per opinion.")
+        raise InvalidArgumentError("There must be one weight per opinion.")
     if np.any(weights < 0) or np.any(weights > 1) or weights.sum() > 1 + 1e-12:
-        raise ValueError(
+        raise InvalidArgumentError(
             "The opinion weights must lie between 0 and 1 and sum to at most one."
         )
     # The weight the opinions leave goes to the prior, equal probabilities, as one more
@@ -2378,9 +2380,9 @@ def get_optimal_number_of_clusters(
             "The distance matrix must not hold missing or infinite values."
         )
     if restarts < 1:
-        raise ValueError("The number of k-means runs must be at least 1.")
+        raise InvalidArgumentError("The number of k-means runs must be at least 1.")
     if maximum_clusters is not None and maximum_clusters < 2:  # noqa: PLR2004
-        raise ValueError("The largest number of clusters must be at least 2.")
+        raise InvalidArgumentError("The largest number of clusters must be at least 2.")
     rng = np.random.default_rng(seed)
 
     def k_means(points: np.ndarray, count: int) -> np.ndarray:
@@ -2524,9 +2526,9 @@ def get_gnpr_distance_matrix(
         pd.DataFrame: The distance matrix, with zeros on the diagonal.
     """
     if not 0 <= theta <= 1:
-        raise ValueError("The weight theta must lie between 0 and 1.")
+        raise InvalidArgumentError("The weight theta must lie between 0 and 1.")
     if bandwidth <= 0:
-        raise ValueError("The bandwidth must be positive.")
+        raise InvalidArgumentError("The bandwidth must be positive.")
     values = returns.to_numpy(dtype=float)
     periods, assets = values.shape
     if periods < 2:  # noqa: PLR2004
@@ -2609,7 +2611,7 @@ def get_nercome_covariance(
       variances are regularized as well.
     """
     if splits < 1:
-        raise ValueError("The number of splits must be at least 1.")
+        raise InvalidArgumentError("The number of splits must be at least 1.")
     values = returns.to_numpy(dtype=float)
     periods, assets = values.shape
     candidates = sorted(
@@ -2913,7 +2915,7 @@ def get_robust_covariance(
     """
     check_option("method", method, ROBUST_COVARIANCE_METHODS)
     if not 0.5 <= efficiency <= 0.99:  # noqa: PLR2004
-        raise ValueError("The efficiency must lie between 0.5 and 0.99.")
+        raise InvalidArgumentError("The efficiency must lie between 0.5 and 0.99.")
     data = returns.to_numpy(dtype=float)
     periods, assets = data.shape
     if assets < 2:  # noqa: PLR2004
@@ -3117,7 +3119,7 @@ def get_centroid_expected_returns(
     if isinstance(ranking, dict | pd.Series):
         scores = pd.Series(ranking, dtype=float)
         if scores.isna().any():
-            raise ValueError("Every score of the ranking must be a number.")
+            raise InvalidArgumentError("Every score of the ranking must be a number.")
         groups = [
             list(scores.index[scores == value])
             for value in sorted(scores.unique(), reverse=True)
@@ -3131,7 +3133,7 @@ def get_centroid_expected_returns(
     if sorted(map(str, ranked)) != sorted(map(str, returns.columns)) or len(
         set(ranked)
     ) != len(ranked):
-        raise ValueError(
+        raise InvalidArgumentError(
             "The ranking must hold every asset once: "
             f"{', '.join(map(str, returns.columns))}."
         )

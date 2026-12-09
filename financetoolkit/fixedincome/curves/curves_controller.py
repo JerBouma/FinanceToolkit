@@ -341,7 +341,7 @@ class CurvesFixedIncome:
         |----------------:|---------:|-------:|-------:|
         |               1 |   0.0473 | 0.0501 | 0.0548 |
         |               2 |   0.0474 | 0.0505 | 0.0551 |
-        |               5 | nan      | 0.0524 | 0.056  |
+        |               5 |          | 0.0524 | 0.056  |
         """
         par_curve = self._latest_yield_curve(country, date)
         maturities, zero_rates = self._curve_nodes(par_curve, country, interpolation)
@@ -1894,7 +1894,7 @@ class CurvesFixedIncome:
             if unknown := [
                 maturity for maturity in requested if maturity not in columns
             ]:
-                raise ValueError(
+                raise InvalidArgumentError(
                     f"The Treasury par yield curve has no maturity of {', '.join(map(str, unknown))} "
                     f"years. Choose from {', '.join(labels.values())}."
                 )
@@ -2059,7 +2059,7 @@ class CurvesFixedIncome:
             years = np.array(parse_maturities(maturities, []), dtype=float)
             labels = [fixedincome_helpers.maturity_label(value) for value in years]
         if np.any(years <= 0):
-            raise ValueError("The maturities must be longer than zero.")
+            raise InvalidArgumentError("The maturities must be longer than zero.")
 
         rows = {}
         for date, par_curve in curve.iterrows():
@@ -3684,7 +3684,7 @@ class CurvesFixedIncome:
         | 2026-09 | 0.0442 | 0.0478 | 0.0494 | 0.054  | 0.0598 | 0.06   |
         """
         if curve in ("real", "inflation"):
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"The {curve} curve of the Bank of England is part of economics."
                 + (
                     "get_real_yield_curve"

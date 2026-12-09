@@ -50,8 +50,9 @@ def calculate_up_and_down_movements(volatility: float, time_delta: float):
             f"volatility must be a finite number above 0, received {volatility!r}."
         )
     if not (np.isfinite(time_delta) and time_delta > 0):
-        raise ValueError(
-            f"time_delta must be a finite number above 0, received {time_delta!r}."
+        raise InvalidArgumentError(
+            f"time_delta must be a finite number above 0, received {time_delta!r}. Pass a positive "
+            "time_to_expiration and time_steps."
         )
 
     up_movement = np.exp(volatility * np.sqrt(time_delta))
@@ -261,14 +262,14 @@ def calculate_tree_movements(
         probability = 0.5 + 0.5 * drift * time_delta / log_step
     else:
         if time_steps % 2 == 0:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"The {method} tree is centred on the strike and needs an odd number of time "
                 f"steps, received {time_steps}; use {time_steps + 1}."
             )
         if strike_price <= 0:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"The {method} tree is centred on the strike, which must be positive, "
-                f"received {strike_price!r}."
+                f"received {strike_price!r}. Pass strike prices above 0."
             )
         d1 = (
             np.log(stock_price / strike_price) + (carry + 0.5 * volatility**2) * years
@@ -337,7 +338,7 @@ def calculate_stock_prices(
         pd.DataFrame: Stock prices at each node.
     """
     if period_length > MAX_TIMESTEPS:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"A tree of {period_length:,} time steps is too large; use at most "
             f"{MAX_TIMESTEPS:,}."
         )
@@ -349,7 +350,7 @@ def calculate_stock_prices(
         )
 
     if not show_unique_combinations and period_length > MAX_PATH_TIMESTEPS:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"Listing every path of {period_length:,} time steps gives 2^{period_length} "
             f"paths; use at most {MAX_PATH_TIMESTEPS} time steps, or "
             "show_unique_combinations=True for the distinct prices per step."
@@ -633,7 +634,7 @@ def get_option_payoff_trees(
 
     # The checks of calculate_stock_prices.
     if time_steps > MAX_TIMESTEPS:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"A tree of {time_steps:,} time steps is too large; use at most "
             f"{MAX_TIMESTEPS:,}."
         )

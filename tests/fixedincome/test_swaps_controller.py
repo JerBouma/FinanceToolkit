@@ -165,7 +165,8 @@ def test_get_forward_rate_agreement(recorder, fixedincome):
 
 
 def test_get_forward_rate_agreement_invalid(fixedincome):
-    assert fixedincome.get_forward_rate_agreement(fras="3-6").empty
+    with pytest.raises(InvalidArgumentError):
+        fixedincome.get_forward_rate_agreement(fras="3-6")
     with pytest.raises(InvalidArgumentError, match="day_count must be one of"):
         fixedincome.get_forward_rate_agreement(day_count="30/360")
 

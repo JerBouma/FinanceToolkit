@@ -31,7 +31,7 @@ from financetoolkit.fixedincome.credit.credit_curve_model import (
     get_survival_probability,
 )
 from financetoolkit.fixedincome.helpers import discount_factors
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 # The premium accrues on ACT/360 while the times are ACT/365F year fractions.
 ACCRUAL_PER_YEAR = 365 / 360
@@ -130,11 +130,11 @@ def get_credit_default_swap(
             and 1.
     """
     if not maturity > 0:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The maturity of a CDS must be positive, received {maturity!r}."
         )
     if not 0 <= recovery_rate < 1:
-        raise ValueError("The recovery rate must lie between 0 and 1.")
+        raise InvalidArgumentError("The recovery rate must lie between 0 and 1.")
 
     ends = bond_model.get_cash_flow_periods(maturity, frequency) / frequency
     starts = ends - 1 / frequency
@@ -228,11 +228,13 @@ def get_cds_implied_hazard_rates(
     maturities = np.asarray(maturities, dtype=float)
     spreads = np.asarray(spreads, dtype=float)
     if np.any(np.diff(maturities) <= 0) or not np.all(np.isfinite(spreads)):
-        raise ValueError(
+        raise InvalidArgumentError(
             "The maturities must increase and every maturity needs a spread."
         )
     if np.any(spreads < 0):
-        raise ValueError("A negative spread implies no default risk to bootstrap.")
+        raise InvalidArgumentError(
+            "A negative spread implies no default risk to bootstrap."
+        )
 
     hazard_rates = np.zeros(len(maturities))
     for position, spread in enumerate(spreads):
@@ -404,14 +406,16 @@ def get_cds_option(
     """
     check_option("option_type", option_type, CDS_OPTION_TYPES)
     if not 0 < option_expiry < maturity:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The option expires ({option_expiry}) after today and before the maturity "
             f"({maturity}) of the CDS."
         )
     if strike_spread <= 0:
-        raise ValueError("The strike spread of a CDS option must be positive.")
+        raise InvalidArgumentError(
+            "The strike spread of a CDS option must be positive."
+        )
     if not 0 <= recovery_rate < 1:
-        raise ValueError("The recovery rate must lie between 0 and 1.")
+        raise InvalidArgumentError("The recovery rate must lie between 0 and 1.")
 
     ends = (
         option_expiry

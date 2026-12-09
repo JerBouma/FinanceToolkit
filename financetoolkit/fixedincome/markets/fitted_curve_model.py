@@ -8,7 +8,7 @@ from scipy.interpolate import BSpline
 from scipy.optimize import brentq, least_squares
 
 from financetoolkit.fixedincome.curves import curve_model
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 METHODS = ("nelson_siegel", "svensson", "exponential_spline", "cubic_spline")
 
@@ -100,7 +100,7 @@ def get_fitted_discount_factors(
         inside = spline(np.minimum(years, last))
         return np.where(years > last, spline(last) ** (years / last), inside)
 
-    raise ValueError(
+    raise InvalidArgumentError(
         f"The method {method!r} does not exist. Choose from {', '.join(METHODS)}."
     )
 
@@ -132,7 +132,7 @@ def get_fitted_curve(
     """
     years = np.atleast_1d(np.asarray(years, dtype=float))
     if np.any(years <= 0):
-        raise ValueError("The maturities must be longer than zero.")
+        raise InvalidArgumentError("The maturities must be longer than zero.")
     step = np.minimum(1e-4, years / 2)
     discount = get_fitted_discount_factors(parameters, years, method)
     forwards = (

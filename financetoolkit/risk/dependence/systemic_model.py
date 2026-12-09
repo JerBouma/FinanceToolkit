@@ -5,7 +5,7 @@ __docformat__ = "google"
 import numpy as np
 import pandas as pd
 
-from financetoolkit.utilities.error_model import validate_window
+from financetoolkit.utilities.error_model import InvalidArgumentError, validate_window
 
 # Two assets are the fewest a covariance matrix of a set of assets has more than one eigenvector for.
 MINIMUM_ASSETS = 2
@@ -56,7 +56,9 @@ def get_absorption_ratio(
     if returns.shape[1] < MINIMUM_ASSETS:
         raise ValueError("The Absorption Ratio needs the returns of at least 2 assets.")
     if not 0 < fraction <= 1:
-        raise ValueError("The fraction of eigenvectors is above 0 and at most 1.")
+        raise InvalidArgumentError(
+            "The fraction of eigenvectors is above 0 and at most 1."
+        )
 
     complete = returns.dropna(how="any")
     values = complete.to_numpy(dtype=float)
@@ -184,7 +186,7 @@ def get_financial_turbulence(
             "The Financial Turbulence needs the returns of at least 2 assets."
         )
     if minimum_periods > window:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"minimum_periods ({minimum_periods}) is at most the window ({window})."
         )
 

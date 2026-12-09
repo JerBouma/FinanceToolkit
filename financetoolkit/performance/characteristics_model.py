@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 
 from financetoolkit.performance.helpers import get_rolling_factor_slope
-from financetoolkit.utilities.error_model import validate_window
+from financetoolkit.utilities.error_model import InvalidArgumentError, validate_window
 from financetoolkit.utilities.statistics_model import (
     by_own_trading_days,
     get_period_labels,
@@ -136,7 +136,7 @@ def get_information_discreteness(
     """
     validate_window("window", window, 2)
     if not 0 <= skip < window:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"skip ({skip}) is at least 0 and below the window ({window})."
         )
 
@@ -274,7 +274,7 @@ def get_residual_momentum(
     """
     validate_window("window", window, factors.shape[1] + 2)
     if not 0 <= skip < formation - 1 or formation > window:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The formation period ({formation} months without the last {skip}) holds at least two months and "
             f"lies within the window ({window})."
         )
@@ -381,7 +381,7 @@ def get_momentum(
 
     first_year, last_year = years
     if not 1 <= first_year <= last_year:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The years run from a first year of at least 1 to a last year at or after it, not {years}."
         )
 

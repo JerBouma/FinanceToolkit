@@ -961,7 +961,9 @@ def get_fractal_adaptive_moving_average(
         ValueError: If `window` is not an even number of at least 2.
     """
     if window < 2 or window % 2:  # noqa: PLR2004
-        raise ValueError("The window of FRAMA must be an even number of at least 2.")
+        raise InvalidArgumentError(
+            "The window of FRAMA must be an even number of at least 2."
+        )
 
     half = window // 2
     half_range = (
@@ -1196,7 +1198,7 @@ def get_price_transform(
     if method == "weighted_close":
         return (prices_high + prices_low + 2 * prices_close) / 4
 
-    raise ValueError(
+    raise InvalidArgumentError(
         f"method must be average, median, typical or weighted_close, not {method}."
     )
 
@@ -1796,7 +1798,7 @@ def get_volume_weighted_average_price(
         try:
             start = pd.Timestamp(anchor)
         except ValueError as error:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "anchor must be all, daily, weekly, monthly, quarterly, yearly or a "
                 f"date, not {anchor}."
             ) from error

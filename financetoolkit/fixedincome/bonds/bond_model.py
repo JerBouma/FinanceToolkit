@@ -34,11 +34,11 @@ def get_number_of_periods(years_to_maturity: float, frequency: int) -> int:
             has no cash flows left to price, or the frequency is below 1.
     """
     if not frequency >= 1:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The frequency must be at least 1 payment a year, got {frequency}."
         )
     if not years_to_maturity > 0:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The years to maturity must be positive, got {years_to_maturity}: a matured bond has no "
             "cash flows left to price."
         )
@@ -74,7 +74,7 @@ def get_accrued_fraction(years_to_maturity: float, frequency: int) -> float:
         ValueError: If the frequency is below 1.
     """
     if not frequency >= 1:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The frequency must be at least 1 payment a year, got {frequency}."
         )
     periods = years_to_maturity * frequency
@@ -305,7 +305,7 @@ def get_bond_price(
         float: The clean price of the bond.
     """
     if frequency <= 0:
-        raise ValueError(
+        raise InvalidArgumentError(
             "The frequency must be a positive number of payments per year."
         )
 
@@ -370,7 +370,7 @@ def get_effective_yield(coupon_rate: float, frequency: int) -> float:
         float: The effective yield of the bond.
     """
     if frequency <= 0:
-        raise ValueError(
+        raise InvalidArgumentError(
             "The frequency must be a positive number of payments per year."
         )
 
@@ -523,7 +523,7 @@ def get_yield_to_call(
     ```
     """
     if not 0 < years_to_call <= years_to_maturity:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The years to call must be positive and at most the years to maturity "
             f"({years_to_maturity}), got {years_to_call}."
         )
@@ -1236,7 +1236,7 @@ def get_bond_equivalent_yield(discount_yield: float, days_to_maturity: float) ->
             f"Expected days_to_maturity to be a float or int, received {type(days_to_maturity)} instead."
         )
     if days_to_maturity <= 0:
-        raise ValueError("days_to_maturity must be greater than 0.")
+        raise InvalidArgumentError("days_to_maturity must be greater than 0.")
 
     # A bill of half a year or less pays nothing before maturity, so the discount yield only has to be restated onto the purchase price and a 365-day year. At exactly 365 / 2 days the compounded formula below degenerates to this same expression while its denominator goes to zero, so that point is routed here as well.  # noqa: E501
     if days_to_maturity <= 365 / 2:
@@ -1321,7 +1321,7 @@ def get_key_rate_duration(
             f"Expected spot_rates to be a pandas Series, received {type(spot_rates)} instead."
         )
     if key_rate_maturity not in spot_rates.index:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"key_rate_maturity {key_rate_maturity} was not found in the index of "
             "spot_rates. Please provide one of the maturities present in the curve: "
             f"{list(spot_rates.index)}"
@@ -1507,12 +1507,14 @@ def get_amortizing_cash_flows(
         principal = np.zeros(count)
         for years, amount in pd.Series(sinking_fund, dtype=float).items():
             if float(years) > years_to_maturity + 1e-9:
-                raise ValueError(
+                raise InvalidArgumentError(
                     f"The sinking fund payment at {years} years falls after maturity."
                 )
             principal[np.abs(periods / frequency - float(years)).argmin()] += amount
         if principal.sum() > par_value + 1e-9:
-            raise ValueError("The sinking fund retires more than the par value.")
+            raise InvalidArgumentError(
+                "The sinking fund retires more than the par value."
+            )
         principal[-1] += par_value - principal.sum()
     elif amortization == "bullet":
         principal = np.zeros(count)
@@ -1616,7 +1618,9 @@ def get_amortizing_bond_measures(
         ValueError: If neither or both of yield_to_maturity and bond_price are given.
     """
     if (yield_to_maturity is None) == (bond_price is None):
-        raise ValueError("Give either the yield_to_maturity or the bond_price.")
+        raise InvalidArgumentError(
+            "Give either the yield_to_maturity or the bond_price."
+        )
 
     schedule = get_amortizing_cash_flows(
         par_value,

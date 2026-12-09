@@ -63,7 +63,7 @@ class MultiAssetOptions:
         """
         second = "Benchmark" if second_ticker is None else second_ticker
         if second not in self._prices.columns:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"{second} is not in the historical data; the second asset is the benchmark "
                 "(when the Toolkit has one) or one of the tickers."
             )

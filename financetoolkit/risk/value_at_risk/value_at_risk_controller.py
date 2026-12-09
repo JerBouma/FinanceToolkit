@@ -2007,7 +2007,7 @@ class ValueAtRiskRisk:
                 if ticker not in ("Portfolio", "Benchmark")
             ]
             if not constituent_tickers:
-                raise ValueError(
+                raise InvalidArgumentError(
                     "No tickers available to build equal weights from. Please "
                     "provide the `weights` argument explicitly."
                 )
@@ -2020,8 +2020,9 @@ class ValueAtRiskRisk:
             ticker for ticker in weights_series.index if ticker not in returns.columns
         ]
         if missing_tickers:
-            raise ValueError(
-                f"weights contains tickers not present in the Toolkit: {missing_tickers}"
+            raise InvalidArgumentError(
+                f"weights contains tickers not present in the Toolkit: {missing_tickers}. Please "
+                "pass weights for the tickers of the Toolkit only."
             )
 
         return weights_series

@@ -313,7 +313,7 @@ class PolicyFixedIncome:
         | 2025-12-31 |        0.0215 |     0.024 |      0.02 |
         """
         if rate and rate not in ["refinancing", "lending", "deposit"]:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "Rate must be one of 'refinancing', 'lending' or 'deposit' or left empty for all."
             )
 

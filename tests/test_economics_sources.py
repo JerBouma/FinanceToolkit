@@ -2084,7 +2084,8 @@ def test_commodity_prices_are_converted_before_they_are_deflated(monkeypatch):
 def test_commodity_prices_in_an_unknown_currency_are_an_error(monkeypatch):
     economics, _, _ = _commodity_economics(monkeypatch, [])
 
-    assert economics.get_commodity_prices(currency="XYZ").empty
+    with pytest.raises(InvalidArgumentError, match="ISO 4217"):
+        economics.get_commodity_prices(currency="XYZ")
 
 
 def test_bls_consumer_prices_come_in_one_request(monkeypatch):

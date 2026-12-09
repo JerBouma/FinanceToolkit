@@ -116,7 +116,7 @@ def _per_asset(
         return np.full(len(assets), float(bound))
     unknown = [asset for asset in bound if asset not in assets]
     if unknown:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"{name} names assets that are not in the portfolio: {', '.join(map(str, unknown))}."
         )
     return (
@@ -139,7 +139,10 @@ def _group_members(
     """
     for classification, bounds_per_group in (group_bounds or {}).items():
         if groups is None or classification not in groups.columns:
-            raise ValueError(f"The assets have no {classification} to group them by.")
+            raise InvalidArgumentError(
+                f"The assets have no {classification} to group them by; pass group_bounds for a "
+                "classification of the groups only."
+            )
         membership = groups[classification].reindex(assets)
         # With a column per group the table holds the share of each asset in every group
         # (a fund counted by what it holds) rather than the one group an asset is in.
@@ -156,18 +159,18 @@ def _group_members(
                 not isinstance(group_bound, list | tuple)
                 or len(group_bound) != 2  # noqa: PLR2004
             ):
-                raise ValueError(
+                raise InvalidArgumentError(
                     f"The bounds of {classification} {group!r} must be a (minimum, "
                     f"maximum) pair, not {group_bound!r}."
                 )
             low, high = (float(value) for value in group_bound)
             if group not in known:
-                raise ValueError(
+                raise InvalidArgumentError(
                     f"No asset has the {classification} {group!r}; the assets have "
                     f"{', '.join(known) or 'none'}."
                 )
             if low > high:
-                raise ValueError(
+                raise InvalidArgumentError(
                     f"The minimum of {classification} {group!r} is above its maximum."
                 )
             yield classification, group, low, high, (
@@ -251,13 +254,14 @@ def get_weight_constraints(
 
     crossed = assets[lower > upper]
     if len(crossed):
-        raise ValueError(
-            f"The minimum weight is above the maximum weight for {', '.join(map(str, crossed))}."
+        raise InvalidArgumentError(
+            f"The minimum weight is above the maximum weight for {', '.join(map(str, crossed))}; "
+            "pass a minimum_weight at or below the maximum_weight."
         )
     # Without short positions the only portfolio with a net exposure of 0 holds nothing and
     # a negative net exposure holds less than nothing.
     if net_exposure <= 0 and np.all(lower >= 0):
-        raise ValueError(
+        raise InvalidArgumentError(
             f"A net exposure of {net_exposure} needs short positions: set a negative "
             "minimum_weight for at least one asset."
         )
@@ -268,9 +272,10 @@ def get_weight_constraints(
             and not isinstance(maximum_weight, dict)
             else f"between {lower.sum():.4f} and {upper.sum():.4f} in total"
         )
-        raise ValueError(
+        raise InvalidArgumentError(
             f"Weights {bounds_text} cannot sum to "
-            f"{'one' if net_exposure == 1 else net_exposure} for {count} assets."
+            f"{'one' if net_exposure == 1 else net_exposure} for {count} assets; widen the "
+            "minimum_weight and maximum_weight or change the net_exposure."
         )
 
     rows, limits = [], []
@@ -285,7 +290,7 @@ def get_weight_constraints(
 
     if gross_exposure is not None:
         if gross_exposure < abs(net_exposure) - 1e-9:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"A gross exposure of {gross_exposure} cannot hold a net exposure of "
                 f"{net_exposure}."
             )
@@ -305,11 +310,13 @@ def get_weight_constraints(
 
     current = None
     if maximum_turnover is not None and current_weights is None:
-        raise ValueError("A maximum turnover needs the current weights to trade from.")
+        raise InvalidArgumentError(
+            "A maximum turnover needs the current weights to trade from."
+        )
     if current_weights is not None:
         current = _per_asset(current_weights.to_dict(), assets, 0.0, "current_weights")
         if maximum_turnover is not None and maximum_turnover < 0:
-            raise ValueError("The maximum turnover cannot be negative.")
+            raise InvalidArgumentError("The maximum turnover cannot be negative.")
         # d_i ≥ |w_i - w0_i| as w_i - d_i ≤ w0_i and -w_i - d_i ≤ -w0_i, the trades
         # after any absolute weights of a gross exposure limit.
         variables = len(bounds)
@@ -342,10 +349,10 @@ def get_weight_constraints(
         len(inequality)
         and not _linear_programme(np.zeros(len(bounds)), constraints).success
     ):
-        raise ValueError(
+        raise InvalidArgumentError(
             "No weights meet all the constraints together: the weight bounds, the group "
             "bounds, the net and gross exposure and the maximum turnover contradict each "
-            "other."
+            "other. Please loosen one of them."
         )
 
     return constraints
@@ -414,9 +421,9 @@ def get_weight_limit_check(
     assets = weights.index
     held = weights.to_numpy(dtype=float)
     if not np.all(np.isfinite(held)):
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The weights of {', '.join(map(str, assets[~np.isfinite(held)]))} are not "
-            "numbers."
+            "numbers; pass a number for every asset."
         )
     # A value that is no number is no limit: _per_asset would read it as the default.
     for name, value in (
@@ -430,7 +437,7 @@ def get_weight_limit_check(
         numbers = pd.Series(value, dtype=float)
         unknown = numbers.index[~np.isfinite(numbers.to_numpy())]
         if value is not None and len(unknown):
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"{name} is not a number"
                 + (
                     f" for {', '.join(map(str, unknown))}."
@@ -439,15 +446,18 @@ def get_weight_limit_check(
                 )
             )
     if maximum_turnover is not None and current_weights is None:
-        raise ValueError("A maximum turnover needs the current weights to trade from.")
+        raise InvalidArgumentError(
+            "A maximum turnover needs the current weights to trade from."
+        )
     if maximum_turnover is not None and maximum_turnover < 0:
-        raise ValueError("The maximum turnover cannot be negative.")
+        raise InvalidArgumentError("The maximum turnover cannot be negative.")
     lower = _per_asset(minimum_weight, assets, 0.0, "minimum_weight")
     upper = _per_asset(maximum_weight, assets, 1.0, "maximum_weight")
     crossed = assets[lower > upper]
     if len(crossed):
-        raise ValueError(
-            f"The minimum weight is above the maximum weight for {', '.join(map(str, crossed))}."
+        raise InvalidArgumentError(
+            f"The minimum weight is above the maximum weight for {', '.join(map(str, crossed))}; "
+            "pass a minimum_weight at or below the maximum_weight."
         )
 
     limits = [
@@ -459,7 +469,7 @@ def get_weight_limit_check(
     ):
         # As for the limits per asset: an unknown limit is not one the weights are within.
         if not np.isfinite([low, high]).all():
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"The minimum and maximum of {classification} {group!r} must be finite "
                 f"numbers, not ({low}, {high})."
             )
@@ -666,11 +676,11 @@ def _trading_costs(
     the last `assets` variables, and nothing on the others.
     """
     if transaction_cost < 0:
-        raise ValueError("The transaction cost cannot be negative.")
+        raise InvalidArgumentError("The transaction cost cannot be negative.")
     costs = np.zeros(len(constraints.bounds))
     if transaction_cost:
         if constraints.current is None:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "A transaction cost needs the current weights to trade from."
             )
         costs[-constraints.assets :] = transaction_cost
@@ -1092,7 +1102,9 @@ def get_exponential_covariance(returns: pd.DataFrame, span: int = 180) -> pd.Dat
         pd.DataFrame: The covariance matrix per period.
     """
     if span < 1:
-        raise ValueError("The span of the exponential covariance must be at least 1.")
+        raise InvalidArgumentError(
+            "The span of the exponential covariance must be at least 1."
+        )
     deviations = (returns - returns.mean()).to_numpy(dtype=float)
     decay = 1 - 2 / (span + 1)
     weights = decay ** np.arange(len(deviations) - 1, -1, -1)
@@ -1238,7 +1250,7 @@ def get_denoised_covariance(
     """
     check_option("method", method, DENOISE_METHODS)
     if not 0 <= alpha <= 1:
-        raise ValueError(
+        raise InvalidArgumentError(
             "The share of the noise correlations kept must lie between 0 and 1."
         )
     sample = returns.cov().to_numpy(dtype=float)
@@ -1418,7 +1430,7 @@ def get_covariance_matrix(
         return get_ledoit_wolf_constant_correlation_covariance(returns)[0]
     if method == "ledoit_wolf_single_factor":
         if benchmark_returns is None:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "The single factor covariance needs the returns of a benchmark."
             )
         return get_ledoit_wolf_single_factor_covariance(returns, benchmark_returns)[0]
@@ -1444,7 +1456,9 @@ def get_covariance_matrix(
         )
     if method == "factor":
         if factors is None:
-            raise ValueError("The factor covariance needs the returns of factors.")
+            raise InvalidArgumentError(
+                "The factor covariance needs the returns of factors."
+            )
         periods = returns.index.intersection(factors.dropna(how="any").index)
         if len(periods) <= factors.shape[1] + 1:
             raise ValueError(
@@ -1573,7 +1587,9 @@ def get_expected_returns(
       its first variant and the recursion as its second.
     """
     if method in ("exponential", "exponential_geometric") and span < 1:
-        raise ValueError("The span of the exponential average must be at least 1.")
+        raise InvalidArgumentError(
+            "The span of the exponential average must be at least 1."
+        )
     if method == "mean":
         mean = returns.mean()
     elif method == "geometric":
@@ -1586,7 +1602,9 @@ def get_expected_returns(
         ) - 1
     elif method == "capm":
         if benchmark_returns is None:
-            raise ValueError("The CAPM returns need the returns of a benchmark.")
+            raise InvalidArgumentError(
+                "The CAPM returns need the returns of a benchmark."
+            )
         # The betas and the market return are estimated on the periods both have.
         market = benchmark_returns.reindex(returns.index).dropna()
         if len(market) < 2:  # noqa: PLR2004
@@ -2076,7 +2094,7 @@ def get_mean_variance_weights(
         pd.Series: The weight per asset.
     """
     if target_return is not None and target_volatility is not None:
-        raise ValueError(
+        raise InvalidArgumentError(
             "A portfolio takes a target return or a target volatility, not both: the "
             "one fixes the other on the efficient frontier."
         )
@@ -2104,15 +2122,15 @@ def get_mean_variance_weights(
 
     if target_return is not None:
         if transaction_cost:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "A transaction cost applies to the risk aversion form; it cannot be "
                 "combined with a target return."
             )
         lowest, highest, _ = _return_range(mu, constraints)
         if not lowest - 1e-9 <= target_return <= highest + 1e-9:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"A target return of {target_return:.4f} cannot be reached within the "
-                f"constraints ({lowest:.4f} to {highest:.4f})."
+                f"constraints ({lowest:.4f} to {highest:.4f}); pass a target return in that range."
             )
         weights = _solve(
             lambda w: w @ regularized @ w,
@@ -2122,14 +2140,14 @@ def get_mean_variance_weights(
         )
     elif target_volatility is not None:
         if target_volatility <= 0:
-            raise ValueError("The target volatility must be positive.")
+            raise InvalidArgumentError("The target volatility must be positive.")
         lowest = _solve(lambda w: w @ scaled @ w, lambda w: 2 * scaled @ w, constraints)
         lowest_volatility = float(np.sqrt(lowest @ sigma @ lowest))
         if target_volatility < lowest_volatility - 1e-9:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"A target volatility of {target_volatility:.4f} is below the lowest "
                 f"volatility a portfolio within the constraints can have "
-                f"({lowest_volatility:.4f})."
+                f"({lowest_volatility:.4f}); pass a higher target volatility."
             )
         costs = _trading_costs(constraints, transaction_cost)
         count = constraints.assets
@@ -2256,7 +2274,7 @@ def get_efficient_frontier(
     if len(covariance) < 2:  # noqa: PLR2004
         raise ValueError("At least two assets are needed.")
     if points < 2:  # noqa: PLR2004
-        raise ValueError("The efficient frontier needs at least two points.")
+        raise InvalidArgumentError("The efficient frontier needs at least two points.")
 
     minimum_variance = get_minimum_variance_weights(
         covariance,
@@ -2429,7 +2447,7 @@ def get_risk_parity_weights(
     lower = np.array([bound[0] for bound in constraints.bounds])
     upper = np.array([bound[1] for bound in constraints.bounds])
     if np.any(lower < 0):
-        raise ValueError(
+        raise InvalidArgumentError(
             "Risk parity holds long positions only; the minimum weight cannot be negative."
         )
 
@@ -2893,7 +2911,7 @@ def get_hierarchical_risk_parity_weights(
         [bound[1] for bound in constraints.bounds], index=covariance.index
     )
     if (lower < 0).any():
-        raise ValueError(
+        raise InvalidArgumentError(
             "Hierarchical Risk Parity holds long positions only; the minimum weight "
             "cannot be negative."
         )
@@ -3038,7 +3056,9 @@ def get_hierarchical_clusters(
     if count < 2:  # noqa: PLR2004
         raise ValueError("At least two assets are needed.")
     if clusters is not None and not 1 <= clusters <= count:
-        raise ValueError(f"The number of clusters must lie between 1 and {count}.")
+        raise InvalidArgumentError(
+            f"The number of clusters must lie between 1 and {count}."
+        )
 
     if distance is not None:
         distance = distance.loc[covariance.index, covariance.index].to_numpy()
@@ -3485,7 +3505,7 @@ def get_hierarchical_equal_risk_contribution_weights(
     """
     _validate_covariance(covariance)
     if cluster_criterion == "onc" and clusters is None:
-        raise ValueError(
+        raise InvalidArgumentError(
             "HERC splits its weight along the tree, which the ONC clusters (k-means) do "
             "not follow; use 'two_difference_gap' or 'standardized_silhouette', or ONC "
             "with get_nested_clustered_optimization_weights."
@@ -3494,7 +3514,7 @@ def get_hierarchical_equal_risk_contribution_weights(
         covariance.index, minimum_weight, maximum_weight, groups, group_bounds
     )
     if any(bound[0] < 0 for bound in constraints.bounds):
-        raise ValueError(
+        raise InvalidArgumentError(
             "Hierarchical Equal Risk Contribution holds long positions only; the minimum "
             "weight cannot be negative."
         )
@@ -3686,7 +3706,7 @@ def get_nested_clustered_optimization_weights(
     if on_returns:
         check_option("risk_measure", risk_measure, HIERARCHICAL_RISK_MEASURES)
         if objective == "maximum_sharpe":
-            raise ValueError(
+            raise InvalidArgumentError(
                 "The maximum Sharpe objective takes the variance only; use "
                 "'minimum_variance' or 'risk_parity' with another risk measure."
             )
@@ -4130,7 +4150,7 @@ def get_minimum_drawdown_weights(
     if not result.success:
         raise ValueError(f"The optimization did not converge: {result.message}")
     if np.allclose(result.x[:assets], 0, atol=ZERO_WEIGHT):
-        raise ValueError(
+        raise InvalidArgumentError(
             "Holding nothing has no drawdown, so the minimum is the empty portfolio. This "
             "happens with a net exposure of 0; use a net exposure other than 0."
         )
@@ -4755,7 +4775,7 @@ def get_squared_risk(
         slopes = cumulative[np.maximum.accumulate(records)[1:]] - cumulative[1:]
         drawdowns = slopes @ weights
         return float(drawdowns @ drawdowns) / periods, 2 * drawdowns @ slopes / periods
-    raise ValueError(
+    raise InvalidArgumentError(
         f"The risk measure must be one of {', '.join(QUADRATIC_RISK_MEASURES)}, not "
         f"'{risk_measure}'."
     )
@@ -5052,13 +5072,17 @@ def get_mean_risk_weights(
     check_option("risk_measure", risk_measure, MEAN_RISK_MEASURES)
     check_option("objective", objective, MEAN_RISK_OBJECTIVES)
     if target_return is not None and objective != "minimum_risk":
-        raise ValueError("A target return applies to the minimum risk objective only.")
+        raise InvalidArgumentError(
+            "A target return applies to the minimum risk objective only."
+        )
     validate_alpha(alpha)
     if (
         isinstance(minimum_acceptable_return, str)
         and minimum_acceptable_return != "mean"
     ):
-        raise ValueError("The minimum acceptable return must be a number or 'mean'.")
+        raise InvalidArgumentError(
+            "The minimum acceptable return must be a number or 'mean'."
+        )
 
     data = returns.dropna(how="any").to_numpy(dtype=float)
     periods, assets = data.shape
@@ -5093,9 +5117,9 @@ def get_mean_risk_weights(
     if target_return is not None:
         lowest, highest, _ = _return_range(mean, constraints)
         if not lowest - 1e-12 <= target_return <= highest + 1e-12:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"A target return of {target_return:.6f} per period cannot be reached "
-                f"within the constraints ({lowest:.6f} to {highest:.6f})."
+                f"within the constraints ({lowest:.6f} to {highest:.6f}); pass a target return in that range."
             )
 
     if risk_measure in QUADRATIC_RISK_MEASURES:
@@ -5244,7 +5268,7 @@ def get_mean_risk_weights(
             "maximum_drawdown",
             "average_drawdown",
         ) and np.allclose(solution[:assets], 0, atol=ZERO_WEIGHT):
-            raise ValueError(
+            raise InvalidArgumentError(
                 "Holding nothing has no drawdown, so the minimum is the empty portfolio. This "
                 "happens with a net exposure of 0; use a net exposure other than 0."
             )
@@ -5422,7 +5446,7 @@ def get_risk_budgeting_weights(
     lower = np.array([bound[0] for bound in constraints.bounds])
     upper = np.array([bound[1] for bound in constraints.bounds])
     if np.any(lower < 0):
-        raise ValueError(
+        raise InvalidArgumentError(
             "Risk budgeting holds long positions only; the minimum weight cannot be "
             "negative."
         )
@@ -5864,7 +5888,7 @@ def get_schur_complementary_weights(
       equal its weights without that adjustment.
     """
     if not 0 <= gamma <= 1:
-        raise ValueError(f"Gamma must lie between 0 and 1, not {gamma}.")
+        raise InvalidArgumentError(f"Gamma must lie between 0 and 1, not {gamma}.")
     _validate_covariance(covariance)
     if len(covariance) < 2:  # noqa: PLR2004
         raise ValueError("At least two assets are needed.")
@@ -5874,7 +5898,7 @@ def get_schur_complementary_weights(
     lower = np.array([bound[0] for bound in constraints.bounds])
     upper = np.array([bound[1] for bound in constraints.bounds])
     if (lower < 0).any():
-        raise ValueError(
+        raise InvalidArgumentError(
             "Schur Complementary Allocation holds long positions only; the minimum "
             "weight cannot be negative."
         )
@@ -5933,7 +5957,7 @@ def get_schur_complementary_weights(
                 )
                 for block in (own, other):
                     if np.any(np.linalg.eigvalsh(block) <= 0):
-                        raise ValueError(
+                        raise InvalidArgumentError(
                             f"With a gamma of {gamma}, an augmented covariance block "
                             "is not positive definite; choose a smaller gamma or a "
                             "shrinkage covariance estimator."
@@ -6077,9 +6101,9 @@ def get_stacking_weights(
             portfolio.
     """
     if len(methods) < 2:  # noqa: PLR2004
-        raise ValueError("Stacking needs at least two methods.")
+        raise InvalidArgumentError("Stacking needs at least two methods.")
     if folds is not None and not 2 <= folds <= len(returns):  # noqa: PLR2004
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The number of folds must lie between 2 and {len(returns)}, or be None."
         )
     weights = pd.DataFrame(
@@ -6451,7 +6475,7 @@ def get_growth_optimal_weights(
     """
     check_option("method", method, ("exact", "approximate"))
     if fraction <= 0:
-        raise ValueError("The fraction must be positive.")
+        raise InvalidArgumentError("The fraction must be positive.")
 
     if method == "approximate":
         weights = get_mean_variance_weights(
@@ -6598,7 +6622,7 @@ def get_resampled_efficient_weights(
     check_option("objective", objective, RESAMPLED_OBJECTIVES)
     check_option("resampling", resampling, RESAMPLING_METHODS)
     if resamples < 1:
-        raise ValueError("At least one resample is needed.")
+        raise InvalidArgumentError("At least one resample is needed.")
     data = returns.dropna(how="any")
     periods, assets = data.shape
     if periods < assets + 1:
@@ -6764,7 +6788,7 @@ def get_black_litterman_returns(
 
     unmatched = set(view_confidences or {}) - set(views or {})
     if unmatched:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The view confidences name views that are not given: {', '.join(sorted(unmatched))}."
         )
 
@@ -6773,7 +6797,7 @@ def get_black_litterman_returns(
         for view, value in views.items():
             # An inequality (">=", 0.02) is a view of entropy pooling; Black-Litterman blends numbers only.
             if isinstance(value, bool) or not isinstance(value, numbers.Real):
-                raise ValueError(
+                raise InvalidArgumentError(
                     f"A Black-Litterman view is a number, not {value!r} ({view}); "
                     "get_entropy_pooling takes inequality views."
                 )
@@ -6782,7 +6806,9 @@ def get_black_litterman_returns(
             confidence = (view_confidences or {}).get(view)
             if confidence is not None:
                 if not 0 < confidence <= 1:
-                    raise ValueError("A view confidence must lie between 0 and 1.")
+                    raise InvalidArgumentError(
+                        "A view confidence must lie between 0 and 1."
+                    )
                 variance *= max(1 - confidence, 1e-8) / confidence
             pick.append(row)
             targets.append(value)
@@ -6800,8 +6826,9 @@ def get_black_litterman_returns(
                 np.column_stack([q - p @ implied, p @ tau_sigma]),
             )
         except np.linalg.LinAlgError as error:
-            raise ValueError(
-                "The views contradict or repeat each other, so they cannot be combined."
+            raise InvalidArgumentError(
+                "The views contradict or repeat each other, so they cannot be combined; leave out "
+                "the repeated or contradicting views."
             ) from error
         posterior = implied + tau_sigma @ p.T @ solved[:, 0]
         uncertainty_left = tau_sigma - tau_sigma @ p.T @ solved[:, 1:]
@@ -6970,10 +6997,12 @@ def get_bayesian_black_litterman_returns(
       result.
     """
     if not factor_views:
-        raise ValueError("The Bayesian Black-Litterman model needs views on factors.")
+        raise InvalidArgumentError(
+            "The Bayesian Black-Litterman model needs views on factors."
+        )
     unmatched = set(factor_view_confidences or {}) - set(factor_views)
     if unmatched:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The view confidences name views that are not given: {', '.join(sorted(unmatched))}."
         )
     factor_names = factor_covariance.index
@@ -6991,7 +7020,9 @@ def get_bayesian_black_litterman_returns(
         confidence = (factor_view_confidences or {}).get(view)
         if confidence is not None:
             if not 0 < confidence <= 1:
-                raise ValueError("A view confidence must lie between 0 and 1.")
+                raise InvalidArgumentError(
+                    "A view confidence must lie between 0 and 1."
+                )
             variance *= max(1 - confidence, 1e-8) / confidence
         pick.append(row)
         uncertainty.append(variance)
@@ -7004,8 +7035,9 @@ def get_bayesian_black_litterman_returns(
             ),
         )
     except np.linalg.LinAlgError as error:
-        raise ValueError(
-            "The views contradict or repeat each other, so they cannot be combined."
+        raise InvalidArgumentError(
+            "The views contradict or repeat each other, so they cannot be combined; leave out "
+            "the repeated or contradicting views."
         ) from error
     posterior_premiums = prior + tau_sigma @ p.T @ solved[:, 0]
     uncertainty_left = tau_sigma - tau_sigma @ p.T @ solved[:, 1:]
@@ -7167,7 +7199,7 @@ def get_rolling_risk_contributions(
         out.
     """
     if window < MINIMUM_WINDOW:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The window must hold at least {MINIMUM_WINDOW} periods, not {window}."
         )
     weights = weights.reindex(returns.columns).fillna(0)
@@ -7775,7 +7807,7 @@ def get_discrete_allocation(
     """
     check_option("method", method, DISCRETE_ALLOCATION_METHODS)
     if not portfolio_value > 0:
-        raise ValueError("The portfolio value must be above zero.")
+        raise InvalidArgumentError("The portfolio value must be above zero.")
     prices = prices.reindex(weights.index).astype(float)
     missing = prices.index[~(prices > 0)].tolist()
     if missing:
@@ -7787,7 +7819,7 @@ def get_discrete_allocation(
     # portfolio value is held as cash (or, below zero, borrowed) on top of what is left over.
     invested = float(target.sum())
     if not invested > 0:
-        raise ValueError("The weights must invest a positive net amount.")
+        raise InvalidArgumentError("The weights must invest a positive net amount.")
 
     # The greedy allocation, which also bounds the integer programme below.
     shares = np.floor(target / price)
@@ -8224,7 +8256,7 @@ def get_worst_case_return(
     """
     check_option("uncertainty", uncertainty, WORST_CASE_UNCERTAINTY)
     if not 0 < confidence_level < 1:
-        raise ValueError("The confidence level must lie between 0 and 1.")
+        raise InvalidArgumentError("The confidence level must lie between 0 and 1.")
     assets = mean_covariance.index
     w = weights.reindex(assets).fillna(0).to_numpy(dtype=float)
     mu = expected_returns.reindex(assets).to_numpy(dtype=float)
@@ -8341,11 +8373,11 @@ def get_worst_case_mean_variance_weights(
     check_option("uncertainty", uncertainty, WORST_CASE_UNCERTAINTY)
     check_option("objective", objective, WORST_CASE_OBJECTIVES)
     if (target_return is None) == (objective == "minimum_variance"):
-        raise ValueError(
+        raise InvalidArgumentError(
             "A target return goes with the minimum_variance objective, which needs one."
         )
     if not 0 < confidence_level < 1:
-        raise ValueError("The confidence level must lie between 0 and 1.")
+        raise InvalidArgumentError("The confidence level must lie between 0 and 1.")
     _validate_covariance(covariance)
     assets = covariance.index
     mu = expected_returns.reindex(assets).to_numpy(dtype=float)
@@ -8458,9 +8490,9 @@ def get_worst_case_mean_variance_weights(
     if objective == "minimum_variance" and target_return is not None:
         cash_return = (1 - net_exposure) * risk_free_rate
         if target_return > highest + cash_return + 1e-9:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"A worst-case return of {target_return:.4f} cannot be reached within "
-                f"the constraints (at most {highest + cash_return:.4f})."
+                f"the constraints (at most {highest + cash_return:.4f}); pass a lower target return."
             )
         target = min(target_return - cash_return, highest)
         if uncertainty == "box":
@@ -8623,9 +8655,9 @@ def get_wasserstein_cvar_programme(
     """
     validate_alpha(alpha)
     if wasserstein_radius < 0:
-        raise ValueError("The Wasserstein radius cannot be negative.")
+        raise InvalidArgumentError("The Wasserstein radius cannot be negative.")
     if risk_aversion < 0 or mean_weight < 0:
-        raise ValueError(
+        raise InvalidArgumentError(
             "The risk aversion and the weight of the mean cannot be negative."
         )
     periods, assets = returns.shape

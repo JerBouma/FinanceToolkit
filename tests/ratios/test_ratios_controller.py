@@ -6,6 +6,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from financetoolkit.utilities.error_model import InvalidArgumentError
+
 
 def test_collect_all_ratios(recorder, ratios_module):
     recorder.capture(ratios_module.collect_all_ratios())
@@ -1656,10 +1658,13 @@ def test_get_market_cap_basket_refuses_mixed_currencies(
             lambda: pd.Series({"AAPL": "USD", "MSFT": "EUR"}),
         )
 
-    # Market caps in different currencies can't be summed.
-    assert basket_ratios.get_market_cap().empty
-    assert ratios_module.get_market_cap(share=True).empty
-    assert ratios_module.get_market_cap_to_gdp().empty
+    # Market caps in different currencies can't be summed, so the call is refused.
+    with pytest.raises(InvalidArgumentError, match="different currencies"):
+        basket_ratios.get_market_cap()
+    with pytest.raises(InvalidArgumentError, match="different currencies"):
+        ratios_module.get_market_cap(share=True)
+    with pytest.raises(InvalidArgumentError, match="different currencies"):
+        ratios_module.get_market_cap_to_gdp()
     assert not ratios_module.get_market_cap().empty
 
 
@@ -1693,7 +1698,8 @@ def test_get_market_cap_to_gdp(recorder, ratios_module, monkeypatch):
         pytest.approx(basket[pd.Period("2022", "Y")] / 23_320_000e6, abs=1e-4)
     )
     assert daily.columns.tolist() == ["China"]
-    assert ratios_module.get_market_cap_to_gdp(country="Atlantis").empty
+    with pytest.raises(InvalidArgumentError, match="no GDP in US dollars for Atlantis"):
+        ratios_module.get_market_cap_to_gdp(country="Atlantis")
 
     recorder.capture(market_cap_to_gdp)
     recorder.capture(daily.tail(5))

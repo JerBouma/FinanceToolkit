@@ -7,7 +7,7 @@ import pandas as pd
 
 from financetoolkit.portfolio.helpers import get_transaction_order, to_timestamps
 from financetoolkit.portfolio.overview_model import match_lots
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 TRADE_COLUMNS = [
     "Ticker",
@@ -448,7 +448,9 @@ def get_trade_statistics(
         losing ones.
     """
     if by is not None and by not in TRADE_STATISTICS_GROUPS:
-        raise ValueError(f"by must be None, 'direction' or 'ticker', not '{by}'.")
+        raise InvalidArgumentError(
+            f"by must be None, 'direction' or 'ticker', not '{by}'."
+        )
 
     statistics = {"All": _trade_statistics(trades, trading_dates)}
     if by == "direction":

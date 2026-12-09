@@ -1,6 +1,6 @@
 [project]
 name = "financetoolkit"
-version = "2.4.3"
+version = "2.4.4"
 description = "Transparent and Efficient Financial Analysis"
 license = {text = "MIT"}
 authors = [

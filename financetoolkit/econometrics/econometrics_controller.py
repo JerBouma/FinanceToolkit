@@ -156,7 +156,7 @@ class EconometricsBase:
             )
             tickers = series if tickers is None else tickers
         if tickers is None:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "Pass the data to analyze, e.g. Econometrics(data=dataframe), or use the "
                 "Econometrics module of a Toolkit: toolkit.econometrics."
             )
@@ -335,7 +335,7 @@ class EconometricsBase:
             )
 
         if not independent_tickers:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "No independent ticker(s) resolved -- the Toolkit instance must "
                 "contain at least 2 tickers, or independent_tickers must be given "
                 "explicitly."
@@ -359,7 +359,7 @@ class EconometricsBase:
         """
         tickers = self._get_tickers(include_benchmark=include_benchmark)
         if len(tickers) < 2:  # noqa: PLR2004
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"A comparison of two series needs at least two series, not only "
                 f"{', '.join(tickers) or 'none'}. Please add a ticker, or pass "
                 "include_benchmark=True to compare with the Benchmark."

@@ -30,7 +30,11 @@ from financetoolkit.fixedincome.sources import (
 )
 from financetoolkit.utilities import logger_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
-from financetoolkit.utilities.error_model import check_option, handle_errors
+from financetoolkit.utilities.error_model import (
+    InvalidArgumentError,
+    check_option,
+    handle_errors,
+)
 from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import apply_rounding, finalize_dataset
 
@@ -140,7 +144,7 @@ class CreditFixedIncome:
 
         | Date       |   1-3 Years |   3-5 Years |   5-7 Years |   7-10 Years |   10-15 Years |   15+ Years |
         |:-----------|------------:|------------:|------------:|-------------:|--------------:|------------:|
-        | 2024-01-01 |    nan      |    nan      |    nan      |     nan      |      nan      |    nan      |
+        | 2024-01-01 |             |             |             |              |               |             |
         | 2024-01-02 |      0.0078 |      0.0095 |      0.0109 |       0.0128 |        0.0133 |      0.0119 |
         | 2024-01-03 |      0.008  |      0.0098 |      0.0113 |       0.0133 |        0.0136 |      0.0122 |
         | 2024-01-04 |      0.008  |      0.0098 |      0.0112 |       0.0133 |        0.0135 |      0.0122 |
@@ -285,7 +289,7 @@ class CreditFixedIncome:
 
         | Date       |      AAA |       AA |        A |      BBB |       BB |        B |      CCC |
         |:-----------|---------:|---------:|---------:|---------:|---------:|---------:|---------:|
-        | 2024-01-01 | nan      | nan      | nan      | nan      | nan      | nan      | nan      |
+        | 2024-01-01 |          |          |          |          |          |          |          |
         | 2024-01-02 |   0.0459 |   0.0473 |   0.0509 |   0.0543 |   0.0622 |   0.0763 |   0.1333 |
         | 2024-01-03 |   0.0459 |   0.0474 |   0.051  |   0.0544 |   0.0634 |   0.0779 |   0.1358 |
         | 2024-01-04 |   0.0466 |   0.0481 |   0.0518 |   0.0551 |   0.0639 |   0.0784 |   0.1367 |
@@ -425,7 +429,7 @@ class CreditFixedIncome:
 
         | Date       |   1-3 Years |   3-5 Years |   5-7 Years |   7-10 Years |   10-15 Years |   15+ Years |
         |:-----------|------------:|------------:|------------:|-------------:|--------------:|------------:|
-        | 2024-01-01 |      nan    |      nan    |      nan    |       nan    |        nan    |      nan    |
+        | 2024-01-01 |             |             |             |              |               |             |
         | 2024-01-02 |     1912.73 |     2484.25 |      807.62 |       584.32 |       4193.7  |     4343.71 |
         | 2024-01-03 |     1912.18 |     2483.95 |      807.54 |       583.84 |       4194.39 |     4339.07 |
         | 2024-01-04 |     1910.86 |     2477.9  |      804.35 |       580.42 |       4163.24 |     4289.24 |
@@ -568,7 +572,7 @@ class CreditFixedIncome:
 
         | Date       |      AAA |       AA |        A |      BBB |       BB |        B |      CCC |
         |:-----------|---------:|---------:|---------:|---------:|---------:|---------:|---------:|
-        | 2024-01-01 | nan      | nan      | nan      | nan      | nan      | nan      | nan      |
+        | 2024-01-01 |          |          |          |          |          |          |          |
         | 2024-01-02 |   0.046  |   0.0475 |   0.0506 |   0.0546 |   0.0652 |   0.0796 |   0.1329 |
         | 2024-01-03 |   0.0461 |   0.0475 |   0.0507 |   0.0547 |   0.0662 |   0.081  |   0.1353 |
         | 2024-01-04 |   0.0468 |   0.0483 |   0.0515 |   0.0554 |   0.0665 |   0.0814 |   0.136  |
@@ -1159,7 +1163,9 @@ class CreditFixedIncome:
 
         check_option("rating_type", rating_type, esma_model.RATING_TYPES)
         if horizon < 1:
-            raise ValueError(f"The horizon must be at least 1 year, not {horizon}.")
+            raise InvalidArgumentError(
+                f"The horizon must be at least 1 year, not {horizon}."
+            )
 
         # The statistics of a year are published in the first half of the next one.
         years = [year] if year else [datetime.now().year - 1, datetime.now().year - 2]
@@ -1461,7 +1467,7 @@ class CreditFixedIncome:
             if unknown := [
                 rating for rating in requested if rating not in spread_series.index
             ]:
-                raise ValueError(
+                raise InvalidArgumentError(
                     f"No spread is available for the rating {', '.join(unknown)}. Choose from "
                     f"{', '.join(spread_series.index)}."
                 )
@@ -1541,7 +1547,7 @@ class CreditFixedIncome:
             if unknown := [
                 rating for rating in requested if rating not in spreads.index
             ]:
-                raise ValueError(
+                raise InvalidArgumentError(
                     f"No spread is available for the rating {', '.join(unknown)}. Choose from "
                     f"{', '.join(spreads.index)}."
                 )

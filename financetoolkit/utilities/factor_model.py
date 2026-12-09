@@ -948,7 +948,9 @@ def get_horizons(period: str, horizons: list[int] | int | None) -> list[int]:
     horizon_list = [horizons] if isinstance(horizons, int) else list(horizons)
 
     if not horizon_list or any(int(horizon) < 1 for horizon in horizon_list):
-        raise ValueError("Horizons must be whole numbers of periods of at least 1.")
+        raise InvalidArgumentError(
+            "Horizons must be whole numbers of periods of at least 1."
+        )
 
     return [int(horizon) for horizon in horizon_list]
 
@@ -1535,19 +1537,19 @@ def get_factor_analysis(
         raise InvalidArgumentError(f"detail must be one of {', '.join(DETAILS)}.")
     check_option("binning", binning, BINNINGS)
     if binning == "zero_aware" and (not quantiles or quantiles % 2):
-        raise ValueError(
+        raise InvalidArgumentError(
             "binning='zero_aware' splits the quantiles evenly over the negative and the "
             f"positive values, so it needs an even number of quantiles instead of {quantiles}."
         )
     if groups is None and (
         binning == "group" or detail == "group_information_coefficient"
     ):
-        raise ValueError(
+        raise InvalidArgumentError(
             "binning='group' and the group_information_coefficient need the groups: pass "
             "group='sector', group='industry' or the group of each ticker."
         )
     if detail is not None and len(factors) != 1:
-        raise ValueError(
+        raise InvalidArgumentError(
             "detail shows one metric at a time; name a single metric instead of "
             f"{', '.join(factors) or 'none'}."
         )

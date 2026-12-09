@@ -13,6 +13,7 @@ from financetoolkit.technicals.helpers import apply_on_own_closes, report_missin
 from financetoolkit.technicals.labeling import bet_sizing_model, labeling_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
+    InvalidArgumentError,
     check_option,
     handle_errors,
     validate_window,
@@ -90,7 +91,7 @@ class LabelingTechnicals:
                 period=period, close_column=close_column, rounding=15
             )
         if "Holding Period" not in labels.columns.get_level_values(0):
-            raise ValueError(
+            raise InvalidArgumentError(
                 "The labels need a 'Holding Period' column per ticker, such as the result of "
                 "get_triple_barrier_labels, get_fixed_horizon_labels or get_trend_scanning_labels."
             )
@@ -416,7 +417,7 @@ class LabelingTechnicals:
         if isinstance(side, str):
             signals = self.get_signals(period=period, close_column=close_column)
             if side not in signals.columns.get_level_values(0):
-                raise ValueError(
+                raise InvalidArgumentError(
                     f"side must be a signal of get_signals, such as 'Moving Average Crossover', "
                     f"or a DataFrame, not {side!r}."
                 )
@@ -572,8 +573,9 @@ class LabelingTechnicals:
         if relative_to is not None:
             if relative_to == "benchmark":
                 if "Benchmark" not in forward_returns:
-                    raise ValueError(
-                        "relative_to='benchmark' needs the Benchmark of the Toolkit."
+                    raise InvalidArgumentError(
+                        "relative_to='benchmark' needs the Benchmark of the Toolkit; set "
+                        "benchmark_ticker in the Toolkit or pass another relative_to."
                     )
                 benchmark_returns = forward_returns["Benchmark"]
             tickers = [
@@ -1198,7 +1200,7 @@ class LabelingTechnicals:
         self._check_arguments(period, close_column)
         check_option("method", method, ("return", "time_decay"))
         if method == "time_decay" and not -1 < decay <= 1:
-            raise ValueError(f"The decay must lie in (-1, 1], not {decay}.")
+            raise InvalidArgumentError(f"The decay must lie in (-1, 1], not {decay}.")
         closes, holding_periods = self._get_labels_or_default(
             labels, period, close_column
         )
@@ -1368,7 +1370,9 @@ class LabelingTechnicals:
         self._check_arguments(period, close_column)
         check_option("method", method, ("budget", "reserve", "probability"))
         if step_size is not None and not 0 < step_size <= 1:
-            raise ValueError(f"step_size must lie in (0, 1], not {step_size}.")
+            raise InvalidArgumentError(
+                f"step_size must lie in (0, 1], not {step_size}."
+            )
 
         closes = self._close_prices(period, close_column, traded_only=True)
         if labels is None:
@@ -1387,7 +1391,7 @@ class LabelingTechnicals:
             ["Label"] if method == "probability" else []
         )
         if any(measure not in measures for measure in needed):
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"The labels need {', '.join(needed)} columns per ticker, such as the result of "
                 "get_triple_barrier_labels with a side (meta-labels)."
             )

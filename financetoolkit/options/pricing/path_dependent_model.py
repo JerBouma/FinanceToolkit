@@ -21,7 +21,7 @@ from financetoolkit.options.pricing.exotics_model import (
     _barrier_term,
     get_barrier_option,
 )
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 # The shift of Broadie, Glasserman and Kou (1997), β = -ζ(1/2) / √(2π), with ζ the Riemann
 # zeta function: a barrier watched every Δt years prices as a continuous barrier moved
@@ -281,7 +281,7 @@ def _validate_asian(
         or not isinstance(fixings, numbers.Integral)
         or fixings < 1
     ):
-        raise ValueError(
+        raise InvalidArgumentError(
             f"fixings must be a whole number of at least 1 or None, received {fixings!r}."
         )
 
@@ -790,9 +790,11 @@ def get_monte_carlo_asian_options(
         fixings,
     )
     if simulations <= 1:
-        raise ValueError(f"simulations must be at least 2, received {simulations!r}.")
+        raise InvalidArgumentError(
+            f"simulations must be at least 2, received {simulations!r}."
+        )
     if simulations * fixings > MAX_SIMULATED_VALUES:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"{simulations:,} simulations of {fixings:,} fixings is too large; keep "
             f"simulations times fixings under {MAX_SIMULATED_VALUES:,}."
         )
@@ -1224,7 +1226,7 @@ def get_lookback_option(
     _validate_volatility(volatility)
     check_option("strike_type", strike_type, ("fixed", "floating"))
     if not 0 < lookback_period <= 1:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"lookback_period must be above 0 and at most 1, received {lookback_period!r}."
         )
 
@@ -1460,7 +1462,7 @@ def get_double_barrier_option(
     validate_positive_inputs(stock_price=stock_price, lower_barrier=lower_barrier)
     check_option("knock_type", knock_type, ("in", "out"))
     if lower_barrier >= upper_barrier:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"lower_barrier ({lower_barrier}) must be below upper_barrier ({upper_barrier})."
         )
 
@@ -1741,7 +1743,7 @@ def get_partial_time_barrier_option(
     check_option("knock_type", knock_type, ("in", "out"))
     check_option("barrier_window", barrier_window, ("start", "end"))
     if not 0 < window_share <= 1:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"window_share must be above 0 and at most 1, received {window_share!r}."
         )
 
@@ -2186,7 +2188,10 @@ def get_touch_option(
     check_option("option_type", option_type, ("one-touch", "no-touch"))
     check_option("payment", payment, ("expiration", "hit"))
     if option_type == "no-touch" and payment == "hit":
-        raise ValueError("A no-touch option pays at expiration, not at a hit.")
+        raise InvalidArgumentError(
+            "A no-touch option pays at expiration, not at a hit. Pass payment='expiration' "
+            "for a no-touch option."
+        )
 
     discount = np.exp(-risk_free_rate * max(time_to_expiration, 0.0))
     one_touch_paid = cash_payout if payment == "hit" else cash_payout * discount
@@ -2327,7 +2332,7 @@ def get_double_touch_option(
     validate_positive_inputs(stock_price=stock_price, lower_barrier=lower_barrier)
     check_option("option_type", option_type, ("double-one-touch", "double-no-touch"))
     if lower_barrier >= upper_barrier:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"lower_barrier ({lower_barrier}) must be below upper_barrier ({upper_barrier})."
         )
 

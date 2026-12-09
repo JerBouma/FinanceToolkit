@@ -1238,7 +1238,7 @@ class PricesEconomics:
 
         |         |   United States |   Euro Area |   Japan |
         |:--------|----------------:|------------:|--------:|
-        | 2025-10 |        nan      |     -0.0052 |  0.0224 |
+        | 2025-10 |                 |     -0.0052 |  0.0224 |
         | 2025-11 |          0.0329 |     -0.0087 |  0.0205 |
         | 2025-12 |          0.0341 |     -0.0147 |  0.04   |
         | 2026-01 |          0.0251 |     -0.0129 |  0.0494 |
@@ -1386,7 +1386,7 @@ class PricesEconomics:
 
         |         |   United States |   Euro Area |   Japan |
         |:--------|----------------:|------------:|--------:|
-        | 2025-10 |        nan      |     -0.0231 | -0.016  |
+        | 2025-10 |                 |     -0.0231 | -0.016  |
         | 2025-11 |         -0.0007 |     -0.0291 | -0.017  |
         | 2025-12 |          0      |     -0.036  |  0.0018 |
         | 2026-01 |          0.0021 |     -0.0357 |  0.0072 |
@@ -2310,7 +2310,7 @@ class PricesEconomics:
                 currency, rate_start, self._end_date
             )
             if exchange_rate.empty:
-                raise ValueError(
+                raise InvalidArgumentError(
                     f"The BIS publishes no monthly average exchange rate of {currency} against "
                     "the US dollar to convert the prices with. Pass an ISO 4217 code such as "
                     "'EUR', 'GBP' or 'JPY'."

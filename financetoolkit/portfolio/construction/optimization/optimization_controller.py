@@ -16,6 +16,7 @@ from financetoolkit.portfolio.construction.optimization import (
 from financetoolkit.portfolio.helpers import BENCHMARK_TICKER, PORTFOLIO_TICKER
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
+    InvalidArgumentError,
     check_option,
     handle_errors,
     validate_alpha,
@@ -2586,7 +2587,7 @@ class OptimizationConstruction:
         | MSFT      |   0.3425 |       0.2571 |         0.6534 |              0.4348 |         1 |
         | JNJ       |   0.2645 |       0.1673 |         0.3884 |              0.1009 |         2 |
         | XOM       |   0.1014 |       0.2702 |         0.9524 |              0.0523 |         3 |
-        | Portfolio |   1      |       0.1715 |         0.8592 |              1      |       nan |
+        | Portfolio |   1      |       0.1715 |         0.8592 |              1      |           |
         """
         check_option(
             "codependence", codependence, optimization_model.CODEPENDENCE_METHODS
@@ -2843,7 +2844,7 @@ class OptimizationConstruction:
         | MSFT      |   0.1388 |       0.2571 |         0.6534 |              0.1362 |         1 |
         | JNJ       |   0.575  |       0.1673 |         0.3884 |              0.575  |         3 |
         | XOM       |   0.1782 |       0.2702 |         0.9524 |              0.1782 |         2 |
-        | Portfolio |   1      |       0.1366 |         0.9061 |              1      |       nan |
+        | Portfolio |   1      |       0.1366 |         0.9061 |              1      |           |
         """
         check_option(
             "codependence", codependence, optimization_model.CODEPENDENCE_METHODS
@@ -4829,7 +4830,10 @@ class OptimizationConstruction:
             expected_returns_span,
         )
         if BENCHMARK_TICKER not in covariance_matrix.index:
-            raise ValueError("The tracking error needs the returns of a benchmark.")
+            raise InvalidArgumentError(
+                "The tracking error needs the returns of a benchmark; set benchmark_ticker in the "
+                "Toolkit."
+            )
         current = self._get_current_weights(
             current_weights,
             covariance_matrix.index.drop(BENCHMARK_TICKER).tolist(),
@@ -5055,7 +5059,7 @@ class OptimizationConstruction:
         | MSFT      |      0.2 |            0.2017 |       0.2572 |         0.6532 |              0.4118 |       0.1687 |
         | JNJ       |      0   |            0.0984 |       0.1673 |         0.3867 |              0      |       0.0844 |
         | XOM       |      0.2 |            0.291  |       0.2702 |         0.9522 |              0.374  |       0.2544 |
-        | Cash      |      0.5 |            0.0337 |       0      |       nan      |              0      |       0.0337 |
+        | Cash      |      0.5 |            0.0337 |       0      |                |              0      |       0.0337 |
         | Portfolio |      1   |            0.1347 |       0.0959 |         1.0531 |              1      |       0.1301 |
         """
         returns, expected, covariance_matrix, risk_free_rate = self._get_inputs(
@@ -5299,7 +5303,7 @@ class OptimizationConstruction:
         | MSFT      |   0.2598 |            0.2017 |       0.2571 |         0.6534 |                      0.212  |
         | JNJ       |   0.2171 |            0.0987 |       0.1673 |         0.3884 |                      0.2159 |
         | XOM       |   0.4261 |            0.2911 |       0.2702 |         0.9524 |                      0.2297 |
-        | Portfolio |   1      |            0.2166 |       0.1622 |         1.1273 |                    nan      |
+        | Portfolio |   1      |            0.2166 |       0.1622 |         1.1273 |                             |
         """
         returns, expected, covariance_matrix, risk_free_rate = self._get_inputs(
             period,
@@ -5653,11 +5657,11 @@ class OptimizationConstruction:
         methods = ("standard", "augmented", "bayesian")
         check_option("method", method, methods)
         if method == "standard" and factor_views:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "Factor views need method='augmented' or method='bayesian'."
             )
         if method == "bayesian" and views:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "The Bayesian model takes views on factors only; use factor_views."
             )
         returns, _, covariance_matrix, risk_free_rate = self._get_inputs(
@@ -5668,14 +5672,17 @@ class OptimizationConstruction:
         if risk_aversion == "market":
             benchmark = self._get_benchmark_returns(period, returns.index)
             if benchmark is None:
-                raise ValueError("The market risk aversion needs a benchmark.")
+                raise InvalidArgumentError(
+                    "The market risk aversion needs a benchmark; set benchmark_ticker in the Toolkit "
+                    "or pass a number as risk_aversion."
+                )
             risk_aversion = optimization_model.get_market_implied_risk_aversion(
                 benchmark,
                 self._get_periods_per_year(period, returns.index),
                 risk_free_rate,
             )
         elif isinstance(risk_aversion, str):
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"The risk aversion must be a number or 'market', not '{risk_aversion}'."
             )
 
@@ -5959,7 +5966,7 @@ class OptimizationConstruction:
         | Weight XOM        |    0.1  |         0 |       0.3 |         0    | Within                    |
         | Sector Technology |    0.7  |         0 |       0.6 |         0.1  | 10 percentage points over |
         | Net Exposure      |    1    |         1 |       1   |         0    | Within                    |
-        | Turnover          |    0.4  |       nan |       0.2 |         0.2  | 20 percentage points over |
+        | Turnover          |    0.4  |           |       0.2 |         0.2  | 20 percentage points over |
         """
         assets = self._get_assets(include_benchmark)
         latest = (self._portfolio_weights or {}).get("daily", pd.DataFrame())
@@ -5998,7 +6005,7 @@ class OptimizationConstruction:
         if weights is None and latest.empty:
             # Equal weights, the default of the measures of a portfolio, are no holdings
             # to check: a row could read "Within" for weights nobody has.
-            raise ValueError(
+            raise InvalidArgumentError(
                 "No weights are given and the Toolkit does not come from a Portfolio, so "
                 "there are no weights to check: pass the weights."
             )
@@ -6010,7 +6017,7 @@ class OptimizationConstruction:
             given = pd.Series(weights, dtype=float)
             unknown = [asset for asset in given.index if asset not in assets]
             if unknown:
-                raise ValueError(
+                raise InvalidArgumentError(
                     f"The weights name assets that are not loaded: {', '.join(unknown)}."
                 )
             given = given.reindex(assets, fill_value=0.0)

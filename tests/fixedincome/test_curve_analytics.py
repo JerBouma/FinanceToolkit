@@ -337,7 +337,8 @@ def test_implied_default_probability(fixedincome, monkeypatch):
     pd.testing.assert_frame_equal(selected, result.loc[["BBB", "B"]])
 
     # An unknown rating is logged and gives an empty result.
-    assert fixedincome.get_implied_default_probability(ratings="ZZ").empty
+    with pytest.raises(InvalidArgumentError):
+        fixedincome.get_implied_default_probability(ratings="ZZ")
 
 
 def test_treasury_auctions(fixedincome, monkeypatch):

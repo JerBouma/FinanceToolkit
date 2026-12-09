@@ -5,6 +5,8 @@ __docformat__ = "google"
 import numpy as np
 import pandas as pd
 
+from financetoolkit.utilities.error_model import InvalidArgumentError
+
 
 def get_loan_payment(
     principal: float,
@@ -137,7 +139,7 @@ def get_amortization_schedule(
     """
     number_of_payments = int(round(years * payments_per_year))
     if not np.isclose(years * payments_per_year, number_of_payments):
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The term of {years} years is {years * payments_per_year:g} payments at "
             f"{payments_per_year} payments a year; an amortization schedule needs a whole "
             "number of payments."

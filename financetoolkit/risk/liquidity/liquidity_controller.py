@@ -58,7 +58,7 @@ class LiquidityRisk:
         point-in-time Toolkit), NaN before the first.
         """
         if self._shares_outstanding_function is None:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "This measure needs the shares outstanding of the financial statements, "
                 "which toolkit.risk of a Toolkit provides."
             )
@@ -1382,12 +1382,12 @@ class LiquidityRisk:
 
         | Date    |   SNAP |   ETSY |   LYFT |   Benchmark |
         |:--------|-------:|-------:|-------:|------------:|
-        | 2025-01 | 0.3433 | 0.4878 | 0.7121 |         nan |
-        | 2025-02 | 0.3536 | 0.6891 | 1.2397 |         nan |
-        | 2025-03 | 0.3493 | 0.7956 | 0.905  |         nan |
-        | 2025-04 | 0.5942 | 0.9174 | 0.7491 |         nan |
-        | 2025-05 | 0.4435 | 0.8986 | 1.1707 |         nan |
-        | 2025-06 | 0.4057 | 1.2026 | 0.6827 |         nan |
+        | 2025-01 | 0.3433 | 0.4878 | 0.7121 |             |
+        | 2025-02 | 0.3536 | 0.6891 | 1.2397 |             |
+        | 2025-03 | 0.3493 | 0.7956 | 0.905  |             |
+        | 2025-04 | 0.5942 | 0.9174 | 0.7491 |             |
+        | 2025-05 | 0.4435 | 0.8986 | 1.1707 |             |
+        | 2025-06 | 0.4057 | 1.2026 | 0.6827 |             |
         """
         period = period if period else "monthly"
 

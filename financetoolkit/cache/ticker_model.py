@@ -52,7 +52,7 @@ def select_ticker(
         mask = data.index.get_level_values(0) == ticker
         selection = data.loc[mask]
     else:
-        raise ValueError(
+        raise error_model.InvalidArgumentError(
             f"Unsupported ticker axis ({ticker_axis}), expected "
             f"'{TICKER_ON_COLUMNS}' or '{TICKER_ON_INDEX}'."
         )
@@ -91,7 +91,7 @@ def combine_tickers(
     elif ticker_axis == TICKER_ON_INDEX:
         combined = pd.concat(populated, axis=0)
     else:
-        raise ValueError(
+        raise error_model.InvalidArgumentError(
             f"Unsupported ticker axis ({ticker_axis}), expected "
             f"'{TICKER_ON_COLUMNS}' or '{TICKER_ON_INDEX}'."
         )

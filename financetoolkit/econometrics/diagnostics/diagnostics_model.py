@@ -133,7 +133,7 @@ def get_arch_lm_test(
         - The weighted test reproduces the published values of the rugarch vignette.
     """
     if weighted and not 0 <= model_df < lags:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"model_df ({model_df}) must be at least 0 and smaller than lags ({lags})."
         )
 
@@ -399,9 +399,11 @@ def get_ljung_box_test(
     if method not in ("ljung_box", "box_pierce"):
         raise InvalidArgumentError("method must be 'ljung_box' or 'box_pierce'.")
     if model_df < 0:
-        raise ValueError(f"model_df must be non-negative, received {model_df}.")
+        raise InvalidArgumentError(
+            f"model_df must be non-negative, received {model_df}."
+        )
     if model_df >= lags:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"model_df ({model_df}) must be smaller than lags ({lags}) -- the "
             "chi-squared distribution needs at least one degree of freedom left."
         )
@@ -469,7 +471,7 @@ def get_ljung_box_test(
             )
             denominator = 2 * lags**2 + 3 * lags + 1 - 6 * lags * model_df
             if denominator <= 0:
-                raise ValueError(
+                raise InvalidArgumentError(
                     f"The weighted test needs lags ({lags}) of at least about three times "
                     f"model_df ({model_df})."
                 )
@@ -1278,7 +1280,7 @@ def get_pearson_goodness_of_fit_test(
           sum (its tabulate stops at the highest bin with a value), every empty bin counts here.
     """
     if bins < 2:  # noqa: PLR2004
-        raise ValueError(f"The test needs at least 2 bins, not {bins}.")
+        raise InvalidArgumentError(f"bins must be at least 2, not {bins}.")
 
     if isinstance(standardized_residuals, pd.DataFrame):
         return pd.DataFrame(
@@ -1625,7 +1627,7 @@ def get_gmm_moment_test(
           sample, which this takes from the innovation distribution.
     """
     if lags < 1:
-        raise ValueError(f"The test needs at least 1 lag, not {lags}.")
+        raise InvalidArgumentError(f"lags must be at least 1, not {lags}.")
 
     if isinstance(standardized_residuals, pd.DataFrame):
         return pd.DataFrame(
@@ -2047,7 +2049,7 @@ def get_window_change_by_year(
         ValueError: When a month is not between 1 and 12.
     """
     if not (1 <= from_month <= 12 and 1 <= to_month <= 12):  # noqa: PLR2004
-        raise ValueError("from_month and to_month must be between 1 and 12.")
+        raise InvalidArgumentError("from_month and to_month must be between 1 and 12.")
 
     observed = levels.dropna()
     months = observed.index.month

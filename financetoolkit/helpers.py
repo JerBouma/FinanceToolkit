@@ -649,7 +649,7 @@ def prepare_supplied_historical_data(
         not isinstance(historical_data.columns, pd.MultiIndex)
         or historical_data.columns.nlevels != 2  # noqa: PLR2004
     ):
-        raise ValueError(
+        raise error_model.InvalidArgumentError(
             "The historical data needs two column levels: the field (such as Close and Adj Close) "
             "and the ticker, e.g. ('Adj Close', 'AAPL'). For one ticker, pd.concat({'AAPL': data}, "
             "axis=1).swaplevel(axis=1) adds the ticker level."
@@ -660,15 +660,16 @@ def prepare_supplied_historical_data(
     if not isinstance(index, pd.PeriodIndex):
         # Integer positions would be read as nanoseconds since 1970 rather than rejected.
         if pd.api.types.is_numeric_dtype(index):
-            raise ValueError(
+            raise error_model.InvalidArgumentError(
                 "The historical data needs dates as its index, found numbers instead. Set the "
                 "date column as the index, e.g. data.set_index('Date')."
             )
         try:
             index = pd.DatetimeIndex(pd.to_datetime(index)).to_period("D")
         except (TypeError, ValueError) as error:
-            raise ValueError(
-                f"The index of the historical data could not be read as dates: {error}"
+            raise error_model.InvalidArgumentError(
+                f"The index of the historical data could not be read as dates: {error}. Set the "
+                "date column as the index, e.g. data.set_index('Date')."
             ) from error
 
     historical_data = historical_data.set_axis(index.rename("Date"), axis=0)
@@ -691,7 +692,7 @@ def prepare_supplied_historical_data(
 
     if "Return" not in fields or "Cumulative Return" not in fields:
         if "Adj Close" not in fields:
-            raise ValueError(
+            raise error_model.InvalidArgumentError(
                 "The historical data needs an Adj Close column to calculate the Return and "
                 "Cumulative Return from, or both of those columns."
             )
@@ -1757,7 +1758,9 @@ def delay_embedding(values: np.ndarray, dimension: int, delay: int = 1) -> np.nd
     """
     span = (dimension - 1) * delay + 1
     if dimension < 1 or delay < 1:
-        raise ValueError("The dimension and the delay should be at least 1.")
+        raise error_model.InvalidArgumentError(
+            "The dimension and the delay should be at least 1."
+        )
     if len(values) < span:
         return np.empty((0, dimension))
 
@@ -1795,7 +1798,9 @@ def calculate_per_window(
         NaN before the first full window and on the dates a series has no value.
     """
     if window is not None and window < 2:  # noqa: PLR2004
-        raise ValueError("The window should hold at least 2 observations.")
+        raise error_model.InvalidArgumentError(
+            "The window should hold at least 2 observations."
+        )
 
     results = {}
     for series in data.columns:

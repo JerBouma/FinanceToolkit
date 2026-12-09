@@ -30,7 +30,7 @@ import numpy as np
 import pandas as pd
 
 from financetoolkit.fixedincome.helpers import discount_factors
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 
 def _check_tenor(
@@ -47,14 +47,14 @@ def _check_tenor(
         or times[0] < 0
         or np.any(np.diff(times) <= 0)
     ):
-        raise ValueError(
+        raise InvalidArgumentError(
             "The times must be at least two increasing dates T_0 < T_1 < ..., T_0 not before today."
         )
     volatilities = np.broadcast_to(
         np.asarray(volatilities, dtype=float), (len(times) - 1,)
     ).copy()
     if np.any(volatilities < 0):
-        raise ValueError("The volatilities cannot be negative.")
+        raise InvalidArgumentError("The volatilities cannot be negative.")
     return times, volatilities
 
 
@@ -134,17 +134,17 @@ def get_lmm_factor_loadings(
     resets = times[:-1]
     count = len(resets)
     if correlation is not None and np.ndim(correlation) == 0:
-        raise ValueError(
+        raise InvalidArgumentError(
             "correlation takes a correlation matrix of the forwards; pass the decay β of "
             "ρ_ij = e^(-β |T_i - T_j|) as correlation_decay instead."
         )
     if correlation is not None and correlation_decay is not None:
-        raise ValueError(
+        raise InvalidArgumentError(
             "Pass either a correlation matrix or a correlation_decay, not both."
         )
     if correlation_decay is not None:
         if correlation_decay < 0:
-            raise ValueError("The correlation decay β cannot be negative.")
+            raise InvalidArgumentError("The correlation decay β cannot be negative.")
         matrix = np.exp(
             -float(correlation_decay) * np.abs(resets[:, None] - resets[None, :])
         )
@@ -153,13 +153,17 @@ def get_lmm_factor_loadings(
     else:
         matrix = np.asarray(correlation, dtype=float)
         if matrix.shape != (count, count) or not np.allclose(matrix, matrix.T):
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"The correlation must be a symmetric {count} by {count} matrix, one row per forward."
             )
         if not np.allclose(np.diag(matrix), 1):
-            raise ValueError("The correlation matrix must have ones on its diagonal.")
+            raise InvalidArgumentError(
+                "The correlation matrix must have ones on its diagonal."
+            )
     if factors is not None and not 1 <= factors <= count:
-        raise ValueError(f"The number of factors must lie between 1 and {count}.")
+        raise InvalidArgumentError(
+            f"The number of factors must lie between 1 and {count}."
+        )
 
     eigenvalues, eigenvectors = np.linalg.eigh(matrix)
     order = np.argsort(eigenvalues)[::-1][: factors or count]
@@ -335,11 +339,13 @@ def simulate_lmm_forwards(
     forward_rates = np.asarray(forward_rates, dtype=float)
     times, volatilities = _check_tenor(times, volatilities)
     if forward_rates.shape != (len(times) - 1,) or np.any(forward_rates <= 0):
-        raise ValueError(
+        raise InvalidArgumentError(
             "Pass one positive forward rate per period, one fewer than the times."
         )
     if simulations < 1 or steps_per_year < 1:
-        raise ValueError("The simulations and the steps per year must be at least 1.")
+        raise InvalidArgumentError(
+            "The simulations and the steps per year must be at least 1."
+        )
     loadings = get_lmm_factor_loadings(times, correlation, correlation_decay, factors)
     return _evolve(
         forward_rates,
@@ -599,9 +605,9 @@ def get_lmm_swaption(
     check_option("swaption_type", swaption_type, ("payer", "receiver"))
     times, volatilities = _check_tenor(times, volatilities)
     if times[0] <= 0:
-        raise ValueError("The swaption must expire after today.")
+        raise InvalidArgumentError("The swaption must expire after today.")
     if simulations <= 1 or steps_per_year < 1:
-        raise ValueError(
+        raise InvalidArgumentError(
             "The simulations must be at least 2 and the steps per year at least 1."
         )
     discounts, forward_rates = _curve_forwards(zero_curve, times)
@@ -722,7 +728,7 @@ def get_rebonato_swaption_volatility(
     """
     times, volatilities = _check_tenor(times, volatilities)
     if times[0] <= 0:
-        raise ValueError("The swaption must expire after today.")
+        raise InvalidArgumentError("The swaption must expire after today.")
     discounts, forward_rates = _curve_forwards(zero_curve, times)
     loadings = get_lmm_factor_loadings(times, correlation, correlation_decay, factors)
     weights = np.diff(times) * discounts[1:]

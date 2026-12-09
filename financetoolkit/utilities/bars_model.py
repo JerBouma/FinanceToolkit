@@ -5,6 +5,8 @@ __docformat__ = "google"
 import numpy as np
 import pandas as pd
 
+from financetoolkit.utilities.error_model import InvalidArgumentError
+
 BAR_TYPES = ("volume", "dollar")
 
 
@@ -99,9 +101,9 @@ def get_bars(
     | 2025-03-24 | 2025-03-19   |      4 | 214.22 | 221.48 | 211.28 |  220.73 | 241675600 |     5.2491e+10  | 217.196 |
     """
     if bar_type not in BAR_TYPES:
-        raise ValueError("Bar type must be volume or dollar.")
+        raise InvalidArgumentError("Bar type must be volume or dollar.")
     if not threshold > 0:
-        raise ValueError("The threshold must be positive.")
+        raise InvalidArgumentError("The threshold must be positive.")
 
     data = prices[prices["Close"].notna() & prices["Volume"].notna()]
     dollar_volume = data["Close"] * data["Volume"]

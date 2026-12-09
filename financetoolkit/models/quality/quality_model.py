@@ -10,7 +10,7 @@ import pandas as pd
 from scipy import stats
 
 from financetoolkit.models import helpers
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 # The coefficients of Model 1 of Dechow, Ge, Larson and Sloan (2011), and the share of firms
 # with a misstatement in their sample, which scales the probability into the F-Score.
@@ -193,7 +193,7 @@ def get_mohanram_g_score(
         ValueError: When variance_periods is below 2, as a variance needs two values.
     """
     if variance_periods <= 1:
-        raise ValueError("The variances need at least two periods.")
+        raise InvalidArgumentError("The variances need at least two periods.")
 
     beginning_assets = _previous(total_assets, lag)
     return_on_assets = net_income / beginning_assets
@@ -644,7 +644,7 @@ def get_modified_jones_accruals(
     check_option("method", method, ("cross_section", "time_series"))
     coefficient_count = len(JONES_REGRESSORS) + intercept
     if min_observations < coefficient_count:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The model estimates {coefficient_count} coefficients and needs at least "
             f"as many observations, not {min_observations}."
         )
@@ -858,7 +858,7 @@ def get_accrual_quality(
         regressors += [change_in_revenue, property_plant_and_equipment]
     coefficient_count = len(regressors) + 1
     if window <= coefficient_count:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The regression estimates {coefficient_count} coefficients and needs a window of "
             f"more years, not {window}."
         )
@@ -942,7 +942,9 @@ def get_earnings_attributes(
       Earnings Attributes." The Accounting Review, 79(4), 967-1010.
     """
     if window < 3:  # noqa: PLR2004
-        raise ValueError("The window needs at least 3 years for a regression.")
+        raise InvalidArgumentError(
+            "The window needs at least 3 years for a regression."
+        )
 
     earnings = earnings_per_share.to_numpy(float)
     previous_earnings = earnings_per_share.shift(lag, axis=1).to_numpy(float)
@@ -1372,7 +1374,9 @@ def get_earnings_management_measures(
         ValueError: When the window holds fewer than 3 years.
     """
     if window < 3:  # noqa: PLR2004
-        raise ValueError("The window needs at least 3 years for a correlation.")
+        raise InvalidArgumentError(
+            "The window needs at least 3 years for a correlation."
+        )
 
     income = operating_income_to_assets.to_numpy(float)
     cash = cash_flow_to_assets.to_numpy(float)

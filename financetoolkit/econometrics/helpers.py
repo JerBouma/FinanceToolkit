@@ -9,6 +9,8 @@ from types import ModuleType
 import numpy as np
 import pandas as pd
 
+from financetoolkit.utilities.error_model import InvalidArgumentError
+
 # The synthetic benchmark series, excluded unless `include_benchmark=True`.
 BENCHMARK_TICKER = "Benchmark"
 
@@ -45,7 +47,7 @@ def get_seasonal_periods(index: pd.Index, seasonal_periods: int | None) -> int:
 
     observations = get_observations_per_year(index)
     if observations == 1:
-        raise ValueError(
+        raise InvalidArgumentError(
             "Yearly observations have no season within the year; pass seasonal_periods for a longer one."
         )
 

@@ -9,7 +9,7 @@ import pandas as pd
 from scipy import optimize, stats
 from scipy.special import gammaln
 
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 MINIMUM_TAIL_OBSERVATIONS = 2
 MEDIAN_QUANTILE = 0.5
@@ -110,7 +110,7 @@ def get_tail_dependence_coefficient(
         raise TypeError("Expects pd.Series, no other value.")
     check_option("method", method, ("empirical", "gaussian", "student-t"))
     if q <= MEDIAN_QUANTILE or q >= 1:
-        raise ValueError("q must be in the range (0.5, 1).")
+        raise InvalidArgumentError("q must be in the range (0.5, 1).")
 
     aligned = pd.concat([series_a, series_b], axis=1, join="inner").dropna()
     n = len(aligned)

@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 
 from financetoolkit.econometrics.stationarity import cointegration_model
+from financetoolkit.utilities.error_model import InvalidArgumentError
 
 NO_REVERSION = 1e-10
 
@@ -59,7 +60,7 @@ def get_signals(
         pd.Series: The position per date: -1, 0 or 1.
     """
     if not exit_ < entry:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The exit threshold ({exit_}) must lie below the entry threshold ({entry}), "
             "or a position would close on the date it opens."
         )
@@ -137,7 +138,9 @@ def get_pairs_trading(
     data = pd.concat([dependent, independent], axis=1).dropna()
     if log_prices:
         if (data <= 0).any().any():
-            raise ValueError("Log prices need prices above zero; set log_prices=False.")
+            raise InvalidArgumentError(
+                "Log prices need prices above zero; set log_prices=False."
+            )
         data = np.log(data)
     if len(data) < 30:  # noqa: PLR2004
         raise ValueError("At least 30 observations are needed for a pairs trade.")
@@ -300,11 +303,13 @@ def get_trading_rule_mesh(
         paths, the maximum holding period and $$n - 1$$ in the denominator.
     """
     if grid_size < 1 or maximum_threshold <= 0:
-        raise ValueError(
-            "The mesh needs a grid_size of at least 1 and a positive maximum."
+        raise InvalidArgumentError(
+            "The mesh needs a grid_size of at least 1 and a positive maximum_threshold."
         )
     if maximum_holding_period < 1 or simulations < 2:  # noqa: PLR2004
-        raise ValueError("The simulation needs at least one step and two paths.")
+        raise InvalidArgumentError(
+            "maximum_holding_period must be at least 1 and simulations at least 2."
+        )
 
     # The shocks are turned into the path in place, step by step, to hold one array.
     gains = np.random.default_rng(seed).standard_normal(

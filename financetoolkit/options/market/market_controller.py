@@ -176,7 +176,7 @@ class MarketOptions:
         if expiration_dates is not None:
             invalid = [date for date in expiration_dates if date not in available]
             if invalid:
-                raise ValueError(
+                raise InvalidArgumentError(
                     f"The expiration date(s) {', '.join(invalid)} are not available for "
                     f"{ticker}. Choose from {', '.join(available)}"
                 )
@@ -234,8 +234,9 @@ class MarketOptions:
             expiration_date, self._current_time()
         )
         if time_to_expiration <= 0:
-            raise ValueError(
-                f"The options of {ticker} expiring on {expiration_date} have expired."
+            raise InvalidArgumentError(
+                f"The options of {ticker} expiring on {expiration_date} have expired. Choose an "
+                "expiration date that lies ahead."
             )
         risk_free_rate = float(self._risk_free_rate.dropna().iloc[-1])
         # The trailing dividend yield on the last historical date, continuously compounded
@@ -395,8 +396,8 @@ class MarketOptions:
 
         |      |     |   Days to Expiration |   Call Volume |   Put Volume |   Volume Put-Call Ratio |   Call Open Interest |   Put Open Interest |   Open Interest Put-Call Ratio |
         |:-----|:----|---------------------:|--------------:|-------------:|------------------------:|---------------------:|--------------------:|-------------------------------:|
-        | AAPL | All |                  nan |        117895 |       172939 |                  1.4669 |               467397 |              454917 |                         0.9733 |
-        | TSLA | All |                  nan |        222838 |       192067 |                  0.8619 |               383562 |              508747 |                         1.3264 |
+        | AAPL | All |                      |        117895 |       172939 |                  1.4669 |               467397 |              454917 |                         0.9733 |
+        | TSLA | All |                      |        222838 |       192067 |                  0.8619 |               383562 |              508747 |                         1.3264 |
         """
         table = self._per_expiry(
             lambda calls, puts, *_: market_metrics_model.get_put_call_ratio(

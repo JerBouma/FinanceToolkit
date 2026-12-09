@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 from scipy.optimize import brentq
 
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 # Peak-to-trough dates of the S&P 500 in well-known market stress episodes, used as the
 # default historical scenarios of a stress test.
@@ -36,9 +36,9 @@ SECTOR_ETFS: dict[str, str] = {
     "Communication Services": "XLC",
 }
 
-# The other names funds give their sectors (those of GICS, which an index provider uses) for
-# the sectors of SECTOR_ETFS, which a stock's profile and other funds use, so a fund's sector
-# weightings read the same whichever set its provider has.
+# The other names funds give their sectors (those of the Global Industry Classification Standard,
+# which an index provider uses) for the sectors of SECTOR_ETFS, which a stock's profile and other
+# funds use, so a fund's sector weightings read the same whichever set its provider has.
 SECTOR_NAMES: dict[str, str] = {
     "Information Technology": "Technology",
     "Financials": "Financial Services",
@@ -217,7 +217,7 @@ def get_linking_coefficients(
 
     if linking == "carino":
         if (returns <= -1).any() or (benchmark <= -1).any():
-            raise ValueError(
+            raise InvalidArgumentError(
                 "Cariño linking needs sub-period returns above -100%; use linking='menchero'."
             )
         with np.errstate(divide="ignore", invalid="ignore"):

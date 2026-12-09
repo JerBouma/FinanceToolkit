@@ -19,6 +19,7 @@ import pandas as pd
 
 from financetoolkit.fixedincome.bonds import bond_model
 from financetoolkit.fixedincome.helpers import discount_factors
+from financetoolkit.utilities.error_model import InvalidArgumentError
 
 # A basis point, the shift of the curve and the fixed rate the risk measures are per.
 BASIS_POINT = 0.0001
@@ -112,7 +113,9 @@ def get_swap_rate(
 
     """
     if tenor <= 0:
-        raise ValueError(f"The tenor of a swap must be positive, not {tenor}.")
+        raise InvalidArgumentError(
+            f"The tenor of a swap must be positive, not {tenor}."
+        )
 
     times, accruals = _schedule(tenor, fixed_frequency, forward_start)
     annuity = float(np.sum(accruals * discount_factors(zero_curve, times)))
@@ -244,7 +247,7 @@ def get_swap_value(
 
     """
     if years_to_maturity <= 0:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The years to maturity of a swap must be positive, not {years_to_maturity}."
         )
 

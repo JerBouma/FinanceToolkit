@@ -543,7 +543,7 @@ def get_out_of_sample_validation(
             f"series must be a pd.Series, received {type(series).__name__}."
         )
     if not 0 < train_fraction < 1:
-        raise ValueError("train_fraction must be strictly between 0 and 1.")
+        raise InvalidArgumentError("train_fraction must be strictly between 0 and 1.")
 
     clean_series = series.dropna()
     split = int(len(clean_series) * train_fraction)
@@ -567,7 +567,7 @@ def get_out_of_sample_validation(
 
     if isinstance(forecast_values, pd.DataFrame):
         if forecast_values.shape[1] != 1:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "forecast_function returned a multi-column forecast -- "
                 "get_out_of_sample_validation compares a single series and expects a "
                 "one-dimensional forecast (a pd.Series, or a single-column pd.DataFrame)."
@@ -576,7 +576,7 @@ def get_out_of_sample_validation(
 
     forecast_array = np.asarray(forecast_values, dtype=float).reshape(-1)
     if len(forecast_array) != len(holdout):
-        raise ValueError(
+        raise InvalidArgumentError(
             f"forecast_function returned {len(forecast_array)} forecast value(s), "
             f"expected {len(holdout)} to match the holdout length."
         )
@@ -1102,7 +1102,7 @@ def get_hong_li_test(
         fifth of the bandwidth.
     """
     if lags < 1:
-        raise ValueError(f"The test needs at least 1 lag, not {lags}.")
+        raise InvalidArgumentError(f"lags must be at least 1, not {lags}.")
 
     if isinstance(pit, pd.DataFrame):
         return pd.DataFrame(
@@ -1708,7 +1708,9 @@ def get_data_snooping_test(
             f"{MINIMUM_OBSERVATIONS_FOR_DATA_SNOOPING} periods, received {m} and {n}."
         )
     if n_bootstrap < 1:
-        raise ValueError("The number of bootstrap resamples must be at least 1.")
+        raise InvalidArgumentError(
+            f"n_bootstrap must be at least 1, not {n_bootstrap}."
+        )
 
     block_size = block_size if block_size else max(int(round(n ** (1 / 3))), 1)
     indices = estimation_model.get_bootstrap_indices(

@@ -8,7 +8,7 @@ from scipy.interpolate import CubicHermiteSpline, CubicSpline
 
 from financetoolkit.fixedincome.bonds import bond_model
 from financetoolkit.fixedincome.curves import curve_model
-from financetoolkit.utilities.error_model import check_option
+from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 
 # The ways a zero-coupon curve is read between its maturities. "linear_par" is the curve
 # of get_zero_coupon_curve: the par yields interpolated linearly to every coupon date
@@ -246,7 +246,7 @@ def _read(
     maturities, zero_rates = maturities[order], zero_rates[order]
     years = np.atleast_1d(np.asarray(years, dtype=float))
     if np.any(years < 0):
-        raise ValueError("The times to read the curve at must be 0 or more.")
+        raise InvalidArgumentError("The times to read the curve at must be 0 or more.")
 
     beyond = years > maturities[-1]
     log_discount, forwards = _interpolate(
@@ -496,7 +496,7 @@ def bootstrap_zero_curve(
             f"maturities and {par_yields.size} par yields."
         )
     if not frequency >= 1:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"The frequency must be at least 1 coupon a year, got {frequency}."
         )
     order = np.argsort(maturities)

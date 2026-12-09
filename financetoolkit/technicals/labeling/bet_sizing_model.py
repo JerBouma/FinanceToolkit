@@ -56,7 +56,7 @@ def get_probability_bet_size(
         pd.Series: The bet size of each bet, between -1 and 1.
     """
     if classes < 2:  # noqa: PLR2004
-        raise ValueError("classes needs to be 2 or more.")
+        raise InvalidArgumentError("classes needs to be 2 or more.")
 
     with np.errstate(divide="ignore", invalid="ignore"):
         statistic = (probabilities - 1 / classes) / np.sqrt(
@@ -189,7 +189,7 @@ def get_discrete_bet_size(bet_sizes: pd.Series, step_size: float) -> pd.Series:
         pd.Series: The rounded bet sizes.
     """
     if not 0 < step_size <= 1:
-        raise ValueError("step_size needs to be above 0 and at most 1.")
+        raise InvalidArgumentError("step_size needs to be above 0 and at most 1.")
 
     return (np.round(bet_sizes / step_size) * step_size).clip(-1, 1)
 
@@ -439,7 +439,7 @@ def get_mixture_of_two_gaussians(
         solution. NaN when no starting point reaches a solution.
     """
     if runs < 1:
-        raise ValueError("runs needs to be 1 or more.")
+        raise InvalidArgumentError("runs needs to be 1 or more.")
 
     names = ["Mu 1", "Mu 2", "Sigma 1", "Sigma 2", "Probability 1", "Error", "Runs"]
     data = np.asarray(values, dtype=float)
@@ -612,7 +612,7 @@ def get_sigmoid_width(divergence: float, bet_size: float) -> float:
         float: The width w.
     """
     if not 0 < abs(bet_size) < 1:
-        raise ValueError("bet_size needs to lie between 0 and 1.")
+        raise InvalidArgumentError("bet_size needs to lie between 0 and 1.")
 
     return divergence**2 * (bet_size**-2 - 1)
 
@@ -634,7 +634,7 @@ def get_power_width(divergence: float, bet_size: float) -> float:
         float: The exponent w.
     """
     if not 0 < abs(divergence) < 1 or not 0 < abs(bet_size) <= 1:
-        raise ValueError(
+        raise InvalidArgumentError(
             "The power function needs a divergence and a bet size between -1 and 1 (not 0)."
         )
 
@@ -679,7 +679,7 @@ def get_dynamic_bet_size(
             raise ValueError("The power function needs a divergence between -1 and 1.")
         return np.sign(divergence) * np.abs(divergence) ** width
 
-    raise ValueError("method needs to be 'sigmoid' or 'power'.")
+    raise InvalidArgumentError("method needs to be 'sigmoid' or 'power'.")
 
 
 def get_inverse_price(
@@ -716,7 +716,7 @@ def get_inverse_price(
     if method == "power":
         return forecast_price - np.sign(bet_size) * abs(bet_size) ** (1 / width)
 
-    raise ValueError("method needs to be 'sigmoid' or 'power'.")
+    raise InvalidArgumentError("method needs to be 'sigmoid' or 'power'.")
 
 
 def get_limit_price(

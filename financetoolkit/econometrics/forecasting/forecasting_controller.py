@@ -819,6 +819,8 @@ class ForecastingEconometrics:
                     forecast_steps=forecast_steps,
                     add_constant=constant,
                 )["forecast"]
+            except InvalidArgumentError:
+                raise
             except ValueError as error:
                 logger.warning("No ARIMA forecast for %s: %s", ticker, error)
 
@@ -2101,7 +2103,7 @@ class ForecastingEconometrics:
         | JPM       | 0.0893 |  0.0725 |  0.7402 |  0.0979 |        0.2598 |
         | XOM       | 0.0314 |  0.0061 |  0.1124 |  0.8501 |        0.1499 |
         | To Others | 0.3898 |  0.3365 |  0.2539 |  0.1312 |        0.2778 |
-        | Net       | 0.0283 | -0.0038 | -0.0058 | -0.0187 |      nan      |
+        | Net       | 0.0283 | -0.0038 | -0.0058 | -0.0187 |               |
         """
         period = period if period else "daily"
         tickers = self._get_tickers(include_benchmark=include_benchmark)
@@ -2509,7 +2511,7 @@ class ForecastingEconometrics:
         name = method.upper()
 
         if not values:
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"The {name} compares two series, a forecast and the actual values, so it "
                 "needs at least two tickers (or include_benchmark=True for the benchmark)."
             )
@@ -2677,6 +2679,8 @@ class ForecastingEconometrics:
                             add_constant=add_constant,
                         )
                     )
+                except InvalidArgumentError:
+                    raise
                 except ValueError as error:
                     logger.warning("No ARIMA validation for %s: %s", ticker, error)
                 continue
@@ -3464,7 +3468,7 @@ class ForecastingEconometrics:
         check_period(period, PERIODS)
         check_option("loss", loss, ("squared", "qlike"))
         if len(set(models)) < 2:  # noqa: PLR2004
-            raise ValueError(
+            raise InvalidArgumentError(
                 "The model confidence set compares at least two different models."
             )
         unknown = [

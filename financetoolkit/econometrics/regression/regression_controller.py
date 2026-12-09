@@ -1211,7 +1211,7 @@ class RegressionEconometrics:
             # The factor is read from the loaded data, so it has to be one of its tickers.
             missing = [ticker for ticker in independent_tickers if ticker not in prices]
             if missing:
-                raise ValueError(
+                raise InvalidArgumentError(
                     f"independent_tickers {', '.join(missing)} are not among the loaded "
                     "tickers: add them to the tickers, or use 'Benchmark' for the "
                     "benchmark."
@@ -1232,7 +1232,7 @@ class RegressionEconometrics:
                 )
 
             if not dependent_tickers:
-                raise ValueError(
+                raise InvalidArgumentError(
                     "No dependent (entity) tickers remain after excluding "
                     "independent_tickers -- provide dependent_tickers explicitly."
                 )
@@ -1258,7 +1258,7 @@ class RegressionEconometrics:
                 )
 
             if not dependent_tickers:
-                raise ValueError(
+                raise InvalidArgumentError(
                     "No dependent (entity) tickers -- provide dependent_tickers "
                     "explicitly."
                 )
@@ -1420,11 +1420,11 @@ class RegressionEconometrics:
         |                     |   Coefficient |   Standard Error |   t-Statistic |   P-Value |
         |:--------------------|--------------:|-----------------:|--------------:|----------:|
         | Benchmark           |        0.5798 |           0.0183 |       31.6869 |         0 |
-        | Entity Effect: BP   |        0.0004 |         nan      |      nan      |       nan |
-        | Entity Effect: CVX  |        0.0004 |         nan      |      nan      |       nan |
-        | Entity Effect: SHEL |        0.0005 |         nan      |      nan      |       nan |
-        | Entity Effect: TTE  |        0.0004 |         nan      |      nan      |       nan |
-        | Entity Effect: XOM  |        0.0008 |         nan      |      nan      |       nan |
+        | Entity Effect: BP   |        0.0004 |                  |               |           |
+        | Entity Effect: CVX  |        0.0004 |                  |               |           |
+        | Entity Effect: SHEL |        0.0005 |                  |               |           |
+        | Entity Effect: TTE  |        0.0004 |                  |               |           |
+        | Entity Effect: XOM  |        0.0008 |                  |               |           |
         """
         # The market factor, as in the other regressions, unless a regressor is given.
         if independent_tickers is None and independent_column is None:

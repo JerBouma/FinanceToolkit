@@ -8,6 +8,7 @@ from collections.abc import Callable
 import numpy as np
 import pandas as pd
 
+from financetoolkit.utilities.error_model import InvalidArgumentError
 from financetoolkit.utilities.logger_model import get_logger
 
 logger = get_logger()
@@ -156,7 +157,7 @@ def _given_rates(
     """The rate given per ticker, None where it is not given."""
     if isinstance(value, list):
         if len(value) != len(tickers):
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"The {name} list must have a value for each of the {len(tickers)} tickers."
             )
         return dict(zip(tickers, value, strict=True))
@@ -169,7 +170,9 @@ def _given_rates(
     missing = [ticker for ticker, rate in given.items() if rate is None]
 
     if missing and not has_default:
-        raise ValueError(f"No {name} given for: {', '.join(missing)}.")
+        raise InvalidArgumentError(
+            f"No {name} given for: {', '.join(missing)}. Please pass a {name} for every ticker."
+        )
 
     return given
 

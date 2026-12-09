@@ -85,7 +85,7 @@ def _validate_design(x: np.ndarray, y: np.ndarray) -> None:
             "OLS coefficients are not uniquely identified."
         )
     if len(y) != n:
-        raise ValueError(
+        raise InvalidArgumentError(
             f"y and x must have the same number of observations, received {len(y)} "
             f"and {n} respectively."
         )
@@ -125,7 +125,7 @@ def _validate_cov_type(
                 raise InvalidArgumentError("lags must be provided when cov_type='HAC'.")
             lags = default_hac_maxlags(observations)
         if lags < 0:
-            raise ValueError(f"lags must be non-negative, received {lags}.")
+            raise InvalidArgumentError(f"lags must be non-negative, received {lags}.")
         return lags
 
     if cov_type != "cluster":
@@ -729,7 +729,7 @@ def get_wls(
     )
 
     if np.any(weight_values <= 0):
-        raise ValueError("All weights must be strictly positive.")
+        raise InvalidArgumentError("All weights must be strictly positive.")
 
     _validate_design(x_values, y_values)
     hac_maxlags = _validate_cov_type(
@@ -907,7 +907,7 @@ def get_gls(
 
     n = len(y_values)
     if omega.shape != (n, n):
-        raise ValueError(
+        raise InvalidArgumentError(
             f"omega must be a square ({n}, {n}) matrix matching the number of "
             f"observations, received shape {omega.shape}."
         )
@@ -915,7 +915,7 @@ def get_gls(
     try:
         np.linalg.cholesky(omega)
     except np.linalg.LinAlgError as error:
-        raise ValueError("omega must be positive definite.") from error
+        raise InvalidArgumentError("omega must be positive definite.") from error
 
     _validate_design(x_values, y_values)
 
@@ -1248,7 +1248,7 @@ def get_quantile_regression(
         Econometrica, 46(1), 33-50.
     """
     if not 0 < tau < 1:
-        raise ValueError(f"tau must be in (0, 1), received {tau}.")
+        raise InvalidArgumentError(f"tau must be in (0, 1), received {tau}.")
 
     y_values = _to_target_vector(y)
     x_values, feature_names = _to_design_matrix(x, add_constant)

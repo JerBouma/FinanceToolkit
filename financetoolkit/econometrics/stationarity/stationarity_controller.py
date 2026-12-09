@@ -57,7 +57,7 @@ class StationarityEconometrics:
             return levels
 
         if (levels <= 0).any().any():
-            raise ValueError(
+            raise InvalidArgumentError(
                 "The logarithm needs positive values; pass log_prices=False for a series that "
                 "can be zero or negative, such as a rate or a spread."
             )
@@ -75,7 +75,7 @@ class StationarityEconometrics:
         """
         tickers = self._get_tickers(include_benchmark=include_benchmark)
         if len(tickers) < 2:  # noqa: PLR2004
-            raise ValueError(
+            raise InvalidArgumentError(
                 f"A test between two series needs at least two series, not only "
                 f"{', '.join(tickers) or 'none'}. Please add a ticker, or pass "
                 "include_benchmark=True to test against the Benchmark."

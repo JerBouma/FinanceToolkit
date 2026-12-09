@@ -316,7 +316,7 @@ def get_day_of_week_effect(returns: pd.Series, lags: int | None = None) -> pd.Da
     | Wednesday   |          -0.0006 |           0.0006 |          -0.9249 |    0.355  |            261 |
     | Thursday    |           0.0014 |           0.0006 |           2.2817 |    0.0225 |            260 |
     | Friday      |          -0.0006 |           0.0006 |          -0.9686 |    0.3327 |            261 |
-    | Equal Means |         nan      |         nan      |           2.3667 |    0.051  |           1304 |
+    | Equal Means |                  |                  |           2.3667 |    0.051  |           1304 |
     """
     values = returns.dropna()
     weekdays = to_dates(values.index).weekday.to_numpy()
@@ -499,7 +499,7 @@ def get_pre_holiday_days(dates: pd.Index) -> pd.Series:
     | 2025-12-26 |       0 |
     | 2025-12-29 |       0 |
     | 2025-12-30 |       0 |
-    | 2025-12-31 |     nan |
+    | 2025-12-31 |         |
     """
     days = to_dates(dates)
     marked = pd.Series(np.nan, index=dates)

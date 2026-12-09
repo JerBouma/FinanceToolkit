@@ -13,6 +13,7 @@ from financetoolkit.fixedincome.credit import (
 )
 from financetoolkit.fixedincome.fixedincome_controller import FixedIncome
 from financetoolkit.fixedincome.sources import fred_model
+from financetoolkit.utilities.error_model import InvalidArgumentError
 
 TREASURY_LABELS = ["1M", "3M", "6M", "1Y", "2Y", "3Y", "5Y", "7Y", "10Y", "20Y", "30Y"]
 TREASURY_YEARS = np.array([1 / 12, 0.25, 0.5, 1, 2, 3, 5, 7, 10, 20, 30])
@@ -148,5 +149,7 @@ def test_get_credit_default_swap_spread_by_rating_is_near_the_bond_spread(
 
 
 def test_credit_curves_invalid(fixedincome):
-    assert fixedincome.get_survival_curve(ratings="ZZZ").empty
-    assert fixedincome.get_credit_default_swap_spread(recovery_rate=1.0).empty
+    with pytest.raises(InvalidArgumentError):
+        fixedincome.get_survival_curve(ratings="ZZZ")
+    with pytest.raises(InvalidArgumentError, match="recovery rate"):
+        fixedincome.get_credit_default_swap_spread(recovery_rate=1.0)

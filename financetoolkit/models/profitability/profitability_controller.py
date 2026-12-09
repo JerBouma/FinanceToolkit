@@ -10,7 +10,11 @@ from financetoolkit.helpers import check_trailing, trailing_mean, trailing_sum
 from financetoolkit.models.profitability import dupont_model, growth_model
 from financetoolkit.ratios import profitability_model, valuation_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
-from financetoolkit.utilities.error_model import check_option, handle_errors
+from financetoolkit.utilities.error_model import (
+    InvalidArgumentError,
+    check_option,
+    handle_errors,
+)
 from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import (
     apply_rounding,
@@ -639,7 +643,7 @@ class ProfitabilityModels:
         lag = lag if lag is not None else (4 if self._quarterly else 1)
 
         if not isinstance(lag, int) or lag < 1:
-            raise ValueError(
+            raise InvalidArgumentError(
                 "The lag is the number of periods of the window: 1 or more."
             )
 
@@ -952,7 +956,7 @@ class ProfitabilityModels:
         |      |   2021 |   2022 |   2023 |   2024 |     2025 |
         |:-----|-------:|-------:|-------:|-------:|---------:|
         | ADBE | 0.2151 | 0.2122 | 0.2229 | 0.2254 |   0.3188 |
-        | ADSK | 0.0613 | 0.0955 | 0.1006 | 0.1144 | nan      |
+        | ADSK | 0.0613 | 0.0955 | 0.1006 | 0.1144 |          |
         | INTU | 0.1004 | 0.0489 | 0.0569 | 0.0639 |   0.0782 |
         """
         net_income = trailing_sum(
@@ -1290,7 +1294,7 @@ class ProfitabilityModels:
         |      |   2021 |   2022 |   2023 |   2024 |     2025 |
         |:-----|-------:|-------:|-------:|-------:|---------:|
         | ADBE | 0.6627 | 0.5354 | 0.4601 | 0.4741 |   0.5198 |
-        | CRM  | 0.446  | 0.3848 | 0.3843 | 0.4153 | nan      |
+        | CRM  | 0.446  | 0.3848 | 0.3843 | 0.4153 |          |
         | NOW  | 0.6097 | 0.5287 | 0.5396 | 0.5353 |   0.5535 |
         """
         margin = margin.lower()

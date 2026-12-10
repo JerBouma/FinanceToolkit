@@ -24,13 +24,15 @@ def get_delta(
     changes for a 1.00 change in the price of the underlying asset.
 
     Args:
-        stock_price (float): Series of stock prices.
+        stock_price (float | np.ndarray | pd.Series): Current stock price, or an array
+            or Series of stock prices.
         strike_price (float): Option strike price.
         time_to_expiration (float): Time to option expiry (in years).
         risk_free_rate (float): Risk-free interest rate (annualized).
         volatility (float): Volatility of the underlying stock.
         dividend_yield (float): Dividend yield (annualized). Defaults to 0.
         put_option (bool): True if it's a put option, False for a call option.
+            Defaults to False.
 
     Returns:
         float: Option Delta values.
@@ -75,6 +77,7 @@ def get_dual_delta(
         volatility (float): Volatility of the underlying stock.
         dividend_yield (float): Dividend yield (annualized). Defaults to 0.
         put_option (bool): True if it's a put option, False for a call option.
+            Defaults to False.
 
     Returns:
         float: Dual Delta value.
@@ -172,8 +175,9 @@ def get_theta(
         time_to_expiration (float): Time to option expiry (in years).
         risk_free_rate (float): Risk-free interest rate (annualized).
         volatility (float): Volatility of the underlying stock.
-        dividend_yield (float): Dividend yield (annualized). Default is 0.0.
+        dividend_yield (float): Dividend yield (annualized). Defaults to 0.0.
         put_option (bool): True if it's a put option, False for a call option.
+            Defaults to False.
 
     Returns:
         float: Option Theta value.
@@ -183,6 +187,10 @@ def get_theta(
         the negative of the derivative with respect to the time to maturity. It is
         divided by 365, so the returned value is the change per calendar day rather than
         per year. A long option normally has a negative Theta.
+
+        With the forward exactly at the strike at expiration or without volatility (a
+        tie), Theta is NaN at expiration, where the time decay of an at-the-money option
+        grows without bound, and the value of the closed form without volatility.
     """
     d1 = black_scholes_model.get_d1(
         stock_price=stock_price,
@@ -282,8 +290,9 @@ def get_rho(
         time_to_expiration (float): Time to option expiry (in years).
         risk_free_rate (float): Risk-free interest rate (annualized).
         volatility (float): Volatility of the underlying stock.
-        dividend_yield (float): Dividend yield (annualized). Default is 0.0.
+        dividend_yield (float): Dividend yield (annualized). Defaults to 0.0.
         put_option (bool): True if it's a put option, False for a call option.
+            Defaults to False.
 
     Returns:
         float: Option Rho value.
@@ -291,7 +300,7 @@ def get_rho(
     Notes:
         Rho is returned unscaled, as the change in the option value per 1.00 (i.e. 100
         percentage points) change in the risk-free rate. Divide by 100 for the more
-        common per-basis-point-style quote of one percentage point. Epsilon and Vera
+        commonly quoted move per 1.0% per annum (100 basis points). Epsilon and Vera
         follow the same unscaled convention.
     """
     d1 = black_scholes_model.get_d1(
@@ -350,8 +359,9 @@ def get_epsilon(
         time_to_expiration (float): Time to option expiry (in years).
         risk_free_rate (float): Risk-free interest rate (annualized).
         volatility (float): Volatility of the underlying stock.
-        dividend_yield (float): Dividend yield (annualized). Default is 0.0.
+        dividend_yield (float): Dividend yield (annualized). Defaults to 0.0.
         put_option (bool): True if it's a put option, False for a call option.
+            Defaults to False.
 
     Returns:
         float: Option Epsilon value.
@@ -406,6 +416,7 @@ def get_lambda(
         volatility (float): Volatility of the underlying stock.
         dividend_yield (float): Dividend yield (annualized). Defaults to 0.
         put_option (bool): True if it's a put option, False for a call option.
+            Defaults to False.
 
     Returns:
         float: Option Lambda value, NaN where the option is worth nothing or so little that
@@ -454,15 +465,21 @@ def get_gamma(
     for a 1.00 change in the price of the underlying asset.
 
     Args:
-        stock_price (float): Series of stock prices.
+        stock_price (float | np.ndarray | pd.Series): Current stock price, or an array
+            or Series of stock prices.
         strike_price (float): Option strike price.
         time_to_expiration (float): Time to option expiry (in years).
         risk_free_rate (float): Risk-free interest rate (annualized).
         volatility (float): Volatility of the underlying stock.
-        dividend_yield (float): Dividend yield (annualized). Default is 0.0.
+        dividend_yield (float): Dividend yield (annualized). Defaults to 0.0.
 
     Returns:
         float: Option Gamma values.
+
+    Notes:
+        With the forward exactly at the strike at expiration or without volatility (a
+        tie), Gamma is NaN: the kink of the payoff turns it into a Dirac delta, infinite
+        at the strike and 0 beside it.
     """
     d1 = black_scholes_model.get_d1(
         stock_price=stock_price,
@@ -512,6 +529,11 @@ def get_dual_gamma(
 
     Returns:
         float: Dual Gamma value.
+
+    Notes:
+        With the forward exactly at the strike at expiration or without volatility (a
+        tie), Dual Gamma is NaN: the kink of the payoff turns it into a Dirac delta,
+        infinite at the strike and 0 beside it.
     """
     d1 = black_scholes_model.get_d1(
         stock_price=stock_price,
@@ -564,10 +586,15 @@ def get_vanna(
         time_to_expiration (float): Time to option expiry (in years).
         risk_free_rate (float): Risk-free interest rate (annualized).
         volatility (float): Volatility of the underlying stock.
-        dividend_yield (float): Dividend yield (annualized). Default is 0.0.
+        dividend_yield (float): Dividend yield (annualized). Defaults to 0.0.
 
     Returns:
         float: Vanna value.
+
+    Notes:
+        With the forward exactly at the strike at expiration or without volatility (a
+        tie), Vanna is its limit e^(-q * t) * φ(0) * √t / 2 without volatility and 0 at
+        expiration.
     """
     d1 = black_scholes_model.get_d1(
         stock_price=stock_price,
@@ -585,6 +612,15 @@ def get_vanna(
         -np.exp(-dividend_yield * time_to_expiration) * norm.pdf(d1) * (d2 / volatility)
     )
 
+    # With the forward at the strike d1 = σ√t / 2 and d2 = -σ√t / 2, which give this finite
+    # limit as the volatility goes to 0 (and 0 at expiration).
+    tie_limit = (
+        np.exp(-dividend_yield * time_to_expiration)
+        * norm.pdf(0.0)
+        * np.sqrt(time_to_expiration)
+        / 2
+    )
+
     # At expiration or without volatility the curvature is gone off the strike.
     return helpers.apply_expiration_limit(
         vanna,
@@ -595,6 +631,7 @@ def get_vanna(
         risk_free_rate,
         volatility,
         dividend_yield,
+        tie_limit=tie_limit,
     )
 
 
@@ -618,8 +655,9 @@ def get_charm(
         time_to_expiration (float): Time to option expiry (in years).
         risk_free_rate (float): Risk-free interest rate (annualized).
         volatility (float): Volatility of the underlying stock.
-        dividend_yield (float): Dividend yield (annualized). Default is 0.0.
+        dividend_yield (float): Dividend yield (annualized). Defaults to 0.0.
         put_option (bool): True if it's a put option, False for a call option.
+            Defaults to False.
 
     Returns:
         float: Charm value.
@@ -629,6 +667,11 @@ def get_charm(
         negative of the derivative with respect to the time to maturity. Unlike Theta it
         is returned per year rather than per day; divide by 365 for delta decay per
         calendar day. Color follows the same per-year convention.
+
+        With the forward exactly at the strike at expiration or without volatility (a
+        tie), Charm is NaN at expiration, where Delta jumps at the strike. Without
+        volatility it is ±q * e^(-q * t) / 2 (+ for a call, - for a put) when r = q, and
+        NaN otherwise, as the forward moves through the strike as time passes.
     """
     d1 = black_scholes_model.get_d1(
         stock_price=stock_price,
@@ -676,6 +719,17 @@ def get_charm(
         * norm.cdf(d1)
     )
 
+    # With the forward at the strike and no volatility, Delta is e^(-q t) / 2 and Charm its
+    # dividend carry, but only when r = q: otherwise the forward moves through the strike as
+    # time passes and Delta jumps, as it does at expiration, which leaves Charm infinite (NaN).
+    tie_limit = np.where(
+        (np.asarray(volatility) == 0) & (np.asarray(risk_free_rate) == dividend_yield),
+        (-1 if put_option else 1)
+        * dividend_yield
+        * np.exp(-dividend_yield * time_to_expiration)
+        / 2,
+        np.nan,
+    )
     return helpers.apply_expiration_limit(
         charm,
         limit,
@@ -685,6 +739,7 @@ def get_charm(
         risk_free_rate,
         volatility,
         dividend_yield,
+        tie_limit=tie_limit,
     )
 
 
@@ -707,10 +762,14 @@ def get_vomma(
         time_to_expiration (float): Time to option expiry (in years).
         risk_free_rate (float): Risk-free interest rate (annualized).
         volatility (float): Volatility of the underlying stock.
-        dividend_yield (float): Dividend yield (annualized). Default is 0.0.
+        dividend_yield (float): Dividend yield (annualized). Defaults to 0.0.
 
     Returns:
         float: Vomma value.
+
+    Notes:
+        With the forward exactly at the strike at expiration or without volatility (a
+        tie), Vomma is its limit 0.
     """
     d1 = black_scholes_model.get_d1(
         stock_price=stock_price,
@@ -733,6 +792,10 @@ def get_vomma(
         / volatility
     )
 
+    # With the forward at the strike d1 = σ√t / 2 and d2 = -σ√t / 2, which give this finite
+    # limit as the volatility goes to 0 (and 0 at expiration).
+    tie_limit = 0.0
+
     # At expiration or without volatility the curvature is gone off the strike.
     return helpers.apply_expiration_limit(
         vomma,
@@ -743,6 +806,7 @@ def get_vomma(
         risk_free_rate,
         volatility,
         dividend_yield,
+        tie_limit=tie_limit,
     )
 
 
@@ -765,10 +829,15 @@ def get_vera(
         time_to_expiration (float): Time to option expiry (in years).
         risk_free_rate (float): Risk-free interest rate (annualized).
         volatility (float): Volatility of the underlying stock.
-        dividend_yield (float): Dividend yield (annualized). Default is 0.0.
+        dividend_yield (float): Dividend yield (annualized). Defaults to 0.0.
 
     Returns:
         float: Vera value.
+
+    Notes:
+        With the forward exactly at the strike at expiration or without volatility (a
+        tie), Vera is its limit -K * e^(-r * t) * φ(0) * t^1.5 / 2 without volatility and
+        0 at expiration.
     """
     d1 = black_scholes_model.get_d1(
         stock_price=stock_price,
@@ -791,6 +860,17 @@ def get_vera(
         * np.divide(d1, volatility)
     )
 
+    # With the forward at the strike d1 = σ√t / 2 and d2 = -σ√t / 2, which give this finite
+    # limit as the volatility goes to 0 (and 0 at expiration).
+    tie_limit = (
+        -strike_price
+        * np.exp(-risk_free_rate * time_to_expiration)
+        * norm.pdf(0.0)
+        * time_to_expiration
+        * np.sqrt(time_to_expiration)
+        / 2
+    )
+
     # At expiration or without volatility the curvature is gone off the strike.
     return helpers.apply_expiration_limit(
         vera,
@@ -801,6 +881,7 @@ def get_vera(
         risk_free_rate,
         volatility,
         dividend_yield,
+        tie_limit=tie_limit,
     )
 
 
@@ -823,7 +904,7 @@ def get_veta(
         time_to_expiration (float): Time to option expiry (in years).
         risk_free_rate (float): Risk-free interest rate (annualized).
         volatility (float): Volatility of the underlying stock.
-        dividend_yield (float): Dividend yield (annualized). Default is 0.0.
+        dividend_yield (float): Dividend yield (annualized). Defaults to 0.0.
 
     Returns:
         float: Veta value.
@@ -847,6 +928,10 @@ def get_veta(
 
         The result is divided by (100 * 365), expressing it per 1 percentage point of
         volatility per calendar day.
+
+        With the forward exactly at the strike at expiration or without volatility (a
+        tie), Veta is its limit S * e^(-q * t) * φ(0) * √t * ((r + q) / 2 - 1 / (2 * t))
+        / 36,500 without volatility and NaN at expiration, where it grows without bound.
     """
     d1 = black_scholes_model.get_d1(
         stock_price=stock_price,
@@ -877,6 +962,20 @@ def get_veta(
     # Expressed per 1% change in volatility per day, matching the documented convention.
     veta = veta / (100 * 365)
 
+    # With the forward at the strike d1 = σ√t / 2 and d2 = -σ√t / 2, which give this finite
+    # limit as the volatility goes to 0. At expiration it is infinite (NaN).
+    tie_limit = (
+        stock_price
+        * np.exp(-dividend_yield * time_to_expiration)
+        * norm.pdf(0.0)
+        * np.sqrt(time_to_expiration)
+        * (
+            (risk_free_rate + dividend_yield) / 2
+            - np.divide(1, 2 * np.asarray(time_to_expiration, dtype=float))
+        )
+        / (100 * 365)
+    )
+
     # At expiration or without volatility the curvature is gone off the strike.
     return helpers.apply_expiration_limit(
         veta,
@@ -887,6 +986,7 @@ def get_veta(
         risk_free_rate,
         volatility,
         dividend_yield,
+        tie_limit=tie_limit,
     )
 
 
@@ -910,11 +1010,16 @@ def get_second_order_partial_derivative(
         risk_free_rate (float): The risk-free interest rate.
         volatility (float): The volatility of the stock.
         time_to_expiration (float): The time to expiration of the option.
-        dividend_yield (float): Dividend yield (annualized). Default is 0.0.
+        dividend_yield (float): Dividend yield (annualized).
 
     Returns:
         float: The second order partial derivative of the Black-Scholes model with
         respect to the strike price.
+
+    Notes:
+        With the forward exactly at the strike at expiration or without volatility (a
+        tie), the derivative is NaN: the risk-neutral density becomes a Dirac delta at
+        the strike.
     """
     # The density is per unit of strike and in logarithms of both prices.
     helpers.validate_positive_inputs(stock_price=stock_price, strike_price=strike_price)
@@ -969,10 +1074,14 @@ def get_speed(
         time_to_expiration (float): Time to option expiry (in years).
         risk_free_rate (float): Risk-free interest rate (annualized).
         volatility (float): Volatility of the underlying stock.
-        dividend_yield (float): Dividend yield (annualized). Default is 0.0.
+        dividend_yield (float): Dividend yield (annualized). Defaults to 0.0.
 
     Returns:
         float: Speed value.
+
+    Notes:
+        With the forward exactly at the strike at expiration or without volatility (a
+        tie), Speed is NaN, as the derivative of Gamma's Dirac delta.
     """
     d1 = black_scholes_model.get_d1(
         stock_price=stock_price,
@@ -1025,6 +1134,10 @@ def get_zomma(
 
     Returns:
         float: Zomma value.
+
+    Notes:
+        With the forward exactly at the strike at expiration or without volatility (a
+        tie), Zomma is NaN, as Gamma grows without bound there.
     """
     d1 = black_scholes_model.get_d1(
         stock_price=stock_price,
@@ -1096,6 +1209,9 @@ def get_color(
         with respect to the time to maturity instead. Color here points the same way as
         Theta, Charm and Veta. The result is per year, matching Charm; divide by 365 for
         gamma decay per calendar day.
+
+        With the forward exactly at the strike at expiration or without volatility (a
+        tie), Color is NaN, as Gamma grows without bound there.
     """
     d1 = black_scholes_model.get_d1(
         stock_price=stock_price,
@@ -1173,6 +1289,11 @@ def get_ultima(
 
     Returns:
         float: Ultima value.
+
+    Notes:
+        With the forward exactly at the strike at expiration or without volatility (a
+        tie), Ultima is its limit -S * e^(-q * t) * φ(0) * t^1.5 / 4 without volatility
+        and 0 at expiration.
     """
     d1 = black_scholes_model.get_d1(
         stock_price=stock_price,
@@ -1203,6 +1324,17 @@ def get_ultima(
 
     ultima = (-vega / volatility**2) * (d1 * d2 * (1 - d1 * d2) + d1**2 + d2**2)
 
+    # With the forward at the strike d1 = σ√t / 2 and d2 = -σ√t / 2, which give this finite
+    # limit as the volatility goes to 0 (and 0 at expiration).
+    tie_limit = (
+        -stock_price
+        * np.exp(-dividend_yield * time_to_expiration)
+        * norm.pdf(0.0)
+        * time_to_expiration
+        * np.sqrt(time_to_expiration)
+        / 4
+    )
+
     # At expiration or without volatility the curvature is gone off the strike.
     return helpers.apply_expiration_limit(
         ultima,
@@ -1213,4 +1345,5 @@ def get_ultima(
         risk_free_rate,
         volatility,
         dividend_yield,
+        tie_limit=tie_limit,
     )

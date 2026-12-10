@@ -1922,9 +1922,10 @@ class PricingOptions:
 
         - Put(S, K, T, r, b, sigma) = Call(K, S, T, r - b, -b, sigma)
 
-        A call whose cost of carry b is at least r is never exercised early and is worth the Black-Scholes price. The
-        flat trigger prices can undervalue the option when the risk free rate or the cost of carry is negative: they
-        can fall back to the European value while early exercise is worth more.
+        A call whose cost of carry b is at least r is never exercised early and is worth the Black-Scholes price,
+        except a call with $$r < q ≤ 0$$ (and a put with $$q < r ≤ 0$$), which is exercised between two boundaries that
+        no flat trigger price describes and is priced on a binomial tree averaged over 1,000 and 1,001 steps. The flat
+        trigger prices can undervalue the option when the risk free rate or the cost of carry is negative.
 
         The Bjerksund-Stensland 1993 Approximation (Bjerksund and Stensland, 1993) is the original version: it values
         the American call as the strategy that exercises once the stock price reaches one flat trigger price over the
@@ -1961,7 +1962,8 @@ class PricingOptions:
 
         - Put(S, K, T, r, b, sigma) = Call(K, S, T, r - b, -b, sigma)
 
-        A call whose cost of carry b is at least r is never exercised early and is worth the Black-Scholes price. Like
+        A call whose cost of carry b is at least r is never exercised early and is worth the Black-Scholes price,
+        except where the option has two exercise boundaries, priced on the binomial tree as in the 2002 version. Like
         the 2002 version, the flat trigger price can undervalue the option when the risk free rate or the cost of
         carry is negative.
 
@@ -2089,10 +2091,11 @@ class PricingOptions:
         - With the Bjerksund-Stensland Approximations, a call whose cost of carry b is at least r is worth the
         Black-Scholes price, and where the trigger price $$I_2$$ (or I) falls to or below the strike, a 1,000-step
         binomial tree prices the option instead. The result is floored at the European price and the exercise value.
-        - The Bjerksund-Stensland Approximations can undervalue an option when the risk free rate or the cost of carry
-        is negative (with $$r = -2$$%, $$q = -3$$%, $$sigma = 1$$% and $$T = 1$$, an at-the-money put of 0.0854 against
-        0.1669 for a 10,000-step binomial tree). A warning names the tickers this applies to; the QD+ Approximation prices
-        them accurately.
+        - With the Bjerksund-Stensland Approximations, a call with $$r < q ≤ 0$$ and a put with $$q < r ≤ 0$$ are exercised
+        between two boundaries and priced on a binomial tree averaged over 1,000 and 1,001 steps. Elsewhere they can
+        undervalue an option when the risk free rate or the cost of carry is negative (with $$r = -3$$%, $$q = 3$$%,
+        $$sigma = 10$$% and $$T = 1$$, an at-the-money call of 2.2419 against 2.2622 for the QD Fixed Point method). A
+        warning names the tickers this applies to; the QD+ Approximation prices them accurately.
 
         As an example:
 
@@ -3262,7 +3265,7 @@ class PricingOptions:
         Referenced against:
         - QuantLib, AnalyticDoubleBarrierEngine (double): https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_double_barrier_engine.html
         - QuantLib, AnalyticPartialTimeBarrierOptionEngine (partial-time): https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_partial_time_barrier_option_engine.html
-        - QuantLib, AnalyticSoftBarrierEngine (soft): https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_soft_barrier_engine.html
+        - QuantLib, AnalyticSoftBarrierEngine (soft; the down-and-out call and the up-and-in put): https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_soft_barrier_engine.html
 
         Shares similar logic:
         - QuantLib, AnalyticBarrierEngine (single): https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_barrier_engine.html

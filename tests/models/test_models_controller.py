@@ -972,6 +972,36 @@ def test_get_synthetic_credit_rating(recorder, models_module, monkeypatch):
         models_module.get_synthetic_credit_rating(firm_type="tiny")
 
 
+def test_synthetic_credit_rating_names_tickers_in_another_currency(
+    models_module, monkeypatch, caplog
+):
+    import copy  # noqa: PLC0415
+
+    from financetoolkit.mcp_server.registry.diagnostics_model import (  # noqa: PLC0415
+        MISSING_DATA_PATTERN,
+    )
+    from financetoolkit.models.valuation import damodaran_model  # noqa: PLC0415
+
+    monkeypatch.setattr(
+        damodaran_model, "get_synthetic_rating_table", synthetic_rating_table
+    )
+    caplog.set_level("WARNING", logger="financetoolkit")
+    models = copy.copy(models_module)
+    models._statement_currencies = pd.Series({"AAPL": "USD", "MSFT": "EUR"})
+    models._risk_free_rate_currency = "USD"
+
+    # The cost of debt of a company reporting in euros is not built on a dollar rate unsaid.
+    models.get_synthetic_credit_rating()
+    assert "while MSFT (EUR) report in another currency" in caplog.text
+    # Words the MCP server passes on as a note beside the answer.
+    assert MISSING_DATA_PATTERN.search(caplog.messages[-1])
+
+    caplog.clear()
+    models._risk_free_rate_currency = "EUR"
+    models.get_synthetic_credit_rating()
+    assert "while AAPL (USD) report in another currency" in caplog.text
+
+
 def test_synthetic_credit_rating_of_a_basket_total_uses_its_summed_market_cap(
     basket_toolkit, monkeypatch
 ):
@@ -1622,6 +1652,27 @@ def test_the_first_period_is_valued_at_its_own_fiscal_year_end(monkeypatch):
     assert prices.loc["A"].iloc[1:].tolist() == [200.0, 200.0]
     assert len(warnings) == 1
     assert "A's 2021" in warnings[0]
+
+
+def test_unpriced_periods_before_the_start_date_are_not_warned_about(monkeypatch):
+    import pandas as pd  # noqa: PLC0415
+
+    from financetoolkit.models import models_controller  # noqa: PLC0415
+
+    warnings = []
+    monkeypatch.setattr(
+        models_controller.logger,
+        "warning",
+        lambda message, *args: warnings.append(message % args),
+    )
+
+    # Fiscal 2021 has no price, but with a start date in 2022 it is cut from every answer,
+    # so it is not worth a warning.
+    models = _fiscal_september_models(with_lookback=False)
+    models._start_date = "2022-06-01"
+    prices = models._period_prices()
+    assert pd.isna(prices.loc["A", pd.Period("2021", "Y")])
+    assert warnings == []
 
 
 def test_the_first_period_has_a_beta_of_its_full_year():
@@ -3888,6 +3939,67 @@ def test_get_lintner_dividend_model(models_module):
     assert list(lintner.index) == ["AAPL", "MSFT"]
     assert lintner["Observations"].tolist() == [3, 3]
     assert lintner["Speed of Adjustment"].isna().all()
+
+
+def test_lintner_dividend_model_says_it_needs_more_years(models_module, caplog):
+    from financetoolkit.mcp_server.registry.diagnostics_model import (  # noqa: PLC0415
+        MISSING_DATA_PATTERN,
+    )
+
+    caplog.set_level("WARNING", logger="financetoolkit")
+
+    models_module.get_lintner_dividend_model()
+
+    message = (
+        "No Lintner dividend model data is available for AAPL, MSFT: its three coefficients "
+        "are fitted on the yearly changes of the dividends and need 4 years of them with the "
+        "earnings. There are 3 for each. Pass an earlier start_date."
+    )
+    assert message in caplog.messages
+    # Words the MCP server passes on as a note beside the answer.
+    assert MISSING_DATA_PATTERN.search(message)
+
+
+def _dividend_models(lookback_start):
+    """
+    Yearly statements of 2022 to 2024 of a company paying 0.25 per share every quarter, with
+    daily data from 1 July 2023 to the end of 2024 and a year before that from lookback_start.
+    """
+    models = synthetic_models({"Total Assets": {"A": [1000.0] * 3}}, quarterly=False)
+    days = pd.period_range(lookback_start, "2024-12-31", freq="D")
+    paid = np.where(
+        (days.day == 15) & np.isin(days.month, [2, 5, 8, 11]),
+        0.25,
+        0.0,  # noqa: PLR2004
+    )
+    lookback = pd.DataFrame({("Dividends", "A"): paid}, index=days)
+    daily = lookback.loc["2023-07-01":]
+    models._historical_data = {
+        "daily": daily,
+        "lookback": lookback,
+        "yearly": pd.DataFrame(
+            {
+                ("Dividends", "A"): daily[("Dividends", "A")]
+                .groupby(daily.index.asfreq("Y"))
+                .sum()
+            }
+        ),
+    }
+    return models
+
+
+def test_dividends_of_the_first_year_come_from_before_the_start_date():
+    # 2023 is half covered by the daily data from July; the lookback from January completes it.
+    dividends = _dividend_models("2023-01-01")._complete_period_dividends()
+    assert dividends["A"].to_dict() == {
+        pd.Period("2023", "Y"): 1.0,
+        pd.Period("2024", "Y"): 1.0,
+    }
+
+    # Without a full year before the start date, the half year is left out rather than
+    # valued at half its dividends.
+    dividends = _dividend_models("2023-03-01")._complete_period_dividends()
+    assert dividends["A"].to_dict() == {pd.Period("2024", "Y"): 1.0}
 
 
 def test_methods_without_rounding(models_module, monkeypatch):

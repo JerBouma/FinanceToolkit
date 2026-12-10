@@ -401,6 +401,8 @@ MISSING_DATA_PATTERN = re.compile(
     r"|^The daily prices do not reach back to the end of\b"
     # Quarterly columns of a company that reports less often, whose flows span more time.
     r"|\bcover more than a quarter per column\b"
+    # A cost of debt on the Toolkit's risk free rate for companies that report in another currency.
+    r"|^The pre-tax cost of debt adds the default spread to the risk free rate of the Toolkit\b"
 )
 
 # The notes among those that say how the values of an answer read (in another currency,

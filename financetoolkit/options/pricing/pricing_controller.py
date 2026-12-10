@@ -5194,8 +5194,8 @@ class PricingOptions:
                 exist the result is returned in full. Defaults to None, which keeps every column.
 
         Returns:
-            pd.DataFrame: The strategy's net P&L with the range of stock prices at expiration as the index and the
-            tickers as the columns.
+            pd.DataFrame: The strategy's net P&L (the Profit and Loss column) per ticker and stock price at
+            expiration (rows), each ticker on its own range of stock prices around its own price.
 
         Notes:
         - A strategy is a list of legs, each a dictionary that describes an option or a stock position:
@@ -5221,53 +5221,55 @@ class PricingOptions:
 
         Which returns:
 
-        |   Stock Price |     TSLA |
-        |--------------:|---------:|
-        |           335 |  49.7822 |
-        |           340 |  44.7822 |
-        |           345 |  39.7822 |
-        |           350 |  34.7822 |
-        |           355 |  29.7822 |
-        |           360 |  24.7822 |
-        |           365 |  19.7822 |
-        |           370 |  14.7822 |
-        |           375 |   9.7822 |
-        |           380 |   4.7822 |
-        |           385 |  -0.2178 |
-        |           390 |  -5.2178 |
-        |           395 | -10.2178 |
-        |           400 | -15.2178 |
-        |           405 | -20.2178 |
-        |           410 | -25.2178 |
-        |           415 | -30.2178 |
-        |           420 | -35.2178 |
-        |           425 | -40.2178 |
-        |           430 | -45.2178 |
-        |           435 | -50.2178 |
-        |           440 | -55.2178 |
-        |           445 | -60.2178 |
-        |           450 | -64.6578 |
-        |           455 | -59.6578 |
-        |           460 | -54.6578 |
-        |           465 | -49.6578 |
-        |           470 | -44.6578 |
-        |           475 | -39.6578 |
-        |           480 | -34.6578 |
-        |           485 | -29.6578 |
-        |           490 | -24.6578 |
-        |           495 | -19.6578 |
-        |           500 | -14.6578 |
-        |           505 |  -9.6578 |
-        |           510 |  -4.6578 |
-        |           515 |   0.3422 |
-        |           520 |   5.3422 |
-        |           525 |  10.3422 |
-        |           530 |  15.3422 |
-        |           535 |  20.3422 |
-        |           540 |  25.3422 |
-        |           545 |  30.3422 |
-        |           550 |  35.3422 |
-        |           555 |  40.3422 |
+        | Ticker   |   Stock Price |   Profit and Loss |
+        |:---------|--------------:|------------------:|
+        | TSLA     |           335 |           49.7822 |
+        | TSLA     |           340 |           44.7822 |
+        | TSLA     |           345 |           39.7822 |
+        | TSLA     |           350 |           34.7822 |
+        | TSLA     |           355 |           29.7822 |
+        | TSLA     |           360 |           24.7822 |
+        | TSLA     |           365 |           19.7822 |
+        | TSLA     |           370 |           14.7822 |
+        | TSLA     |           375 |            9.7822 |
+        | TSLA     |           380 |            4.7822 |
+        | TSLA     |           385 |           -0.2178 |
+        | TSLA     |           390 |           -5.2178 |
+        | TSLA     |           395 |          -10.2178 |
+        | TSLA     |           400 |          -15.2178 |
+        | TSLA     |           405 |          -20.2178 |
+        | TSLA     |           410 |          -25.2178 |
+        | TSLA     |           415 |          -30.2178 |
+        | TSLA     |           420 |          -35.2178 |
+        | TSLA     |           425 |          -40.2178 |
+        | TSLA     |           430 |          -45.2178 |
+        | TSLA     |           435 |          -50.2178 |
+        | TSLA     |           440 |          -55.2178 |
+        | TSLA     |           445 |          -60.2178 |
+        | TSLA     |           450 |          -64.6578 |
+        | TSLA     |           455 |          -59.6578 |
+        | TSLA     |           460 |          -54.6578 |
+        | TSLA     |           465 |          -49.6578 |
+        | TSLA     |           470 |          -44.6578 |
+        | TSLA     |           475 |          -39.6578 |
+        | TSLA     |           480 |          -34.6578 |
+        | TSLA     |           485 |          -29.6578 |
+        | TSLA     |           490 |          -24.6578 |
+        | TSLA     |           495 |          -19.6578 |
+        | TSLA     |           500 |          -14.6578 |
+        | TSLA     |           505 |           -9.6578 |
+        | TSLA     |           510 |           -4.6578 |
+        | TSLA     |           515 |            0.3422 |
+        | TSLA     |           520 |            5.3422 |
+        | TSLA     |           525 |           10.3422 |
+        | TSLA     |           530 |           15.3422 |
+        | TSLA     |           535 |           20.3422 |
+        | TSLA     |           540 |           25.3422 |
+        | TSLA     |           545 |           30.3422 |
+        | TSLA     |           550 |           35.3422 |
+        | TSLA     |           555 |           40.3422 |
+        | TSLA     |           560 |           45.3422 |
+        | TSLA     |           565 |           50.3422 |
         """
         # Checked here, as define_strike_prices names its own strike parameters.
         if not 0 <= stock_price_range <= 1:
@@ -5310,8 +5312,11 @@ class PricingOptions:
                 ),
             )
 
-        strategy_payoff_df = pd.DataFrame(strategy_payoff)
-        strategy_payoff_df.index.name = "Stock Price"
+        # Every ticker has its own grid of stock prices around its own price, so the tickers
+        # are a row level: side by side, each would be empty on the other's prices.
+        strategy_payoff_df = pd.concat(
+            strategy_payoff, names=["Ticker", "Stock Price"]
+        ).to_frame("Profit and Loss")
 
         strategy_payoff_df = apply_rounding(
             strategy_payoff_df, rounding if rounding is not None else self._rounding

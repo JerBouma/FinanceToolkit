@@ -563,3 +563,42 @@ def test_messages_name_the_tool_arguments_rather_than_the_python_api():
         )
         == "No weights are given, so there are no weights to check: pass the weights."
     )
+
+
+def test_items_the_statements_do_not_report_are_notes(caplog):
+    from financetoolkit.ratios.helpers import (  # noqa: PLC0415
+        report_unreported_interest_paid,
+        unreported_as_missing,
+    )
+
+    caplog.set_level("WARNING", logger="financetoolkit")
+    periods = pd.period_range("2023", periods=2, freq="Y")
+    values = pd.DataFrame(
+        [[0.0, 5.0], [3.0, 4.0]], index=["AAPL", "MSFT"], columns=periods
+    )
+
+    unreported_as_missing(
+        values, "stock based compensation", "stock based compensation ratio"
+    )
+    report_unreported_interest_paid(values, "cash interest coverage ratio")
+
+    assert caplog.messages == [
+        "No stock based compensation data is available for AAPL in some or all periods: the "
+        "statements do not report it, so the stock based compensation ratio is left out in "
+        "those periods.",
+        "No interest paid data is available for AAPL in some or all periods: the cash flow "
+        "statement does not report it, so the cash interest coverage ratio is left out in those "
+        "periods.",
+    ]
+    assert diagnostics_model.missing_data_notes(caplog.messages) == caplog.messages
+
+
+def test_a_cost_of_debt_on_a_risk_free_rate_in_another_currency_is_a_note():
+    message = (
+        "The pre-tax cost of debt adds the default spread to the risk free rate of the Toolkit, "
+        "which is in USD, while MSFT (EUR) report in another currency, so their cost of debt "
+        "mixes the two: analyze them in a Toolkit with the risk free rate of their currency "
+        '(risk_free_rate="eur_10y" for the euro).'
+    )
+
+    assert diagnostics_model.missing_data_notes([message]) == [message]

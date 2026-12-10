@@ -2281,6 +2281,27 @@ def test_get_residual_momentum(recorder, performance_module, monkeypatch):
     assert len(residual_momentum) == 37 - 23  # noqa: PLR2004
 
 
+def test_factor_characteristics_say_when_the_history_is_too_short(
+    performance_module, monkeypatch, caplog
+):
+    caplog.set_level("WARNING", logger="financetoolkit")
+    _monthly_three_factors(performance_module, monkeypatch)
+    months = pd.period_range("2015-01", "2022-12", freq="M")
+    liquidity = pd.DataFrame(
+        {"Innovation": 0.01, "Traded": 0.01, "Level": 0.01}, index=months
+    )
+    monkeypatch.setattr(
+        factor_data_model, "obtain_liquidity_factor_dataset", lambda: liquidity
+    )
+
+    # December 2019 to December 2022 are 37 months of returns.
+    assert performance_module.get_residual_momentum(window=48).empty
+    assert "The residual momentum needs 48 months of returns" in caplog.text
+    assert "and has 37, so it could not be calculated" in caplog.text
+    assert performance_module.get_liquidity_beta(window=100).empty
+    assert "The liquidity beta needs 60 months of returns" in caplog.text
+
+
 def test_get_beta_frazzini_pedersen(performance_module):
     beta = performance_module.get_beta(
         method="frazzini_pedersen", period="monthly", rounding=10

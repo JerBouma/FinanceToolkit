@@ -1105,9 +1105,37 @@ def test_expense_ratios_divide_the_item_by_revenue(
     expected = _item(
         getattr(ratios_module, numerator_statement), numerator, columns
     ) / _item(ratios_module._income_statement, "Revenue", columns)
+    # The data gives 0 for both parts of SG&A where a company reports only their sum (AAPL
+    # until 2024), which is not reported rather than nothing spent.
+    income = ratios_module._income_statement
+    sum_only = (
+        (_item(income, "Selling and Marketing Expenses", columns) == 0)
+        & (_item(income, "General and Administrative Expenses", columns) == 0)
+        & (_item(income, "Selling, General and Administrative Expenses", columns) != 0)
+    )
+    if numerator in [
+        "Selling and Marketing Expenses",
+        "General and Administrative Expenses",
+    ]:
+        assert sum_only.loc["AAPL"].all()
+        expected = expected.mask(sum_only)
 
     assert not result.empty
     assert_rounded_equal(result, expected, check_names=False)
+
+
+def test_items_the_statements_do_not_report_are_missing(ratios_module, caplog):
+    caplog.set_level("WARNING", logger="financetoolkit")
+
+    # MSFT's cash flow statements of the test data give 0 income taxes paid: not reported.
+    taxes_paid = ratios_module._cash_flow_statement.loc["MSFT"].loc["Income Taxes Paid"]
+    assert (taxes_paid == 0).all()
+    assert ratios_module.get_cash_tax_rate().loc["MSFT"].isna().all()
+    assert ratios_module.get_cash_tax_rate().loc["AAPL"].notna().any()
+    assert (
+        "The cash tax rate needs the income taxes paid in cash, which the statements do not "
+        "report for MSFT" in caplog.text
+    )
 
 
 def test_expense_ratios_sum_flows_over_the_trailing_window(ratios_module):
@@ -2782,10 +2810,34 @@ def test_ratios_without_values_say_why(ratios_module, caplog):
 
     assert ratios_module.get_preferred_dividend_coverage_ratio().isna().all().all()
     assert "AAPL, MSFT paid no preferred dividends" in caplog.text
+    # No ticker has a value, so the reason is a warning.
+    assert any(
+        record.levelname == "WARNING" and "preferred dividends" in record.getMessage()
+        for record in caplog.records
+    )
 
     # Five years of market caps back, with four years of statements.
     assert ratios_module.get_composite_equity_issuance().isna().all().all()
     assert "with that of 5 periods earlier" in caplog.text
+
+    # Ten years of earnings and six years of revenue, with four years of statements.
+    periods = ratios_module._income_statement.columns.size
+    assert (
+        ratios_module.get_cyclically_adjusted_price_to_earnings_ratio(
+            inflation_adjusted=False
+        )
+        .isna()
+        .all()
+        .all()
+    )
+    assert (
+        "The cyclically adjusted price to earnings ratio needs 10 periods of earnings per "
+        f"share and has {periods}" in caplog.text
+    )
+    assert ratios_module.get_revenue_growth_rank().isna().all().all()
+    assert f"The revenue growth rank needs 6 periods of revenue and has {periods}" in (
+        caplog.text
+    )
 
 
 def test_get_factor_analysis_refuses_an_unknown_metric(ratios_module):
@@ -3322,3 +3374,24 @@ def test_characteristic_methods_reject_an_unknown_method(ratios_module):
     ]:
         with pytest.raises(ValueError, match="method must be one of"):
             getattr(ratios_module, name)(method="unknown")
+
+
+def test_deferred_revenue_of_current_liabilities_given_as_a_total(ratios_module):
+    import copy  # noqa: PLC0415
+
+    # A balance sheet with its current liabilities only as a total (all of them "Other") does
+    # not say how much is deferred revenue; a 0 next to a breakdown is a 0.
+    ratios = copy.copy(ratios_module)
+    balance = ratios_module._balance_sheet_statement.copy()
+    last = balance.columns[-1]
+    balance.loc[("AAPL", "Deferred Revenue"), last] = 0.0
+    balance.loc[("AAPL", "Other Current Liabilities"), last] = balance.loc[
+        ("AAPL", "Total Current Liabilities"), last
+    ]
+    balance.loc[("MSFT", "Deferred Revenue"), last] = 0.0
+    ratios._balance_sheet_statement = balance
+
+    ratio = ratios.get_deferred_revenue_ratio()
+    assert pd.isna(ratio.loc["AAPL", last])
+    assert ratio.loc["MSFT", last] == 0
+    assert ratio.loc["AAPL"].drop(last).notna().all()

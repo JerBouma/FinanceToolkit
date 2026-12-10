@@ -1089,3 +1089,36 @@ def test_reporting_spans_need_periods_as_columns():
     )
 
     assert helpers.get_reporting_spans(statement).isna().all().all()
+
+
+def test_report_short_history(caplog):
+    from financetoolkit.helpers import (  # noqa: PLC0415
+        complete_observations,
+        report_short_history,
+    )
+
+    caplog.set_level("WARNING", logger="financetoolkit")
+    months = pd.period_range("2025-01", periods=4, freq="M")
+    returns = pd.DataFrame(
+        {"A": [0.01, 0.02, np.nan, 0.03], "B": [np.nan, 0.01, 0.02, 0.03]}, index=months
+    )
+    factor = pd.Series([0.0, 0.0, 0.0, np.nan], index=months)
+
+    # The longest series counts its dates with every factor present.
+    assert complete_observations(returns) == 3  # noqa: PLR2004
+    assert complete_observations(returns, factor) == 2  # noqa: PLR2004
+
+    empty = pd.DataFrame(np.nan, index=months, columns=["A", "B"])
+    report_short_history(
+        empty, "measure", 36, 2, "months of returns", "a shorter window"
+    )
+    assert (
+        "The measure needs 36 months of returns and has 2, so it could not be calculated: "
+        "pass an earlier start_date or a shorter window to obtain it." in caplog.text
+    )
+
+    # Nothing to say with values or with history enough.
+    caplog.clear()
+    report_short_history(returns, "measure", 36, 2, "months of returns")
+    report_short_history(empty, "measure", 3, 4, "months of returns")
+    assert caplog.text == ""

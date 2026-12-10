@@ -2278,6 +2278,19 @@ def test_get_financial_turbulence(recorder, risk_module):
     assert turbulence.iloc[-1].notna().all()
 
 
+def test_systemic_risk_measures_say_when_the_history_is_too_short(risk_module, caplog):
+    caplog.set_level("WARNING", logger="financetoolkit")
+    days = len(risk_module._get_system_returns().dropna(how="any"))
+
+    assert risk_module.get_absorption_ratio(window=days + 1).isna().all().all()
+    assert (
+        f"The absorption ratio needs {days + 1} days on which every ticker has a return "
+        f"and has {days}" in caplog.text
+    )
+    assert risk_module.get_financial_turbulence(minimum_periods=days).isna().all().all()
+    assert f"The financial turbulence needs {days + 1} days" in caplog.text
+
+
 def test_systemic_risk_measures_need_two_tickers(risk_module, monkeypatch):
     risk = copy.copy(risk_module)
     monkeypatch.setattr(risk, "_tickers", ["AAPL", "Benchmark"])

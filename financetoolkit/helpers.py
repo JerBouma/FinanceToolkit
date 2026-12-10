@@ -1517,6 +1517,67 @@ def report_long_trailing(
         )
 
 
+def complete_observations(
+    values: pd.DataFrame, factors: pd.Series | pd.DataFrame | None = None
+) -> int:
+    """
+    The most observations any column of values has on the dates it and every factor have a
+    value: the history the longest series offers a regression on those factors.
+
+    Args:
+        values (pd.DataFrame): The series, one per column, dates as the index.
+        factors (pd.Series | pd.DataFrame | None, optional): The factors, on the same kind of
+            index. Defaults to None, which counts the values alone.
+
+    Returns:
+        int: The number of observations of the longest series.
+    """
+    present = values.notna()
+    if factors is not None:
+        factors = factors.to_frame() if isinstance(factors, pd.Series) else factors
+        complete = factors.reindex(values.index).notna().all(axis=1)
+        present = present.mul(complete, axis=0)
+    return int(present.sum().max()) if present.size else 0
+
+
+def report_short_history(
+    result: pd.Series | pd.DataFrame,
+    measure: str,
+    needed: int,
+    available: int,
+    unit: str,
+    alternative: str | None = None,
+) -> None:
+    """
+    Logs a result without any value because its history is shorter than the measure needs,
+    which an empty answer otherwise hides: the measure, what it needs and what there was.
+
+    Args:
+        result (pd.Series | pd.DataFrame): The result as calculated.
+        measure (str): The name of the measure, such as "residual momentum".
+        needed (int): The observations the first value needs.
+        available (int): The observations there were.
+        unit (str): What is counted, such as "months of returns".
+        alternative (str | None, optional): Another way to obtain it next to an earlier start
+            date, such as "a shorter window". Defaults to None.
+    """
+    values = (
+        result.select_dtypes("number") if isinstance(result, pd.DataFrame) else result
+    )
+    if available >= needed or values.notna().to_numpy().any():
+        return
+
+    logger.warning(
+        "The %s needs %s %s and has %s, so it could not be calculated: pass an earlier "
+        "start_date%s to obtain it.",
+        measure,
+        needed,
+        unit,
+        available,
+        f" or {alternative}" if alternative else "",
+    )
+
+
 def add_basket_total(
     statement: pd.DataFrame, tickers: list[str], not_summed: list[str]
 ) -> pd.DataFrame:

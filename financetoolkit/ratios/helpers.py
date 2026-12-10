@@ -196,6 +196,51 @@ def report_unreported_interest_paid(
         )
 
 
+def unreported_as_missing(
+    values: pd.DataFrame,
+    item: str,
+    ratio_name: str,
+    unreported: pd.DataFrame | None = None,
+    start_date: str | None = None,
+    end_date: str | None = None,
+) -> pd.DataFrame:
+    """
+    Leaves out the periods in which a statement does not report an item, naming the tickers.
+
+    FinancialModelingPrep gives 0 where a statement does not state an item, so a 0 means unknown rather than
+    nothing: stock based compensation lumped into the other non-cash items, or the selling and marketing
+    expenses of a company that reports only its selling, general and administrative expenses together. A ratio
+    on it would read 0 instead of missing.
+
+    Args:
+        values (pd.DataFrame): The item, tickers as rows and periods as columns.
+        item (str): The name of the item, used in the message.
+        ratio_name (str): The name of the ratio, used in the message.
+        unreported (pd.DataFrame | None, optional): Where the item is not reported, on the same
+            rows and columns. Defaults to None, which is where it is 0.
+        start_date (str | None, optional): The first date of the answer: earlier periods, fetched
+            for growth and averages, are left out without naming them. Defaults to None.
+        end_date (str | None, optional): The last date of the answer. Defaults to None.
+
+    Returns:
+        pd.DataFrame: The item, NaN where it is not reported.
+    """
+    unreported = (values == 0) if unreported is None else unreported.fillna(False)
+    shown = unreported.loc[:, start_date:end_date]
+    tickers = shown.index[shown.any(axis=1)]
+
+    if len(tickers):
+        logger.warning(
+            "The %s needs the %s, which the statements do not report for %s in some or all periods, so it is "
+            "left out in those periods.",
+            ratio_name,
+            item,
+            ", ".join(tickers.astype(str)),
+        )
+
+    return values.mask(unreported)
+
+
 def expected_change(values: pd.DataFrame, year: int) -> pd.DataFrame:
     """
     The change of a statement item against the average of the two years before (or the year

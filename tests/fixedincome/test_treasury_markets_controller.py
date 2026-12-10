@@ -286,6 +286,36 @@ def test_inflation_protected_securities_need_the_cpi(fixedincome, monkeypatch):
     assert fixedincome.get_treasury_inflation_protected_securities().empty
 
 
+def test_inflation_protected_securities_take_older_cpi_from_fred(
+    fixedincome, monkeypatch
+):
+    from financetoolkit.fixedincome.sources import fred_model  # noqa: PLC0415
+
+    monkeypatch.setattr(
+        bls_model,
+        "get_consumer_price_index",
+        lambda: pd.DataFrame(
+            {"all": [337.511]}, index=pd.PeriodIndex(["2026-10"], freq="M")
+        ),
+    )
+    requested = []
+
+    def fred_cpi(series_id, start_date, end_date, api_key, **kwargs):
+        requested.append(series_id)
+        return pd.DataFrame(
+            {series_id: list(CPI.values())},
+            index=pd.PeriodIndex(list(CPI), freq="M").asfreq("D"),
+        )
+
+    monkeypatch.setattr(fred_model, "fetch_single_series", fred_cpi)
+    fixedincome._fred_api_key = "key"
+
+    # The CPI-U, not seasonally adjusted, is FRED's CPIAUCNS.
+    tips = fixedincome.get_treasury_inflation_protected_securities(rounding=10)
+    assert requested == ["CPIAUCNS"]
+    assert tips["Reference CPI"].iloc[0] == pytest.approx(336.156, abs=1e-9)
+
+
 def test_get_treasury_forward_prices(recorder, fixedincome):
     recorder.capture(fixedincome.get_treasury_forward_prices())
     recorder.capture(

@@ -11,7 +11,12 @@ import numpy as np
 import pandas as pd
 
 from financetoolkit.econometrics.testing import hypothesis_testing_model
-from financetoolkit.helpers import LazyDict, handle_portfolio
+from financetoolkit.helpers import (
+    LazyDict,
+    complete_observations,
+    handle_portfolio,
+    report_short_history,
+)
 from financetoolkit.performance import (
     characteristics_model,
     factor_data_model,
@@ -13412,6 +13417,14 @@ class Performance:
             formation=formation,
             skip=skip,
         )
+        report_short_history(
+            residual_momentum,
+            "residual momentum",
+            window,
+            complete_observations(excess_returns, monthly_factors),
+            "months of returns with the Fama and French factors",
+            "a shorter window",
+        )
 
         return finalize_dataset(
             dataset=residual_momentum,
@@ -13557,14 +13570,25 @@ class Performance:
             risk_free.reindex(monthly_returns.index), axis=0
         )
 
+        liquidity_factor = liquidity[
+            "Innovation" if factor == "innovation" else "Traded"
+        ]
         liquidity_beta = characteristics_model.get_liquidity_beta(
             excess_returns,
             monthly_factors.reindex(excess_returns.index),
-            liquidity["Innovation" if factor == "innovation" else "Traded"].reindex(
-                excess_returns.index
-            ),
+            liquidity_factor.reindex(excess_returns.index),
             window=window,
             minimum_observations=int(np.ceil(window * 0.6)),
+        )
+        report_short_history(
+            liquidity_beta,
+            "liquidity beta",
+            int(np.ceil(window * 0.6)),
+            complete_observations(
+                excess_returns, pd.concat([monthly_factors, liquidity_factor], axis=1)
+            ),
+            "months of returns with the Fama and French and liquidity factors",
+            "a shorter window",
         )
 
         return finalize_dataset(
@@ -13720,6 +13744,14 @@ class Performance:
             leverage_factor.reindex(excess_returns.index),
             window=window,
             minimum_observations=int(np.ceil(window / 2)),
+        )
+        report_short_history(
+            intermediary_beta,
+            "intermediary beta",
+            int(np.ceil(window / 2)),
+            complete_observations(excess_returns, leverage_factor),
+            "quarters of returns with the leverage factor",
+            "a shorter window",
         )
 
         return finalize_dataset(

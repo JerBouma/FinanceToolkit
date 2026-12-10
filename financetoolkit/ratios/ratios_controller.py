@@ -15,10 +15,12 @@ from financetoolkit.cache.cache_controller import get_active_cache
 from financetoolkit.fmp_model import get_analyst_estimates as _get_analyst_estimates
 from financetoolkit.helpers import (
     check_trailing,
+    complete_observations,
     consensus_estimates,
     get_goodwill_and_intangible_assets,
     handle_portfolio,
     leading_sum,
+    report_short_history,
     require_input,
     trailing_mean,
     trailing_sum,
@@ -34,6 +36,7 @@ from financetoolkit.ratios import (
 from financetoolkit.ratios.helpers import (
     map_period_data_to_daily_data,
     report_unreported_interest_paid,
+    unreported_as_missing,
 )
 from financetoolkit.utilities import factor_model, logger_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
@@ -511,6 +514,30 @@ class Ratios:
             return days
 
         return (365 / 4 if self._quarterly else 365) * (trailing or 1)
+
+    def _selling_general_and_administrative_part(
+        self, item: str, ratio_name: str
+    ) -> pd.DataFrame:
+        """
+        The selling and marketing or the general and administrative expenses, NaN in the
+        periods a company reports only the two together: both parts are then 0 next to the
+        selling, general and administrative expenses.
+        """
+        expenses = self._income_statement
+        parts = [
+            "Selling and Marketing Expenses",
+            "General and Administrative Expenses",
+        ]
+        return unreported_as_missing(
+            expenses.loc[:, item, :],
+            item.lower(),
+            ratio_name,
+            unreported=(expenses.loc[:, parts[0], :] == 0)
+            & (expenses.loc[:, parts[1], :] == 0)
+            & (expenses.loc[:, "Selling, General and Administrative Expenses", :] != 0),
+            start_date=self._start_date,
+            end_date=self._end_date,
+        )
 
     def _get_valuation_trailing(self, trailing: int | None) -> int | None:
         """
@@ -4197,9 +4224,9 @@ class Ratios:
 
         Notes:
         - Not every company reports Selling and Marketing Expenses separately from
-        General and Administrative Expenses. For those companies the ratio shows 0,
-        which means the split is not reported, not that nothing was spent; use
-        the SG&A to revenue ratio instead.
+        General and Administrative Expenses. In the periods a company reports only their
+        sum (both parts 0 next to the SG&A), the ratio is NaN, with a warning naming the
+        ticker; use the SG&A to revenue ratio instead.
         - Related measures: the SG&A to revenue ratio.
 
         As an example:
@@ -4225,19 +4252,15 @@ class Ratios:
         | DDOG | 0.2911 | 0.2957 | 0.2863 | 0.2819 | 0.2791 |
         | HUBS | 0.4995 | 0.5119 | 0.4924 | 0.4639 | 0.4405 |
         """
-        if trailing:
-            sm_ratio = efficiency_model.get_selling_and_marketing_ratio(
-                trailing_sum(
-                    self._income_statement.loc[:, "Selling and Marketing Expenses", :],
-                    trailing,
+        sm_ratio = efficiency_model.get_selling_and_marketing_ratio(
+            trailing_sum(
+                self._selling_general_and_administrative_part(
+                    "Selling and Marketing Expenses", "selling and marketing ratio"
                 ),
-                trailing_sum(self._income_statement.loc[:, "Revenue", :], trailing),
-            )
-        else:
-            sm_ratio = efficiency_model.get_selling_and_marketing_ratio(
-                self._income_statement.loc[:, "Selling and Marketing Expenses", :],
-                self._income_statement.loc[:, "Revenue", :],
-            )
+                trailing,
+            ),
+            trailing_sum(self._income_statement.loc[:, "Revenue", :], trailing),
+        )
 
         return finalize_dataset(
             dataset=sm_ratio,
@@ -4347,9 +4370,10 @@ class Ratios:
 
         Notes:
         - Not every company reports General and Administrative Expenses separately
-        from Selling and Marketing Expenses. For those companies the ratio shows 0,
-        or, when the whole SG&A line is reported as general and administrative, the
-        full SG&A ratio; compare with the SG&A to revenue ratio before reading it as
+        from Selling and Marketing Expenses. In the periods a company reports only their
+        sum (both parts 0 next to the SG&A), the ratio is NaN, with a warning naming the
+        ticker; when the whole SG&A line is reported as general and administrative, it is
+        the full SG&A ratio, so compare with the SG&A to revenue ratio before reading it as
         overhead alone.
         - Related measures: the SG&A to revenue ratio.
 
@@ -4376,21 +4400,16 @@ class Ratios:
         | SNOW | 0.2174 | 0.1432 | 0.1151 | 0.1137 | 0.1174 |
         | WDAY | 0.0946 | 0.0964 | 0.0967 | 0.0971 | 0.1401 |
         """
-        if trailing:
-            ga_ratio = efficiency_model.get_general_and_administrative_ratio(
-                trailing_sum(
-                    self._income_statement.loc[
-                        :, "General and Administrative Expenses", :
-                    ],
-                    trailing,
+        ga_ratio = efficiency_model.get_general_and_administrative_ratio(
+            trailing_sum(
+                self._selling_general_and_administrative_part(
+                    "General and Administrative Expenses",
+                    "general and administrative ratio",
                 ),
-                trailing_sum(self._income_statement.loc[:, "Revenue", :], trailing),
-            )
-        else:
-            ga_ratio = efficiency_model.get_general_and_administrative_ratio(
-                self._income_statement.loc[:, "General and Administrative Expenses", :],
-                self._income_statement.loc[:, "Revenue", :],
-            )
+                trailing,
+            ),
+            trailing_sum(self._income_statement.loc[:, "Revenue", :], trailing),
+        )
 
         return finalize_dataset(
             dataset=ga_ratio,
@@ -4487,6 +4506,11 @@ class Ratios:
         Returns:
             pd.DataFrame: SBC to revenue ratio values.
 
+        Notes:
+        - The data gives 0 stock based compensation where a cash flow statement does not state it
+          (such as when it is part of the other non-cash items), so a 0 is read as not reported: the
+          value is NaN in those periods, with a warning naming the ticker.
+
         As an example:
 
         ```python
@@ -4510,19 +4534,19 @@ class Ratios:
         | LYFT | 0.2258 | 0.1833 | 0.11   | 0.0572 | 0.051  |
         | UBER | 0.0669 | 0.0562 | 0.0519 | 0.0408 | 0.0351 |
         """
-        if trailing:
-            sbc_ratio = efficiency_model.get_stock_based_compensation_ratio(
-                trailing_sum(
+        sbc_ratio = efficiency_model.get_stock_based_compensation_ratio(
+            trailing_sum(
+                unreported_as_missing(
                     self._cash_flow_statement.loc[:, "Stock Based Compensation", :],
-                    trailing,
+                    "stock based compensation",
+                    "stock based compensation ratio",
+                    start_date=self._start_date,
+                    end_date=self._end_date,
                 ),
-                trailing_sum(self._income_statement.loc[:, "Revenue", :], trailing),
-            )
-        else:
-            sbc_ratio = efficiency_model.get_stock_based_compensation_ratio(
-                self._cash_flow_statement.loc[:, "Stock Based Compensation", :],
-                self._income_statement.loc[:, "Revenue", :],
-            )
+                trailing,
+            ),
+            trailing_sum(self._income_statement.loc[:, "Revenue", :], trailing),
+        )
 
         return finalize_dataset(
             dataset=sbc_ratio,
@@ -4625,7 +4649,9 @@ class Ratios:
 
         Notes:
         - Not every company reports Deferred Revenue on its Balance Sheet, in which case this
-        ratio will be unavailable.
+        ratio is 0. A balance sheet that gives its current liabilities only as a total (all of
+        them other current liabilities) does not say how much of them is deferred revenue, so
+        the ratio is NaN there, with a warning naming the ticker.
         - Without trailing, the deferred revenue balance at the end of the period is used, so the ratio shows the
           backlog of prepaid revenue at that date. With trailing, the balance is averaged over the period ends of
           the trailing window to match the summed revenue.
@@ -4653,19 +4679,29 @@ class Ratios:
         | ORCL | 0.1969 | 0.1796 | 0.1758 | 0.1635 | 0.1472 |
         | WDAY | 0.6054 | 0.5726 | 0.5589 | 0.5289 | 0.5245 |
         """
-        if trailing:
-            deferred_revenue_ratio = efficiency_model.get_deferred_revenue_ratio(
-                trailing_mean(
-                    self._balance_sheet_statement.loc[:, "Deferred Revenue", :],
-                    trailing,
-                ),
-                trailing_sum(self._income_statement.loc[:, "Revenue", :], trailing),
-            )
-        else:
-            deferred_revenue_ratio = efficiency_model.get_deferred_revenue_ratio(
-                self._balance_sheet_statement.loc[:, "Deferred Revenue", :],
-                self._income_statement.loc[:, "Revenue", :],
-            )
+        deferred_revenue = self._balance_sheet_statement.loc[:, "Deferred Revenue", :]
+        current_liabilities = self._balance_sheet_statement.loc[
+            :, "Total Current Liabilities", :
+        ]
+        # A balance sheet that gives its current liabilities only as a total (all of them
+        # "Other Current Liabilities") does not say how much of them is deferred revenue.
+        deferred_revenue = unreported_as_missing(
+            deferred_revenue,
+            "deferred revenue",
+            "deferred revenue ratio",
+            unreported=(deferred_revenue == 0)
+            & (current_liabilities != 0)
+            & (
+                self._balance_sheet_statement.loc[:, "Other Current Liabilities", :]
+                == current_liabilities
+            ),
+            start_date=self._start_date,
+            end_date=self._end_date,
+        )
+        deferred_revenue_ratio = efficiency_model.get_deferred_revenue_ratio(
+            trailing_mean(deferred_revenue, trailing),
+            trailing_sum(self._income_statement.loc[:, "Revenue", :], trailing),
+        )
 
         return finalize_dataset(
             dataset=deferred_revenue_ratio,
@@ -12535,9 +12571,9 @@ class Ratios:
             pd.DataFrame: Cash tax rate values.
 
         Notes:
-        - When the data has no income taxes paid for a year, the rate shows as 0, which should be read as
-          missing, not as a company that paid no tax. A period with zero or negative income before tax has no
-          meaningful tax rate and is NaN.
+        - The data gives 0 income taxes paid where a cash flow statement does not state them, so a 0 is read
+          as not reported: the rate is NaN in those periods, with a warning naming the ticker. A period with
+          zero or negative income before tax has no meaningful tax rate and is NaN.
 
         As an example:
 
@@ -12570,7 +12606,14 @@ class Ratios:
 
         cash_tax_rate = profitability_model.get_cash_tax_rate(
             trailing_sum(
-                self._cash_flow_statement.loc[:, "Income Taxes Paid", :], trailing
+                unreported_as_missing(
+                    self._cash_flow_statement.loc[:, "Income Taxes Paid", :],
+                    "income taxes paid in cash",
+                    "cash tax rate",
+                    start_date=self._start_date,
+                    end_date=self._end_date,
+                ),
+                trailing,
             ),
             income_before_tax.where(income_before_tax > 0),
         )
@@ -17193,12 +17236,17 @@ class Ratios:
         )
 
         # Without preferred dividends there is nothing to cover and the ratio is NaN. Most
-        # companies have no preferred stock, so this is information rather than a warning.
+        # companies have no preferred stock, so this is information rather than a warning,
+        # unless it leaves the whole answer empty, which then needs its reason.
         without_preferred_dividends = preferred_dividends.index[
             (preferred_dividends.fillna(0) == 0).all(axis=1)
         ]
         if len(without_preferred_dividends):
-            logger.info(
+            (
+                logger.warning
+                if len(without_preferred_dividends) == len(preferred_dividends.index)
+                else logger.info
+            )(
                 "%s paid no preferred dividends, so their preferred dividend coverage ratio "
                 "does not apply and is NaN.",
                 ", ".join(map(str, without_preferred_dividends)),
@@ -20021,6 +20069,14 @@ class Ratios:
                 years=years,
                 periods_per_year=4 if self._quarterly else 1,
             )
+        )
+        report_short_history(
+            cyclically_adjusted_price_to_earnings_ratio,
+            "cyclically adjusted price to earnings ratio",
+            (years - 1) * (4 if self._quarterly else 1) + 1,
+            complete_observations(eps.T),
+            "periods of earnings per share",
+            "fewer years",
         )
 
         return finalize_dataset(
@@ -25745,6 +25801,11 @@ class Ratios:
         Returns:
             pd.DataFrame: SBC-adjusted free cash flow values.
 
+        Notes:
+        - The data gives 0 stock based compensation where a cash flow statement does not state it
+          (such as when it is part of the other non-cash items), so a 0 is read as not reported: the
+          value is NaN in those periods, with a warning naming the ticker.
+
         As an example:
 
         ```python
@@ -25768,25 +25829,21 @@ class Ratios:
         | CRM  | 2.504e+09 | 3.034e+09 | 6.711e+09 | 9.251e+09 | 1.0893e+10 |
         | NOW  | 6.61e+08  | 7.72e+08  | 1.1e+09   | 1.669e+09 | 2.621e+09  |
         """
-        if trailing:
-            sbc_adjusted_free_cash_flow = (
-                valuation_model.get_sbc_adjusted_free_cash_flow(
-                    trailing_sum(
-                        self._cash_flow_statement.loc[:, "Free Cash Flow", :], trailing
-                    ),
-                    trailing_sum(
-                        self._cash_flow_statement.loc[:, "Stock Based Compensation", :],
-                        trailing,
-                    ),
-                )
-            )
-        else:
-            sbc_adjusted_free_cash_flow = (
-                valuation_model.get_sbc_adjusted_free_cash_flow(
-                    self._cash_flow_statement.loc[:, "Free Cash Flow", :],
+        sbc_adjusted_free_cash_flow = valuation_model.get_sbc_adjusted_free_cash_flow(
+            trailing_sum(
+                self._cash_flow_statement.loc[:, "Free Cash Flow", :], trailing
+            ),
+            trailing_sum(
+                unreported_as_missing(
                     self._cash_flow_statement.loc[:, "Stock Based Compensation", :],
-                )
-            )
+                    "stock based compensation",
+                    "SBC adjusted free cash flow",
+                    start_date=self._start_date,
+                    end_date=self._end_date,
+                ),
+                trailing,
+            ),
+        )
 
         return finalize_dataset(
             dataset=sbc_adjusted_free_cash_flow,
@@ -27418,6 +27475,14 @@ class Ratios:
 
         revenue_growth_rank = valuation_model.get_revenue_growth_rank(
             revenue / previous_revenue.where(previous_revenue > 0) - 1, year, years
+        )
+        report_short_history(
+            revenue_growth_rank,
+            "revenue growth rank",
+            year * years + 1,
+            complete_observations(revenue.T),
+            "periods of revenue",
+            "fewer years",
         )
 
         return finalize_dataset(

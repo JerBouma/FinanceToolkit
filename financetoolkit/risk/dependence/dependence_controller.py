@@ -9,6 +9,7 @@ from typing import Literal
 import numpy as np
 import pandas as pd
 
+from financetoolkit.helpers import report_short_history
 from financetoolkit.ratios import valuation_model
 from financetoolkit.ratios.helpers import map_period_data_to_daily_data
 from financetoolkit.risk.dependence import copula_model, covar_model, systemic_model
@@ -1541,11 +1542,20 @@ class DependenceRisk:
         | 2025-04-10 |             0.7827 |              -0.2009 |
         | 2025-04-11 |             0.784  |               0.0348 |
         """
+        returns = self._get_system_returns()
         absorption_ratio = systemic_model.get_absorption_ratio(
-            self._get_system_returns(),
+            returns,
             window=window,
             half_life=half_life,
             fraction=fraction,
+        )
+        report_short_history(
+            absorption_ratio,
+            "absorption ratio",
+            window,
+            len(returns.dropna(how="any")),
+            "days on which every ticker has a return",
+            "a shorter window",
         )
         result = pd.concat(
             [
@@ -1698,10 +1708,20 @@ class DependenceRisk:
         | 2025-04-10 |       3.0123 |               4.8691 |                 0.6187 |
         | 2025-04-11 |       0.9086 |               1.5493 |                 0.5864 |
         """
+        returns = self._get_system_returns()
         turbulence = systemic_model.get_financial_turbulence(
-            self._get_system_returns(),
+            returns,
             window=window,
             minimum_periods=minimum_periods,
+        )
+        # The first value compares a day with the minimum_periods days before it.
+        report_short_history(
+            turbulence,
+            "financial turbulence",
+            minimum_periods + 1,
+            len(returns.dropna(how="any")),
+            "days on which every ticker has a return",
+            "a smaller minimum_periods",
         )
 
         return finalize_dataset(

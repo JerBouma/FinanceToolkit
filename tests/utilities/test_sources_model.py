@@ -226,6 +226,32 @@ def test_combined_sources_name_only_the_source_of_each_requested_country():
         assert sources == expected
 
 
+def test_a_euro_member_without_a_source_of_its_own_brings_the_euro_area_source():
+    from financetoolkit import Economics
+
+    days = pd.date_range("2026-12-01", periods=3)
+    retrieved = []
+
+    def area():
+        retrieved.append("Euro Area")
+        return pd.DataFrame({"Euro Area": [0.02, 0.02, 0.02]}, index=days)
+
+    def states():
+        retrieved.append("United States")
+        return pd.DataFrame({"United States": [0.04, 0.04, 0.04]}, index=days)
+
+    economics = Economics(start_date="2026-12-01", end_date="2026-12-03")
+    sources = [(area, "Euro Area"), (states, "United States")]
+
+    economics._combine_sources_for(sources, ["United States"])
+    assert retrieved == ["United States"]
+
+    retrieved.clear()
+    combined = economics._combine_sources_for(sources, ["United States", "Germany"])
+    assert sorted(retrieved) == ["Euro Area", "United States"]
+    assert "Euro Area" in combined.columns
+
+
 @track_sources
 class _DictHolder:
     """Keeps retrieved data in a dictionary it fills between calls, as Economics does

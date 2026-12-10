@@ -1260,7 +1260,9 @@ class DependenceRisk:
         - The liabilities and the share count are those of the last fiscal period that ended on or before the
         last calendar day of the period (filed on or before it with `point_in_time`), so a fiscal year that ends
         on a weekend still belongs to its own year and a period never uses figures that were not yet reported.
-        A quarterly Toolkit uses the latest quarter, as V-Lab does. The market cap is the traded
+        A quarterly Toolkit uses the latest quarter, as V-Lab does. The figures are carried forward for at most a
+        reporting interval and 120 days, so a period after a company stopped reporting (or after a longer gap in its
+        statements) is NaN, with the tickers logged, instead of using stale liabilities. The market cap is the traded
         (split-adjusted) Close times the diluted share count, which for periods that coincide with the fiscal
         periods equals `toolkit.ratios.get_market_cap`.
         - The Close is in the currency the ticker trades in, while the statements are in the currency they

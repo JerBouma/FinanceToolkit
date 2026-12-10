@@ -1793,6 +1793,10 @@ def test_get_var_backtest_garch(recorder, risk_module):
     )
 
 
+def test_get_var_backtest_dynamic_quantile(recorder, risk_module):
+    recorder.capture(risk_module.get_var_backtest(window=100, test="dynamic_quantile"))
+
+
 def test_get_var_backtest_invalid_test(risk_module):
     with pytest.raises(InvalidArgumentError, match="'kupiec'"):
         risk_module.get_var_backtest(test="bad")

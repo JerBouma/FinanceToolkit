@@ -24,6 +24,10 @@ WEIBULL_SHAPE_BOUNDS = (0.001, 10.0)
 DURATION_SIMULATIONS = 999
 GOLDEN_SECTION_STEPS = 40
 
+# The simulated breach sequences behind the Monte Carlo p-value of the dynamic quantile test,
+# for the same reason as `DURATION_SIMULATIONS`.
+DYNAMIC_QUANTILE_SIMULATIONS = 999
+
 
 def _align(returns: pd.Series, var_estimates: pd.Series) -> pd.DataFrame:
     aligned = pd.concat([returns, var_estimates], axis=1, join="inner").dropna()
@@ -651,6 +655,161 @@ def get_duration_test(
                 "Duration Statistic": lr_statistic,
                 "P-Value": p_value,
                 "Weibull Shape": shape,
+            }
+        )
+
+    raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
+
+
+def _dynamic_quantile_statistics(
+    breaches: np.ndarray, var_estimates: np.ndarray, alpha: float, lags: int
+) -> np.ndarray:
+    """
+    The dynamic quantile statistic of every row of breaches (True) and non-breaches, all
+    against the same VaR estimates.
+    """
+    hits = breaches - alpha
+    observations = hits.shape[1]
+    dependent = hits[:, lags:]
+    regressors = [np.ones_like(dependent)]
+    regressors += [
+        hits[:, lags - lag : observations - lag] for lag in range(1, lags + 1)
+    ]
+
+    # Next to the constant, a standardized VaR spans the same space as the VaR itself without
+    # its small scale. A VaR that never changes adds nothing to the constant.
+    var = var_estimates[lags:]
+    if np.ptp(var) > 0:
+        regressors.append(
+            np.broadcast_to((var - var.mean()) / var.std(), dependent.shape)
+        )
+
+    # X'X and X'Hit per row. The pseudo-inverse covers rows with collinear regressors, such
+    # as lagged hits that are all equal because no breach occurred.
+    cross_products = np.empty((len(hits), len(regressors), len(regressors)))
+    projections = np.empty((len(hits), len(regressors)))
+    for i, left in enumerate(regressors):
+        projections[:, i] = np.einsum("rt,rt->r", left, dependent)
+        for j, right in enumerate(regressors[: i + 1]):
+            cross_products[:, i, j] = np.einsum("rt,rt->r", left, right)
+            cross_products[:, j, i] = cross_products[:, i, j]
+
+    inverse = np.linalg.pinv(cross_products, rcond=1e-10, hermitian=True)
+
+    return np.einsum("ri,rij,rj->r", projections, inverse, projections) / (
+        alpha * (1 - alpha)
+    )
+
+
+def get_dynamic_quantile_test(
+    returns: pd.Series | pd.DataFrame,
+    var_estimates: pd.Series | pd.DataFrame,
+    alpha: float,
+    lags: int = 4,
+    simulations: int = DYNAMIC_QUANTILE_SIMULATIONS,
+    seed: int = 0,
+) -> pd.Series | pd.DataFrame:
+    """
+    Calculate Engle and Manganelli's dynamic quantile test: whether the breaches of a Value at
+    Risk model can be predicted from its earlier breaches or from the VaR estimate itself.
+
+    Under a correct model a breach has probability alpha whatever is known beforehand, so the
+    hits, the breach indicator less alpha, have a mean of zero and are unrelated to anything
+    in the past. The test regresses the hits on a constant, their own lags and the VaR estimate
+    and asks whether all coefficients are zero. Kupiec's test only looks at the number of
+    breaches and Christoffersen's only at two consecutive periods; this test also sees breaches
+    that return after a few periods, and a model that is breached too often when its VaR is
+    low and too rarely when it is high:
+
+    - Hit_t = Breach_t - alpha
+    - hat(beta) = Pinv(X) * Hit
+    - DQ = hat(beta)' * X' * X * hat(beta) / (alpha * (1 - alpha))
+    - P-Value = (1 + #{DQ_r >= DQ}) / (R + 1), with DQ_r the statistic of the r-th of R = `simulations`
+      simulated breach sequences
+
+    Where $$Breach_t$$ is 1 when the return of period t is below its VaR estimate and 0
+    otherwise, and the row of X for period t holds 1, $$Hit_{t-1}$$ to $$Hit_{t-L}$$ with L =
+    `lags`, and $$VaR_t$$. Pinv is the Moore-Penrose pseudo-inverse, so a VaR that never changes,
+    which adds nothing to the constant, is allowed.
+
+    The p-value is a Monte Carlo p-value (Dufour, 2006), as Berkowitz, Christoffersen and
+    Pelletier (2011) use for VaR backtests, because the DQ reaches its χ² distribution slowly:
+    with a correct 1% VaR over 500 periods the χ² distribution rejects at 5% about 17% of the
+    time. Under the null the breaches are independent with probability alpha, so the simulated
+    sequences are drawn that way, next to the same VaR estimates.
+
+    For more information about the method, see the following papers:
+
+    - Engle, R.F. and Manganelli, S. (2004). "CAViaR: Conditional Autoregressive Value at Risk
+    by Regression Quantiles." Journal of Business & Economic Statistics, 22(4), 367-381.
+    - Berkowitz, J., Christoffersen, P. and Pelletier, D. (2011). "Evaluating Value-at-Risk
+    Models with Desk-Level Data." Management Science, 57(12), 2213-2227.
+    - Dufour, J.-M. (2006). "Monte Carlo Tests with Nuisance Parameters: A General Approach
+    to Finite-Sample Inference and Nonstandard Asymptotics." Journal of Econometrics,
+    133(2), 443-477.
+
+    Also known as: DQ test, CAViaR test.
+
+    Args:
+        returns (pd.Series | pd.DataFrame): A Series or Dataframe of realized returns.
+        var_estimates (pd.Series | pd.DataFrame): A Series or Dataframe of Value at Risk
+            estimates, aligned to the same index as `returns`.
+        alpha (float): The tail probability the VaR estimates were built with (e.g., 0.05
+            for the 95% confidence level).
+        lags (int, optional): The number of lagged hits in the regression. Defaults to 4, as
+            in the paper.
+        simulations (int, optional): The number of simulated breach sequences. Defaults to
+            999.
+        seed (int, optional): The seed of the simulated sequences. Defaults to 0.
+
+    Returns:
+        pd.Series | pd.DataFrame: The dynamic quantile statistic and its p-value; NaN when
+        there are no more periods than regressors.
+    """
+    if isinstance(returns, pd.DataFrame):
+        return pd.DataFrame(
+            {
+                column: get_dynamic_quantile_test(
+                    returns[column],
+                    var_estimates[column],
+                    alpha,
+                    lags,
+                    simulations,
+                    seed,
+                )
+                for column in returns.columns
+            }
+        )
+    if isinstance(returns, pd.Series):
+        if not isinstance(var_estimates, pd.Series):
+            raise TypeError("A Series of returns needs a Series of VaR estimates.")
+        aligned = _align(returns, var_estimates)
+        n = len(aligned)
+
+        # The regression loses `lags` periods and has a constant, the lags and the VaR.
+        if n - lags <= lags + 2:
+            return pd.Series({"Dynamic Quantile Statistic": np.nan, "P-Value": np.nan})
+
+        breach = (aligned["returns"] < aligned["var"]).to_numpy()
+        var = aligned["var"].to_numpy()
+        statistic = float(
+            _dynamic_quantile_statistics(breach[None, :], var, alpha, lags)[0]
+        )
+        simulated = _dynamic_quantile_statistics(
+            np.random.default_rng(seed).random((simulations, n)) < alpha,
+            var,
+            alpha,
+            lags,
+        )
+
+        # With few breaches many sequences share one statistic; a tie counts as at least as
+        # large whatever the rounding error.
+        at_least_as_large = (simulated >= statistic) | np.isclose(simulated, statistic)
+
+        return pd.Series(
+            {
+                "Dynamic Quantile Statistic": statistic,
+                "P-Value": (1 + np.sum(at_least_as_large)) / (simulations + 1),
             }
         )
 

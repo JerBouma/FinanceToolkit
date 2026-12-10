@@ -1578,11 +1578,13 @@ def get_jensens_alpha(
     return jensens_alpha
 
 
+@by_own_trading_days(rolling_only=True)
 def get_treynor_ratio(
     asset_returns: pd.Series | pd.DataFrame | float,
     risk_free_rate: pd.Series | pd.DataFrame | float,
     beta: pd.Series | pd.DataFrame | float,
     benchmark_standard_deviation: pd.Series | float | None = None,
+    window: int | None = None,
 ) -> pd.Series | pd.DataFrame | float:
     """
     Calculate the Treynor ratio: the excess return earned per unit of systematic (market) risk,
@@ -1611,6 +1613,11 @@ def get_treynor_ratio(
     - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution."
     2nd edition, John Wiley & Sons, p. 77.
 
+    With a window the asset return and the risk-free rate are their means over the last
+    `window` observations at every date, so the numerator is the mean excess return of the
+    window, as Treynor (1965) defines it and as the rolling Sharpe ratio takes it; pass a Beta
+    (and benchmark standard deviation) estimated over the same windows.
+
     A beta of 0 (or of rounding noise) leaves the ratio undefined: NaN, not infinite.
 
     Referenced against:
@@ -1628,10 +1635,19 @@ def get_treynor_ratio(
         benchmark_standard_deviation (pd.Series | float | None, optional): The standard deviation
         of the benchmark over the same periods as `asset_returns` (one value per period for a
         DataFrame). When given, the modified Treynor ratio is returned. Defaults to None.
+        window (int | None, optional): The number of observations of a rolling window, at least 2,
+            over which the mean excess return is taken (e.g. 12 for a year of monthly returns).
+            Defaults to None, which takes `asset_returns` and `risk_free_rate` as they are.
 
     Returns:
         pd.Series: A Series of Treynor ratios with time as index and assets as columns.
     """
+    validate_window("window", window, 2)
+    if window is not None:
+        asset_returns = asset_returns.rolling(window=window).mean()
+        if isinstance(risk_free_rate, pd.Series | pd.DataFrame):
+            risk_free_rate = risk_free_rate.rolling(window=window).mean()
+
     if benchmark_standard_deviation is not None:
         # The systematic risk, Beta times the benchmark volatility, replaces Beta.
         beta = (
@@ -5296,7 +5312,7 @@ def get_adjusted_sharpe_ratio(
     and fat tails of the returns.
 
     The Sharpe ratio only looks at the mean and standard deviation of returns, implicitly
-    assuming a Normal distribution. The Adjusted Sharpe Ratio (Pezier & White, 2006)
+    assuming a Normal distribution. The Adjusted Sharpe Ratio (Pezier & White, 2008)
     penalizes (or rewards) the Sharpe ratio for negative skewness and excess kurtosis using
     a Cornish-Fisher-style expansion, so that two strategies with the same Sharpe ratio but
     different tail shapes are no longer scored identically: a strategy with negative
@@ -5308,7 +5324,9 @@ def get_adjusted_sharpe_ratio(
     - ASR = SR * (1 + S / 6 * SR - (K - 3) / 24 * SR^2)
 
     Where SR is the (ordinary, period) Sharpe ratio, S is the skewness (γ₃) of the same
-    returns, and K is the non-excess (raw) kurtosis (γ₄) of the same returns.
+    returns, and K is the non-excess (raw) kurtosis (γ₄) of the same returns. Pezier and
+    White apply it to the annualized Sharpe ratio: the corrections grow with SR, so the
+    per-observation ratio of daily returns is barely adjusted.
 
     Note that this formula requires **non-excess (raw) kurtosis**, i.e. a Normal
     distribution has a kurtosis of 3, not 0 — exactly the same convention documented in
@@ -5323,9 +5341,8 @@ def get_adjusted_sharpe_ratio(
 
     For more information about the method, see the following paper:
 
-    - Pezier, J., & White, A. (2006). "The Relative Merits of Investable Hedge Fund
-    Indices and of Funds of Hedge Funds in Optimal Passive Portfolios." ICMA Centre
-    Discussion Papers in Finance, DP2006-10.
+    - Pezier, J. and White, A. (2008). "The Relative Merits of Alternative Investments in
+    Passive Portfolios." Journal of Alternative Investments, 10(4), 37-49.
 
     Shares similar logic:
     - PerformanceAnalytics (R), AdjustedSharpeRatio: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/AdjustedSharpeRatio.R#L35
@@ -5460,7 +5477,8 @@ def get_rachev_ratio(
 
     Where $$U_t$$ is 1 when $$Return_t >= Q(1 - alpha)$$ and 0 otherwise, $$L_t$$ is 1 when $$Return_t <= Q(alpha)$$
     and 0 otherwise and Q is the quantile of the n returns, so $$ES_Right$$ is the average of the returns
-    in the upper alpha tail and $$ES_Left$$ minus the average of those in the lower alpha tail.
+    in the upper alpha tail and $$ES_Left$$ minus the average of those in the lower alpha tail. Biglova et al.
+    (2004) define the ratio on the excess returns over the risk free rate, ETL_alpha(r_f - r) / ETL_beta(r - r_f).
 
     Both tail expected shortfalls are computed by calling the existing
     `financetoolkit.risk.value_at_risk.cvar_model.get_cvar_historic` function — the left tail directly on
@@ -5482,7 +5500,10 @@ def get_rachev_ratio(
     - PerformanceAnalytics (R), RachevRatio: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/RachevRatio.R#L30
 
     Args:
-        returns (pd.Series | pd.DataFrame): A Series or DataFrame of returns.
+        returns (pd.Series | pd.DataFrame): A Series or DataFrame of returns. Pass excess
+        returns (the returns less the risk free rate) for the Rachev ratio of Biglova et al.
+        (2004), whose tails are those of the excess returns; the function takes the tails of
+        whatever returns it is given.
         alpha (float, optional): The confidence level used for both tails (e.g. 0.05 for
         the best/worst 5% of outcomes). Defaults to 0.05.
 

@@ -1250,8 +1250,9 @@ class Performance:
             pd.DataFrame: Beta values.
 
         Notes:
-        - Daily Beta is not an option as the standard deviation for 1 day is close to zero. Therefore, it does
-        not give any useful insights.
+        - The daily period needs intraday data (initialise the Toolkit with an intraday period) or `rolling`: the Beta
+        per day is then estimated from the intraday bars within each day, and with `rolling` it runs over a rolling
+        window of daily returns. Without either, a single day holds one return, so the call raises an error.
         - The OLS Beta of a stock that trades thinly or reacts to the market a day late understates its market
         risk, because part of the reaction falls on the next day. Dimson and Scholes-Williams add the slopes on
         the neighbouring benchmark returns to correct for that; their leads and lags come from the full history,
@@ -1610,8 +1611,9 @@ class Performance:
             pd.DataFrame: CAPM values.
 
         Notes:
-        - Daily CAPM is not an option as the standard deviation for 1 day is close to zero. Therefore, it does
-        not give any useful insights.
+        - The daily period needs intraday data (initialise the Toolkit with an intraday period) or `rolling`: the CAPM
+        per day is then based on the Beta of the intraday bars within each day, and with `rolling` it runs over a
+        rolling window of daily returns. Without either, a single day holds one return, so the call raises an error.
         - Related measures: `get_returns`, `get_market_risk_premium` (economics module, an expected market risk
         premium for a cost of equity), `get_alpha`.
         - The risk-free rate is the Toolkit's risk free rate, the 10-year US Treasury yield by default. Many
@@ -2244,8 +2246,8 @@ class Performance:
         - The q-factors of global-q.org (Hou, Xue and Zhang) are updated once a year, through December of the year
         before, so the periods of the current year are empty with model="q" or "q5". Their risk-free rate (RF) is
         the one-month Treasury bill rate as well.
-        - Daily Fama and French results is not an option as it would attempt to do a linear regression on a
-        single data point which will not give any meaningful results.
+        - There is no regression per day, as a single day holds one daily return and a regression needs many;
+        `rolling` fits the regression at every date on the last `rolling` daily observations instead.
         - The regression is estimated on the daily observations falling inside each period, so its Intercept, Slope
         and Residuals are all on a daily scale. The `Factor Value` and `Residuals` columns reported by the Simple
         Linear Regression therefore describe the **last daily observation** within the period, which is the only
@@ -2762,8 +2764,7 @@ class Performance:
 
         Notes:
         - The dataset from Ken French is not always fully up to date. Therefore, some periods could be excluded.
-        - Daily Carhart results is not an option as it would attempt to do a linear regression on a single data
-        point which will not give any meaningful results.
+        - There is no regression per day, as a single day holds one daily return and a regression needs many.
         - The factors come from the Fama and French **three** factor file rather than the five factor file
         used by `get_fama_and_french_model`. The two files agree on Mkt-RF, HML and RF but not on SMB: the
         five factor SMB averages three separate size legs, while Carhart (1997) extends the three factor
@@ -3449,9 +3450,10 @@ class Performance:
             period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
                 "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
                 is initialised with quarterly=True, otherwise "yearly".
-            rolling (int, optional): The rolling window size to use for the Beta component of the
-            calculation. If set, Beta is estimated over a rolling window of this many periods across
-            the full return history instead of per `period`. At least 2. Defaults to None.
+            rolling (int, optional): The rolling window size to use for the calculation. If set, Beta
+            is estimated over a rolling window of this many periods across the full return history
+            instead of per `period`, and the excess return is the mean excess return of the `period`
+            returns over the same window, as for the rolling Sharpe ratio. At least 2. Defaults to None.
             modified (bool, optional): Whether to return the modified Treynor ratio, the excess return
             divided by Beta times the benchmark volatility. Defaults to False.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -3475,8 +3477,9 @@ class Performance:
             pd.DataFrame: Treynor Ratio values.
 
         Notes:
-        - Daily Treynor Ratio is not an option as the standard deviation for 1 day is close to zero. Therefore,
-        it does not give any useful insights.
+        - The daily period needs intraday data (initialise the Toolkit with an intraday period) or `rolling`: the
+        Treynor Ratio per day is then computed from the intraday bars within each day, and with `rolling` it runs over
+        a rolling window of daily returns. Without either, a single day holds one return, so the call raises an error.
         - PerformanceAnalytics' TreynorRatio annualizes the excess return over the whole sample and estimates
         Beta on excess returns; the Toolkit takes the return and Beta of each period (Beta on the daily returns
         within it). The modified ratio follows the same formula.
@@ -3530,13 +3533,14 @@ class Performance:
             beta = performance_model.get_beta(returns, benchmark_returns)
 
         period_returns = self._get_column(period, "Return", within_period=False)
-        risk_free_rate = self._risk_free_rate_data[period]
+        risk_free_rate = self._risk_free_rate_data[period][period_returns.columns]
 
         treynor_ratio = performance_model.get_treynor_ratio(
             period_returns,
             risk_free_rate,
             beta,
             self._get_benchmark_volatility(period, rolling) if modified else None,
+            window=rolling,
         )
 
         return finalize_dataset(
@@ -3792,7 +3796,8 @@ class Performance:
                 day (period="daily" with an intraday_period), or the periods in a year for a
                 rolling Sharpe ratio (e.g. 12 for monthly, and the daily observations per year
                 of each ticker for daily). This applies to method="standard", "smart" and
-                "adjusted"; method="lo" is annualized either way. The probabilistic and deflated
+                "adjusted" (which adjusts the annualized Sharpe ratio); method="lo" is annualized
+                either way. The probabilistic and deflated
                 methods return probabilities, which do not depend on the time scale as long as the
                 observed and the benchmark Sharpe ratio share it (Bailey and López de Prado, 2012),
                 so annualize=True returns the same probability; for method="probabilistic" it reads
@@ -3834,10 +3839,15 @@ class Performance:
         known, as the quality of the correction depends directly on it.
         - The daily period needs intraday data (initialise the Toolkit with an intraday period): the ratio per day
         is then computed from the intraday bars within each day, with the daily risk free rate spread over the
-        bars of a day. Without intraday data a single day holds one return, so the result is empty and logs why.
+        bars of a day. Without intraday data a single day holds one return, so the call raises an error.
         - The risk-free rate is the Toolkit's risk free rate, the 10-year US Treasury yield by default, while Sharpe
         (1994) and the Ken French factor files use a short-term Treasury bill; initialise the Toolkit with the 13-week
         Treasury bill as its risk free rate (the 5, 10 and 30 year yields are the other choices) for a short rate.
+        - With annualize=True the Adjusted Sharpe Ratio adjusts the annualized Sharpe ratio, as Pezier and White
+        (2008) and PerformanceAnalytics' AdjustedSharpeRatio do, with the skewness and kurtosis of the returns
+        within the period (or the rolling window). Without it the per-observation Sharpe ratio is adjusted, where
+        the corrections are small. The skewness and kurtosis are the bias-corrected sample estimates, where
+        PerformanceAnalytics takes the moment (population) estimates, so the two differ slightly on short samples.
         - The Adjusted, Probabilistic and Deflated Sharpe Ratios use the **non-excess (raw)** kurtosis
         convention, i.e. a Normal distribution has a kurtosis of 3, not 0, the non-excess kurtosis of
         `risk_model.get_kurtosis`.
@@ -3955,8 +3965,19 @@ class Performance:
                 n_observations = excess_return.groupby(level=0).count()
 
             if method == "adjusted":
+                # Pezier and White (2008) adjust the annualized Sharpe ratio: the corrections grow with the ratio,  # noqa: E501
+                # so adjusting the per-observation ratio and annualizing afterwards would barely adjust it.  # noqa: E501
                 result = performance_model.get_adjusted_sharpe_ratio(
-                    sharpe_ratio=sharpe_ratio,
+                    sharpe_ratio=(
+                        sharpe_ratio
+                        * np.sqrt(
+                            observations_per_year.reindex(
+                                sharpe_ratio.columns
+                            ).to_numpy()
+                        )
+                        if annualize
+                        else sharpe_ratio
+                    ),
                     skewness=skewness,
                     kurtosis=kurtosis,
                 )
@@ -4024,9 +4045,10 @@ class Performance:
                     kurtosis=kurtosis,
                 )
 
-        if annualize and method in ("standard", "smart", "adjusted"):
+        if annualize and method in ("standard", "smart"):
             # The probabilistic and deflated ratios are probabilities, which annualizing
-            # does not change, and Lo's ratio is annualized by construction.
+            # does not change, Lo's ratio is annualized by construction and the adjusted
+            # ratio adjusts the Sharpe ratio after annualizing it.
             # The rolling ratio uses the returns of each period, the one per period the
             # observations within it: daily returns, or intraday bars within a day.
             result = result * np.sqrt(
@@ -4232,7 +4254,7 @@ class Performance:
         Notes:
         - The daily period needs intraday data (initialise the Toolkit with an intraday period): the ratio per day
         is then computed from the intraday bars within each day, with the daily risk free rate spread over the
-        bars of a day. Without intraday data a single day holds one return, so the result is empty and logs why.
+        bars of a day. Without intraday data a single day holds one return, so the call raises an error.
         - By default one Sortino ratio is reported per `period`, computed from the daily excess returns within that
         period. With `rolling`, `period` sets the frequency of the returns themselves and the ratio is computed over
         a rolling window of `rolling` such returns. A period needs at least two observations for a Sortino ratio,
@@ -4432,7 +4454,7 @@ class Performance:
         Notes:
         - The daily period needs intraday data (initialise the Toolkit with an intraday period): the ratio per day
         is then computed from the intraday bars within each day, with the threshold compounded over the bars
-        of a year. Without intraday data a single day holds one return, so the result is empty and logs why.
+        of a year. Without intraday data a single day holds one return, so the call raises an error.
         - The threshold is compounded down to the returns the ratio is computed from: by default the **daily**
         returns falling inside each `period`, 252 a year for a ticker that trades on trading days and 365 for one
         that also trades on weekends (such as a cryptocurrency). With `rolling`, `period` instead sets the
@@ -4613,7 +4635,7 @@ class Performance:
         Notes:
         - The daily period needs intraday data (initialise the Toolkit with an intraday period): the ratio per day
         is then computed from the intraday bars within each day, with the daily risk free rate spread over the
-        bars of a day. Without intraday data a single day holds one return, so the result is empty and logs why.
+        bars of a day. Without intraday data a single day holds one return, so the call raises an error.
         - The risk-free rate is the Toolkit's risk free rate, the 10-year US Treasury yield by default. Many
         textbook definitions (Sharpe, 1994; the Ken French factors) use a short-term Treasury bill instead, which
         the Toolkit uses when initialised with the 13-week Treasury bill as its risk free rate.
@@ -5291,10 +5313,10 @@ class Performance:
                 is initialised with quarterly=True, otherwise "yearly".
             within_period (bool, optional): Whether to calculate the drawdowns within the specified
             period or for the entire period. Thus whether to look at the drawdowns within a specific
+            year (if period = 'yearly') or look at the entirety of all years. Defaults to True.
             rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
                 Burke Ratio is calculated over a rolling window of this many periods across the full return
                 history instead of per `period`. At least 2. Defaults to None.
-            year (if period = 'yearly') or look at the entirety of all years. Defaults to True.
             modified (bool, optional): Whether to return the modified Burke ratio, the Burke ratio
             times the square root of the number of observations the drawdowns are measured over.
             Defaults to False.
@@ -5667,8 +5689,8 @@ class Performance:
             pd.DataFrame: M2 ratio values.
 
         Notes:
-        - Daily M2 is not an option as the standard deviation for 1 day is close to zero. Therefore, it does
-        not give any useful insights.
+        - There is no M2 Ratio per day, as a single day holds one return and has no standard deviation; with
+        `rolling`, period="daily" gives the M2 Ratio over a rolling window of daily returns.
         - PerformanceAnalytics annualizes over the whole sample and uses population standard deviations;
         the Toolkit uses the return of each period and sample standard deviations. Its M2Sortino multiplies
         the per-observation Sortino ratio by the difference of the annualized downside deviations; the
@@ -5857,8 +5879,10 @@ class Performance:
             pd.DataFrame: Tracking error values.
 
         Notes:
-        - Daily Tracking Error is not an option as the standard deviation for 1 day is close to zero. Therefore, it does
-        not give any useful insights.
+        - The daily period needs intraday data (initialise the Toolkit with an intraday period) or `rolling`: the
+        Tracking Error per day is then computed from the intraday bars within each day, and with `rolling` it runs
+        over a rolling window of daily returns. Without either, a single day holds one return, so the call raises an
+        error.
         - By default one Tracking Error is reported per `period`, computed from the daily returns within that
         period, so it is a daily figure: multiply by $$sqrt(252)$$ to compare it with the annualized tracking error
         funds report. With `rolling`, the returns of `period` itself are used instead.
@@ -6003,8 +6027,10 @@ class Performance:
             pd.DataFrame: Information ratio values.
 
         Notes:
-        - Daily Information Ratio is not an option as the standard deviation for 1 day is close to zero.
-        Therefore, it does not give any useful insights.
+        - The daily period needs intraday data (initialise the Toolkit with an intraday period) or `rolling`: the
+        Information Ratio per day is then computed from the intraday bars within each day, and with `rolling` it runs
+        over a rolling window of daily returns. Without either, a single day holds one return, so the call raises an
+        error.
         - By default it is computed from the daily returns within each period and is not annualized: multiply by
         $$sqrt(252)$$ to compare it with the annualized figures in the literature. With `rolling`, the returns of
         `period` itself are used instead.
@@ -8030,8 +8056,9 @@ class Performance:
             pd.DataFrame: Kappa Ratio values.
 
         Notes:
-        - Daily Kappa Ratio is not an option as the standard deviation for 1 day is close to zero.
-        Therefore, it does not give any useful insights.
+        - The daily period needs intraday data (initialise the Toolkit with an intraday period) or `rolling`: the
+        Kappa Ratio per day is then computed from the intraday bars within each day, and with `rolling` it runs over a
+        rolling window of daily returns. Without either, a single day holds one return, so the call raises an error.
         - The risk-free rate is the Toolkit's risk free rate, the 10-year US Treasury yield by default. Many
         textbook definitions (Sharpe, 1994; the Ken French factors) use a short-term Treasury bill instead, which
         the Toolkit uses when initialised with the 13-week Treasury bill as its risk free rate.
@@ -10436,8 +10463,10 @@ class Performance:
             pd.DataFrame: Appraisal Ratio values.
 
         Notes:
-        - Daily Appraisal Ratio is not an option as the standard deviation for 1 day is close to
-        zero. Therefore, it does not give any useful insights.
+        - The daily period needs intraday data (initialise the Toolkit with an intraday period) or `rolling`: the
+        Appraisal Ratio per day is then computed from the intraday bars within each day, and with `rolling` it runs
+        over a rolling window of daily returns. Without either, a single day holds one return, so the call raises an
+        error.
         - PerformanceAnalytics' AppraisalRatio annualizes the returns over the whole sample and takes the
         population standard deviation of the residuals; the Toolkit uses the return, Beta and residuals of
         each period. The three methods follow the same formulas.
@@ -10665,8 +10694,9 @@ class Performance:
             (ticker, component) as the columns.
 
         Notes:
-        - Daily Fama Decomposition is not an option as the standard deviation for 1 day is close
-        to zero. Therefore, it does not give any useful insights.
+        - The daily period needs intraday data (initialise the Toolkit with an intraday period) or `rolling`: the Fama
+        Decomposition per day is then computed from the intraday bars within each day, and with `rolling` it runs over
+        a rolling window of daily returns. Without either, a single day holds one return, so the call raises an error.
         - Related measures: `get_alpha` (the Jensen Alpha).
 
         As an example:
@@ -10845,10 +10875,10 @@ class Performance:
                 is initialised with quarterly=True, otherwise "yearly".
             within_period (bool, optional): Whether to calculate the CVaR within the specified
             period or for the entire period. Thus whether to look at the CVaR within a specific
+            year (if period = 'yearly') or look at the entirety of all years. Defaults to True.
             rolling (int | None, optional): The rolling window size to use for the calculation. If set, the
                 STARR Ratio is calculated over a rolling window of this many periods across the full return
                 history instead of per `period`. At least 2. Defaults to None.
-            year (if period = 'yearly') or look at the entirety of all years. Defaults to True.
             alpha (float, optional): The confidence level used for the CVaR calculation (e.g. 0.05
             for the worst 5% of outcomes). Defaults to 0.05.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
@@ -10977,11 +11007,12 @@ class Performance:
 
         - Rachev Ratio = ES_right(alpha) / ES_left(alpha)
 
-        Where $$ES_right(alpha)$$ is the average of the best alpha fraction of returns and $$ES_left(alpha)$$ the average
-        magnitude of the worst alpha fraction of returns, both the historical Expected Shortfall (Conditional Value at
-        Risk) of the returns, by default the daily returns within each year (or quarter). Alpha is 0.05 by default for
-        the best and worst 5% of the returns; the original allows a different tail size for each side, which this
-        function keeps equal.
+        Where $$ES_right(alpha)$$ is the average of the best alpha fraction of excess returns and $$ES_left(alpha)$$
+        the average magnitude of the worst alpha fraction of excess returns, both the historical Expected Shortfall
+        (Conditional Value at Risk) of the returns less the risk free rate, by default the daily excess returns within
+        each year (or quarter), as Biglova and others define the ratio, $$ETL_alpha(r_f - r) / ETL_beta(r - r_f)$$.
+        Alpha is 0.05 by default for the best and worst 5% of the returns; the original allows a different tail size
+        for each side, which this function keeps equal.
 
         A ratio above 1 indicates that the average size of extreme gains outweighs the average size of extreme losses, a
         positively skewed tail profile, and a ratio below 1 that the losses in the tail are the larger, as for a
@@ -11062,22 +11093,32 @@ class Performance:
 
         |      |   TSLA |    AMD |   PLTR |
         |:-----|-------:|-------:|-------:|
-        | 2021 | 1.207  | 1.156  | 1.2787 |
-        | 2022 | 0.9467 | 0.9398 | 0.9303 |
-        | 2023 | 1.1166 | 1.3484 | 1.6233 |
-        | 2024 | 1.308  | 0.8907 | 2.0306 |
-        | 2025 | 1.0925 | 1.4023 | 1.0685 |
+        | 2021 | 1.2052 | 1.1537 | 1.2772 |
+        | 2022 | 0.9442 | 0.9371 | 0.9281 |
+        | 2023 | 1.1121 | 1.3422 | 1.6177 |
+        | 2024 | 1.3031 | 0.8865 | 2.0223 |
+        | 2025 | 1.0883 | 1.3969 | 1.0648 |
         """
         validate_alpha(alpha)
         period = period if period else "quarterly" if self._quarterly else "yearly"
 
         check_rolling(rolling, self._historical_data, period)
-        returns = self._get_column(
-            period, "Return", within_period=within_period and not rolling
-        )
+        # The tails are those of the excess returns over the risk free rate (Biglova et al., 2004),
+        # as for STARR: the daily excess returns within each period, or those of the period
+        # returns over the whole history or a rolling window.
+        if within_period and not rolling:
+            excess_return = self._get_column(
+                period, "Excess Return", within_period=True
+            )
+        else:
+            period_returns = self._get_column(period, "Return", within_period=False)
+            excess_return = performance_model.get_excess_return(
+                period_returns,
+                self._risk_free_rate_data[period][period_returns.columns],
+            )
 
         rachev_ratio = performance_model.get_rachev_ratio(
-            returns, alpha, window=rolling
+            excess_return, alpha, window=rolling
         )
 
         return finalize_dataset(

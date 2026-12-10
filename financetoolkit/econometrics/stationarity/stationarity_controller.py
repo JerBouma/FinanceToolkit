@@ -418,7 +418,7 @@ class StationarityEconometrics:
             within the used sample ("Break Index"). The point-optimal test has no p-value row, and
             the DF-GLS test with a trend a NaN p-value, as only critical values are published. The
             Ng-Perron tests give MZa, MZt, MSB and MPT with their 5% critical values instead. An
-            asset with fewer than 10 observations has NaN values.
+            asset with fewer than 10 observations or a constant price has NaN values.
 
         Notes:
         - `regression` sets the deterministic terms: a constant by default, a constant and trend with
@@ -730,13 +730,13 @@ class StationarityEconometrics:
         them by OLS:
 
         - u_t = hat(rho) * u(t-1) + k_t
-        - s_k^2 = sum(k_t^2) / n
+        - s_k^2 = sum(k_t^2) / T
 
         The statistics $$Z_t$$ and $$Z_alpha$$ correct the t-statistic and the normalised coefficient of that
         autoregression with the long-run variance $$s_l^2$$ of its residuals $$k_t$$:
 
-        - Z_t = (hat(rho) - 1) * sqrt(sum(u(t-1)^2)) / s_l - 0.5 * (s_l^2 - s_k^2) / (s_l * sqrt(sum(u(t-1)^2) / n^2))
-        - Z_alpha = n * (hat(rho) - 1) - 0.5 * (s_l^2 - s_k^2) / (sum(u(t-1)^2) / n^2)
+        - Z_t = (hat(rho) - 1) * sqrt(sum(u(t-1)^2)) / s_l - 0.5 * (s_l^2 - s_k^2) / (s_l * sqrt(sum(u(t-1)^2) / T^2))
+        - Z_alpha = n * (hat(rho) - 1) - 0.5 * (s_l^2 - s_k^2) / (sum(u(t-1)^2) / T^2)
 
         The variance ratio statistics take the long-run covariance $$hat(Omega)$$ of the residuals $$xi_t$$ of a
         first-order vector autoregression of the pair $$z_t$$:
@@ -749,7 +749,7 @@ class StationarityEconometrics:
 
         Where $$A_t$$ and $$B_t$$ are the two prices, $$z_t$$ the pair of both, $$z_{d,t}$$ the pair demeaned, T the
         number of observations and $$n = T - 1$$, $$s_l^2$$ the Newey-West long-run variance of $$k_t$$ with truncation
-        lag l, $$hat(omega_{i,j})$$ the elements of $$hat(Omega)$$, $$omega_c$$ the long-run variance of the dependent
+        lag l (its sums divided by T, as $$s_k^2$$), $$hat(omega_{i,j})$$ the elements of $$hat(Omega)$$, $$omega_c$$ the long-run variance of the dependent
         price given the independent one, c and Pi the coefficients of the vector autoregression and Tr the trace. $$Z_t$$
         takes the MacKinnon p-value and critical values of the Engle-Granger Test. $$Z_alpha$$ rejects no cointegration
         below, $$P_u$$ and $$P_z$$ above the asymptotic critical values of Phillips and Ouliaris (1990) for one regressor
@@ -859,9 +859,11 @@ class StationarityEconometrics:
         shift with trend ("ct") or the regime shift ("cs"). Its break search leaves out the first and
         last `trim` (0.15 by default) of the sample, chooses the ADF lags once on the residuals without
         a break, and its rejection flag and break date follow ADF*.
-        - The Phillips-Ouliaris Ẑt and Ẑα differ from arch's by up to about 0.3%, as arch scales
-        some of the sample moments by T where the paper's formulas above use n = T - 1; P̂u and P̂z
-        are equal.
+        - The Phillips-Ouliaris Ẑt, P̂u and P̂z equal arch's. arch scales $$hat(rho) - 1$$ in Ẑα by T
+        where Phillips and Ouliaris (1990) use n = T - 1, so arch's Ẑα differs from this one by
+        $$hat(rho) - 1$$.
+        - A pair with a constant series or two exactly collinear series has NaN values, with a
+        logged warning: the spread has no variance to test.
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).
 
         As an example:
@@ -1729,13 +1731,12 @@ class StationarityEconometrics:
 
         The formula for the fractional difference is as follows:
 
-        - omega_0 = 1
         - omega_k = -omega_{k-1} * (d - k + 1) / k
         - FFD_t = sum(k=0..L, omega_k * X(t-k))
         - Expanding_t = sum(k=0..t, omega_k * X(t-k))
         - Weight Loss_t = sum(j=t+1..n-1, abs(omega_j)) / sum(j=0..n-1, abs(omega_j))
 
-        Where $$X_t$$ is the log price and $$omega_k$$ are the binomial weights of $$(1 - L)^d$$ (Hosking, 1981). The
+        Where $$X_t$$ is the log price and $$omega_k$$ are the binomial weights of $$(1 - L)^d$$ (Hosking, 1981), starting at $$omega_0 = 1$$. The
         fixed-width
         window (FFD) sums up to L, the last lag whose weight is at least the threshold in absolute value, so every
         date has the same weights. The expanding window sums over the whole history up to t and is kept from the first

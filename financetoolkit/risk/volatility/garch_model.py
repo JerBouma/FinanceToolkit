@@ -408,7 +408,7 @@ def garch_log_maximization(
         returns (np.ndarray): A np.ndarray of returns.
         t (int): Time steps to optimize GARCH for.
         p (int): Number of u_t datapoints to use. Note that currently only p=1 is supported.
-        q: (int): Number of sigma_t datapoints to use. Note that currently only q=1 is supported.
+        q (int): Number of sigma_t datapoints to use. Note that currently only q=1 is supported.
 
     Returns:
         int: The result of the calculation -SUM(-ln(v_i) - (u_i ^ 2) / v_i)
@@ -466,7 +466,7 @@ def get_garch_weights(
         returns (np.ndarray): A np.ndarray of returns.
         t (int): Time steps to optimize GARCH for.
         p (int): Number of u_t datapoints to use. Note that currently only p=1 is supported.
-        q: (int): Number of sigma_t datapoints to use. Note that currently only q=1 is supported.
+        q (int): Number of sigma_t datapoints to use. Note that currently only q=1 is supported.
 
     Returns:
         np.ndarray: The weights [omega, alpha, beta]. If the fit fails to converge
@@ -544,7 +544,7 @@ def get_garch(
         time_steps (int): Time steps to calculate GARCH for.
         optimization_t (int): Time steps to optimize GARCH for. It is only used if no weights are given.
         p (int): Number of u_t datapoints to use. Note that currently only p=1 is supported.
-        q: (int): Number of sigma_t datapoints to use. Note that currently only q=1 is supported.
+        q (int): Number of sigma_t datapoints to use. Note that currently only q=1 is supported.
         backcast (float | None): The squared return and variance before the first observation of a
         np.ndarray of returns. Defaults to None, which uses the backcast of the returns themselves
         (see `get_backcast`); a mean model passes the backcast of its starting residuals instead.
@@ -660,7 +660,7 @@ def get_garch_forecast(
         weights (list): List with the values for omega, alpha and beta
         forecast_steps (int): Time steps to calculate GARCH for
         p (int): Number of u_t datapoints to use. Note that currently only p=1 is supported.
-        q: (int): Number of sigma_t datapoints to use. Note that currently only q=1 is supported.
+        q (int): Number of sigma_t datapoints to use. Note that currently only q=1 is supported.
 
     Returns:
         np.ndarray: sigma_2 sigma_2 forecasts, going from the forecast from 0 time period to t
@@ -748,7 +748,7 @@ def gjr_garch_log_maximization(
         returns (np.ndarray): A np.ndarray of returns.
         t (int): Time steps to optimize GJR-GARCH for.
         p (int): Number of u_t datapoints to use. Note that currently only p=1 is supported.
-        q: (int): Number of sigma_t datapoints to use. Note that currently only q=1 is supported.
+        q (int): Number of sigma_t datapoints to use. Note that currently only q=1 is supported.
 
     Returns:
         float: The result of the calculation -SUM(-ln(v_i) - (u_i ^ 2) / v_i)
@@ -793,7 +793,7 @@ def get_gjr_garch_weights(
         returns (np.ndarray): A np.ndarray of returns.
         t (int): Time steps to optimize GJR-GARCH for.
         p (int): Number of u_t datapoints to use. Note that currently only p=1 is supported.
-        q: (int): Number of sigma_t datapoints to use. Note that currently only q=1 is supported.
+        q (int): Number of sigma_t datapoints to use. Note that currently only q=1 is supported.
 
     Returns:
         np.ndarray: The weights [omega, alpha, gamma, beta]. If the fit fails to
@@ -902,7 +902,7 @@ def get_gjr_garch(
         time_steps (int): Time steps to calculate GJR-GARCH for.
         optimization_t (int): Time steps to optimize GJR-GARCH for. It is only used if no weights are given.
         p (int): Number of u_t datapoints to use. Note that currently only p=1 is supported.
-        q: (int): Number of sigma_t datapoints to use. Note that currently only q=1 is supported.
+        q (int): Number of sigma_t datapoints to use. Note that currently only q=1 is supported.
         backcast (float | None): The squared return and variance before the first observation of a
         np.ndarray of returns. Defaults to None, which uses the backcast of the returns themselves
         (see `get_backcast`); a mean model passes the backcast of its starting residuals instead.
@@ -1018,7 +1018,7 @@ def get_gjr_garch_forecast(
         weights (list): List with the values for omega, alpha, gamma and beta.
         forecast_steps (int): Time steps to calculate GJR-GARCH for.
         p (int): Number of u_t datapoints to use. Note that currently only p=1 is supported.
-        q: (int): Number of sigma_t datapoints to use. Note that currently only q=1 is supported.
+        q (int): Number of sigma_t datapoints to use. Note that currently only q=1 is supported.
 
     Returns:
         np.ndarray: sigma_2 forecasts, going from the forecast from 0 time period to t
@@ -1107,7 +1107,7 @@ def egarch_log_maximization(
         returns (np.ndarray): A np.ndarray of returns.
         t (int): Time steps to optimize EGARCH for.
         p (int): Number of u_t datapoints to use. Note that currently only p=1 is supported.
-        q: (int): Number of sigma_t datapoints to use. Note that currently only q=1 is supported.
+        q (int): Number of sigma_t datapoints to use. Note that currently only q=1 is supported.
 
     Returns:
         float: The result of the calculation -SUM(-ln(v_i) - (u_i ^ 2) / v_i)
@@ -1157,7 +1157,7 @@ def get_egarch_weights(
         returns (np.ndarray): A np.ndarray of returns.
         t (int): Time steps to optimize EGARCH for.
         p (int): Number of u_t datapoints to use. Note that currently only p=1 is supported.
-        q: (int): Number of sigma_t datapoints to use. Note that currently only q=1 is supported.
+        q (int): Number of sigma_t datapoints to use. Note that currently only q=1 is supported.
 
     Returns:
         np.ndarray: The weights [omega, alpha, gamma, beta]. If the fit fails to
@@ -1227,7 +1227,7 @@ def get_egarch(
         time_steps (int): Time steps to calculate EGARCH for.
         optimization_t (int): Time steps to optimize EGARCH for. It is only used if no weights are given.
         p (int): Number of u_t datapoints to use. Note that currently only p=1 is supported.
-        q: (int): Number of sigma_t datapoints to use. Note that currently only q=1 is supported.
+        q (int): Number of sigma_t datapoints to use. Note that currently only q=1 is supported.
         backcast (float | None): The squared return and variance before the first observation of a
         np.ndarray of returns. Defaults to None, which uses the backcast of the returns themselves
         (see `get_backcast`); a mean model passes the backcast of its starting residuals instead.
@@ -1360,7 +1360,7 @@ def get_egarch_forecast(
         weights (list): List with the values for omega, alpha, gamma and beta.
         forecast_steps (int): Time steps to calculate EGARCH for.
         p (int): Number of u_t datapoints to use. Note that currently only p=1 is supported.
-        q: (int): Number of sigma_t datapoints to use. Note that currently only q=1 is supported.
+        q (int): Number of sigma_t datapoints to use. Note that currently only q=1 is supported.
 
     Returns:
         np.ndarray: sigma_2 forecasts, going from the forecast from 0 time period to t
@@ -2311,7 +2311,7 @@ def _figarch_weights(phi: float, d: float, beta: float) -> np.ndarray:
     $$lambda(L) = 1 - (1 - Phi * L) * (1 - L)^d / (1 - Beta * L)$$:
 
     - c_k = pi_k - Phi * pi_(k-1), the coefficients of (1 - Phi L)(1 - L)^d (see _fractional_weights)
-    - g_0 = 1 and g_k = c_k + Beta * g_(k-1), the coefficients of that polynomial over (1 - Beta L)
+    - g_k = c_k + Beta * g_(k-1), the coefficients of that polynomial over (1 - Beta L), from $$g_0 = 1$$
     - lambda_k = -g_k, so lambda_1 = D + Phi - Beta
     """
     from scipy import signal  # noqa: PLC0415

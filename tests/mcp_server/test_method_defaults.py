@@ -1055,12 +1055,6 @@ def test_an_unknown_indicator_suggests_close_names_of_other_tools(captured):
             "pass period to change it.",
         ),
         (
-            "liquidity",
-            "get_amihud_illiquidity",
-            "scale=1000000000 is this server's default (the Python default is 1000000); "
-            "pass scale to change it.",
-        ),
-        (
             "performance",
             "get_correlation_matrix",
             "period='monthly' is this server's default (the Python default is 'quarterly' "

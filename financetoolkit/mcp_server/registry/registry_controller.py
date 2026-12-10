@@ -101,7 +101,7 @@ from financetoolkit.mcp_server.registry.provider_model import (
     resolve_benchmark_ticker,
     substitute_benchmark,
 )
-from financetoolkit.utilities import validation_model
+from financetoolkit.utilities import factor_model, validation_model
 from financetoolkit.utilities.dataframe_model import filter_columns as _filter_columns
 from financetoolkit.utilities.logger_model import get_logger, redact
 from financetoolkit.utilities.sources_model import collect_sources, readable_sources
@@ -3012,6 +3012,15 @@ class ToolRegistry:
             parameters = self._inspector.get_method_param_names(
                 self._module_class_map.get(module), reference.indicator
             )
+            # An indicator without a period but with quarterly data (house prices) is asked
+            # for it when the analysis runs quarterly or finer: its annual data would be
+            # spread over the quarters and labelled as if it were quarterly.
+            if (
+                period in ("daily", "weekly", "monthly", "quarterly")
+                and "period" not in parameters
+                and "quarterly" in parameters
+            ):
+                arguments["quarterly"] = True
             # An indicator that lists records (the economic calendar's releases) is asked
             # for them as series by the period they cover.
             if "as_series" in parameters:
@@ -3209,10 +3218,19 @@ class ToolRegistry:
             }
             for m in group_methods
         }
-        # Indicators that take **kwargs (get_factor_analysis) pass the parameters of the other
-        # indicators of the tool on to the metrics they analyse.
+        # Indicators that take **kwargs (get_factor_analysis) pass the parameters of the
+        # metrics they analyse, the get_ methods of their module, on to them; a parameter of
+        # the tool that none of those takes (`metric` of get_indicator_summary) is ignored and
+        # named in the answer like one any other indicator does not take.
         keyword_methods = {
-            m
+            m: {
+                pname
+                for name in dir(owning_class(m))
+                if name.startswith("get_")
+                and name not in factor_model.NOT_METRICS
+                and callable(metric := getattr(owning_class(m), name))
+                for pname in inspect.signature(metric).parameters
+            }
             for m in group_methods
             if any(
                 p.kind is inspect.Parameter.VAR_KEYWORD
@@ -3797,10 +3815,16 @@ class ToolRegistry:
                             pdefault if pdefault is not inspect.Parameter.empty else ""
                         )
                     )
-                    if val not in (None, "") and val != advertised:
+                    # The schema fills in the advertised default, so a value equal to it
+                    # counts as given only when the caller sent it.
+                    if val not in (None, "") and (
+                        val != advertised
+                        or (caller_arguments is not None and pname in caller_arguments)
+                    ):
                         given_params.add(pname)
                     if pname not in accepted_params and not (
-                        method_name in keyword_methods and pname in given_params
+                        pname in keyword_methods.get(method_name, ())
+                        and pname in given_params
                     ):
                         if pname in given_params:
                             ignored_params.append(pname)
@@ -4869,11 +4893,33 @@ class ToolRegistry:
                 if method_kwargs.get("show_input_info"):
                     notes.extend(input_info)
                 if ignored_params:
+                    # A parameter of the indicator that is close to an ignored one is the
+                    # one most likely meant (`metric` for get_factor_analysis's `metrics`).
+                    meant = {
+                        pname: near[0]
+                        for pname in ignored_params
+                        if (
+                            near := difflib.get_close_matches(
+                                pname, sorted(accepted_params), n=1, cutoff=0.8
+                            )
+                        )
+                    }
                     notes.append(
                         ", ".join(f"`{pname}`" for pname in ignored_params)
                         + f" {'is' if len(ignored_params) == 1 else 'are'} not used by "
                         f"`{method_name}` and {'was' if len(ignored_params) == 1 else 'were'} "
-                        "ignored."
+                        "ignored"
+                        + (
+                            "; did you mean "
+                            + ", ".join(
+                                f"`{near}`"
+                                + (f" for `{pname}`" if len(ignored_params) > 1 else "")
+                                for pname, near in meant.items()
+                            )
+                            + "?"
+                            if meant
+                            else "."
+                        )
                     )
                 notes.extend(unknown_notes)
                 # The scale of a figure that is easily misread: a daily tracking error is

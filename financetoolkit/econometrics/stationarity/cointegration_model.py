@@ -7,7 +7,10 @@ import warnings
 import numpy as np
 import pandas as pd
 
-from financetoolkit.econometrics.helpers import import_optional
+from financetoolkit.econometrics.helpers import (
+    get_degenerate_pair_reason,
+    import_optional,
+)
 from financetoolkit.econometrics.stationarity.unitroot_model import (
     MINIMUM_TEST_OBSERVATIONS,
     default_max_lag,
@@ -15,7 +18,10 @@ from financetoolkit.econometrics.stationarity.unitroot_model import (
     get_dickey_fuller_statistic,
 )
 from financetoolkit.utilities.error_model import InvalidArgumentError
+from financetoolkit.utilities.logger_model import get_logger
 from financetoolkit.utilities.statistics_model import newey_west_long_run_variance
+
+logger = get_logger()
 
 JOHANSEN_MINIMUM_NUMBER_OF_SERIES = 2
 # The observations the Johansen test needs beyond the parameters of its VECM.
@@ -77,11 +83,13 @@ def get_engle_granger_cointegration(
 
     Returns:
         pd.Series: The Engle-Granger statistic, its p-value, the 1%/5%/10% critical values,
-        and whether cointegration is found at the 5% level.
+        and whether cointegration is found at the 5% level. NaN, with a logged warning, when
+        either series is constant or the two are exactly collinear (the regression leaves no
+        residual variance), as there is no spread to test.
     """
     aligned = pd.concat([series_a, series_b], axis=1, join="inner").dropna()
-    dependent = aligned.iloc[:, 0].to_numpy()
-    independent = aligned.iloc[:, 1].to_numpy()
+    dependent = aligned.iloc[:, 0].to_numpy(dtype=float)
+    independent = aligned.iloc[:, 1].to_numpy(dtype=float)
     stattools = import_optional(
         "statsmodels.tsa.stattools", "The Engle-Granger cointegration test"
     )
@@ -92,6 +100,11 @@ def get_engle_granger_cointegration(
     try:
         if len(dependent) < MINIMUM_TEST_OBSERVATIONS:
             raise ValueError("Too few observations for the test.")
+
+        reason = get_degenerate_pair_reason(dependent, independent)
+        if reason is not None:
+            logger.warning("No Engle-Granger test: %s.", reason)
+            raise ValueError(reason)
 
         maximum = max_lag if max_lag is not None else default_max_lag(len(dependent))
 
@@ -349,14 +362,24 @@ def get_phillips_ouliaris_residual_statistics(
     The formula is as follows:
 
     - hat(u_t) = hat(rho) * hat(u(t-1)) + hat(k_t)
-    - s_k^2 = sum(t=2..T, hat(k_t)^2) / n
-    - Z_alpha = n * (hat(rho) - 1) - 0.5 * (s_l^2 - s_k^2) / (sum(t=2..T, hat(u(t-1))^2) / n^2)
-    - Z_t = (hat(rho) - 1) * sqrt(U) / s_l - 0.5 * (s_l^2 - s_k^2) / (s_l * sqrt(U / n^2))
+    - s_k^2 = sum(t=2..T, hat(k_t)^2) / T
+    - s_l^2 = s_k^2 + 2 * sum(s=1..l, (1 - s / (l + 1)) * sum(t=s+2..T, hat(k_t) * hat(k(t-s)))) / T
+    - Z_alpha = (T - 1) * (hat(rho) - 1) - 0.5 * (s_l^2 - s_k^2) / (U / T^2)
+    - Z_t = (hat(rho) - 1) * sqrt(U) / s_l - 0.5 * (s_l^2 - s_k^2) / (s_l * sqrt(U / T^2))
     - U = sum(t=2..T, hat(u(t-1))^2)
 
-    The autoregression is fitted by OLS without a constant on $$t = 2$$, ..., T, with $$n = T - 1$$
-    observations, and $$s_l^2$$ is the Newey-West long-run variance of $$hat(k_t)$$ with truncation
-    lag l.
+    The autoregression is fitted by OLS without a constant on $$t = 2$$, ..., T, and $$s_l^2$$ is the
+    Newey-West long-run variance of $$hat(k_t)$$ with Bartlett weights and truncation lag l. As in
+    Phillips and Ouliaris (1990), the sample moments are divided by the number of residuals T,
+    while $$Z_alpha$$ scales $$hat(rho) - 1$$ by the T - 1 observations of the autoregression.
+
+    For more information about the method, see the following paper:
+
+    - Phillips, P.C.B. and Ouliaris, S. (1990). "Asymptotic Properties of Residual Based
+    Tests for Cointegration." Econometrica, 58(1), 165-193.
+
+    Referenced against:
+    - arch, phillips_ouliaris: https://github.com/bashtage/arch/blob/v8.0.0/arch/unitroot/_phillips_ouliaris.py#L90-L131
 
     Args:
         residuals (np.ndarray): The residuals of the cointegrating regression.
@@ -364,19 +387,29 @@ def get_phillips_ouliaris_residual_statistics(
 
     Returns:
         tuple[float, float]: Ẑα and Ẑt.
+
+    Notes:
+        Ẑt equals arch's. arch scales $$hat(rho) - 1$$ in Ẑα by T where Phillips and Ouliaris
+        (1990) use T - 1, so arch's Ẑα differs from this one by $$hat(rho) - 1$$ (lower, as
+        $$hat(rho)$$ is below 1 in practice), which is small next to the critical values.
     """
     lagged = residuals[:-1]
     current = residuals[1:]
-    observations = len(current)
+    observations = len(residuals)
     lagged_squares = float(lagged @ lagged)
     rho = float(lagged @ current) / lagged_squares
     innovations = current - rho * lagged
+    # The Newey-West estimate divides by the T - 1 innovations; the paper divides by T.
     short_run = float(innovations @ innovations) / observations
-    long_run = newey_west_long_run_variance(innovations, lags)
+    long_run = (
+        newey_west_long_run_variance(innovations, lags)
+        * len(innovations)
+        / observations
+    )
     correction = 0.5 * (long_run - short_run)
     scaled_squares = lagged_squares / observations**2
 
-    z_alpha = observations * (rho - 1) - correction / scaled_squares
+    z_alpha = (observations - 1) * (rho - 1) - correction / scaled_squares
     z_t = (rho - 1) * np.sqrt(lagged_squares) / np.sqrt(long_run) - correction / (
         np.sqrt(long_run) * np.sqrt(scaled_squares)
     )
@@ -457,6 +490,11 @@ def get_phillips_ouliaris_cointegration(
         "Lags Used": np.nan,
     }
     if observations < MINIMUM_TEST_OBSERVATIONS:
+        return pd.Series(result)
+
+    reason = get_degenerate_pair_reason(dependent, independent)
+    if reason is not None:
+        logger.warning("No Phillips-Ouliaris test: %s.", reason)
         return pd.Series(result)
 
     lags = lags if lags is not None else default_max_lag(observations)
@@ -590,6 +628,11 @@ def get_gregory_hansen_cointegration(
         "Z-Alpha Critical Value 5%": critical_values["Za"][1],
     }
     if observations < MINIMUM_TEST_OBSERVATIONS:
+        return pd.Series(result)
+
+    reason = get_degenerate_pair_reason(dependent, independent)
+    if reason is not None:
+        logger.warning("No Gregory-Hansen test: %s.", reason)
         return pd.Series(result)
 
     maximum = max_lag if max_lag is not None else default_max_lag(observations)
@@ -915,7 +958,7 @@ def get_fully_modified_ols(
 ARDL_BOUNDS = {
     "c": {
         "F": ((4.04, 4.78), (4.94, 5.73), (6.84, 7.84)),
-        "t": ((-2.57, -2.91), (-2.86, -3.22), (-3.42, -3.82)),
+        "t": ((-2.57, -2.91), (-2.86, -3.22), (-3.43, -3.82)),
     },
     "ct": {
         "F": ((5.59, 6.26), (6.56, 7.30), (8.74, 9.63)),
@@ -1027,7 +1070,8 @@ def get_ardl_bounds_test(
         pd.Series: The F-statistic with its 5% lower and upper bounds, the t-statistic with
         its 5% bounds, the bounds decision at 5% ("Cointegrated", "Not Cointegrated" or
         "Inconclusive"), the speed of adjustment π̂_y, the long-run coefficient θ and the
-        orders p and q.
+        orders p and q. The statistics, the decision and the orders are NaN, with a logged
+        warning, when either series is constant or the two are exactly collinear.
     """
     if regression not in ARDL_BOUNDS:
         raise InvalidArgumentError(
@@ -1039,6 +1083,29 @@ def get_ardl_bounds_test(
     independent = aligned.iloc[:, 1].to_numpy(dtype=float)
     if len(dependent) < MINIMUM_TEST_OBSERVATIONS + max_lag:
         raise ValueError("Too few observations for the test.")
+
+    bounds = ARDL_BOUNDS[regression]
+    lower, upper = bounds["F"][1]
+    t_lower, t_upper = bounds["t"][1]
+
+    reason = get_degenerate_pair_reason(dependent, independent)
+    if reason is not None:
+        logger.warning("No ARDL bounds test: %s.", reason)
+        return pd.Series(
+            {
+                "F Statistic": np.nan,
+                "F Lower Bound 5%": lower,
+                "F Upper Bound 5%": upper,
+                "t Statistic": np.nan,
+                "t Lower Bound 5%": t_lower,
+                "t Upper Bound 5%": t_upper,
+                "Bounds Decision (5%)": np.nan,
+                "Speed of Adjustment": np.nan,
+                "Long-Run Coefficient": np.nan,
+                "Lags (Dependent)": np.nan,
+                "Lags (Independent)": np.nan,
+            }
+        )
 
     if lags is None or exogenous_lags is None:
         candidates = [
@@ -1089,9 +1156,6 @@ def get_ardl_bounds_test(
     adjustment = coefficients[level]
     t_statistic = adjustment / standard_error
 
-    bounds = ARDL_BOUNDS[regression]
-    lower, upper = bounds["F"][1]
-    t_lower, t_upper = bounds["t"][1]
     if f_statistic > upper and t_statistic < t_upper:
         decision = "Cointegrated"
     elif f_statistic < lower or t_statistic > t_lower:

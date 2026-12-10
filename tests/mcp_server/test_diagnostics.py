@@ -175,6 +175,35 @@ def test_a_response_without_data_carries_the_reason():
     assert read_answer(format_result(None)) == {"error": "No data available."}
 
 
+def test_a_long_reason_is_cut_where_a_sentence_or_word_ends():
+    first = (
+        "56 metrics have a value for fewer than 3 tickers, so there is nothing to rank"
+    )
+    sentence = f"{first}; twenty or more tickers give meaningful quantiles."
+    reason = diagnostics_model.summarize_reasons([" ".join([sentence] * 4)])
+    shortened = diagnostics_model.shorten_reason(sentence, maximum=len(sentence) - 10)
+
+    # At a clause or sentence end that keeps at least half of the reason, as a sentence.
+    assert shortened == f"{first}."
+    assert len(reason) <= diagnostics_model.MAXIMUM_REASON_LENGTH
+    assert reason.endswith("quantiles.")
+    # Without one, at the end of a word.
+    words = diagnostics_model.shorten_reason("word " * 100, maximum=50)
+    assert words == ("word " * 9).strip() + "..."
+    assert diagnostics_model.shorten_reason("Short.") == "Short."
+
+
+def test_what_a_factor_analysis_leaves_out_is_a_note_of_its_answer():
+    left_out = [
+        "get_composite_equity_issuance left out of the factor analysis: fewer than 3 "
+        "tickers have a value in any period.",
+        "The horizon of 100 Months is left out of the factor analysis: as long as the 61 "
+        "monthly periods of prices or longer.",
+    ]
+
+    assert diagnostics_model.missing_data_notes(left_out) == left_out
+
+
 def test_an_empty_result_is_not_cached(tmp_path, monkeypatch):
     from financetoolkit.mcp_server.registry.provider_model import ToolkitProvider
 

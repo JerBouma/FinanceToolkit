@@ -307,18 +307,16 @@ class VolatilityRisk:
         can show (Ding, Granger and Engle, 1993).
 
         The formula for the Fractionally Integrated GARCH starts from the fractional difference $$(1 - L)^D$$ of Granger
-        and Joyeux (1980) and Hosking (1981), with L the lag operator and D between 0 and 1, whose weights $$pi_k$$ decay
-        hyperbolically:
+        and Joyeux (1980) and Hosking (1981), with L the lag operator and D between 0 and 1, whose weights $$pi_k$$ start at
+        $$pi_0 = 1$$ and decay hyperbolically:
 
-        - pi_0 = 1
         - pi_k = pi_{k-1} * (k - 1 - D) / k
 
         Combined with the ARCH parameter $$phi$$ and the GARCH parameter $$beta$$, these weights give the weight
-        $$lambda_k$$ of the squared shock k periods back, through the coefficients $$c_k$$ and $$g_k$$ of
+        $$lambda_k$$ of the squared shock k periods back, through the coefficients $$c_k$$ and $$g_k$$ (with $$g_0 = 1$$) of
         $$(1 - phi * L) * (1 - L)^D / (1 - beta * L)$$:
 
         - c_k = pi_k - phi * pi_{k-1}
-        - g_0 = 1
         - g_k = c_k + beta * g_{k-1}
         - lambda_k = -g_k
 
@@ -743,7 +741,9 @@ class VolatilityRisk:
             forecast_steps (int, optional): Time steps to calculate GARCH and to forecast sigma_2 values for. Defaults to 10.
             within_period (bool, optional): Whether to calculate GARCH within each specified period or all
             at once. Thus whether to look at the GARCH within each specific year (if period = 'yearly') or
-            look at the entirety of all years. Defaults to False.
+            look at the entirety of all years. Within periods, each period's forecast continues from its own
+            last return, with a column per ticker and period and the steps ahead (1 to forecast_steps) as rows.
+            Defaults to False.
             method (str, optional): The model. Options are: "garch" (GARCH(1, 1)), "gjr" (GJR-GARCH(1, 1, 1)),
                 "egarch" (EGARCH(1, 1)), "igarch" (IGARCH(1, 1)), "aparch" (APARCH(1, 1)), "tgarch" (threshold GARCH),
                 "ngarch" (nonlinear GARCH), "avgarch" (absolute value GARCH), "nagarch" (nonlinear asymmetric GARCH),
@@ -847,7 +847,13 @@ class VolatilityRisk:
             forecast_steps=forecast_steps,
             realized_measure=self._get_realized_measure(method, period, within_period),
         )
-        sigma_2_forecast.index = _forecast_index(returns.index, period, forecast_steps)
+        # Within periods each period has a forecast of its own from its last return onward,
+        # so the rows are the steps ahead rather than dates.
+        sigma_2_forecast.index = (
+            pd.RangeIndex(1, forecast_steps + 1, name="Step")
+            if within_period
+            else _forecast_index(returns.index, period, forecast_steps)
+        )
 
         return finalize_dataset(
             dataset=sigma_2_forecast,

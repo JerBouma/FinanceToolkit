@@ -3008,6 +3008,15 @@ class ToolRegistry:
             parameters = self._inspector.get_method_param_names(
                 self._module_class_map.get(module), reference.indicator
             )
+            # An indicator without a period but with quarterly data (house prices) is asked
+            # for it when the analysis runs quarterly or finer: its annual data would be
+            # spread over the quarters and labelled as if it were quarterly.
+            if (
+                period in ("daily", "weekly", "monthly", "quarterly")
+                and "period" not in parameters
+                and "quarterly" in parameters
+            ):
+                arguments["quarterly"] = True
             # An indicator that lists records (the economic calendar's releases) is asked
             # for them as series by the period they cover.
             if "as_series" in parameters:

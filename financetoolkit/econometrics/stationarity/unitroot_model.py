@@ -51,6 +51,26 @@ def default_max_lag(observations: int) -> int:
 ADF_RANK_TOLERANCE = 1e-10
 
 
+def is_singular_design(triangle: np.ndarray) -> bool:
+    """
+    Check whether the columns of a regression design are (nearly) linearly dependent, so that
+    its coefficients are not identified.
+
+    With the design decomposed as $$X = Q * R$$, it counts as singular when the smallest absolute
+    diagonal element of the triangular factor R is at most `ADF_RANK_TOLERANCE` times the
+    largest.
+
+    Args:
+        triangle (np.ndarray): The triangular factor R of the QR decomposition of the design.
+
+    Returns:
+        bool: True when the design is (nearly) singular.
+    """
+    diagonal = np.abs(np.diag(triangle))
+
+    return bool(diagonal.min() <= ADF_RANK_TOLERANCE * diagonal.max())
+
+
 def get_adf_regression(
     values: np.ndarray, max_lag: int, regression: str = "c"
 ) -> tuple[float, int, int, float] | None:
@@ -122,8 +142,7 @@ def get_adf_regression(
         if np.any(np.ptp(exog[:, trends:], axis=0) == 0):
             return None
         q, r = np.linalg.qr(exog)
-        diagonal = np.abs(np.diag(r))
-        if diagonal.min() <= ADF_RANK_TOLERANCE * diagonal.max():
+        if is_singular_design(r):
             return None
         projection = q.T @ endog
         residual = endog - q @ projection
@@ -334,6 +353,11 @@ def get_kpss_test(
         observations used, the 1%/2.5%/5%/10% critical values, and whether stationarity is
         rejected at the 5% level.
 
+    Notes:
+        The p-value is interpolated in the table of critical values of Kwiatkowski et al.
+        (1992), which runs from the 10% to the 1% level, so it is capped at 0.01 and 0.10: a
+        reported 0.01 means 0.01 or lower and a reported 0.10 means 0.10 or higher.
+
     Raises:
         ValueError: If `regression` is not one of "c" or "ct".
     """
@@ -460,7 +484,9 @@ def get_phillips_perron_test(
     Returns:
         pd.Series: The Phillips-Perron Z_t statistic, its MacKinnon p-value, the truncation lag
         used, the number of observations used, the finite-sample 1%/5%/10% critical values, and
-        whether the unit root is rejected at the 5% level (a p-value below 0.05).
+        whether the unit root is rejected at the 5% level (a p-value below 0.05). NaN for
+        fewer than 10 observations, a constant series, a regression whose lagged level
+        duplicates the deterministic terms and a regression that fits exactly.
 
     Raises:
         ValueError: If `regression` is not one of "c" or "ct".
@@ -483,29 +509,48 @@ def get_phillips_perron_test(
     number_of_parameters = 3 if regression == "ct" else 2
     minimum_usable = lags + number_of_parameters + 3
 
-    if n <= minimum_usable:
-        return pd.Series(
-            {
-                "Phillips-Perron Statistic": np.nan,
-                "P-Value": np.nan,
-                "Lags Used": lags,
-                "Observations": n,
-                "Critical Value 1%": np.nan,
-                "Critical Value 5%": np.nan,
-                "Critical Value 10%": np.nan,
-                "Reject Unit Root (5%)": False,
-            }
-        )
+    empty = pd.Series(
+        {
+            "Phillips-Perron Statistic": np.nan,
+            "P-Value": np.nan,
+            "Lags Used": lags,
+            "Observations": n,
+            "Critical Value 1%": np.nan,
+            "Critical Value 5%": np.nan,
+            "Critical Value 10%": np.nan,
+            "Reject Unit Root (5%)": False,
+        }
+    )
+
+    # A constant series has no unit root to test: its residuals are zero, so the statistic
+    # would be a ratio of rounding errors (about -2e15 with p = 0 for a series of ones).
+    if (
+        len(values) < MINIMUM_TEST_OBSERVATIONS
+        or n <= minimum_usable
+        or np.ptp(values) == 0
+    ):
+        return empty
 
     regressors = [np.ones(n), y_lag]
     if regression == "ct":
         regressors.append(np.arange(n, dtype=float))
     x = np.column_stack(regressors)
 
+    # A lagged level that is constant or a straight line duplicates the deterministic terms,
+    # which leaves rho unidentified; the ADF lag search returns no statistic for such a design.
+    if is_singular_design(np.linalg.qr(x, mode="r")):
+        return empty
+
     fit = fit_least_squares(y, x)
     rho_hat = fit["coefficients"][1]
     residuals = fit["residuals"]
     residual_sum_of_squares = float(np.sum(residuals**2))
+
+    # An exact fit (a straight line with a constant only) leaves residuals of rounding errors,
+    # whose long-run variance makes the statistic arbitrary.
+    deviations = y - y.mean()
+    if residual_sum_of_squares <= np.finfo(float).eps * float(deviations @ deviations):
+        return empty
     standard_error_rho = float(fit["standard_errors"][1])
     t_rho = (rho_hat - 1) / standard_error_rho
 
@@ -606,6 +651,9 @@ def get_zivot_andrews_test(
     stattools = import_optional("statsmodels.tsa.stattools", "The Zivot-Andrews test")
 
     try:
+        if len(values) < MINIMUM_TEST_OBSERVATIONS:
+            raise ValueError("Too few observations for the test.")
+
         za_statistic, p_value, critical_values, used_lag, break_index = (
             stattools.zivot_andrews(
                 values,
@@ -1171,7 +1219,9 @@ def get_ng_perron_test(
         "Reject Unit Root (5%)": False,
     }
     observations = len(values)
-    if observations < MINIMUM_TEST_OBSERVATIONS:
+    # A constant series has a GLS-detrended series of zeros, which leaves the spectral density
+    # estimate at zero and every statistic undefined.
+    if observations < MINIMUM_TEST_OBSERVATIONS or np.ptp(values) == 0:
         return pd.Series(result)
 
     detrended = get_gls_detrended(values, regression)[0]

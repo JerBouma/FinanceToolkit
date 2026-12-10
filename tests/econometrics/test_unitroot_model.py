@@ -503,3 +503,60 @@ def test_get_dickey_fuller_statistic_matches_adfuller_with_a_fixed_lag():
         assert unitroot_model.get_dickey_fuller_statistic(
             values, lags
         ) == pytest.approx(expected, rel=1e-10)
+
+
+UNIT_ROOT_TESTS = [
+    (unitroot_model.get_augmented_dickey_fuller, "ADF Statistic"),
+    (unitroot_model.get_kpss_test, "KPSS Statistic"),
+    (unitroot_model.get_phillips_perron_test, "Phillips-Perron Statistic"),
+    (unitroot_model.get_zivot_andrews_test, "Zivot-Andrews Statistic"),
+    (unitroot_model.get_dfgls_test, "DF-GLS Statistic"),
+    (unitroot_model.get_ers_point_optimal_test, "Point-Optimal Statistic"),
+    (unitroot_model.get_ng_perron_test, "MZt Statistic"),
+]
+
+
+@pytest.mark.parametrize("test, statistic", UNIT_ROOT_TESTS)
+def test_unit_root_tests_return_nan_for_a_constant_series(test, statistic):
+    # A constant series has no unit root to test: Phillips-Perron gave -2.35e15 with p = 0 and
+    # Ng-Perron raised a ZeroDivisionError.
+    result = test(pd.Series(np.ones(50)))
+    assert np.isnan(result[statistic])
+    assert not result.iloc[-1]
+
+
+@pytest.mark.parametrize("test, statistic", UNIT_ROOT_TESTS)
+def test_unit_root_tests_return_nan_below_the_minimum_observations(test, statistic):
+    # Nine points of a random walk: Zivot-Andrews and Phillips-Perron gave a statistic where the
+    # other tests return NaN below MINIMUM_TEST_OBSERVATIONS.
+    rng = np.random.default_rng(10)
+    series = pd.Series(np.cumsum(rng.standard_normal(9)))
+    assert np.isnan(test(series)[statistic])
+
+
+@pytest.mark.parametrize("regression", ["c", "ct"])
+@pytest.mark.parametrize(
+    "values",
+    [np.r_[np.ones(59), 2.0], np.arange(60.0)],
+    ids=["constant lagged level", "straight line"],
+)
+def test_get_phillips_perron_test_returns_nan_for_a_degenerate_regression(
+    values, regression
+):
+    # A lagged level that is constant duplicates the constant, a straight line duplicates the
+    # trend or fits exactly with a constant: rho is unidentified or the residuals are rounding
+    # errors.
+    result = unitroot_model.get_phillips_perron_test(
+        pd.Series(values), regression=regression
+    )
+    assert np.isnan(result["Phillips-Perron Statistic"])
+    assert np.isnan(result["P-Value"])
+    assert not result["Reject Unit Root (5%)"]
+
+
+def test_is_singular_design():
+    rng = np.random.default_rng(0)
+    independent = np.column_stack([np.ones(30), rng.standard_normal(30)])
+    dependent = np.column_stack([np.ones(30), np.full(30, 2.0)])
+    assert not unitroot_model.is_singular_design(np.linalg.qr(independent, mode="r"))
+    assert unitroot_model.is_singular_design(np.linalg.qr(dependent, mode="r"))

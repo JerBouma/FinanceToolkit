@@ -2393,7 +2393,8 @@ class ValueAtRiskRisk:
         model without memory ($$b_hat$$ below 1 means breaches cluster). Hit holds $$Hit_t = Breach_t - alpha$$, the row
         of X for period t a constant, $$Hit_{t-1}$$ to $$Hit_{t-4}$$ and $$VaR_t$$, and Pinv is the Moore-Penrose
         pseudo-inverse. $$CVaR_t$$ is the Conditional Value at Risk of the same window and distribution and
-        $$Volatility_t$$ the standard deviation (with $$n - 1$$ in the denominator) of the window (the volatility forecast with the GARCH method).
+        $$Volatility_t$$ the standard deviation (with $$n - 1$$ in the denominator) of the window (the volatility
+        forecast with the GARCH method).
 
         The McNeil-Frey p-value is the share of bootstrap resamples of the residuals less their mean whose statistic is
         at least as large (one-sided). The Kupiec and Christoffersen statistics are compared with a χ² distribution with

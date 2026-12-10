@@ -390,6 +390,11 @@ def get_ui(
 
     Raises:
         ValueError: If `method` is not one of "return" or "level".
+
+    Notes:
+        Martin averages the squared drawdowns over the n observations; quantstats' `ulcer_index`
+        divides by n - 1, which gives a slightly larger value (0.143099 against 0.143004 for
+        750 daily returns).
     """
     check_option("method", method, ("return", "level"))
     validate_window("window_size", window_size, 1)
@@ -2312,7 +2317,6 @@ def tail_shape_estimate(tail_values: np.ndarray, k: int, method: str) -> pd.Seri
     )
 
 
-@by_own_trading_days
 @by_own_trading_days
 def get_move_significance(
     returns: pd.Series, window: int = 252, alpha: float = 0.05

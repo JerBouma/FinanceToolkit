@@ -394,61 +394,65 @@ def get_cvar_logistic(
 
 
 def get_cvar_cornish_fisher(
-    returns: pd.Series | pd.DataFrame, alpha: float, number_of_quantiles: int = 1000
+    returns: pd.Series | pd.DataFrame, alpha: float
 ) -> pd.Series | pd.DataFrame | float:
     """
     Calculate the Cornish-Fisher (modified) Conditional Value at Risk (CVaR) of returns: the
-    average return below the gaussian quantile corrected for the skewness and fat tails of
-    the returns.
+    average return below the Cornish-Fisher quantile, which corrects the gaussian quantile for
+    the skewness and fat tails of the returns.
 
-    There is no clean closed-form Expected Shortfall for the Cornish-Fisher expansion (unlike
-    for e.g. the gaussian or Student-T distributions), since the expansion is a quantile
-    transformation rather than a full probability density. Instead, this is computed by
-    numerically integrating the Cornish-Fisher quantile function over the tail:
+    The modified Expected Shortfall of Boudt, Peterson and Croux (2008) takes the Cornish-Fisher
+    quantile h of the standardized returns (the one behind `var_model.get_var_cornish_fisher`)
+    and averages the standardized returns below it under the second order Edgeworth expansion
+    of their density, the density that belongs to the same skewness and excess kurtosis. The
+    integral has a closed form, so no numerical integration is needed. Since a loss beyond the
+    VaR can never be smaller than the VaR itself, the CVaR is capped at the Cornish-Fisher VaR
+    where the expansion would give a smaller tail loss, which can happen for strongly skewed or
+    very fat-tailed returns, where the expansion is no longer a valid distribution (Maillard,
+    2012).
 
-    - CVaR = (1 / alpha) * INTEGRAL from 0 to alpha of VaR_cf(p) dp
+    The formula is as follows:
 
-    Where `VaR_cf(p)` is the Cornish-Fisher VaR (see `get_var_cornish_fisher`) evaluated at
-    quantile `p` instead of at `alpha`. The integral is approximated with the midpoint rule
-    on `number_of_quantiles` equally wide intervals between 0 and `alpha`, i.e. at the
-    probabilities (i + 0.5) * alpha / `number_of_quantiles`. The midpoints avoid both $$p = 0$$,
-    where the quantile is infinite, and the bias of evaluating every interval at its right
-    edge.
+    - h = z + (z^2 - 1) * S / 6 + (z^3 - 3 * z) * K / 24 - (2 * z^3 - 5 * z) * S^2 / 36
+    - E = phi(h) * (1 + h^3 * S / 6 + (h^6 - 9 * h^4 + 9 * h^2 + 3) * S^2 / 72 + (h^4 - 2 * h^2 - 1) * K / 24) / alpha
+    - CVaR = Mean - Std * max(E, -h)
 
-    The Cornish-Fisher quantile is only monotone for moderate skewness and excess kurtosis
-    (Maillard, 2012). For large excess kurtosis or strong skewness it bends back in the far
-    tail, and the integral then understates the tail loss; compare with
-    `get_cvar_historic` or `get_cvar_evt` in that case.
-
-    Since the Cornish-Fisher expansion adjusts for skewness and kurtosis, this CVaR moves in
-    the correct direction relative to the gaussian CVaR (`get_cvar_gaussian`): for negatively
-    skewed, fat-tailed returns it shows more tail risk (a more negative CVaR), and for
-    close-to-normal returns it converges to the gaussian CVaR.
+    Where z is the gaussian quantile at `alpha`, phi the standard normal density, S the
+    skewness, K the excess (Fisher) kurtosis and Mean and Std the mean and the sample standard
+    deviation (with $$n - 1$$ in the denominator) of `returns`. E is the expected standardized
+    loss below h under the Edgeworth density, and -h the standardized Cornish-Fisher VaR. With
+    S = K = 0 the CVaR is the gaussian CVaR (`get_cvar_gaussian`), and for negatively skewed,
+    fat-tailed returns it shows more tail risk (a more negative CVaR).
 
     Also known as: modified CVaR, modified Expected Shortfall, mES.
 
     For more information about the method, see the following papers:
 
+    - Boudt, K., Peterson, B.G., & Croux, C. (2008). "Estimation and decomposition of downside
+    risk for portfolios with non-normal returns." Journal of Risk, 11(2), 79-103.
     - Cornish, E.A., & Fisher, R.A. (1938). "Moments and Cumulants in the Specification
     of Distributions." Revue de l'Institut International de Statistique, 5(4), 307-320.
-    - Favre, L., & Galeano, J.A. (2002). "Mean-Modified Value-at-Risk Optimization with
-    Hedge Funds." Journal of Alternative Investments, 5(2), 21-25.
     - Maillard, D. (2012). "A User's Guide to the Cornish Fisher Expansion." SSRN
     Working Paper 1997178.
 
-    Shares similar logic:
-    - PerformanceAnalytics (R), ES: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/ES.R#L245
+    Referenced against:
+    - PerformanceAnalytics (R), ES: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/PortfolioRisk.R#L156
 
     Args:
         returns (pd.Series | pd.DataFrame): A Series or Dataframe of returns.
         alpha (float): The tail probability (e.g., 0.05 for the 95% confidence level).
-        number_of_quantiles (int, optional): The number of midpoints used to numerically
-        integrate the Cornish-Fisher quantile function over the (0, alpha) tail. Defaults
-        to 1000.
 
     Returns:
         pd.Series | pd.DataFrame: CVaR values as float if returns is a pd.Series,
         otherwise as pd.Series or pd.DataFrame with time as index.
+
+    Notes:
+        PerformanceAnalytics' ES (method "modified", operational) computes the same formula
+        with the moment estimators: the standard deviation with n in the denominator and the
+        skewness and kurtosis from the population moments. This function uses the sample
+        standard deviation and the bias-corrected skewness and excess kurtosis, the same
+        estimators as `var_model.get_var_cornish_fisher`, so the two differ slightly on short
+        samples and agree as the sample grows.
     """
     if (
         isinstance(returns, pd.DataFrame)
@@ -458,9 +462,7 @@ def get_cvar_cornish_fisher(
         period_data_list = []
 
         for sub_period in periods:
-            period_data = get_cvar_cornish_fisher(
-                returns.loc[sub_period], alpha, number_of_quantiles
-            )
+            period_data = get_cvar_cornish_fisher(returns.loc[sub_period], alpha)
             period_data.name = sub_period
 
             if not period_data.empty:
@@ -470,36 +472,33 @@ def get_cvar_cornish_fisher(
 
         return value_at_risk.T
 
-    mean = returns.mean()
-    std = returns.std(ddof=1)
+    z = stats.norm.ppf(alpha)
     skewness = risk_model.get_skewness(returns)
     excess_kurtosis = risk_model.get_kurtosis(returns, fisher=True)
 
-    # Midpoint rule over (0, alpha): the interval midpoints, never 0 where the quantile is infinite.  # noqa: E501
-    probabilities = (np.arange(number_of_quantiles) + 0.5) * alpha / number_of_quantiles
-    za = stats.norm.ppf(probabilities)
-
-    if isinstance(returns, pd.DataFrame):
-        za = za[:, None]
-        mean_values = mean.to_numpy()
-        std_values = std.to_numpy()
-        skewness_values = skewness.to_numpy()
-        excess_kurtosis_values = excess_kurtosis.to_numpy()
-    else:
-        mean_values = mean
-        std_values = std
-        skewness_values = skewness
-        excess_kurtosis_values = excess_kurtosis
-
-    z_cornish_fisher = (
-        za
-        + (za**2 - 1) * skewness_values / 6
-        + (za**3 - 3 * za) * excess_kurtosis_values / 24
-        - (2 * za**3 - 5 * za) * (skewness_values**2) / 36
+    h = (
+        z
+        + (z**2 - 1) * skewness / 6
+        + (z**3 - 3 * z) * excess_kurtosis / 24
+        - (2 * z**3 - 5 * z) * (skewness**2) / 36
     )
 
-    quantile_values = mean_values + z_cornish_fisher * std_values
-    conditional_value_at_risk = quantile_values.mean(axis=0)
+    # Closed form of -INTEGRAL(-inf, h) x * f(x) dx with f the Edgeworth density phi(x) * (1 + S/6 He3 + K/24 He4 + S^2/72 He6), Boudt, Peterson and Croux (2008).  # noqa: E501
+    expected_loss = (
+        stats.norm.pdf(h)
+        * (
+            1
+            + h**3 * skewness / 6
+            + (h**6 - 9 * h**4 + 9 * h**2 + 3) * skewness**2 / 72
+            + (h**4 - 2 * h**2 - 1) * excess_kurtosis / 24
+        )
+        / alpha
+    )
+
+    # The tail loss is at least the VaR (-h), as in PerformanceAnalytics' operational ES.
+    standardized_loss = np.maximum(expected_loss, -h)
+
+    conditional_value_at_risk = returns.mean() - returns.std(ddof=1) * standardized_loss
 
     if isinstance(returns, pd.DataFrame):
         return pd.Series(conditional_value_at_risk, index=returns.columns)
@@ -510,7 +509,7 @@ def get_cvar_cornish_fisher(
 def get_cvar_evt(
     returns: pd.Series | pd.DataFrame,
     alpha: float,
-    threshold_percentile: float = 0.95,
+    threshold_percentile: float = 0.90,
     warn: bool = True,
 ) -> pd.Series | pd.DataFrame:
     """
@@ -545,9 +544,9 @@ def get_cvar_evt(
     Args:
         returns (pd.Series | pd.DataFrame): A Series or Dataframe of returns.
         alpha (float): The tail probability (e.g., 0.05 for the 95% confidence level). It needs
-        to be at most 1 - `threshold_percentile`.
+        to be at most the share of the losses above the threshold, about 1 - `threshold_percentile`.
         threshold_percentile (float, optional): The percentile of losses above which the GPD is
-        fitted (e.g. 0.95 fits the GPD on the worst 5% of losses). Defaults to 0.95.
+        fitted (e.g. 0.90 fits the GPD on the worst 10% of losses). Defaults to 0.90.
         warn (bool, optional): Whether to log the columns and periods with fewer than 10 losses
         above the threshold, for which the CVaR is NaN (see `var_model.fit_gpd_tail`).
         Defaults to True.
@@ -557,11 +556,15 @@ def get_cvar_evt(
         otherwise as pd.Series or pd.DataFrame with time as index.
 
     Raises:
-        ValueError: If `alpha` is larger than 1 - `threshold_percentile`, where the VaR
-        would lie below the threshold the GPD is fitted above.
-    """
-    var_model.validate_evt_alpha(alpha, threshold_percentile)
+        ValueError: If `alpha` is larger than the share of the losses above the threshold,
+        where the VaR would lie below the threshold the GPD is fitted above.
 
+    Notes:
+        At alpha = 1 - threshold_percentile the EVT VaR is the threshold itself, the historic
+        VaR, so alpha is taken below it. The default threshold of 0.90 fits the GPD to about
+        the worst 10% of the losses, as McNeil and Frey (2000) do, so that the default alpha of
+        0.05 lies well inside the fitted tail.
+    """
     if warn:
         var_model.warn_too_few_exceedances(returns, threshold_percentile)
 
@@ -590,6 +593,7 @@ def get_cvar_evt(
     shape, scale, threshold, exceedance_probability = var_model.fit_gpd_tail(
         returns, threshold_percentile
     )
+    var_model.validate_evt_alpha(alpha, threshold_percentile, exceedance_probability)
 
     value_at_risk_loss = var_model.get_gpd_tail_loss(
         threshold, shape, scale, exceedance_probability, alpha

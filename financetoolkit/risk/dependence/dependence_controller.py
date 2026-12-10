@@ -226,6 +226,11 @@ class DependenceRisk:
         Notes:
         - Without a pair, every ticker is paired with the benchmark.
         - The formula shows the default empirical estimate with a q of 0.95.
+        - The Student-T copula here takes the Pearson correlation of the returns and the given `dof` (4 by default),
+        where `get_student_t_copula_parameters` fits the copula: its correlation is $$sin(pi * tau / 2)$$ of Kendall's
+        $$tau$$ and its degrees of freedom are fitted by maximum likelihood. Pass those fitted degrees of freedom as
+        `dof` for the tail dependence of the fitted copula; for elliptical returns the two correlations estimate the
+        same parameter.
 
         As an example:
 

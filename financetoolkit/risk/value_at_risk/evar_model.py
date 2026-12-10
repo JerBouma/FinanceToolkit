@@ -212,12 +212,20 @@ def get_entropic_risk_measure(
     Args:
         returns (pd.Series | pd.DataFrame): A Series or DataFrame of returns, optionally with
             a (period, date) index.
-        risk_aversion (float, optional): The risk aversion z, larger than 0. Defaults to 1.
+        risk_aversion (float, optional): The risk aversion z, larger than 0, in the units of the
+            returns. Defaults to 1, the default of Riskfolio-Lib and skfolio.
         alpha (float, optional): The tail probability. Defaults to 0.05.
         window_size (int | None, optional): The size of the rolling window. Defaults to None.
 
     Returns:
         pd.Series | pd.DataFrame | float: The ERM as a return, negative for a loss.
+
+    Notes:
+        For decimal daily returns, which move about 0.01 to 0.02 a day, a risk aversion of 1
+        makes exp(-Return / z) almost 1 for every return, so the ERM is close to
+        Mean + z * ln(alpha), about -ln(20) = -3.0 for every asset at an alpha of 0.05. A z of
+        the order of the standard deviation of the returns (0.01 for daily returns) measures
+        the tail; `get_evar_historic` picks the z with the smallest bound.
     """
     validate_alpha(alpha)
 

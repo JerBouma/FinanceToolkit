@@ -487,7 +487,7 @@ def fit_generalized_pareto(excesses: np.ndarray | pd.Series) -> tuple[float, flo
 
 def get_generalized_pareto_fit(
     returns: pd.Series | pd.DataFrame,
-    threshold_percentile: float = 0.95,
+    threshold_percentile: float = 0.90,
     threshold: float | None = None,
 ) -> pd.Series | pd.DataFrame:
     """
@@ -530,7 +530,7 @@ def get_generalized_pareto_fit(
     Args:
         returns (pd.Series | pd.DataFrame): A Series or Dataframe of returns.
         threshold_percentile (float, optional): The percentile of losses above which the GPD is fitted
-        (e.g. 0.95 fits the GPD on the worst 5% of losses). Defaults to 0.95.
+        (e.g. 0.90 fits the GPD on the worst 10% of losses). Defaults to 0.90.
         threshold (float | None, optional): A loss threshold as a positive decimal (0.03 fits the GPD to
         the losses beyond 3%), which replaces `threshold_percentile`. Defaults to None.
 
@@ -555,13 +555,13 @@ def get_generalized_pareto_fit(
     Which returns:
 
     ```
-    Threshold                  0.0207
-    Exceedances               50.0000
-    Exceedance Probability     0.0500
-    Shape (xi)                 0.3211
-    Scale (beta)               0.0077
-    Shape Standard Error       0.1868
-    Scale Standard Error       0.0018
+    Threshold                   0.0155
+    Exceedances               100.0000
+    Exceedance Probability      0.1000
+    Shape (xi)                  0.3109
+    Scale (beta)                0.0064
+    Shape Standard Error        0.1311
+    Scale Standard Error        0.0010
     dtype: float64
     ```
     """
@@ -629,14 +629,14 @@ def fit_gpd_tail(
     Args:
         returns (pd.DataFrame): A Dataframe of returns, one column per asset.
         threshold_percentile (float): The percentile of losses above which the GPD is
-        fitted (e.g. 0.95 fits the GPD on the worst 5% of losses).
+        fitted (e.g. 0.90 fits the GPD on the worst 10% of losses).
 
     Returns:
         tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]: The fitted shape (xi), scale
         (sigma), threshold (u) and exceedance probability, one value per column of `returns`,
         in the same order as `returns.columns`. The GPD fit needs at least 10 losses above
-        the threshold (MINIMUM_NUMBER_OF_EXCEEDANCES), so about 200 returns at the default
-        threshold percentile of 0.95; with fewer (e.g. a short sub-period) NaN is returned
+        the threshold (MINIMUM_NUMBER_OF_EXCEEDANCES), so about 100 returns at the default
+        threshold percentile of 0.90; with fewer (e.g. a short sub-period) NaN is returned
         for the shape, scale and exceedance probability of that column, see
         `warn_too_few_exceedances`.
     """
@@ -862,34 +862,46 @@ def warn_too_few_exceedances(
         )
 
 
-def validate_evt_alpha(alpha: float, threshold_percentile: float) -> None:
+def validate_evt_alpha(
+    alpha: float, threshold_percentile: float, exceedance_probability: np.ndarray
+) -> None:
     """
     Check that the Peak-over-Threshold VaR and CVaR are evaluated in the fitted tail, where
     the GPD describes the losses.
 
     The GPD only describes the losses beyond the threshold, so the quantile at `alpha`
-    must lie beyond it: `alpha` can be at most the exceedance probability
-    1 - `threshold_percentile`. Shared by `get_var_evt` and `cvar_model.get_cvar_evt`.
+    must lie beyond it: `alpha` can be at most the exceedance probability p, the share of
+    the losses above the threshold. That share is N_u / n, which lies a little below the
+    nominal 1 - `threshold_percentile` for many sample sizes (13 of 261 daily losses, 0.0498,
+    lie above their 95th percentile), so it is the share of the fitted sample that is
+    checked. Columns without a fit (NaN) are skipped. Shared by `get_var_evt` and
+    `cvar_model.get_cvar_evt`.
 
     Args:
         alpha (float): The tail probability (e.g., 0.05 for the 95% confidence level).
         threshold_percentile (float): The percentile of losses above which the GPD is fitted.
+        exceedance_probability (np.ndarray): The share of the losses above the threshold per
+            column, as returned by `fit_gpd_tail`.
 
     Raises:
-        ValueError: If `alpha` is larger than 1 - `threshold_percentile`.
+        ValueError: If `alpha` is larger than the exceedance probability of any column.
     """
-    if alpha > 1 - threshold_percentile + ALPHA_TOLERANCE:
+    exceedance_probability = np.asarray(exceedance_probability, dtype=float)
+    fitted = exceedance_probability[~np.isnan(exceedance_probability)]
+
+    if fitted.size and alpha > fitted.min() + ALPHA_TOLERANCE:
         raise InvalidArgumentError(
-            f"An alpha of {alpha} lies outside the tail fitted above the "
-            f"{threshold_percentile} threshold percentile. Use an alpha of at most "
-            f"{1 - threshold_percentile:.4g} or lower the threshold_percentile."
+            f"An alpha of {alpha} lies outside the tail fitted above the {threshold_percentile} "
+            f"threshold_percentile: only a share of {fitted.min():.4g} of the losses lies above that "
+            f"threshold, so the VaR would fall inside it. Use an alpha of at most {fitted.min():.4g} or "
+            f"a lower threshold_percentile, such as {round(1 - 2 * alpha, 4):g}."
         )
 
 
 def get_var_evt(
     returns: pd.Series | pd.DataFrame,
     alpha: float,
-    threshold_percentile: float = 0.95,
+    threshold_percentile: float = 0.90,
     warn: bool = True,
 ) -> pd.Series | pd.DataFrame:
     """
@@ -908,8 +920,7 @@ def get_var_evt(
 
     Where `u` is the loss threshold, `xi` and `sigma` the fitted GPD shape and scale (see
     `get_generalized_pareto_fit`) and `p` the fraction of losses above the threshold. The
-    formula extrapolates the tail beyond the threshold, so it only holds for
-    `alpha <= 1 - threshold_percentile`.
+    formula extrapolates the tail beyond the threshold, so it only holds for `alpha <= p`.
 
     For more information see:
 
@@ -923,9 +934,9 @@ def get_var_evt(
     Args:
         returns (pd.Series | pd.DataFrame): A Series or Dataframe of returns.
         alpha (float): The tail probability (e.g., 0.05 for the 95% confidence level). It needs
-        to be at most 1 - `threshold_percentile`.
+        to be at most the share of the losses above the threshold, about 1 - `threshold_percentile`.
         threshold_percentile (float, optional): The percentile of losses above which the GPD is
-        fitted (e.g. 0.95 fits the GPD on the worst 5% of losses). Defaults to 0.95.
+        fitted (e.g. 0.90 fits the GPD on the worst 10% of losses). Defaults to 0.90.
         warn (bool, optional): Whether to log the columns and periods with fewer than 10 losses
         above the threshold, for which the VaR is NaN (see `fit_gpd_tail`). Defaults to True.
 
@@ -934,11 +945,15 @@ def get_var_evt(
         otherwise as pd.Series or pd.DataFrame with time as index.
 
     Raises:
-        ValueError: If `alpha` is larger than 1 - `threshold_percentile`, where the VaR
-        would lie below the threshold the GPD is fitted above.
-    """
-    validate_evt_alpha(alpha, threshold_percentile)
+        ValueError: If `alpha` is larger than the share of the losses above the threshold,
+        where the VaR would lie below the threshold the GPD is fitted above.
 
+    Notes:
+        At alpha = 1 - threshold_percentile the EVT VaR is the threshold itself, the historic
+        VaR, so alpha is taken below it. The default threshold of 0.90 fits the GPD to about
+        the worst 10% of the losses, as McNeil and Frey (2000) do, so that the default alpha of
+        0.05 lies well inside the fitted tail.
+    """
     if warn:
         warn_too_few_exceedances(returns, threshold_percentile)
 
@@ -968,6 +983,7 @@ def get_var_evt(
     shape, scale, threshold, exceedance_probability = fit_gpd_tail(
         returns, threshold_percentile
     )
+    validate_evt_alpha(alpha, threshold_percentile, exceedance_probability)
 
     value_at_risk = -get_gpd_tail_loss(
         threshold, shape, scale, exceedance_probability, alpha

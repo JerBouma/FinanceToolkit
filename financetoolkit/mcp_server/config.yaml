@@ -2119,10 +2119,6 @@ method_defaults:
   # (rather than 25%) keep the tree readable. strike_price_range= asks for more.
   get_binomial_model:
     strike_price_range: 0.05
-  # Per million dollars traded, a large cap's price impact rounds to zero; per billion it
-  # does not. scale= asks for another unit.
-  get_amihud_illiquidity:
-    scale: 1000000000
   # Every simulated path is a column (2,048 by default); the unique price levels per
   # step are the same information in about 20 rows.
   get_stock_price_simulation:

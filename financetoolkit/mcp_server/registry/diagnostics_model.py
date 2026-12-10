@@ -65,6 +65,40 @@ PLAN_WORDS_PATTERN = re.compile(r"\b(?:plan|subscription|upgrad\w*)\b", re.IGNOR
 KEY_WORDS_PATTERN = re.compile(r"\b(?:api[ _]?key|key)\b", re.IGNORECASE)
 
 
+def shorten_reason(reason: str, maximum: int = MAXIMUM_REASON_LENGTH) -> str:
+    """
+    A reason cut to at most `maximum` characters where a sentence (or a clause before a
+    semicolon) ends, so it reads as whole sentences, or else where a word ends, with "..."
+    for what is left out. A cut at a sentence keeps at least half of the characters.
+
+    Args:
+        reason (str): The reason.
+        maximum (int, optional): The most characters to keep. Defaults to
+            MAXIMUM_REASON_LENGTH.
+
+    Returns:
+        str: The reason, unchanged when it is short enough.
+    """
+    if len(reason) <= maximum:
+        return reason
+
+    ends = [
+        match.start()
+        for match in SENTENCE_END_PATTERN.finditer(reason)
+        if maximum // 2 <= match.start() < maximum
+    ]
+    if ends:
+        return reason[: ends[-1]].rstrip(";,") + (
+            "" if reason[ends[-1] - 1] in ".!?" else "."
+        )
+
+    cut = reason[: maximum - 3]
+    if " " in cut:
+        cut = cut[: cut.rindex(" ")]
+
+    return cut.rstrip(" ,;:(") + "..."
+
+
 def without_fmp_offer(message: str) -> str:
     """
     A message of the package as an answer of the server gives it: without the sentences that
@@ -298,6 +332,8 @@ def call_input_info() -> list[str]:
 MISSING_DATA_PATTERN = re.compile(
     r"^No (?:\w+ )*data (?:is available|found) for\b|\bdoes not apply to\b"
     r"|^The following countries are not available for\b"
+    # The metrics a factor analysis cannot rank, left out of an answer for the others.
+    r"|\bleft out of the factor analysis\b"
     # A matrix of a handful of returns (1 and -1 for two), weights scaled to one and prices
     # left in another currency: an answer with data that reads otherwise.
     r"|\btoo few for a covariance or correlation\b|^The weights sum to\b"
@@ -423,7 +459,7 @@ def summarize_reasons(
         first_line = redact(message.strip().splitlines()[0])
 
         if len(first_line) > MAXIMUM_REASON_LENGTH:
-            first_line = first_line[: MAXIMUM_REASON_LENGTH - 3] + "..."
+            first_line = shorten_reason(first_line)
 
         if first_line not in reasons:
             reasons.append(first_line)

@@ -2690,3 +2690,36 @@ def test_whole_range_period_refuses_what_needs_several_periods(performance_modul
         performance_module.get_sharpe_ratio(period="all", growth=True)
     with pytest.raises(InvalidArgumentError, match="period='all'"):
         performance_module.get_correlation_matrix(period="all")
+
+
+@pytest.mark.parametrize(
+    ("method", "months"),
+    [("long_term_reversal", 60), ("seasonal", 60), ("off_season", 59)],
+)
+def test_momentum_beyond_the_history_is_explained(
+    performance_module, caplog, method, months
+):
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        momentum = performance_module.get_momentum(method=method)
+
+    assert momentum.empty
+    assert (
+        f"No momentum data is available for AAPL, MSFT: the {method.replace('_', ' ')} "
+        f"signal needs {months} monthly returns. There are 37 for each."
+    ) in caplog.text
+
+    caplog.clear()
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        performance_module.get_momentum()
+    assert "No momentum data" not in caplog.text
+
+
+def test_a_smoothing_index_beyond_the_history_is_explained(performance_module, caplog):
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        smoothing_index = performance_module.get_smoothing_index(period="yearly")
+
+    assert smoothing_index.isna().all().all()
+    assert (
+        "No smoothing index data is available for AAPL, MSFT: the moving average of order 2 "
+        "needs 6 yearly returns. There are 4 for each."
+    ) in caplog.text

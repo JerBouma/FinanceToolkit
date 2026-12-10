@@ -309,3 +309,32 @@ def test_style_returns_on_dates_the_toolkit_lacks_stay_in_date_order(
 
     assert rolling.index.is_monotonic_increasing
     assert extra_day in rolling.index
+
+
+def test_a_style_analysis_beyond_the_history_is_explained(caplog):
+    from financetoolkit import Toolkit
+
+    # Two yearly returns (2022 and the first day of 2023), too few for the weights of two styles.
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        historical=pd.read_pickle("tests/datasets/historical_dataset.pickle"),
+        convert_currency=False,
+        start_date="2021-06-01",
+        end_date="2023-01-01",
+        sleep_timer=False,
+    )
+    toolkit._daily_risk_free_rate = pd.read_pickle(
+        "tests/datasets/risk_free_rate.pickle"
+    )
+    toolkit._daily_treasury_data = pd.read_pickle("tests/datasets/treasury_data.pickle")
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        result = toolkit.performance.get_style_analysis(
+            "MSFT, Benchmark", period="yearly"
+        )
+
+    assert result.isna().all().all()
+    assert (
+        "No style analysis data is available for AAPL: the weights of 2 styles need 3 yearly "
+        "returns on dates the fund and every style have one. There are 2."
+    ) in caplog.text

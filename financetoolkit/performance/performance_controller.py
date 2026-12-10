@@ -63,6 +63,7 @@ from financetoolkit.utilities.statistics_model import (
     finalize_dataset,
     to_multi_index,
     to_period_index,
+    warn_about_short_histories,
     whole_range_period,
 )
 from financetoolkit.utilities.transform_model import transform_result
@@ -3065,6 +3066,21 @@ class Performance:
                     for fund in funds
                 }
             ).T
+            # Sharpe's weights need more returns than styles, on the dates the fund and every style have one.  # noqa: E501
+            warn_about_short_histories(
+                result.notna().any(axis=1),
+                pd.Series(
+                    {
+                        fund: len(returns[[fund, *style_tickers]].dropna())
+                        for fund in funds
+                    }
+                ),
+                "style analysis",
+                f"the weights of {len(style_tickers)} styles need {len(style_tickers) + 1} {period} "
+                "returns on dates the fund and every style have one",
+                "Pass an earlier start_date, fewer style_tickers or a shorter period, such as monthly.",
+                needed=len(style_tickers) + 1,
+            )
         else:
             result = pd.concat(
                 {
@@ -13995,12 +14011,31 @@ class Performance:
             method,
             (*characteristics_model.MOMENTUM_WINDOWS, "seasonal", "off_season"),
         )
+        returns = self._get_column("monthly", "Return", within_period=False)
         # Named Date here, as the monthly data is named so only once the daily data was retrieved.
         momentum = characteristics_model.get_momentum(
-            self._get_column("monthly", "Return", within_period=False),
-            method=method,
-            years=years,
+            returns, method=method, years=years
         ).rename_axis("Date")
+
+        # The month t - 12k of the last year back is the furthest a seasonal signal reaches, and the month before it the furthest of the off-season one.  # noqa: E501
+        months_needed = (
+            sum(characteristics_model.MOMENTUM_WINDOWS[method])
+            if method in characteristics_model.MOMENTUM_WINDOWS
+            else 12 * years[1] - (method == "off_season")
+        )
+        warn_about_short_histories(
+            momentum.notna().any(),
+            returns.notna().sum(),
+            "momentum",
+            f"the {method.replace('_', ' ')} signal needs {months_needed} monthly returns",
+            "Pass an earlier start_date"
+            + (
+                "."
+                if method in characteristics_model.MOMENTUM_WINDOWS
+                else " or fewer years."
+            ),
+            needed=months_needed,
+        )
 
         return finalize_dataset(
             dataset=momentum,
@@ -14745,6 +14780,16 @@ class Performance:
                 )
                 for ticker in returns.columns
             }
+        )
+
+        # The fit needs two returns per weight, so a short history leaves it NaN.
+        warn_about_short_histories(
+            smoothing_index.notna().any(),
+            returns.notna().sum(),
+            "smoothing index",
+            f"the moving average of order {order} needs {2 * (order + 1)} {period} returns",
+            "Pass an earlier start_date, a lower order or a shorter period, such as monthly.",
+            needed=2 * (order + 1),
         )
 
         return apply_rounding(

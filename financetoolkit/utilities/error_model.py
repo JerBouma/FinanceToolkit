@@ -285,7 +285,12 @@ def use_strict_errors() -> bool:
     )
 
 
-def get_tickers_from_arguments(args: tuple) -> str:
+# The methods that rank the tickers against each other (a cross-section), which never rank
+# the Benchmark or a Portfolio, so a failure names the tickers they rank only.
+CROSS_SECTION_METHODS = frozenset({"get_factor_analysis"})
+
+
+def get_tickers_from_arguments(args: tuple, ranked_only: bool = False) -> str:
     """
     Recovers the tickers a failing metric was calculating for, so that the error message
     names the companies involved rather than only the metric.
@@ -294,6 +299,9 @@ def get_tickers_from_arguments(args: tuple) -> str:
         args (tuple): the positional arguments the decorated function was called with.
             The first is the controller instance for every method this decorator is
             applied to.
+        ranked_only (bool, optional): Whether to leave out the Benchmark and a Portfolio,
+            for a method that ranks the tickers against each other and never ranks those
+            (`CROSS_SECTION_METHODS`). Defaults to False.
 
     Returns:
         str: " for " followed by a comma separated list of tickers, or an empty string
@@ -308,6 +316,10 @@ def get_tickers_from_arguments(args: tuple) -> str:
 
     if isinstance(tickers, str):
         return f" for {tickers}"
+    if isinstance(tickers, list) and ranked_only:
+        tickers = [
+            ticker for ticker in tickers if ticker not in ("Benchmark", "Portfolio")
+        ]
     if isinstance(tickers, list) and tickers:
         return " for " + ", ".join(str(ticker) for ticker in tickers)
 
@@ -443,7 +455,9 @@ def _report_failure(func, args: tuple, error: Exception) -> pd.Series:
     Raises:
         Exception: The error itself, when it is not reported.
     """
-    tickers = get_tickers_from_arguments(args)
+    tickers = get_tickers_from_arguments(
+        args, ranked_only=func.__name__ in CROSS_SECTION_METHODS
+    )
 
     if isinstance(error, ALWAYS_RAISED_ERRORS):
         logger.error(

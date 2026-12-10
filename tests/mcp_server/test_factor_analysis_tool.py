@@ -90,3 +90,49 @@ def test_search_metrics_finds_the_factor_analysis_as_predictive_power():
     assert "get_factor_analysis" in result.split("\n\n")[0] or (
         "get_factor_analysis" in result[:600]
     )
+
+
+@pytest.mark.parametrize("empty", [False, True])
+def test_a_parameter_no_metric_takes_is_named_as_ignored(monkeypatch, empty):
+    calls = []
+
+    def fake_call_method(
+        self, module_name, method_name, category, **kwargs
+    ):  # noqa: ARG001
+        calls.append(kwargs)
+        return (
+            pd.DataFrame()
+            if empty
+            else pd.DataFrame(
+                {"Mean IC": [0.05]},
+                index=pd.MultiIndex.from_tuples(
+                    [("get_relative_strength_index", "1 Month")]
+                ),
+            )
+        )
+
+    monkeypatch.setattr(ToolkitProvider, "call_method", fake_call_method)
+
+    # `metric` is a parameter of get_indicator_summary, sent with its own default value,
+    # and no metric of the technicals takes it: it is ignored with a note, whether or not
+    # the answer has data, rather than silently dropped.
+    result = asyncio.run(
+        mcp_controller.mcp.call_tool(
+            "momentum",
+            {
+                "indicator": "get_factor_analysis",
+                "tickers": "AAPL,MSFT,JNJ",
+                "metric": "get_relative_strength_index",
+                "window": 10,
+            },
+        )
+    )[0].text
+
+    assert "metric" not in calls[-1]
+    # window is a parameter of the indicators, so it is passed on to them.
+    assert calls[-1]["window"] == 10  # noqa: PLR2004
+    assert (
+        "`metric` is not used by `get_factor_analysis` and was ignored; did you mean "
+        "`metrics`?"
+    ) in result
+    assert ("No data available" in result) is empty

@@ -2311,7 +2311,7 @@ def _figarch_weights(phi: float, d: float, beta: float) -> np.ndarray:
     $$lambda(L) = 1 - (1 - Phi * L) * (1 - L)^d / (1 - Beta * L)$$:
 
     - c_k = pi_k - Phi * pi_(k-1), the coefficients of (1 - Phi L)(1 - L)^d (see _fractional_weights)
-    - g_0 = 1 and g_k = c_k + Beta * g_(k-1), the coefficients of that polynomial over (1 - Beta L)
+    - g_k = c_k + Beta * g_(k-1), the coefficients of that polynomial over (1 - Beta L), from $$g_0 = 1$$
     - lambda_k = -g_k, so lambda_1 = D + Phi - Beta
     """
     from scipy import signal  # noqa: PLC0415

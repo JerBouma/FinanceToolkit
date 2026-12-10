@@ -1729,13 +1729,12 @@ class StationarityEconometrics:
 
         The formula for the fractional difference is as follows:
 
-        - omega_0 = 1
         - omega_k = -omega_{k-1} * (d - k + 1) / k
         - FFD_t = sum(k=0..L, omega_k * X(t-k))
         - Expanding_t = sum(k=0..t, omega_k * X(t-k))
         - Weight Loss_t = sum(j=t+1..n-1, abs(omega_j)) / sum(j=0..n-1, abs(omega_j))
 
-        Where $$X_t$$ is the log price and $$omega_k$$ are the binomial weights of $$(1 - L)^d$$ (Hosking, 1981). The
+        Where $$X_t$$ is the log price and $$omega_k$$ are the binomial weights of $$(1 - L)^d$$ (Hosking, 1981), starting at $$omega_0 = 1$$. The
         fixed-width
         window (FFD) sums up to L, the last lag whose weight is at least the threshold in absolute value, so every
         date has the same weights. The expanding window sums over the whole history up to t and is kept from the first

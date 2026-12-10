@@ -862,8 +862,33 @@ def warn_too_few_exceedances(
         )
 
 
+def get_tail_share(returns: pd.DataFrame, threshold: np.ndarray) -> np.ndarray:
+    """
+    The share of the losses of each column at or above the last loss at its threshold: the
+    tail the quantile at the threshold percentile reaches, counting equal losses at the
+    threshold and the loss the interpolated threshold lies just above.
+
+    Args:
+        returns (pd.DataFrame): The returns, one column per asset.
+        threshold (np.ndarray): The loss threshold per column, as returned by `fit_gpd_tail`.
+
+    Returns:
+        np.ndarray: The share per column, NaN for a column without losses or threshold.
+    """
+    shares = []
+    for position, column in enumerate(returns.columns):
+        losses = -returns[column].dropna().to_numpy(dtype=float)
+        below = losses[losses <= threshold[position]]
+        shares.append(np.mean(losses >= below.max()) if below.size else np.nan)
+
+    return np.asarray(shares, dtype=float)
+
+
 def validate_evt_alpha(
-    alpha: float, threshold_percentile: float, exceedance_probability: np.ndarray
+    alpha: float,
+    threshold_percentile: float,
+    exceedance_probability: np.ndarray,
+    tail_share: np.ndarray | None = None,
 ) -> None:
     """
     Check that the Peak-over-Threshold VaR and CVaR are evaluated in the fitted tail, where
@@ -874,22 +899,35 @@ def validate_evt_alpha(
     the losses above the threshold. That share is N_u / n, which lies a little below the
     nominal 1 - `threshold_percentile` for many sample sizes (13 of 261 daily losses, 0.0498,
     lie above their 95th percentile), so it is the share of the fitted sample that is
-    checked. Columns without a fit (NaN) are skipped. Shared by `get_var_evt` and
-    `cvar_model.get_cvar_evt`.
+    checked. The threshold is an interpolated percentile and the exceedances lie strictly
+    above it, so with a threshold_percentile of exactly 1 - `alpha` that share can fall just
+    below `alpha` (one loss short, or more with equal losses at the threshold) while the
+    quantile at `alpha` is still the threshold itself. So `alpha` may reach the share of the
+    losses at or above the last loss at the threshold (`tail_share`). Columns without a fit
+    (NaN) are skipped. Shared by `get_var_evt` and `cvar_model.get_cvar_evt`.
 
     Args:
         alpha (float): The tail probability (e.g., 0.05 for the 95% confidence level).
         threshold_percentile (float): The percentile of losses above which the GPD is fitted.
         exceedance_probability (np.ndarray): The share of the losses above the threshold per
             column, as returned by `fit_gpd_tail`.
+        tail_share (np.ndarray | None, optional): The share of the losses at or above the last
+            loss at the threshold per column, as returned by `get_tail_share`. Defaults to None,
+            which checks against the exceedance probability alone.
 
     Raises:
         ValueError: If `alpha` is larger than the exceedance probability of any column.
     """
     exceedance_probability = np.asarray(exceedance_probability, dtype=float)
-    fitted = exceedance_probability[~np.isnan(exceedance_probability)]
+    reach = (
+        np.fmax(np.asarray(tail_share, dtype=float), exceedance_probability)
+        if tail_share is not None
+        else exceedance_probability
+    )
+    fitted = ~np.isnan(exceedance_probability)
 
-    if fitted.size and alpha > fitted.min() + ALPHA_TOLERANCE:
+    if fitted.any() and np.any(alpha > reach[fitted] + ALPHA_TOLERANCE):
+        fitted = reach[fitted]
         raise InvalidArgumentError(
             f"An alpha of {alpha} lies outside the tail fitted above the {threshold_percentile} "
             f"threshold_percentile: only a share of {fitted.min():.4g} of the losses lies above that "
@@ -983,7 +1021,12 @@ def get_var_evt(
     shape, scale, threshold, exceedance_probability = fit_gpd_tail(
         returns, threshold_percentile
     )
-    validate_evt_alpha(alpha, threshold_percentile, exceedance_probability)
+    validate_evt_alpha(
+        alpha,
+        threshold_percentile,
+        exceedance_probability,
+        get_tail_share(returns, threshold),
+    )
 
     value_at_risk = -get_gpd_tail_loss(
         threshold, shape, scale, exceedance_probability, alpha

@@ -1321,20 +1321,20 @@ class ValueAtRiskRisk:
             end_date="2025-12-31",
         )
 
-        toolkit.risk.get_generalized_pareto_fit(threshold_percentile=0.95)
+        toolkit.risk.get_generalized_pareto_fit()
         ```
 
         Which returns:
 
-        |                        |   BTCUSD |   ^GSPC |   GCUSD |   Benchmark |
-        |:-----------------------|---------:|--------:|--------:|------------:|
-        | Threshold              |   0.0476 |  0.0165 |  0.0159 |      0.0166 |
-        | Exceedances            |  92      | 63      | 65      |     63      |
-        | Exceedance Probability |   0.0504 |  0.0502 |  0.05   |      0.0502 |
-        | Shape (xi)             |   0.0339 |  0.023  | -0.019  |      0.073  |
-        | Scale (beta)           |   0.0219 |  0.0081 |  0.008  |      0.0076 |
-        | Shape Standard Error   |   0.1078 |  0.1289 |  0.1217 |      0.1352 |
-        | Scale Standard Error   |   0.0033 |  0.0015 |  0.0014 |      0.0014 |
+        |                        |   BTCUSD |    ^GSPC |    GCUSD |   Benchmark |
+        |:-----------------------|---------:|---------:|---------:|------------:|
+        | Threshold              |   0.0315 |   0.0116 |   0.0113 |      0.0118 |
+        | Exceedances            | 183      | 126      | 130      |    126      |
+        | Exceedance Probability |   0.1003 |   0.1005 |   0.1    |      0.1005 |
+        | Shape (xi)             |   0.0296 |   0.0425 |   0.0318 |      0.0893 |
+        | Scale (beta)           |   0.022  |   0.0074 |   0.0071 |      0.0069 |
+        | Shape Standard Error   |   0.0761 |   0.0929 |   0.0905 |      0.097  |
+        | Scale Standard Error   |   0.0023 |   0.001  |   0.0009 |      0.0009 |
         """
         period = period if period else "daily"
 

@@ -593,7 +593,12 @@ def get_cvar_evt(
     shape, scale, threshold, exceedance_probability = var_model.fit_gpd_tail(
         returns, threshold_percentile
     )
-    var_model.validate_evt_alpha(alpha, threshold_percentile, exceedance_probability)
+    var_model.validate_evt_alpha(
+        alpha,
+        threshold_percentile,
+        exceedance_probability,
+        var_model.get_tail_share(returns, threshold),
+    )
 
     value_at_risk_loss = var_model.get_gpd_tail_loss(
         threshold, shape, scale, exceedance_probability, alpha

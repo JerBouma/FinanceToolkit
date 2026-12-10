@@ -941,9 +941,14 @@ def test_get_var_garch_filtered_rolling_uses_the_window_of_each_date():
 def test_get_var_evt_checks_alpha_against_the_share_of_losses_above_the_threshold():
     returns = pd.Series(stats.t.rvs(4, size=261, random_state=7) * 0.01)
 
-    # 13 of 261 losses (0.0498) lie above the 95th percentile, so an alpha of 0.05 lies inside it.  # noqa: E501
+    # 13 of 261 losses (0.0498) lie above the interpolated 95th percentile: within one loss of
+    # an alpha of 0.05, so a threshold_percentile of 1 - alpha is accepted.
+    assert np.isfinite(
+        var_model.get_var_evt(returns, alpha=0.05, threshold_percentile=0.95).iloc[0]
+    )
+    # Two losses short of the alpha lies inside the threshold.
     with pytest.raises(ValueError, match="threshold_percentile"):
-        var_model.get_var_evt(returns, alpha=0.05, threshold_percentile=0.95)
+        var_model.get_var_evt(returns, alpha=0.0575, threshold_percentile=0.95)
 
     # The default threshold of 0.90 leaves the default alpha inside the fitted tail.
     assert np.isfinite(var_model.get_var_evt(returns, alpha=0.05).iloc[0])

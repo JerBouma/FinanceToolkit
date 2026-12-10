@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from financetoolkit.econometrics import helpers
 from financetoolkit.econometrics.stationarity import unitroot_model
 
 # The simulated break sits at index 150, so the last pre-break index is expected.
@@ -558,5 +559,5 @@ def test_is_singular_design():
     rng = np.random.default_rng(0)
     independent = np.column_stack([np.ones(30), rng.standard_normal(30)])
     dependent = np.column_stack([np.ones(30), np.full(30, 2.0)])
-    assert not unitroot_model.is_singular_design(np.linalg.qr(independent, mode="r"))
-    assert unitroot_model.is_singular_design(np.linalg.qr(dependent, mode="r"))
+    assert not helpers.is_singular_design(np.linalg.qr(independent, mode="r"))
+    assert helpers.is_singular_design(np.linalg.qr(dependent, mode="r"))

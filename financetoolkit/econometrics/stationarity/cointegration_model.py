@@ -7,7 +7,10 @@ import warnings
 import numpy as np
 import pandas as pd
 
-from financetoolkit.econometrics.helpers import import_optional
+from financetoolkit.econometrics.helpers import (
+    get_degenerate_pair_reason,
+    import_optional,
+)
 from financetoolkit.econometrics.stationarity.unitroot_model import (
     MINIMUM_TEST_OBSERVATIONS,
     default_max_lag,
@@ -30,47 +33,6 @@ SIGNIFICANCE_LEVEL = 0.05
 # The R-squared of the cointegrating regression from which statsmodels' coint treats the two
 # series as (almost) perfectly collinear: 1 - 100 x the square root of machine precision.
 COLLINEAR_R_SQUARED = 1 - 100 * np.sqrt(np.finfo(float).eps)
-
-# The share of the variance of the dependent series left in the residuals at or below which the
-# cointegrating regression counts as an exact fit: only rounding errors are left, so a unit root
-# test on them gives an arbitrary (often infinite) statistic.
-EXACT_FIT_RESIDUAL_SHARE = np.finfo(float).eps
-
-
-def get_degenerate_pair_reason(
-    dependent: np.ndarray, independent: np.ndarray
-) -> str | None:
-    """
-    Check whether a pair of series leaves a residual-based cointegration test nothing to test:
-    a constant series, or two series that are exactly collinear.
-
-    The pair is exactly collinear when the OLS regression of the dependent on the independent
-    series and a constant leaves at most `EXACT_FIT_RESIDUAL_SHARE` of the variance of the
-    dependent series in its residuals:
-
-    - 1 - R^2 = sum(hat(u_t)^2) / sum((A_t - mean(A))^2)
-
-    with $$hat(u_t)$$ the residuals and $$A_t$$ the dependent series. Its residuals are then only
-    rounding errors, on which a unit root test returns an arbitrary statistic (an infinite
-    Engle-Granger statistic with a p-value of 0 for a series and twice itself).
-
-    Args:
-        dependent (np.ndarray): The dependent series, without missing values.
-        independent (np.ndarray): The independent series, without missing values.
-
-    Returns:
-        str | None: Why the pair cannot be tested, or None when it can.
-    """
-    if np.ptp(dependent) == 0 or np.ptp(independent) == 0:
-        return "a series is constant, so there is no relation to test"
-
-    design = np.column_stack([np.ones(len(independent)), independent])
-    residuals = dependent - design @ np.linalg.lstsq(design, dependent, rcond=None)[0]
-    deviations = dependent - dependent.mean()
-    if residuals @ residuals <= EXACT_FIT_RESIDUAL_SHARE * (deviations @ deviations):
-        return "the series are exactly collinear, so the spread has no variance to test"
-
-    return None
 
 
 def get_engle_granger_cointegration(

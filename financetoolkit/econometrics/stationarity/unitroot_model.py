@@ -7,7 +7,7 @@ import warnings
 import numpy as np
 import pandas as pd
 
-from financetoolkit.econometrics.helpers import import_optional
+from financetoolkit.econometrics.helpers import import_optional, is_singular_design
 from financetoolkit.econometrics.least_squares_model import fit_least_squares
 from financetoolkit.utilities.error_model import InvalidArgumentError
 from financetoolkit.utilities.statistics_model import newey_west_long_run_variance
@@ -43,32 +43,6 @@ def default_max_lag(observations: int) -> int:
     schwert = int(np.ceil(12 * (observations / 100) ** (1 / 4)))
 
     return max(0, min(schwert, (observations - 5) // 3))
-
-
-# The smallest diagonal element of the triangular factor of an ADF design, relative to the
-# largest, at which the columns count as independent. Below it the regression is (nearly)
-# singular and the test falls back to statsmodels, whose pseudo-inverse handles that case.
-ADF_RANK_TOLERANCE = 1e-10
-
-
-def is_singular_design(triangle: np.ndarray) -> bool:
-    """
-    Check whether the columns of a regression design are (nearly) linearly dependent, so that
-    its coefficients are not identified.
-
-    With the design decomposed as $$X = Q * R$$, it counts as singular when the smallest absolute
-    diagonal element of the triangular factor R is at most `ADF_RANK_TOLERANCE` times the
-    largest.
-
-    Args:
-        triangle (np.ndarray): The triangular factor R of the QR decomposition of the design.
-
-    Returns:
-        bool: True when the design is (nearly) singular.
-    """
-    diagonal = np.abs(np.diag(triangle))
-
-    return bool(diagonal.min() <= ADF_RANK_TOLERANCE * diagonal.max())
 
 
 def get_adf_regression(

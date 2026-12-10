@@ -1411,3 +1411,43 @@ def test_garch_fit_on_few_returns_warns_that_its_weights_are_unreliable(caplog):
     assert any(
         "fitted to 12 returns, fewer than 50" in message for message in caplog.messages
     )
+
+
+def test_fit_on_the_stationarity_wall_converges_onto_it(risk_module):
+    # On the 36 monthly AAPL returns the GJR-GARCH maximum lies on Alpha + Gamma / 2 + Beta = 1.
+    # A search started short of that wall, and fits on returns that differ by floating-point
+    # noise, all end on the same constrained maximum.
+    returns = risk_module._get_returns("monthly", False)["AAPL"].dropna().to_numpy()
+    weights = garch_model.get_gjr_garch_weights(returns)
+    assert weights[1] + weights[2] / 2 + weights[3] == pytest.approx(1, abs=1e-6)
+
+    def objective(parameters):
+        if (
+            garch_model._admissibility_margins("gjr", parameters, "normal", ()).min()
+            <= 0
+        ):
+            return np.inf
+        return garch_model.gjr_garch_log_maximization(parameters, returns, len(returns))
+
+    short_of_the_wall = [weights[0], 0.1622, 0.3714, 1 - 1e-4 - 0.1622 - 0.3714 / 2]
+    restarted = garch_model._fit_multi_start(
+        objective,
+        [(1e-12, 2 * float(np.var(returns))), (1e-9, 1), (-1, 1), (1e-9, 1)],
+        short_of_the_wall,
+        "GJR-GARCH",
+        number_of_points=0,
+        gradient=lambda parameters: garch_model._log_maximization_gradient(
+            parameters, returns, len(returns), "gjr"
+        ),
+        constraints=lambda parameters: garch_model._admissibility_margins(
+            "gjr", parameters, "normal", ()
+        ),
+    )
+    np.testing.assert_allclose(restarted[1:], weights[1:], atol=1e-6)
+
+    rng = np.random.default_rng(0)
+    for _ in range(3):
+        noisy = returns * (1 + 1e-12 * rng.standard_normal(len(returns)))
+        np.testing.assert_allclose(
+            garch_model.get_gjr_garch_weights(noisy)[1:], weights[1:], atol=1e-6
+        )

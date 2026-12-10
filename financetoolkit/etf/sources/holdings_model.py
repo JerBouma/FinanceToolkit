@@ -18,7 +18,9 @@ def get_prices(
     """
     Retrieve the daily close of other tickers, such as a fund's holdings or an index.
 
-    The traded (split-adjusted) close is used, as an index level is a price index.
+    The traded (split-adjusted) close is used, as an index level is a price index. The
+    dividends are not retrieved, as the close does not hold them: that saves a request per
+    ticker, which counts for a fund of over a thousand holdings.
 
     Args:
         tickers (list[str]): The tickers.
@@ -30,7 +32,9 @@ def get_prices(
     Returns:
         pd.DataFrame: The daily close per ticker (columns), without rows when there are no prices.
     """
-    historical = other_toolkit(tickers, start, end).get_historical_data(period="daily")
+    historical = other_toolkit(tickers, start, end).get_historical_data(
+        period="daily", include_dividends=False
+    )
     if historical.empty:
         return pd.DataFrame(columns=tickers)
     close = historical["Close"]

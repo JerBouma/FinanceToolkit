@@ -1623,6 +1623,8 @@ class DrawdownRisk:
         high is the variant StockCharts popularised. While fewer than window observations are available, the high is
         taken over the observations so far, so periods shorter than the window still have a value.
         - The result is a decimal (0.05 is a root mean squared drawdown of 5%), where Martin quotes percentages.
+        - Martin averages the squared drawdowns over the n observations; quantstats' `ulcer_index` divides by n - 1, which
+        gives a slightly larger value.
         - Without compounding the drawdowns are the absolute declines of 1 plus the summed returns from their high,
         $$Wealth_t - Highest High_t$$, with $$Wealth_t$$ 1 plus the sum of the returns up to t, instead of the relative
         ones.

@@ -1775,7 +1775,7 @@ class Performance:
     def get_factor_asset_correlations(
         self,
         period: str | None = None,
-        factors_to_calculate: list[str] | None = None,
+        factors_to_calculate: str | list[str] | None = None,
         region: str = "United States",
         rounding: int | None = None,
         transform: str | list[str] | None = None,
@@ -1821,7 +1821,8 @@ class Performance:
             period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
                 "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
                 is initialised with quarterly=True, otherwise "yearly".
-            factors_to_calculate (list of str, optional): List of factors to calculate scores and residuals for.
+            factors_to_calculate (str | list[str], optional): A factor or a list of factors to calculate scores and
+                residuals for.
                 Defaults to ["Mkt-RF", "SMB", "HML", "RMW", "CMA"].
             region (str, optional): The region whose factors to use (the factors of Ken French's library
                 for that region's stocks). Options are: "United States", "Developed", "Developed ex US",
@@ -1869,9 +1870,9 @@ class Performance:
         """
 
         factors_to_calculate = (
-            factors_to_calculate
-            if factors_to_calculate
-            else ["Mkt-RF", "SMB", "HML", "RMW", "CMA"]
+            [factors_to_calculate]
+            if isinstance(factors_to_calculate, str)
+            else factors_to_calculate or ["Mkt-RF", "SMB", "HML", "RMW", "CMA"]
         )
 
         for factor in factors_to_calculate:
@@ -1943,7 +1944,7 @@ class Performance:
     def get_factor_correlations(
         self,
         period: str | None = None,
-        factors_to_calculate: list[str] | None = None,
+        factors_to_calculate: str | list[str] | None = None,
         exclude_risk_free: bool = True,
         region: str = "United States",
         rounding: int | None = None,
@@ -1982,10 +1983,12 @@ class Performance:
           https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html
 
         Args:
-            period (str, optional): The period to use for the calculation. Options are: "daily", "weekly", "monthly",
-                "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "quarterly" if the Toolkit
-                is initialised with quarterly=True, otherwise "yearly".
-            factors_to_calculate (list of str, optional): List of factors to calculate scores and residuals for.
+            period (str, optional): The period to use for the calculation, each period's correlation taken over its
+                daily factor returns. Options are: "weekly", "monthly", "quarterly", "yearly", "all" (one value over the
+                whole date range). Defaults to "quarterly" if the Toolkit is initialised with quarterly=True, otherwise
+                "yearly".
+            factors_to_calculate (str | list[str], optional): A factor or a list of factors to calculate scores and
+                residuals for.
                 Defaults to ["Mkt-RF", "SMB", "HML", "RMW", "CMA"].
             exclude_risk_free (bool, optional): Whether to exclude the risk-free rate from the results. Defaults to True.
             region (str, optional): The region whose factors to use (the factors of Ken French's library
@@ -2032,9 +2035,9 @@ class Performance:
         | (Period('2025', 'Y-DEC'), 'CMA')    |   0.0586 |  0.2143 |  0.2218 |  0.0657 | 1      |
         """
         factors_to_calculate = (
-            factors_to_calculate
-            if factors_to_calculate
-            else ["Mkt-RF", "SMB", "HML", "RMW", "CMA"]
+            [factors_to_calculate]
+            if isinstance(factors_to_calculate, str)
+            else factors_to_calculate or ["Mkt-RF", "SMB", "HML", "RMW", "CMA"]
         )
 
         for factor in factors_to_calculate:
@@ -2044,6 +2047,10 @@ class Performance:
                 )
 
         period = period if period else "quarterly" if self._quarterly else "yearly"
+        # A day has a single factor return, so a correlation needs at least a week of them.
+        check_period(
+            period, ("weekly", "monthly", "quarterly", "yearly", WHOLE_RANGE_PERIOD)
+        )
 
         factors_to_calculate = (
             factors_to_calculate + ["RF"]
@@ -2096,7 +2103,7 @@ class Performance:
         self,
         period: str | None = None,
         method: str = "multi",
-        factors_to_calculate: list[str] | None = None,
+        factors_to_calculate: str | list[str] | None = None,
         include_daily_residuals: bool = False,
         region: str = "United States",
         model: str = "fama_french",
@@ -2197,7 +2204,8 @@ class Performance:
                 initialised with quarterly=True, otherwise "yearly".
             method (str, optional): The regression. Options are: "multi" (one regression on all factors
                 together), "simple" (a separate regression per factor). Defaults to "multi".
-            factors_to_calculate (list of str, optional): List of factors to calculate scores and residuals for.
+            factors_to_calculate (str | list[str], optional): A factor or a list of factors to calculate scores and
+                residuals for.
                 Options are: "Mkt-RF", "SMB", "HML", "RMW", "CMA" for the Fama and French model and "MKT", "ME",
                 "IA", "ROE", "EG" (q5 only) for the q-factor models. Defaults to None, which takes every factor
                 of the model.
@@ -2302,7 +2310,9 @@ class Performance:
             )
 
         factors_to_calculate = (
-            factors_to_calculate if factors_to_calculate else model_factors
+            [factors_to_calculate]
+            if isinstance(factors_to_calculate, str)
+            else factors_to_calculate or model_factors
         )
 
         for factor in factors_to_calculate:
@@ -2542,7 +2552,7 @@ class Performance:
     @handle_errors
     def get_grs_test(
         self,
-        factors_to_calculate: list[str] | None = None,
+        factors_to_calculate: str | list[str] | None = None,
         region: str = "United States",
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
@@ -2591,8 +2601,8 @@ class Performance:
         - statsmodels, OLS: https://www.statsmodels.org/stable/generated/statsmodels.regression.linear_model.OLS.html
 
         Args:
-            factors_to_calculate (list[str] | None, optional): The factors. Options are: "Mkt-RF", "SMB", "HML",
-                "RMW", "CMA". Defaults to None, which takes all five; ["Mkt-RF"] tests the CAPM
+            factors_to_calculate (str | list[str] | None, optional): A factor or a list of factors. Options are:
+                "Mkt-RF", "SMB", "HML", "RMW", "CMA". Defaults to None, which takes all five; ["Mkt-RF"] tests the CAPM
                 and ["Mkt-RF", "SMB", "HML"] the three-factor model.
             region (str, optional): The region whose factors to use (the factors of Ken French's library
                 for that region's stocks). Options are: "United States", "Developed", "Developed ex US",
@@ -2648,9 +2658,9 @@ class Performance:
         | Factors                                 |    3      |
         """
         factors = (
-            factors_to_calculate
-            if factors_to_calculate
-            else ["Mkt-RF", "SMB", "HML", "RMW", "CMA"]
+            [factors_to_calculate]
+            if isinstance(factors_to_calculate, str)
+            else factors_to_calculate or ["Mkt-RF", "SMB", "HML", "RMW", "CMA"]
         )
 
         for factor in factors:

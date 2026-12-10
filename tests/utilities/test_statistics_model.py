@@ -1280,6 +1280,19 @@ def test_whole_range_period_labels_one_value_by_the_dates_of_the_range():
         example.get_mean(period="all", growth=True)
 
 
+def test_finalize_dataset_puts_dates_of_series_combined_side_by_side_in_order():
+    first = pd.Series([1.0, 2.0], index=pd.to_datetime(["2026-12-07", "2026-12-09"]))
+    second = pd.Series([3.0, 4.0], index=pd.to_datetime(["2026-11-26", "2026-12-08"]))
+    combined = pd.concat({"United States": first, "Germany": second}, axis=1)
+
+    result = statistics_model.finalize_dataset(
+        combined, None, None, default_rounding=4, axis="rows", row_slice=True
+    )
+
+    assert result.index.is_monotonic_increasing
+    assert result.tail(1)["United States"].iloc[0] == 2.0
+
+
 def test_a_history_too_short_for_an_indicator_is_named(caplog):
     from financetoolkit.mcp_server.registry.diagnostics_model import (
         MISSING_DATA_PATTERN,

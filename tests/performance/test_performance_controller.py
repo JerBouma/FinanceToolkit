@@ -2785,6 +2785,20 @@ def test_the_rolling_treynor_ratio_is_the_mean_excess_return_over_the_window_bet
         assert rolling[ticker].iloc[-1] == pytest.approx(expected, rel=1e-6)
 
 
+def test_factor_correlations_refuse_a_day_and_read_a_single_factor(
+    performance_module,
+):
+    # A day has a single factor return: no correlation within it.
+    with pytest.raises(InvalidArgumentError, match="weekly"):
+        performance_module.get_factor_correlations(period="daily")
+
+    # A factor given as text is that factor, not its letters.
+    with pytest.raises(InvalidArgumentError, match="Factor XYZ "):
+        performance_module.get_factor_correlations(factors_to_calculate="XYZ")
+    with pytest.raises(InvalidArgumentError, match="Factor XYZ "):
+        performance_module.get_fama_and_french_model(factors_to_calculate="XYZ")
+
+
 @pytest.mark.parametrize(
     ("method", "months"),
     [("long_term_reversal", 60), ("seasonal", 60), ("off_season", 59)],

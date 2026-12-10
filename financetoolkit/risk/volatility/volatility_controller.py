@@ -307,18 +307,16 @@ class VolatilityRisk:
         can show (Ding, Granger and Engle, 1993).
 
         The formula for the Fractionally Integrated GARCH starts from the fractional difference $$(1 - L)^D$$ of Granger
-        and Joyeux (1980) and Hosking (1981), with L the lag operator and D between 0 and 1, whose weights $$pi_k$$ decay
-        hyperbolically:
+        and Joyeux (1980) and Hosking (1981), with L the lag operator and D between 0 and 1, whose weights $$pi_k$$ start at
+        $$pi_0 = 1$$ and decay hyperbolically:
 
-        - pi_0 = 1
         - pi_k = pi_{k-1} * (k - 1 - D) / k
 
         Combined with the ARCH parameter $$phi$$ and the GARCH parameter $$beta$$, these weights give the weight
-        $$lambda_k$$ of the squared shock k periods back, through the coefficients $$c_k$$ and $$g_k$$ of
+        $$lambda_k$$ of the squared shock k periods back, through the coefficients $$c_k$$ and $$g_k$$ (with $$g_0 = 1$$) of
         $$(1 - phi * L) * (1 - L)^D / (1 - beta * L)$$:
 
         - c_k = pi_k - phi * pi_{k-1}
-        - g_0 = 1
         - g_k = c_k + beta * g_{k-1}
         - lambda_k = -g_k
 

@@ -119,10 +119,9 @@ def get_amortization_schedule(
     - Interest(k) = Balance(k - 1) * r
     - Principal(k) = Payment - Interest(k)
     - Balance(k) = Balance(k - 1) - Principal(k)
-    - Balance(0) = L
 
-    Where L is the principal, r = annual rate / payments per year and Payment the annuity
-    payment of `get_loan_payment`. The balance after the last payment is zero.
+    Where L is the principal, the balance before the first payment, r = annual rate / payments
+    per year and Payment the annuity payment of `get_loan_payment`. The balance after the last payment is zero.
 
     Args:
         principal (float): The amount borrowed.

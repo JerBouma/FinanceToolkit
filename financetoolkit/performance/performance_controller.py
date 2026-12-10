@@ -4893,16 +4893,6 @@ class Performance:
 
         - Calmar Ratio = Return / abs(Maximum Drawdown)
 
-        The annualized Calmar Ratio is the definition of the reference libraries instead, one value per ticker over
-        the whole date range. The formula for the annualized Calmar Ratio is as follows:
-
-        - Calmar Ratio = Annualized Return / abs(Maximum Drawdown)
-        - Annualized Return = prod(i=1..N, 1 + Daily Return_i)^(Observations per Year / N) - 1
-
-        Where both are measured over the daily returns of the whole date range, N is their number and
-        the observations per year are 252 (365 for a ticker that trades on weekends, such as a
-        cryptocurrency). Young (1991) measured it over the last 36 months.
-
         A higher Calmar Ratio means more return for each unit of the deepest loss along the way. As it rests on a
         single drawdown, one bad episode decides the ratio of a whole period.
 
@@ -4960,7 +4950,7 @@ class Performance:
 
         Notes:
         - The annualized method agrees with PerformanceAnalytics' CalmarRatio, empyrical's `calmar_ratio` and quantstats'
-        calmar on the daily returns (252 observations a year). ffn (`calc_calmar_ratio`) counts the years of the
+        calmar on the daily returns (252 observations a year, 365 for a ticker that trades on weekends). ffn (`calc_calmar_ratio`) counts the years of the
         annualized return in calendar days, which differs slightly.
         - For a rolling period, `period` instead sets the frequency of the returns themselves and the ratio is
         computed over a rolling window of `rolling` such returns. The return is that of the window, compounded,

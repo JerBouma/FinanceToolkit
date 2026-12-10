@@ -229,6 +229,10 @@ def get_model_yields(
           A = [2γ e^((a + γ)T/2) / ((γ + a)(e^(γT) - 1) + 2γ)]^(2ab/σ²), evaluated with
           e^(-γT) in place of e^(γT) so that it holds for any speed and maturity
 
+    Referenced against:
+    - QuantLib, Vasicek.discountBond (vasicek): https://www.quantlib.org/reference/class_quant_lib_1_1_vasicek.html
+    - QuantLib, CoxIngersollRoss.discountBond (cir): https://www.quantlib.org/reference/class_quant_lib_1_1_cox_ingersoll_ross.html
+
     Args:
         maturities (np.ndarray): The maturities in years.
         model (str): The model. Options are: "vasicek" (Vasicek, 1977), "cir"

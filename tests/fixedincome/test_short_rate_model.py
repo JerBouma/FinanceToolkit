@@ -771,3 +771,29 @@ def test_calibrating_a_flat_history_says_why():
 
     with pytest.raises(ValueError, match="does not move"):
         short_rate_model.calibrate_short_rate_model(rates)
+
+
+# QuantLib 1.44 references: CoxIngersollRoss(r0=0.035, θ=0.03, k=0.15, σ=0.05) and
+# Vasicek(r0=0.03, a=0.1, b=0.04, σ=0.01, λ=0), discountBond(0, T, r0).
+@pytest.mark.parametrize(
+    "model, parameters, prices",
+    [
+        (
+            "cir",
+            (0.15, 0.03, 0.05, 0.035),
+            [0.9913113350492055, 0.965962668283304, 0.8465836312378812]
+            + [0.7255534914754349, 0.40653386987542733],
+        ),
+        (
+            "vasicek",
+            (0.1, 0.04, 0.01, 0.03),
+            [0.9924975493302373, 0.9699912105378484, 0.8528283471519164]
+            + [0.7200868983651614, 0.3587742319068602],
+        ),
+    ],
+)
+def test_model_yields_match_quantlib_discount_bonds(model, parameters, prices):
+    maturities = np.array([0.25, 1.0, 5.0, 10.0, 30.0])
+    yields = short_rate_model.get_model_yields(maturities, model, *parameters)
+
+    np.testing.assert_allclose(np.exp(-yields * maturities), prices, rtol=1e-13)

@@ -3385,6 +3385,44 @@ def test_characteristic_methods_reject_an_unknown_method(ratios_module):
             getattr(ratios_module, name)(method="unknown")
 
 
+def test_map_period_data_to_daily_data_does_not_carry_stale_figures(caplog):
+    from financetoolkit.ratios.helpers import map_period_data_to_daily_data
+
+    periods = pd.period_range("2020Q1", "2023Q4", freq="Q")
+    period_data = pd.DataFrame(
+        [np.arange(16.0)] * 3, index=["GAP", "STOP", "HALF"], columns=periods
+    )
+    # GAP misses 2020Q3 (bridged by 2020Q2) and 2021Q2 to 2021Q4 (too long to bridge), STOP
+    # reports its last quarter in 2022Q1 and HALF reports half-yearly.
+    period_data.loc["GAP", pd.period_range("2021Q2", "2021Q4", freq="Q")] = np.nan
+    period_data.loc["GAP", pd.Period("2020Q3")] = np.nan
+    period_data.loc["STOP", periods > pd.Period("2022Q1")] = np.nan
+    period_data.loc["HALF", periods.quarter % 2 == 1] = np.nan
+    daily_dates = pd.date_range("2019-12-01", "2024-12-31")
+
+    with caplog.at_level("WARNING"):
+        daily = map_period_data_to_daily_data(period_data, daily_dates, quarterly=True)
+
+    # Nothing before the first period end, and a single missing quarter is bridged.
+    assert daily.loc["2019-12-31"].isna().all()
+    assert daily.loc["2020-10-15", "GAP"] == 1
+    # 2021Q1 (31 March) is carried for a quarter (92 days) and 120 days, to 29 October 2021.
+    assert daily.loc["2021-10-29", "GAP"] == 4
+    assert np.isnan(daily.loc["2021-10-30", "GAP"])
+    assert daily.loc["2022-03-31", "GAP"] == 8
+    # A company that stops reporting has no figures once the next filing is overdue.
+    assert daily.loc["2022-10-29", "STOP"] == 8
+    assert daily.loc["2022-10-30":, "STOP"].isna().all()
+    # A half-yearly reporter keeps its figures between its reports (its own spacing of half a
+    # year), up to half a year and 120 days after its last report.
+    assert daily.loc["2020-06-30":"2024-10-30", "HALF"].notna().all()
+    assert np.isnan(daily.loc["2024-10-31", "HALF"])
+    assert (
+        "No financial statement data is available for GAP from 2021-10-30 and 2024-07-31, "
+        "STOP from 2022-10-30, HALF from 2024-10-31"
+    ) in caplog.text
+
+
 def test_deferred_revenue_of_current_liabilities_given_as_a_total(ratios_module):
     import copy  # noqa: PLC0415
 

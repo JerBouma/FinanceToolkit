@@ -1051,7 +1051,7 @@ def apply_transform(
     Args:
         dataset (pd.Series | pd.DataFrame): The values.
         transform (str | list[str] | None): The steps, such as "sma:12", ["log", "diff"] or
-            "pct_change:3,annualize:3". Defaults to None, which returns the dataset as it is.
+            "pct_change:3,annualize:3", or None, which returns the dataset as it is.
         axis (str, optional): Where the dates are: "rows" (dates as the index, the default) or
             "columns" (periods as the columns, as in the ratios). Defaults to "rows".
         reported (list | None, optional): The series to name when a gap empties their rolling

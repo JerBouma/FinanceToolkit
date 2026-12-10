@@ -1278,3 +1278,40 @@ def test_whole_range_period_labels_one_value_by_the_dates_of_the_range():
         example.get_mean(period="all", rolling=3)
     with pytest.raises(InvalidArgumentError, match="growth"):
         example.get_mean(period="all", growth=True)
+
+
+def test_a_history_too_short_for_an_indicator_is_named(caplog):
+    from financetoolkit.mcp_server.registry.diagnostics_model import (
+        MISSING_DATA_PATTERN,
+    )
+
+    has_value = pd.Series({"AAPL": False, "MSFT": False, "NVDA": True, "KO": False})
+    observations = pd.Series({"AAPL": 36, "MSFT": 30, "NVDA": 72, "KO": 0})
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        named = statistics_model.warn_about_short_histories(
+            has_value,
+            observations,
+            "momentum",
+            "the long term reversal signal needs 60 monthly returns",
+            "Pass an earlier start_date.",
+            needed=60,
+        )
+
+    # A series without any observation is a different case (no data at all) and stays unnamed.
+    assert named == ["AAPL", "MSFT"]
+    message = caplog.records[-1].getMessage()
+    assert message == (
+        "No momentum data is available for AAPL, MSFT: the long term reversal signal needs 60 "
+        "monthly returns. There are 36 for AAPL, 30 for MSFT. Pass an earlier start_date."
+    )
+    assert MISSING_DATA_PATTERN.search(message)
+
+    # A series with enough observations but no value has another cause, so it is not named.
+    caplog.clear()
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        named = statistics_model.warn_about_short_histories(
+            has_value, observations, "momentum", "reason", "remedy", needed=30
+        )
+    assert named == []
+    assert not caplog.records

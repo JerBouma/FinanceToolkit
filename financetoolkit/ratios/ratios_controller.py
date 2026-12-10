@@ -53,6 +53,7 @@ from financetoolkit.utilities.statistics_model import (
     finalize_dataset,
     shift_periods,
     validate_period,
+    warn_about_short_histories,
 )
 
 logger = logger_model.get_logger()
@@ -27416,8 +27417,21 @@ class Ratios:
         ).reindex(self._tickers_without_portfolio)
         previous_revenue = shift_periods(revenue, year)
 
+        revenue_growth = revenue / previous_revenue.where(previous_revenue > 0) - 1
         revenue_growth_rank = valuation_model.get_revenue_growth_rank(
-            revenue / previous_revenue.where(previous_revenue > 0) - 1, year, years
+            revenue_growth, year, years
+        )
+
+        # The rank of a period weighs the growth of it and the years before, so it needs a growth in the first of them too.  # noqa: E501
+        periods_needed = year * (years - 1) + 1
+        warn_about_short_histories(
+            revenue_growth_rank.notna().any(axis=1),
+            revenue_growth.notna().sum(axis=1),
+            "revenue growth rank",
+            f"the rank over {years} years needs {periods_needed} "
+            f"{'quarters' if self._quarterly else 'years'} of revenue growth",
+            "Pass an earlier start_date or fewer years.",
+            needed=periods_needed,
         )
 
         return finalize_dataset(

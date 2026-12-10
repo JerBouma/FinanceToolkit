@@ -3322,3 +3322,20 @@ def test_characteristic_methods_reject_an_unknown_method(ratios_module):
     ]:
         with pytest.raises(ValueError, match="method must be one of"):
             getattr(ratios_module, name)(method="unknown")
+
+
+def test_a_revenue_growth_rank_beyond_the_history_is_explained(ratios_module, caplog):
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        rank = ratios_module.get_revenue_growth_rank()
+
+    assert rank.isna().all().all()
+    assert (
+        "No revenue growth rank data is available for AAPL, MSFT: the rank over 5 years needs 5 "
+        "years of revenue growth. There are 3 for each. Pass an earlier start_date or fewer years."
+    ) in caplog.text
+
+    caplog.clear()
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        rank = ratios_module.get_revenue_growth_rank(years=3)
+    assert rank.notna().any().any()
+    assert "No revenue growth rank data" not in caplog.text

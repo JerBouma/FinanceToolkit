@@ -1193,6 +1193,8 @@ def test_indicator_summary_needs_a_single_indicator_and_a_line(
         technical_module.get_indicator_summary("momentum")
     with pytest.raises(ValueError, match="below or above"):
         technical_module.get_indicator_summary(forward_periods=[5])
+    with pytest.raises(ValueError, match="below or above"):
+        technical_module.get_indicator_summary(show_crossings=True)
 
 
 def test_signals_only_keeps_the_periods_with_a_signal(technical_module):

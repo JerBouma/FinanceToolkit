@@ -13428,6 +13428,20 @@ class Performance:
             formation=formation,
             skip=skip,
         )
+        # The regression of each month counts the months on which the ticker and every factor have a value.
+        warn_about_short_histories(
+            residual_momentum.notna().any(),
+            excess_returns.notna()
+            .mul(
+                monthly_factors.reindex(excess_returns.index).notna().all(axis=1),
+                axis=0,
+            )
+            .sum(),
+            "residual momentum",
+            f"the regression window needs {window} monthly returns on months with the Fama and French factors",
+            "Pass an earlier start_date or a shorter window.",
+            needed=window,
+        )
 
         return finalize_dataset(
             dataset=residual_momentum,
@@ -13573,14 +13587,31 @@ class Performance:
             risk_free.reindex(monthly_returns.index), axis=0
         )
 
+        liquidity_factor = liquidity[
+            "Innovation" if factor == "innovation" else "Traded"
+        ]
         liquidity_beta = characteristics_model.get_liquidity_beta(
             excess_returns,
             monthly_factors.reindex(excess_returns.index),
-            liquidity["Innovation" if factor == "innovation" else "Traded"].reindex(
-                excess_returns.index
-            ),
+            liquidity_factor.reindex(excess_returns.index),
             window=window,
             minimum_observations=int(np.ceil(window * 0.6)),
+        )
+        # The regression of each month counts the months on which the ticker and every factor have a value.
+        factors_present = (
+            pd.concat([monthly_factors, liquidity_factor], axis=1)
+            .reindex(excess_returns.index)
+            .notna()
+            .all(axis=1)
+        )
+        warn_about_short_histories(
+            liquidity_beta.notna().any(),
+            excess_returns.notna().mul(factors_present, axis=0).sum(),
+            "liquidity beta",
+            f"the regression window of {window} months needs {int(np.ceil(window * 0.6))} monthly "
+            "returns on months with the Fama and French and liquidity factors",
+            "Pass an earlier start_date or a shorter window.",
+            needed=int(np.ceil(window * 0.6)),
         )
 
         return finalize_dataset(
@@ -13736,6 +13767,18 @@ class Performance:
             leverage_factor.reindex(excess_returns.index),
             window=window,
             minimum_observations=int(np.ceil(window / 2)),
+        )
+        # The regression of each quarter counts the quarters on which the ticker and the leverage factor have a value.  # noqa: E501
+        warn_about_short_histories(
+            intermediary_beta.notna().any(),
+            excess_returns.notna()
+            .mul(leverage_factor.reindex(excess_returns.index).notna(), axis=0)
+            .sum(),
+            "intermediary beta",
+            f"the regression window of {window} quarters needs {int(np.ceil(window / 2))} quarterly "
+            "returns on quarters with the leverage factor",
+            "Pass an earlier start_date or a shorter window.",
+            needed=int(np.ceil(window / 2)),
         )
 
         return finalize_dataset(

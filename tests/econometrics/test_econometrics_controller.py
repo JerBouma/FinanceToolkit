@@ -2358,6 +2358,19 @@ def test_the_new_time_series_methods_refuse_an_unknown_method(econometrics_modul
             getattr(econometrics_module, method_name)(method="unknown")
 
 
+def test_streaks_of_tickers_count_rises_and_falls(econometrics_module):
+    # A price is positive on every day, so the streaks of the tickers are those of their
+    # returns by default, the prices themselves only on request.
+    streaks = econometrics_module.get_streaks()
+    returns = econometrics_module.get_streaks(column="Return")
+    pd.testing.assert_frame_equal(streaks, returns)
+    assert streaks["Previous Sign"].notna().all()
+
+    prices = econometrics_module.get_streaks(column="Close")
+    assert (prices["Sign"] == "Positive").all()
+    assert (prices["Run Length"] == prices["Observations"]).all()
+
+
 def test_an_entropy_over_too_few_observations_is_explained(econometrics_module, caplog):
     with caplog.at_level("WARNING", logger="financetoolkit"):
         entropy = econometrics_module.get_entropy(period="quarterly")

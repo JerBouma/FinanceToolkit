@@ -10,6 +10,7 @@ from scipy.optimize import brentq
 from scipy.stats import ncx2, norm
 
 from financetoolkit.fixedincome.bonds.bond_model import get_cash_flow_periods
+from financetoolkit.fixedincome.curves import interpolation_model
 from financetoolkit.fixedincome.helpers import discount_factors
 from financetoolkit.fixedincome.short_rates import trinomial_tree_model
 from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
@@ -460,7 +461,8 @@ def hull_white_mean(
     the Euler scheme and $$m = (E_{i+1} - E_i * phi) / (1 - phi)$$, with $$phi = e^(-a * Delta)$$, for
     the exact scheme
     of `simulate_short_rate`. The forward rate of a step is the one over that step of the
-    zero curve interpolated linearly.
+    zero curve read with the monotone convex method of Hagan and West (2006), whose forward
+    curve is continuous, so the mean does not jump at the maturities of the curve.
 
     Args:
         maturities (np.ndarray): The maturities of the zero curve in years.
@@ -481,7 +483,14 @@ def hull_white_mean(
     steps = int(round(years * steps_per_year))
     dt = 1 / steps_per_year
     times = np.arange(steps + 2) * dt
-    log_discount = np.interp(times, maturities, zero_rates) * times
+    # The monotone convex curve of Hagan and West (2006) has a continuous forward curve: a
+    # zero curve read linearly has a forward that jumps at every maturity (such as 10 years),
+    # which the mean of the simulated rates would repeat.
+    log_discount = -np.log(
+        interpolation_model.get_discount_factors(
+            maturities, zero_rates, times, "monotone_convex"
+        )
+    )
     forward = np.diff(log_discount) / dt
     convexity = volatility**2 * (1 - np.exp(-speed * times[:-1])) ** 2 / (2 * speed**2)
     # The expected rate of every step: today's rate, then the forward rate of the step plus

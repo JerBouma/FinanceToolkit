@@ -1079,6 +1079,14 @@ class Toolkit:
                 sleep_timer=self._sleep_timer,
             ),
             country_risk_premiums=self._get_country_risk_premiums,
+            statement_currencies=lambda: self._get_statement_currencies(
+                self._get_statement_tickers("Models")
+            ),
+            risk_free_rate_currency=(
+                "EUR"
+                if self._risk_free_rate in validation_model.EURO_RISK_FREE_RATES
+                else "USD"
+            ),
             period_end_dates=lambda: self._get_daily_start_dates(
                 self._get_module_statement("balance_sheet_statement", "Models")
             ),
@@ -1804,6 +1812,27 @@ class Toolkit:
             point_in_time=self._point_in_time,
         )
 
+    def _get_statement_currencies(self, tickers: list[str]) -> pd.Series:
+        """
+        Returns the currency the financial statements of each ticker are in: the currency of
+        the historical data when the statements are converted to it, otherwise the latest
+        currency each ticker reported in.
+
+        Args:
+            tickers (list[str]): The tickers.
+
+        Returns:
+            pd.Series: The currency per ticker, empty when it is unknown.
+        """
+        if self._convert_currency and not self._statement_currencies.empty:
+            return self._get_listing_currencies().reindex(tickers)
+        if not self._statistics_statement.empty:
+            reported = self._statistics_statement.xs(
+                "Reported Currency", axis=0, level=1
+            ).reindex(tickers)
+            return reported.T.ffill().iloc[-1]
+        return pd.Series(dtype=object)
+
     def _add_basket_total(self, statement: pd.DataFrame) -> pd.DataFrame:
         """
         Adds the "Total" of the tickers to a financial statement when the Toolkit analyses them
@@ -1835,16 +1864,7 @@ class Toolkit:
             )
             return statement
 
-        if self._convert_currency and not self._statement_currencies.empty:
-            currencies = self._get_listing_currencies().reindex(tickers)
-        elif not self._statistics_statement.empty:
-            reported = self._statistics_statement.xs(
-                "Reported Currency", axis=0, level=1
-            ).reindex(tickers)
-            # The latest currency each ticker reported in.
-            currencies = reported.T.ffill().iloc[-1]
-        else:
-            currencies = pd.Series(dtype=object)
+        currencies = self._get_statement_currencies(tickers)
 
         if len(set(currencies.dropna())) > 1:
             listed = ", ".join(

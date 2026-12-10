@@ -62,6 +62,10 @@ def get_normalized_earnings(
     return ratio * scale
 
 
+# Three coefficients need more observations than that to leave a residual to fit on.
+LINTNER_MINIMUM_OBSERVATIONS = 4
+
+
 def get_lintner_dividend_model(
     dividends: pd.Series,
     earnings: pd.Series,
@@ -116,8 +120,7 @@ def get_lintner_dividend_model(
         "Observations",
     ]
 
-    # Three coefficients need more observations than that to leave a residual to fit on.
-    if len(frame) < 4:  # noqa: PLR2004
+    if len(frame) < LINTNER_MINIMUM_OBSERVATIONS:
         return pd.Series([np.nan] * 5 + [len(frame)], index=names, dtype=float)
 
     design = np.column_stack(

@@ -52,6 +52,8 @@ class ModelsBase:
             Callable[[dict[str, list[str]] | None], pd.DataFrame] | None
         ) = None,
         country_risk_premiums: pd.Series | Callable[[], pd.Series] | None = None,
+        statement_currencies: pd.Series | Callable[[], pd.Series] | None = None,
+        risk_free_rate_currency: str | None = None,
         period_end_dates: pd.DataFrame | Callable[[], pd.DataFrame] | None = None,
         filing_dates: pd.DataFrame | Callable[[], pd.DataFrame] | None = None,
         sp500_function: (
@@ -87,6 +89,12 @@ class ModelsBase:
                 Risk Premium), indexed by ticker, which the Cost of Equity uses unless a
                 market_risk_premium is given. Defaults to None, which uses the benchmark's
                 average return above the risk-free rate for every company.
+            statement_currencies (pd.Series | Callable[[], pd.Series] | None, optional): The
+                currency the financial statements of each ticker are in, indexed by ticker.
+                Defaults to None, which leaves it unknown.
+            risk_free_rate_currency (str | None, optional): The currency of the risk free rate,
+                such as "USD" for the US Treasury yields. Defaults to None, which leaves it
+                unknown.
             period_end_dates (pd.DataFrame | Callable[[], pd.DataFrame], optional): The last day
                 of the fiscal period behind each statement column, with the tickers as index and
                 the periods as columns (the filing days with point_in_time). The market values
@@ -156,6 +164,8 @@ class ModelsBase:
         self._end_date: str | None = end_date
         self._peer_function = peer_function
         self._country_risk_premiums_source = country_risk_premiums
+        self._statement_currencies_source = statement_currencies
+        self._risk_free_rate_currency = risk_free_rate_currency
         self._period_end_dates_source = period_end_dates
         self._filing_dates_source = filing_dates
         self._sp500_function = sp500_function
@@ -196,6 +206,13 @@ class ModelsBase:
         """The fiscal period end dates, retrieved when a model first needs them."""
         source = self._period_end_dates_source
         return source() if callable(source) else source
+
+    @cached_property
+    def _statement_currencies(self) -> pd.Series:
+        """The currency of each ticker's statements, retrieved when a model first needs it."""
+        source = self._statement_currencies_source
+        currencies = source() if callable(source) else source
+        return pd.Series(dtype=object) if currencies is None else currencies
 
     @cached_property
     def _analyst_estimates(self) -> pd.DataFrame:
@@ -426,7 +443,17 @@ class ModelsBase:
 
         fiscal_prices = self._values_at_market_dates(daily)
         before_prices = market_dates.lt(first_days, axis=0)
-        if (unpriced := before_prices & fiscal_prices.isna()).any().any():
+        # Only the periods the answer shows are worth a warning: the period before the start
+        # date is fetched for growth and averages only and is cut from every answer.
+        shown = pd.Series(True, index=columns)
+        if self._start_date:
+            shown &= columns.end_time >= pd.Timestamp(self._start_date)
+        if self._end_date:
+            shown &= columns.start_time <= pd.Timestamp(self._end_date)
+        unpriced = (before_prices & fiscal_prices.isna()).reindex(
+            columns=columns, fill_value=False
+        )
+        if (unpriced := unpriced.loc[:, shown.to_numpy()]).any().any():
             logger.warning(
                 "The daily prices do not reach back to the end of %s, so the market values of "
                 "those periods are left empty: pass an earlier start_date to value them.",

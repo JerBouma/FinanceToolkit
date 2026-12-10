@@ -2290,6 +2290,28 @@ def test_get_financial_turbulence(recorder, risk_module):
     assert turbulence.iloc[-1].notna().all()
 
 
+def test_systemic_risk_measures_say_when_the_history_is_too_short(risk_module, caplog):
+    from financetoolkit.mcp_server.registry.diagnostics_model import (  # noqa: PLC0415
+        MISSING_DATA_PATTERN,
+    )
+
+    caplog.set_level("WARNING", logger="financetoolkit")
+    days = len(risk_module._get_system_returns().dropna(how="any"))
+
+    assert risk_module.get_absorption_ratio(window=days + 1).isna().all().all()
+    assert risk_module.get_financial_turbulence(minimum_periods=days).isna().all().all()
+    assert caplog.messages == [
+        f"No absorption ratio data is available for AAPL, MSFT: the window needs {days + 1} "
+        f"days on which every ticker has a return. There are {days}. Pass an earlier "
+        "start_date or a shorter window.",
+        f"No financial turbulence data is available for AAPL, MSFT: the first value needs "
+        f"{days + 1} days on which every ticker has a return. There are {days}. Pass an "
+        "earlier start_date or a smaller minimum_periods.",
+    ]
+    # Words the MCP server passes on as a note beside the answer.
+    assert all(MISSING_DATA_PATTERN.search(message) for message in caplog.messages)
+
+
 def test_systemic_risk_measures_need_two_tickers(risk_module, monkeypatch):
     risk = copy.copy(risk_module)
     monkeypatch.setattr(risk, "_tickers", ["AAPL", "Benchmark"])

@@ -2937,6 +2937,10 @@ class DistressModels:
         - A coverage ratio below the lowest bound of the table gets the worst rating.
         - The market capitalization is compared with five billion in the reporting
           currency; for companies that do not report in US dollars, pass the firm type.
+        - The Pre-tax Cost of Debt is in the currency of the risk free rate, the Toolkit's
+          one rate for every ticker: a company that reports in another currency is said in
+          a warning, and gets the cost of debt in its own currency from a Toolkit with the
+          risk free rate of that currency, such as the euro area spot rates of the ECB.
         - The Total of a basket has no share price; its market capitalization is the sum
           of those of its companies, and is missing when one of them has none.
 
@@ -3007,6 +3011,23 @@ class DistressModels:
             ).T
 
         risk_free = self._period_risk_free_rate(coverage.columns)
+
+        # The default spread is added to the risk free rate of the currency the company borrows
+        # in (Damodaran), while the Toolkit has one risk free rate for every ticker.
+        currencies = self._statement_currencies.reindex(self._tickers).dropna()
+        other_currency = currencies[currencies != self._risk_free_rate_currency]
+        if self._risk_free_rate_currency and len(other_currency):
+            logger.warning(
+                "The pre-tax cost of debt adds the default spread to the risk free rate of the "
+                "Toolkit, which is in %s, while %s report in another currency, so their cost of "
+                "debt mixes the two: analyze them in a Toolkit with the risk free rate of their "
+                'currency (risk_free_rate="eur_10y" for the euro).',
+                self._risk_free_rate_currency,
+                ", ".join(
+                    f"{ticker} ({currency})"
+                    for ticker, currency in other_currency.items()
+                ),
+            )
 
         rows = {}
         for ticker in self._tickers:

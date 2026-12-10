@@ -1173,9 +1173,9 @@ def _has_two_exercise_boundaries(
     """
     Whether the early exercise region lies between two boundaries (Battauz, De Donno and
     Sbuelz, 2015). Exercising a put early earns $$r * K - q * S$$ per unit of time, which at
-    r ≤ 0 is positive only for a stock price above (r / q) * K, below the strike when q < r.
-    The put is then exercised between a lower and an upper boundary, which the single
-    boundary methods do not describe, and a call at q ≤ 0 with r < q likewise (put-call
+    $$r <= 0$$ is positive only for a stock price above $$(r / q) * K$$, below the strike when
+    $$q < r$$. The put is then exercised between a lower and an upper boundary, which the single
+    boundary methods do not describe, and a call at $$q <= 0$$ with $$r < q$$ likewise (put-call
     symmetry). See Battauz, A., De Donno, M., & Sbuelz, A. (2015). "Real Options and American
     Derivatives: The Double Continuation Region." Management Science, 61(5), 1094-1107.
     The rates may be arrays, which gives the answer per element.
@@ -1194,10 +1194,10 @@ def _two_boundary_put(
     dividend_yield: float,
 ) -> float:
     """
-    Helper function with the value of an American put with two exercise boundaries (r ≤ 0
+    Helper function with the value of an American put with two exercise boundaries ($$r <= 0$$
     and $$q < r$$), as the American call $$C(K, S, q, r)$$ it equals under the put-call symmetry of
     McDonald and Schroder (1998), on the binomial tree of `_american_call_binomial_value`
-    averaged over 1,000 and 1,001 steps. A call with two boundaries ($$q ≤ 0$$ and $$r < q$$)
+    averaged over 1,000 and 1,001 steps. A call with two boundaries ($$q <= 0$$ and $$r < q$$)
     is this function with S and K and r and q swapped.
     The tree finds both boundaries itself, as it compares the exercise value at every node.
     """
@@ -1231,7 +1231,7 @@ def _bjerksund_stensland_bounds(
     cost of carry below the risk-free rate. Both values are lower bounds of the American
     call, which elsewhere equals the larger of the two (the exercise value at expiration).
     Early exercise is not optimal when the cost of carry is at least the risk-free rate,
-    except with a negative risk-free rate at or below the cost of carry ($$q ≤ 0$$ and $$r < q$$),
+    except with a negative risk-free rate at or below the cost of carry ($$q <= 0$$ and $$r < q$$),
     where paying the strike later costs more than paying it now and the call has two
     exercise boundaries; `get_bjerksund_stensland` prices those calls on a binomial tree.
     """
@@ -1667,7 +1667,7 @@ def get_bjerksund_stensland(
         prices of Haug (2007) and a finite-difference American price are.
 
         Both versions are derived for a positive risk-free rate and cost of carry. A call with
-        $$q ≤ 0$$ and $$r < q$$ and a put with $$r ≤ 0$$ and $$q < r$$ are exercised between two
+        $$q <= 0$$ and $$r < q$$ and a put with $$r <= 0$$ and $$q < r$$ are exercised between two
         boundaries (Battauz, De Donno and Sbuelz, 2015), which no flat boundary describes, so
         these options are priced on the binomial tree the methods of `american_model` use there,
         averaged over 1,000 and 1,001 steps. For S = K = 100, r = -2%, q = -3%, σ = 1% and

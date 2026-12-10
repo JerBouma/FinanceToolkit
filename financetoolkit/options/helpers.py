@@ -1206,9 +1206,9 @@ def apply_expiration_limit(
 
     With the forward exactly at the strike (a tie) the limit depends on the Greek. Where it
     is finite, such as Vanna's e^(-q * t) * φ(0) * √t / 2 without volatility, the Greek
-    passes it as tie_limit. Where it is infinite, as for Gamma, whose payoff kink becomes a
+    passes it as `tie_limit`. Where it is infinite, as for Gamma, whose payoff kink becomes a
     Dirac delta at expiration, and for the Greeks derived from it, no number describes the
-    Greek and the result is NaN. Without a tie_limit the value of the closed form is kept at
+    Greek and the result is NaN. Without a `tie_limit` the value of the closed form is kept at
     the tie where it is finite.
 
     Args:

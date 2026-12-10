@@ -1923,7 +1923,7 @@ class PricingOptions:
         - Put(S, K, T, r, b, sigma) = Call(K, S, T, r - b, -b, sigma)
 
         A call whose cost of carry b is at least r is never exercised early and is worth the Black-Scholes price,
-        except a call with $$r < q ≤ 0$$ (and a put with $$q < r ≤ 0$$), which is exercised between two boundaries that
+        except a call with $$q <= 0$$ and $$r < q$$ (and a put with $$r <= 0$$ and $$q < r$$), which is exercised between two boundaries that
         no flat trigger price describes and is priced on a binomial tree averaged over 1,000 and 1,001 steps. The flat
         trigger prices can undervalue the option when the risk free rate or the cost of carry is negative.
 
@@ -2091,7 +2091,7 @@ class PricingOptions:
         - With the Bjerksund-Stensland Approximations, a call whose cost of carry b is at least r is worth the
         Black-Scholes price, and where the trigger price $$I_2$$ (or I) falls to or below the strike, a 1,000-step
         binomial tree prices the option instead. The result is floored at the European price and the exercise value.
-        - With the Bjerksund-Stensland Approximations, a call with $$r < q ≤ 0$$ and a put with $$q < r ≤ 0$$ are exercised
+        - With the Bjerksund-Stensland Approximations, a call with $$q <= 0$$ and $$r < q$$ and a put with $$r <= 0$$ and $$q < r$$ are exercised
         between two boundaries and priced on a binomial tree averaged over 1,000 and 1,001 steps. Elsewhere they can
         undervalue an option when the risk free rate or the cost of carry is negative (with $$r = -3$$%, $$q = 3$$%,
         $$sigma = 10$$% and $$T = 1$$, an at-the-money call of 2.2419 against 2.2622 for the QD Fixed Point method). A

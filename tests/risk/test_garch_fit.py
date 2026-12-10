@@ -295,7 +295,7 @@ def test_egarch_weights_cache_is_safe_across_threads(monkeypatch):
         garch_model, "_fit_multi_start", lambda *args, **kwargs: np.ones(4)
     )
     garch_model.EGARCH_WEIGHTS_CACHE.clear()
-    series = [np.full(50, value / 1000) for value in range(200)]
+    series = [np.arange(50) / 1e4 + value / 1000 for value in range(200)]
 
     # Many threads storing and reading at once, past the size of the cache.
     with ThreadPoolExecutor(max_workers=16) as pool:
@@ -1222,3 +1222,161 @@ def test_a_nearly_integrated_garch_has_no_news_impact_curve():
 
     assert garch_model.get_news_impact_curve(nearly_integrated).isna().all()
     assert garch_model.get_news_impact_curve([1e-6, 0.05, 0.9]).notna().all()
+
+
+def test_garch_fit_on_weekly_returns_reaches_the_arch_maximum(risk_module):
+    # On weekly returns the maximum lies close to the stationarity wall (Alpha + Beta of
+    # 0.96), where every start backs away from the wall instead of failing on it.
+    returns = risk_module._get_returns("weekly", False)["AAPL"].dropna().to_numpy()
+    assert len(returns) == 156
+
+    weights = garch_model.get_garch_weights(returns)
+    log_likelihood = garch_model.get_garch_family_log_likelihood(
+        returns, weights, "garch", "normal", "zero", garch_model.get_backcast(returns)
+    )
+
+    # arch 8.0.0, arch_model(returns * 100, mean="Zero", vol="GARCH"), Omega scaled back by 1e4.
+    assert weights[0] == pytest.approx(6.2986e-05, rel=1e-3)
+    assert weights[1] == pytest.approx(0.020923, rel=1e-3)
+    assert weights[2] == pytest.approx(0.940690, rel=1e-4)
+    assert log_likelihood == pytest.approx(264.33258, abs=1e-4)
+
+
+EGARCH_WEIGHTS = [-0.399661, 0.142488, -0.083325, 0.959153]
+
+
+def expected_egarch_shock(a, g):
+    """E(exp(a * |z| + g * z)) for a standard normal z (Nelson, 1991, Theorem 2.1)."""
+    phi = lambda x: 0.5 * (1 + math.erf(x / math.sqrt(2)))  # noqa: E731
+    return math.exp((a + g) ** 2 / 2) * phi(a + g) + math.exp((a - g) ** 2 / 2) * phi(
+        a - g
+    )
+
+
+def test_egarch_forecast_is_the_expected_variance(risk_module):
+    returns = risk_module._get_returns("daily", False)["AAPL"].dropna().to_numpy()
+    omega, alpha, gamma, beta = EGARCH_WEIGHTS
+
+    forecast = garch_model.get_egarch_forecast(returns, EGARCH_WEIGHTS, 10)
+
+    first = forecast[0]
+    long_run = omega / (1 - beta)
+    for step in range(1, 10):
+        log_variance = long_run + beta**step * (math.log(first) - long_run)
+        product = math.prod(
+            math.exp(-(beta**k) * alpha * math.sqrt(2 / math.pi))
+            * expected_egarch_shock(beta**k * alpha, beta**k * gamma)
+            for k in range(step)
+        )
+        assert forecast[step] == pytest.approx(math.exp(log_variance) * product)
+        # The exponential of the expected log variance alone is lower (Jensen's inequality).
+        assert forecast[step] > math.exp(log_variance)
+
+    # arch 8.0.0, EGARCH(1, 1, 1) with these weights (Omega shifted to returns * 100), the
+    # simulation forecast of 200,000 paths, divided by 1e4.
+    arch_simulation = [
+        0.00026015,
+        0.00024626,
+        0.00023365,
+        0.0002219,
+        0.00021126,
+        0.00020152,
+        0.00019251,
+        0.00018412,
+        0.00017645,
+        0.00016934,
+    ]
+    np.testing.assert_allclose(forecast, arch_simulation, rtol=2e-3)
+
+
+def test_garch_family_egarch_forecast_matches_the_normal_zero_mean_forecast(
+    risk_module,
+):
+    returns = risk_module._get_returns("daily", False)["AAPL"].dropna().to_numpy()
+
+    expected = garch_model.get_egarch_forecast(returns, EGARCH_WEIGHTS, 10)
+    # A constant mean of 0 runs the general family recursion on the same residuals.
+    family = garch_model.get_garch_family_forecast(
+        returns, [*EGARCH_WEIGHTS, 0.0], "egarch", "normal", "constant", 10
+    )
+
+    np.testing.assert_allclose(family, expected, rtol=1e-10)
+
+
+def test_egarch_unconditional_variance_is_the_expected_variance():
+    omega, alpha, gamma, beta = EGARCH_WEIGHTS
+    product = math.prod(
+        math.exp(-(beta**k) * alpha * math.sqrt(2 / math.pi))
+        * expected_egarch_shock(beta**k * alpha, beta**k * gamma)
+        for k in range(2000)
+    )
+
+    variance = garch_model.get_garch_family_unconditional_variance(
+        EGARCH_WEIGHTS, "egarch"
+    )
+
+    assert variance == pytest.approx(math.exp(omega / (1 - beta)) * product, rel=1e-12)
+    assert variance == pytest.approx(6.1873e-05, rel=1e-4)
+
+
+def test_egarch_shock_factor_of_ged_with_shape_2_is_the_normal_one():
+    normal = garch_model._egarch_shock_factor(0.5, 0.3, -0.2)
+    ged = garch_model._egarch_shock_factor(0.5, 0.3, -0.2, "ged", (2.0,))
+
+    assert normal == pytest.approx(
+        math.exp(-0.15 * math.sqrt(2 / math.pi)) * expected_egarch_shock(0.15, -0.1)
+    )
+    # The grid expectation is accurate to about 1e-7.
+    assert ged == pytest.approx(normal, rel=1e-6)
+
+
+def test_egarch_unconditional_variance_with_student_t_is_that_of_the_log_variance():
+    # E(exp(a * |z|)) is infinite under the Student-t, so the factors are those of the
+    # expected log variance: exp(Beta^k * Alpha * (E|z| - sqrt(2 / pi))).
+    omega, alpha, _, beta = EGARCH_WEIGHTS
+    shape = 6.0
+    expected_absolute = (
+        2
+        * math.sqrt(shape - 2)
+        * math.gamma((shape + 1) / 2)
+        / ((shape - 1) * math.sqrt(math.pi) * math.gamma(shape / 2))
+    )
+
+    variance = garch_model.get_garch_family_unconditional_variance(
+        EGARCH_WEIGHTS, "egarch", "t", (shape,)
+    )
+
+    assert variance == pytest.approx(
+        math.exp(
+            (omega + alpha * (expected_absolute - math.sqrt(2 / math.pi))) / (1 - beta)
+        ),
+        rel=1e-4,
+    )
+
+
+@pytest.mark.parametrize("value", [0.0, 0.001])
+def test_garch_fit_of_a_constant_series_is_nan(value):
+    returns = np.full(60, value)
+
+    assert np.isnan(garch_model.get_garch_weights(returns)).all()
+    assert np.isnan(garch_model.get_gjr_garch_weights(returns)).all()
+    assert np.isnan(garch_model.get_egarch_weights(returns)).all()
+    assert np.isnan(
+        garch_model.get_garch_family_weights(returns, "aparch", "t", "constant")
+    ).all()
+    assert np.isnan(garch_model.get_garch(returns)).all()
+    assert np.isnan(
+        garch_model.get_garch_family_forecast(returns, method="garch", forecast_steps=3)
+    ).all()
+
+
+def test_garch_fit_on_few_returns_warns_that_its_weights_are_unreliable(caplog):
+    returns = simulate_garch(2e-6, 0.08, 0.90, n=12, seed=7)
+
+    with caplog.at_level("WARNING"):
+        weights = garch_model.get_garch_weights(returns)
+
+    assert np.all(np.isfinite(weights))
+    assert any(
+        "fitted to 12 returns, fewer than 50" in message for message in caplog.messages
+    )

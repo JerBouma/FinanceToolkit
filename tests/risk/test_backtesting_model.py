@@ -433,3 +433,15 @@ def test_breach_counts_match_the_kupiec_inputs():
     assert counts["Observations"] == 5  # noqa: PLR2004
     assert counts["Breaches"] == 2  # noqa: PLR2004
     assert counts["Expected Breaches"] == 0.25  # noqa: PLR2004
+
+
+def test_get_christoffersen_test_without_breaches_is_a_positive_zero():
+    returns = pd.Series([0.01] * 50)
+    var_estimates = pd.Series([-0.05] * 50)
+
+    statistic = backtesting_model.get_christoffersen_test(returns, var_estimates)[
+        "Christoffersen Statistic"
+    ]
+
+    assert statistic == 0
+    assert np.copysign(1, statistic) == 1

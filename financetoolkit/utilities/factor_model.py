@@ -24,6 +24,9 @@ logger = get_logger()
 # The fewest tickers a period needs for its values to be ranked against each other.
 MINIMUM_TICKERS = 3
 
+# The get_ methods of a module that analyse its metrics rather than being one.
+NOT_METRICS = ("get_factor_analysis", "get_factor_portfolios", "get_indicator_summary")
+
 # The fewest periods a statistic over time (the shape of the IC, a regression) needs.
 MINIMUM_PERIODS = 3
 
@@ -509,9 +512,9 @@ def get_groups(
         profile = profile() if callable(profile) else profile
         if profile is None or profile.empty:
             raise ValueError(
-                f"group='{group}' takes the groups from the company profiles, which need a "
-                "Financial Modeling Prep API key. Alternatively, pass the group of each "
-                "ticker, e.g. group={'AAPL': 'Technology', 'JPM': 'Financial Services'}."
+                f"group='{group}' takes the groups from the company profiles, and none is "
+                "available (they need a Financial Modeling Prep API key). Alternatively, pass "
+                "the group of each ticker, e.g. group={'AAPL': 'Technology'}."
             )
         items = {str(item).lower(): item for item in profile.index}
         if group.lower() not in items:
@@ -1013,6 +1016,29 @@ def parse_metric_label(label: str) -> str | tuple[str, dict]:
     return (call.func.id, parameters) if parameters else call.func.id
 
 
+def name_metrics(names: list[str], quantifier: str = "") -> str:
+    """
+    Names metrics in a message: a few by name, and a collection, which can hold dozens, by
+    its number and its first three names.
+
+    Args:
+        names (list[str]): The metric labels.
+        quantifier (str, optional): The words before the number of a collection, e.g.
+            "any of". Defaults to "".
+
+    Returns:
+        str: The names, e.g. "get_rate_of_change, get_moving_average" or "any of the 56
+        metrics (get_money_flow_index, get_williams_percent_r, get_aroon_indicator and
+        others)".
+    """
+    if len(names) <= 3:  # noqa: PLR2004
+        return ", ".join(names)
+
+    article = f"{quantifier} the " if quantifier else ""
+
+    return f"{article}{len(names)} metrics ({', '.join(names[:3])} and others)"
+
+
 def select_metrics(
     metrics: str | list[str], collections: dict[str, list]
 ) -> list[str | tuple[str, dict]]:
@@ -1091,11 +1117,7 @@ def get_daily_factors(
     for metric in names:
         name, variant = (metric, {}) if isinstance(metric, str) else metric
         method = getattr(module, name, None)
-        if (
-            method is None
-            or not name.startswith("get_")
-            or name in ("get_factor_analysis", "get_indicator_summary")
-        ):
+        if method is None or not name.startswith("get_") or name in NOT_METRICS:
             raise InvalidArgumentError(
                 f"{name} is not a metric of the {type(module).__name__} module. Please pass "
                 "the name of one of its get_ methods or a collection."
@@ -1122,7 +1144,8 @@ def get_daily_factors(
 
     if unused:
         raise InvalidArgumentError(
-            f"{', '.join(sorted(unused))} is not a parameter of {', '.join(methods)}."
+            f"{', '.join(sorted(unused))} {'is' if len(unused) == 1 else 'are'} not a "
+            f"parameter of {name_metrics(list(methods), 'any of')}."
         )
 
     # Unrounded values, as rounding ties small values (an Amihud illiquidity of 1e-10 rounds
@@ -1285,7 +1308,9 @@ def analyse_factor(
     # Periods without any factor (before the start date) only serve as prices.
     sampled_factor = sampled_factor.loc[sampled_factor.notna().any(axis=1)]
 
-    if sampled_factor.notna().sum(axis=1).max() < MINIMUM_TICKERS:
+    # Compared per period rather than through the maximum, which is NaN for a factor
+    # without any value (a metric whose windows are longer than the data).
+    if not (sampled_factor.notna().sum(axis=1) >= MINIMUM_TICKERS).any():
         return None
 
     # The forward returns of the tickers with a factor; demeaned against those tickers (or
@@ -1328,12 +1353,7 @@ def analyse_factor(
         )
 
     if detail in CALENDAR_PERIODS:
-        frequency, name, fitting_periods = CALENDAR_PERIODS[detail]
-        if period not in fitting_periods:
-            raise InvalidArgumentError(
-                f"{detail} averages the IC per {name.lower()}, which needs a period of a "
-                f"{name.lower()} or shorter instead of {period}."
-            )
+        frequency, name, _ = CALENDAR_PERIODS[detail]
         information_coefficient = parts["information_coefficient"]
         calendar = information_coefficient.index.asfreq(frequency, how="end")
         parts[detail] = (
@@ -1535,6 +1555,12 @@ def get_factor_analysis(
 
     if detail is not None and detail not in DETAILS:
         raise InvalidArgumentError(f"detail must be one of {', '.join(DETAILS)}.")
+    if detail in CALENDAR_PERIODS and period not in CALENDAR_PERIODS[detail][2]:
+        name = CALENDAR_PERIODS[detail][1].lower()
+        raise InvalidArgumentError(
+            f"{detail} averages the IC per {name}, which needs a period of a {name} or "
+            f"shorter instead of {period}."
+        )
     check_option("binning", binning, BINNINGS)
     if binning == "zero_aware" and (not quantiles or quantiles % 2):
         raise InvalidArgumentError(
@@ -1551,10 +1577,27 @@ def get_factor_analysis(
     if detail is not None and len(factors) != 1:
         raise InvalidArgumentError(
             "detail shows one metric at a time; name a single metric instead of "
-            f"{', '.join(factors) or 'none'}."
+            f"{name_metrics(list(factors)) or 'none'}."
         )
     if not factors:
         raise ValueError("None of the metrics returned data to analyse.")
+
+    # A forward return over as many periods as the prices have, or more, has no period to
+    # start from; such a horizon is left out rather than given as a row without values.
+    periods = len(sample_by_period(prices, period))
+    too_long = [horizon for horizon in horizon_list if horizon >= periods]
+    labels = (
+        f"{'horizon' if len(too_long) == 1 else 'horizons'} of "
+        f"{', '.join(get_horizon_label(horizon, period) for horizon in too_long)}"
+    )
+    if too_long and len(too_long) == len(horizon_list):
+        raise ValueError(
+            f"The {labels} {'is' if len(too_long) == 1 else 'are'} as long as the "
+            f"{periods} {period} periods of prices or longer, so no forward return covers "
+            f"{'it' if len(too_long) == 1 else 'them'}; pass shorter horizons or an earlier "
+            "start_date."
+        )
+    horizon_list = [horizon for horizon in horizon_list if horizon not in too_long]
 
     analyses = {
         name: analyse_factor(
@@ -1579,26 +1622,13 @@ def get_factor_analysis(
         name: analysis for name, analysis in analyses.items() if analysis is not None
     }
 
-    # A collection can leave dozens of metrics without a ranking; a few names say enough.
-    thin_names = (
-        ", ".join(thin)
-        if len(thin) <= 3  # noqa: PLR2004
-        else f"{len(thin)} metrics ({', '.join(thin[:3])} and others)"
-    )
+    thin_names = name_metrics(thin)
     if not analyses:
         raise ValueError(
             f"{thin_names} {'has' if len(thin) == 1 else 'have'} a value for fewer than "
             f"{MINIMUM_TICKERS} tickers in every period, so there is nothing to rank; twenty "
             "or more tickers give meaningful quantiles."
         )
-    if thin:
-        logger.warning(
-            "%s left out of the factor analysis: fewer than %s tickers have a value in any "
-            "period.",
-            thin_names,
-            MINIMUM_TICKERS,
-        )
-
     # Fewer tickers than quantiles leave every period without quantiles to compare.
     if (
         detail is None or detail.startswith("quantile") or detail == "event_returns"
@@ -1610,6 +1640,25 @@ def get_factor_analysis(
             f"{quantiles} quantiles need at least {quantiles} tickers with a value in a "
             "period (per group with binning='group', per sign with binning='zero_aware'); "
             "add tickers or lower quantiles."
+        )
+
+    # What is left out is said only for an analysis that has an answer, as the reason an
+    # analysis without one fails is the error itself.
+    if too_long:
+        logger.warning(
+            "The %s %s left out of the factor analysis: as long as the %s %s periods of "
+            "prices or longer.",
+            labels,
+            "is" if len(too_long) == 1 else "are",
+            periods,
+            period,
+        )
+    if thin:
+        logger.warning(
+            "%s left out of the factor analysis: fewer than %s tickers have a value in any "
+            "period.",
+            thin_names,
+            MINIMUM_TICKERS,
         )
 
     if detail is not None:

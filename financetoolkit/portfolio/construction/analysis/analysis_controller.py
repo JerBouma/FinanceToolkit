@@ -1807,6 +1807,9 @@ class AnalysisConstruction:
         Notes:
         - The geometric and exponential geometric averages are compounded annual returns; the
           others are arithmetic returns per period times P, without compounding.
+        - The CAPM Expected Return takes the benchmark's arithmetic average return times P.
+          PyPortfolioOpt's `capm_return` compounds the benchmark's return by default
+          (`compounding=True`); the values here match its `compounding=False`.
         - James-Stein needs at least three assets to shrink (with two, its β is negative
           and clipped to 0); skfolio and Riskfolio-Lib leave β unclipped. Bayes-Stein
           uses Jorion's Σ, where skfolio's and Riskfolio-Lib's Bayes-Stein estimators use S.
@@ -3417,6 +3420,9 @@ class AnalysisConstruction:
           clusters of well-separated groups agree; where groups overlap, a k-means start can
           settle elsewhere, which the seed fixes.
         - The codependence and its distance are those of `get_codependence_matrix`.
+        - skfolio's HierarchicalClustering picks the number of clusters from the sum of the average distances within
+          the clusters, so its default cut can differ from the Hierarchical Clustering here; with the same number of
+          clusters the clusters match.
 
         As an example:
 

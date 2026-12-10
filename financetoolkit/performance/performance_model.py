@@ -5405,6 +5405,9 @@ def get_starr_ratio(
         frequency (see above) so it stays comparable to `excess_returns`.
         alpha (float, optional): The confidence level used for the CVaR calculation (e.g.
         0.05 for the worst 5% of outcomes). Defaults to 0.05.
+        window (int | None, optional): The number of observations of a rolling window for the
+        CVaR, which is then scaled to the horizon of the window. Defaults to None, which
+        calculates the CVaR over all returns (per period for a 'within period' index).
 
     Returns:
         pd.Series | pd.DataFrame: STARR Ratio values.
@@ -5485,6 +5488,9 @@ def get_rachev_ratio(
         returns (pd.Series | pd.DataFrame): A Series or DataFrame of returns.
         alpha (float, optional): The confidence level used for both tails (e.g. 0.05 for
         the best/worst 5% of outcomes). Defaults to 0.05.
+        window (int | None, optional): The number of observations of a rolling window for
+        both tails. Defaults to None, which uses all returns (per period for a 'within
+        period' index).
 
     Returns:
         pd.Series | pd.DataFrame | float: Rachev Ratio values, a single float for a Series.

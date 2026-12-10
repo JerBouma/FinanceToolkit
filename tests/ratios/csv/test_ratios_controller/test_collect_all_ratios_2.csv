@@ -632,9 +632,9 @@ MSFT,Free Cash Flow to Operating Cash Flow Ratio,Lag 3,,,,-0.0891
 MSFT,Cash Tax Rate,Lag 1,,,,
 MSFT,Cash Tax Rate,Lag 2,,,,
 MSFT,Cash Tax Rate,Lag 3,,,,
-MSFT,Tax Rate Divergence,Lag 1,,0.1624,0.0516,-0.4473
-MSFT,Tax Rate Divergence,Lag 2,,,0.2056,-0.3726
-MSFT,Tax Rate Divergence,Lag 3,,,,-0.1497
+MSFT,Tax Rate Divergence,Lag 1,,,,
+MSFT,Tax Rate Divergence,Lag 2,,,,
+MSFT,Tax Rate Divergence,Lag 3,,,,
 MSFT,Gross Profitability,Lag 1,,0.0789,0.0709,-0.0463
 MSFT,Gross Profitability,Lag 2,,,0.1554,0.0214
 MSFT,Gross Profitability,Lag 3,,,,0.1019

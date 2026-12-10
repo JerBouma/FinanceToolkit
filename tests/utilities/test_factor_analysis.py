@@ -372,3 +372,33 @@ def test_every_controller_passes_the_group_options_on(monkeypatch):
     assert summary["Annualized Alpha"].iloc[0] > 0
     # Five tickers per group and five quantiles: one ticker of each group per quantile.
     assert statistics["Count Share"].tolist() == pytest.approx([0.2] * 5)
+
+
+def test_a_horizon_longer_than_the_prices_is_left_out_or_said_so(monkeypatch):
+    performance = performance_with_profile()
+    factor = future_monthly_return_factor()
+
+    summary = performance.get_factor_analysis(factor, horizons=[1, 40])
+
+    # Three years of prices have 36 months: no forward return covers 40 of them.
+    assert list(summary.index) == [("Custom Factor", "1 Month")]
+    monkeypatch.setenv("FINANCETOOLKIT_STRICT_ERRORS", "1")
+    with pytest.raises(
+        ValueError,
+        match="The horizon of 40 Months is as long as the 36 monthly periods",
+    ):
+        performance.get_factor_analysis(factor, horizons=40)
+
+
+def test_a_metric_without_any_value_is_left_out_as_one_with_too_few_tickers():
+    factor = future_monthly_return_factor()
+    prices = daily_prices()["Adj Close"][TICKERS]
+    prices.index = prices.index.to_timestamp()
+
+    summary = factor_model.get_factor_analysis(
+        {"Empty": factor * np.nan, "Perfect": factor}, prices, horizons=1
+    )
+
+    assert list(summary.index) == [("Perfect", "1 Month")]
+    with pytest.raises(ValueError, match="Empty has a value for fewer than 3 tickers"):
+        factor_model.get_factor_analysis({"Empty": factor * np.nan}, prices, horizons=1)

@@ -447,3 +447,51 @@ def test_the_mean_ic_per_calendar_period_needs_a_shorter_period():
         factor_model.get_factor_analysis(factors, prices, binning="group")
     with pytest.raises(ValueError, match="even number of quantiles"):
         factor_model.get_factor_analysis(factors, prices, binning="zero_aware")
+
+
+def test_a_collection_is_named_by_its_number_and_first_three_metrics():
+    assert factor_model.name_metrics(["get_a", "get_b"]) == "get_a, get_b"
+    assert factor_model.name_metrics([f"get_{n}" for n in range(56)], "any of") == (
+        "any of the 56 metrics (get_0, get_1, get_2 and others)"
+    )
+
+
+class FiveMetrics:
+    def get_a(self, window=14, rounding=None):
+        return pd.DataFrame()
+
+    def get_b(self, rounding=None):
+        return pd.DataFrame()
+
+    get_c = get_d = get_e = get_b
+
+    def get_factor_portfolios(self, metric="get_a", rounding=None):
+        return pd.DataFrame()
+
+
+def test_a_parameter_no_metric_of_a_collection_takes_names_a_few_of_them():
+    names = ["get_a", "get_b", "get_c", "get_d", "get_e"]
+
+    with pytest.raises(
+        factor_model.InvalidArgumentError,
+        match=r"^metric is not a parameter of any of the 5 metrics \(get_a, get_b, get_c "
+        r"and others\)\.$",
+    ):
+        factor_model.get_daily_factors(
+            FiveMetrics(), names, {"metric": "get_a"}, {}, ["A", "B", "C"]
+        )
+
+    # A parameter one of them takes is passed on to that one.
+    assert (
+        factor_model.get_daily_factors(
+            FiveMetrics(), names, {"window": 20}, {}, ["A", "B", "C"]
+        )
+        == {}
+    )
+
+
+def test_a_factor_portfolio_is_no_metric_to_analyse():
+    with pytest.raises(factor_model.InvalidArgumentError, match="is not a metric"):
+        factor_model.get_daily_factors(
+            FiveMetrics(), ["get_factor_portfolios"], {}, {}, ["A", "B", "C"]
+        )

@@ -2281,6 +2281,50 @@ def test_get_residual_momentum(recorder, performance_module, monkeypatch):
     assert len(residual_momentum) == 37 - 23  # noqa: PLR2004
 
 
+def test_factor_characteristics_say_when_the_history_is_too_short(
+    performance_module, monkeypatch, caplog
+):
+    from financetoolkit.mcp_server.registry.diagnostics_model import (  # noqa: PLC0415
+        MISSING_DATA_PATTERN,
+    )
+
+    caplog.set_level("WARNING", logger="financetoolkit")
+    _monthly_three_factors(performance_module, monkeypatch)
+    months = pd.period_range("2015-01", "2022-12", freq="M")
+    liquidity = pd.DataFrame(
+        {"Innovation": 0.01, "Traded": 0.01, "Level": 0.01}, index=months
+    )
+    monkeypatch.setattr(
+        factor_data_model, "obtain_liquidity_factor_dataset", lambda: liquidity
+    )
+    quarters = pd.period_range("2000Q1", "2022Q4", freq="Q")
+    assets = pd.Series(np.linspace(1000, 2000, len(quarters)), index=quarters)
+    balance_sheet = pd.DataFrame(
+        {"Total Financial Assets": assets, "Total Liabilities": assets * 0.95}
+    )
+    monkeypatch.setattr(
+        factor_data_model, "obtain_broker_dealer_balance_sheet", lambda: balance_sheet
+    )
+
+    # December 2019 to December 2022 are 37 months of returns.
+    assert performance_module.get_residual_momentum(window=48).empty
+    assert performance_module.get_liquidity_beta(window=100).empty
+    assert performance_module.get_intermediary_beta(window=40).isna().all().all()
+    assert caplog.messages == [
+        "No residual momentum data is available for AAPL, MSFT: the regression window needs 48 "
+        "monthly returns on months with the Fama and French factors. There are 37 for each. "
+        "Pass an earlier start_date or a shorter window.",
+        "No liquidity beta data is available for AAPL, MSFT: the regression window of 100 "
+        "months needs 60 monthly returns on months with the Fama and French and liquidity "
+        "factors. There are 37 for each. Pass an earlier start_date or a shorter window.",
+        "No intermediary beta data is available for AAPL, MSFT: the regression window of 40 "
+        "quarters needs 20 quarterly returns on quarters with the leverage factor. There are "
+        "13 for each. Pass an earlier start_date or a shorter window.",
+    ]
+    # Words the MCP server passes on as a note beside the answer.
+    assert all(MISSING_DATA_PATTERN.search(message) for message in caplog.messages)
+
+
 def test_get_beta_frazzini_pedersen(performance_module):
     beta = performance_module.get_beta(
         method="frazzini_pedersen", period="monthly", rounding=10
@@ -2739,3 +2783,36 @@ def test_the_rolling_treynor_ratio_is_the_mean_excess_return_over_the_window_bet
         expected = (last_returns[ticker] - risk_free_rate[ticker]).mean() / beta
 
         assert rolling[ticker].iloc[-1] == pytest.approx(expected, rel=1e-6)
+
+
+@pytest.mark.parametrize(
+    ("method", "months"),
+    [("long_term_reversal", 60), ("seasonal", 60), ("off_season", 59)],
+)
+def test_momentum_beyond_the_history_is_explained(
+    performance_module, caplog, method, months
+):
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        momentum = performance_module.get_momentum(method=method)
+
+    assert momentum.empty
+    assert (
+        f"No momentum data is available for AAPL, MSFT: the {method.replace('_', ' ')} "
+        f"signal needs {months} monthly returns. There are 37 for each."
+    ) in caplog.text
+
+    caplog.clear()
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        performance_module.get_momentum()
+    assert "No momentum data" not in caplog.text
+
+
+def test_a_smoothing_index_beyond_the_history_is_explained(performance_module, caplog):
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        smoothing_index = performance_module.get_smoothing_index(period="yearly")
+
+    assert smoothing_index.isna().all().all()
+    assert (
+        "No smoothing index data is available for AAPL, MSFT: the moving average of order 2 "
+        "needs 6 yearly returns. There are 4 for each."
+    ) in caplog.text

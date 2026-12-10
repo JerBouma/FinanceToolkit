@@ -58,6 +58,7 @@ from financetoolkit.utilities.statistics_model import (
     finalize_dataset,
     to_multi_index,
     to_period_index,
+    warn_about_short_histories,
     whole_range_period,
 )
 from financetoolkit.utilities.transform_model import transform_result
@@ -3061,6 +3062,21 @@ class Performance:
                     for fund in funds
                 }
             ).T
+            # Sharpe's weights need more returns than styles, on the dates the fund and every style have one.  # noqa: E501
+            warn_about_short_histories(
+                result.notna().any(axis=1),
+                pd.Series(
+                    {
+                        fund: len(returns[[fund, *style_tickers]].dropna())
+                        for fund in funds
+                    }
+                ),
+                "style analysis",
+                f"the weights of {len(style_tickers)} styles need {len(style_tickers) + 1} {period} "
+                "returns on dates the fund and every style have one",
+                "Pass an earlier start_date, fewer style_tickers or a shorter period, such as monthly.",
+                needed=len(style_tickers) + 1,
+            )
         else:
             result = pd.concat(
                 {
@@ -13443,6 +13459,20 @@ class Performance:
             formation=formation,
             skip=skip,
         )
+        # The regression of each month counts the months on which the ticker and every factor have a value.
+        warn_about_short_histories(
+            residual_momentum.notna().any(),
+            excess_returns.notna()
+            .mul(
+                monthly_factors.reindex(excess_returns.index).notna().all(axis=1),
+                axis=0,
+            )
+            .sum(),
+            "residual momentum",
+            f"the regression window needs {window} monthly returns on months with the Fama and French factors",
+            "Pass an earlier start_date or a shorter window.",
+            needed=window,
+        )
 
         return finalize_dataset(
             dataset=residual_momentum,
@@ -13588,14 +13618,31 @@ class Performance:
             risk_free.reindex(monthly_returns.index), axis=0
         )
 
+        liquidity_factor = liquidity[
+            "Innovation" if factor == "innovation" else "Traded"
+        ]
         liquidity_beta = characteristics_model.get_liquidity_beta(
             excess_returns,
             monthly_factors.reindex(excess_returns.index),
-            liquidity["Innovation" if factor == "innovation" else "Traded"].reindex(
-                excess_returns.index
-            ),
+            liquidity_factor.reindex(excess_returns.index),
             window=window,
             minimum_observations=int(np.ceil(window * 0.6)),
+        )
+        # The regression of each month counts the months on which the ticker and every factor have a value.
+        factors_present = (
+            pd.concat([monthly_factors, liquidity_factor], axis=1)
+            .reindex(excess_returns.index)
+            .notna()
+            .all(axis=1)
+        )
+        warn_about_short_histories(
+            liquidity_beta.notna().any(),
+            excess_returns.notna().mul(factors_present, axis=0).sum(),
+            "liquidity beta",
+            f"the regression window of {window} months needs {int(np.ceil(window * 0.6))} monthly "
+            "returns on months with the Fama and French and liquidity factors",
+            "Pass an earlier start_date or a shorter window.",
+            needed=int(np.ceil(window * 0.6)),
         )
 
         return finalize_dataset(
@@ -13751,6 +13798,18 @@ class Performance:
             leverage_factor.reindex(excess_returns.index),
             window=window,
             minimum_observations=int(np.ceil(window / 2)),
+        )
+        # The regression of each quarter counts the quarters on which the ticker and the leverage factor have a value.  # noqa: E501
+        warn_about_short_histories(
+            intermediary_beta.notna().any(),
+            excess_returns.notna()
+            .mul(leverage_factor.reindex(excess_returns.index).notna(), axis=0)
+            .sum(),
+            "intermediary beta",
+            f"the regression window of {window} quarters needs {int(np.ceil(window / 2))} quarterly "
+            "returns on quarters with the leverage factor",
+            "Pass an earlier start_date or a shorter window.",
+            needed=int(np.ceil(window / 2)),
         )
 
         return finalize_dataset(
@@ -13994,12 +14053,31 @@ class Performance:
             method,
             (*characteristics_model.MOMENTUM_WINDOWS, "seasonal", "off_season"),
         )
+        returns = self._get_column("monthly", "Return", within_period=False)
         # Named Date here, as the monthly data is named so only once the daily data was retrieved.
         momentum = characteristics_model.get_momentum(
-            self._get_column("monthly", "Return", within_period=False),
-            method=method,
-            years=years,
+            returns, method=method, years=years
         ).rename_axis("Date")
+
+        # The month t - 12k of the last year back is the furthest a seasonal signal reaches, and the month before it the furthest of the off-season one.  # noqa: E501
+        months_needed = (
+            sum(characteristics_model.MOMENTUM_WINDOWS[method])
+            if method in characteristics_model.MOMENTUM_WINDOWS
+            else 12 * years[1] - (method == "off_season")
+        )
+        warn_about_short_histories(
+            momentum.notna().any(),
+            returns.notna().sum(),
+            "momentum",
+            f"the {method.replace('_', ' ')} signal needs {months_needed} monthly returns",
+            "Pass an earlier start_date"
+            + (
+                "."
+                if method in characteristics_model.MOMENTUM_WINDOWS
+                else " or fewer years."
+            ),
+            needed=months_needed,
+        )
 
         return finalize_dataset(
             dataset=momentum,
@@ -14744,6 +14822,16 @@ class Performance:
                 )
                 for ticker in returns.columns
             }
+        )
+
+        # The fit needs two returns per weight, so a short history leaves it NaN.
+        warn_about_short_histories(
+            smoothing_index.notna().any(),
+            returns.notna().sum(),
+            "smoothing index",
+            f"the moving average of order {order} needs {2 * (order + 1)} {period} returns",
+            "Pass an earlier start_date, a lower order or a shorter period, such as monthly.",
+            needed=2 * (order + 1),
         )
 
         return apply_rounding(

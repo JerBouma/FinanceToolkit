@@ -879,7 +879,7 @@ def get_extendible_option(
     option; a boundary that is never reached is 0 or infinity ($$A = 0$$ makes I1 = 0 for a call).
 
     Referenced against:
-    - QuantLib, AnalyticHolderExtensibleOptionEngine (holder-extendible): https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_holder_extensible_option_engine.html
+    - QuantLib, AnalyticHolderExtensibleOptionEngine (holder-extendible call): https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_holder_extensible_option_engine.html
     - QuantLib, AnalyticWriterExtensibleOptionEngine (writer-extendible): https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_writer_extensible_option_engine.html
 
     Args:
@@ -909,6 +909,13 @@ def get_extendible_option(
         References: Longstaff, F. A. (1990). "Pricing Options with Extendible Maturities:
         Analysis and Applications." The Journal of Finance, 45(3), 935-957. Haug, E. G.
         (2007). The Complete Guide to Option Pricing Formulas, 2nd ed., section 4.11.
+
+        The holder-extendible put is checked against the numerical integral of the holder's
+        choice at t1 (exercise, extend for the fee or let it lapse) rather than against
+        QuantLib, whose AnalyticHolderExtensibleOptionEngine prices the put below the
+        vanilla put, which an option to extend cannot be: for S = K1 = 100, K2 = 105,
+        r = 5%, q = 2%, σ = 25%, t1 = 1, T2 = 1.5 (548 days) and a fee of 2 it gives 2.2274,
+        against 8.2268 for the vanilla put and 10.3870 for this function and the integral.
 
     As an example:
 

@@ -175,6 +175,35 @@ def test_a_response_without_data_carries_the_reason():
     assert read_answer(format_result(None)) == {"error": "No data available."}
 
 
+def test_a_long_reason_is_cut_where_a_sentence_or_word_ends():
+    first = (
+        "56 metrics have a value for fewer than 3 tickers, so there is nothing to rank"
+    )
+    sentence = f"{first}; twenty or more tickers give meaningful quantiles."
+    reason = diagnostics_model.summarize_reasons([" ".join([sentence] * 4)])
+    shortened = diagnostics_model.shorten_reason(sentence, maximum=len(sentence) - 10)
+
+    # At a clause or sentence end that keeps at least half of the reason, as a sentence.
+    assert shortened == f"{first}."
+    assert len(reason) <= diagnostics_model.MAXIMUM_REASON_LENGTH
+    assert reason.endswith("quantiles.")
+    # Without one, at the end of a word.
+    words = diagnostics_model.shorten_reason("word " * 100, maximum=50)
+    assert words == ("word " * 9).strip() + "..."
+    assert diagnostics_model.shorten_reason("Short.") == "Short."
+
+
+def test_what_a_factor_analysis_leaves_out_is_a_note_of_its_answer():
+    left_out = [
+        "get_composite_equity_issuance left out of the factor analysis: fewer than 3 "
+        "tickers have a value in any period.",
+        "The horizon of 100 Months is left out of the factor analysis: as long as the 61 "
+        "monthly periods of prices or longer.",
+    ]
+
+    assert diagnostics_model.missing_data_notes(left_out) == left_out
+
+
 def test_an_empty_result_is_not_cached(tmp_path, monkeypatch):
     from financetoolkit.mcp_server.registry.provider_model import ToolkitProvider
 
@@ -467,3 +496,42 @@ def test_a_message_keeps_its_own_plan_or_key_wording_and_gets_a_plain_one_only_i
         == diagnostics_model.FMP_KEY_NOTE
     )
     assert diagnostics_model.without_fmp_offer("No offer at all") == "No offer at all"
+
+
+def test_items_the_statements_do_not_report_are_notes(caplog):
+    from financetoolkit.ratios.helpers import (  # noqa: PLC0415
+        report_unreported_interest_paid,
+        unreported_as_missing,
+    )
+
+    caplog.set_level("WARNING", logger="financetoolkit")
+    periods = pd.period_range("2023", periods=2, freq="Y")
+    values = pd.DataFrame(
+        [[0.0, 5.0], [3.0, 4.0]], index=["AAPL", "MSFT"], columns=periods
+    )
+
+    unreported_as_missing(
+        values, "stock based compensation", "stock based compensation ratio"
+    )
+    report_unreported_interest_paid(values, "cash interest coverage ratio")
+
+    assert caplog.messages == [
+        "No stock based compensation data is available for AAPL in some or all periods: the "
+        "statements do not report it, so the stock based compensation ratio is left out in "
+        "those periods.",
+        "No interest paid data is available for AAPL in some or all periods: the cash flow "
+        "statement does not report it, so the cash interest coverage ratio is left out in those "
+        "periods.",
+    ]
+    assert diagnostics_model.missing_data_notes(caplog.messages) == caplog.messages
+
+
+def test_a_cost_of_debt_on_a_risk_free_rate_in_another_currency_is_a_note():
+    message = (
+        "The pre-tax cost of debt adds the default spread to the risk free rate of the Toolkit, "
+        "which is in USD, while MSFT (EUR) report in another currency, so their cost of debt "
+        "mixes the two: analyze them in a Toolkit with the risk free rate of their currency "
+        '(risk_free_rate="eur_10y" for the euro).'
+    )
+
+    assert diagnostics_model.missing_data_notes([message]) == [message]

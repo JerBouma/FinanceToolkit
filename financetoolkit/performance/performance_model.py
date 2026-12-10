@@ -5478,7 +5478,7 @@ def get_rachev_ratio(
     Where $$U_t$$ is 1 when $$Return_t >= Q(1 - alpha)$$ and 0 otherwise, $$L_t$$ is 1 when $$Return_t <= Q(alpha)$$
     and 0 otherwise and Q is the quantile of the n returns, so $$ES_Right$$ is the average of the returns
     in the upper alpha tail and $$ES_Left$$ minus the average of those in the lower alpha tail. Biglova et al.
-    (2004) define the ratio on the excess returns over the risk free rate, ETL_alpha(r_f - r) / ETL_beta(r - r_f).
+    (2004) define the ratio on the excess returns over the risk free rate, $$ETL_alpha(r_f - r) / ETL_beta(r - r_f)$$.
 
     Both tail expected shortfalls are computed by calling the existing
     `financetoolkit.risk.value_at_risk.cvar_model.get_cvar_historic` function — the left tail directly on

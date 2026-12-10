@@ -557,7 +557,7 @@ class ValueAtRiskRisk:
         the VaR of the next period given the returns up to that date (McNeil and Frey 2000). Their model is
         `garch_method` with innovations `garch_distribution`; for the filtered historical VaR the
         distribution only serves the fit. The EVT threshold is `threshold_percentile`.
-        - At alpha = 1 - threshold_percentile the EVT VaR is the threshold itself, the historic VaR, so alpha is
+        - At an `alpha` of 1 - `threshold_percentile` the EVT VaR is the threshold itself, the historic VaR, so alpha is
         taken below it: the default threshold of 0.90 fits the worst 10% of the losses, as McNeil and Frey (2000) do.
         - The kernel VaR equals the quantile of scipy's `gaussian_kde` with Silverman's bandwidth. It differs
         from PerformanceAnalytics' kernel VaR, which is the kernel estimator of the component VaR of
@@ -1072,7 +1072,7 @@ class ValueAtRiskRisk:
         `alpha_weights` (equal weights by default); each CVaR in it uses the chosen `method`.
         - The Student-T CVaR is NaN for $$v <= 1$$, the Laplace CVaR for an `alpha` above 0.5 and the EVT CVaR for a
         shape $$xi >= 1$$, each with a logged warning. The EVT threshold is `threshold_percentile`.
-        - At alpha = 1 - threshold_percentile the EVT VaR is the threshold itself, the historic VaR, so alpha is
+        - At an `alpha` of 1 - `threshold_percentile` the EVT VaR is the threshold itself, the historic VaR, so alpha is
         taken below it: the default threshold of 0.90 fits the worst 10% of the losses, as McNeil and Frey (2000) do.
         - PerformanceAnalytics' modified ES computes the Cornish-Fisher CVaR with the moment estimators (the
         standard deviation with n in the denominator, skewness and kurtosis from the population moments), where the

@@ -222,8 +222,8 @@ def get_entropic_risk_measure(
 
     Notes:
         For decimal daily returns, which move about 0.01 to 0.02 a day, a risk aversion of 1
-        makes exp(-Return / z) almost 1 for every return, so the ERM is close to
-        Mean + z * ln(alpha), about -ln(20) = -3.0 for every asset at an alpha of 0.05. A z of
+        makes $$exp(-Return / z)$$ almost 1 for every return, so the ERM is close to
+        $$Mean + z * ln(alpha)$$, about $$-ln(20)$$ (-3.0) for every asset at an alpha of 0.05. A z of
         the order of the standard deviation of the returns (0.01 for daily returns) measures
         the tail; `get_evar_historic` picks the z with the smallest bound.
     """

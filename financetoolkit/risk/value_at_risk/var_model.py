@@ -896,11 +896,11 @@ def validate_evt_alpha(
 
     The GPD only describes the losses beyond the threshold, so the quantile at `alpha`
     must lie beyond it: `alpha` can be at most the exceedance probability p, the share of
-    the losses above the threshold. That share is N_u / n, which lies a little below the
+    the losses above the threshold. That share is $$N_u / n$$, which lies a little below the
     nominal 1 - `threshold_percentile` for many sample sizes (13 of 261 daily losses, 0.0498,
     lie above their 95th percentile), so it is the share of the fitted sample that is
     checked. The threshold is an interpolated percentile and the exceedances lie strictly
-    above it, so with a threshold_percentile of exactly 1 - `alpha` that share can fall just
+    above it, so with a `threshold_percentile` of exactly 1 - `alpha` that share can fall just
     below `alpha` (one loss short, or more with equal losses at the threshold) while the
     quantile at `alpha` is still the threshold itself. So `alpha` may reach the share of the
     losses at or above the last loss at the threshold (`tail_share`). Columns without a fit
@@ -987,7 +987,7 @@ def get_var_evt(
         where the VaR would lie below the threshold the GPD is fitted above.
 
     Notes:
-        At alpha = 1 - threshold_percentile the EVT VaR is the threshold itself, the historic
+        At an `alpha` of 1 - `threshold_percentile` the EVT VaR is the threshold itself, the historic
         VaR, so alpha is taken below it. The default threshold of 0.90 fits the GPD to about
         the worst 10% of the losses, as McNeil and Frey (2000) do, so that the default alpha of
         0.05 lies well inside the fitted tail.

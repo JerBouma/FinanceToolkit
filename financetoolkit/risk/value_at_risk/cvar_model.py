@@ -560,7 +560,7 @@ def get_cvar_evt(
         where the VaR would lie below the threshold the GPD is fitted above.
 
     Notes:
-        At alpha = 1 - threshold_percentile the EVT VaR is the threshold itself, the historic
+        At an `alpha` of 1 - `threshold_percentile` the EVT VaR is the threshold itself, the historic
         VaR, so alpha is taken below it. The default threshold of 0.90 fits the GPD to about
         the worst 10% of the losses, as McNeil and Frey (2000) do, so that the default alpha of
         0.05 lies well inside the fitted tail.

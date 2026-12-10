@@ -48,6 +48,7 @@ VAR_BACKTESTS = {
     "christoffersen": "Christoffersen",
     "conditional_coverage": "Conditional Coverage",
     "duration": "Duration",
+    "dynamic_quantile": "Dynamic Quantile",
     "mcneil_frey": "McNeil-Frey",
     "tick_loss": "Tick Loss",
 }
@@ -2358,8 +2359,10 @@ class ValueAtRiskRisk:
         Kupiec's Proportion of Failures test checks whether the overall breach rate is consistent with the tail
         probability alpha. Christoffersen's independence and conditional coverage tests check whether breaches are spread
         out over time or cluster together, and Christoffersen and Pelletier's duration test whether the time between
-        breaches has no memory. McNeil and Frey's exceedance residual test of the Expected Shortfall checks whether the
-        losses beyond the VaR are as large as the CVaR says, and the tick loss ranks VaR models.
+        breaches has no memory. Engle and Manganelli's dynamic quantile test checks whether breaches can be predicted,
+        from the breaches of the four periods before or from the VaR itself. McNeil and Frey's exceedance residual test of
+        the Expected Shortfall checks whether the losses beyond the VaR are as large as the CVaR says, and the tick loss
+        ranks VaR models.
 
         The Basel Committee (1996) backtests VaR on the number of exceptions over the last 250 trading days (the
         traffic-light approach at 99% confidence), and Kupiec's test formalises the same question. With few exceptions
@@ -2372,6 +2375,8 @@ class ValueAtRiskRisk:
         - Kupiec Statistic = -2 * ln((1 - alpha)^(n - x) * alpha^x / ((1 - x / n)^(n - x) * (x / n)^x))
         - Christoffersen Statistic = -2 * ln(L(pi) / L(pi_01, pi_11))
         - Duration Statistic = 2 * (ln(L(hat(a), hat(b))) - ln(L(a_0, 1)))
+        - Dynamic Quantile Statistic = hat(beta)' * X' * X * hat(beta) / (alpha * (1 - alpha))
+        - hat(beta) = Pinv(X) * Hit
         - McNeil Frey Statistic = mean(e) / (std(e) / sqrt(x))
         - e_t = (CVaR_t - Return_t) / Volatility_t if Breach_t = 1
         - Tick Loss = sum(t=1..n, (alpha - Breach_t) * (Return_t - VaR_t)) / n
@@ -2385,16 +2390,20 @@ class ValueAtRiskRisk:
         on whether the previous period was a breach. $$L(a, b)$$ is the Weibull likelihood of the number of periods
         between breaches, with the periods before the first and after the last breach as censored durations, $$hat(a)$$
         and $$hat(b)$$ its estimates, $$a_0$$ the estimate with $$b = 1$$ and $$b = 1$$ the exponential distribution of a
-        model without memory ($$b_hat$$ below 1 means breaches cluster). $$CVaR_t$$ is the Conditional Value at Risk of
-        the same window and distribution and $$Volatility_t$$ the standard deviation (with $$n - 1$$ in the denominator)
-        of the window (the volatility forecast with the GARCH method).
+        model without memory ($$b_hat$$ below 1 means breaches cluster). Hit holds $$Hit_t = Breach_t - alpha$$, the row
+        of X for period t a constant, $$Hit_{t-1}$$ to $$Hit_{t-4}$$ and $$VaR_t$$, and Pinv is the Moore-Penrose
+        pseudo-inverse. $$CVaR_t$$ is the Conditional Value at Risk of the same window and distribution and
+        $$Volatility_t$$ the standard deviation (with $$n - 1$$ in the denominator) of the window (the volatility
+        forecast with the GARCH method).
 
         The McNeil-Frey p-value is the share of bootstrap resamples of the residuals less their mean whose statistic is
         at least as large (one-sided). The Kupiec and Christoffersen statistics are compared with a χ² distribution with
         one degree of freedom and the conditional coverage statistic with two. The duration p-value is a Monte Carlo
         p-value, as Christoffersen and Pelletier (2004) use: (1 + the number of statistics at least as large) / 1,000
         over 999 random orderings of the same breaches, the exact distribution under the null given the number of
-        breaches (the χ² distribution rejects a correct 5% VaR over 1,000 periods about 9% of the time at 5%).
+        breaches (the χ² distribution rejects a correct 5% VaR over 1,000 periods about 9% of the time at 5%). The
+        dynamic quantile p-value is a Monte Carlo p-value as well, over 999 sequences of independent breaches with
+        probability alpha (the χ² distribution rejects a correct 1% VaR over 500 periods about 17% of the time at 5%).
 
         With the GARCH method, $$VaR_t = Mu + Volatility_t * F_inv(alpha)$$ and $$CVaR_t = Mu + Volatility_t * E_tail$$
         come from a GARCH-family model with constant mean Mu and innovations z with distribution F, refitted at a fixed
@@ -2411,6 +2420,8 @@ class ValueAtRiskRisk:
         Economic Review, 39(4), 841-862.
         - Christoffersen, P.F. and Pelletier, D. (2004). "Backtesting Value-at-Risk: A Duration-Based
         Approach." Journal of Financial Econometrics, 2(1), 84-108.
+        - Engle, R.F. and Manganelli, S. (2004). "CAViaR: Conditional Autoregressive Value at Risk by Regression
+        Quantiles." Journal of Business & Economic Statistics, 22(4), 367-381.
         - McNeil, A.J. and Frey, R. (2000). "Estimation of Tail-Related Risk Measures for Heteroscedastic
         Financial Time Series: An Extreme Value Approach." Journal of Empirical Finance, 7(3-4), 271-300.
         - González-Rivera, G., Lee, T.H. and Mishra, S. (2004). "Forecasting Volatility: A Reality Check Based
@@ -2445,8 +2456,9 @@ class ValueAtRiskRisk:
             a window too short to hold an observation in the alpha tail logs a warning.
             test (str | list[str], optional): Which test(s) to run, one or a list of them. Options are: "kupiec"
             (Kupiec's test), "christoffersen" (Christoffersen's independence test), "conditional_coverage"
-            (conditional coverage test), "duration" (duration test), "mcneil_frey" (McNeil-Frey test), "tick_loss"
-            (tick loss), "both" (Kupiec and Christoffersen), "all" (every test). Defaults to "both".
+            (conditional coverage test), "duration" (duration test), "dynamic_quantile" (dynamic quantile test),
+            "mcneil_frey" (McNeil-Frey test), "tick_loss" (tick loss), "both" (Kupiec and Christoffersen), "all"
+            (every test). Defaults to "both".
             refit_every (int, optional): Only used with the "garch" method. The number of returns between
             two fits. Defaults to 21.
             garch_method (str, optional): Only used with the GARCH method. The variance model of `get_garch`.
@@ -2570,6 +2582,10 @@ class ValueAtRiskRisk:
                 )
             elif name == "duration":
                 result = backtesting_model.get_duration_test(returns, rolling_var)
+            elif name == "dynamic_quantile":
+                result = backtesting_model.get_dynamic_quantile_test(
+                    returns, rolling_var, alpha
+                )
             elif name == "mcneil_frey":
                 # The breaches are the Breaches row of get_breach_counts above, so the test's own count is dropped.  # noqa: E501
                 result = backtesting_model.get_mcneil_frey_test(

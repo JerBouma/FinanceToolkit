@@ -1,0 +1,6 @@
+,AAPL,MSFT,Benchmark
+Observations,657.0,657.0,657.0
+Breaches,43.0,40.0,38.0
+Expected Breaches,32.85,32.85,32.85
+Dynamic Quantile Statistic,26.0338,7.3719,25.0122
+P-Value,0.001,0.274,0.001

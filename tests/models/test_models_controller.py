@@ -4189,3 +4189,22 @@ def test_a_company_reporting_less_often_than_its_quarterly_columns_is_said(
         assert len(messages) == 1
         assert warned in messages[0] and "AAPL" not in messages[0]
         assert MISSING_DATA_PATTERN.search(messages[0])
+
+
+def test_a_dividend_model_without_dividend_growth_says_why(
+    models_module, monkeypatch, caplog
+):
+    growth = models_module._dividend_growth()
+    monkeypatch.setattr(
+        models_module, "_dividend_growth", lambda: growth * float("nan")
+    )
+
+    with caplog.at_level("WARNING"):
+        models_module.get_h_model()
+        models_module.get_two_stage_dividend_discount_model()
+
+    message = (
+        f"No dividend growth for {', '.join(models_module._tickers)}, the default high "
+        "growth rate"
+    )
+    assert caplog.text.count(message) == 2

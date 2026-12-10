@@ -498,6 +498,73 @@ def test_a_message_keeps_its_own_plan_or_key_wording_and_gets_a_plain_one_only_i
     assert diagnostics_model.without_fmp_offer("No offer at all") == "No offer at all"
 
 
+def test_a_note_on_how_values_read_gives_way_to_the_failure_that_names_the_cause():
+    currencies = (
+        "The assets' prices are in different currencies (AAPL: USD, VWCE.DE: EUR) and "
+        "are not converted: each return is in its asset's own listing currency."
+    )
+    failure = (
+        "get_worst_case_mean_variance_weights could not be calculated for AAPL, VWCE.DE. "
+        "ValueError: No portfolio has a worst-case return above the risk free rate."
+    )
+    prices = (
+        "The daily prices do not reach back to the end of AAPL's 2023, so the market "
+        "values of those periods are left empty: pass an earlier start_date to value them."
+    )
+    growth = "No dividend growth for AAPL, the default high growth rate: it takes more."
+
+    assert diagnostics_model.summarize_reasons([currencies, failure]) == failure
+    assert diagnostics_model.summarize_reasons([prices, growth]) == growth
+    assert diagnostics_model.summarize_reasons([prices]) == prices
+
+
+def test_the_options_a_ticker_misses_per_expiry_are_one_note():
+    def missing(ticker, date, error):
+        return (
+            f"No options data is available for {ticker} expiring on {date}, so it is "
+            f"left out ({error})."
+        )
+
+    none = "Expiration `{}` cannot be found. Available expirations are: []"
+    some = "Expiration `{}` cannot be found. Available expirations are: [2027-01-15]"
+    dates = ["2026-12-11", "2026-12-18", "2027-01-08"]
+
+    notes = diagnostics_model.missing_data_notes(
+        [missing("ASML.AS", date, none.format(date)) for date in dates]
+        + ["No quote data is available for NOPE."]
+        + [missing("MSFT", date, some.format(date)) for date in dates[:2]]
+    )
+
+    assert notes == [
+        "No options data is available for ASML.AS, so it is left out: Yahoo Finance "
+        "lists no options of it.",
+        "No quote data is available for NOPE.",
+        "No options data is available for MSFT expiring on 2026-12-11 and 2026-12-18, "
+        "so those expiries are left out (Expiration `2026-12-11` cannot be found. "
+        "Available expirations are: [2027-01-15]).",
+    ]
+
+
+def test_messages_name_the_tool_arguments_rather_than_the_python_api():
+    assert (
+        diagnostics_model.with_tool_arguments(
+            "It needs a Toolkit with a currency, e.g. Toolkit(..., currency='EUR')."
+        )
+        == "It needs a Toolkit with a currency, e.g. currency='EUR'."
+    )
+    assert (
+        diagnostics_model.with_tool_arguments("Pass accept_licence=True to confirm.")
+        == "Pass accept_licence=true to confirm."
+    )
+    assert (
+        diagnostics_model.with_tool_arguments(
+            "No weights are given and the Toolkit does not come from a Portfolio, so there "
+            "are no weights to check: pass the weights."
+        )
+        == "No weights are given, so there are no weights to check: pass the weights."
+    )
+
+
 def test_items_the_statements_do_not_report_are_notes(caplog):
     from financetoolkit.ratios.helpers import (  # noqa: PLC0415
         report_unreported_interest_paid,

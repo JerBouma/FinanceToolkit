@@ -145,6 +145,10 @@ def reorder_tickers(
     return data
 
 
+# The datasets of events a company need not have, by how they are named.
+EVENT_DATASETS = {"stock_splits": "stock splits"}
+
+
 def collect_per_ticker(
     cache: "Cache | None",
     source: str,
@@ -194,15 +198,17 @@ def collect_per_ticker(
             else:
                 cached_frames.append(stored)
 
-    if not missing_tickers:
-        return combine_tickers(cached_frames, tickers, ticker_axis), []
+    invalid_tickers: list[str] = []
+    answered = False
+    fetched = None
 
-    failures_before = error_model.get_request_failures()
-    result = collector(missing_tickers)
-    fetched, invalid_tickers = result if isinstance(result, tuple) else (result, [])
-    # Without a failed request in the meantime, a ticker missing from the answer has no
-    # such data (e.g. ETF holdings of a company), which is cached so it is not asked again.
-    answered = error_model.get_request_failures() == failures_before
+    if missing_tickers:
+        failures_before = error_model.get_request_failures()
+        result = collector(missing_tickers)
+        fetched, invalid_tickers = result if isinstance(result, tuple) else (result, [])
+        # Without a failed request in the meantime, a ticker missing from the answer has no
+        # such data (e.g. ETF holdings of a company), which is cached so it is not asked again.
+        answered = error_model.get_request_failures() == failures_before
 
     if isinstance(fetched, pd.DataFrame) and not fetched.empty:
         if cache is not None:
@@ -223,27 +229,44 @@ def collect_per_ticker(
     combined = combine_tickers(cached_frames, tickers, ticker_axis)
 
     # Said once per call, so an empty result explains itself, e.g. an ETF dataset asked of
-    # a company or a ticker the source does not know.
+    # a company or a ticker the source does not know; also for a ticker whose emptiness
+    # the cache holds, which would otherwise go without a word from the second call on.
     if without_data := [
         ticker
-        for ticker in missing_tickers
+        for ticker in tickers
         if (selected := select_ticker(combined, ticker, ticker_axis)) is None
         or selected.empty
     ]:
         if cache is not None and answered:
             for ticker in without_data:
-                cache.set(
-                    source=source,
-                    dataset=dataset,
-                    entity=ticker,
-                    data=pd.DataFrame(),
-                    parameters=parameters,
-                )
+                if ticker in missing_tickers:
+                    cache.set(
+                        source=source,
+                        dataset=dataset,
+                        entity=ticker,
+                        data=pd.DataFrame(),
+                        parameters=parameters,
+                    )
 
-        logger.warning(
-            "No %s data is available for %s.",
-            dataset.removesuffix("_selection").replace("_", " "),
-            ", ".join(without_data),
-        )
+        # Events that need not happen (a company that did not split) are none, not
+        # missing data.
+        if dataset in EVENT_DATASETS:
+            dates = parameters or {}
+            logger.warning(
+                "%s had no %s%s.",
+                ", ".join(without_data),
+                EVENT_DATASETS[dataset],
+                (
+                    f" between {dates['start_date']} and {dates['end_date']}"
+                    if dates.get("start_date") and dates.get("end_date")
+                    else ""
+                ),
+            )
+        else:
+            logger.warning(
+                "No %s data is available for %s.",
+                dataset.removesuffix("_selection").replace("_", " "),
+                ", ".join(without_data),
+            )
 
     return combined, invalid_tickers

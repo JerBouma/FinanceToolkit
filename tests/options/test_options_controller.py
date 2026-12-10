@@ -2873,3 +2873,30 @@ def test_every_grid_method_takes_given_days(options_module, method):
 def test_given_strikes_and_days_are_checked(options_module, arguments):
     with pytest.raises(InvalidArgumentError, match="strike_price|days_to_expiration"):
         options_module.get_black_scholes_model(**arguments)
+
+
+def test_a_ticker_without_listed_options_is_named_once(
+    option_market, monkeypatch, caplog
+):
+    from financetoolkit.options import options_model  # noqa: PLC0415
+
+    module, _ = option_market
+    listed = options_model.get_option_expiry_dates(module._tickers[0])
+    unlisted = module._tickers[-1]
+    monkeypatch.setattr(
+        options_model,
+        "get_option_expiry_dates",
+        lambda ticker: [] if ticker == unlisted else listed,
+    )
+
+    with caplog.at_level("WARNING"):
+        ratio = module.get_put_call_ratio()
+
+    assert unlisted not in ratio.index.get_level_values(0)
+    assert (
+        caplog.text.count(
+            f"No options data is available for {unlisted}, so it is left out: Yahoo "
+            "Finance lists no options of it."
+        )
+        == 1
+    )

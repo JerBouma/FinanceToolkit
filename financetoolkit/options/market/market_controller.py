@@ -173,6 +173,14 @@ class MarketOptions:
         """The expiries of a ticker to use: as given, otherwise the nearest ones."""
         validate_window("number_of_expirations", number_of_expirations)
         available = options_model.get_option_expiry_dates(ticker)
+        if not available:
+            # Said here, as a ticker without expiries is otherwise left out without a word.
+            logger.warning(
+                "No options data is available for %s, so it is left out: Yahoo Finance "
+                "lists no options of it.",
+                ticker,
+            )
+            return []
         if expiration_dates is not None:
             invalid = [date for date in expiration_dates if date not in available]
             if invalid:

@@ -1280,6 +1280,27 @@ def test_whole_range_period_labels_one_value_by_the_dates_of_the_range():
         example.get_mean(period="all", growth=True)
 
 
+def test_a_missing_country_ends_its_sentence_before_the_euro_area_hint(caplog):
+    dataset = pd.DataFrame(
+        {"United States": [0.04], "Euro Area": [0.02]},
+        index=pd.period_range("2026-01", periods=1, freq="M"),
+    )
+
+    statistics_model.finalize_dataset(
+        dataset,
+        start_date=None,
+        end_date=None,
+        default_rounding=4,
+        countries=["United States", "Germany"],
+        indicator_name="Policy Rate",
+    )
+
+    assert (
+        "The following countries are not available for Policy Rate: 'Germany'. For "
+        "Germany, use 'Euro Area', which this indicator covers." in caplog.text
+    )
+
+
 def test_finalize_dataset_puts_dates_of_series_combined_side_by_side_in_order():
     first = pd.Series([1.0, 2.0], index=pd.to_datetime(["2026-12-07", "2026-12-09"]))
     second = pd.Series([3.0, 4.0], index=pd.to_datetime(["2026-11-26", "2026-12-08"]))

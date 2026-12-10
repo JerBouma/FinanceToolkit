@@ -531,6 +531,21 @@ def test_get_johansen_restriction_test_needs_a_rank():
         cointegration_model.get_johansen_restriction_test(data, rank=1, det_order=2)
 
 
+def test_a_rank_of_zero_from_the_trace_test_is_data_and_a_given_one_names_the_parameter():
+    from financetoolkit.utilities.error_model import InvalidArgumentError
+
+    rng = np.random.default_rng(9)
+    # Two independent random walks: the trace test finds no cointegration.
+    data = pd.DataFrame(np.cumsum(rng.standard_normal((200, 2)), axis=0))
+
+    with pytest.raises(ValueError, match="finds a cointegration rank of 0") as found:
+        cointegration_model.get_johansen_restriction_test(data)
+    assert not isinstance(found.value, InvalidArgumentError)
+    assert "pass rank=1" in str(found.value)
+    with pytest.raises(InvalidArgumentError, match=r"^rank=2 cannot be tested"):
+        cointegration_model.get_johansen_restriction_test(data, rank=2)
+
+
 def degenerate_pairs():
     rng = np.random.default_rng(10)
     walk = pd.Series(np.cumsum(rng.standard_normal(60)))

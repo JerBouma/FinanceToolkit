@@ -1327,16 +1327,33 @@ def get_johansen_restriction_test(
             "least 2 series."
         )
 
+    estimated = rank is None
     if rank is None:
         trace = get_johansen_cointegration(aligned, det_order=det_order, lags=lags)
         rejected = trace["Reject (Trace, 5%)"].to_numpy()
         rank = int(np.argmin(rejected)) if not rejected.all() else number_of_series
 
     if not 1 <= rank < number_of_series:
+        ranks = (
+            "rank=1"
+            if number_of_series == 2  # noqa: PLR2004
+            else f"a rank between 1 and {number_of_series - 1}"
+        )
+        why = (
+            "there is no long-run relation to restrict"
+            if rank <= 0
+            else "every series is stationary"
+        )
+        # A rank the trace test finds is what the data says (an empty result with the
+        # reason), a rank that is given a mistake in the call.
+        if estimated:
+            raise ValueError(
+                f"The Johansen trace test at 5% finds a cointegration rank of {rank}, so "
+                f"{why}; pass {ranks} to test the restrictions at that rank."
+            )
         raise InvalidArgumentError(
-            f"The restriction tests need a cointegration rank between 1 and "
-            f"{number_of_series - 1}, not {rank}: with rank 0 there is no long-run relation "
-            "to restrict and with full rank every series is stationary."
+            f"rank={rank} cannot be tested, as with that cointegration rank {why}; pass "
+            f"{ranks}."
         )
 
     s00, s01, s11, observations = get_johansen_moments(

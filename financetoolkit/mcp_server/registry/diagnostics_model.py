@@ -141,6 +141,33 @@ def without_fmp_offer(message: str) -> str:
     )
 
 
+# The package's messages name its Python API: a setting of the Toolkit, a Portfolio object
+# and Python's booleans. An answer of the server names the argument of the tool instead
+# (currency='EUR', accept_licence=true), as there is no Toolkit to create.
+PYTHON_WORDING = (
+    (re.compile(r"\bToolkit\(\.\.\., (\w+=[^)]*)\)"), r"\1"),
+    (re.compile(r" and the Toolkit does not come from a Portfolio"), ""),
+    (re.compile(r"\b(\w+)=True\b"), r"\1=true"),
+    (re.compile(r"\b(\w+)=False\b"), r"\1=false"),
+)
+
+
+def with_tool_arguments(message: str) -> str:
+    """
+    A message of the package in the words of the server's tools (`PYTHON_WORDING`).
+
+    Args:
+        message (str): The message.
+
+    Returns:
+        str: The message with the tool arguments in place of the Python API.
+    """
+    for pattern, replacement in PYTHON_WORDING:
+        message = pattern.sub(replacement, message)
+
+    return message
+
+
 # The generic message the error handler logs for any failed metric, only worth passing on
 # when nothing more specific was logged.
 GENERIC_FAILURE_PATTERN = re.compile(r" could not be calculated\b")
@@ -378,6 +405,78 @@ MISSING_DATA_PATTERN = re.compile(
     r"|^The pre-tax cost of debt adds the default spread to the risk free rate of the Toolkit\b"
 )
 
+# The notes among those that say how the values of an answer read (in another currency,
+# from a shorter sample, scaled) rather than why values are missing, so they are no reason
+# for an answer without values when the call logged anything else, such as the error that
+# stopped it.
+VALUE_NOTE_PATTERN = re.compile(
+    r"\btoo few for a covariance or correlation\b|^The weights sum to\b"
+    r"|\bcurrenc(?:y|ies)\b[^.]*\b(?:left unconverted|not converted)\b"
+    r"|^The Global Macro Database repeats\b|^Prices in .+ rose more than tenfold\b"
+    r"|\bmay not reflect the live market\b"
+    r"|\bless than a year, so the volatility is taken over them\b"
+    r"|^The assets' prices are in different currencies\b|^The sample starts on\b"
+    r"|^The market weights are the assets' market capitalizations of today\b"
+    r"|^No currency found for\b|^The intraday data is in the currency\b"
+    r"|^The daily prices do not reach back to the end of\b"
+    r"|\bcover more than a quarter per column\b"
+)
+
+# The warning an option chain of one expiry logs when it cannot be retrieved
+# (yfinance_model.get_option_chain): an analysis over every expiry logs one per expiry,
+# which the notes take together per ticker.
+EXPIRY_NOTE_PATTERN = re.compile(
+    r"^No options data is available for (?P<ticker>\S+) expiring on (?P<date>\S+), so it "
+    r"is left out \((?P<error>.*)\)\.$"
+)
+# What Yahoo Finance answers for an expiry of a ticker without any listed options.
+NO_EXPIRATIONS = "Available expirations are: []"
+
+
+def _expiry_notes_per_ticker(notes: list[str]) -> list[str]:
+    """
+    The notes with the options a ticker misses per expiry taken together, in the place of
+    its first one: a ticker without any listed options gets one note that says so, and one
+    without some expiries one note that names them.
+
+    Args:
+        notes (list[str]): The notes.
+
+    Returns:
+        list[str]: The notes, with one per ticker for its missing expiries.
+    """
+    missing: dict[str, list[re.Match]] = {}
+    for note in notes:
+        if match := EXPIRY_NOTE_PATTERN.match(note):
+            missing.setdefault(match["ticker"], []).append(match)
+
+    combined: list[str] = []
+    for note in notes:
+        match = EXPIRY_NOTE_PATTERN.match(note)
+        if match is None:
+            combined.append(note)
+            continue
+        expiries = missing.pop(match["ticker"], None)
+        if not expiries:
+            continue
+        if len(expiries) == 1:
+            combined.append(note)
+        elif all(NO_EXPIRATIONS in expiry["error"] for expiry in expiries):
+            combined.append(
+                f"No options data is available for {match['ticker']}, so it is left out: "
+                "Yahoo Finance lists no options of it."
+            )
+        else:
+            dates = [expiry["date"] for expiry in expiries]
+            combined.append(
+                f"No options data is available for {match['ticker']} expiring on "
+                f"{', '.join(dates[:-1])} and {dates[-1]}, so those expiries are left out "
+                f"({expiries[0]['error']})."
+            )
+
+    return combined
+
+
 # The notes that make an empty table with its columns the answer itself (no bubble episode
 # in the range) rather than a call without data.
 EMPTY_ANSWER_PATTERN = re.compile(r"^No bubble episode is found for\b")
@@ -414,7 +513,7 @@ def missing_data_notes(
         ):
             notes.append(first_line)
 
-    return notes
+    return _expiry_notes_per_ticker(notes)
 
 
 def summarize_reasons(
@@ -428,7 +527,10 @@ def summarize_reasons(
     the generic "could not be calculated" message only when nothing specific was logged.
     Next to a refusal (`REFUSAL_PATTERN`) only an error is specific, such as a source that
     could not be reached: the refusal is the reason otherwise, and a warning stays what it
-    was, a note of the answer (`missing_data_notes`) or no part of it.
+    was, a note of the answer (`missing_data_notes`) or no part of it. A note on how values
+    read (`VALUE_NOTE_PATTERN`, such as prices left in their own currency) says nothing of
+    why there are none, so it is the reason only when nothing else was logged: the failure
+    of the calculation, which names its cause, comes first.
 
     Args:
         messages (list[str] | None): The collected messages.
@@ -455,10 +557,14 @@ def summarize_reasons(
         if not GENERIC_FAILURE_PATTERN.search(message)
         and (not refusals or message in qualifying)
     ]
+    causes = [message for message in specific if not VALUE_NOTE_PATTERN.search(message)]
+    failures = [
+        message for message in messages if GENERIC_FAILURE_PATTERN.search(message)
+    ]
     reasons: list[str] = []
 
-    for message in specific or refusals or messages:
-        first_line = redact(message.strip().splitlines()[0])
+    for message in causes or refusals or failures or specific or messages:
+        first_line = with_tool_arguments(redact(message.strip().splitlines()[0]))
 
         if len(first_line) > MAXIMUM_REASON_LENGTH:
             first_line = shorten_reason(first_line)

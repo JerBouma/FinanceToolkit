@@ -161,3 +161,32 @@ def test_a_toolkit_uses_the_cache_it_is_given(shared_location, tmp_path):
     )
 
     assert build_toolkit(use_cached_data=cache)._cache is cache
+
+
+def test_a_ticker_without_data_is_named_also_when_the_cache_holds_it(tmp_path, caplog):
+    cache = cache_controller.Cache(location=tmp_path / "cache.db")
+
+    collect(cache, lambda tickers: pd.DataFrame())
+    caplog.clear()
+    collect(cache, lambda tickers: pd.DataFrame())
+
+    assert "No etf holdings data is available for AAPL." in caplog.text
+
+
+def test_a_company_without_stock_splits_had_none_rather_than_missing_data(
+    tmp_path, caplog
+):
+    ticker_model.collect_per_ticker(
+        cache=cache_controller.Cache(location=tmp_path / "cache.db"),
+        source="FinancialModelingPrep",
+        dataset="stock_splits",
+        tickers=["AAPL", "ASML.AS"],
+        ticker_axis=ticker_model.TICKER_ON_INDEX,
+        collector=lambda tickers: pd.DataFrame(),
+        parameters={"start_date": "2024-12-09", "end_date": "2026-12-09"},
+    )
+
+    assert "AAPL, ASML.AS had no stock splits between 2024-12-09 and 2026-12-09." in (
+        caplog.text
+    )
+    assert "data is available" not in caplog.text

@@ -63,6 +63,14 @@ from financetoolkit.utilities.transform_model import (
 
 logger = get_logger()
 
+# Why a dividend discount model without a high growth rate has no value: the default rate is
+# the company's own dividend growth, which takes dividends in more than one year.
+DIVIDEND_GROWTH_MISSING = (
+    "No dividend growth for %s, the default high growth rate: it takes Dividends per Share "
+    "in more than one year of the date range, so pass an earlier start_date or set "
+    "high_growth_rate."
+)
+
 # The growth rate a company keeps forever when none is given: about the long-run expected
 # inflation in the United States, and below the risk-free rate, which Damodaran (Investment
 # Valuation, chapter 12) sets as the upper limit of a stable growth rate. The reverse DCF and
@@ -6268,6 +6276,10 @@ class ValuationModels:
         )
 
         two_stage_ddm_dict = {}
+        if missing := [
+            ticker for ticker, rate in high_growth_rate_dict.items() if pd.isna(rate)
+        ]:
+            logger.warning(DIVIDEND_GROWTH_MISSING, ", ".join(missing))
         for ticker in self._tickers:
             rate_of_return_float = rate_of_return_dict[ticker]
             high_growth_rate_float = high_growth_rate_dict[ticker]
@@ -6469,6 +6481,10 @@ class ValuationModels:
         exceeds = helpers.exceeds_growth_per_period(
             rates, stable_growth_rates, "rate of return"
         )
+        if missing := list(
+            high_growth_rates.index[high_growth_rates.isna().all(axis=1)]
+        ):
+            logger.warning(DIVIDEND_GROWTH_MISSING, ", ".join(map(str, missing)))
 
         dividends_per_share = dividends_per_share.reindex(columns=self._tickers)
         h_model = pd.DataFrame(

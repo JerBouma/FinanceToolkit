@@ -407,9 +407,9 @@ def get_yield_to_maturity(
         years_to_maturity (float): The number of years until the bond matures.
         bond_price (float): The current clean (quoted) market price of the bond.
         frequency (int): The number of coupon payments per year, at least 1.
-        guess (float): Initial guess for the yield to maturity.
-        tolerance (float): The desired level of accuracy.
-        max_iterations (int): Maximum number of iterations to perform.
+        guess (float): Initial guess for the yield to maturity. Defaults to 0.05.
+        tolerance (float): The desired level of accuracy. Defaults to 0.0001.
+        max_iterations (int): Maximum number of iterations to perform. Defaults to 100.
 
     Returns:
         float: The yield to maturity of the bond, or NaN when no yield prices the bond at
@@ -592,8 +592,9 @@ def get_yield_to_worst(
     usually below the bond's own yield, so the call price is above the bond's value and the
     yield to that call above the yield to maturity: it is not the worst and is left out by
     convention. A bond that is callable at any time from a date on is entered with that
-    date and its call price. Call dates that are not after today, or not before maturity,
-    are skipped.
+    date and its call price. Call dates that are not after today, or after maturity, are
+    skipped, as is a call on the maturity date at or above par: the yield to maturity is then
+    the lower one.
 
     Also known as: YTW, lowest yield.
 
@@ -670,8 +671,10 @@ def get_yield_to_worst(
     ]
     for years_to_call, call_price in calls:
         # A call date that has passed can no longer be exercised, and a call on the
-        # maturity date is the redemption at par the yield to maturity already covers.
-        if 0 < years_to_call < years_to_maturity:
+        # maturity date at or above par yields no less than the redemption at par.
+        if 0 < years_to_call < years_to_maturity or (
+            years_to_call == years_to_maturity and call_price < par_value
+        ):
             yields.append(
                 get_yield_to_call(
                     par_value,
@@ -848,9 +851,9 @@ def get_effective_duration(
         coupon_rate (float): The annual coupon rate (in decimal).
         years_to_maturity (float): The number of years until the bond matures.
         yield_to_maturity (float): The initial yield to maturity of the bond (in decimal).
+        frequency (int): The number of coupon payments per year, at least 1.
         yield_change (float): The size of the shift applied to the yield, up and down
             (in decimal). Defaults to 0.01 (100 basis points).
-        frequency (int): The number of coupon payments per year, at least 1.
 
     Returns:
         float: The effective duration of the bond.

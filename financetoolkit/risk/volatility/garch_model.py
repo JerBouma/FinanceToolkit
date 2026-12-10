@@ -38,6 +38,13 @@ BOUND_DISTANCE = 1e-6
 STATIONARY_GRADIENT = 1e-5
 # The distance to the edge of the admissible region (the stationarity wall), as a fraction of the bounds' width, within which a warm-started fit counts as on that edge: a local search stalls short of the wall, on daily returns up to about 1e-4 away from it.  # noqa: E501
 WALL_DISTANCE = 1e-3
+# The distance to the stationarity constraint (and the other constraints of the admissible region, see _admissibility_margins) at which the final constrained step of a fit stops, as the admissible region is open: with an analytic gradient close to the last digits of the weights, with a forward-difference gradient (a step of 1.5e-8 on the weights scaled to their bounds) far enough for that step to stay inside the region.  # noqa: E501
+CONSTRAINT_MARGIN = 1e-12
+DIFFERENCE_CONSTRAINT_MARGIN = 1e-7
+# The constrained step's weights are kept unless the searches before it reached a negative log-likelihood lower by more than this, relative to its size: on the constraint both have converged to the last digits the likelihood resolves, and only the constrained step ends at the same point on every machine.  # noqa: E501
+CONSTRAINED_TOLERANCE = 1e-11
+# SLSQP, the final constrained step on the stationarity constraint, stops once an iteration changes the negative log-likelihood by less than this, far below the digits the weights are reported at.  # noqa: E501
+SLSQP_OPTIONS = {"ftol": 1e-14, "maxiter": 500}
 # L-BFGS-B with an analytic gradient converges to the last digits the likelihood resolves.
 LBFGSB_OPTIONS = {"ftol": 1e-14, "gtol": 1e-9, "maxiter": 2000}
 # The value an L-BFGS-B search with an analytic gradient sees outside the admissible region
@@ -159,6 +166,7 @@ def _fit_multi_start(
     number_of_points: int = N_MULTI_START_POINTS,
     gradient=None,
     additional_starts: list[list[float]] | None = None,
+    constraints=None,
 ) -> np.ndarray:
     """
     Fits a GARCH-family log-likelihood by running `scipy.optimize.minimize` (L-BFGS-B)
@@ -173,6 +181,16 @@ def _fit_multi_start(
     of a bound the weights sit on (the projected gradient), is larger than
     `STATIONARY_GRADIENT` times the size of the negative log-likelihood. A maximum on a bound
     (an ARCH weight of 0, for example) is therefore accepted as it is.
+
+    When the best weights lie within `WALL_DISTANCE` of the edge of the admissible region given
+    by `constraints` (the stationarity constraint, a persistence below 1), a constrained local
+    step finishes the fit: SLSQP with those constraints and the same bounds, which converges onto
+    the constraint where the unconstrained searches stop short of it, at a point that depends on
+    floating-point noise. The step stops `CONSTRAINT_MARGIN` inside the region
+    (`DIFFERENCE_CONSTRAINT_MARGIN` without an analytic gradient), and its weights are kept
+    unless the searches before it ended lower by more than `CONSTRAINED_TOLERANCE` times the
+    size of the negative log-likelihood: on the constraint both have converged as far as the
+    likelihood resolves, and only the constrained step ends at the same point on every machine.
 
     A global optimizer with a stochastic walk (such as simulated annealing) is avoided on
     purpose: the log-likelihood is not bit-identical across libm/BLAS backends, and tiny
@@ -210,6 +228,9 @@ def _fit_multi_start(
         additional_starts (list[list[float]] | None, optional): More starting points, tried
         after `initial_guess` and before the Sobol-sampled ones, such as the persistence
         corners of a warm start (see `PERSISTENCE_STARTS`). Defaults to None, which adds none.
+        constraints (Callable | None, optional): The margins of the admissible region at the
+        parameters, which are all positive inside it (see `_admissibility_margins`), for the
+        constrained final step. Defaults to None, which leaves that step out.
 
     Returns:
         np.ndarray: The fitted weights from the best-scoring successful attempt, or an
@@ -343,7 +364,39 @@ def _fit_multi_start(
             options={"xatol": 1e-8, "fatol": 1e-8, "maxiter": 2000 * dim},
         )
         if np.isfinite(polished.fun) and polished.fun < best_value:
+            best_value = polished.fun
             best_x = lower + polished.x * span
+
+    # Beyond the stationarity constraint the objective is infinite, so the searches above stop short of it at a point that depends on floating-point noise (the CPU's instruction set), while the maximum of a short or highly persistent series often lies on it. SLSQP, with the constraint itself, converges onto it from there, the same on every machine.  # noqa: E501
+    if constraints is not None:
+        margins = np.atleast_1d(np.asarray(constraints(best_x), dtype=float))
+        if margins.size and float(np.min(margins)) < WALL_DISTANCE:
+            constrained = optimize.minimize(
+                scaled_objective if gradient is None else scaled_value_and_gradient,
+                (best_x - lower) / span,
+                args=() if gradient is None else (INADMISSIBLE_VALUE,),
+                jac=gradient is not None,
+                bounds=[(0.0, 1.0)] * dim,
+                method="SLSQP",
+                constraints={
+                    "type": "ineq",
+                    "fun": lambda unit: (
+                        np.asarray(constraints(lower + unit * span), dtype=float)
+                        - (
+                            DIFFERENCE_CONSTRAINT_MARGIN
+                            if gradient is None
+                            else CONSTRAINT_MARGIN
+                        )
+                    ),
+                },
+                options=SLSQP_OPTIONS,
+            )
+            unit = np.clip(constrained.x, 0.0, 1.0)
+            value = scaled_objective(unit)
+            if np.isfinite(value) and value <= best_value + CONSTRAINED_TOLERANCE * max(
+                1.0, abs(best_value)
+            ):
+                best_x = lower + unit * span
 
     return best_x
 
@@ -524,6 +577,9 @@ def get_garch_weights(
       returns, which follows from the long run variance $$sigma_l$$ being of the same order as the
       sample Variance under stationarity.
 
+    A maximum on (or within `WALL_DISTANCE` of) $$alpha + beta = 1$$ is finished by a constrained
+    SLSQP step that converges onto that constraint (see `_fit_multi_start`).
+
     Referenced against:
     - arch, GARCH: https://bashtage.github.io/arch/univariate/generated/arch.univariate.GARCH.html
 
@@ -577,6 +633,9 @@ def get_garch_weights(
             "GARCH",
             gradient=lambda parameters: _log_maximization_gradient(
                 parameters, returns, t, "garch"
+            ),
+            constraints=lambda parameters: _admissibility_margins(
+                "garch", parameters, "normal", ()
             ),
         ),
     )
@@ -852,6 +911,9 @@ def get_gjr_garch_weights(
     - alpha + gamma / 2 + beta < 1 (the GJR-GARCH stationarity condition, assuming a
       symmetric error distribution)
 
+    A maximum on (or within `WALL_DISTANCE` of) the stationarity constraint is finished by a
+    constrained SLSQP step that converges onto it (see `_fit_multi_start`).
+
     The fitted GARCH(1, 1) weights with $$gamma = 0$$ serve as an extra starting point and
     as a floor: GARCH is the special case $$gamma = 0$$, so a local search from them competes
     with the multi-start result, and when both end at a lower log-likelihood than the
@@ -909,8 +971,16 @@ def get_gjr_garch_weights(
     def gradient(parameters):
         return _log_maximization_gradient(parameters, returns, t, "gjr")
 
+    def constraints(parameters):
+        return _admissibility_margins("gjr", parameters, "normal", ())
+
     weights = _fit_multi_start(
-        wrapper_func, bounds, initial_guess, "GJR-GARCH", gradient=gradient
+        wrapper_func,
+        bounds,
+        initial_guess,
+        "GJR-GARCH",
+        gradient=gradient,
+        constraints=constraints,
     )
 
     if nested_weights is None:
@@ -926,6 +996,7 @@ def get_gjr_garch_weights(
             "GJR-GARCH (local search from the GARCH fit)",
             number_of_points=0,
             gradient=gradient,
+            constraints=constraints,
         ),
         nested_weights,
     ]
@@ -2383,27 +2454,52 @@ def get_garch_family_persistence(
     return float(alpha * kappa + beta)
 
 
+def _admissibility_margins(
+    method: str, variance_weights, distribution: str, distribution_weights
+) -> np.ndarray:
+    """
+    The margins of the region of weights that give a positive, stationary variance: every margin
+    is positive inside it and 0 on its edge. They are 1 - persistence (see
+    `get_garch_family_persistence`), Alpha + Gamma for GJR-GARCH, and Rho - Alpha - Beta, 1 - Rho
+    and Beta - Phi for the component model (Engle and Lee, 1999). IGARCH and EGARCH have none (a
+    persistence of 1 by construction, |Beta| < 1 by its bounds), and neither has FIGARCH, whose
+    region is that of non-negative ARCH(∞) weights (see `_is_admissible`).
+    """
+    w = variance_weights
+
+    if method == "component":
+        _, alpha, beta, rho, phi = w
+        return np.array([rho - alpha - beta, 1 - rho, beta - phi], dtype=float)
+    if method in ("igarch", "egarch", "figarch"):
+        return np.array([], dtype=float)
+
+    margins = [
+        1 - get_garch_family_persistence(w, method, distribution, distribution_weights)
+    ]
+    if method == "gjr":
+        margins.append(w[1] + w[2])
+
+    return np.array(margins, dtype=float)
+
+
 def _is_admissible(
     method: str, variance_weights, distribution: str, distribution_weights
 ) -> bool:
     """Whether the weights give a positive, stationary variance (integrated for IGARCH)."""
-    w = variance_weights
-
-    if method == "gjr" and w[1] + w[2] < 0:
-        return False
-    if method == "component":
-        _, alpha, beta, rho, phi = w
-        # Engle and Lee (1999): 0 < Alpha + Beta < Rho < 1 and 0 < Phi < Beta keep both components positive.  # noqa: E501
-        return alpha + beta < rho < 1 and phi < beta
-    if method in ("igarch", "egarch"):
-        return True
     if method == "figarch":
         # Conrad and Haag (2006): the variance is non-negative for every history of squared residuals exactly when every ARCH(∞) weight is.  # noqa: E501
+        w = variance_weights
         return bool(np.all(_figarch_weights(w[1], w[2], w[3]) >= 0))
 
-    return (
-        get_garch_family_persistence(w, method, distribution, distribution_weights) < 1
+    margins = _admissibility_margins(
+        method, variance_weights, distribution, distribution_weights
     )
+
+    # Alpha + Gamma of GJR-GARCH may be 0: the variance then ignores positive shocks but stays positive.  # noqa: E501
+    if method == "gjr":
+        return bool(margins[0] > 0 and margins[1] >= 0)
+
+    return bool(np.all(margins > 0))
 
 
 def _first_variance(method: str, variance_weights, backcast: float) -> float:
@@ -3395,6 +3491,11 @@ def get_garch_family_weights(
       stationarity wall) also runs the multi-start search of a fit without starting weights
       and keeps the higher likelihood: along a bound or the wall, where the likelihood of a
       window often peaks, a local search can stop short. So does a fit whose searches all fail.
+    - A fit whose maximum lies on the edge of the admissible region (within `WALL_DISTANCE` of
+      a persistence of 1, for example) is finished by a constrained SLSQP step with the
+      constraints of `_admissibility_margins` (see `_fit_multi_start`): the searches without
+      the constraint stop short of it at a point that depends on floating-point noise, while
+      the constrained step converges onto it.
     - A fall in the likelihood from one window to the next is no sign of a missed optimum:
       the windows differ by their returns.
     """
@@ -3565,6 +3666,15 @@ def _fit_garch_family_weights(
         if method in ANALYTIC_SCORE_METHODS and mean in ANALYTIC_SCORE_MEANS
         else None
     )
+
+    def constraints(weights):
+        variance_weights, _, distribution_weights = _split_weights(
+            weights, method, mean
+        )
+        return _admissibility_margins(
+            method, variance_weights, distribution, distribution_weights
+        )
+
     model_name = f"{method} ({distribution}, {mean} mean)"
 
     if warm_start:
@@ -3578,6 +3688,7 @@ def _fit_garch_family_weights(
             model_name,
             number_of_points=0,
             gradient=gradient,
+            constraints=constraints,
             additional_starts=[
                 corner + mean_guess + distribution_guess
                 for corner in PERSISTENCE_STARTS.get(method, ())
@@ -3597,12 +3708,18 @@ def _fit_garch_family_weights(
                 variance_guess + mean_guess + distribution_guess,
                 model_name,
                 gradient=gradient,
+                constraints=constraints,
             )
             if np.all(np.isfinite(multi_start)) and objective(multi_start) < value:
                 weights = multi_start
     else:
         weights = _fit_multi_start(
-            objective, bounds, initial_guess, model_name, gradient=gradient
+            objective,
+            bounds,
+            initial_guess,
+            model_name,
+            gradient=gradient,
+            constraints=constraints,
         )
 
     return _rescale_weights(weights, method, mean, scale)

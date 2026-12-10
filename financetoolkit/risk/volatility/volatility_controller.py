@@ -1092,7 +1092,9 @@ class VolatilityRisk:
         - The fitted parameters serve directly, for example to seed a separate volatility simulation, where the GARCH
         model and the GARCH forecast give the (forecasted) conditional variance path.
         - The log-likelihood is maximized with L-BFGS-B from a domain-informed initial guess and 32 points of a Sobol
-        sequence, finished with Nelder-Mead, on the parameters scaled to their bounds. The models other than GARCH,
+        sequence, finished with Nelder-Mead, on the parameters scaled to their bounds. When the maximum lies on (or
+        within 1e-3 of) the stationarity constraint, a final SLSQP step with that constraint converges onto it, as the
+        arch package's fit does, so the parameters are the same on every machine. The models other than GARCH,
         GJR-GARCH and EGARCH with normal innovations and no mean are fitted on the returns divided by their standard
         deviation, and their parameters converted back. The variance recursion starts from a backcast, an exponentially
         weighted average (decay 0.94) of the first 75 squared returns, as the arch package does, so the estimates agree

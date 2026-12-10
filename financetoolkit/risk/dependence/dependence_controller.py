@@ -21,6 +21,7 @@ from financetoolkit.utilities.error_model import (
     handle_errors,
     validate_alpha,
 )
+from financetoolkit.utilities.logger_model import log_each_message_once
 from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import (
     apply_rounding,
@@ -1149,6 +1150,7 @@ class DependenceRisk:
         )
 
     @handle_errors
+    @log_each_message_once()
     def get_srisk(
         self,
         ticker: str | None = None,

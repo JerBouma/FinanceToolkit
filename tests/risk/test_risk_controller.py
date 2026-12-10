@@ -192,6 +192,18 @@ def test_get_garch_parameters(recorder, risk_module):
     recorder.capture(risk_module.get_garch_parameters(method="gjr", period="monthly"))
 
 
+def test_get_garch_forecast_within_periods_has_a_forecast_per_period(risk_module):
+    forecast = risk_module.get_garch_forecast(
+        period="yearly", within_period=True, forecast_steps=5
+    )
+
+    assert list(forecast.index) == [1, 2, 3, 4, 5]
+    assert forecast.index.name == "Step"
+    assert forecast.notna().any().any()
+    # A column per ticker and year, each continuing from its own year's last return.
+    assert all(str(column).split(" ")[-1].isdigit() for column in forecast.columns)
+
+
 def test_get_garch_forecast_gjr_monthly_matches_the_arch_package(
     risk_module, monkeypatch
 ):

@@ -531,7 +531,7 @@ def warn_about_short_histories(
     Logs a warning naming the series that have data but no value of an indicator, because
     its window or lookback asks for more observations than they have: a five-year lookback
     on three years of data reads as missing data otherwise. The words start as the MCP
-    server's notes of missing data do (diagnostics_model.MISSING_DATA_PATTERN), so they reach
+    server's notes of missing data do (`diagnostics_model.MISSING_DATA_PATTERN`), so they reach
     its answer.
 
     Args:

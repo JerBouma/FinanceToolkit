@@ -169,7 +169,7 @@ def get_barrier_option(
         volatility (float | np.ndarray): The volatility of the stock.
         time_to_expiration (float | np.ndarray): The time to expiration of the option.
         dividend_yield (float | np.ndarray): The dividend yield of the stock. Defaults to 0.
-        put_option (bool): Whether the option is a put option or not.
+        put_option (bool): Whether the option is a put option or not. Defaults to False.
         barrier_direction (str): The side of the barrier. Options are: "down" (below the
             stock price), "up" (above the stock price). Defaults to "down".
         knock_type (str): The knock. Options are: "in" (knock-in), "out" (knock-out).
@@ -369,7 +369,7 @@ def get_asian_option(
         volatility (float): The volatility of the stock.
         time_to_expiration (float): The time to expiration of the option.
         dividend_yield (float): The dividend yield of the stock. Defaults to 0.
-        put_option (bool): Whether the option is a put option or not.
+        put_option (bool): Whether the option is a put option or not. Defaults to False.
 
     Returns:
         float | np.ndarray: The geometric-average Asian Option value, an array in the shape

@@ -53,6 +53,10 @@ VPIN_BUCKETS = 50
 # floating point rounding and still complete the bucket on that day.
 VPIN_EDGE_TOLERANCE = 1e-9
 
+# Kyle and Obizhaeva's (2016) benchmark stock: a daily volatility of 2% and $40 million of daily dollar volume.
+# Scaling (sigma^2 / dollar volume)^(1/3) by its inverse at that stock makes the benchmark stock 1.
+INVARIANCE_BENCHMARK_SCALE = (40_000_000 / 0.02**2) ** (1 / 3)
+
 # Ang, Hodrick, Xing and Zhang (2006) require at least 15 daily returns within a month.
 MINIMUM_IDIOSYNCRATIC_OBSERVATIONS = 15
 
@@ -60,7 +64,7 @@ MINIMUM_IDIOSYNCRATIC_OBSERVATIONS = 15
 def get_amihud_illiquidity(
     returns: pd.Series | pd.DataFrame,
     dollar_volume: pd.Series | pd.DataFrame,
-    scale: float = 1_000_000,
+    scale: float = 1_000_000_000,
     window_size: int | None = None,
 ) -> pd.Series | pd.DataFrame:
     """
@@ -78,11 +82,11 @@ def get_amihud_illiquidity(
     price a lot -- i.e. the asset is illiquid -- while a low ILLIQ value means the
     asset can absorb a large amount of trading with little price impact -- i.e. the
     asset is liquid. Since the raw ratio is extremely small for actively traded
-    assets, it is conventionally scaled up by `scale` (1,000,000 by default, as in
-    the original paper) purely for readability. Note that Amihud's sample predates
-    the modern mega-cap: for a stock turning over billions of dollars a day the
-    scaled ratio is still on the order of 1e-6 and will round away entirely at the
-    default rounding, so raise `scale` (e.g. to 1e12) when comparing such names.
+    assets, it is scaled up by `scale` purely for readability: the scaled ratio is the
+    price move per `scale` dollars of volume. Amihud (2002) uses 1,000,000, the move per
+    million dollars; the default of 1,000,000,000 gives the move per billion dollars, so
+    that large caps, which turn over billions of dollars a day, do not round to 0.0 at
+    the default rounding. It is the scale of `get_price_impact` with the Amihud method.
 
     Unlike the bid-ask-based Roll Spread (see `get_roll_spread`), the Amihud ratio
     does not require intraday quote data and can be computed directly from daily
@@ -102,8 +106,8 @@ def get_amihud_illiquidity(
         trading volume (e.g. Close price times Volume), aligned to the same index as
         `returns`.
         scale (float, optional): A multiplier applied to the resulting ratio purely for
-        readability, since the raw ratio is otherwise extremely small. Defaults to
-        1,000,000.
+        readability, since the raw ratio is otherwise extremely small: the price move per
+        `scale` dollars of volume. Defaults to 1,000,000,000 (per billion dollars).
         window_size (int | None, optional): The number of returns of a rolling window, at least
         1, the ratio averaged over each; a period without dollar volume has no ratio and is left
         out of the windows. Defaults to None, which averages over all returns (per period for a
@@ -1771,19 +1775,22 @@ def get_invariance_illiquidity(
     dollar_volume: pd.Series | pd.DataFrame,
     period: str = "monthly",
     rolling: int | None = None,
-    scale: float = 1.0,
+    scale: float = INVARIANCE_BENCHMARK_SCALE,
 ) -> pd.Series | pd.DataFrame:
     """
     The illiquidity implied by the market microstructure invariance of Kyle and Obizhaeva
     (2016): the cost of trading grows with the volatility and falls with the dollar volume,
     in the proportion that makes the risk transferred per bet the same in every asset.
 
-    - Invariance Illiquidity = (σ² / (P V))^(1/3)
+    - Invariance Illiquidity = (σ² / (P V))^(1/3) * scale
 
     with σ the standard deviation of the daily returns of the period (with $$n - 1$$ in the denominator) and P V the
-    mean daily dollar volume. Kyle and Obizhaeva's 1/L multiplies this by calibration
-    constants that are the same for every asset, so the measure ranks assets and periods as
-    theirs does.
+    mean daily dollar volume. The default scale, (40,000,000 / 0.02²)^(1/3), about 4,641.6, makes
+    the measure 1 for Kyle and Obizhaeva's benchmark stock, with a daily volatility of 2% and
+    40 million dollars of volume a day, so it reads as a multiple of that stock's illiquidity:
+    a large cap such as Apple is about 0.14. Kyle and Obizhaeva's 1/L multiplies the same
+    ratio by calibration constants that are the same for every asset, so the measure ranks
+    assets and periods as theirs does.
 
     - Kyle, A.S. and Obizhaeva, A.A. (2016). "Market Microstructure Invariance: Empirical
       Hypotheses." Econometrica, 84(4), 1345-1404.
@@ -1795,7 +1802,9 @@ def get_invariance_illiquidity(
             Defaults to "monthly".
         rolling (int | None, optional): Measure over the last `rolling` periods. Defaults to
             None.
-        scale (float, optional): A multiplier for readability. Defaults to 1.
+        scale (float, optional): A multiplier for readability. Defaults to
+            INVARIANCE_BENCHMARK_SCALE, about 4,641.6, which makes the benchmark stock of Kyle
+            and Obizhaeva (2% daily volatility, 40 million dollars a day) 1.
 
     Returns:
         pd.Series | pd.DataFrame: The measure with the periods as the index; NaN with fewer

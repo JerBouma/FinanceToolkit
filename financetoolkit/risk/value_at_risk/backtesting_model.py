@@ -236,7 +236,8 @@ def get_christoffersen_test(
             + special.xlogy(n11, pi11)
         )
 
-        lr_statistic = -2 * (log_likelihood_restricted - log_likelihood_unrestricted)
+        # Written as 2 * (unrestricted - restricted) so that zero breaches give 0.0 rather than -0.0.
+        lr_statistic = 2 * (log_likelihood_unrestricted - log_likelihood_restricted)
         p_value = stats.chi2.sf(lr_statistic, 1)
 
         return pd.Series({"Christoffersen Statistic": lr_statistic, "P-Value": p_value})

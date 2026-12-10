@@ -189,10 +189,10 @@ def report_unreported_interest_paid(
 
     if unreported.any():
         logger.warning(
-            "The %s needs the interest paid in cash, which the cash flow statement does not report for %s in "
-            "some or all periods, so it is left out in those periods.",
-            ratio_name,
+            "No interest paid data is available for %s in some or all periods: the cash flow statement does not "
+            "report it, so the %s is left out in those periods.",
             ", ".join(unreported.index[unreported].astype(str)),
+            ratio_name,
         )
 
 
@@ -231,11 +231,11 @@ def unreported_as_missing(
 
     if len(tickers):
         logger.warning(
-            "The %s needs the %s, which the statements do not report for %s in some or all periods, so it is "
-            "left out in those periods.",
-            ratio_name,
+            "No %s data is available for %s in some or all periods: the statements do not report it, so the %s "
+            "is left out in those periods.",
             item,
             ", ".join(tickers.astype(str)),
+            ratio_name,
         )
 
     return values.mask(unreported)

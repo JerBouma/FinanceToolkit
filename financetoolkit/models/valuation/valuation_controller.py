@@ -52,6 +52,7 @@ from financetoolkit.utilities.statistics_model import (
     calculate_growth,
     calculate_standardization,
     finalize_dataset,
+    warn_about_short_histories,
 )
 from financetoolkit.utilities.transform_model import (
     transform_result,
@@ -3219,16 +3220,15 @@ class ValuationModels:
             }
         ).T
 
-        observations = results["Observations"]
-        short = observations[observations < earnings_model.LINTNER_MINIMUM_OBSERVATIONS]
-        if len(short):
-            logger.warning(
-                "The Lintner dividend model fits three coefficients on the yearly changes of the "
-                "dividends and needs %s years of them with the earnings, which %s do not have, so "
-                "their coefficients are NaN: pass an earlier start_date to obtain them.",
-                earnings_model.LINTNER_MINIMUM_OBSERVATIONS,
-                ", ".join(f"{ticker} ({count:.0f})" for ticker, count in short.items()),
-            )
+        warn_about_short_histories(
+            results["Speed of Adjustment"].notna(),
+            results["Observations"],
+            "Lintner dividend model",
+            "its three coefficients are fitted on the yearly changes of the dividends and need "
+            f"{earnings_model.LINTNER_MINIMUM_OBSERVATIONS} years of them with the earnings",
+            "Pass an earlier start_date.",
+            needed=earnings_model.LINTNER_MINIMUM_OBSERVATIONS,
+        )
 
         return apply_rounding(
             results, rounding if rounding is not None else self._rounding

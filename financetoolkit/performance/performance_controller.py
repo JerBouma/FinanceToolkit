@@ -11,12 +11,7 @@ import numpy as np
 import pandas as pd
 
 from financetoolkit.econometrics.testing import hypothesis_testing_model
-from financetoolkit.helpers import (
-    LazyDict,
-    complete_observations,
-    handle_portfolio,
-    report_short_history,
-)
+from financetoolkit.helpers import LazyDict, handle_portfolio
 from financetoolkit.performance import (
     characteristics_model,
     factor_data_model,
@@ -13433,13 +13428,19 @@ class Performance:
             formation=formation,
             skip=skip,
         )
-        report_short_history(
-            residual_momentum,
+        # The regression of each month counts the months on which the ticker and every factor have a value.
+        warn_about_short_histories(
+            residual_momentum.notna().any(),
+            excess_returns.notna()
+            .mul(
+                monthly_factors.reindex(excess_returns.index).notna().all(axis=1),
+                axis=0,
+            )
+            .sum(),
             "residual momentum",
-            window,
-            complete_observations(excess_returns, monthly_factors),
-            "months of returns with the Fama and French factors",
-            "a shorter window",
+            f"the regression window needs {window} monthly returns on months with the Fama and French factors",
+            "Pass an earlier start_date or a shorter window.",
+            needed=window,
         )
 
         return finalize_dataset(
@@ -13596,15 +13597,21 @@ class Performance:
             window=window,
             minimum_observations=int(np.ceil(window * 0.6)),
         )
-        report_short_history(
-            liquidity_beta,
+        # The regression of each month counts the months on which the ticker and every factor have a value.
+        factors_present = (
+            pd.concat([monthly_factors, liquidity_factor], axis=1)
+            .reindex(excess_returns.index)
+            .notna()
+            .all(axis=1)
+        )
+        warn_about_short_histories(
+            liquidity_beta.notna().any(),
+            excess_returns.notna().mul(factors_present, axis=0).sum(),
             "liquidity beta",
-            int(np.ceil(window * 0.6)),
-            complete_observations(
-                excess_returns, pd.concat([monthly_factors, liquidity_factor], axis=1)
-            ),
-            "months of returns with the Fama and French and liquidity factors",
-            "a shorter window",
+            f"the regression window of {window} months needs {int(np.ceil(window * 0.6))} monthly "
+            "returns on months with the Fama and French and liquidity factors",
+            "Pass an earlier start_date or a shorter window.",
+            needed=int(np.ceil(window * 0.6)),
         )
 
         return finalize_dataset(
@@ -13761,13 +13768,17 @@ class Performance:
             window=window,
             minimum_observations=int(np.ceil(window / 2)),
         )
-        report_short_history(
-            intermediary_beta,
+        # The regression of each quarter counts the quarters on which the ticker and the leverage factor have a value.  # noqa: E501
+        warn_about_short_histories(
+            intermediary_beta.notna().any(),
+            excess_returns.notna()
+            .mul(leverage_factor.reindex(excess_returns.index).notna(), axis=0)
+            .sum(),
             "intermediary beta",
-            int(np.ceil(window / 2)),
-            complete_observations(excess_returns, leverage_factor),
-            "quarters of returns with the leverage factor",
-            "a shorter window",
+            f"the regression window of {window} quarters needs {int(np.ceil(window / 2))} quarterly "
+            "returns on quarters with the leverage factor",
+            "Pass an earlier start_date or a shorter window.",
+            needed=int(np.ceil(window / 2)),
         )
 
         return finalize_dataset(

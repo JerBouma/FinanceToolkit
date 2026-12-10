@@ -338,6 +338,8 @@ MISSING_DATA_PATTERN = re.compile(
     r"|^The daily prices do not reach back to the end of\b"
     # Quarterly columns of a company that reports less often, whose flows span more time.
     r"|\bcover more than a quarter per column\b"
+    # A cost of debt on the Toolkit's risk free rate for companies that report in another currency.
+    r"|^The pre-tax cost of debt adds the default spread to the risk free rate of the Toolkit\b"
 )
 
 # The notes that make an empty table with its columns the answer itself (no bubble episode

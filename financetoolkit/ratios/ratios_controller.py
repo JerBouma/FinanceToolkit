@@ -15,12 +15,10 @@ from financetoolkit.cache.cache_controller import get_active_cache
 from financetoolkit.fmp_model import get_analyst_estimates as _get_analyst_estimates
 from financetoolkit.helpers import (
     check_trailing,
-    complete_observations,
     consensus_estimates,
     get_goodwill_and_intangible_assets,
     handle_portfolio,
     leading_sum,
-    report_short_history,
     require_input,
     trailing_mean,
     trailing_sum,
@@ -12609,7 +12607,7 @@ class Ratios:
             trailing_sum(
                 unreported_as_missing(
                     self._cash_flow_statement.loc[:, "Income Taxes Paid", :],
-                    "income taxes paid in cash",
+                    "income taxes paid",
                     "cash tax rate",
                     start_date=self._start_date,
                     end_date=self._end_date,
@@ -20071,13 +20069,16 @@ class Ratios:
                 periods_per_year=4 if self._quarterly else 1,
             )
         )
-        report_short_history(
-            cyclically_adjusted_price_to_earnings_ratio,
+        # The average of a period reaches back to the earnings per share of years - 1 years before it.
+        periods_needed = (years - 1) * (4 if self._quarterly else 1) + 1
+        warn_about_short_histories(
+            cyclically_adjusted_price_to_earnings_ratio.notna().any(axis=1),
+            eps.notna().sum(axis=1),
             "cyclically adjusted price to earnings ratio",
-            (years - 1) * (4 if self._quarterly else 1) + 1,
-            complete_observations(eps.T),
-            "periods of earnings per share",
-            "fewer years",
+            f"the average over {years} years needs {periods_needed} "
+            f"{'quarters' if self._quarterly else 'years'} of earnings per share",
+            "Pass an earlier start_date or fewer years.",
+            needed=periods_needed,
         )
 
         return finalize_dataset(
@@ -27489,14 +27490,6 @@ class Ratios:
             f"{'quarters' if self._quarterly else 'years'} of revenue growth",
             "Pass an earlier start_date or fewer years.",
             needed=periods_needed,
-        )
-        report_short_history(
-            revenue_growth_rank,
-            "revenue growth rank",
-            year * years + 1,
-            complete_observations(revenue.T),
-            "periods of revenue",
-            "fewer years",
         )
 
         return finalize_dataset(

@@ -9,7 +9,6 @@ from typing import Literal
 import numpy as np
 import pandas as pd
 
-from financetoolkit.helpers import report_short_history
 from financetoolkit.ratios import valuation_model
 from financetoolkit.ratios.helpers import map_period_data_to_daily_data
 from financetoolkit.risk.dependence import copula_model, covar_model, systemic_model
@@ -27,6 +26,7 @@ from financetoolkit.utilities.statistics_model import (
     apply_rounding,
     finalize_dataset,
     get_period_labels,
+    warn_about_short_histories,
     whole_range_period,
 )
 
@@ -1549,13 +1549,15 @@ class DependenceRisk:
             half_life=half_life,
             fraction=fraction,
         )
-        report_short_history(
-            absorption_ratio,
+        # One ratio for the tickers together, over the days on which every one of them has a return.
+        tickers = ", ".join(map(str, returns.columns))
+        warn_about_short_histories(
+            pd.Series({tickers: absorption_ratio.notna().to_numpy().any()}),
+            pd.Series({tickers: len(returns.dropna(how="any"))}),
             "absorption ratio",
-            window,
-            len(returns.dropna(how="any")),
-            "days on which every ticker has a return",
-            "a shorter window",
+            f"the window needs {window} days on which every ticker has a return",
+            "Pass an earlier start_date or a shorter window.",
+            needed=window,
         )
         result = pd.concat(
             [
@@ -1714,14 +1716,16 @@ class DependenceRisk:
             window=window,
             minimum_periods=minimum_periods,
         )
-        # The first value compares a day with the minimum_periods days before it.
-        report_short_history(
-            turbulence,
+        # One measure for the tickers together, whose first value compares a day with the minimum_periods days
+        # before it on which every ticker has a return.
+        tickers = ", ".join(map(str, returns.columns))
+        warn_about_short_histories(
+            pd.Series({tickers: turbulence.notna().to_numpy().any()}),
+            pd.Series({tickers: len(returns.dropna(how="any"))}),
             "financial turbulence",
-            minimum_periods + 1,
-            len(returns.dropna(how="any")),
-            "days on which every ticker has a return",
-            "a smaller minimum_periods",
+            f"the first value needs {minimum_periods + 1} days on which every ticker has a return",
+            "Pass an earlier start_date or a smaller minimum_periods.",
+            needed=minimum_periods + 1,
         )
 
         return finalize_dataset(

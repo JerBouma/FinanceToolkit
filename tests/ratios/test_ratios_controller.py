@@ -1133,8 +1133,9 @@ def test_items_the_statements_do_not_report_are_missing(ratios_module, caplog):
     assert ratios_module.get_cash_tax_rate().loc["MSFT"].isna().all()
     assert ratios_module.get_cash_tax_rate().loc["AAPL"].notna().any()
     assert (
-        "The cash tax rate needs the income taxes paid in cash, which the statements do not "
-        "report for MSFT" in caplog.text
+        "No income taxes paid data is available for MSFT in some or all periods: the "
+        "statements do not report it, so the cash tax rate is left out in those periods."
+        in caplog.messages
     )
 
 
@@ -2830,14 +2831,21 @@ def test_ratios_without_values_say_why(ratios_module, caplog):
         .all()
         .all()
     )
-    assert (
-        "The cyclically adjusted price to earnings ratio needs 10 periods of earnings per "
-        f"share and has {periods}" in caplog.text
+    message = (
+        "No cyclically adjusted price to earnings ratio data is available for AAPL, MSFT: the "
+        "average over 10 years needs 10 years of earnings per share. There are "
+        f"{periods} for each. Pass an earlier start_date or fewer years."
     )
+    assert message in caplog.messages
     assert ratios_module.get_revenue_growth_rank().isna().all().all()
-    assert f"The revenue growth rank needs 6 periods of revenue and has {periods}" in (
-        caplog.text
+    assert "No revenue growth rank data is available for AAPL, MSFT" in caplog.text
+
+    from financetoolkit.mcp_server.registry.diagnostics_model import (  # noqa: PLC0415
+        MISSING_DATA_PATTERN,
     )
+
+    # Words the MCP server passes on as a note beside the answer.
+    assert MISSING_DATA_PATTERN.search(message)
 
 
 def test_get_factor_analysis_refuses_an_unknown_metric(ratios_module):
@@ -2943,8 +2951,9 @@ def test_the_ratios_on_interest_paid_name_a_statement_without_it(caplog):
 
     for name in ("FFO to debt", "cash interest coverage", "interest paid to expense"):
         assert (
-            f"The {name} ratio needs the interest paid in cash, which the cash flow "
-            "statement does not report for MSFT" in caplog.text
+            "No interest paid data is available for MSFT in some or all periods: the cash "
+            f"flow statement does not report it, so the {name} ratio is left out in those "
+            "periods." in caplog.messages
         )
     assert "AAPL in some" not in caplog.text
 

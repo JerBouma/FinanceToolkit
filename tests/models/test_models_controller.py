@@ -977,6 +977,9 @@ def test_synthetic_credit_rating_names_tickers_in_another_currency(
 ):
     import copy  # noqa: PLC0415
 
+    from financetoolkit.mcp_server.registry.diagnostics_model import (  # noqa: PLC0415
+        MISSING_DATA_PATTERN,
+    )
     from financetoolkit.models.valuation import damodaran_model  # noqa: PLC0415
 
     monkeypatch.setattr(
@@ -990,6 +993,8 @@ def test_synthetic_credit_rating_names_tickers_in_another_currency(
     # The cost of debt of a company reporting in euros is not built on a dollar rate unsaid.
     models.get_synthetic_credit_rating()
     assert "while MSFT (EUR) report in another currency" in caplog.text
+    # Words the MCP server passes on as a note beside the answer.
+    assert MISSING_DATA_PATTERN.search(caplog.messages[-1])
 
     caplog.clear()
     models._risk_free_rate_currency = "EUR"
@@ -3937,13 +3942,22 @@ def test_get_lintner_dividend_model(models_module):
 
 
 def test_lintner_dividend_model_says_it_needs_more_years(models_module, caplog):
+    from financetoolkit.mcp_server.registry.diagnostics_model import (  # noqa: PLC0415
+        MISSING_DATA_PATTERN,
+    )
+
     caplog.set_level("WARNING", logger="financetoolkit")
 
     models_module.get_lintner_dividend_model()
 
-    assert "needs 4 years of them with the earnings, which AAPL (3), MSFT (3)" in (
-        caplog.text
+    message = (
+        "No Lintner dividend model data is available for AAPL, MSFT: its three coefficients "
+        "are fitted on the yearly changes of the dividends and need 4 years of them with the "
+        "earnings. There are 3 for each. Pass an earlier start_date."
     )
+    assert message in caplog.messages
+    # Words the MCP server passes on as a note beside the answer.
+    assert MISSING_DATA_PATTERN.search(message)
 
 
 def _dividend_models(lookback_start):

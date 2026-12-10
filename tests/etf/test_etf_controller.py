@@ -1085,3 +1085,29 @@ def test_with_a_currency_the_fund_and_its_holdings_contribute_in_that_currency()
     assert contribution.loc["Total", "Return"] == pytest.approx(fund_return)
     assert contribution.loc["Total", "Contribution"] == pytest.approx(fund_return)
     assert excluding.loc["Return", "FND"] == pytest.approx(fund_return)
+
+
+def test_the_holdings_are_priced_on_their_close_without_retrieving_dividends():
+    from financetoolkit.etf.sources import holdings_model
+
+    asked = []
+    close = pd.DataFrame(
+        {"AAA": [10.0, 11.0], "BBB": [20.0, 19.0]},
+        index=pd.period_range("2026-11-02", periods=2, freq="D"),
+    )
+
+    class Other:
+        def __init__(self, tickers, start, end):
+            pass
+
+        def get_historical_data(self, period, include_dividends=True):
+            asked.append((period, include_dividends))
+            return pd.concat({"Close": close, "Adj Close": close * 0.9}, axis=1)
+
+    prices = holdings_model.get_prices(
+        ["AAA", "BBB"], "2026-11-01", "2026-11-03", Other
+    )
+
+    # The close holds no dividends, so a request per holding for them is saved.
+    assert asked == [("daily", False)]
+    pd.testing.assert_frame_equal(prices, close)

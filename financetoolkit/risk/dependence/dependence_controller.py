@@ -27,6 +27,7 @@ from financetoolkit.utilities.statistics_model import (
     apply_rounding,
     finalize_dataset,
     get_period_labels,
+    warn_about_short_histories,
     whole_range_period,
 )
 
@@ -227,6 +228,11 @@ class DependenceRisk:
         Notes:
         - Without a pair, every ticker is paired with the benchmark.
         - The formula shows the default empirical estimate with a q of 0.95.
+        - The Student-T copula here takes the Pearson correlation of the returns and the given `dof` (4 by default),
+        where `get_student_t_copula_parameters` fits the copula: its correlation is $$sin(pi * tau / 2)$$ of Kendall's
+        $$tau$$ and its degrees of freedom are fitted by maximum likelihood. Pass those fitted degrees of freedom as
+        `dof` for the tail dependence of the fitted copula; for elliptical returns the two correlations estimate the
+        same parameter.
 
         As an example:
 
@@ -1545,11 +1551,22 @@ class DependenceRisk:
         | 2025-04-10 |             0.7827 |              -0.2009 |
         | 2025-04-11 |             0.784  |               0.0348 |
         """
+        returns = self._get_system_returns()
         absorption_ratio = systemic_model.get_absorption_ratio(
-            self._get_system_returns(),
+            returns,
             window=window,
             half_life=half_life,
             fraction=fraction,
+        )
+        # One ratio for the tickers together, over the days on which every one of them has a return.
+        tickers = ", ".join(map(str, returns.columns))
+        warn_about_short_histories(
+            pd.Series({tickers: absorption_ratio.notna().to_numpy().any()}),
+            pd.Series({tickers: len(returns.dropna(how="any"))}),
+            "absorption ratio",
+            f"the window needs {window} days on which every ticker has a return",
+            "Pass an earlier start_date or a shorter window.",
+            needed=window,
         )
         result = pd.concat(
             [
@@ -1702,10 +1719,22 @@ class DependenceRisk:
         | 2025-04-10 |       3.0123 |               4.8691 |                 0.6187 |
         | 2025-04-11 |       0.9086 |               1.5493 |                 0.5864 |
         """
+        returns = self._get_system_returns()
         turbulence = systemic_model.get_financial_turbulence(
-            self._get_system_returns(),
+            returns,
             window=window,
             minimum_periods=minimum_periods,
+        )
+        # One measure for the tickers together, whose first value compares a day with the minimum_periods days
+        # before it on which every ticker has a return.
+        tickers = ", ".join(map(str, returns.columns))
+        warn_about_short_histories(
+            pd.Series({tickers: turbulence.notna().to_numpy().any()}),
+            pd.Series({tickers: len(returns.dropna(how="any"))}),
+            "financial turbulence",
+            f"the first value needs {minimum_periods + 1} days on which every ticker has a return",
+            "Pass an earlier start_date or a smaller minimum_periods.",
+            needed=minimum_periods + 1,
         )
 
         return finalize_dataset(

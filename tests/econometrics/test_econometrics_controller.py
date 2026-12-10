@@ -2013,14 +2013,20 @@ def test_a_rolling_sample_entropy_without_values_is_logged(econometrics_module, 
         entropy = econometrics_module.get_entropy(rolling=4)
 
     assert entropy.isna().all().all()
-    assert caplog.text.count("leaves the sample entropy NaN throughout") == 1
+    assert (
+        caplog.text.count(
+            "No entropy data is available for AAPL, MSFT: the sample entropy has no value in "
+            "any rolling window of 4 daily observations"
+        )
+        == 1
+    )
 
     caplog.clear()
     with caplog.at_level("WARNING", logger="financetoolkit"):
         entropy = econometrics_module.get_entropy(rolling=60)
 
     assert entropy.notna().any().any()
-    assert "NaN throughout" not in caplog.text
+    assert "No entropy data" not in caplog.text
 
 
 def test_get_connectedness(recorder, econometrics_module):
@@ -2350,3 +2356,46 @@ def test_the_new_time_series_methods_refuse_an_unknown_method(econometrics_modul
     ]:
         with pytest.raises(InvalidArgumentError, match="method"):
             getattr(econometrics_module, method_name)(method="unknown")
+
+
+def test_streaks_of_tickers_count_rises_and_falls(econometrics_module):
+    # A price is positive on every day, so the streaks of the tickers are those of their
+    # returns by default, the prices themselves only on request.
+    streaks = econometrics_module.get_streaks()
+    returns = econometrics_module.get_streaks(column="Return")
+    pd.testing.assert_frame_equal(streaks, returns)
+    assert streaks["Previous Sign"].notna().all()
+
+    prices = econometrics_module.get_streaks(column="Close")
+    assert (prices["Sign"] == "Positive").all()
+    assert (prices["Run Length"] == prices["Observations"]).all()
+
+
+def test_an_entropy_over_too_few_observations_is_explained(econometrics_module, caplog):
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        entropy = econometrics_module.get_entropy(period="quarterly")
+
+    assert entropy.isna().all()
+    assert (
+        "No entropy data is available for AAPL, MSFT: the sample entropy has no value over the "
+        "quarterly observations (it needs two stretches of values that are alike). There are 12 "
+        "for each."
+    ) in caplog.text
+
+
+def test_a_linear_regression_window_beyond_the_history_is_explained(
+    econometrics_module, caplog
+):
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        regression = econometrics_module.get_linear_regression(period="quarterly")
+
+    assert regression.isna().all().all()
+    assert (
+        "No linear regression data is available for AAPL, MSFT: the regression window needs 14 "
+        "quarterly observations. There are 13 for each."
+    ) in caplog.text
+
+    caplog.clear()
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        econometrics_module.get_linear_regression(period="quarterly", window=4)
+    assert "No linear regression data" not in caplog.text

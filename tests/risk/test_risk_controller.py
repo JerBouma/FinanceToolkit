@@ -192,6 +192,18 @@ def test_get_garch_parameters(recorder, risk_module):
     recorder.capture(risk_module.get_garch_parameters(method="gjr", period="monthly"))
 
 
+def test_get_garch_forecast_within_periods_has_a_forecast_per_period(risk_module):
+    forecast = risk_module.get_garch_forecast(
+        period="yearly", within_period=True, forecast_steps=5
+    )
+
+    assert list(forecast.index) == [1, 2, 3, 4, 5]
+    assert forecast.index.name == "Step"
+    assert forecast.notna().any().any()
+    # A column per ticker and year, each continuing from its own year's last return.
+    assert all(str(column).split(" ")[-1].isdigit() for column in forecast.columns)
+
+
 def test_get_garch_forecast_gjr_monthly_matches_the_arch_package(
     risk_module, monkeypatch
 ):
@@ -2278,6 +2290,28 @@ def test_get_financial_turbulence(recorder, risk_module):
     assert turbulence.iloc[-1].notna().all()
 
 
+def test_systemic_risk_measures_say_when_the_history_is_too_short(risk_module, caplog):
+    from financetoolkit.mcp_server.registry.diagnostics_model import (  # noqa: PLC0415
+        MISSING_DATA_PATTERN,
+    )
+
+    caplog.set_level("WARNING", logger="financetoolkit")
+    days = len(risk_module._get_system_returns().dropna(how="any"))
+
+    assert risk_module.get_absorption_ratio(window=days + 1).isna().all().all()
+    assert risk_module.get_financial_turbulence(minimum_periods=days).isna().all().all()
+    assert caplog.messages == [
+        f"No absorption ratio data is available for AAPL, MSFT: the window needs {days + 1} "
+        f"days on which every ticker has a return. There are {days}. Pass an earlier "
+        "start_date or a shorter window.",
+        f"No financial turbulence data is available for AAPL, MSFT: the first value needs "
+        f"{days + 1} days on which every ticker has a return. There are {days}. Pass an "
+        "earlier start_date or a smaller minimum_periods.",
+    ]
+    # Words the MCP server passes on as a note beside the answer.
+    assert all(MISSING_DATA_PATTERN.search(message) for message in caplog.messages)
+
+
 def test_systemic_risk_measures_need_two_tickers(risk_module, monkeypatch):
     risk = copy.copy(risk_module)
     monkeypatch.setattr(risk, "_tickers", ["AAPL", "Benchmark"])
@@ -2344,7 +2378,8 @@ def test_the_last_rolling_amihud_illiquidity_is_that_of_the_last_returns(risk_mo
     pd.testing.assert_series_equal(
         rolling.iloc[-1],
         (
-            (last["Return"].abs() / (last["Close"] * last["Volume"])).mean() * 1_000_000
+            (last["Return"].abs() / (last["Close"] * last["Volume"])).mean()
+            * 1_000_000_000
         ).round(4),
         check_names=False,
     )
@@ -2485,3 +2520,35 @@ def test_whole_range_period_refuses_measures_over_several_periods(risk_module):
         risk_module.get_hurst_exponent(period="all")
     with pytest.raises(InvalidArgumentError, match="period='all'"):
         risk_module.get_drawdown_series(period="all")
+
+
+def test_the_amihud_illiquidity_is_shown_per_billion_dollars(risk_module):
+    pd.testing.assert_series_equal(
+        risk_module.get_amihud_illiquidity(rounding=None),
+        risk_module.get_amihud_illiquidity(scale=1e9, rounding=None),
+    )
+
+
+def test_the_evt_backtests_take_the_threshold_percentile(risk_module):
+    # At alpha 0.15 a 0.90 threshold leaves the VaR inside it; a 0.80 threshold does not.
+    with pytest.raises(InvalidArgumentError, match="threshold_percentile"):
+        risk_module.get_var_backtest(method="evt", alpha=0.15, test="kupiec")
+
+    # An alpha of 1 - threshold_percentile reaches the threshold itself.
+    assert (
+        risk_module.get_var_backtest(method="evt", alpha=0.1, test="kupiec")
+        .notna()
+        .any()
+        .any()
+    )
+
+    backtest = risk_module.get_var_backtest(
+        method="evt", alpha=0.15, test="all", threshold_percentile=0.8
+    )
+    acerbi_szekely = risk_module.get_acerbi_szekely_test(
+        method="evt", alpha=0.15, threshold_percentile=0.8
+    )
+
+    assert list(backtest.index).count("Breaches") == 1
+    assert backtest.loc["Breaches"].notna().all()
+    assert acerbi_szekely.loc["Acerbi-Szekely Statistic"].notna().all()

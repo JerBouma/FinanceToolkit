@@ -628,7 +628,7 @@ class SignificanceEconometrics:
     def get_streaks(
         self,
         period: str | None = None,
-        column: str = "Close",
+        column: str | None = None,
         spread_over: str | None = None,
         ratio: bool = False,
         level: float | None = None,
@@ -681,9 +681,10 @@ class SignificanceEconometrics:
                 yearly); the weekly to yearly periods take the last value of each period. Defaults to
                 None, which is "daily": the series at the dates they are observed, so a monthly
                 series is counted month by month.
-            column (str, optional): The historical data column to measure. Defaults to "Close", the
-                traded close of the tickers and the series themselves with data=; "Return" measures
-                their changes.
+            column (str | None, optional): The historical data column to measure, such as "Close"
+                for the traded close of the tickers or "Return" for their changes. Defaults to None,
+                which is "Return" for the tickers of a Toolkit (their rises and falls, as a price
+                is always positive) and "Close" (the series themselves) with data=.
             spread_over (str | None, optional): The name of a series to subtract from every
                 other series, so the streaks of the spreads over it are measured instead (named
                 "<series> - <spread_over>"), e.g. producer price inflation over consumer price
@@ -730,7 +731,8 @@ class SignificanceEconometrics:
         - A value at zero or at the level is a run of its own, so it ends a run above or below.
         - Each series uses its own history, and the latest value is the last observation up to
           the end date, which Latest Date shows.
-        - Through the Toolkit it measures the prices of the tickers, and on the returns their rises and falls; with
+        - Through the Toolkit it measures the returns of the tickers, their rises and falls (column="Close" gives the
+          sign of the prices, which is always positive); with
           Econometrics(data=...) any series, such as the inflation rates of Economics or the yield curves of
           FixedIncome. When the Econometrics data takes differences as its changes, the runs of the changes are rises
           and falls in the unit of the series.
@@ -772,6 +774,12 @@ class SignificanceEconometrics:
         | Longest Earlier Run Length | 9          | 9          | 8          |
         """
         period = period if period else "daily"
+        # Prices are positive on every day, so their sign says nothing: the streaks of a
+        # ticker are those of its rises and falls, while series given with data= (inflation
+        # rates, spreads) are measured as they are.
+        column = (
+            column if column else "Return" if self._fills_non_trading_days else "Close"
+        )
         if sign is not None:
             check_option(
                 "sign",

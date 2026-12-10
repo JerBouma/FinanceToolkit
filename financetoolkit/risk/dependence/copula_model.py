@@ -105,6 +105,14 @@ def get_tail_dependence_coefficient(
         TypeError: If `series_a` or `series_b` is not a pd.Series.
         ValueError: If `method` is not one of "empirical", "gaussian" or "student-t",
         or if `q` is not in (0.5, 1).
+
+    Notes:
+        The Student-T copula here takes the Pearson correlation of the two series and the
+        given `dof` (4 by default), where `get_student_t_copula_parameters` fits the copula:
+        its correlation is $$sin(pi * tau / 2)$$ of Kendall's $$tau$$ and its degrees of freedom
+        are fitted by maximum likelihood. Pass those fitted degrees of freedom as `dof` for
+        the tail dependence of the fitted copula; for elliptical returns the two correlations
+        estimate the same parameter.
     """
     if not isinstance(series_a, pd.Series) or not isinstance(series_b, pd.Series):
         raise TypeError("Expects pd.Series, no other value.")

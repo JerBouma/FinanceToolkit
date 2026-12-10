@@ -72,6 +72,7 @@ from financetoolkit.mcp_server.registry.diagnostics_model import (
     current_call_qualifiers,
     missing_data_notes,
     summarize_reasons,
+    with_tool_arguments,
 )
 from financetoolkit.mcp_server.registry.formatting_model import (
     SAMPLE_PERIOD_NAMES,
@@ -81,6 +82,7 @@ from financetoolkit.mcp_server.registry.formatting_model import (
     filled_day_notes,
     format_result,
     has_period_columns,
+    is_maturity_table,
     is_price_table,
     is_time_index_of,
     is_yearly,
@@ -99,7 +101,7 @@ from financetoolkit.mcp_server.registry.provider_model import (
     resolve_benchmark_ticker,
     substitute_benchmark,
 )
-from financetoolkit.utilities import validation_model
+from financetoolkit.utilities import factor_model, validation_model
 from financetoolkit.utilities.dataframe_model import filter_columns as _filter_columns
 from financetoolkit.utilities.logger_model import get_logger, redact
 from financetoolkit.utilities.sources_model import collect_sources, readable_sources
@@ -1974,7 +1976,9 @@ def _python_default(method: Any, name: str) -> str:
     ).get(name, "")
     match = re.search(r"Defaults to (?:None, which (?:is|uses) )?(.*?)\.?$", documented)
 
-    return match.group(1).replace('"', "'") if match else "None"
+    # The value only: a clause after a semicolon says how the package treats it (what it
+    # logs, when it refuses), which is no part of the default.
+    return match.group(1).split("; ")[0].replace('"', "'") if match else "None"
 
 
 def _formula_variants(method: Any) -> tuple[Any, ...]:
@@ -3008,6 +3012,15 @@ class ToolRegistry:
             parameters = self._inspector.get_method_param_names(
                 self._module_class_map.get(module), reference.indicator
             )
+            # An indicator without a period but with quarterly data (house prices) is asked
+            # for it when the analysis runs quarterly or finer: its annual data would be
+            # spread over the quarters and labelled as if it were quarterly.
+            if (
+                period in ("daily", "weekly", "monthly", "quarterly")
+                and "period" not in parameters
+                and "quarterly" in parameters
+            ):
+                arguments["quarterly"] = True
             # An indicator that lists records (the economic calendar's releases) is asked
             # for them as series by the period they cover.
             if "as_series" in parameters:
@@ -3205,10 +3218,19 @@ class ToolRegistry:
             }
             for m in group_methods
         }
-        # Indicators that take **kwargs (get_factor_analysis) pass the parameters of the other
-        # indicators of the tool on to the metrics they analyse.
+        # Indicators that take **kwargs (get_factor_analysis) pass the parameters of the
+        # metrics they analyse, the get_ methods of their module, on to them; a parameter of
+        # the tool that none of those takes (`metric` of get_indicator_summary) is ignored and
+        # named in the answer like one any other indicator does not take.
         keyword_methods = {
-            m
+            m: {
+                pname
+                for name in dir(owning_class(m))
+                if name.startswith("get_")
+                and name not in factor_model.NOT_METRICS
+                and callable(metric := getattr(owning_class(m), name))
+                for pname in inspect.signature(metric).parameters
+            }
             for m in group_methods
             if any(
                 p.kind is inspect.Parameter.VAR_KEYWORD
@@ -3793,10 +3815,16 @@ class ToolRegistry:
                             pdefault if pdefault is not inspect.Parameter.empty else ""
                         )
                     )
-                    if val not in (None, "") and val != advertised:
+                    # The schema fills in the advertised default, so a value equal to it
+                    # counts as given only when the caller sent it.
+                    if val not in (None, "") and (
+                        val != advertised
+                        or (caller_arguments is not None and pname in caller_arguments)
+                    ):
                         given_params.add(pname)
                     if pname not in accepted_params and not (
-                        method_name in keyword_methods and pname in given_params
+                        pname in keyword_methods.get(method_name, ())
+                        and pname in given_params
                     ):
                         if pname in given_params:
                             ignored_params.append(pname)
@@ -4353,6 +4381,27 @@ class ToolRegistry:
                         else []
                     )
                     others = [ticker for ticker in absent if ticker not in pairs]
+                    # A ticker the package logged why it left out (too short a history for
+                    # the method, say) gets that reason rather than a guess at one.
+                    logged = {
+                        ticker: [
+                            redact(message.strip().splitlines()[0])
+                            for message in call_messages
+                            if message.strip()
+                            and re.search(
+                                rf"(?<![\w.^=-]){re.escape(ticker)}(?![\w=-]|\.\w)",
+                                message.strip().splitlines()[0],
+                            )
+                        ]
+                        for ticker in others
+                    }
+                    for ticker in others:
+                        notes.extend(
+                            message
+                            for message in logged[ticker]
+                            if message not in notes
+                        )
+                    others = [ticker for ticker in others if not logged[ticker]]
                     if pairs and len(absent) < len(tickers):
                         notes.append(
                             f"{', '.join(pairs)} {'is' if len(pairs) == 1 else 'are'} left "
@@ -4361,15 +4410,19 @@ class ToolRegistry:
                         )
                     # A symbol that is listed (a fund) has prices but no financial statements
                     # either, which is no reason to check the symbol.
+                    # A company (EQUITY) that is listed is no fund, and no reason to check
+                    # the symbol either.
                     listed = (
                         provider.get_listings(**toolkit_arguments)
-                        if others and spec.basket and len(absent) < len(tickers)
+                        if others and len(absent) < len(tickers)
                         else {}
                     )
                     funds = [
                         f"{ticker} ({listed[ticker]['Instrument Type']})"
                         for ticker in others
-                        if listed.get(ticker, {}).get("Instrument Type")
+                        if spec.basket
+                        and listed.get(ticker, {}).get("Instrument Type")
+                        not in (None, "EQUITY")
                     ]
                     if funds:
                         # Not every indicator of these tools reads the statements (the
@@ -4398,12 +4451,19 @@ class ToolRegistry:
                         others = [
                             ticker
                             for ticker in others
-                            if not listed.get(ticker, {}).get("Instrument Type")
+                            if not any(fund.startswith(f"{ticker} (") for fund in funds)
                         ]
-                    if others and len(absent) < len(tickers):
+                    known = [ticker for ticker in others if listed.get(ticker)]
+                    unknown = [ticker for ticker in others if not listed.get(ticker)]
+                    if known and len(absent) < len(tickers):
                         notes.append(
-                            f"No data is available for {', '.join(others)}, so "
-                            f"{'it is' if len(others) == 1 else 'they are'} left out. "
+                            f"No data is available for {', '.join(known)}, so "
+                            f"{'it is' if len(known) == 1 else 'they are'} left out."
+                        )
+                    if unknown and len(absent) < len(tickers):
+                        notes.append(
+                            f"No data is available for {', '.join(unknown)}, so "
+                            f"{'it is' if len(unknown) == 1 else 'they are'} left out. "
                             "Please check the symbol (e.g. ASML.AS for Amsterdam)."
                         )
                 # The listing an ISIN was read as, and the currency of prices that are not
@@ -4639,6 +4699,11 @@ class ToolRegistry:
                             f"limit={row_selection} was not applied: the answer has one row "
                             "per ticker rather than one per period."
                         )
+                    elif is_maturity_table(result):
+                        notes.append(
+                            f"limit={row_selection} was not applied: the answer has one row "
+                            "per maturity rather than one per period."
+                        )
                     else:
                         reported = (
                             result.index[result.notna().any(axis=1)]
@@ -4658,7 +4723,9 @@ class ToolRegistry:
                             notes.append(
                                 f"{', '.join(map(str, skipped))} "
                                 f"{'is' if len(skipped) == 1 else 'are'} left out: most rows "
-                                "with values have none for it yet. limit=0 shows every period."
+                                "with values have no value in "
+                                f"{'it' if len(skipped) == 1 else 'them'}. limit=0 shows every "
+                                "period."
                             )
                         # A column per country or ticker over dated rows: the last rows are those of the series published latest, so a series that lags behind (a month not published yet) is empty in them, while it has a value just before.  # noqa: E501
                         if (
@@ -4696,8 +4763,17 @@ class ToolRegistry:
                                         if len(names) <= MAXIMUM_NAMED_ROWS
                                         else f"{len(names):,} columns have no "
                                     )
-                                    + "value for the selected periods (e.g. not published "
-                                    "yet); a larger limit or start_date/end_date shows the "
+                                    + "value for the selected periods"
+                                    # A country's statistic can lag behind its publication;
+                                    # a series calculated from prices ends earlier for
+                                    # what it is (a value on event days, a window ahead).
+                                    + (
+                                        " (e.g. not published yet)"
+                                        if dispatch_category
+                                        not in ("ticker", "toolkit")
+                                        else ""
+                                    )
+                                    + "; a larger limit or start_date/end_date shows the "
                                     "latest value."
                                 )
                         result = selected
@@ -4817,11 +4893,33 @@ class ToolRegistry:
                 if method_kwargs.get("show_input_info"):
                     notes.extend(input_info)
                 if ignored_params:
+                    # A parameter of the indicator that is close to an ignored one is the
+                    # one most likely meant (`metric` for get_factor_analysis's `metrics`).
+                    meant = {
+                        pname: near[0]
+                        for pname in ignored_params
+                        if (
+                            near := difflib.get_close_matches(
+                                pname, sorted(accepted_params), n=1, cutoff=0.8
+                            )
+                        )
+                    }
                     notes.append(
                         ", ".join(f"`{pname}`" for pname in ignored_params)
                         + f" {'is' if len(ignored_params) == 1 else 'are'} not used by "
                         f"`{method_name}` and {'was' if len(ignored_params) == 1 else 'were'} "
-                        "ignored."
+                        "ignored"
+                        + (
+                            "; did you mean "
+                            + ", ".join(
+                                f"`{near}`"
+                                + (f" for `{pname}`" if len(ignored_params) > 1 else "")
+                                for pname, near in meant.items()
+                            )
+                            + "?"
+                            if meant
+                            else "."
+                        )
                     )
                 notes.extend(unknown_notes)
                 # The scale of a figure that is easily misread: a daily tracking error is
@@ -4955,7 +5053,8 @@ class ToolRegistry:
                 # the call (data errors are an empty answer through handle_errors).
                 record_outcome("invalid", tool_name, method_name)
                 raise ToolError(
-                    f"Invalid input for `{tool_name}` (`{method_name}`): {redact(exc)}"
+                    f"Invalid input for `{tool_name}` (`{method_name}`): "
+                    f"{with_tool_arguments(redact(exc))}"
                 )
             except TypeError as exc:
                 # The inputs an indicator requires are checked above, so this is unexpected.

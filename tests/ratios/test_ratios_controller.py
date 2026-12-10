@@ -1105,9 +1105,38 @@ def test_expense_ratios_divide_the_item_by_revenue(
     expected = _item(
         getattr(ratios_module, numerator_statement), numerator, columns
     ) / _item(ratios_module._income_statement, "Revenue", columns)
+    # The data gives 0 for both parts of SG&A where a company reports only their sum (AAPL
+    # until 2024), which is not reported rather than nothing spent.
+    income = ratios_module._income_statement
+    sum_only = (
+        (_item(income, "Selling and Marketing Expenses", columns) == 0)
+        & (_item(income, "General and Administrative Expenses", columns) == 0)
+        & (_item(income, "Selling, General and Administrative Expenses", columns) != 0)
+    )
+    if numerator in [
+        "Selling and Marketing Expenses",
+        "General and Administrative Expenses",
+    ]:
+        assert sum_only.loc["AAPL"].all()
+        expected = expected.mask(sum_only)
 
     assert not result.empty
     assert_rounded_equal(result, expected, check_names=False)
+
+
+def test_items_the_statements_do_not_report_are_missing(ratios_module, caplog):
+    caplog.set_level("WARNING", logger="financetoolkit")
+
+    # MSFT's cash flow statements of the test data give 0 income taxes paid: not reported.
+    taxes_paid = ratios_module._cash_flow_statement.loc["MSFT"].loc["Income Taxes Paid"]
+    assert (taxes_paid == 0).all()
+    assert ratios_module.get_cash_tax_rate().loc["MSFT"].isna().all()
+    assert ratios_module.get_cash_tax_rate().loc["AAPL"].notna().any()
+    assert (
+        "No income taxes paid data is available for MSFT in some or all periods: the "
+        "statements do not report it, so the cash tax rate is left out in those periods."
+        in caplog.messages
+    )
 
 
 def test_expense_ratios_sum_flows_over_the_trailing_window(ratios_module):
@@ -2782,10 +2811,41 @@ def test_ratios_without_values_say_why(ratios_module, caplog):
 
     assert ratios_module.get_preferred_dividend_coverage_ratio().isna().all().all()
     assert "AAPL, MSFT paid no preferred dividends" in caplog.text
+    # No ticker has a value, so the reason is a warning.
+    assert any(
+        record.levelname == "WARNING" and "preferred dividends" in record.getMessage()
+        for record in caplog.records
+    )
 
     # Five years of market caps back, with four years of statements.
     assert ratios_module.get_composite_equity_issuance().isna().all().all()
     assert "with that of 5 periods earlier" in caplog.text
+
+    # Ten years of earnings and six years of revenue, with four years of statements.
+    periods = ratios_module._income_statement.columns.size
+    assert (
+        ratios_module.get_cyclically_adjusted_price_to_earnings_ratio(
+            inflation_adjusted=False
+        )
+        .isna()
+        .all()
+        .all()
+    )
+    message = (
+        "No cyclically adjusted price to earnings ratio data is available for AAPL, MSFT: the "
+        "average over 10 years needs 10 years of earnings per share. There are "
+        f"{periods} for each. Pass an earlier start_date or fewer years."
+    )
+    assert message in caplog.messages
+    assert ratios_module.get_revenue_growth_rank().isna().all().all()
+    assert "No revenue growth rank data is available for AAPL, MSFT" in caplog.text
+
+    from financetoolkit.mcp_server.registry.diagnostics_model import (  # noqa: PLC0415
+        MISSING_DATA_PATTERN,
+    )
+
+    # Words the MCP server passes on as a note beside the answer.
+    assert MISSING_DATA_PATTERN.search(message)
 
 
 def test_get_factor_analysis_refuses_an_unknown_metric(ratios_module):
@@ -2891,8 +2951,9 @@ def test_the_ratios_on_interest_paid_name_a_statement_without_it(caplog):
 
     for name in ("FFO to debt", "cash interest coverage", "interest paid to expense"):
         assert (
-            f"The {name} ratio needs the interest paid in cash, which the cash flow "
-            "statement does not report for MSFT" in caplog.text
+            "No interest paid data is available for MSFT in some or all periods: the cash "
+            f"flow statement does not report it, so the {name} ratio is left out in those "
+            "periods." in caplog.messages
         )
     assert "AAPL in some" not in caplog.text
 
@@ -3322,3 +3383,79 @@ def test_characteristic_methods_reject_an_unknown_method(ratios_module):
     ]:
         with pytest.raises(ValueError, match="method must be one of"):
             getattr(ratios_module, name)(method="unknown")
+
+
+def test_map_period_data_to_daily_data_does_not_carry_stale_figures(caplog):
+    from financetoolkit.ratios.helpers import map_period_data_to_daily_data
+
+    periods = pd.period_range("2020Q1", "2023Q4", freq="Q")
+    period_data = pd.DataFrame(
+        [np.arange(16.0)] * 3, index=["GAP", "STOP", "HALF"], columns=periods
+    )
+    # GAP misses 2020Q3 (bridged by 2020Q2) and 2021Q2 to 2021Q4 (too long to bridge), STOP
+    # reports its last quarter in 2022Q1 and HALF reports half-yearly.
+    period_data.loc["GAP", pd.period_range("2021Q2", "2021Q4", freq="Q")] = np.nan
+    period_data.loc["GAP", pd.Period("2020Q3")] = np.nan
+    period_data.loc["STOP", periods > pd.Period("2022Q1")] = np.nan
+    period_data.loc["HALF", periods.quarter % 2 == 1] = np.nan
+    daily_dates = pd.date_range("2019-12-01", "2024-12-31")
+
+    with caplog.at_level("WARNING"):
+        daily = map_period_data_to_daily_data(period_data, daily_dates, quarterly=True)
+
+    # Nothing before the first period end, and a single missing quarter is bridged.
+    assert daily.loc["2019-12-31"].isna().all()
+    assert daily.loc["2020-10-15", "GAP"] == 1
+    # 2021Q1 (31 March) is carried for a quarter (92 days) and 120 days, to 29 October 2021.
+    assert daily.loc["2021-10-29", "GAP"] == 4
+    assert np.isnan(daily.loc["2021-10-30", "GAP"])
+    assert daily.loc["2022-03-31", "GAP"] == 8
+    # A company that stops reporting has no figures once the next filing is overdue.
+    assert daily.loc["2022-10-29", "STOP"] == 8
+    assert daily.loc["2022-10-30":, "STOP"].isna().all()
+    # A half-yearly reporter keeps its figures between its reports (its own spacing of half a
+    # year), up to half a year and 120 days after its last report.
+    assert daily.loc["2020-06-30":"2024-10-30", "HALF"].notna().all()
+    assert np.isnan(daily.loc["2024-10-31", "HALF"])
+    assert (
+        "No financial statement data is available for GAP from 2021-10-30 and 2024-07-31, "
+        "STOP from 2022-10-30, HALF from 2024-10-31"
+    ) in caplog.text
+
+
+def test_deferred_revenue_of_current_liabilities_given_as_a_total(ratios_module):
+    import copy  # noqa: PLC0415
+
+    # A balance sheet with its current liabilities only as a total (all of them "Other") does
+    # not say how much is deferred revenue; a 0 next to a breakdown is a 0.
+    ratios = copy.copy(ratios_module)
+    balance = ratios_module._balance_sheet_statement.copy()
+    last = balance.columns[-1]
+    balance.loc[("AAPL", "Deferred Revenue"), last] = 0.0
+    balance.loc[("AAPL", "Other Current Liabilities"), last] = balance.loc[
+        ("AAPL", "Total Current Liabilities"), last
+    ]
+    balance.loc[("MSFT", "Deferred Revenue"), last] = 0.0
+    ratios._balance_sheet_statement = balance
+
+    ratio = ratios.get_deferred_revenue_ratio()
+    assert pd.isna(ratio.loc["AAPL", last])
+    assert ratio.loc["MSFT", last] == 0
+    assert ratio.loc["AAPL"].drop(last).notna().all()
+
+
+def test_a_revenue_growth_rank_beyond_the_history_is_explained(ratios_module, caplog):
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        rank = ratios_module.get_revenue_growth_rank()
+
+    assert rank.isna().all().all()
+    assert (
+        "No revenue growth rank data is available for AAPL, MSFT: the rank over 5 years needs 5 "
+        "years of revenue growth. There are 3 for each. Pass an earlier start_date or fewer years."
+    ) in caplog.text
+
+    caplog.clear()
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        rank = ratios_module.get_revenue_growth_rank(years=3)
+    assert rank.notna().any().any()
+    assert "No revenue growth rank data" not in caplog.text

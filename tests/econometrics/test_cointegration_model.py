@@ -224,24 +224,65 @@ def simulated_cointegrated_pair(seed: int = 2, observations: int = 400):
 
 
 def test_get_phillips_ouliaris_cointegration_matches_arch():
-    # P̂u and P̂z equal arch's; for Ẑt and Ẑα arch scales some sample moments by T where the paper's
-    # formulas use T - 1, which moves them by up to about 0.3%.
+    # Ẑt, P̂u and P̂z equal arch's; arch scales ρ̂ - 1 in Ẑα by T where Phillips and Ouliaris (1990)
+    # use T - 1, so its Ẑα is lower by exactly ρ̂ - 1.
     cointegration = pytest.importorskip("arch.unitroot.cointegration")
     dependent, independent = simulated_cointegrated_pair()
     result = cointegration_model.get_phillips_ouliaris_cointegration(
         dependent, independent, lags=5
     )
-    for name, test_type, tolerance in [
-        ("Phillips-Ouliaris Statistic", "Zt", 4e-3),
-        ("Z-Alpha Statistic", "Za", 4e-3),
-        ("Pu Statistic", "Pu", 1e-10),
-        ("Pz Statistic", "Pz", 1e-10),
+    for name, test_type in [
+        ("Phillips-Ouliaris Statistic", "Zt"),
+        ("Pu Statistic", "Pu"),
+        ("Pz Statistic", "Pz"),
     ]:
         reference = cointegration.phillips_ouliaris(
             dependent, independent, trend="c", test_type=test_type, bandwidth=5
         )
-        assert result[name] == pytest.approx(reference.stat, rel=tolerance)
+        assert result[name] == pytest.approx(reference.stat, rel=1e-10)
     assert result["Cointegrated (5%)"]
+
+    design = np.column_stack([np.ones(len(independent)), independent])
+    target = dependent.to_numpy()
+    residuals = target - design @ np.linalg.lstsq(design, target, rcond=None)[0]
+    rho = residuals[:-1] @ residuals[1:] / (residuals[:-1] @ residuals[:-1])
+    reference = cointegration.phillips_ouliaris(
+        dependent, independent, trend="c", test_type="Za", bandwidth=5
+    )
+    assert result["Z-Alpha Statistic"] + (rho - 1) == pytest.approx(
+        reference.stat, rel=1e-10
+    )
+
+
+def test_get_phillips_ouliaris_residual_statistics_short_sample_matches_arch():
+    # On 20 observations the divisor matters: Ẑt equals arch's (-2.37759), Ẑα follows the paper's
+    # (T - 1)(ρ̂ - 1) and is -8.79622, where arch's T(ρ̂ - 1) gives -9.26044.
+    cointegration = pytest.importorskip("arch.unitroot.cointegration")
+    rng = np.random.default_rng(2)
+    trend = np.cumsum(rng.standard_normal(300))
+    errors = np.zeros(300)
+    shocks = rng.standard_normal(300)
+    for t in range(1, 300):
+        errors[t] = 0.6 * errors[t - 1] + shocks[t]
+    dependent = pd.Series((1 + 0.8 * trend + errors)[:20])
+    independent = pd.Series(trend[:20])
+    design = np.column_stack([np.ones(20), independent])
+    residuals = dependent - design @ np.linalg.lstsq(design, dependent, rcond=None)[0]
+
+    z_alpha, z_t = cointegration_model.get_phillips_ouliaris_residual_statistics(
+        residuals.to_numpy(), 3
+    )
+
+    reference_z_t = cointegration.phillips_ouliaris(
+        dependent, independent, trend="c", test_type="Zt", bandwidth=3
+    ).stat
+    reference_z_alpha = cointegration.phillips_ouliaris(
+        dependent, independent, trend="c", test_type="Za", bandwidth=3
+    ).stat
+    assert z_t == pytest.approx(reference_z_t, rel=1e-10)
+    assert z_t == pytest.approx(-2.37759, abs=1e-5)
+    assert z_alpha == pytest.approx(-8.79622, abs=1e-5)
+    assert reference_z_alpha == pytest.approx(-9.26044, abs=1e-5)
 
 
 def test_get_phillips_ouliaris_cointegration_null_quantiles():
@@ -488,3 +529,80 @@ def test_get_johansen_restriction_test_needs_a_rank():
         cointegration_model.get_johansen_restriction_test(data, rank=0)
     with pytest.raises(ValueError, match="det_order"):
         cointegration_model.get_johansen_restriction_test(data, rank=1, det_order=2)
+
+
+def test_a_rank_of_zero_from_the_trace_test_is_data_and_a_given_one_names_the_parameter():
+    from financetoolkit.utilities.error_model import InvalidArgumentError
+
+    rng = np.random.default_rng(9)
+    # Two independent random walks: the trace test finds no cointegration.
+    data = pd.DataFrame(np.cumsum(rng.standard_normal((200, 2)), axis=0))
+
+    with pytest.raises(ValueError, match="finds a cointegration rank of 0") as found:
+        cointegration_model.get_johansen_restriction_test(data)
+    assert not isinstance(found.value, InvalidArgumentError)
+    assert "pass rank=1" in str(found.value)
+    with pytest.raises(InvalidArgumentError, match=r"^rank=2 cannot be tested"):
+        cointegration_model.get_johansen_restriction_test(data, rank=2)
+
+
+def degenerate_pairs():
+    rng = np.random.default_rng(10)
+    walk = pd.Series(np.cumsum(rng.standard_normal(60)))
+    constant = pd.Series(np.ones(60))
+    return {
+        "both constant": (constant, constant * 2),
+        "constant dependent": (constant, walk),
+        "constant independent": (walk, constant),
+        "exactly collinear": (walk, 2 * walk + 1),
+    }
+
+
+@pytest.mark.parametrize("case", list(degenerate_pairs()))
+@pytest.mark.parametrize(
+    "test, statistic, flag",
+    [
+        (
+            cointegration_model.get_engle_granger_cointegration,
+            "Engle-Granger Statistic",
+            "Cointegrated (5%)",
+        ),
+        (
+            cointegration_model.get_phillips_ouliaris_cointegration,
+            "Phillips-Ouliaris Statistic",
+            "Cointegrated (5%)",
+        ),
+        (
+            cointegration_model.get_gregory_hansen_cointegration,
+            "Gregory-Hansen ADF Statistic",
+            "Cointegrated (5%)",
+        ),
+    ],
+)
+def test_residual_cointegration_tests_return_nan_without_a_spread(
+    case, test, statistic, flag, caplog
+):
+    # A constant series or an exactly collinear pair leaves residuals of rounding errors, on
+    # which the Engle-Granger statistic was -inf with p = 0 and "Cointegrated" True.
+    series_a, series_b = degenerate_pairs()[case]
+    result = test(series_a, series_b)
+    assert np.isnan(result[statistic])
+    assert not result[flag]
+    assert "constant" in caplog.text or "collinear" in caplog.text
+
+
+@pytest.mark.parametrize("case", list(degenerate_pairs()))
+def test_get_ardl_bounds_test_returns_nan_without_a_spread(case, caplog):
+    series_a, series_b = degenerate_pairs()[case]
+    result = cointegration_model.get_ardl_bounds_test(series_a, series_b)
+    assert np.isnan(result["F Statistic"])
+    assert np.isnan(result["t Statistic"])
+    assert pd.isna(result["Bounds Decision (5%)"])
+    assert result["F Upper Bound 5%"] == 5.73  # noqa: PLR2004
+    assert "No ARDL bounds test" in caplog.text
+
+
+def test_ardl_bounds_case_three_one_percent_t_bound():
+    # Pesaran, Shin and Smith (2001), Table CII(iii): with k = 1 the 1% I(0) t-bound is the
+    # Dickey-Fuller 1% value with a constant, -3.43, and the I(1) bound -3.82.
+    assert cointegration_model.ARDL_BOUNDS["c"]["t"][2] == (-3.43, -3.82)

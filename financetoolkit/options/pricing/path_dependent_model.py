@@ -1928,7 +1928,7 @@ def get_soft_barrier_option(
     of zero width is the hard barrier.
 
     Referenced against:
-    - QuantLib, AnalyticSoftBarrierEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_soft_barrier_engine.html
+    - QuantLib, AnalyticSoftBarrierEngine (the down-and-out call and the up-and-in put): https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_soft_barrier_engine.html
 
     Args:
         stock_price (float): The current stock price.
@@ -1958,6 +1958,13 @@ def get_soft_barrier_option(
         Reference: Hart, I., & Ross, M. (1994). "Striking Continuity." Risk, 7(6), 51-56.
         Haug, E. G. (2007). The Complete Guide to Option Pricing Formulas, 2nd ed., section
         4.17.5.
+
+        QuantLib's AnalyticSoftBarrierEngine agrees for the down-and-out call and the
+        up-and-in put, while for other combinations of direction, knock and option type it
+        gives values below 0 or above the vanilla option (a down-and-out put of -17.52 for
+        S = K = 100, a band of 80 to 90, r = 5%, q = 2%, σ = 25% and T = 1, where the
+        average of the hard barrier prices over the band is 0.4883). Those combinations are
+        checked against the numerical integral of the hard barrier price over the band.
     """
     validate_numeric_inputs(
         stock_price=stock_price,

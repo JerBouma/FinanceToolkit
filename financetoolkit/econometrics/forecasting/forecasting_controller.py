@@ -1709,14 +1709,13 @@ class ForecastingEconometrics:
 
         The formula for the Impulse Response Function is as follows:
 
-        - Psi_0 = I
         - Psi_n = sum(l=1..min(n, p), Phi_l * Psi_{n-l})
         - Sigma_u = hat(U)' * hat(U) / (T - k * p - 1)
         - Sigma_u = P * P'
         - Theta_n = Psi_n * P
         - Response_{i,j}(n) = Theta_{n,i,j}
 
-        Where $$Psi_n$$ are the moving-average matrices of the VAR(p), $$Phi_l$$ its coefficient matrices, $$hat(U)$$ its
+        Where $$Psi_n$$ are the moving-average matrices of the VAR(p), starting from the identity matrix, $$Phi_l$$ its coefficient matrices, $$hat(U)$$ its
         residuals over T observations of k tickers, $$Sigma_u$$ their covariance and P its lower-triangular Cholesky
         factor. $$Theta_n = Psi_n * P$$ is orthogonalized (a one-standard-deviation shock); without orthogonalization
         $$Theta_n = Psi_n$$ (a unit reduced-form shock). The response of ticker i, n periods after a shock to ticker j, is

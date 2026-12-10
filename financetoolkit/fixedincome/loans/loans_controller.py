@@ -346,9 +346,8 @@ class LoansFixedIncome:
         - Interest(k) = Balance(k - 1) * r
         - Principal(k) = Payment - Interest(k)
         - Balance(k) = Balance(k - 1) - Principal(k)
-        - Balance(0) = L
 
-        Where L is the principal, r = Rate / payments per year the rate per payment, n the number of payments and
+        Where L is the principal, the balance before the first payment, r = Rate / payments per year the rate per payment, n the number of payments and
         Payment the annuity payment of the loan, the same every period. Early payments are mostly interest, the more so
         the higher the rate: the first payment of a 400,000 US dollar loan at 7.18% is 2,393.33 of interest and 316.41
         of repayment. As the balance falls, the interest part shrinks and the repayment part grows, so half the loan is

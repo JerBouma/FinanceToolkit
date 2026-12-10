@@ -1922,9 +1922,10 @@ class PricingOptions:
 
         - Put(S, K, T, r, b, sigma) = Call(K, S, T, r - b, -b, sigma)
 
-        A call whose cost of carry b is at least r is never exercised early and is worth the Black-Scholes price. The
-        flat trigger prices can undervalue the option when the risk free rate or the cost of carry is negative: they
-        can fall back to the European value while early exercise is worth more.
+        A call whose cost of carry b is at least r is never exercised early and is worth the Black-Scholes price,
+        except a call with $$q <= 0$$ and $$r < q$$ (and a put with $$r <= 0$$ and $$q < r$$), which is exercised between two boundaries that
+        no flat trigger price describes and is priced on a binomial tree averaged over 1,000 and 1,001 steps. The flat
+        trigger prices can undervalue the option when the risk free rate or the cost of carry is negative.
 
         The Bjerksund-Stensland 1993 Approximation (Bjerksund and Stensland, 1993) is the original version: it values
         the American call as the strategy that exercises once the stock price reaches one flat trigger price over the
@@ -1961,7 +1962,8 @@ class PricingOptions:
 
         - Put(S, K, T, r, b, sigma) = Call(K, S, T, r - b, -b, sigma)
 
-        A call whose cost of carry b is at least r is never exercised early and is worth the Black-Scholes price. Like
+        A call whose cost of carry b is at least r is never exercised early and is worth the Black-Scholes price,
+        except where the option has two exercise boundaries, priced on the binomial tree as in the 2002 version. Like
         the 2002 version, the flat trigger price can undervalue the option when the risk free rate or the cost of
         carry is negative.
 
@@ -2089,10 +2091,11 @@ class PricingOptions:
         - With the Bjerksund-Stensland Approximations, a call whose cost of carry b is at least r is worth the
         Black-Scholes price, and where the trigger price $$I_2$$ (or I) falls to or below the strike, a 1,000-step
         binomial tree prices the option instead. The result is floored at the European price and the exercise value.
-        - The Bjerksund-Stensland Approximations can undervalue an option when the risk free rate or the cost of carry
-        is negative (with $$r = -2$$%, $$q = -3$$%, $$sigma = 1$$% and $$T = 1$$, an at-the-money put of 0.0854 against
-        0.1669 for a 10,000-step binomial tree). A warning names the tickers this applies to; the QD+ Approximation prices
-        them accurately.
+        - With the Bjerksund-Stensland Approximations, a call with $$q <= 0$$ and $$r < q$$ and a put with $$r <= 0$$ and $$q < r$$ are exercised
+        between two boundaries and priced on a binomial tree averaged over 1,000 and 1,001 steps. Elsewhere they can
+        undervalue an option when the risk free rate or the cost of carry is negative (with $$r = -3$$%, $$q = 3$$%,
+        $$sigma = 10$$% and $$T = 1$$, an at-the-money call of 2.2419 against 2.2622 for the QD Fixed Point method). A
+        warning names the tickers this applies to; the QD+ Approximation prices them accurately.
 
         As an example:
 
@@ -3262,7 +3265,7 @@ class PricingOptions:
         Referenced against:
         - QuantLib, AnalyticDoubleBarrierEngine (double): https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_double_barrier_engine.html
         - QuantLib, AnalyticPartialTimeBarrierOptionEngine (partial-time): https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_partial_time_barrier_option_engine.html
-        - QuantLib, AnalyticSoftBarrierEngine (soft): https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_soft_barrier_engine.html
+        - QuantLib, AnalyticSoftBarrierEngine (soft; the down-and-out call and the up-and-in put): https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_soft_barrier_engine.html
 
         Shares similar logic:
         - QuantLib, AnalyticBarrierEngine (single): https://www.quantlib.org/reference/class_quant_lib_1_1_analytic_barrier_engine.html
@@ -5191,8 +5194,8 @@ class PricingOptions:
                 exist the result is returned in full. Defaults to None, which keeps every column.
 
         Returns:
-            pd.DataFrame: The strategy's net P&L with the range of stock prices at expiration as the index and the
-            tickers as the columns.
+            pd.DataFrame: The strategy's net P&L (the Profit and Loss column) per ticker and stock price at
+            expiration (rows), each ticker on its own range of stock prices around its own price.
 
         Notes:
         - A strategy is a list of legs, each a dictionary that describes an option or a stock position:
@@ -5218,53 +5221,55 @@ class PricingOptions:
 
         Which returns:
 
-        |   Stock Price |     TSLA |
-        |--------------:|---------:|
-        |           335 |  49.7822 |
-        |           340 |  44.7822 |
-        |           345 |  39.7822 |
-        |           350 |  34.7822 |
-        |           355 |  29.7822 |
-        |           360 |  24.7822 |
-        |           365 |  19.7822 |
-        |           370 |  14.7822 |
-        |           375 |   9.7822 |
-        |           380 |   4.7822 |
-        |           385 |  -0.2178 |
-        |           390 |  -5.2178 |
-        |           395 | -10.2178 |
-        |           400 | -15.2178 |
-        |           405 | -20.2178 |
-        |           410 | -25.2178 |
-        |           415 | -30.2178 |
-        |           420 | -35.2178 |
-        |           425 | -40.2178 |
-        |           430 | -45.2178 |
-        |           435 | -50.2178 |
-        |           440 | -55.2178 |
-        |           445 | -60.2178 |
-        |           450 | -64.6578 |
-        |           455 | -59.6578 |
-        |           460 | -54.6578 |
-        |           465 | -49.6578 |
-        |           470 | -44.6578 |
-        |           475 | -39.6578 |
-        |           480 | -34.6578 |
-        |           485 | -29.6578 |
-        |           490 | -24.6578 |
-        |           495 | -19.6578 |
-        |           500 | -14.6578 |
-        |           505 |  -9.6578 |
-        |           510 |  -4.6578 |
-        |           515 |   0.3422 |
-        |           520 |   5.3422 |
-        |           525 |  10.3422 |
-        |           530 |  15.3422 |
-        |           535 |  20.3422 |
-        |           540 |  25.3422 |
-        |           545 |  30.3422 |
-        |           550 |  35.3422 |
-        |           555 |  40.3422 |
+        | Ticker   |   Stock Price |   Profit and Loss |
+        |:---------|--------------:|------------------:|
+        | TSLA     |           335 |           49.7822 |
+        | TSLA     |           340 |           44.7822 |
+        | TSLA     |           345 |           39.7822 |
+        | TSLA     |           350 |           34.7822 |
+        | TSLA     |           355 |           29.7822 |
+        | TSLA     |           360 |           24.7822 |
+        | TSLA     |           365 |           19.7822 |
+        | TSLA     |           370 |           14.7822 |
+        | TSLA     |           375 |            9.7822 |
+        | TSLA     |           380 |            4.7822 |
+        | TSLA     |           385 |           -0.2178 |
+        | TSLA     |           390 |           -5.2178 |
+        | TSLA     |           395 |          -10.2178 |
+        | TSLA     |           400 |          -15.2178 |
+        | TSLA     |           405 |          -20.2178 |
+        | TSLA     |           410 |          -25.2178 |
+        | TSLA     |           415 |          -30.2178 |
+        | TSLA     |           420 |          -35.2178 |
+        | TSLA     |           425 |          -40.2178 |
+        | TSLA     |           430 |          -45.2178 |
+        | TSLA     |           435 |          -50.2178 |
+        | TSLA     |           440 |          -55.2178 |
+        | TSLA     |           445 |          -60.2178 |
+        | TSLA     |           450 |          -64.6578 |
+        | TSLA     |           455 |          -59.6578 |
+        | TSLA     |           460 |          -54.6578 |
+        | TSLA     |           465 |          -49.6578 |
+        | TSLA     |           470 |          -44.6578 |
+        | TSLA     |           475 |          -39.6578 |
+        | TSLA     |           480 |          -34.6578 |
+        | TSLA     |           485 |          -29.6578 |
+        | TSLA     |           490 |          -24.6578 |
+        | TSLA     |           495 |          -19.6578 |
+        | TSLA     |           500 |          -14.6578 |
+        | TSLA     |           505 |           -9.6578 |
+        | TSLA     |           510 |           -4.6578 |
+        | TSLA     |           515 |            0.3422 |
+        | TSLA     |           520 |            5.3422 |
+        | TSLA     |           525 |           10.3422 |
+        | TSLA     |           530 |           15.3422 |
+        | TSLA     |           535 |           20.3422 |
+        | TSLA     |           540 |           25.3422 |
+        | TSLA     |           545 |           30.3422 |
+        | TSLA     |           550 |           35.3422 |
+        | TSLA     |           555 |           40.3422 |
+        | TSLA     |           560 |           45.3422 |
+        | TSLA     |           565 |           50.3422 |
         """
         # Checked here, as define_strike_prices names its own strike parameters.
         if not 0 <= stock_price_range <= 1:
@@ -5307,8 +5312,11 @@ class PricingOptions:
                 ),
             )
 
-        strategy_payoff_df = pd.DataFrame(strategy_payoff)
-        strategy_payoff_df.index.name = "Stock Price"
+        # Every ticker has its own grid of stock prices around its own price, so the tickers
+        # are a row level: side by side, each would be empty on the other's prices.
+        strategy_payoff_df = pd.concat(
+            strategy_payoff, names=["Ticker", "Stock Price"]
+        ).to_frame("Profit and Loss")
 
         strategy_payoff_df = apply_rounding(
             strategy_payoff_df, rounding if rounding is not None else self._rounding

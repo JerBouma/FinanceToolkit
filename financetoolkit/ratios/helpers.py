@@ -1,11 +1,16 @@
 """Ratios Helper Module"""
 
+import numpy as np
 import pandas as pd
 
 from financetoolkit.utilities import logger_model
 from financetoolkit.utilities.statistics_model import shift_periods
 
 logger = logger_model.get_logger()
+
+# The days after the next period is expected that the figures of the last reported period are
+# still carried forward: a filing deadline (at most four months after a fiscal year).
+STALE_FIGURES_GRACE_DAYS = 120
 
 
 def map_period_data_to_daily_data(
@@ -28,6 +33,15 @@ def map_period_data_to_daily_data(
     trading day before it), so on a trading day that a period's figures start to apply, the
     daily ratio equals the period ratio. Days before the end of the first period have no
     value (NaN): the figures are not filled backwards.
+
+    The figures of a period are carried forward until the next period with figures, but not
+    past the day its successor is expected plus a grace period: one reporting interval (the
+    ticker's typical spacing between periods, at least a quarter or a year) and
+    `STALE_FIGURES_GRACE_DAYS` (120) days after the day they apply from. A company that stops
+    reporting, or misses a period for longer than that, therefore has NaN on those days rather
+    than figures that are older than any filing deadline, and the tickers and the first such
+    day are logged. A single missing quarter is bridged by the quarter before it, which is the
+    latest balance or flow known at the time.
 
     The statement columns are calendar periods, which for a fiscal year ending in January
     through May is the calendar year before the one it ends in (and for an off-cycle quarter
@@ -60,7 +74,12 @@ def map_period_data_to_daily_data(
         else daily_dates
     ).normalize()
 
+    # The longest calendar quarter or year: a ticker reports at least this far apart.
+    nominal_spacing = pd.Timedelta(days=92 if quarterly else 366)
+    grace = pd.Timedelta(days=STALE_FIGURES_GRACE_DAYS)
+
     daily_columns = {}
+    stale_from = {}
 
     for column in period_values.columns:
         if period_end_dates is not None and column in period_end_dates.index:
@@ -72,20 +91,48 @@ def map_period_data_to_daily_data(
         else:
             ends = label_ends
 
-        # The first day each period's figures apply to is the end of its fiscal period.
+        # The first day each period's figures apply to is the end of its fiscal period. Periods
+        # without figures are dropped, so a day takes the last period that has them.
         values = pd.Series(
             period_values[column].to_numpy(), index=pd.DatetimeIndex(ends)
-        )
-        values = values[~values.index.duplicated(keep="last")]
+        ).dropna()
+        values = values[~values.index.duplicated(keep="last")].sort_index()
+
+        if values.empty:
+            daily_columns[column] = np.full(len(daily_index), np.nan)
+            continue
 
         # Only forward fill: a period's figures carry over the days after its end, and days
         # before the first period end stay empty instead of borrowing later figures.
-        daily_columns[column] = (
-            values.reindex(values.index.union(daily_index))
-            .sort_index()
-            .ffill()
-            .reindex(daily_index)
-            .to_numpy()
+        position = values.index.searchsorted(daily_index, side="right") - 1
+        applies_from = values.index[position.clip(min=0)]
+
+        # A ticker that reports half-yearly in a quarterly Toolkit is spaced further apart than
+        # a quarter, so the interval is its own typical spacing between periods.
+        typical_spacing = pd.Series(values.index).diff().median()
+        spacing = (
+            nominal_spacing
+            if pd.isna(typical_spacing)
+            else max(nominal_spacing, typical_spacing)
+        )
+        stale = (position >= 0) & (daily_index > applies_from + spacing + grace)
+
+        # The first day of every stretch of stale days: a gap, or the end of the reporting.
+        stale_starts = daily_index[stale & ~np.concatenate([[False], stale[:-1]])]
+        if len(stale_starts):
+            stale_from[column] = " and ".join(f"{day:%Y-%m-%d}" for day in stale_starts)
+
+        daily_columns[column] = np.where(
+            (position >= 0) & ~stale, values.to_numpy()[position.clip(min=0)], np.nan
+        )
+
+    if stale_from:
+        logger.warning(
+            "No financial statement data is available for %s: no period was reported within a "
+            "reporting interval and %s days of the last one, so those days are left empty "
+            "instead of carrying stale figures forward.",
+            ", ".join(f"{ticker} from {days}" for ticker, days in stale_from.items()),
+            STALE_FIGURES_GRACE_DAYS,
         )
 
     daily_period = pd.DataFrame(
@@ -189,11 +236,56 @@ def report_unreported_interest_paid(
 
     if unreported.any():
         logger.warning(
-            "The %s needs the interest paid in cash, which the cash flow statement does not report for %s in "
-            "some or all periods, so it is left out in those periods.",
-            ratio_name,
+            "No interest paid data is available for %s in some or all periods: the cash flow statement does not "
+            "report it, so the %s is left out in those periods.",
             ", ".join(unreported.index[unreported].astype(str)),
+            ratio_name,
         )
+
+
+def unreported_as_missing(
+    values: pd.DataFrame,
+    item: str,
+    ratio_name: str,
+    unreported: pd.DataFrame | None = None,
+    start_date: str | None = None,
+    end_date: str | None = None,
+) -> pd.DataFrame:
+    """
+    Leaves out the periods in which a statement does not report an item, naming the tickers.
+
+    FinancialModelingPrep gives 0 where a statement does not state an item, so a 0 means unknown rather than
+    nothing: stock based compensation lumped into the other non-cash items, or the selling and marketing
+    expenses of a company that reports only its selling, general and administrative expenses together. A ratio
+    on it would read 0 instead of missing.
+
+    Args:
+        values (pd.DataFrame): The item, tickers as rows and periods as columns.
+        item (str): The name of the item, used in the message.
+        ratio_name (str): The name of the ratio, used in the message.
+        unreported (pd.DataFrame | None, optional): Where the item is not reported, on the same
+            rows and columns. Defaults to None, which is where it is 0.
+        start_date (str | None, optional): The first date of the answer: earlier periods, fetched
+            for growth and averages, are left out without naming them. Defaults to None.
+        end_date (str | None, optional): The last date of the answer. Defaults to None.
+
+    Returns:
+        pd.DataFrame: The item, NaN where it is not reported.
+    """
+    unreported = (values == 0) if unreported is None else unreported.fillna(False)
+    shown = unreported.loc[:, start_date:end_date]
+    tickers = shown.index[shown.any(axis=1)]
+
+    if len(tickers):
+        logger.warning(
+            "No %s data is available for %s in some or all periods: the statements do not report it, so the %s "
+            "is left out in those periods.",
+            item,
+            ", ".join(tickers.astype(str)),
+            ratio_name,
+        )
+
+    return values.mask(unreported)
 
 
 def expected_change(values: pd.DataFrame, year: int) -> pd.DataFrame:

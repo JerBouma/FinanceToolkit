@@ -48,6 +48,7 @@ VAR_BACKTESTS = {
     "christoffersen": "Christoffersen",
     "conditional_coverage": "Conditional Coverage",
     "duration": "Duration",
+    "dynamic_quantile": "Dynamic Quantile",
     "mcneil_frey": "McNeil-Frey",
     "tick_loss": "Tick Loss",
 }
@@ -127,6 +128,7 @@ def _get_out_of_sample_estimates(
     refit_every: int = 21,
     garch_method: str = "garch",
     garch_distribution: str = "normal",
+    threshold_percentile: float = 0.90,
 ) -> pd.DataFrame:
     """
     Builds the rolling, out-of-sample Value at Risk, Conditional Value at Risk or volatility
@@ -150,6 +152,9 @@ def _get_out_of_sample_estimates(
         garch_method (str, optional): The GARCH variance model. Defaults to "garch".
         garch_distribution (str, optional): The GARCH innovation distribution. Defaults to
             "normal".
+        threshold_percentile (float, optional): The percentile of losses above which the
+            EVT method fits the Generalized Pareto Distribution in every window. Defaults
+            to 0.90.
 
     Returns:
         pd.DataFrame: The out-of-sample estimates, on the index of `returns`.
@@ -164,25 +169,34 @@ def _get_out_of_sample_estimates(
     }
 
     if method == "evt" and measure != "volatility":
-        # The fit needs MINIMUM_NUMBER_OF_EXCEEDANCES losses above the 95th percentile in a window, see var_model.fit_gpd_tail. A shorter window gives NaN everywhere, so that is reported once instead of fitting every window.  # noqa: E501
+        # The fit needs MINIMUM_NUMBER_OF_EXCEEDANCES losses above the threshold in a window, see var_model.fit_gpd_tail. A shorter window gives NaN everywhere, so that is reported once instead of fitting every window.  # noqa: E501
         exceedances_per_window = var_model.get_number_of_exceedances(
-            pd.DataFrame(np.arange(window, dtype=float)), 0.95
+            pd.DataFrame(np.arange(window, dtype=float)), threshold_percentile
         ).iloc[0]
 
         if exceedances_per_window < var_model.MINIMUM_NUMBER_OF_EXCEEDANCES:
             logger.warning(
-                "A window of %s returns holds %s losses above the 95th percentile, fewer than the %s the "
-                "Extreme Value Theory fit needs, so the estimates are NaN. Use a window of at least %s.",
+                "A window of %s returns holds %s losses above the %s percentile, fewer than the %s the "
+                "Extreme Value Theory fit needs, so the estimates are NaN. Use a window of at least %s "
+                "or a lower threshold_percentile.",
                 window,
                 int(exceedances_per_window),
+                threshold_percentile,
                 var_model.MINIMUM_NUMBER_OF_EXCEEDANCES,
-                int(np.ceil(var_model.MINIMUM_NUMBER_OF_EXCEEDANCES / 0.05)),
+                int(
+                    np.ceil(
+                        var_model.MINIMUM_NUMBER_OF_EXCEEDANCES
+                        / (1 - threshold_percentile)
+                    )
+                ),
             )
 
             return pd.DataFrame(np.nan, index=returns.index, columns=returns.columns)
 
         parametric_estimators[(measure, method)] = functools.partial(
-            parametric_estimators[(measure, method)], warn=False
+            parametric_estimators[(measure, method)],
+            threshold_percentile=threshold_percentile,
+            warn=False,
         )
 
     estimates = {}
@@ -264,7 +278,7 @@ class ValueAtRiskRisk:
         lag: int | list[int] = 1,
         standardize: bool = False,
         method: str = "historic",
-        threshold_percentile: float = 0.95,
+        threshold_percentile: float = 0.90,
         refit_every: int = 21,
         garch_method: str = "garch",
         garch_distribution: str = "normal",
@@ -505,9 +519,11 @@ class ValueAtRiskRisk:
             a ticker or period with fewer is NaN. "filtered_historic" fits the same model.
             threshold_percentile (float, optional): Only used with the "evt" method. The percentile
             of losses above which the Generalized Pareto Distribution is fitted; `alpha` can be at most
-            1 - `threshold_percentile`, and a larger `alpha` gives an empty result (with a logged error).
-            The fit needs at least 10 losses above the threshold (about 200 returns at 0.95); a period
-            with fewer is NaN, with a logged warning. Defaults to 0.95.
+            the share of the losses above the threshold (about 1 - `threshold_percentile`), and a larger
+            `alpha` raises an InvalidArgumentError. At alpha = 1 - `threshold_percentile` the EVT VaR is
+            the threshold itself, the historic VaR, so alpha is taken below it. The fit needs at least 10
+            losses above the threshold (about 100 returns at 0.90); a period with fewer is NaN, with a
+            logged warning. Defaults to 0.90.
             refit_every (int, optional): Only used with the GARCH and filtered historic methods and `rolling`.
             The number of returns between two fits; the fitted model filters the returns in between. Every refit after the
             first starts from the previous fit and takes a fraction of a second. Defaults to 21.
@@ -542,6 +558,8 @@ class ValueAtRiskRisk:
         the VaR of the next period given the returns up to that date (McNeil and Frey 2000). Their model is
         `garch_method` with innovations `garch_distribution`; for the filtered historical VaR the
         distribution only serves the fit. The EVT threshold is `threshold_percentile`.
+        - At an `alpha` of 1 - `threshold_percentile` the EVT VaR is the threshold itself, the historic VaR, so alpha is
+        taken below it: the default threshold of 0.90 fits the worst 10% of the losses, as McNeil and Frey (2000) do.
         - The kernel VaR equals the quantile of scipy's `gaussian_kde` with Silverman's bandwidth. It differs
         from PerformanceAnalytics' kernel VaR, which is the kernel estimator of the component VaR of
         Epperlein and Smillie (2006) and is not defined for a single asset.
@@ -684,7 +702,7 @@ class ValueAtRiskRisk:
         lag: int | list[int] = 1,
         standardize: bool = False,
         method: str = "historic",
-        threshold_percentile: float = 0.95,
+        threshold_percentile: float = 0.90,
         alpha_weights: list[float] | None = None,
         refit_every: int = 21,
         garch_method: str = "garch",
@@ -761,29 +779,30 @@ class ValueAtRiskRisk:
         the standard deviation, but for returns with fatter tails than the normal distribution it understates the
         loss.
 
-        The Cornish-Fisher CVaR, also called the modified CVaR or modified Expected Shortfall, averages the
-        Cornish-Fisher VaR over the tail: it corrects the Gaussian CVaR for the skewness and excess kurtosis of the
-        returns. The Cornish-Fisher expansion corrects a quantile rather than a density, so the tail has no closed
-        form and the average is taken over many quantiles.
+        The Cornish-Fisher CVaR, also called the modified CVaR or modified Expected Shortfall, corrects the Gaussian
+        CVaR for the skewness and excess kurtosis of the returns. It averages the returns below the Cornish-Fisher
+        quantile under the Edgeworth expansion of their density, the density that belongs to the same skewness and
+        excess kurtosis, which has a closed form (Boudt, Peterson and Croux, 2008).
 
-        The formula for the Cornish-Fisher CVaR splits the tail probability $$alpha$$ (0.05 for the 95% confidence level)
-        into 1,000 equally wide intervals, with $$p_j$$ the middle of the j-th interval:
+        The formula for the Cornish-Fisher CVaR first corrects the standard normal quantile z at the tail probability
+        $$alpha$$ (0.05 for the 95% confidence level) for the sample skewness S and the sample excess kurtosis K of the
+        returns with the Cornish-Fisher expansion:
 
-        - p_j = (j - 0.5) * alpha / 1000
+        - h = z + (z^2 - 1) * S / 6 + (z^3 - 3 * z) * K / 24 - (2 * z^3 - 5 * z) * S^2 / 36
 
-        At each $$p_j$$ it takes the standard normal quantile $$z_j$$ and corrects it for the sample skewness S and the
-        sample excess kurtosis K of the returns with the Cornish-Fisher expansion:
+        The average standardized loss E below h under the Edgeworth density then follows from the standard normal
+        density NormalPDF at h:
 
-        - z_{cf,j} = z_j + (z_j^2 - 1) * S / 6 + (z_j^3 - 3 * z_j) * K / 24 - (2 * z_j^3 - 5 * z_j) * S^2 / 36
+        - E = NormalPDF(h) * (1 + h^3 * S / 6 + (h^6 - 9 * h^4 + 9 * h^2 + 3) * S^2 / 72 + (h^4 - 2 * h^2 - 1) * K / 24) / alpha
 
-        The CVaR is then the average of the Cornish-Fisher VaRs at these probabilities, with Mean and Std the average
-        and the sample standard deviation of the returns (with $$n - 1$$ in the denominator):
+        The CVaR scales it with Mean and Std, the average and the sample standard deviation of the returns (with
+        $$n - 1$$ in the denominator), and is never less negative than the Cornish-Fisher VaR (Mean + h * Std):
 
-        - Cornish-Fisher CVaR = sum(j=1..1000, Mean + z_{cf,j} * Std) / 1000
+        - Cornish-Fisher CVaR = Mean - Std * max(E, -h)
 
-        Negative skewness and fat tails make it worse than the Gaussian CVaR, and for close-to-normal returns it
-        converges to the Gaussian CVaR. The expansion is only monotone for moderate skewness and excess kurtosis
-        (Maillard, 2012): beyond that it bends back in the far tail and the Cornish-Fisher CVaR understates the loss.
+        Negative skewness and fat tails make it worse than the Gaussian CVaR, and without skewness and excess kurtosis
+        it is the Gaussian CVaR. The expansion is only a valid distribution for moderate skewness and excess kurtosis
+        (Maillard, 2012); beyond that E can fall below the VaR, and the CVaR is then the Cornish-Fisher VaR.
 
         The Student-T CVaR averages the tail of a Student-T distribution fitted to the returns, which allows for
         fatter tails than the normal distribution.
@@ -941,10 +960,10 @@ class ValueAtRiskRisk:
         Aversion." Journal of Banking & Finance, 26(7), 1505-1518.
         - Weighted CVaR: Cajas, D. (2021). "OWA Portfolio Optimization: A Disciplined Convex Programming Framework."
         SSRN Electronic Journal.
+        - Cornish-Fisher CVaR: Boudt, K., Peterson, B.G. and Croux, C. (2008). "Estimation and decomposition of
+        downside risk for portfolios with non-normal returns." Journal of Risk, 11(2), 79-103.
         - Cornish-Fisher CVaR: Cornish, E.A. and Fisher, R.A. (1938). "Moments and Cumulants in the Specification of
         Distributions." Revue de l'Institut International de Statistique, 5(4), 307-320.
-        - Cornish-Fisher CVaR: Favre, L. and Galeano, J.A. (2002). "Mean-Modified Value-at-Risk Optimization with
-        Hedge Funds." Journal of Alternative Investments, 5(2), 21-25.
         - Cornish-Fisher CVaR: Maillard, D. (2012). "A User's Guide to the Cornish Fisher Expansion." SSRN Working
         Paper 1997178.
         - EVT CVaR, GARCH CVaR: McNeil, A.J. and Frey, R. (2000). "Estimation of Tail-Related Risk Measures for
@@ -973,9 +992,10 @@ class ValueAtRiskRisk:
 
         Referenced against:
         - scipy, gaussian_kde (Kernel CVaR): https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.gaussian_kde.html
+        - PerformanceAnalytics (R), ES (Cornish-Fisher CVaR): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/PortfolioRisk.R#L156
 
         Shares similar logic:
-        - PerformanceAnalytics (R), ES (Historical CVaR, Gaussian CVaR, Cornish-Fisher CVaR): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/ES.R#L245
+        - PerformanceAnalytics (R), ES (Historical CVaR, Gaussian CVaR): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/ES.R#L245
         - empyrical, conditional_value_at_risk (Historical CVaR): https://github.com/quantopian/empyrical/blob/0.5.5/empyrical/stats.py#L2115
         - quantstats, conditional_value_at_risk (Historical CVaR): https://github.com/ranaroussi/quantstats/blob/v0.0.86/quantstats/stats.py#L2086
         - Riskfolio-Lib, CVaR_Hist (Historical CVaR): https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/risk.html#RiskFunctions.CVaR_Hist
@@ -1015,9 +1035,11 @@ class ValueAtRiskRisk:
             `get_value_at_risk`.
             threshold_percentile (float, optional): Only used with the "evt" method. The percentile
             of losses above which the Generalized Pareto Distribution is fitted; `alpha` can be at most
-            1 - `threshold_percentile`, and a larger `alpha` gives an empty result (with a logged error).
-            The fit needs at least 10 losses above the threshold (about 200 returns at 0.95); a period
-            with fewer is NaN, with a logged warning. Defaults to 0.95.
+            the share of the losses above the threshold (about 1 - `threshold_percentile`), and a larger
+            `alpha` raises an InvalidArgumentError. At alpha = 1 - `threshold_percentile` the EVT VaR is
+            the threshold itself, the historic VaR, so alpha is taken below it. The fit needs at least 10
+            losses above the threshold (about 100 returns at 0.90); a period with fewer is NaN, with a
+            logged warning. Defaults to 0.90.
             alpha_weights (list[float] | None, optional): The weight of the CVaR at each tail probability in `alpha`,
             non-negative and summing to 1. Defaults to None, which weighs every tail probability equally.
             refit_every (int, optional): Only used with the GARCH and filtered historic methods and `rolling`.
@@ -1051,8 +1073,12 @@ class ValueAtRiskRisk:
         `alpha_weights` (equal weights by default); each CVaR in it uses the chosen `method`.
         - The Student-T CVaR is NaN for $$v <= 1$$, the Laplace CVaR for an `alpha` above 0.5 and the EVT CVaR for a
         shape $$xi >= 1$$, each with a logged warning. The EVT threshold is `threshold_percentile`.
-        - The Cornish-Fisher CVaR integrates the Cornish-Fisher quantile over the tail with the midpoint rule on
-        1,000 intervals, which avoids $$p = 0$$, where the quantile is infinite.
+        - At an `alpha` of 1 - `threshold_percentile` the EVT VaR is the threshold itself, the historic VaR, so alpha is
+        taken below it: the default threshold of 0.90 fits the worst 10% of the losses, as McNeil and Frey (2000) do.
+        - PerformanceAnalytics' modified ES computes the Cornish-Fisher CVaR with the moment estimators (the
+        standard deviation with n in the denominator, skewness and kurtosis from the population moments), where the
+        Toolkit uses the sample standard deviation and the bias-corrected skewness and excess kurtosis of the
+        Cornish-Fisher VaR; the two agree as the sample grows.
         - The GARCH and filtered historical CVaR use the model `garch_method` with innovations `garch_distribution`
         and a constant mean; with `rolling` the model is refitted every `refit_every` returns, as for the GARCH Value
         at Risk (McNeil and Frey 2000). For the filtered historical CVaR the distribution
@@ -1207,7 +1233,7 @@ class ValueAtRiskRisk:
     def get_generalized_pareto_fit(
         self,
         period: str | None = None,
-        threshold_percentile: float = 0.95,
+        threshold_percentile: float = 0.90,
         threshold: float | None = None,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
@@ -1262,7 +1288,7 @@ class ValueAtRiskRisk:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
                 "quarterly", "yearly". Defaults to "daily".
             threshold_percentile (float, optional): The percentile of losses above which the GPD is fitted
-            (e.g. 0.95 fits the GPD on the worst 5% of losses). Defaults to 0.95.
+            (e.g. 0.90 fits the GPD on the worst 10% of losses). Defaults to 0.90.
             threshold (float | None, optional): A loss threshold as a positive decimal (0.03 fits the GPD to
             the losses beyond 3%), which replaces `threshold_percentile`. Defaults to None.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None,
@@ -1301,15 +1327,15 @@ class ValueAtRiskRisk:
 
         Which returns:
 
-        |                        |   BTCUSD |   ^GSPC |   GCUSD |   Benchmark |
-        |:-----------------------|---------:|--------:|--------:|------------:|
-        | Threshold              |   0.0476 |  0.0165 |  0.0159 |      0.0166 |
-        | Exceedances            |  92      | 63      | 65      |     63      |
-        | Exceedance Probability |   0.0504 |  0.0502 |  0.05   |      0.0502 |
-        | Shape (xi)             |   0.0339 |  0.023  | -0.019  |      0.073  |
-        | Scale (beta)           |   0.0219 |  0.0081 |  0.008  |      0.0076 |
-        | Shape Standard Error   |   0.1078 |  0.1289 |  0.1217 |      0.1352 |
-        | Scale Standard Error   |   0.0033 |  0.0015 |  0.0014 |      0.0014 |
+        |                        |   BTCUSD |    ^GSPC |    GCUSD |   Benchmark |
+        |:-----------------------|---------:|---------:|---------:|------------:|
+        | Threshold              |   0.0315 |   0.0116 |   0.0113 |      0.0118 |
+        | Exceedances            | 183      | 126      | 130      |    126      |
+        | Exceedance Probability |   0.1003 |   0.1005 |   0.1    |      0.1005 |
+        | Shape (xi)             |   0.0296 |   0.0425 |   0.0318 |      0.0893 |
+        | Scale (beta)           |   0.022  |   0.0074 |   0.0071 |      0.0069 |
+        | Shape Standard Error   |   0.0761 |   0.0929 |   0.0905 |      0.097  |
+        | Scale Standard Error   |   0.0023 |   0.001  |   0.0009 |      0.0009 |
         """
         period = period if period else "daily"
 
@@ -1317,7 +1343,7 @@ class ValueAtRiskRisk:
         if not 0 < threshold_percentile < 1:
             raise InvalidArgumentError(
                 f"threshold_percentile must lie between 0 and 1, received {threshold_percentile}. "
-                "Use 0.95 to fit the worst 5% of losses."
+                "Use 0.90 to fit the worst 10% of losses."
             )
         if threshold is not None and threshold < 0:
             raise InvalidArgumentError(
@@ -1674,7 +1700,12 @@ class ValueAtRiskRisk:
         positive number; the Toolkit keeps the sign of a return. The exponential average is taken in log
         space (logsumexp), so a small risk aversion does not overflow.
         - The result is a return, negative for a loss, as the VaR, CVaR and EVaR of the Toolkit are.
-        - The default risk aversion is 1 with an alpha of 0.05.
+        - The default risk aversion is 1 with an alpha of 0.05, the defaults of Riskfolio-Lib and skfolio. The risk
+        aversion z is in the units of the returns: for decimal daily returns, which move about 0.01 to 0.02 a day, a z
+        of 1 makes $$exp(-Return_i / z)$$ almost 1 for every return, so the ERM is close to $$Mean + z * ln(alpha)$$,
+        about $$-ln(20) = -3.0$$ for every ticker at an alpha of 0.05, and says little about the tail. Pass a z of the
+        order of the standard deviation of the returns (0.01 for daily returns, a multiple of it for weekly or monthly
+        ones) to measure the tail, or use `get_entropic_value_at_risk`, which picks the z with the smallest bound.
         - Related measures: `get_entropic_value_at_risk`.
 
         As an example:
@@ -2312,6 +2343,7 @@ class ValueAtRiskRisk:
         garch_distribution: str = "normal",
         n_bootstrap: int = 1000,
         seed: int = 0,
+        threshold_percentile: float = 0.90,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
@@ -2327,8 +2359,10 @@ class ValueAtRiskRisk:
         Kupiec's Proportion of Failures test checks whether the overall breach rate is consistent with the tail
         probability alpha. Christoffersen's independence and conditional coverage tests check whether breaches are spread
         out over time or cluster together, and Christoffersen and Pelletier's duration test whether the time between
-        breaches has no memory. McNeil and Frey's exceedance residual test of the Expected Shortfall checks whether the
-        losses beyond the VaR are as large as the CVaR says, and the tick loss ranks VaR models.
+        breaches has no memory. Engle and Manganelli's dynamic quantile test checks whether breaches can be predicted,
+        from the breaches of the four periods before or from the VaR itself. McNeil and Frey's exceedance residual test of
+        the Expected Shortfall checks whether the losses beyond the VaR are as large as the CVaR says, and the tick loss
+        ranks VaR models.
 
         The Basel Committee (1996) backtests VaR on the number of exceptions over the last 250 trading days (the
         traffic-light approach at 99% confidence), and Kupiec's test formalises the same question. With few exceptions
@@ -2341,6 +2375,8 @@ class ValueAtRiskRisk:
         - Kupiec Statistic = -2 * ln((1 - alpha)^(n - x) * alpha^x / ((1 - x / n)^(n - x) * (x / n)^x))
         - Christoffersen Statistic = -2 * ln(L(pi) / L(pi_01, pi_11))
         - Duration Statistic = 2 * (ln(L(hat(a), hat(b))) - ln(L(a_0, 1)))
+        - Dynamic Quantile Statistic = hat(beta)' * X' * X * hat(beta) / (alpha * (1 - alpha))
+        - hat(beta) = Pinv(X) * Hit
         - McNeil Frey Statistic = mean(e) / (std(e) / sqrt(x))
         - e_t = (CVaR_t - Return_t) / Volatility_t if Breach_t = 1
         - Tick Loss = sum(t=1..n, (alpha - Breach_t) * (Return_t - VaR_t)) / n
@@ -2354,16 +2390,20 @@ class ValueAtRiskRisk:
         on whether the previous period was a breach. $$L(a, b)$$ is the Weibull likelihood of the number of periods
         between breaches, with the periods before the first and after the last breach as censored durations, $$hat(a)$$
         and $$hat(b)$$ its estimates, $$a_0$$ the estimate with $$b = 1$$ and $$b = 1$$ the exponential distribution of a
-        model without memory ($$b_hat$$ below 1 means breaches cluster). $$CVaR_t$$ is the Conditional Value at Risk of
-        the same window and distribution and $$Volatility_t$$ the standard deviation (with $$n - 1$$ in the denominator)
-        of the window (the volatility forecast with the GARCH method).
+        model without memory ($$b_hat$$ below 1 means breaches cluster). Hit holds $$Hit_t = Breach_t - alpha$$, the row
+        of X for period t a constant, $$Hit_{t-1}$$ to $$Hit_{t-4}$$ and $$VaR_t$$, and Pinv is the Moore-Penrose
+        pseudo-inverse. $$CVaR_t$$ is the Conditional Value at Risk of the same window and distribution and
+        $$Volatility_t$$ the standard deviation (with $$n - 1$$ in the denominator) of the window (the volatility
+        forecast with the GARCH method).
 
         The McNeil-Frey p-value is the share of bootstrap resamples of the residuals less their mean whose statistic is
         at least as large (one-sided). The Kupiec and Christoffersen statistics are compared with a χ² distribution with
         one degree of freedom and the conditional coverage statistic with two. The duration p-value is a Monte Carlo
         p-value, as Christoffersen and Pelletier (2004) use: (1 + the number of statistics at least as large) / 1,000
         over 999 random orderings of the same breaches, the exact distribution under the null given the number of
-        breaches (the χ² distribution rejects a correct 5% VaR over 1,000 periods about 9% of the time at 5%).
+        breaches (the χ² distribution rejects a correct 5% VaR over 1,000 periods about 9% of the time at 5%). The
+        dynamic quantile p-value is a Monte Carlo p-value as well, over 999 sequences of independent breaches with
+        probability alpha (the χ² distribution rejects a correct 1% VaR over 500 periods about 17% of the time at 5%).
 
         With the GARCH method, $$VaR_t = Mu + Volatility_t * F_inv(alpha)$$ and $$CVaR_t = Mu + Volatility_t * E_tail$$
         come from a GARCH-family model with constant mean Mu and innovations z with distribution F, refitted at a fixed
@@ -2380,6 +2420,8 @@ class ValueAtRiskRisk:
         Economic Review, 39(4), 841-862.
         - Christoffersen, P.F. and Pelletier, D. (2004). "Backtesting Value-at-Risk: A Duration-Based
         Approach." Journal of Financial Econometrics, 2(1), 84-108.
+        - Engle, R.F. and Manganelli, S. (2004). "CAViaR: Conditional Autoregressive Value at Risk by Regression
+        Quantiles." Journal of Business & Economic Statistics, 22(4), 367-381.
         - McNeil, A.J. and Frey, R. (2000). "Estimation of Tail-Related Risk Measures for Heteroscedastic
         Financial Time Series: An Extreme Value Approach." Journal of Empirical Finance, 7(3-4), 271-300.
         - González-Rivera, G., Lee, T.H. and Mishra, S. (2004). "Forecasting Volatility: A Reality Check Based
@@ -2404,9 +2446,9 @@ class ValueAtRiskRisk:
             years of daily data, where "historic" and "gaussian" take well under a second. "garch" takes
             one to five seconds for its first fit per ticker and a fraction of a second for every refit.
             alpha (float, optional): The tail probability for the VaR estimates (e.g., 0.05 for the 95%
-            confidence level). Defaults to 0.05. With "evt" it can be at most 0.05, since the Generalized
-            Pareto Distribution is fitted above the 95th percentile of losses; a larger `alpha` gives an
-            empty result (with a logged error).
+            confidence level). Defaults to 0.05. With "evt" it can be at most the share of the losses above
+            the `threshold_percentile` percentile in each window (about 1 - `threshold_percentile`); a larger
+            `alpha` raises an InvalidArgumentError.
             window (int | None, optional): The rolling window (in number of return observations of
             `period`) used to estimate each VaR value. Defaults to None, which uses a year of observations
             with a minimum of 20 (252 daily, 52 weekly and 20 monthly, quarterly or yearly returns), and two
@@ -2414,8 +2456,9 @@ class ValueAtRiskRisk:
             a window too short to hold an observation in the alpha tail logs a warning.
             test (str | list[str], optional): Which test(s) to run, one or a list of them. Options are: "kupiec"
             (Kupiec's test), "christoffersen" (Christoffersen's independence test), "conditional_coverage"
-            (conditional coverage test), "duration" (duration test), "mcneil_frey" (McNeil-Frey test), "tick_loss"
-            (tick loss), "both" (Kupiec and Christoffersen), "all" (every test). Defaults to "both".
+            (conditional coverage test), "duration" (duration test), "dynamic_quantile" (dynamic quantile test),
+            "mcneil_frey" (McNeil-Frey test), "tick_loss" (tick loss), "both" (Kupiec and Christoffersen), "all"
+            (every test). Defaults to "both".
             refit_every (int, optional): Only used with the "garch" method. The number of returns between
             two fits. Defaults to 21.
             garch_method (str, optional): Only used with the GARCH method. The variance model of `get_garch`.
@@ -2430,6 +2473,10 @@ class ValueAtRiskRisk:
             n_bootstrap (int, optional): The number of bootstrap resamples of the McNeil-Frey test. Defaults
             to 1000.
             seed (int, optional): The seed of the McNeil-Frey bootstrap. Defaults to 0.
+            threshold_percentile (float, optional): Only used with the "evt" method. The percentile of losses
+            above which the Generalized Pareto Distribution is fitted in every window. At alpha = 1 -
+            `threshold_percentile` the EVT VaR is the threshold itself, the historic VaR, so alpha is taken
+            below it. Defaults to 0.90.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
@@ -2438,8 +2485,8 @@ class ValueAtRiskRisk:
 
         Returns:
             pd.DataFrame: The Observations (n), the Breaches (x) and the Expected Breaches (alpha * n), then the
-            statistic and p-value of every requested test (named after the test), the Weibull Shape of the duration test, the number of breaches of the McNeil-Frey test and the Tick
-            Loss, per asset.
+            statistic and p-value of every requested test (named after the test), the Weibull Shape of the duration
+            test and the Tick Loss, per asset.
 
         Notes:
         - The rolling VaR path is calculated over the full return history, not the `within_period` slices
@@ -2518,6 +2565,7 @@ class ValueAtRiskRisk:
             refit_every=refit_every,
             garch_method=garch_method,
             garch_distribution=garch_distribution,
+            threshold_percentile=threshold_percentile,
         )
         rolling_var = estimates("var")
 
@@ -2534,7 +2582,12 @@ class ValueAtRiskRisk:
                 )
             elif name == "duration":
                 result = backtesting_model.get_duration_test(returns, rolling_var)
+            elif name == "dynamic_quantile":
+                result = backtesting_model.get_dynamic_quantile_test(
+                    returns, rolling_var, alpha
+                )
             elif name == "mcneil_frey":
+                # The breaches are the Breaches row of get_breach_counts above, so the test's own count is dropped.  # noqa: E501
                 result = backtesting_model.get_mcneil_frey_test(
                     returns,
                     rolling_var,
@@ -2542,7 +2595,7 @@ class ValueAtRiskRisk:
                     estimates("volatility"),
                     n_bootstrap,
                     seed,
-                )
+                ).drop(index="Breaches")
             else:
                 result = backtesting_model.get_tick_loss(returns, rolling_var, alpha)
 
@@ -2572,6 +2625,7 @@ class ValueAtRiskRisk:
         garch_distribution: str = "normal",
         n_bootstrap: int = 1000,
         seed: int = 0,
+        threshold_percentile: float = 0.90,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
@@ -2616,9 +2670,9 @@ class ValueAtRiskRisk:
             years of daily data, where "historic" and "gaussian" take well under a second. "garch" refits
             a GARCH-family model every `refit_every` returns (see `get_var_backtest`).
             alpha (float, optional): The tail probability for the VaR/CVaR estimates (e.g., 0.05 for the 95%
-            confidence level). Defaults to 0.05. With "evt" it can be at most 0.05, since the Generalized
-            Pareto Distribution is fitted above the 95th percentile of losses; a larger `alpha` gives an
-            empty result (with a logged error).
+            confidence level). Defaults to 0.05. With "evt" it can be at most the share of the losses above
+            the `threshold_percentile` percentile in each window (about 1 - `threshold_percentile`); a larger
+            `alpha` raises an InvalidArgumentError.
             window (int | None, optional): The rolling window (in number of return observations
             of `period`) used to estimate each VaR/CVaR value. Defaults to None, which uses a year of
             observations with a minimum of 20 (252 daily, 52 weekly and 20 monthly, quarterly or yearly
@@ -2638,6 +2692,10 @@ class ValueAtRiskRisk:
             n_bootstrap (int, optional): The number of bootstrap resamples used to estimate the Standard
             Error of Z2. Defaults to 1000.
             seed (int, optional): The seed for the bootstrap random number generator. Defaults to 0.
+            threshold_percentile (float, optional): Only used with the "evt" method. The percentile of losses
+            above which the Generalized Pareto Distribution is fitted in every window. At alpha = 1 -
+            `threshold_percentile` the EVT VaR is the threshold itself, the historic VaR, so alpha is taken
+            below it. Defaults to 0.90.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
                 on every column level, or the rows when no column has those names (such as the line
@@ -2706,6 +2764,7 @@ class ValueAtRiskRisk:
                 refit_every,
                 garch_method,
                 garch_distribution,
+                threshold_percentile,
             )
             for measure in ("var", "cvar")
         )

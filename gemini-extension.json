@@ -1,6 +1,6 @@
 {
   "name": "financetoolkit",
-  "version": "2.4.4",
+  "version": "2.4.5",
   "description": "1400+ transparent financial metrics calculated from financial statements and official data.",
   "mcpServers": {
     "financetoolkit": {

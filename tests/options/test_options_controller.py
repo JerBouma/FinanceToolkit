@@ -521,6 +521,24 @@ def test_get_strategy_payoff(recorder, options_module):
     )
 
 
+def test_strategy_payoff_has_a_price_grid_per_ticker(options_module):
+    legs = [{"strike_price": 150, "put_option": False, "premium": 8}]
+    payoff = options_module.get_strategy_payoff(legs=legs)
+
+    # Each ticker is valued on stock prices around its own price, without empty cells for
+    # the prices of another ticker.
+    assert payoff.index.names == ["Ticker", "Stock Price"]
+    assert payoff["Profit and Loss"].notna().all()
+    for ticker in ["AAPL", "MSFT"]:
+        prices = payoff.loc[ticker].index
+        price = options_module._prices[ticker].iloc[-1]
+        assert prices.min() <= price <= prices.max()
+        expected = np.maximum(prices.to_numpy(dtype=float) - 150, 0) - 8
+        assert payoff.loc[ticker, "Profit and Loss"].to_numpy() == pytest.approx(
+            expected
+        )
+
+
 def test_get_strategy_payoff_invalid_legs(options_module):
     # Legs that are not a strategy are a mistake in the call, so they raise and say why.
     with pytest.raises(InvalidArgumentError, match="at least one leg"):
@@ -1089,11 +1107,11 @@ def test_get_strategy_payoff_defaults_to_an_at_the_money_straddle(options_module
     payoff = options_module.get_strategy_payoff()
     date = options_module._daily_historical.index[-1]
 
-    for ticker in payoff.columns:
+    for ticker in payoff.index.unique(level="Ticker"):
         legs = options_module._at_the_money_straddle(ticker, date)
         premiums = sum(leg["premium"] for leg in legs)
         strike = legs[0]["strike_price"]
-        ticker_payoff = payoff[ticker].dropna()
+        ticker_payoff = payoff.loc[ticker, "Profit and Loss"]
 
         # The loss is largest, both premiums, at the strike and shrinks one for one away from it.
         assert legs[0]["put_option"] is False and legs[1]["put_option"] is True
@@ -2855,3 +2873,30 @@ def test_every_grid_method_takes_given_days(options_module, method):
 def test_given_strikes_and_days_are_checked(options_module, arguments):
     with pytest.raises(InvalidArgumentError, match="strike_price|days_to_expiration"):
         options_module.get_black_scholes_model(**arguments)
+
+
+def test_a_ticker_without_listed_options_is_named_once(
+    option_market, monkeypatch, caplog
+):
+    from financetoolkit.options import options_model  # noqa: PLC0415
+
+    module, _ = option_market
+    listed = options_model.get_option_expiry_dates(module._tickers[0])
+    unlisted = module._tickers[-1]
+    monkeypatch.setattr(
+        options_model,
+        "get_option_expiry_dates",
+        lambda ticker: [] if ticker == unlisted else listed,
+    )
+
+    with caplog.at_level("WARNING"):
+        ratio = module.get_put_call_ratio()
+
+    assert unlisted not in ratio.index.get_level_values(0)
+    assert (
+        caplog.text.count(
+            f"No options data is available for {unlisted}, so it is left out: Yahoo "
+            "Finance lists no options of it."
+        )
+        == 1
+    )

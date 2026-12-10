@@ -519,6 +519,69 @@ def warn_about_missing_base_periods(
         )
 
 
+def warn_about_short_histories(
+    has_value: pd.Series,
+    observations: pd.Series,
+    indicator: str,
+    reason: str,
+    remedy: str,
+    needed: int | None = None,
+) -> list:
+    """
+    Logs a warning naming the series that have data but no value of an indicator, because
+    its window or lookback asks for more observations than they have: a five-year lookback
+    on three years of data reads as missing data otherwise. The words start as the MCP
+    server's notes of missing data do (`diagnostics_model.MISSING_DATA_PATTERN`), so they reach
+    its answer.
+
+    Args:
+        has_value (pd.Series): Whether the indicator has a value for the series, by series.
+        observations (pd.Series): The number of observations of each series.
+        indicator (str): The name of the indicator, such as "momentum".
+        reason (str): What the indicator needs, such as "the long term reversal needs 60
+            monthly returns".
+        remedy (str): What to pass instead, such as "Pass an earlier start_date.".
+        needed (int | None, optional): The fewest observations with a value: only series with
+            fewer are named. Defaults to None, which names every series with observations
+            and no value.
+
+    Returns:
+        list: The series named.
+    """
+    observations = observations.reindex(has_value.index).fillna(0).astype(int)
+    short = observations.index[
+        ~has_value.to_numpy(dtype=bool)
+        & (observations > 0).to_numpy()
+        & ((observations < needed).to_numpy() if needed else True)
+    ]
+    if short.empty:
+        return []
+
+    counts = observations[short]
+    if (counts == counts.iloc[0]).all():
+        available = (
+            f"There {'is' if counts.iloc[0] == 1 else 'are'} {counts.iloc[0]}"
+            f"{' for each' if len(counts) > 1 else ''}."
+        )
+    else:
+        available = (
+            "There are "
+            + ", ".join(f"{count} for {series}" for series, count in counts.items())
+            + "."
+        )
+
+    logger.warning(
+        "No %s data is available for %s: %s. %s %s",
+        indicator,
+        ", ".join(map(str, short)),
+        reason,
+        available,
+        remedy,
+    )
+
+    return list(short)
+
+
 def country_level(dataset: pd.Series | pd.DataFrame) -> pd.Index:
     """
     The countries of an economic dataset: its columns, or their first level when each country
@@ -664,6 +727,16 @@ def finalize_dataset(
     # metric undefined: NaN like any other missing value, also so that one such period
     # does not turn the growth or Z-Scores of the whole series into NaN.
     dataset = drop_non_finite(dataset)
+
+    # Series combined side by side (countries or tickers with their own dates) keep the
+    # dates of the first and add the others' after them, so the dates are put in order:
+    # the last rows of the answer, a growth rate and a window all assume they are.
+    if (
+        axis == "rows"
+        and isinstance(dataset.index, pd.DatetimeIndex | pd.PeriodIndex)
+        and not dataset.index.is_monotonic_increasing
+    ):
+        dataset = dataset.sort_index()
 
     # A month, quarter or year a source skipped (a month a statistics office did not
     # publish) becomes an empty row, so the periods stay consecutive and a growth rate
@@ -834,7 +907,7 @@ def finalize_dataset(
             ]
             logger.warning(
                 f"The following countries are not available for {indicator_name}: "
-                f"{', '.join(suggestions)}{euro_area_hint(missing_countries, dataset)}"
+                f"{', '.join(suggestions)}.{euro_area_hint(missing_countries, dataset)}"
             )
         dataset = dataset[
             [

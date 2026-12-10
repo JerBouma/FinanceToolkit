@@ -2281,6 +2281,50 @@ def test_get_residual_momentum(recorder, performance_module, monkeypatch):
     assert len(residual_momentum) == 37 - 23  # noqa: PLR2004
 
 
+def test_factor_characteristics_say_when_the_history_is_too_short(
+    performance_module, monkeypatch, caplog
+):
+    from financetoolkit.mcp_server.registry.diagnostics_model import (  # noqa: PLC0415
+        MISSING_DATA_PATTERN,
+    )
+
+    caplog.set_level("WARNING", logger="financetoolkit")
+    _monthly_three_factors(performance_module, monkeypatch)
+    months = pd.period_range("2015-01", "2022-12", freq="M")
+    liquidity = pd.DataFrame(
+        {"Innovation": 0.01, "Traded": 0.01, "Level": 0.01}, index=months
+    )
+    monkeypatch.setattr(
+        factor_data_model, "obtain_liquidity_factor_dataset", lambda: liquidity
+    )
+    quarters = pd.period_range("2000Q1", "2022Q4", freq="Q")
+    assets = pd.Series(np.linspace(1000, 2000, len(quarters)), index=quarters)
+    balance_sheet = pd.DataFrame(
+        {"Total Financial Assets": assets, "Total Liabilities": assets * 0.95}
+    )
+    monkeypatch.setattr(
+        factor_data_model, "obtain_broker_dealer_balance_sheet", lambda: balance_sheet
+    )
+
+    # December 2019 to December 2022 are 37 months of returns.
+    assert performance_module.get_residual_momentum(window=48).empty
+    assert performance_module.get_liquidity_beta(window=100).empty
+    assert performance_module.get_intermediary_beta(window=40).isna().all().all()
+    assert caplog.messages == [
+        "No residual momentum data is available for AAPL, MSFT: the regression window needs 48 "
+        "monthly returns on months with the Fama and French factors. There are 37 for each. "
+        "Pass an earlier start_date or a shorter window.",
+        "No liquidity beta data is available for AAPL, MSFT: the regression window of 100 "
+        "months needs 60 monthly returns on months with the Fama and French and liquidity "
+        "factors. There are 37 for each. Pass an earlier start_date or a shorter window.",
+        "No intermediary beta data is available for AAPL, MSFT: the regression window of 40 "
+        "quarters needs 20 quarterly returns on quarters with the leverage factor. There are "
+        "13 for each. Pass an earlier start_date or a shorter window.",
+    ]
+    # Words the MCP server passes on as a note beside the answer.
+    assert all(MISSING_DATA_PATTERN.search(message) for message in caplog.messages)
+
+
 def test_get_beta_frazzini_pedersen(performance_module):
     beta = performance_module.get_beta(
         method="frazzini_pedersen", period="monthly", rounding=10
@@ -2393,7 +2437,7 @@ def _window_excess_return(last_returns, risk_free_rate):
         (
             "get_rachev_ratio",
             {},
-            lambda r, rf: performance_model.get_rachev_ratio(r, 0.05),
+            lambda r, rf: performance_model.get_rachev_ratio(r - rf, 0.05),
         ),
         ("get_d_ratio", {}, lambda r, rf: performance_model.get_d_ratio(r)),
         (
@@ -2669,3 +2713,120 @@ def test_whole_range_period_refuses_what_needs_several_periods(performance_modul
         performance_module.get_sharpe_ratio(period="all", growth=True)
     with pytest.raises(InvalidArgumentError, match="period='all'"):
         performance_module.get_correlation_matrix(period="all")
+
+
+def test_the_annualized_adjusted_sharpe_ratio_adjusts_the_annualized_sharpe_ratio(
+    performance_module,
+):
+    # Pezier and White (2008) and PerformanceAnalytics' AdjustedSharpeRatio adjust the annualized
+    # Sharpe ratio: SR * (1 + S / 6 * SR - (K - 3) / 24 * SR^2) with SR already annualized.
+    adjusted = performance_module.get_sharpe_ratio(
+        method="adjusted", annualize=True, rounding=10
+    )
+    excess_returns = performance_module._get_column(
+        "yearly", "Excess Return", within_period=True
+    )
+
+    for year in ("2021", "2022"):
+        for ticker in ("AAPL", "MSFT"):
+            excess = excess_returns.xs(pd.Period(year, "Y"), level=0)[ticker].dropna()
+            sharpe_ratio = excess.mean() / excess.std() * np.sqrt(252)
+            skewness = stats.skew(excess, bias=False)
+            kurtosis = stats.kurtosis(excess, fisher=False, bias=False)
+            expected = sharpe_ratio * (
+                1 + skewness / 6 * sharpe_ratio - (kurtosis - 3) / 24 * sharpe_ratio**2
+            )
+
+            assert adjusted.loc[year, ticker] == pytest.approx(expected, rel=1e-8)
+
+    # Without annualizing, the per-observation Sharpe ratio is adjusted.
+    daily = performance_module.get_sharpe_ratio(method="adjusted", rounding=10)
+    excess = excess_returns.xs(pd.Period("2021", "Y"), level=0)["AAPL"].dropna()
+    sharpe_ratio = excess.mean() / excess.std()
+    expected = sharpe_ratio * (
+        1
+        + stats.skew(excess, bias=False) / 6 * sharpe_ratio
+        - (stats.kurtosis(excess, fisher=False, bias=False) - 3) / 24 * sharpe_ratio**2
+    )
+    assert daily.loc["2021", "AAPL"] == pytest.approx(expected, rel=1e-8)
+
+
+def test_the_rachev_ratio_takes_the_tails_of_the_excess_returns(performance_module):
+    # Biglova, Ortobelli, Rachev and Stoyanov (2004): ETL_alpha(r_f - r) / ETL_beta(r - r_f).
+    rachev = performance_module.get_rachev_ratio(rounding=10)
+    excess_returns = performance_module._get_column(
+        "yearly", "Excess Return", within_period=True
+    )
+
+    for ticker in ("AAPL", "MSFT"):
+        excess = excess_returns.xs(pd.Period("2021", "Y"), level=0)[ticker].dropna()
+        best = excess[excess >= excess.quantile(0.95)].mean()
+        worst = excess[excess <= excess.quantile(0.05)].mean()
+
+        assert rachev.loc["2021", ticker] == pytest.approx(best / -worst, rel=1e-6)
+
+
+def test_the_rolling_treynor_ratio_is_the_mean_excess_return_over_the_window_beta(
+    performance_module,
+):
+    window = 12
+    rolling = performance_module.get_treynor_ratio(
+        period="monthly", rolling=window, rounding=10
+    )
+    last_returns, risk_free_rate = _last_returns(performance_module, "monthly", window)
+    benchmark = performance_module._get_column(
+        "monthly", "Return", within_period=False, benchmark=True
+    ).loc[last_returns.index]
+
+    for ticker in ("AAPL", "MSFT"):
+        beta = np.cov(last_returns[ticker], benchmark)[0, 1] / benchmark.var()
+        expected = (last_returns[ticker] - risk_free_rate[ticker]).mean() / beta
+
+        assert rolling[ticker].iloc[-1] == pytest.approx(expected, rel=1e-6)
+
+
+def test_factor_correlations_refuse_a_day_and_read_a_single_factor(
+    performance_module,
+):
+    # A day has a single factor return: no correlation within it.
+    with pytest.raises(InvalidArgumentError, match="weekly"):
+        performance_module.get_factor_correlations(period="daily")
+
+    # A factor given as text is that factor, not its letters.
+    with pytest.raises(InvalidArgumentError, match="Factor XYZ "):
+        performance_module.get_factor_correlations(factors_to_calculate="XYZ")
+    with pytest.raises(InvalidArgumentError, match="Factor XYZ "):
+        performance_module.get_fama_and_french_model(factors_to_calculate="XYZ")
+
+
+@pytest.mark.parametrize(
+    ("method", "months"),
+    [("long_term_reversal", 60), ("seasonal", 60), ("off_season", 59)],
+)
+def test_momentum_beyond_the_history_is_explained(
+    performance_module, caplog, method, months
+):
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        momentum = performance_module.get_momentum(method=method)
+
+    assert momentum.empty
+    assert (
+        f"No momentum data is available for AAPL, MSFT: the {method.replace('_', ' ')} "
+        f"signal needs {months} monthly returns. There are 37 for each."
+    ) in caplog.text
+
+    caplog.clear()
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        performance_module.get_momentum()
+    assert "No momentum data" not in caplog.text
+
+
+def test_a_smoothing_index_beyond_the_history_is_explained(performance_module, caplog):
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        smoothing_index = performance_module.get_smoothing_index(period="yearly")
+
+    assert smoothing_index.isna().all().all()
+    assert (
+        "No smoothing index data is available for AAPL, MSFT: the moving average of order 2 "
+        "needs 6 yearly returns. There are 4 for each."
+    ) in caplog.text

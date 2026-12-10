@@ -73,6 +73,10 @@ class OptionsBase:
                 Defaults to pd.DataFrame().
             quarterly (bool, optional): Whether to use quarterly data. Defaults to False.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to 4.
+            start_date (str | None, optional): The date, as YYYY-MM-DD, the Toolkit retrieved
+                the historical data from. Defaults to None.
+            end_date (str | None, optional): The date, as YYYY-MM-DD, the Toolkit retrieved
+                the historical data up to. Defaults to None.
             earnings_function (Callable | None, optional): Returns the next earnings date per
                 ticker, used by get_implied_move. Defaults to None.
 

@@ -175,6 +175,35 @@ def test_a_response_without_data_carries_the_reason():
     assert read_answer(format_result(None)) == {"error": "No data available."}
 
 
+def test_a_long_reason_is_cut_where_a_sentence_or_word_ends():
+    first = (
+        "56 metrics have a value for fewer than 3 tickers, so there is nothing to rank"
+    )
+    sentence = f"{first}; twenty or more tickers give meaningful quantiles."
+    reason = diagnostics_model.summarize_reasons([" ".join([sentence] * 4)])
+    shortened = diagnostics_model.shorten_reason(sentence, maximum=len(sentence) - 10)
+
+    # At a clause or sentence end that keeps at least half of the reason, as a sentence.
+    assert shortened == f"{first}."
+    assert len(reason) <= diagnostics_model.MAXIMUM_REASON_LENGTH
+    assert reason.endswith("quantiles.")
+    # Without one, at the end of a word.
+    words = diagnostics_model.shorten_reason("word " * 100, maximum=50)
+    assert words == ("word " * 9).strip() + "..."
+    assert diagnostics_model.shorten_reason("Short.") == "Short."
+
+
+def test_what_a_factor_analysis_leaves_out_is_a_note_of_its_answer():
+    left_out = [
+        "get_composite_equity_issuance left out of the factor analysis: fewer than 3 "
+        "tickers have a value in any period.",
+        "The horizon of 100 Months is left out of the factor analysis: as long as the 61 "
+        "monthly periods of prices or longer.",
+    ]
+
+    assert diagnostics_model.missing_data_notes(left_out) == left_out
+
+
 def test_an_empty_result_is_not_cached(tmp_path, monkeypatch):
     from financetoolkit.mcp_server.registry.provider_model import ToolkitProvider
 
@@ -467,3 +496,109 @@ def test_a_message_keeps_its_own_plan_or_key_wording_and_gets_a_plain_one_only_i
         == diagnostics_model.FMP_KEY_NOTE
     )
     assert diagnostics_model.without_fmp_offer("No offer at all") == "No offer at all"
+
+
+def test_a_note_on_how_values_read_gives_way_to_the_failure_that_names_the_cause():
+    currencies = (
+        "The assets' prices are in different currencies (AAPL: USD, VWCE.DE: EUR) and "
+        "are not converted: each return is in its asset's own listing currency."
+    )
+    failure = (
+        "get_worst_case_mean_variance_weights could not be calculated for AAPL, VWCE.DE. "
+        "ValueError: No portfolio has a worst-case return above the risk free rate."
+    )
+    prices = (
+        "The daily prices do not reach back to the end of AAPL's 2023, so the market "
+        "values of those periods are left empty: pass an earlier start_date to value them."
+    )
+    growth = "No dividend growth for AAPL, the default high growth rate: it takes more."
+
+    assert diagnostics_model.summarize_reasons([currencies, failure]) == failure
+    assert diagnostics_model.summarize_reasons([prices, growth]) == growth
+    assert diagnostics_model.summarize_reasons([prices]) == prices
+
+
+def test_the_options_a_ticker_misses_per_expiry_are_one_note():
+    def missing(ticker, date, error):
+        return (
+            f"No options data is available for {ticker} expiring on {date}, so it is "
+            f"left out ({error})."
+        )
+
+    none = "Expiration `{}` cannot be found. Available expirations are: []"
+    some = "Expiration `{}` cannot be found. Available expirations are: [2027-01-15]"
+    dates = ["2026-12-11", "2026-12-18", "2027-01-08"]
+
+    notes = diagnostics_model.missing_data_notes(
+        [missing("ASML.AS", date, none.format(date)) for date in dates]
+        + ["No quote data is available for NOPE."]
+        + [missing("MSFT", date, some.format(date)) for date in dates[:2]]
+    )
+
+    assert notes == [
+        "No options data is available for ASML.AS, so it is left out: Yahoo Finance "
+        "lists no options of it.",
+        "No quote data is available for NOPE.",
+        "No options data is available for MSFT expiring on 2026-12-11 and 2026-12-18, "
+        "so those expiries are left out (Expiration `2026-12-11` cannot be found. "
+        "Available expirations are: [2027-01-15]).",
+    ]
+
+
+def test_messages_name_the_tool_arguments_rather_than_the_python_api():
+    assert (
+        diagnostics_model.with_tool_arguments(
+            "It needs a Toolkit with a currency, e.g. Toolkit(..., currency='EUR')."
+        )
+        == "It needs a Toolkit with a currency, e.g. currency='EUR'."
+    )
+    assert (
+        diagnostics_model.with_tool_arguments("Pass accept_licence=True to confirm.")
+        == "Pass accept_licence=true to confirm."
+    )
+    assert (
+        diagnostics_model.with_tool_arguments(
+            "No weights are given and the Toolkit does not come from a Portfolio, so there "
+            "are no weights to check: pass the weights."
+        )
+        == "No weights are given, so there are no weights to check: pass the weights."
+    )
+
+
+def test_items_the_statements_do_not_report_are_notes(caplog):
+    from financetoolkit.ratios.helpers import (  # noqa: PLC0415
+        report_unreported_interest_paid,
+        unreported_as_missing,
+    )
+
+    caplog.set_level("WARNING", logger="financetoolkit")
+    periods = pd.period_range("2023", periods=2, freq="Y")
+    values = pd.DataFrame(
+        [[0.0, 5.0], [3.0, 4.0]], index=["AAPL", "MSFT"], columns=periods
+    )
+
+    unreported_as_missing(
+        values, "stock based compensation", "stock based compensation ratio"
+    )
+    report_unreported_interest_paid(values, "cash interest coverage ratio")
+
+    assert caplog.messages == [
+        "No stock based compensation data is available for AAPL in some or all periods: the "
+        "statements do not report it, so the stock based compensation ratio is left out in "
+        "those periods.",
+        "No interest paid data is available for AAPL in some or all periods: the cash flow "
+        "statement does not report it, so the cash interest coverage ratio is left out in those "
+        "periods.",
+    ]
+    assert diagnostics_model.missing_data_notes(caplog.messages) == caplog.messages
+
+
+def test_a_cost_of_debt_on_a_risk_free_rate_in_another_currency_is_a_note():
+    message = (
+        "The pre-tax cost of debt adds the default spread to the risk free rate of the Toolkit, "
+        "which is in USD, while MSFT (EUR) report in another currency, so their cost of debt "
+        "mixes the two: analyze them in a Toolkit with the risk free rate of their currency "
+        '(risk_free_rate="eur_10y" for the euro).'
+    )
+
+    assert diagnostics_model.missing_data_notes([message]) == [message]

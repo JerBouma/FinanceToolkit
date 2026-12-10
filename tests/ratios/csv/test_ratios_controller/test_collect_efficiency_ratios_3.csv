@@ -14,8 +14,8 @@ AAPL,Fixed Asset Turnover,,15.4714,14.9123
 AAPL,Asset Turnover Ratio,,2.2191,2.2084
 AAPL,Operating Ratio,0.7264,0.6998,0.6997
 AAPL,R&D Intensity Ratio,0.0635,0.0634,0.0722
-AAPL,S&M to Revenue Ratio,0.0,0.0,0.0
-AAPL,G&A to Revenue Ratio,0.0,0.0,0.0
+AAPL,S&M to Revenue Ratio,,,
+AAPL,G&A to Revenue Ratio,,,
 AAPL,SBC to Revenue Ratio,0.023,0.0223,0.0256
 AAPL,Deferred Revenue Ratio,0.0111,0.0102,0.0103
 AAPL,Working Capital Turnover Ratio,,78.3682,-212.7726

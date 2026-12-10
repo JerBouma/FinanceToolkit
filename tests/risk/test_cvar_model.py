@@ -105,14 +105,11 @@ def test_get_cvar_cornish_fisher_more_extreme_than_var(recorder):
 
 
 def test_get_cvar_cornish_fisher_more_extreme_for_skewed_fat_tailed_data(recorder):
+    # Moderate skewness and excess kurtosis, where the expansion is a valid distribution.
     rng = np.random.default_rng(42)
     returns = pd.Series(
-        np.concatenate(
-            [
-                rng.standard_normal(1900) * 0.005,
-                -np.abs(rng.standard_normal(100)) * 0.05,
-            ]
-        )
+        stats.skewnorm.rvs(-4, size=2000, random_state=rng) * 0.01
+        + stats.t.rvs(5, size=2000, random_state=rng) * 0.004
     )
 
     gaussian = cvar_model.get_cvar_gaussian(returns=returns, alpha=0.05)
@@ -243,27 +240,88 @@ def test_get_cvar_studentt_without_finite_mean_is_nan():
     assert np.isnan(cvar_model.get_cvar_studentt(returns, 0.05).iloc[0])
 
 
-def test_get_cvar_cornish_fisher_matches_the_integral():
-    rng = np.random.default_rng(1)
-    returns = pd.Series(stats.t.rvs(6, size=3000, random_state=rng) * 0.01)
-    mean, std = returns.mean(), returns.std(ddof=1)
-    skewness, kurtosis = returns.skew(), returns.kurt()
+def _performance_analytics_modified_es(returns, alpha):
+    # PerformanceAnalytics' operES.CornishFisher (PortfolioRisk.R): population moments, capped at the modified VaR.  # noqa: E501
+    centered = returns - returns.mean()
+    m2, m3, m4 = (centered**2).mean(), (centered**3).mean(), (centered**4).mean()
+    skewness, kurtosis = m3 / m2**1.5, m4 / m2**2 - 3
+    z = stats.norm.ppf(alpha)
+    h = (
+        z
+        + (z**2 - 1) * skewness / 6
+        + (z**3 - 3 * z) * kurtosis / 24
+        - (2 * z**3 - 5 * z) * skewness**2 / 36
+    )
+    expected = stats.norm.pdf(h) * (
+        1
+        + h**3 * skewness / 6
+        + (h**6 - 9 * h**4 + 9 * h**2 + 3) * skewness**2 / 72
+        + (h**4 - 2 * h**2 - 1) * kurtosis / 24
+    )
+    return returns.mean() + np.sqrt(m2) * min(-expected / alpha, h)
 
-    def quantile(p):
-        z = stats.norm.ppf(p)
-        z_cf = (
-            z
-            + (z**2 - 1) * skewness / 6
-            + (z**3 - 3 * z) * kurtosis / 24
-            - (2 * z**3 - 5 * z) * skewness**2 / 36
-        )
-        return mean + z_cf * std
 
-    expected = integrate.quad(quantile, 0, 0.05, limit=200)[0] / 0.05
+def test_get_cvar_cornish_fisher_matches_performance_analytics_on_a_long_sample():
+    returns = pd.Series(
+        stats.t.rvs(6, size=20000, random_state=np.random.default_rng(1)) * 0.01
+        - 0.002 * stats.expon.rvs(size=20000, random_state=np.random.default_rng(2))
+    )
 
     assert np.isclose(
-        cvar_model.get_cvar_cornish_fisher(returns, 0.05), expected, rtol=1e-3
+        cvar_model.get_cvar_cornish_fisher(returns, 0.05),
+        _performance_analytics_modified_es(returns, 0.05),
+        rtol=1e-3,
     )
+
+
+def test_get_cvar_cornish_fisher_matches_the_edgeworth_integral():
+    returns = pd.Series(
+        stats.t.rvs(6, size=3000, random_state=np.random.default_rng(1)) * 0.01
+    )
+    mean, std = returns.mean(), returns.std(ddof=1)
+    skewness, kurtosis = returns.skew(), returns.kurt()
+    z = stats.norm.ppf(0.05)
+    h = (
+        z
+        + (z**2 - 1) * skewness / 6
+        + (z**3 - 3 * z) * kurtosis / 24
+        - (2 * z**3 - 5 * z) * skewness**2 / 36
+    )
+
+    def edgeworth_density(x):
+        return stats.norm.pdf(x) * (
+            1
+            + skewness / 6 * (x**3 - 3 * x)
+            + kurtosis / 24 * (x**4 - 6 * x**2 + 3)
+            + skewness**2 / 72 * (x**6 - 15 * x**4 + 45 * x**2 - 15)
+        )
+
+    tail_mean = integrate.quad(lambda x: x * edgeworth_density(x), -np.inf, h)[0] / 0.05
+    expected = mean + std * min(tail_mean, h)
+
+    assert np.isclose(
+        cvar_model.get_cvar_cornish_fisher(returns, 0.05), expected, rtol=1e-6
+    )
+
+
+def test_get_cvar_cornish_fisher_without_skewness_and_kurtosis_is_the_gaussian_cvar(
+    monkeypatch,
+):
+    # With zero skewness and excess kurtosis the Edgeworth density is the normal density.
+    monkeypatch.setattr(cvar_model.risk_model, "get_skewness", lambda returns: 0.0)
+    monkeypatch.setattr(
+        cvar_model.risk_model, "get_kurtosis", lambda returns, fisher: 0.0
+    )
+    returns = pd.Series(
+        stats.t.rvs(4, size=500, random_state=np.random.default_rng(3)) * 0.01
+    )
+
+    for alpha in [0.01, 0.05, 0.1]:
+        assert np.isclose(
+            cvar_model.get_cvar_cornish_fisher(returns, alpha),
+            cvar_model.get_cvar_gaussian(returns, alpha),
+            rtol=1e-12,
+        )
 
 
 def test_get_cvar_evt_alpha_outside_fitted_tail_raises():
@@ -550,3 +608,16 @@ def test_get_cvar_evt_without_a_tail_mean_is_nan(caplog):
     assert np.isnan(cvar.iloc[0])
     assert any("has no mean" in message for message in caplog.messages)
     assert np.isfinite(var_model.get_var_evt(returns, 0.01).iloc[0])
+
+
+def test_cornish_fisher_cvar_of_the_toolkit_is_performance_analytics_modified_es(
+    risk_module,
+):
+    returns = risk_module._get_returns("daily", within_period=False)
+    result = risk_module.get_conditional_value_at_risk(
+        method="cornish-fisher", within_period=False, rounding=None
+    )
+
+    for ticker in returns.columns:
+        reference = _performance_analytics_modified_es(returns[ticker].dropna(), 0.05)
+        assert abs(result[ticker] - reference) < 1e-3

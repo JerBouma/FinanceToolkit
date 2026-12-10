@@ -4,6 +4,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from financetoolkit.fixedincome.curves import interpolation_model
 from financetoolkit.fixedincome.short_rates import (
     short_rate_model,
     trinomial_tree_model,
@@ -85,9 +86,29 @@ def test_hull_white_reprices_the_zero_curve(steps_per_year, scheme):
     dt = 1 / steps_per_year
     model_discount = np.exp(-np.cumsum(paths[:, :-1] * dt, axis=1)).mean(axis=0)
     times = np.arange(1, paths.shape[1]) * dt
-    market_discount = np.exp(-np.interp(times, ZERO_MATURITIES, continuous) * times)
+    market_discount = interpolation_model.get_discount_factors(
+        ZERO_MATURITIES, continuous, times
+    )
 
     assert model_discount == pytest.approx(market_discount, abs=1.5e-3)
+
+
+def test_hull_white_mean_does_not_jump_at_the_maturities_of_the_curve():
+    # A kink in the zero curve at 10 years, where it steepens: a zero curve read linearly
+    # has a forward that jumps there, the monotone convex curve one that bends.
+    maturities = np.array([1.0, 5.0, 10.0, 20.0])
+    zero_rates = np.array([0.04, 0.042, 0.043, 0.049])
+    mean = short_rate_model.hull_white_mean(
+        maturities, zero_rates, 0.1, 1e-12, 0.04, 12, 12
+    )
+    expected = short_rate_model.simulate_short_rate(
+        "hull_white", 0.1, mean, 1e-12, 0.04, 12, 12, 1, 0
+    )[0]
+
+    # The expected rate follows the forward curve month by month, without the step of
+    # 10 x 0.0004 = 0.004 at 10 years where the slope of the zero curve changes.
+    steps = np.abs(np.diff(expected[1:]))
+    assert steps[110:130].max() < 0.0005  # noqa: PLR2004
 
 
 def test_option_adjusted_spread_of_a_straight_bond():
@@ -750,3 +771,29 @@ def test_calibrating_a_flat_history_says_why():
 
     with pytest.raises(ValueError, match="does not move"):
         short_rate_model.calibrate_short_rate_model(rates)
+
+
+# QuantLib 1.44 references: CoxIngersollRoss(r0=0.035, θ=0.03, k=0.15, σ=0.05) and
+# Vasicek(r0=0.03, a=0.1, b=0.04, σ=0.01, λ=0), discountBond(0, T, r0).
+@pytest.mark.parametrize(
+    "model, parameters, prices",
+    [
+        (
+            "cir",
+            (0.15, 0.03, 0.05, 0.035),
+            [0.9913113350492055, 0.965962668283304, 0.8465836312378812]
+            + [0.7255534914754349, 0.40653386987542733],
+        ),
+        (
+            "vasicek",
+            (0.1, 0.04, 0.01, 0.03),
+            [0.9924975493302373, 0.9699912105378484, 0.8528283471519164]
+            + [0.7200868983651614, 0.3587742319068602],
+        ),
+    ],
+)
+def test_model_yields_match_quantlib_discount_bonds(model, parameters, prices):
+    maturities = np.array([0.25, 1.0, 5.0, 10.0, 30.0])
+    yields = short_rate_model.get_model_yields(maturities, model, *parameters)
+
+    np.testing.assert_allclose(np.exp(-yields * maturities), prices, rtol=1e-13)

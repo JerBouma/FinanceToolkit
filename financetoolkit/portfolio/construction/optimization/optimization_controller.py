@@ -836,7 +836,7 @@ class OptimizationConstruction:
 
         A mean-variance efficient portfolio is one that no other portfolio beats on both expected return and
         volatility (Markowitz, 1952). With a target return, it is the portfolio with the lowest volatility that
-        expects that return. With a target volatility σ*, it is the portfolio with the highest expected return whose
+        expects at least that return. With a target volatility σ*, it is the portfolio with the highest expected return whose
         annualized volatility is at most σ*: max w'μ subject to w'Σw ≤ σ*². Without either, it is the portfolio that
         maximizes the investor's utility, the expected return minus half the risk aversion times the variance: w'μ -
         (λ/2) w'Σw.
@@ -868,7 +868,7 @@ class OptimizationConstruction:
 
         Args:
             target_return (float | None, optional): The annualized return the portfolio must
-                expect, e.g. 0.12 for 12%, with the cash of a net exposure other than one
+                at least expect, e.g. 0.12 for 12%, with the cash of a net exposure other than one
                 at the risk free rate. Defaults to None, which uses the target
                 volatility or the risk aversion.
             risk_aversion (float, optional): The investor's risk aversion λ; higher values
@@ -978,8 +978,11 @@ class OptimizationConstruction:
             Volatility, Sharpe Ratio and Risk Contribution.
 
         Notes:
-        - A target return outside what the assets can reach within the constraints
-          raises an error that states the reachable range.
+        - The target return is a lower bound on the expected return, as on the efficient
+          frontier of Markowitz (1952) and Merton (1972): a target below the return of the
+          minimum variance portfolio within the constraints gives that portfolio. A target
+          above the highest return the assets can reach within the constraints raises an
+          error that states that return.
         - A target volatility below that of the minimum variance portfolio within the
           constraints raises an error that states that volatility. Above the volatility
           of the highest return portfolio the target does not bind, and that portfolio
@@ -2558,7 +2561,10 @@ class OptimizationConstruction:
           HCPortfolio and skfolio's HierarchicalEqualRiskContribution with the same risk
           measure. Riskfolio-Lib's own
           two-order difference sums the standard deviation of the distances within each
-          cluster, which can pick another number of clusters.
+          cluster, which can pick another number of clusters, and skfolio's
+          HierarchicalClustering picks it from the sum of the average distances within the
+          clusters, so its default cut and weights can differ (on 10 assets up to 0.285 in
+          a weight, and no difference with the same 6 clusters).
         - HERC is long only and fully invested, so short positions and a net or gross
           exposure do not apply.
 
@@ -3267,15 +3273,15 @@ class OptimizationConstruction:
         Calculate the weights of a mean-risk portfolio with a risk measure other than the
         volatility.
 
-        A mean-risk portfolio is the portfolio with the lowest risk, the lowest risk at a target return, or the
+        A mean-risk portfolio is the portfolio with the lowest risk, the lowest risk at a target return or above, or the
         highest ratio of the average excess return to the risk. Mean-variance analysis measures risk by the variance;
         the mean-risk portfolios keep its trade-off between expected return and risk and measure the risk of the
         historical portfolio returns in another way. Measures that only count losses leave upside swings unpenalized,
         the dispersion measures count deviations in proportion to their size rather than their square, and the
         drawdown measures penalize deep and long falls.
 
-        There are two objectives. The minimum risk portfolio minimizes the risk measure, at a target expected return
-        when one is given. The maximum ratio portfolio maximizes the expected excess return over the risk measure,
+        There are two objectives. The minimum risk portfolio minimizes the risk measure, with at least a target
+        expected return when one is given. The maximum ratio portfolio maximizes the expected excess return over the risk measure,
         with the transformation of Charnes and Cooper (1962) that turns the ratio into a problem of the same kind as
         the minimum risk one; with the volatility as the measure, it would be the maximum Sharpe ratio portfolio.
 
@@ -3582,7 +3588,7 @@ class OptimizationConstruction:
             objective (str, optional): Options are: "minimum_risk" (the lowest risk), "maximum_ratio" (the highest
                 average excess return per unit of risk). Defaults to "minimum_risk".
             target_return (float | None, optional): The annualized expected return the
-                minimum risk portfolio must have, e.g. 0.12 for 12%, with the cash of a
+                minimum risk portfolio must at least have, e.g. 0.12 for 12%, with the cash of a
                 net exposure other than one at the risk free rate. Defaults to None,
                 no target.
             alpha (float, optional): The tail probability of the CVaR, the CVaR
@@ -3685,6 +3691,10 @@ class OptimizationConstruction:
           moments divide by $$T - 1$$, and skfolio's lower partial moment is below the mean;
           those scale the measure but leave the weights the same. The Gini mean
           difference here is that of the Risk module, $$sum(i=1..T, sum(j=1..T, abs(X_i - X_j))) / (T * (T - 1))$$.
+        - The target return is a lower bound on the expected return, as in skfolio's
+          MeanRisk and Riskfolio-Lib: a target below the return of the minimum risk
+          portfolio within the constraints gives that portfolio, and a target above the
+          highest return the constraints allow raises an error that states that return.
         - The risk free rate is the Toolkit's, averaged over the returns and converted to
           a rate per period. For the maximum ratio, some portfolio within the constraints
           needs an average return above it; otherwise the method returns an error that
@@ -5495,11 +5505,11 @@ class OptimizationConstruction:
         - Bayesian Black-Litterman Model: Bayesian Black-Litterman, BLB, factor model views
 
         Referenced against:
+        - PyPortfolioOpt, BlackLittermanModel (Black-Litterman Model): https://github.com/PyPortfolio/PyPortfolioOpt/blob/v1.6.0/pypfopt/black_litterman.py#L86
         - Riskfolio-Lib, augmented_black_litterman (Augmented Black-Litterman Model): https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/parameters.html#ParamsEstimation.augmented_black_litterman
         - Riskfolio-Lib, black_litterman_bayesian (Bayesian Black-Litterman Model): https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/parameters.html#ParamsEstimation.black_litterman_bayesian
 
         Shares similar logic:
-        - PyPortfolioOpt, BlackLittermanModel (Black-Litterman Model): https://pyportfolioopt.readthedocs.io/en/latest/BlackLitterman.html#pypfopt.black_litterman.BlackLittermanModel
         - Riskfolio-Lib, black_litterman (Black-Litterman Model): https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/parameters.html#ParamsEstimation.black_litterman
         - PyPortfolioOpt, market_implied_risk_aversion: https://pyportfolioopt.readthedocs.io/en/latest/BlackLitterman.html#pypfopt.black_litterman.market_implied_risk_aversion
 

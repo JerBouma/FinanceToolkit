@@ -296,6 +296,32 @@ def test_a_daily_analysis_asks_statement_ratios_for_their_daily_values(
     assert "show_daily" not in indicator_answers[0][3]
 
 
+def test_a_quarterly_analysis_asks_an_indicator_for_its_quarterly_data(
+    indicator_answers,
+):
+    series = "macroeconomics:get_house_prices:United States:measure=price_to_income"
+    call_econometrics(
+        indicator="get_level_significance",
+        series=series,
+        period="quarterly",
+        start_date="1970-01-01",
+    )
+
+    # House prices have no period but quarterly data, which the analysis asks for
+    # rather than the annual data spread over the quarters.
+    assert indicator_answers[0][3]["quarterly"] is True
+
+    indicator_answers.clear()
+    call_econometrics(
+        indicator="get_level_significance",
+        series=series,
+        period="yearly",
+        start_date="1970-01-01",
+    )
+
+    assert indicator_answers[0][3]["quarterly"] is False
+
+
 def test_a_reference_passes_arguments_to_its_indicator(indicator_answers):
     reference = series_model.parse_series_references(
         "rates:get_outstanding_mortgage_rates:United States:Below 4%:cumulative=true"

@@ -1195,24 +1195,35 @@ def apply_expiration_limit(
     risk_free_rate,
     volatility,
     dividend_yield=0.0,
+    tie_limit=None,
 ):
     """
     Replace a Greek by its limit where no uncertainty is left, at expiration or without
-    volatility, and the forward lies off the strike. The closed forms then divide zero by
-    zero (or infinity by infinity), while the option is simply worth its discounted
+    volatility. Off the strike (the forward above or below it) the closed forms divide zero
+    by zero (or infinity by infinity), while the option is simply worth its discounted
     intrinsic value: the Greeks of the curvature (Gamma, Speed, Vanna, Color and the like)
-    are 0 and those of time follow from the intrinsic value. At the strike itself the limit
-    is infinite or undefined, so the value of the closed form is kept there.
+    are 0 and those of time follow from the intrinsic value.
+
+    With the forward exactly at the strike (a tie) the limit depends on the Greek. Where it
+    is finite, such as Vanna's e^(-q * t) * φ(0) * √t / 2 without volatility, the Greek
+    passes it as `tie_limit`. Where it is infinite, as for Gamma, whose payoff kink becomes a
+    Dirac delta at expiration, and for the Greeks derived from it, no number describes the
+    Greek and the result is NaN. Without a `tie_limit` the value of the closed form is kept at
+    the tie where it is finite.
 
     Args:
         value: The Greek from its closed form (float, np.ndarray, pd.Series or pd.DataFrame).
-        limit: The limit where no uncertainty is left, a number or an array of the same shape.
+        limit: The limit off the strike where no uncertainty is left, a number or an array
+            of the same shape.
         stock_price: The stock price.
         strike_price: The strike price.
         time_to_expiration: The time to expiration in years.
         risk_free_rate: The risk free rate.
         volatility: The volatility.
         dividend_yield: The dividend yield. Defaults to 0.0.
+        tie_limit: The limit with the forward at the strike, a number or an array of the
+            same shape, NaN where it is infinite. Defaults to None (the closed form where
+            it is finite).
 
     Returns:
         The Greek, of the same type as value, with the limit where no uncertainty is left.
@@ -1228,11 +1239,15 @@ def apply_expiration_limit(
         + (risk_free_rate - dividend_yield) * time_to_expiration,
         dtype=float,
     )
+    tie = riskless & (log_forward_moneyness == 0)
     values = np.where(
-        riskless & (log_forward_moneyness != 0),
+        riskless & ~tie,
         np.asarray(limit, dtype=float),
         np.asarray(value, dtype=float),
     )
+    if tie_limit is not None:
+        values = np.where(tie, np.asarray(tie_limit, dtype=float), values)
+    values = np.where(tie & ~np.isfinite(values), np.nan, values)
     if isinstance(value, pd.Series):
         return pd.Series(values, index=value.index, name=value.name)
     if isinstance(value, pd.DataFrame):

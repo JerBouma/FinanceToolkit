@@ -61,7 +61,10 @@ from financetoolkit.utilities.sources_model import (
     record_source,
     track_sources,
 )
-from financetoolkit.utilities.statistics_model import warn_about_missing_base_periods
+from financetoolkit.utilities.statistics_model import (
+    EURO_AREA_MEMBERS,
+    warn_about_missing_base_periods,
+)
 
 logger = get_logger()
 
@@ -304,6 +307,12 @@ class EconomicsBase:
         requested = normalize_requested_countries(
             countries, {country for _, country in sources if country is not None}
         )
+        # A euro member without a source of its own (an overnight rate is published for the
+        # area as a whole) brings the euro area's source, so the answer can point to it.
+        if requested is not None and any(
+            str(country) in EURO_AREA_MEMBERS for country in requested
+        ):
+            requested = [*requested, "Euro Area"]
         needed = [
             fetch
             for fetch, only_country in sources

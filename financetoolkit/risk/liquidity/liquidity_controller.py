@@ -82,7 +82,7 @@ class LiquidityRisk:
         within_period: bool = False,
         rolling: int | None = None,
         method: Literal["all", "up", "down"] = "all",
-        scale: float = 1_000_000,
+        scale: float = 1_000_000_000,
         rounding: int | None = None,
         growth: bool = False,
         lag: int | list[int] = 1,
@@ -135,8 +135,8 @@ class LiquidityRisk:
             method (str, optional): The returns the mean runs over. Options are: "all" (every return), "up"
                 (the returns above zero), "down" (the returns below zero). With `rolling`, the window counts
                 the returns of that direction. Defaults to "all".
-            scale (float, optional): A multiplier applied to the resulting ratio purely for readability.
-            Defaults to 1,000,000.
+            scale (float, optional): A multiplier applied to the resulting ratio purely for readability: the
+            price move per `scale` dollars of volume. Defaults to 1,000,000,000 (per billion dollars).
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the Amihud Illiquidity values over
@@ -160,13 +160,14 @@ class LiquidityRisk:
 
         Notes:
         - With `within_period`, the mean runs over the days within each period, and periods without dollar volume are
-        skipped. The formula shows the default scale of 1,000,000.
+        skipped. The formula shows the default scale of 1,000,000,000.
         - With rolling, period sets the frequency of the returns themselves and the ratio is computed over a rolling
         window of that many such returns: the average over the window of each return's size per dollar traded.
 
-        A `scale` of one billion is used in the example below: liquid stocks trade so much dollar volume
-        relative to their typical daily price move that the default `scale` of 1,000,000 (as in Amihud's
-        original paper) can round their values to 0.0 at the default precision.
+        - The scale sets the dollar volume the price move is measured per. Amihud (2002) uses 1,000,000, the move
+        per million dollars of volume; the default of 1,000,000,000 gives the move per billion dollars, so that large
+        caps, which trade so much dollar volume relative to their typical daily price move, do not round to 0.0 at the
+        default precision. It is the same scale as `get_price_impact` with the Amihud method.
 
         As an example:
 
@@ -180,7 +181,7 @@ class LiquidityRisk:
             end_date="2025-12-31",
         )
 
-        toolkit.risk.get_amihud_illiquidity(scale=1e9)
+        toolkit.risk.get_amihud_illiquidity()
         ```
 
         Which returns:
@@ -437,10 +438,12 @@ class LiquidityRisk:
         period (with $$n - 1$$ in the denominator) and the mean dollar volume $$DV_t$$ (the close times the volume) of its
         days:
 
-        - Invariance Illiquidity = (sigma^2 / mean(DV_t))^(1 / 3)
+        - Invariance Illiquidity = (sigma^2 / mean(DV_t) * 40000000 / 0.02^2)^(1 / 3)
 
         A high Invariance Illiquidity is an asset that is expensive to trade: volatile for the amount that trades in
-        it.
+        it. The factor $$40000000 / 0.02^2$$ makes it 1 for the benchmark stock of Kyle and Obizhaeva, with a daily
+        volatility of 2% and 40 million dollars of volume a day, so it reads as a multiple of that stock's illiquidity
+        (Apple is about 0.14); the formula shows the default scale of about 4,641.6.
 
         The Martin Liquidity Index of Martin (1975) sums the squared daily price changes per share traded: the larger
         the moves for the volume, the less liquid the asset.
@@ -518,7 +521,8 @@ class LiquidityRisk:
                 "pastor_stambaugh" the dollar volume unit. Defaults to None, which uses 1,000,000 for
                 "kyle", "hasbrouck" and "martin", 1,000,000,000 for "amihud", "roll" and "pastor_stambaugh" (γ
                 per billion dollars; the paper measures the dollar volume in millions, scale=1,000,000), 0.000001
-                for "amivest" (millions of dollars) and 1 otherwise.
+                for "amivest" (millions of dollars), (40,000,000 / 0.02^2)^(1 / 3), about 4,641.6, for "invariance"
+                (1 for the benchmark stock of Kyle and Obizhaeva, 2016) and 1 otherwise.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to None, which uses
                 the rounding of the Toolkit (4 unless set otherwise).
             growth (bool, optional): Whether to calculate the growth of the measure over time. Defaults to False.
@@ -552,7 +556,8 @@ class LiquidityRisk:
         return per billion dollars traded (as `get_amihud_illiquidity` is shown), the Hasbrouck Lambda the log
         return per square root of a dollar times 1,000,000, the Roll Impact the spread in price units per
         billion dollars traded a day, the Pastor-Stambaugh γ per billion dollars, the Amivest Liquidity Ratio in
-        millions of dollars and the Martin Liquidity Index per million shares.
+        millions of dollars, the Invariance Illiquidity relative to the benchmark stock of Kyle and Obizhaeva and the
+        Martin Liquidity Index per million shares.
         - The Pastor-Stambaugh Liquidity needs at least 15 pairs of consecutive trading days within the period.
         - A day without a price change keeps the sign of the last change (the tick rule), as in the book.
         - A period with fewer than two days, or for the Roll Impact with fewer than three pairs of consecutive
@@ -631,7 +636,7 @@ class LiquidityRisk:
                 "pastor_stambaugh": 1_000_000_000,
                 "amivest": 1e-6,
                 "return_to_turnover": 1,
-                "invariance": 1,
+                "invariance": market_liquidity_model.INVARIANCE_BENCHMARK_SCALE,
                 "martin": 1_000_000,
                 "hui_heubel": 1,
             }[method]

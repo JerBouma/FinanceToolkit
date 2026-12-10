@@ -1048,12 +1048,10 @@ def get_fibonacci_weighted_moving_average(prices: pd.Series, window: int) -> pd.
 
     The formula is as follows:
 
-    - Weight_1 = 1
-    - Weight_2 = 1
     - Weight_i = Weight_{i-1} + Weight_{i-2}
     - FWMA = sum(i=1..n, Weight_i * Price_i) / sum(i=1..n, Weight_i)
 
-    Where $$n$$ is the `window`.
+    Where $$n$$ is the `window` and the first two weights are 1.
 
     Also known as: FWMA.
 

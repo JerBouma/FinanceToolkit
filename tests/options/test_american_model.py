@@ -409,3 +409,16 @@ def test_the_quadratic_approximations_on_a_grid_equal_the_price_per_option(
     ).reshape(strikes.shape)
 
     np.testing.assert_allclose(grid, per_option, rtol=0, atol=1e-10)
+
+
+def test_barone_adesi_whaley_overprices_a_long_dated_call():
+    # QuantLib 1.44: BaroneAdesiWhaleyApproximationEngine 47.933347 and
+    # FdBlackScholesVanillaEngine (2,000 by 2,000 points) 43.169233 for 30 years.
+    arguments = (100.0, 100.0, 0.05, 0.3, 30.0, 0.03)
+    assert american_model.get_barone_adesi_whaley(*arguments) == pytest.approx(
+        47.933347, abs=1e-4
+    )
+    assert american_model.get_qd_plus(*arguments) == pytest.approx(43.169233, abs=1e-2)
+    assert american_model.get_qd_fixed_point(*arguments) == pytest.approx(
+        43.169233, abs=1e-2
+    )

@@ -666,6 +666,11 @@ def get_skewness_kurtosis_ratio(
 
     Returns:
         pd.Series | pd.DataFrame | float: The ratio, NaN where the kurtosis is undefined.
+
+    Notes:
+        Bacon (2008) and PerformanceAnalytics' SkewnessKurtosisRatio divide the population
+        (moment) skewness by the population kurtosis; the bias-adjusted sample estimates used
+        here differ by about 0.6% of the ratio for 500 daily returns and more for short windows.
     """
     if window_size:
         return risk_model.get_skewness(

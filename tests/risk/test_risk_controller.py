@@ -192,6 +192,18 @@ def test_get_garch_parameters(recorder, risk_module):
     recorder.capture(risk_module.get_garch_parameters(method="gjr", period="monthly"))
 
 
+def test_get_garch_forecast_within_periods_has_a_forecast_per_period(risk_module):
+    forecast = risk_module.get_garch_forecast(
+        period="yearly", within_period=True, forecast_steps=5
+    )
+
+    assert list(forecast.index) == [1, 2, 3, 4, 5]
+    assert forecast.index.name == "Step"
+    assert forecast.notna().any().any()
+    # A column per ticker and year, each continuing from its own year's last return.
+    assert all(str(column).split(" ")[-1].isdigit() for column in forecast.columns)
+
+
 def test_get_garch_forecast_gjr_monthly_matches_the_arch_package(
     risk_module, monkeypatch
 ):
@@ -2344,7 +2356,8 @@ def test_the_last_rolling_amihud_illiquidity_is_that_of_the_last_returns(risk_mo
     pd.testing.assert_series_equal(
         rolling.iloc[-1],
         (
-            (last["Return"].abs() / (last["Close"] * last["Volume"])).mean() * 1_000_000
+            (last["Return"].abs() / (last["Close"] * last["Volume"])).mean()
+            * 1_000_000_000
         ).round(4),
         check_names=False,
     )
@@ -2485,3 +2498,35 @@ def test_whole_range_period_refuses_measures_over_several_periods(risk_module):
         risk_module.get_hurst_exponent(period="all")
     with pytest.raises(InvalidArgumentError, match="period='all'"):
         risk_module.get_drawdown_series(period="all")
+
+
+def test_the_amihud_illiquidity_is_shown_per_billion_dollars(risk_module):
+    pd.testing.assert_series_equal(
+        risk_module.get_amihud_illiquidity(rounding=None),
+        risk_module.get_amihud_illiquidity(scale=1e9, rounding=None),
+    )
+
+
+def test_the_evt_backtests_take_the_threshold_percentile(risk_module):
+    # At alpha 0.15 a 0.90 threshold leaves the VaR inside it; a 0.80 threshold does not.
+    with pytest.raises(InvalidArgumentError, match="threshold_percentile"):
+        risk_module.get_var_backtest(method="evt", alpha=0.15, test="kupiec")
+
+    # An alpha of 1 - threshold_percentile reaches the threshold itself.
+    assert (
+        risk_module.get_var_backtest(method="evt", alpha=0.1, test="kupiec")
+        .notna()
+        .any()
+        .any()
+    )
+
+    backtest = risk_module.get_var_backtest(
+        method="evt", alpha=0.15, test="all", threshold_percentile=0.8
+    )
+    acerbi_szekely = risk_module.get_acerbi_szekely_test(
+        method="evt", alpha=0.15, threshold_percentile=0.8
+    )
+
+    assert list(backtest.index).count("Breaches") == 1
+    assert backtest.loc["Breaches"].notna().all()
+    assert acerbi_szekely.loc["Acerbi-Szekely Statistic"].notna().all()

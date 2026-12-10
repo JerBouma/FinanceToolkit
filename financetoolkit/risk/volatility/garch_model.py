@@ -36,6 +36,8 @@ BOUND_DISTANCE = 1e-6
 # the size of the negative log-likelihood, at which an L-BFGS-B search counts as converged
 # inside the bounds rather than stalled on the stationarity wall.
 STATIONARY_GRADIENT = 1e-5
+# The distance to the edge of the admissible region (the stationarity wall), as a fraction of the bounds' width, within which a warm-started fit counts as on that edge: a local search stalls short of the wall, on daily returns up to about 1e-4 away from it.  # noqa: E501
+WALL_DISTANCE = 1e-3
 # L-BFGS-B with an analytic gradient converges to the last digits the likelihood resolves.
 LBFGSB_OPTIONS = {"ftol": 1e-14, "gtol": 1e-9, "maxiter": 2000}
 # The value an L-BFGS-B search with an analytic gradient sees outside the admissible region
@@ -156,6 +158,7 @@ def _fit_multi_start(
     model_name: str,
     number_of_points: int = N_MULTI_START_POINTS,
     gradient=None,
+    additional_starts: list[list[float]] | None = None,
 ) -> np.ndarray:
     """
     Fits a GARCH-family log-likelihood by running `scipy.optimize.minimize` (L-BFGS-B)
@@ -204,6 +207,9 @@ def _fit_multi_start(
         L-BFGS-B take finite differences: one more evaluation of the likelihood per
         parameter at every step, which the analytic gradient replaces by one recursion of
         the derivatives.
+        additional_starts (list[list[float]] | None, optional): More starting points, tried
+        after `initial_guess` and before the Sobol-sampled ones, such as the persistence
+        corners of a warm start (see `PERSISTENCE_STARTS`). Defaults to None, which adds none.
 
     Returns:
         np.ndarray: The fitted weights from the best-scoring successful attempt, or an
@@ -235,6 +241,10 @@ def _fit_multi_start(
     starts = np.vstack(
         [
             (np.asarray(initial_guess, dtype=float) - lower) / span,
+            *[
+                (np.asarray(start, dtype=float) - lower) / span
+                for start in additional_starts or []
+            ],
             sampler.random(number_of_points),
         ]
     )
@@ -1718,6 +1728,21 @@ VARIANCE_BOUNDS = {
         ],
         [0.0, 0.55, 0.4, 0.0, 1.0, 0.0, 0.05, 0.5],
     ),
+}
+
+# The variance weights of the two persistence corners a warm-started fit also searches from (see get_garch_family_weights), on returns scaled to a unit variance: a high persistence with the ARCH weight on its lower bound and Beta at 0.99 (Omega 0.01 for a long-run variance of about 1), and a low one with large ARCH weights and a small Beta. A local search from the previous window's weights stays in that window's basin, while the likelihood of a new window can peak in another one, most often in the high-persistence corner where Alpha is 0. The realized GARCH takes no rolling forecast and has no corners.  # noqa: E501
+PERSISTENCE_STARTS = {
+    "garch": ([0.01, 1e-9, 0.99], [0.5, 0.3, 0.2]),
+    "gjr": ([0.01, 1e-9, 0.0, 0.99], [0.5, 0.2, 0.2, 0.2]),
+    "egarch": ([0.0, 0.0, 0.0, 0.99], [0.0, 0.3, -0.1, 0.3]),
+    "igarch": ([0.01, 1e-9], [0.3, 0.4]),
+    "aparch": ([0.01, 1e-9, 0.0, 0.99, 1.5], [0.5, 0.3, 0.1, 0.2, 1.5]),
+    "tgarch": ([0.01, 1e-9, 0.0, 0.99], [0.5, 0.3, 0.1, 0.2]),
+    "ngarch": ([0.01, 1e-9, 0.99, 1.5], [0.5, 0.3, 0.2, 1.5]),
+    "avgarch": ([0.01, 1e-9, 0.0, 0.0, 0.99], [0.5, 0.3, 0.1, 0.0, 0.2]),
+    "nagarch": ([0.01, 1e-9, 0.0, 0.99], [0.5, 0.3, 0.3, 0.2]),
+    "component": ([0.005, 1e-9, 0.99, 0.995, 0.01], [0.1, 0.3, 0.3, 0.9, 0.05]),
+    "figarch": ([0.02, 0.1, 0.8, 0.7], [0.3, 0.1, 0.1, 0.1]),
 }
 
 # The FIGARCH variance is the ARCH(∞) representation truncated at 1,000 lags, as in the arch package and R's rugarch; the squared residuals before the sample are the backcast.  # noqa: E501
@@ -3295,15 +3320,9 @@ def get_garch_family_weights(
     `_fit_multi_start`).
 
     With `starting_weights` (the weights of an earlier fit, such as the previous window of
-    a rolling forecast) the search is a local search from them: the likelihood of a window
-    that shares most of its returns with the previous one peaks close to the previous
-    weights, and one search takes a fraction of the 33 of the multi-start search. A local
-    search can stay on a bound the previous optimum sat on, or stop short along it, so a fit
-    that starts or ends on a bound (or does not converge) also runs the multi-start search
-    of a fit without starting weights and keeps the higher likelihood. A fall in the
-    likelihood from one window to the next is no sign of a missed optimum: the windows
-    differ by their returns, and a local optimum the search stays in can have a likelihood
-    as high as the previous window's.
+    a rolling forecast) the search is a warm start: local searches from those weights and
+    from two persistence corners, which take a fraction of the 33 searches of the
+    multi-start search (see Notes).
 
     The weights of the latest fits are kept by the returns and the settings (see
     `GARCH_FAMILY_WEIGHTS_CACHE`), so the variance, forecast and parameters of one series fit
@@ -3360,6 +3379,24 @@ def get_garch_family_weights(
         np.ndarray: The weights, see `get_garch_family_parameter_names`; NaN when the fit
         does not converge from any starting point or the returns are constant. Fewer than
         50 returns log a warning that the weights are unreliable.
+
+    Notes:
+    - A warm start runs three local searches (one for the realized GARCH, which has no
+      corners): one from `starting_weights`, whose basin the likelihood of a window that
+      shares most of its returns with the previous one usually peaks in, and one from each
+      persistence corner of `PERSISTENCE_STARTS` (on returns scaled to a unit variance): a high
+      persistence with the ARCH weight on its lower bound (Omega 0.01, Alpha 0, Beta 0.99 for
+      GARCH) and a low one (Omega 0.5, Alpha 0.3, Beta 0.2). The likelihood of a new window
+      can peak in another basin than the previous one, on daily returns most often in the
+      high-persistence corner where Alpha is 0, which a search from inner weights does not
+      reach. The best of the three is finished as in the multi-start search (see
+      `_fit_multi_start`), and the search from `starting_weights` wins ties.
+    - A fit that starts or ends on a bound or on the edge of the admissible region (the
+      stationarity wall) also runs the multi-start search of a fit without starting weights
+      and keeps the higher likelihood: along a bound or the wall, where the likelihood of a
+      window often peaks, a local search can stop short. So does a fit whose searches all fail.
+    - A fall in the likelihood from one window to the next is no sign of a missed optimum:
+      the windows differ by their returns.
     """
     validate_garch_family(method, distribution, mean)
 
@@ -3404,6 +3441,26 @@ def get_garch_family_weights(
             returns, method, distribution, mean, t, starting_weights, realized_measure
         ),
     )
+
+
+def _on_edge(objective, weights, lower: np.ndarray, span: np.ndarray) -> bool:
+    """
+    Whether `weights` lie within `BOUND_DISTANCE` (as a fraction of the bounds' width) of a
+    bound, or within `WALL_DISTANCE` of the edge of the admissible region where `objective`
+    turns infinite (the stationarity wall, for example).
+    """
+    unit = (np.asarray(weights, dtype=float) - lower) / span
+    if np.any(np.minimum(unit, 1 - unit) < BOUND_DISTANCE):
+        return True
+
+    for index in range(len(unit)):
+        for step in (-WALL_DISTANCE, WALL_DISTANCE):
+            moved = unit.copy()
+            moved[index] = min(max(moved[index] + step, 0.0), 1.0)
+            if not np.isfinite(objective(lower + moved * span)):
+                return True
+
+    return False
 
 
 def _fit_garch_family_weights(
@@ -3511,7 +3568,7 @@ def _fit_garch_family_weights(
     model_name = f"{method} ({distribution}, {mean} mean)"
 
     if warm_start:
-        # A local search from weights on a bound (Alpha or Beta = 0 when the previous window had little volatility clustering) can stay in that corner, or stop short along the bound, while the new window peaks elsewhere. A fit that starts or ends on a bound therefore also runs the multi-start search of a fit without starting weights (the warm weights as a start of their own can displace the one that polishes to the highest likelihood) and keeps the higher likelihood.  # noqa: E501
+        # The likelihood of a new window can peak in another basin than the one the previous weights sit in: on daily returns most often in the high-persistence corner where Alpha goes to 0, or on the stationarity wall. Local searches start from the previous weights and from the persistence corners (see PERSISTENCE_STARTS), and the best of them is finished as in the multi-start search, with the previous weights winning ties.  # noqa: E501
         lower = np.array([bound[0] for bound in bounds])
         span = np.array([bound[1] for bound in bounds]) - lower
         weights = _fit_multi_start(
@@ -3521,16 +3578,19 @@ def _fit_garch_family_weights(
             model_name,
             number_of_points=0,
             gradient=gradient,
+            additional_starts=[
+                corner + mean_guess + distribution_guess
+                for corner in PERSISTENCE_STARTS.get(method, ())
+            ],
         )
         value = objective(weights) if np.all(np.isfinite(weights)) else np.inf
-        on_bound = [
-            np.any(np.minimum(unit, 1 - unit) < BOUND_DISTANCE)
-            for unit in (
-                (np.asarray(initial_guess) - lower) / span,
-                (weights - lower) / span,
-            )
-        ]
-        if not np.isfinite(value) or any(on_bound):
+
+        # A search that starts or ends on a bound or on the edge of the admissible region (the stationarity wall) can stop short along it, where the likelihood of a window often peaks, so such a fit also runs the multi-start search of a fit without starting weights and keeps the higher likelihood.  # noqa: E501
+        if (
+            not np.isfinite(value)
+            or _on_edge(objective, initial_guess, lower, span)
+            or _on_edge(objective, weights, lower, span)
+        ):
             multi_start = _fit_multi_start(
                 objective,
                 bounds,
@@ -5065,11 +5125,9 @@ def get_garch_family_rolling_forecast(
     - Volatility_(t+1) = √(sigma_(t+1)^2), the one-step variance of the recursion of the weights of
       the last refit on or before t, run over the returns from the start of that fit's window
 
-    The first fit is the multi-start search of `get_garch_family_weights`; every later fit
-    starts a local search from the previous weights, and a fit that starts or ends on a bound,
-    or does not converge, also runs the multi-start search and keeps the higher likelihood
-    (see `get_garch_family_weights`). The recursion of a
-    refit starts from the backcast of its own window, as in the fit.
+    The first fit is the multi-start search of `get_garch_family_weights`; every later fit is a
+    warm start from the previous weights (see Notes). The recursion of a refit starts from the
+    backcast of its own window, as in the fit.
 
     Without `window_size`, the model is fitted once on every return and the result is the
     forecast for the period after the last return.
@@ -5108,6 +5166,11 @@ def get_garch_family_rolling_forecast(
         and Filtered Shortfall, indexed by the date of the last return each forecast uses.
 
     Notes:
+    - A warm start runs local searches from the previous weights and from a high- and a
+    low-persistence corner and keeps the highest likelihood; a fit that starts or ends on a bound or
+    on the stationarity wall also runs the multi-start search (see `get_garch_family_weights`). The
+    likelihood of a window can peak in another basin than the previous window's, most often in the
+    high-persistence corner where Alpha is 0, which a search from the previous weights alone misses.
     - rugarch's ugarchroll refits every number of periods on a moving or expanding window and starts
     every fit from its default starting values, where every later fit here starts from the previous
     weights.

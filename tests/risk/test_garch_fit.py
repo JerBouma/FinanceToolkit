@@ -853,6 +853,37 @@ def test_every_rolling_refit_reaches_the_multi_start_maximum():
         previous = warm
 
 
+@pytest.mark.parametrize("ticker", ["AAPL", "MSFT", "Benchmark"])
+def test_warm_started_rolling_fits_reach_the_multi_start_maximum(risk_module, ticker):
+    # The chain of the rolling GARCH forecast on daily returns: a window of 200 returns
+    # refitted every 63. The window of MSFT ending at return 389 peaks in the
+    # high-persistence corner (Alpha at 0, Beta of 0.994) while a local search from the
+    # previous window's weights stays on an inner optimum about 1.9 lower.
+    returns = risk_module._get_returns("daily", False)[ticker].dropna().to_numpy()
+
+    def log_likelihood(window, weights):
+        backcast = garch_model.get_backcast(
+            garch_model._starting_residuals(window, "constant")
+        )
+        return garch_model.get_garch_family_log_likelihood(
+            window, weights, "garch", "normal", "constant", backcast
+        )
+
+    previous = None
+    for end in range(200, 453, 63):
+        window = returns[end - 200 : end]
+        warm = garch_model.get_garch_family_weights(
+            window, "garch", "normal", "constant", starting_weights=previous
+        )
+        multi_start = garch_model.get_garch_family_weights(
+            window, "garch", "normal", "constant"
+        )
+        assert (
+            log_likelihood(window, warm) >= log_likelihood(window, multi_start) - 1e-6
+        )
+        previous = warm
+
+
 def simulate_figarch(phi=0.1, d=0.45, beta=0.35, omega=1e-6, n=1500, seed=3):
     """A FIGARCH(1, d, 1) path from its ARCH(∞) form, with 1,000 burn-in returns."""
     rng = np.random.default_rng(seed)

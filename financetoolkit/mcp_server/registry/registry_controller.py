@@ -439,6 +439,7 @@ _SCHEMA_PARAM_DESCRIPTIONS: dict[str, str] = {
     "cumulative": "Compound the values over time, starting at 1.",
     "rolling": "A rolling value over this many periods instead of one per period.",
     "trailing": "Sum over the trailing N periods (4 quarters for a TTM figure).",
+    "common_size": "true gives each line as a share of revenue (total assets for the balance sheet).",
     "threshold_percentile": "With method='evt', the loss percentile of the fit.",
     "minimum_acceptable_return": "The return below which returns count as downside.",
     "metrics": "The metric(s) to analyse: a name, a list or a collection.",
@@ -769,16 +770,20 @@ CALCULATED_METHODS = frozenset(
         "get_return_excluding",
     }
 )
-# Published as they are, although the docstring gives the formula the publisher uses.
+# Published as they are, although the docstring gives the formula the publisher uses (or, for
+# the financial statements, the formula of their common-size option, shares of the published lines).
 PUBLISHED_METHODS = frozenset(
     {
+        "get_balance_sheet_statement",
         "get_breakeven_inflation_expectations",
         "get_capacity_utilization",
+        "get_cash_flow_statement",
         "get_economic_policy_uncertainty",
         "get_eiopa_risk_free_rate",
         "get_eiopa_symmetric_adjustment",
         "get_federal_reserve_svensson_parameters",
         "get_geopolitical_risk_index",
+        "get_income_statement",
         "get_national_activity_index",
         "get_natural_rate_of_interest",
         "get_ofr_financial_stress_index",

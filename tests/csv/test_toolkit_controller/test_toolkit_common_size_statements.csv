@@ -1,0 +1,105 @@
+,,2020,2021,2022,2023
+AAPL,Cash and Cash Equivalents,0.1174,0.0995,0.067,0.085
+AAPL,Short Term Investments,0.1634,0.0789,0.0699,0.0896
+AAPL,Cash and Short Term Investments,0.2808,0.1785,0.1369,0.1746
+AAPL,Accounts Receivable,0.0498,0.0749,0.0799,0.0837
+AAPL,Other Receivables,0.0658,0.0719,0.0928,0.0893
+AAPL,Net Receivables,0.1156,0.1467,0.1727,0.173
+AAPL,Inventory,0.0125,0.0187,0.014,0.018
+AAPL,Prepaids,0.0,0.0,0.0,0.0
+AAPL,Other Current Assets,0.0348,0.0402,0.0602,0.0417
+AAPL,Total Current Assets,0.4437,0.3841,0.3838,0.4072
+AAPL,"Property, Plant and Equipment",0.14,0.1411,0.1489,0.1542
+AAPL,Goodwill,0.0,0.0,0.0,0.0
+AAPL,Intangible Assets,0.0,0.0,0.0,0.0
+AAPL,Goodwill and Intangible Assets,0.0,0.0,0.0,0.0
+AAPL,Long Term Investments,0.3115,0.3643,0.3425,0.2852
+AAPL,Tax Assets,0.0,0.0,0.0436,0.0506
+AAPL,Other Fixed Assets,0.1048,0.1104,0.0812,0.1028
+AAPL,Fixed Assets,0.5563,0.6159,0.6162,0.5928
+AAPL,Other Assets,0.0,0.0,0.0,0.0
+AAPL,Total Assets,1.0,1.0,1.0,1.0
+AAPL,Accounts Payable,0.1306,0.156,0.1818,0.1776
+AAPL,Other Payables,0.0,0.0,0.0186,0.025
+AAPL,Total Payables,0.1306,0.156,0.2003,0.2026
+AAPL,Accrued Expenses,0.0,0.0,0.0,0.0
+AAPL,Short Term Debt,0.0425,0.0445,0.0598,0.0448
+AAPL,Current Capital Lease Obligations Current,0.0045,0.0044,0.0047,0.0045
+AAPL,Tax Payables,0.0,0.0,0.0186,0.025
+AAPL,Deferred Revenue,0.0205,0.0217,0.0224,0.0229
+AAPL,Other Current Liabilities,0.1273,0.131,0.1492,0.1374
+AAPL,Total Current Liabilities,0.3254,0.3575,0.4365,0.4121
+AAPL,Capital Lease Obligations Non Current,0.0259,0.0293,0.0305,0.032
+AAPL,Long Term Debt,0.3046,0.3108,0.2805,0.2702
+AAPL,Deferred Revenue Non Current,0.0,0.0,0.0,0.0
+AAPL,Deferred Tax Liabilities,0.0,0.0,0.0,0.0
+AAPL,Other Non Current Liabilities,0.1424,0.1226,0.1088,0.1094
+AAPL,Total Non Current Liabilities,0.4729,0.4628,0.4198,0.4116
+AAPL,Other Liabilities,0.0,0.0,0.0,0.0
+AAPL,Capital Lease Obligations,0.0304,0.0336,0.0352,0.0364
+AAPL,Total Debt,0.3775,0.3889,0.3756,0.3151
+AAPL,Net Debt,0.2602,0.2894,0.3085,0.2301
+AAPL,Total Investments,0.4749,0.4432,0.4124,0.3748
+AAPL,Total Liabilities,0.7983,0.8203,0.8564,0.8237
+AAPL,Treasury Stock,0.0,0.0,0.0,0.0
+AAPL,Preferred Stock,0.0,0.0,0.0,0.0
+AAPL,Common Stock,0.1568,0.1634,0.1838,0.2093
+AAPL,Retained Earnings,0.0462,0.0158,-0.0087,-0.0006
+AAPL,Additional Paid In Capital,0.0,0.0,0.0,0.0
+AAPL,Accumulated Other Comprehensive Income,-0.0013,0.0005,-0.0315,-0.0325
+AAPL,Total Shareholder Equity,0.2017,0.1797,0.1436,0.1763
+AAPL,Total Equity,0.2017,0.1797,0.1436,0.1763
+AAPL,Minority Interest,0.0,0.0,0.0,0.0
+AAPL,Total Liabilities and Equity,1.0,1.0,1.0,1.0
+MSFT,Cash and Cash Equivalents,0.0451,0.0426,0.0382,0.0842
+MSFT,Short Term Investments,0.4081,0.3476,0.2489,0.1858
+MSFT,Cash and Short Term Investments,0.4531,0.3902,0.2871,0.2701
+MSFT,Accounts Receivable,0.1062,0.114,0.1213,0.1182
+MSFT,Other Receivables,0.0,0.0,0.0,0.0
+MSFT,Net Receivables,0.1062,0.114,0.1213,0.1182
+MSFT,Inventory,0.0063,0.0079,0.0103,0.0061
+MSFT,Prepaids,0.0,0.0,0.0,0.0
+MSFT,Other Current Assets,0.0381,0.0404,0.0464,0.0529
+MSFT,Total Current Assets,0.6037,0.5525,0.4651,0.4473
+MSFT,"Property, Plant and Equipment",0.1756,0.2121,0.24,0.267
+MSFT,Goodwill,0.1439,0.1489,0.1851,0.1648
+MSFT,Intangible Assets,0.0234,0.0234,0.031,0.0227
+MSFT,Goodwill and Intangible Assets,0.1672,0.1723,0.216,0.1875
+MSFT,Long Term Investments,0.0098,0.0179,0.0189,0.024
+MSFT,Tax Assets,0.0,0.0,0.0,0.0
+MSFT,Other Fixed Assets,0.0436,0.0452,0.06,0.0743
+MSFT,Fixed Assets,0.3963,0.4475,0.5349,0.5527
+MSFT,Other Assets,0.0,0.0,0.0,0.0
+MSFT,Total Assets,1.0,1.0,1.0,1.0
+MSFT,Accounts Payable,0.0416,0.0454,0.0521,0.0439
+MSFT,Other Payables,0.0071,0.0065,0.0111,0.0101
+MSFT,Total Payables,0.0487,0.0519,0.0632,0.054
+MSFT,Accrued Expenses,0.0,0.0,0.0,0.0
+MSFT,Short Term Debt,0.0124,0.0242,0.0075,0.0127
+MSFT,Current Capital Lease Obligations Current,0.0,0.0,0.0,0.0
+MSFT,Tax Payables,0.0071,0.0065,0.0111,0.0101
+MSFT,Deferred Revenue,0.1195,0.1244,0.1248,0.1236
+MSFT,Other Current Liabilities,0.0594,0.0651,0.065,0.0625
+MSFT,Total Current Liabilities,0.24,0.2656,0.2606,0.2528
+MSFT,Capital Lease Obligations Non Current,0.0255,0.0288,0.0315,0.0309
+MSFT,Long Term Debt,0.1977,0.15,0.1289,0.1019
+MSFT,Deferred Revenue Non Current,0.0106,0.0078,0.0079,0.0071
+MSFT,Deferred Tax Liabilities,0.0007,0.0006,0.0006,0.0011
+MSFT,Other Non Current Liabilities,0.133,0.1217,0.114,0.1057
+MSFT,Total Non Current Liabilities,0.3674,0.309,0.2829,0.2466
+MSFT,Other Liabilities,0.0,0.0,0.0,0.0
+MSFT,Capital Lease Obligations,0.0255,0.0288,0.0315,0.0309
+MSFT,Total Debt,0.2356,0.2031,0.1679,0.1456
+MSFT,Net Debt,0.1906,0.1604,0.1298,0.0613
+MSFT,Total Investments,0.4179,0.3656,0.2678,0.2098
+MSFT,Total Liabilities,0.6074,0.5746,0.5435,0.4994
+MSFT,Treasury Stock,0.0,0.0,0.0,0.0
+MSFT,Preferred Stock,0.0,0.0,0.0,0.0
+MSFT,Common Stock,0.2673,0.249,0.2383,0.2275
+MSFT,Retained Earnings,0.1147,0.1709,0.231,0.2885
+MSFT,Additional Paid In Capital,0.0,0.0,0.0,0.0
+MSFT,Accumulated Other Comprehensive Income,0.0106,0.0055,-0.0128,-0.0154
+MSFT,Total Shareholder Equity,0.3926,0.4254,0.4565,0.5006
+MSFT,Total Equity,0.3926,0.4254,0.4565,0.5006
+MSFT,Minority Interest,0.0,0.0,0.0,0.0
+MSFT,Total Liabilities and Equity,1.0,1.0,1.0,1.0

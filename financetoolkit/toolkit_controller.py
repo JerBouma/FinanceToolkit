@@ -67,6 +67,7 @@ from financetoolkit.helpers import (
     QUARTERLY_FILING_DEADLINE_MONTHS,
     LazyDict,
     add_basket_total,
+    common_size_statement,
     determine_availability_dates,
     determine_period_end_dates,
     fill_diluted_shares,
@@ -156,6 +157,23 @@ ANALYST_ESTIMATES_POINT_IN_TIME_DAYS = 7
 # The days of a quarter: with yearly statements, an earnings announcement belongs to the year in
 # which the quarter before it ended.
 QUARTER_DAYS = 92
+
+# A common-size statement holds shares of the revenue or the total assets, whose growth is the growth of a ratio
+# rather than of an amount; the change in a share is its difference over time (percentage points).
+COMMON_SIZE_GROWTH_MESSAGE = (
+    "common_size can not be combined with growth: the growth of a share of the revenue or the total assets is the "
+    "growth of a ratio. Pass transform='diff' with common_size for the change in the shares (in percentage points), "
+    "or leave common_size out for the growth of the amounts."
+)
+# The income statement lines that are no amounts (share counts, per-share figures and Yahoo Finance's tax
+# rate), which a common-size income statement leaves out as a share of the revenue means nothing for them.
+INCOME_STATEMENT_NOT_AMOUNTS = [
+    "EPS",
+    "EPS Diluted",
+    "Weighted Average Shares",
+    "Weighted Average Shares Diluted",
+    "Tax Rate for Calcs",
+]
 
 # The Treasury yields: rates in percent, which a currency conversion leaves as they are.
 TREASURY_YIELD_TICKERS = ("^IRX", "^FVX", "^TNX", "^TYX")
@@ -7283,6 +7301,7 @@ class Toolkit:
         growth: bool = False,
         lag: int | list[int] = 1,
         compound: bool = False,
+        common_size: bool = False,
         transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
@@ -7305,12 +7324,25 @@ class Toolkit:
         With currency conversion, the statement is converted to the currency of the historical data at the closing
         rate, the exchange rate at the end of each period (IAS 21.39).
 
-        Also known as: assets, liabilities, shareholders equity, financial position.
+        The common-size balance sheet (vertical analysis) shows every line as a share of the total assets at the end of
+        the same period, so the make-up of the balance sheet can be compared across companies of different sizes and
+        across the years of one company. Share counts are left out of it, and a period without total assets has no
+        shares. The growth of a share is the growth of a ratio, so the common-size statement has no growth; the change
+        in the shares, in percentage points, is their difference over time.
 
-        For more information, see the following source:
+        The formula for the common-size balance sheet is as follows:
+
+        - Common-Size Line = Line / Total Assets
+
+        Also known as: assets, liabilities, shareholders equity, financial position, common-size balance sheet,
+        vertical analysis.
+
+        For more information, see the following sources:
 
         - International Accounting Standards Board (2003). IAS 21 "The Effects of Changes in Foreign Exchange Rates",
           paragraphs 39-40. IFRS Foundation.
+        - Fridson, M. and Alvarez, F. (2022). "Financial Statement Analysis: A Practitioner's Guide." Wiley, 5th
+          edition.
 
         Data source:
         - FinancialModelingPrep, Balance Sheet Statement (balance-sheet-statement):
@@ -7339,6 +7371,9 @@ class Toolkit:
             compound (bool): Defines whether the growth is the compound annual growth rate over the lag
             (e.g. lag=5, or lag=20 with quarterly data, for the five-year CAGR) instead of the total change.
             Defaults to False.
+            common_size (bool): Defines whether to return the common-size balance sheet: every line as a decimal
+            share of the total assets at the end of the same period. Can not be combined with growth.
+            Defaults to False.
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
@@ -7351,6 +7386,9 @@ class Toolkit:
 
         Returns:
             pd.DataFrame: A pandas DataFrame with the retrieved balance sheet statement data.
+
+        Raises:
+            InvalidArgumentError: If common_size and growth are combined.
 
         As an example:
 
@@ -7375,6 +7413,9 @@ class Toolkit:
         | NEE | 5.4827e+10 | 6.4966e+10 | 7.3211e+10 | 8.2333e+10 | 9.5619e+10 |
         | SO  | 5.547e+10  | 5.9135e+10 | 6.349e+10  | 6.6277e+10 | 7.4075e+10 |
         """
+        if common_size and growth:
+            raise InvalidArgumentError(COMMON_SIZE_GROWTH_MESSAGE)
+
         convert_currency = bool(
             self._convert_currency
             and (self._balance_sheet_statement.empty or overwrite)
@@ -7476,6 +7517,21 @@ class Toolkit:
 
         balance_sheet_statement = self._balance_sheet_statement
 
+        if common_size:
+            total_assets = balance_sheet_statement.index.get_level_values(1) == (
+                "Total Assets"
+            )
+            balance_sheet_statement = common_size_statement(
+                balance_sheet_statement,
+                balance_sheet_statement.loc[total_assets].droplevel(1),
+                # Yahoo Finance's share counts are numbers of shares, not amounts.
+                not_amounts=[
+                    "Share Issued",
+                    "Ordinary Shares Number",
+                    "Treasury Shares Number",
+                ],
+            )
+
         # The steps run before the growth, as in every other method.
         if transform:
             balance_sheet_statement = transform_time_series(
@@ -7522,6 +7578,7 @@ class Toolkit:
         lag: int | list[int] = 1,
         compound: bool = False,
         trailing: int | None = None,
+        common_size: bool = False,
         transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
@@ -7543,12 +7600,27 @@ class Toolkit:
         Yahoo Finance's own operating income, which leaves out items it considers unusual such as restructuring, for
         the periods without it.
 
-        Also known as: profit and loss statement, P&L statement, statement of operations.
+        The common-size income statement (vertical analysis) shows every line as a share of the revenue of the same
+        period, such as the cost of goods sold and the net income per unit of revenue, so the cost structure and the
+        margins can be compared across companies of different sizes and across periods. With a trailing window, the
+        trailing lines are shares of the trailing revenue. Share counts, per-share figures and tax rates are left out
+        of it, and a period without revenue has no shares. The growth of a share is the growth of a ratio, so the
+        common-size statement has no growth; the change in the shares, in percentage points, is their difference over
+        time.
 
-        For more information, see the following source:
+        The formula for the common-size income statement is as follows:
+
+        - Common-Size Line = Line / Revenue
+
+        Also known as: profit and loss statement, P&L statement, statement of operations, common-size income
+        statement, vertical analysis.
+
+        For more information, see the following sources:
 
         - International Accounting Standards Board (2003). IAS 21 "The Effects of Changes in Foreign Exchange Rates",
           paragraphs 39-40. IFRS Foundation.
+        - Fridson, M. and Alvarez, F. (2022). "Financial Statement Analysis: A Practitioner's Guide." Wiley, 5th
+          edition.
 
         Data source:
         - FinancialModelingPrep, Income Statement (income-statement):
@@ -7579,6 +7651,9 @@ class Toolkit:
             compound (bool): Defines whether the growth is the compound annual growth rate over the lag
             (e.g. lag=5, or lag=20 with quarterly data, for the five-year CAGR) instead of the total change.
             Defaults to False.
+            common_size (bool): Defines whether to return the common-size income statement: every line as a decimal
+            share of the revenue of the same period, or of the trailing revenue with a trailing window. Can not be
+            combined with growth. Defaults to False.
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
@@ -7593,7 +7668,8 @@ class Toolkit:
             pd.DataFrame: A pandas DataFrame with the retrieved income statement data.
 
         Raises:
-            InvalidArgumentError: If trailing is not a whole number of at least one period.
+            InvalidArgumentError: If trailing is not a whole number of at least one period, or common_size and growth
+                are combined.
 
         Notes:
             - A trailing result keeps the value of the latest period for the Weighted Average Shares, Weighted Average
@@ -7622,6 +7698,9 @@ class Toolkit:
         | Net Income | 6.046e+09 | 5.07e+09   | 5.7e+09    | 3.219e+09  | 3.108e+09  |
         """
         validate_window("trailing", trailing, 1)
+
+        if common_size and growth:
+            raise InvalidArgumentError(COMMON_SIZE_GROWTH_MESSAGE)
 
         convert_currency = bool(
             self._convert_currency
@@ -7746,6 +7825,14 @@ class Toolkit:
                 trailing, len(self._income_statement.columns), income_statement
             )
 
+        if common_size:
+            revenue = income_statement.index.get_level_values(1) == "Revenue"
+            income_statement = common_size_statement(
+                income_statement,
+                income_statement.loc[revenue].droplevel(1),
+                not_amounts=INCOME_STATEMENT_NOT_AMOUNTS,
+            )
+
         # The steps run before the growth, as in every other method.
         if transform:
             income_statement = transform_time_series(income_statement, transform)
@@ -7785,6 +7872,7 @@ class Toolkit:
         lag: int | list[int] = 1,
         compound: bool = False,
         trailing: int | None = None,
+        common_size: bool = False,
         transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
     ):
@@ -7803,13 +7891,27 @@ class Toolkit:
         Net Change in Cash is the change in the converted cash and Forex Changes on Cash holds the effect of the
         exchange rate changes on the cash held (IAS 7.28).
 
-        Also known as: operating cash flow, investing activities, financing activities.
+        The common-size cash flow statement (vertical analysis) shows every line as a share of the revenue of the same
+        period from the income statement, such as the operating cash flow and the capital expenditure per unit of
+        revenue, so the cash flows can be compared across companies of different sizes and across periods. With a
+        trailing window, the trailing lines are shares of the trailing revenue. A period without revenue has no
+        shares. The growth of a share is the growth of a ratio, so the common-size statement has no growth; the change
+        in the shares, in percentage points, is their difference over time.
+
+        The formula for the common-size cash flow statement is as follows:
+
+        - Common-Size Line = Line / Revenue
+
+        Also known as: operating cash flow, investing activities, financing activities, common-size cash flow
+        statement, vertical analysis.
 
         For more information, see the following sources:
 
         - International Accounting Standards Board. IAS 7 "Statement of Cash Flows", paragraphs 25-28. IFRS Foundation.
         - International Accounting Standards Board (2003). IAS 21 "The Effects of Changes in Foreign Exchange Rates",
           paragraphs 39-40. IFRS Foundation.
+        - Fridson, M. and Alvarez, F. (2022). "Financial Statement Analysis: A Practitioner's Guide." Wiley, 5th
+          edition.
 
         Data source:
         - FinancialModelingPrep, Cash Flow Statement (cash-flow-statement):
@@ -7840,6 +7942,9 @@ class Toolkit:
             compound (bool): Defines whether the growth is the compound annual growth rate over the lag
             (e.g. lag=5, or lag=20 with quarterly data, for the five-year CAGR) instead of the total change.
             Defaults to False.
+            common_size (bool): Defines whether to return the common-size cash flow statement: every line as a
+            decimal share of the revenue of the same period from the income statement, or of the trailing revenue
+            with a trailing window. Can not be combined with growth. Defaults to False.
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
@@ -7854,7 +7959,8 @@ class Toolkit:
             pd.DataFrame: A pandas DataFrame with the retrieved cash flow statement data.
 
         Raises:
-            InvalidArgumentError: If trailing is not a whole number of at least one period.
+            InvalidArgumentError: If trailing is not a whole number of at least one period, or common_size and growth
+                are combined.
 
         Notes:
             - In a trailing result, Cash Beginning of Period is the cash at the beginning of the first period of the
@@ -7887,6 +7993,9 @@ class Toolkit:
         | Dividends Paid      | -1.0179e+10 | -1.0968e+10 | -1.1336e+10 | -1.18e+10   | -1.2751e+10 |
         """
         validate_window("trailing", trailing, 1)
+
+        if common_size and growth:
+            raise InvalidArgumentError(COMMON_SIZE_GROWTH_MESSAGE)
 
         convert_currency = bool(
             self._convert_currency
@@ -8013,6 +8122,27 @@ class Toolkit:
             report_long_trailing(
                 trailing, len(self._cash_flow_statement.columns), cash_flow_statement
             )
+
+        if common_size:
+            # The revenue comes from the income statement, summed over the same trailing window.
+            if self._income_statement.empty:
+                self.get_income_statement(enforce_source=enforce_source)
+
+            revenue = pd.DataFrame(columns=cash_flow_statement.columns, dtype=float)
+            if self._income_statement.empty:
+                logger.warning(
+                    "The common-size cash flow statement needs the revenue of the income statement, which "
+                    "could not be retrieved, so it is left empty."
+                )
+            else:
+                revenue = trailing_sum(
+                    self._income_statement.loc[
+                        self._income_statement.index.get_level_values(1) == "Revenue"
+                    ],
+                    trailing,
+                ).droplevel(1)
+
+            cash_flow_statement = common_size_statement(cash_flow_statement, revenue)
 
         # The steps run before the growth, as in every other method.
         if transform:

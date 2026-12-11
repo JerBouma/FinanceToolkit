@@ -251,3 +251,39 @@ def test_the_commitment_of_traders_has_net_positions_and_decimal_shares(monkeypa
         == list(report.xs("GC", axis=1, level=1).columns).index("Non-Reportable Short")
         + 1
     )
+
+
+def test_statements_of_quarters_of_different_lengths_keep_every_quarter(
+    monkeypatch, caplog
+):
+    # Kroger's 16, 12, 12 and 12-week quarters, counted back from the quarter reported as the
+    # fourth of its fiscal year: the month rule alone puts the November and January quarters
+    # both in 2024Q4 and leaves out one of them.
+    quarters = [
+        ("2025-05-24", "Q1"),
+        ("2025-02-01", "Q4"),
+        ("2024-11-09", "Q3"),
+        ("2024-08-17", "Q2"),
+        ("2024-05-25", "Q1"),
+    ]
+    _answer(
+        monkeypatch,
+        [
+            {"symbol": "KR", "date": date, "period": period, "revenue": 1.0 + index}
+            for index, (date, period) in enumerate(quarters)
+        ],
+    )
+
+    statement = fmp_model.get_financial_statement(
+        "KR", statement="income", api_key="KEY", quarter=True
+    )
+
+    assert [str(period) for period in statement.columns] == [
+        "2025Q1",
+        "2024Q4",
+        "2024Q3",
+        "2024Q2",
+        "2024Q1",
+    ]
+    assert statement.loc["revenue"].tolist() == [1.0, 2.0, 3.0, 4.0, 5.0]
+    assert "in one calendar period" not in caplog.text

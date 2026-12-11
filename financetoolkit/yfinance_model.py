@@ -219,6 +219,12 @@ def get_financial_statement(
         quarter=quarter,
         ticker=ticker,
         fiscal_year_adjustments=fiscal_year_adjustments,
+        # The last fiscal year end puts quarters of different lengths in order within their year.
+        fiscal_year_ends=(
+            [get_company_information(ticker)["lastFiscalYearEnd"] or None]
+            if quarter
+            else None
+        ),
     )
 
     # The label above is a calendar period, so the date Yahoo Finance reports, the actual last day of each fiscal period, is kept as a row (picked up as the Period End Date statistic by get_statistics_statement): daily ratios apply a period's figures from that day on and currency translation takes its closing and average rates from the fiscal period it ends. Added before the duplicates are dropped so the date stays with the period that is kept.  # noqa: E501
@@ -312,20 +318,14 @@ def get_statistics_statement(
 
         if information["lastFiscalYearEnd"] and isinstance(periods, pd.PeriodIndex):
             if periods.freqstr.startswith("Q"):
-                # Months after the fiscal year end month, counted as the labels count them (a period ending in the first five days of a month ends in the month before), so Home Depot's quarter ending 3 August 2025 (fiscal year ending 1 February) is Q2.  # noqa: E501
-                end_months = helpers.determine_period_end_months(
-                    pd.to_datetime(statistics[PERIOD_END_DATE_ITEM])
+                # Counted back from the end of the fiscal year, as the labels count them, so Home Depot's quarter ending 3 August 2025 (fiscal year ending 1 February) is Q2 and Kroger's 16-week quarter ending 24 May 2025 Q1.  # noqa: E501
+                end_dates = pd.to_datetime(statistics[PERIOD_END_DATE_ITEM])
+                _, remaining = helpers.count_quarters_to_fiscal_year_end(
+                    end_dates, [information["lastFiscalYearEnd"]]
                 )
-                year_end_month = helpers.determine_period_end_months(
-                    pd.Series(pd.Timestamp(information["lastFiscalYearEnd"]))
-                )[0]
                 fiscal_quarters = [
-                    (
-                        None
-                        if pd.isna(end_month)
-                        else f"Q{(end_month.month - year_end_month.month - 1) % 12 // 3 + 1}"
-                    )
-                    for end_month in end_months
+                    None if pd.isna(end_date) else f"Q{4 - quarters}"
+                    for end_date, quarters in zip(end_dates, remaining, strict=True)
                 ]
             else:
                 fiscal_quarters = ["FY"] * len(periods)

@@ -383,9 +383,11 @@ class Toolkit:
             the Total is the combined capital expenditure of the group. The ratios and models read these
             statements, so they return the Total as well, calculated on the summed figures: the capex
             coverage ratio of the Total is the combined operating cash flow over the combined capital
-            expenditure, which weighs each company by its size. A figure of the Total is left empty for
-            a period in which a ticker has no value for it, as the sum of the others would understate the
-            group. Per-share figures and share counts (EPS, Weighted Average Shares) do not add up across
+            expenditure, which weighs each company by its size. Each period sums the tickers that have a
+            statement for it: a company that has not reported its latest quarter yet is left out of that
+            quarter, and a warning names it, so the Total of that period covers fewer companies. Within a
+            period, a figure missing for one of the tickers that report it leaves that figure of the Total
+            empty, so that every figure of a period covers the same companies. Per-share figures and share counts (EPS, Weighted Average Shares) do not add up across
             companies and stay empty, and so do the ratios built on them (P/E, EPS growth); ratios built
             on the market cap (EV/EBITDA, free cash flow yield) use the summed market cap of the tickers.
             The figures are only summed when they are in one currency (the currency of the historical
@@ -410,7 +412,11 @@ class Toolkit:
             neither are fiscal years ending in June through December. A period ending in the first five
             days of a month, as the periods of a 52/53-week fiscal year can, counts as ending in the month
             before: Home Depot's quarter ending 3 August 2025 is 2025Q2, from FinancialModelingPrep
-            and Yahoo Finance alike. Which tickers were relabelled is reported in the log and available
+            and Yahoo Finance alike. Consecutive quarters always get consecutive calendar quarters, also
+            when they differ in length: Kroger's quarters of 16, 12, 12 and 12 weeks end in May, August,
+            November and January, and are labelled 2024Q1 through 2024Q4 (its fiscal year ending in
+            January 2025 is 2024) rather than putting the November and January quarters both in the
+            fourth calendar quarter. Which tickers were relabelled is reported in the log and available
             on the Toolkit as _fiscal_year_adjustments.
 
             The last day of each fiscal period is kept as well: daily ratios apply a period's figures
@@ -1852,8 +1858,7 @@ class Toolkit:
             return statement
 
         # The basket is made of the tickers requested, not of the tickers that have statements:
-        # a ticker without any leaves the Total empty, as a missing value does, rather than
-        # the Total quietly becoming the sum of the others.
+        # a ticker without any is named as left out of the Total rather than quietly missing.
         tickers = [
             ticker for ticker in self._tickers if ticker not in ("Portfolio", "Total")
         ]
@@ -1877,18 +1882,6 @@ class Toolkit:
                 listed,
             )
             return statement
-
-        without_statements = [
-            ticker
-            for ticker in tickers
-            if ticker not in statement.index.unique(level=0)
-        ]
-        if without_statements:
-            logger.warning(
-                "%s has no financial statements, so the Total of the basket is left empty, "
-                "as the sum of the other tickers would understate it.",
-                ", ".join(without_statements),
-            )
 
         return add_basket_total(
             statement,

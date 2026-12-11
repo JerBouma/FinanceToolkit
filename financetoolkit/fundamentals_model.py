@@ -485,6 +485,19 @@ def collect_financial_statements(
             financial_statement_total.columns, freq="Y"
         )
 
+    # Every fetched period is evidence of which items the ticker reports, so the zeros are judged before the
+    # periods before the start date are left out.
+    financial_statement_total = helpers.unreported_zeros_as_missing(
+        financial_statement_total.sort_index(axis=1),
+        statement_name={
+            "balance": "balance sheet",
+            "income": "income statement",
+            "cashflow": "cash flow statement",
+        }[statement],
+        start_date=start_date,
+        end_date=end_date,
+    )
+
     financial_statement_statistics = financial_statement_statistics.sort_index(
         axis=1
     ).truncate(before=start_date, after=end_date, axis=1)

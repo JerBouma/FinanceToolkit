@@ -212,6 +212,7 @@ def convert_period_end_dates_to_calendar_periods(
     quarter: bool,
     ticker: str | None = None,
     fiscal_year_adjustments: dict | None = None,
+    fiscal_year_ends: Iterable | None = None,
 ) -> pd.PeriodIndex:
     """
     Labels fiscal reporting periods with the calendar period in which the majority of
@@ -251,6 +252,17 @@ def convert_period_end_dates_to_calendar_periods(
     their actual last day, and both are labelled alike. Without this, two consecutive
     quarters (ending 2 August and 1 November) would share one calendar quarter.
 
+    Quarters of different lengths need the fiscal year they belong to. Kroger's quarters last
+    16, 12, 12 and 12 weeks and end in late May, mid August, early November and late January,
+    so the month rule alone puts the quarters ending in November and January both in the
+    fourth calendar quarter and none in the first. With the fiscal year ends of the company, a
+    quarter is counted back from the end of its fiscal year instead: the quarter that ends the
+    fiscal year takes the month rule, and each quarter before it the calendar quarter before
+    (see `count_quarters_to_fiscal_year_end`). Kroger's quarter from February to May is then
+    2024Q1 and its quarter from November to January 2024Q4, within the label of its fiscal year
+    (2024), whichever periods are retrieved. For quarters of 13 weeks this gives the month
+    rule's labels.
+
     Args:
         period_end_dates (pd.DatetimeIndex | pd.Series): the final day of each fiscal
             reporting period, as reported by the data provider.
@@ -260,6 +272,10 @@ def convert_period_end_dates_to_calendar_periods(
         fiscal_year_adjustments (dict | None, optional): a registry that collects, per
             ticker, every period whose label differs from its fiscal label. This is what
             the MCP server reports back to the user as a note. Defaults to None.
+        fiscal_year_ends (Iterable | None, optional): the last days of one or more fiscal
+            years of the company the quarters belong to, such as the ends of the quarters it
+            reports as its fourth. Defaults to None, which labels each quarter by the month
+            rule alone.
 
     Returns:
         pd.PeriodIndex: the calendar periods to label the reporting periods with, at
@@ -271,6 +287,17 @@ def convert_period_end_dates_to_calendar_periods(
         fiscal_periods = end_months.asfreq("Q")
         # The calendar quarter holding the middle month of the fiscal quarter.
         calendar_periods = (end_months - 1).asfreq("Q")
+
+        if fiscal_year_ends is not None and len(
+            pd.Series(list(fiscal_year_ends)).dropna()
+        ):
+            year_end_months, remaining = count_quarters_to_fiscal_year_end(
+                period_end_dates, fiscal_year_ends
+            )
+            # The quarter that ends the fiscal year by the month rule, then back from it.
+            calendar_periods = pd.PeriodIndex(
+                (year_end_months - 1).asfreq("Q") - remaining, freq="Q"
+            ).where(~pd.isna(end_months), calendar_periods)
     else:
         fiscal_periods = end_months.asfreq("Y")
         # A fiscal year ending before June is labelled with the previous calendar
@@ -303,6 +330,80 @@ def convert_period_end_dates_to_calendar_periods(
         )
 
     return calendar_periods
+
+
+# A 52/53-week fiscal year ends on a fixed weekday, up to a week either side of the date it ended on in another year (Kroger's between 28 January and 3 February).  # noqa: E501
+FISCAL_YEAR_END_DRIFT_DAYS = 10
+# The average length of a quarter, 365.25 / 4 days.
+AVERAGE_QUARTER_DAYS = 91.3125
+
+
+def count_quarters_to_fiscal_year_end(
+    period_end_dates: pd.DatetimeIndex | pd.Series,
+    fiscal_year_ends: Iterable,
+) -> tuple[pd.PeriodIndex, np.ndarray]:
+    """
+    Finds the fiscal year each quarter belongs to and how many quarters after it close that
+    fiscal year, so quarters of different lengths can be put in order within their year.
+
+    A quarter belongs to the first fiscal year ending on or after it, up to
+    `FISCAL_YEAR_END_DRIFT_DAYS` before it as a 52/53-week year moves by up to a week: the first
+    given fiscal year end within a year of the quarter, or else (the current fiscal year, or a
+    year missing from the data) the day and month of the nearest given one. The quarters still
+    to come are the days to that year end in quarters of 91.3 days, rounded: a quarter lasts 12
+    to 17 weeks, so the days to the year end are always nearest to the right number of
+    quarters. Kroger's 16-week first quarter ends 36 weeks before its year end (2.8 quarters,
+    three to come) and Costco's 12-week second quarter 28 weeks before (2.2 quarters, two to
+    come).
+
+    Args:
+        period_end_dates (pd.DatetimeIndex | pd.Series): the final day of each quarter.
+        fiscal_year_ends (Iterable): the last days of one or more fiscal years of the company.
+
+    Returns:
+        tuple[pd.PeriodIndex, np.ndarray]: the month each quarter's fiscal year ends in (see
+        `determine_period_end_months`) and the number of quarters after it up to that year
+        end, 0 for the quarter that ends the year.
+    """
+    end_dates = pd.DatetimeIndex(pd.to_datetime(pd.Series(period_end_dates).to_numpy()))
+    anchors = pd.DatetimeIndex(
+        pd.to_datetime(pd.Series(list(fiscal_year_ends)).to_numpy())
+    ).dropna()
+    drift = pd.Timedelta(days=FISCAL_YEAR_END_DRIFT_DAYS)
+
+    year_ends = []
+    for date in end_dates:
+        if pd.isna(date):
+            year_ends.append(pd.NaT)
+            continue
+
+        following = anchors[
+            (anchors >= date - drift)
+            & (anchors <= date + pd.DateOffset(years=1) + drift)
+        ]
+
+        if len(following):
+            year_ends.append(following.min())
+            continue
+
+        # Without a reported year end within a year (the current fiscal year, or a year missing from the data),
+        # the day and month of the nearest one: in the calendar year of the quarter, or the next once it passed.
+        anchor = anchors[np.abs((anchors - date).days).argmin()]
+        year_end = anchor + pd.DateOffset(years=date.year - anchor.year)
+        if year_end < date - drift:
+            year_end += pd.DateOffset(years=1)
+        year_ends.append(year_end)
+
+    year_ends = pd.DatetimeIndex(year_ends)
+    remaining = np.clip(
+        np.rint(
+            (year_ends - end_dates).days.to_numpy(dtype=float) / AVERAGE_QUARTER_DAYS
+        ),
+        0,
+        3,
+    )
+
+    return determine_period_end_months(year_ends), np.nan_to_num(remaining).astype(int)
 
 
 PERIOD_END_DATE = "Period End Date"
@@ -1517,6 +1618,70 @@ def report_long_trailing(
         )
 
 
+# The fewest other periods with a value that make a single 0 of a line item stand for a value the statement does not report, as a Free plan receives five periods.  # noqa: E501
+UNREPORTED_ZERO_MINIMUM_PERIODS = 4
+
+
+def unreported_zeros_as_missing(
+    statement: pd.DataFrame,
+    statement_name: str,
+    start_date: str | None = None,
+    end_date: str | None = None,
+) -> pd.DataFrame:
+    """
+    Leaves out a line item in the one period it is 0 when the ticker reports a value for it in
+    every other period, naming the ticker, the periods and the items.
+
+    FinancialModelingPrep fills a statement it has only partly read with 0: Costco's quarter
+    ending 22 November 2026 first came with its revenue and a cost of goods sold, gross profit
+    and net income of 0, so the trailing net income summed the other three quarters only and
+    the net profit margin of that quarter read 0%. A 0 in one period of an item that has a
+    value in all the others (at least `UNREPORTED_ZERO_MINIMUM_PERIODS`) stands for a figure the
+    statement does not report, so it is NaN and the sums, ratios and growth rates built on it
+    are NaN rather than wrong. An item that is 0 in more periods keeps its zeros, as does an
+    item a company does not report at all: a retailer without research and development
+    expenses, or stock based compensation lumped into the other non-cash items (which the
+    ratios leave out themselves, see `ratios.helpers.unreported_as_missing`).
+
+    Args:
+        statement (pd.DataFrame): The financial statement, with the tickers and the line items
+            as its index and the periods as its columns.
+        statement_name (str): The name of the statement, used in the message.
+        start_date (str | None, optional): The first date of the answer: earlier periods,
+            fetched as well, are left out without naming them. Defaults to None.
+        end_date (str | None, optional): The last date of the answer. Defaults to None.
+
+    Returns:
+        pd.DataFrame: The financial statement, NaN where a 0 is a figure it does not report.
+    """
+    zeros = statement.eq(0)
+    values = statement.notna() & ~zeros
+    unreported = (
+        zeros
+        & (
+            (zeros.sum(axis=1) == 1)
+            & (values.sum(axis=1) >= UNREPORTED_ZERO_MINIMUM_PERIODS)
+        ).to_numpy()[:, None]
+    )
+
+    shown = unreported.truncate(before=start_date, after=end_date, axis=1)
+
+    for ticker, rows in shown[shown.any(axis=1)].groupby(level=0, sort=False):
+        periods = [
+            f"{period} ({', '.join(rows.index.get_level_values(1)[rows[period]])})"
+            for period in rows.columns[rows.any()]
+        ]
+        logger.warning(
+            "No %s data is available for %s in %s: the statement reports 0 where its other periods report a "
+            "value, so it is left out.",
+            statement_name,
+            ticker,
+            ", ".join(periods),
+        )
+
+    return statement.mask(unreported)
+
+
 def add_basket_total(
     statement: pd.DataFrame, tickers: list[str], not_summed: list[str]
 ) -> pd.DataFrame:
@@ -1525,9 +1690,13 @@ def add_basket_total(
     basket) can be analysed as if it were one: its financial statements are the sums of
     theirs, and every ratio calculated from them is the ratio of those sums.
 
-    A figure of the Total is missing for a period when a ticker has no value for it, or no
-    statement at all, as the sum of the others would understate the basket. Figures that do not add up across
-    companies (per-share amounts and share counts) are left empty.
+    Each period sums the tickers that have a statement for it: a company that has not reported
+    its latest quarter yet, or has no statements at all, is left out of the periods it lacks,
+    and a warning names it with those periods. Within a period, a figure missing for one of the
+    tickers that report it leaves that figure of the Total empty, as the other figures of the
+    Total include that ticker: a net income without it over a revenue with it would be no margin
+    of the basket. Figures that do not add up across companies (per-share amounts and share
+    counts) are left empty.
 
     Notes: All the figures must be in the same currency.
 
@@ -1541,11 +1710,33 @@ def add_basket_total(
         pd.DataFrame: The financial statement with the Total added after the tickers.
     """
     figures = statement.loc[statement.index.get_level_values(0).isin(tickers)]
-    total = figures.groupby(level=1, sort=False).sum(min_count=len(tickers))
+    reported = (
+        figures.notna()
+        .groupby(level=0)
+        .any()
+        .reindex(index=tickers, columns=statement.columns, fill_value=False)
+    )
+    complete = (
+        figures.notna().groupby(level=1, sort=False).sum().eq(reported.sum(), axis=1)
+    )
+    total = figures.groupby(level=1, sort=False).sum(min_count=1).where(complete)
     total.loc[total.index.isin(not_summed)] = np.nan
     total.index = pd.MultiIndex.from_product(
         [["Total"], total.index], names=statement.index.names
     )
+
+    left_out = [
+        f"{ticker} ({'every period' if not periods.any() else ', '.join(map(str, statement.columns[~periods]))})"
+        for ticker, periods in reported.iterrows()
+        if not periods.all()
+    ]
+
+    if left_out and reported.any().any():
+        logger.warning(
+            "The Total of the basket leaves out the tickers without a statement for a period, so it is the sum "
+            "of the other tickers there: %s.",
+            ", ".join(left_out),
+        )
 
     return pd.concat([statement, total])
 

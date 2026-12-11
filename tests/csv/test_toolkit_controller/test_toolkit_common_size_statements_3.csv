@@ -1,0 +1,79 @@
+,,2020,2021,2022,2023
+AAPL,Net Income,0.2091,0.2588,0.2531,0.2531
+AAPL,Depreciation and Amortization,0.0403,0.0308,0.0282,0.0301
+AAPL,Deferred Income Tax,-0.0008,-0.0131,0.0023,0.0
+AAPL,Stock Based Compensation,0.0249,0.0216,0.0229,0.0283
+AAPL,Change in Working Capital,0.0207,-0.0134,0.003,-0.0172
+AAPL,Change in Accounts Receivables,0.0309,-0.0383,-0.0237,-0.0011
+AAPL,Change in Inventory,-0.0005,-0.0072,0.0038,-0.0042
+AAPL,Change in Accounts Payables,-0.0148,0.0337,0.024,-0.0049
+AAPL,Change in Other Working Capital,0.0051,-0.0015,-0.001,-0.0069
+AAPL,Other Non Cash Items,-0.0004,-0.0004,0.0003,-0.0058
+AAPL,Cash Flow from Operations,0.2939,0.2844,0.3098,0.2884
+AAPL,"Property, Plant and Equipment",-0.0266,-0.0303,-0.0272,-0.0286
+AAPL,Acquisitions,-0.0056,-0.0001,-0.0008,0.0
+AAPL,Purchases of Investments,-0.4187,-0.2995,-0.1951,-0.077
+AAPL,Sales of Investments,0.4386,0.2911,0.1708,0.1187
+AAPL,Other Investing Activities,-0.0033,-0.0011,-0.0053,-0.0035
+AAPL,Cash Flow from Investing,-0.0156,-0.0398,-0.0567,0.0097
+AAPL,Net Debt Issued,0.0091,0.0318,-0.0103,-0.0258
+AAPL,Long Term Debt Issued,0.0126,0.0318,-0.0103,-0.0155
+AAPL,Short Term Debt Issued,-0.0035,0.0028,0.01,-0.0104
+AAPL,Net Stock Issued,-0.2636,-0.2529,-0.2267,-0.2023
+AAPL,Net Common Stock Issued,-0.2636,-0.235,-0.2267,-0.2023
+AAPL,Common Stock Issued,0.0032,0.003,0.0,0.0
+AAPL,Common Stock Purchased,-0.2636,-0.235,-0.2267,-0.2023
+AAPL,Net Preferred Stock Issued,0.0,-0.0179,0.0,0.0
+AAPL,Common Dividends Paid,-0.0513,-0.0395,-0.0376,-0.0392
+AAPL,Preferred Dividends Paid,0.0,0.0,0.0,0.0
+AAPL,Dividends Paid,-0.0513,-0.0395,-0.0376,-0.0392
+AAPL,Other Financing Activities,-0.0105,0.0055,-0.0062,-0.0157
+AAPL,Cash Flow from Financing,-0.3163,-0.2552,-0.2809,-0.283
+AAPL,Forex Changes on Cash,0.0,0.0,0.0,0.0
+AAPL,Net Change in Cash,-0.038,-0.0106,-0.0278,0.015
+AAPL,Cash End of Period,0.1449,0.0982,0.0633,0.0802
+AAPL,Cash Beginning of Period,0.183,0.1088,0.0911,0.0652
+AAPL,Operating Cash Flow,0.2939,0.2844,0.3098,0.2884
+AAPL,Capital Expenditure,-0.0266,-0.0303,-0.0272,-0.0286
+AAPL,Free Cash Flow,0.2673,0.2541,0.2826,0.2598
+AAPL,Income Taxes Paid,0.0346,0.0694,0.0496,0.0487
+AAPL,Interest Paid,0.0109,0.0073,0.0073,0.0099
+MSFT,Net Income,0.3096,0.3645,0.3669,0.3415
+MSFT,Depreciation and Amortization,0.0895,0.0695,0.0729,0.0654
+MSFT,Deferred Income Tax,-0.0253,-0.0009,-0.0288,-0.0286
+MSFT,Stock Based Compensation,0.037,0.0364,0.0378,0.0454
+MSFT,Change in Working Capital,0.015,-0.0056,0.0022,-0.0113
+MSFT,Change in Accounts Receivables,-0.018,-0.0386,-0.0345,-0.0193
+MSFT,Change in Inventory,0.0012,-0.0044,-0.0057,0.0059
+MSFT,Change in Accounts Payables,0.0211,0.0166,0.0148,-0.0128
+MSFT,Change in Other Working Capital,0.0108,0.0207,0.0275,0.015
+MSFT,Other Non Cash Items,-0.0015,-0.0074,-0.0021,0.0009
+MSFT,Cash Flow from Operations,0.4243,0.4565,0.4491,0.4133
+MSFT,"Property, Plant and Equipment",-0.108,-0.1227,-0.1205,-0.1326
+MSFT,Acquisitions,-0.0176,-0.053,-0.1112,-0.0079
+MSFT,Purchases of Investments,-0.5397,-0.3744,-0.1334,-0.1777
+MSFT,Sales of Investments,0.5885,0.3915,0.2264,0.2259
+MSFT,Other Investing Activities,-0.0087,-0.0055,-0.0142,-0.0147
+MSFT,Cash Flow from Investing,-0.0855,-0.1641,-0.1529,-0.107
+MSFT,Net Debt Issued,-0.0386,-0.0223,-0.0455,-0.013
+MSFT,Long Term Debt Issued,-0.0386,-0.0223,-0.0455,-0.013
+MSFT,Short Term Debt Issued,0.0,0.0,0.0,0.0
+MSFT,Net Stock Issued,-0.1512,-0.1528,-0.1556,-0.0962
+MSFT,Net Common Stock Issued,-0.1512,-0.1528,-0.1556,-0.0962
+MSFT,Common Stock Issued,0.0094,0.0101,0.0093,0.0088
+MSFT,Common Stock Purchased,-0.1606,-0.1629,-0.1649,-0.105
+MSFT,Net Preferred Stock Issued,0.0,0.0,0.0,0.0
+MSFT,Common Dividends Paid,-0.1058,-0.0983,-0.0915,-0.0934
+MSFT,Preferred Dividends Paid,0.0,0.0,0.0,0.0
+MSFT,Dividends Paid,-0.1058,-0.0983,-0.0915,-0.0934
+MSFT,Other Financing Activities,-0.0262,-0.015,-0.0044,-0.0047
+MSFT,Cash Flow from Financing,-0.3219,-0.2885,-0.2969,-0.2073
+MSFT,Forex Changes on Cash,-0.0014,-0.0002,-0.0007,-0.0009
+MSFT,Net Change in Cash,0.0155,0.0039,-0.0015,0.098
+MSFT,Cash End of Period,0.0949,0.0846,0.0703,0.1638
+MSFT,Cash Beginning of Period,0.0794,0.0808,0.0717,0.0657
+MSFT,Operating Cash Flow,0.4243,0.4565,0.4491,0.4133
+MSFT,Capital Expenditure,-0.108,-0.1227,-0.1205,-0.1326
+MSFT,Free Cash Flow,0.3163,0.3339,0.3286,0.2807
+MSFT,Income Taxes Paid,0.0,0.0,0.0,0.0
+MSFT,Interest Paid,0.0,0.0,0.0,0.0

@@ -1332,6 +1332,40 @@ def trailing_sum(frame: pd.DataFrame, trailing: int | None) -> pd.DataFrame:
     )
 
 
+def common_size_statement(
+    statement: pd.DataFrame,
+    base: pd.DataFrame,
+    not_amounts: Iterable[str] = (),
+) -> pd.DataFrame:
+    """
+    Divides every line of a financial statement by a base of the same ticker and period, such
+    as the revenue or the total assets, for a common-size statement (vertical analysis).
+
+    A period whose base is zero or missing has no shares (NaN), and lines that are no amounts
+    (share counts, per-share figures, tax rates) are left out, as a share of the base means
+    nothing for them.
+
+    Args:
+        statement (pd.DataFrame): The statement, with the tickers and the line items as its
+            index and the periods as its columns.
+        base (pd.DataFrame): The base per ticker (index) and period (columns).
+        not_amounts (Iterable[str]): The line items left out. Defaults to none.
+
+    Returns:
+        pd.DataFrame: Each line of the statement as a decimal share of its base.
+    """
+    statement = statement.drop(index=list(not_amounts), level=1, errors="ignore")
+    denominator = (
+        base.reindex(
+            index=statement.index.get_level_values(0), columns=statement.columns
+        )
+        .astype(float)
+        .where(lambda values: values != 0)
+    )
+
+    return statement.astype(float) / denominator.to_numpy()
+
+
 def consensus_estimates(
     analyst_estimates: pd.DataFrame,
     min_analysts: int | None,

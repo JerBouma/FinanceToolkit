@@ -436,19 +436,36 @@ def test_factor_returns_join_every_factor_on_its_own_history(monkeypatch):
         index=late,
     )
     momentum = pd.DataFrame({"Mom": [0.006, 0.007, 0.008]}, index=early[1:])
+    urls = []
+
+    def read(dataset):
+        def fake(url):
+            urls.append(url.rsplit("/", 1)[-1])
+            return dataset
+
+        return fake
+
     monkeypatch.setattr(
-        performance_model,
-        "obtain_fama_and_french_three_factor_dataset",
-        lambda region: three,
+        performance_model, "obtain_fama_and_french_three_factor_dataset", read(three)
     )
+    monkeypatch.setattr(performance_model, "obtain_fama_and_french_dataset", read(five))
     monkeypatch.setattr(
-        performance_model, "obtain_fama_and_french_dataset", lambda region: five
-    )
-    monkeypatch.setattr(
-        performance_model, "obtain_carhart_momentum_dataset", lambda region: momentum
+        performance_model, "obtain_carhart_momentum_dataset", read(momentum)
     )
 
     factors = performance_model.obtain_factor_returns_dataset("Europe")
+    performance_model.obtain_factor_returns_dataset("Europe", monthly=True)
+
+    # The daily files, then the monthly ones, whose long-short returns are not the daily
+    # ones compounded.
+    assert urls == [
+        "Europe_3_Factors_Daily_CSV.zip",
+        "Europe_5_Factors_Daily_CSV.zip",
+        "Europe_Mom_Factor_Daily_CSV.zip",
+        "Europe_3_Factors_CSV.zip",
+        "Europe_5_Factors_CSV.zip",
+        "Europe_Mom_Factor_CSV.zip",
+    ]
 
     assert list(factors.columns) == ["Mkt-RF", "SMB", "HML", "RMW", "CMA", "MOM", "RF"]
     # The market, value and risk-free rate reach back as far as the three factor file; SMB is
@@ -460,3 +477,62 @@ def test_factor_returns_join_every_factor_on_its_own_history(monkeypatch):
 
     with pytest.raises(ValueError, match="region must be one of"):
         performance_model.obtain_factor_returns_dataset("Mars")
+
+
+MONTHLY_FACTOR_FILE = (
+    "This file was created using the 202610 CRSP database.\n\n"
+    ",Mkt-RF,SMB,HML,RF\n"
+    "193207,  33.84,   3.92,  29.48,   0.03\n"
+    "193208,  37.12,  -0.48,  34.20,   0.03\n\n"
+    " Annual Factors: January-December \n"
+    ",Mkt-RF,SMB,HML,RF\n"
+    "  1932,  -1.28,   4.42,   7.17,   0.88\n\n"
+    "Copyright 2026 Eugene F. Fama and Kenneth R. French\n"
+)
+
+
+def test_monthly_factor_files_are_read_without_their_annual_block():
+    factors = performance_model.read_factor_file(zipped(MONTHLY_FACTOR_FILE))
+
+    # The monthly block only: the annual one below it would add a year as a month.
+    assert list(factors.index.astype(str)) == ["1932-07", "1932-08"]
+    assert factors.index.freqstr == "M"
+    assert factors.loc[pd.Period("1932-08", "M"), "HML"] == pytest.approx(0.342)
+
+
+def test_every_region_has_monthly_factor_files():
+    for region in performance_model.FACTOR_REGIONS:
+        for kind in ("five", "three", "momentum"):
+            daily = performance_model.factor_url(region, kind)
+            monthly = performance_model.factor_url(region, f"{kind}_monthly")
+            assert monthly.endswith("_CSV.zip") and "aily" not in monthly
+            assert monthly != daily
+
+
+def test_long_short_returns_follow_the_factor_definitions():
+    returns = pd.DataFrame(
+        {
+            "SMALL LoBM": [0.01],
+            "ME1 BM2": [0.5],
+            "SMALL HiBM": [0.04],
+            "BIG LoBM": [0.02],
+            "ME2 BM2": [0.5],
+            "BIG HiBM": [0.03],
+        }
+    )
+    legs = performance_model.LONG_SHORT_PORTFOLIOS["size_book_to_market_6"]
+
+    result = performance_model.get_long_short_returns(
+        returns, legs["long"], legs["short"], legs["names"]
+    )
+
+    # The middle portfolios are in neither leg.
+    assert result.iloc[0].to_dict() == pytest.approx(
+        {
+            "HML": 0.035 - 0.015,
+            "HML Small": 0.03,
+            "HML Big": 0.01,
+            "Value": 0.035,
+            "Growth": 0.015,
+        }
+    )

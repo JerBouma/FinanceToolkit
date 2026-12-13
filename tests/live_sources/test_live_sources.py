@@ -907,6 +907,19 @@ SOURCES = {
         for region in performance_model.FACTOR_REGIONS
         if region != "United States"
     },
+    # The monthly factor files of every region, the source of the monthly and coarser factor
+    # returns.
+    **{
+        f"Kenneth French {region} monthly factors": (
+            lambda region=region: performance_model.obtain_factor_returns_dataset(
+                region, monthly=True
+            ),
+            "MOM",
+            "monthly",
+            (-0.6, 0.6),
+        )
+        for region in performance_model.FACTOR_REGIONS
+    },
     # The portfolio files of the library, each in its value-weighted and equal-weighted block.
     **{
         f"Kenneth French {portfolios} {weighting}-weighted portfolios": (

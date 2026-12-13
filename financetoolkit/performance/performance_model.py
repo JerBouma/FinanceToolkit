@@ -930,29 +930,56 @@ def factor_url(region: str = "United States", kind: str = "five") -> str:
     return f"{KEN_FRENCH_URL}{FACTOR_REGIONS[region][kind]}"
 
 
-def read_factor_file(zip_data: bytes) -> pd.DataFrame:
+def read_factor_file(zip_data: bytes, block: str | None = None) -> pd.DataFrame:
     """
-    Read one of Ken French's daily factor files into daily factor returns as decimals.
+    Read one of Ken French's daily factor or portfolio files into daily returns as decimals.
 
-    The header is the first line that starts with a comma (the number of description lines above
-    it differs per file), the dates are YYYYMMDD (padded with spaces in the regional files) and
-    the values are in percent.
+    A file holds one or more blocks of returns, each a title line (such as "Average Value Weighted
+    Returns -- Daily"), a header line that starts with a comma and a row per day, and ends at the
+    first empty line. The number of description lines above the first block differs per file, the
+    dates are YYYYMMDD (padded with spaces in the regional files), the values are in percent and
+    -99.99 or -999 mark a missing value.
 
     Args:
         zip_data (bytes): The ZIP file.
+        block (str | None, optional): The start of the title line of the block to read, such as
+            "Average Equal Weighted Returns". Defaults to None, which reads the first block.
 
     Returns:
-        pd.DataFrame: The factors as decimals, indexed by day.
+        pd.DataFrame: The returns as decimals, indexed by day.
     """
     with zipfile.ZipFile(io.BytesIO(zip_data)) as zip_file:
         text = zip_file.open(zip_file.namelist()[0]).read().decode("latin-1")
 
     lines = text.splitlines()
+    first_line = (
+        0
+        if block is None
+        else next(
+            number
+            for number, line in enumerate(lines)
+            if line.strip().startswith(block)
+        )
+    )
     header = next(
-        number for number, line in enumerate(lines) if line.lstrip().startswith(",")
+        number
+        for number in range(first_line, len(lines))
+        if lines[number].lstrip().startswith(",")
+    )
+    # A block ends at the first empty line, so the next block (the equal-weighted returns after
+    # the value-weighted ones) never repeats the dates of this one.
+    last_line = next(
+        (
+            number
+            for number in range(header + 1, len(lines))
+            if not lines[number].strip()
+        ),
+        len(lines),
     )
     dataset = pd.read_csv(
-        io.StringIO("\n".join(lines[header:])), index_col=0, skipinitialspace=True
+        io.StringIO("\n".join(lines[header:last_line])),
+        index_col=0,
+        skipinitialspace=True,
     )
     dataset.index = dataset.index.astype(str).str.strip()
     dataset = dataset[dataset.index.str.fullmatch(r"\d{8}")]
@@ -961,7 +988,7 @@ def read_factor_file(zip_data: bytes) -> pd.DataFrame:
     dataset = dataset.apply(pd.to_numeric, errors="coerce")
     dataset = dataset.mask(dataset.isin(MISSING_FACTOR_VALUES)).dropna(how="all")
 
-    # Ken French publishes the factors in percent while returns are decimals.
+    # Ken French publishes the returns in percent while returns are decimals.
     dataset = dataset / 100
     dataset.index = pd.to_datetime(dataset.index, format="%Y%m%d").to_period(freq="D")
     dataset.index.name = "Date"
@@ -1146,6 +1173,123 @@ def obtain_carhart_momentum_dataset(
         )
 
     return momentum_dataset
+
+
+# The factors of every region as get_factor_returns names them: the five factors, the momentum
+# factor and the risk-free rate.
+FACTOR_RETURN_COLUMNS = ["Mkt-RF", "SMB", "HML", "RMW", "CMA", "MOM", "RF"]
+
+
+def obtain_factor_returns_dataset(region: str = "United States") -> pd.DataFrame:
+    """
+    Obtain the daily returns of the Fama and French five factors, the momentum factor and the
+    risk-free rate of a region, each over the whole history Ken French publishes for it.
+
+    The market (Mkt-RF), value (HML) and risk-free rate (RF) are taken from the three factor file,
+    which holds the same values as the five factor file and starts earlier for the United States
+    (July 1926 rather than July 1963). The size (SMB), profitability (RMW) and investment (CMA)
+    factors are those of the five factor file, as SMB differs between the two files. The momentum
+    factor comes from the region's momentum file, which names it "Mom" for the United States and
+    "WML" (winners minus losers) for the other regions; both are named MOM here. Every factor keeps
+    its own history: a factor is NaN on the days before its file starts.
+
+    Args:
+        region (str, optional): The region of the factors. Options are: "United States",
+            "Developed", "Developed ex US", "Europe", "Japan", "Asia Pacific ex Japan",
+            "North America". Defaults to "United States".
+
+    Returns:
+        pd.DataFrame: The daily Mkt-RF, SMB, HML, RMW, CMA, MOM and RF returns as decimals.
+    """
+    check_option("region", region, FACTOR_REGIONS)
+
+    three_factors = obtain_fama_and_french_three_factor_dataset(region=region)
+    five_factors = obtain_fama_and_french_dataset(region=region)
+    momentum = obtain_carhart_momentum_dataset(region=region)
+
+    factor_returns = pd.concat(
+        [
+            three_factors[["Mkt-RF", "HML", "RF"]],
+            five_factors[["SMB", "RMW", "CMA"]],
+            momentum["Mom"].rename("MOM"),
+        ],
+        axis=1,
+    ).sort_index()
+
+    return factor_returns[FACTOR_RETURN_COLUMNS]
+
+
+# The portfolio sets of Ken French's library with their daily files: the 49 industry portfolios
+# and the six portfolios formed on size and book-to-market and on size and the prior (2-12)
+# return. The library publishes these daily files for U.S. stocks only.
+FAMA_AND_FRENCH_PORTFOLIOS = {
+    "industries_49": "49_Industry_Portfolios_daily_CSV.zip",
+    "size_book_to_market_6": "6_Portfolios_2x3_daily_CSV.zip",
+    "size_momentum_6": "6_Portfolios_ME_Prior_12_2_Daily_CSV.zip",
+}
+
+# The title of the block of every weighting within a portfolio file. The size and book-to-market
+# file also holds the number of firms and their average size in later blocks.
+PORTFOLIO_WEIGHTINGS = {
+    "value": "Average Value Weighted Returns",
+    "equal": "Average Equal Weighted Returns",
+}
+
+
+def obtain_fama_and_french_portfolios(
+    portfolios: str = "industries_49", weighting: str = "value"
+) -> pd.DataFrame:
+    """
+    Obtain the daily returns of a set of Ken French's U.S. stock portfolios: the 49 industry
+    portfolios, the six portfolios formed on size and book-to-market or the six portfolios
+    formed on size and the prior (2-12) return.
+
+    Every file holds the value-weighted returns followed by the equal-weighted returns, each
+    block with its own header; only the block of the weighting asked for is read. A portfolio
+    without stocks on a day (an industry before its first company listed) is NaN on that day.
+
+    Args:
+        portfolios (str, optional): The set of portfolios. Options are: "industries_49" (49
+            industry portfolios), "size_book_to_market_6" (six portfolios formed on size and
+            book-to-market), "size_momentum_6" (six portfolios formed on size and the prior
+            (2-12) return). Defaults to "industries_49".
+        weighting (str, optional): How the stocks within a portfolio are weighted. Options are:
+            "value" (by market capitalization), "equal" (equally). Defaults to "value".
+
+    Returns:
+        pd.DataFrame: The daily returns of the portfolios as decimals, under Ken French's own
+        portfolio names.
+    """
+    check_option("portfolios", portfolios, FAMA_AND_FRENCH_PORTFOLIOS)
+    check_option("weighting", weighting, PORTFOLIO_WEIGHTINGS)
+
+    portfolio_url = f"{KEN_FRENCH_URL}{FAMA_AND_FRENCH_PORTFOLIOS[portfolios]}"
+    # One file holds both weightings, so each is cached under its own entity.
+    entity = f"{portfolio_url}#{weighting}"
+
+    cache = get_active_cache()
+
+    if cache is not None:
+        cached_dataset = cache.get(
+            source=policy_model.KEN_FRENCH, dataset="portfolios_decimal", entity=entity
+        )
+
+        if cached_dataset is not None:
+            return cached_dataset
+
+    portfolio_dataset = read_factor_file(
+        download_factor_file(portfolio_url), PORTFOLIO_WEIGHTINGS[weighting]
+    )
+
+    if cache is not None and not portfolio_dataset.empty:
+        cache.set(
+            source=policy_model.KEN_FRENCH,
+            dataset="portfolios_decimal",
+            entity=entity,
+            data=portfolio_dataset,
+        )
+
+    return portfolio_dataset
 
 
 def get_factor_asset_correlations(

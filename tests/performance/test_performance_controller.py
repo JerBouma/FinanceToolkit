@@ -2830,3 +2830,145 @@ def test_a_smoothing_index_beyond_the_history_is_explained(performance_module, c
         "No smoothing index data is available for AAPL, MSFT: the moving average of order 2 "
         "needs 6 yearly returns. There are 4 for each."
     ) in caplog.text
+
+
+def _data_library_sample() -> pd.DataFrame:
+    """Daily returns in the layout of Ken French's files: a later start for one column."""
+    days = pd.bdate_range("1926-07-01", "1926-09-30").to_period("D")
+    rng = np.random.default_rng(1)
+    sample = pd.DataFrame(
+        rng.normal(0.0005, 0.01, (len(days), 3)).round(4),
+        index=days,
+        columns=["Agric", "Hlth", "Softw"],
+    )
+    # An industry without stocks before August keeps its own, shorter history.
+    sample.loc[: pd.Period("1926-07-31", "D"), "Hlth"] = np.nan
+    return sample
+
+
+def _data_library_performance(default_start_date: bool, start_date: str) -> Performance:
+    days = pd.bdate_range("2024-01-01", "2024-12-31").to_period("D")
+    daily = pd.DataFrame(
+        {("Return", "A"): 0.001, ("Adj Close", "A"): 100.0}, index=days
+    )
+    return Performance(
+        tickers=["A"],
+        historical_data={"daily": daily},
+        risk_free_rate_data={"daily": pd.Series(0.04, index=days)},
+        start_date=start_date,
+        end_date="2026-12-31",
+        rounding=None,
+        default_start_date=default_start_date,
+    )
+
+
+def test_get_fama_and_french_portfolios(recorder, monkeypatch):
+    sample = _data_library_sample()
+    asked = []
+
+    def fake_portfolios(portfolios, weighting):
+        asked.append((portfolios, weighting))
+        return sample
+
+    monkeypatch.setattr(
+        performance_model, "obtain_fama_and_french_portfolios", fake_portfolios
+    )
+    performance = _data_library_performance(True, "2021-12-31")
+
+    daily = performance.get_fama_and_french_portfolios()
+    monthly = performance.get_fama_and_french_portfolios(
+        "size_book_to_market_6", weighting="equal", period="monthly"
+    )
+    whole = performance.get_fama_and_french_portfolios(period="all")
+    recorder.capture(daily.iloc[[0, 1, 22, 23, -1]])
+    recorder.capture(monthly)
+    recorder.capture(whole)
+
+    assert asked[:2] == [
+        ("industries_49", "value"),
+        ("size_book_to_market_6", "equal"),
+    ]
+    # Without a start date of its own the Toolkit's default (five years back) does not cut
+    # the history: the returns start where the file starts.
+    assert str(daily.index[0]) == "1926-07-01"
+    pd.testing.assert_frame_equal(daily, sample, check_freq=False)
+    # Every portfolio compounds its own days; Hlth has none in July.
+    july = pd.Period("1926-07", "M")
+    assert monthly.loc[july, "Agric"] == pytest.approx(
+        (1 + sample["Agric"].loc["1926-07"]).prod() - 1
+    )
+    assert np.isnan(monthly.loc[july, "Hlth"])
+    # The whole range is named after the dates of the returns, not the tickers' prices.
+    assert list(whole.index) == ["1926-07-01 to 1926-09-30"]
+
+    cumulative = performance.get_fama_and_french_portfolios(cumulative=True)
+    assert cumulative["Agric"].iloc[-1] == pytest.approx((1 + sample["Agric"]).prod())
+    assert cumulative["Hlth"].first_valid_index() == pd.Period("1926-08-02", "D")
+
+    # A start date given to the Toolkit is where the returns start.
+    given = _data_library_performance(False, "1926-09-01")
+    assert str(given.get_fama_and_french_portfolios().index[0]) == "1926-09-01"
+
+
+def test_get_factor_returns(recorder, monkeypatch):
+    sample = _data_library_sample()
+    factors = pd.DataFrame(
+        {
+            "Mkt-RF": sample["Agric"],
+            "SMB": sample["Hlth"],
+            "HML": sample["Softw"],
+            "RMW": sample["Hlth"],
+            "CMA": sample["Hlth"],
+            "MOM": sample["Agric"] / 2,
+            "RF": 0.0001,
+        }
+    )
+    regions = []
+
+    def fake_factor_returns(region):
+        regions.append(region)
+        return factors
+
+    monkeypatch.setattr(
+        performance_model, "obtain_factor_returns_dataset", fake_factor_returns
+    )
+    performance = _data_library_performance(True, "2021-12-31")
+
+    recorder.capture(performance.get_factor_returns(period="monthly"))
+    recorder.capture(
+        performance.get_factor_returns(["HML", "MOM"], region="Europe", period="all")
+    )
+
+    assert regions == ["United States", "Europe"]
+    single = performance.get_factor_returns("SMB")
+    assert list(single.columns) == ["SMB"]
+    # Only the days the factor has: SMB starts in August.
+    assert str(single.index[0]) == "1926-08-02"
+
+    with pytest.raises(
+        InvalidArgumentError, match="factors_to_calculate must be one of"
+    ):
+        performance.get_factor_returns("UMD")
+    with pytest.raises(InvalidArgumentError, match="period"):
+        performance.get_factor_returns(period="intraday")
+
+
+def test_factor_correlations_over_the_whole_range_name_the_factor_dates(monkeypatch):
+    sample = _data_library_sample().fillna(0.0)
+    factors = pd.DataFrame(
+        {
+            "Mkt-RF": sample["Agric"],
+            "SMB": sample["Hlth"],
+            "HML": sample["Softw"],
+            "RMW": sample["Agric"] * 0.5 + sample["Softw"],
+            "CMA": sample["Softw"] - sample["Hlth"],
+            "RF": 0.0001,
+        }
+    )
+    performance = _data_library_performance(False, "1900-01-01")
+    performance._fama_and_french_datasets = {"United States": factors}
+
+    correlations = performance.get_factor_correlations(period="all")
+
+    # The tickers' prices start in 2024, the factors measured in 1926.
+    assert set(correlations.index.get_level_values(0)) == {"1926-07-01 to 1926-09-30"}

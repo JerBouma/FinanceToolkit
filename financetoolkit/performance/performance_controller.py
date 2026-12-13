@@ -56,6 +56,7 @@ from financetoolkit.utilities.statistics_model import (
     apply_rounding,
     convert_annualized_rate_to_period,
     finalize_dataset,
+    record_whole_range_dates,
     to_multi_index,
     to_period_index,
     warn_about_short_histories,
@@ -130,6 +131,7 @@ class Performance:
         currency_returns_function: (
             Callable[[], tuple[pd.DataFrame, pd.DataFrame, list[str]]] | None
         ) = None,
+        default_start_date: bool = False,
     ):
         """
         Initializes the Performance Controller Class.
@@ -167,6 +169,10 @@ class Performance:
                 each ticker is listed in, the daily returns in the currency of the Toolkit (of the
                 same prices) and the tickers listed in that currency. Defaults to None, the
                 historical data is as listed.
+            default_start_date (bool, optional): Whether the start date is the Toolkit's default rather
+                than a date it was given, in which case the returns of Kenneth R. French's data library
+                (`get_factor_returns`, `get_fama_and_french_portfolios`) start at the start of their files.
+                Defaults to False.
 
         As an example:
 
@@ -214,6 +220,7 @@ class Performance:
         self._rounding: int | None = rounding
         self._start_date: str | None = start_date
         self._end_date: str | None = end_date
+        self._default_start_date = default_start_date
         self._progress_bar: bool = progress_bar
         self._intraday_period: str | None = intraday_period
         self._portfolio_weights: dict | None = None
@@ -2085,6 +2092,10 @@ class Performance:
         if last_period_end is not None:
             within_range &= factor_dates <= last_period_end
 
+        # With period="all" the result is named after the dates of the factors it measured,
+        # not after the price history of the Toolkit's tickers.
+        record_whole_range_dates(factor_dataset.index[within_range])
+
         fama_and_french_period = determine_within_dataset(
             factor_dataset.loc[within_range],
             period,
@@ -2097,6 +2108,349 @@ class Performance:
         ).loc[self._start_date : self._end_date]
 
         return self._factor_correlations
+
+    def _get_data_library_returns(
+        self,
+        daily_returns: pd.DataFrame,
+        period: str,
+        cumulative: bool,
+        rounding: int | None,
+    ) -> pd.DataFrame:
+        """
+        The daily returns of Kenneth R. French's data library within the date range, compounded
+        into the returns of every period. Without a start date given to the Toolkit they start
+        at the start of the file.
+
+        Args:
+            daily_returns (pd.DataFrame): The daily returns as decimals.
+            period (str): The period, daily, weekly, monthly, quarterly, yearly or all.
+            cumulative (bool): Whether to return the growth of 1 over the date range.
+            rounding (int | None): The rounding, None for the Toolkit's.
+
+        Returns:
+            pd.DataFrame: The returns per period.
+        """
+        check_period(
+            period,
+            ("daily", "weekly", "monthly", "quarterly", "yearly", WHOLE_RANGE_PERIOD),
+        )
+
+        start_date = None if self._default_start_date else self._start_date
+        daily_returns = daily_returns.loc[start_date : self._end_date].dropna(how="all")
+
+        # With period="all" the result is named after the dates of these returns, not after the
+        # price history of the Toolkit's tickers.
+        record_whole_range_dates(daily_returns.index)
+
+        period_returns = (
+            daily_returns
+            if period == "daily"
+            else performance_model.get_returns(daily_returns, period)
+        )
+
+        if cumulative:
+            # Each column compounds from its own first return; the dates before it stay empty.
+            period_returns = (1 + period_returns).cumprod()
+
+        return apply_rounding(
+            period_returns, rounding if rounding is not None else self._rounding
+        )
+
+    @handle_errors
+    @transform_result
+    def get_factor_returns(
+        self,
+        factors_to_calculate: str | list[str] | None = None,
+        region: str = "United States",
+        period: str = "daily",
+        cumulative: bool = False,
+        rounding: int | None = None,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Obtain the factor returns of Kenneth R. French's data library: the returns of the Fama and French
+        five factors, the momentum factor and the risk-free rate of a region, each over the whole history
+        published for it.
+
+        A factor is the return of a portfolio that is long the stocks with much of a characteristic and short
+        those with little of it, so its return is the premium the characteristic earned. The factors are the
+        market (Mkt-RF, the return of the market over the one-month Treasury bill), size (SMB, small minus big
+        companies), value (HML, high minus low book-to-market), profitability (RMW, robust minus weak operating
+        profitability), investment (CMA, conservative minus aggressive investment) and momentum (MOM, the
+        stocks with the highest returns over the prior twelve months, skipping the last one, minus those with
+        the lowest). The risk-free rate (RF) is the return of the one-month U.S. Treasury bill.
+
+        Ken French publishes the factors of the United States and of six international regions (Developed,
+        Developed ex US, Europe, Japan, Asia Pacific ex Japan and North America). The U.S. market, value and
+        risk-free returns start in July 1926, momentum in November 1926 and size, profitability and investment
+        in July 1963; the regional factors start in July 1990 and their momentum in November 1990. Each factor
+        keeps its own history, so a factor is empty (NaN) on the dates before it starts.
+
+        The formula for the return of a period and the cumulative return is as follows:
+
+        - Period Return = prod(i=1..N, 1 + Daily Return_i) - 1
+        - Cumulative Return = prod(j=1..M, 1 + Period Return_j)
+
+        Where N is the number of daily returns in the period and M the number of periods so far. A long-short factor compounded this way is the
+        return of a position that is rebalanced daily, which differs slightly from the monthly factor files
+        Ken French builds from monthly portfolio returns.
+
+        For more information, see the following papers:
+
+        - Fama, E.F. and French, K.R. (1993). "Common Risk Factors in the Returns on Stocks and Bonds."
+          Journal of Financial Economics, 33(1), 3-56.
+        - Jegadeesh, N. and Titman, S. (1993). "Returns to Buying Winners and Selling Losers: Implications for
+          Stock Market Efficiency." Journal of Finance, 48(1), 65-91.
+        - Carhart, M.M. (1997). "On Persistence in Mutual Fund Performance." Journal of Finance, 52(1), 57-82.
+        - Fama, E.F. and French, K.R. (2012). "Size, Value, and Momentum in International Stock Returns."
+          Journal of Financial Economics, 105(3), 457-472.
+        - Fama, E.F. and French, K.R. (2015). "A Five-Factor Asset Pricing Model." Journal of
+          Financial Economics, 116(1), 1-22.
+
+        Data source:
+        - Kenneth R. French Data Library, Fama/French 5 Factors (2x3) [Daily] (F-F_Research_Data_5_Factors_2x3_daily):
+          https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/Data_Library/f-f_5_factors_2x3.html
+        - Kenneth R. French Data Library, Fama/French 3 Factors [Daily] (F-F_Research_Data_Factors_daily):
+          https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/Data_Library/f-f_factors.html
+        - Kenneth R. French Data Library, Momentum Factor (Mom) [Daily] (F-F_Momentum_Factor_daily):
+          https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/Data_Library/det_mom_factor_daily.html
+        - Kenneth R. French Data Library, Developed and regional 5 Factors and Momentum Factor [Daily]:
+          https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/data_library.html
+
+        Args:
+            factors_to_calculate (str | list[str] | None, optional): A factor or a list of factors to return.
+                Options are: "Mkt-RF" (market), "SMB" (size), "HML" (value), "RMW" (profitability), "CMA"
+                (investment), "MOM" (momentum), "RF" (risk-free rate). Defaults to None, which returns all seven.
+            region (str, optional): The region whose factors to return. Options are: "United States",
+                "Developed", "Developed ex US", "Europe", "Japan", "Asia Pacific ex Japan", "North America".
+                Defaults to "United States".
+            period (str, optional): The period of the returns, compounded from the daily returns. Options are:
+                "daily", "weekly", "monthly", "quarterly", "yearly", "all" (one return over the whole date range).
+                Defaults to "daily".
+            cumulative (bool, optional): Whether to return the cumulative return as the growth of 1 over the date
+                range (each column from its own first return) instead of the return of every period. Defaults to
+                False.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None,
+                which uses the rounding of the Toolkit (4 unless set otherwise).
+            transform (str | list[str] | None, optional): Time series steps applied in order to the returns,
+                such as "sma:12" (moving average), "zscore:60" or "compound" (the cumulative return), or with
+                cumulative=True "drawdown" (the fall of the growth of 1 from its running peak). Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The factor returns as decimals, a column per factor and a row per period.
+
+        Notes:
+        - Every region's factors are U.S. dollar returns, with the U.S. one-month Treasury bill as the
+        risk-free rate.
+        - The market, value and risk-free returns come from the three factor file, which holds the same values
+        as the five factor file and starts earlier for the United States. SMB is that of the five factor file
+        (the average of its size legs of the book-to-market, profitability and investment sorts), which differs
+        from the SMB of the three factor file that `get_carhart_four_factor_model` uses.
+        - The momentum file names its factor "Mom" for the United States and "WML" (winners minus losers) for the
+        other regions; both are returned as MOM.
+        - The returns cover the whole history of the file unless the Toolkit is given a start date, from which they
+        then start; they end at the Toolkit's end date or the last month Ken French published (he updates the
+        files monthly). A period that is only partly covered (the first year of a factor) compounds the days it has.
+        - Ken French marks a missing value with -99.99 or -999, which is returned as NaN.
+        - Related measures: `get_fama_and_french_portfolios`, `get_factor_correlations`,
+        `get_fama_and_french_model`, `get_carhart_four_factor_model`.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["SPY"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2025-01-01",
+            end_date="2025-06-30",
+            benchmark_ticker=None,
+        )
+
+        toolkit.performance.get_factor_returns(period="monthly")
+        ```
+
+        Which returns:
+
+        | Date    |   Mkt-RF |     SMB |     HML |     RMW |     CMA |     MOM |     RF |
+        |:--------|---------:|--------:|--------:|--------:|--------:|--------:|-------:|
+        | 2025-01 |   0.028  | -0.0118 |  0.0157 | -0.0234 | -0.0301 |  0.0225 | 0.004  |
+        | 2025-02 |  -0.0242 | -0.0496 |  0.0502 |  0.0101 |  0.0322 | -0.0161 | 0.0038 |
+        | 2025-03 |  -0.0641 | -0.0153 |  0.0291 |  0.0205 | -0.0051 | -0.0164 | 0.0042 |
+        | 2025-04 |  -0.0082 | -0.0189 | -0.0364 | -0.0317 | -0.0246 |  0.0552 | 0.0042 |
+        | 2025-05 |   0.0604 | -0.0064 | -0.027  |  0.0117 |  0.0234 |  0.0107 | 0.0042 |
+        | 2025-06 |   0.0485 | -0.0006 | -0.0137 | -0.0301 |  0.0132 | -0.0122 | 0.004  |
+        """
+        factors_to_calculate = (
+            [factors_to_calculate]
+            if isinstance(factors_to_calculate, str)
+            else factors_to_calculate or performance_model.FACTOR_RETURN_COLUMNS
+        )
+
+        for factor in factors_to_calculate:
+            check_option(
+                "factors_to_calculate", factor, performance_model.FACTOR_RETURN_COLUMNS
+            )
+
+        factor_returns = performance_model.obtain_factor_returns_dataset(region)
+
+        return self._get_data_library_returns(
+            factor_returns[factors_to_calculate], period, cumulative, rounding
+        )
+
+    @handle_errors
+    @transform_result
+    def get_fama_and_french_portfolios(
+        self,
+        portfolios: str = "industries_49",
+        weighting: str = "value",
+        period: str = "daily",
+        cumulative: bool = False,
+        rounding: int | None = None,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Obtain the portfolio returns of Kenneth R. French's data library: the returns of the 49 industry
+        portfolios or of the six portfolios formed on size and book-to-market or on size and momentum, the U.S.
+        stock portfolios the Fama and French factors are built from and tested on.
+
+        The 49 industry portfolios of Fama and French (1997) assign every NYSE, AMEX and NASDAQ stock to an
+        industry by its four-digit SIC code at the end of June of each year. The six portfolios formed on size and
+        book-to-market are the 2x3 sort of Fama and French (1993): the stocks are split at the end of June by the
+        median NYSE market capitalization into small and big, and by the 30th and 70th NYSE percentiles of
+        book-to-market into low (growth), middle and high (value). The six portfolios formed on size and prior
+        return split the stocks every day by the median NYSE market capitalization and by the 30th and 70th NYSE
+        percentiles of their return from 250 to 21 trading days before (the prior 2-12 month return of the momentum
+        strategies of Jegadeesh and Titman (1993) and Carhart (1997)) into losers, middle and winners.
+
+        The value-weighted returns weigh the stocks of a portfolio by their market capitalization and the
+        equal-weighted returns weigh them equally. The industry and size and book-to-market portfolios start in
+        July 1926, the size and prior return portfolios in November 1926. Each portfolio keeps its own history, so
+        an industry without stocks on a date (such as Soda and Hlth in the 1920s) is empty (NaN) on that date.
+
+        The formula for the return of a period and the cumulative return is as follows:
+
+        - Period Return = prod(i=1..N, 1 + Daily Return_i) - 1
+        - Cumulative Return = prod(j=1..M, 1 + Period Return_j)
+
+        Where N is the number of daily returns in the period and M the number of periods so far.
+
+        The columns carry Ken French's own names. The 49 industries are Agric (Agriculture), Food (Food Products),
+        Soda (Candy and Soda), Beer (Beer and Liquor), Smoke (Tobacco Products), Toys (Recreation), Fun
+        (Entertainment), Books (Printing and Publishing), Hshld (Consumer Goods), Clths (Apparel), Hlth
+        (Healthcare), MedEq (Medical Equipment), Drugs (Pharmaceutical Products), Chems (Chemicals), Rubbr (Rubber
+        and Plastic Products), Txtls (Textiles), BldMt (Construction Materials), Cnstr (Construction), Steel (Steel
+        Works), FabPr (Fabricated Products), Mach (Machinery), ElcEq (Electrical Equipment), Autos (Automobiles and
+        Trucks), Aero (Aircraft), Ships (Shipbuilding and Railroad Equipment), Guns (Defense), Gold (Precious
+        Metals), Mines (Non-Metallic and Industrial Metal Mining), Coal (Coal), Oil (Petroleum and Natural Gas),
+        Util (Utilities), Telcm (Communication), PerSv (Personal Services), BusSv (Business Services), Hardw
+        (Computers), Softw (Computer Software), Chips (Electronic Equipment), LabEq (Measuring and Control
+        Equipment), Paper (Business Supplies), Boxes (Shipping Containers), Trans (Transportation), Whlsl
+        (Wholesale), Rtail (Retail), Meals (Restaurants, Hotels and Motels), Banks (Banking), Insur (Insurance),
+        RlEst (Real Estate), Fin (Trading) and Other (Almost Nothing). The size and book-to-market portfolios are
+        SMALL LoBM, ME1 BM2, SMALL HiBM, BIG LoBM, ME2 BM2 and BIG HiBM, and the size and prior return portfolios
+        SMALL LoPRIOR, ME1 PRIOR2, SMALL HiPRIOR, BIG LoPRIOR, ME2 PRIOR2 and BIG HiPRIOR, where ME1 and ME2 are
+        the small and big halves and BM2 and PRIOR2 the middle groups.
+
+        For more information, see the following papers:
+
+        - Fama, E.F. and French, K.R. (1993). "Common Risk Factors in the Returns on Stocks and Bonds."
+          Journal of Financial Economics, 33(1), 3-56.
+        - Jegadeesh, N. and Titman, S. (1993). "Returns to Buying Winners and Selling Losers: Implications for
+          Stock Market Efficiency." Journal of Finance, 48(1), 65-91.
+        - Fama, E.F. and French, K.R. (1997). "Industry Costs of Equity." Journal of Financial Economics,
+          43(2), 153-193.
+        - Carhart, M.M. (1997). "On Persistence in Mutual Fund Performance." Journal of Finance, 52(1), 57-82.
+
+        Data source:
+        - Kenneth R. French Data Library, 49 Industry Portfolios [Daily] (49_Industry_Portfolios_daily):
+          https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/Data_Library/det_49_ind_port.html
+        - Kenneth R. French Data Library, 6 Portfolios Formed on Size and Book-to-Market (2 x 3) [Daily]
+          (6_Portfolios_2x3_daily): https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/Data_Library/six_portfolios.html
+        - Kenneth R. French Data Library, 6 Portfolios Formed on Size and Momentum (2 x 3) [Daily]
+          (6_Portfolios_ME_Prior_12_2_Daily): https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/Data_Library/det_6_port_form_sz_pr_12_2_daily.html
+
+        Args:
+            portfolios (str, optional): The set of portfolios. Options are: "industries_49" (49 industry
+                portfolios), "size_book_to_market_6" (six portfolios formed on size and book-to-market),
+                "size_momentum_6" (six portfolios formed on size and the prior 2-12 month return). Defaults to
+                "industries_49".
+            weighting (str, optional): How the stocks within a portfolio are weighted. Options are: "value"
+                (value-weighted, by market capitalization), "equal" (equal-weighted). Defaults to "value".
+            period (str, optional): The period of the returns, compounded from the daily returns. Options are:
+                "daily", "weekly", "monthly", "quarterly", "yearly", "all" (one return over the whole date range).
+                Defaults to "daily".
+            cumulative (bool, optional): Whether to return the cumulative return as the growth of 1 over the date
+                range (each column from its own first return) instead of the return of every period. Defaults to
+                False.
+            rounding (int | None, optional): The number of decimals to round the results to. Defaults to None,
+                which uses the rounding of the Toolkit (4 unless set otherwise).
+            transform (str | list[str] | None, optional): Time series steps applied in order to the returns,
+                such as "sma:12" (moving average), "zscore:60" or "compound" (the cumulative return), or with
+                cumulative=True "drawdown" (the fall of the growth of 1 from its running peak). Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: The portfolio returns as decimals, a column per portfolio and a row per period.
+
+        Notes:
+        - The returns are U.S. dollar returns of U.S. stocks; Ken French publishes these daily portfolios for the
+        United States only.
+        - The returns cover the whole history of the file unless the Toolkit is given a start date, from which they
+        then start; they end at the Toolkit's end date or the last month Ken French published (he updates the
+        files monthly). A period that is only partly covered (the first year of a portfolio) compounds the days it has.
+        - Ken French marks a missing value with -99.99 or -999, which is returned as NaN.
+        - The size and value factors can be rebuilt from the six size and book-to-market portfolios: SMB is the
+        average of the three small portfolios minus the average of the three big ones and HML the average of the
+        two high book-to-market portfolios minus the average of the two low ones, the definitions of Fama and
+        French (1993) behind the three factor file.
+        - Related measures: `get_factor_returns`, `get_fama_and_french_model`.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["SPY"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2025-12-31",
+            benchmark_ticker=None,
+        )
+
+        toolkit.performance.get_fama_and_french_portfolios(
+            period="yearly", show_columns=["Hlth", "Softw", "Banks", "Oil", "Util"]
+        )
+        ```
+
+        Which returns:
+
+        | Date   |    Hlth |   Softw |   Banks |     Oil |    Util |
+        |:-------|--------:|--------:|--------:|--------:|--------:|
+        | 2021   |  0.0331 |  0.2841 |  0.2699 |  0.6116 |  0.1947 |
+        | 2022   | -0.2566 | -0.3694 | -0.1608 |  0.6522 |  0.0387 |
+        | 2023   |  0.0422 |  0.6051 |  0.1645 | -0.0188 | -0.0449 |
+        | 2024   | -0.0479 |  0.2585 |  0.3254 |  0.0164 |  0.2883 |
+        | 2025   |  0.4202 |  0.213  |  0.2575 |  0.0769 |  0.1437 |
+        """
+        portfolio_returns = performance_model.obtain_fama_and_french_portfolios(
+            portfolios, weighting
+        )
+
+        return self._get_data_library_returns(
+            portfolio_returns, period, cumulative, rounding
+        )
 
     @handle_errors
     def get_fama_and_french_model(

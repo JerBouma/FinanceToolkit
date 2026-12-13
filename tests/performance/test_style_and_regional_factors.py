@@ -338,3 +338,125 @@ def test_a_style_analysis_beyond_the_history_is_explained(caplog):
         "No style analysis data is available for AAPL: the weights of 2 styles need 3 yearly "
         "returns on dates the fund and every style have one. There are 2."
     ) in caplog.text
+
+
+# The layout of Ken French's daily portfolio files: description lines, a value-weighted block and
+# an equal-weighted block (each a title, a header starting with a comma and 8-digit dates), the
+# missing markers -99.99 and -999 and the copyright line.
+PORTFOLIO_FILE = (
+    "This file was created using the 202610 CRSP database.\n"
+    "It contains value- and equal-weighted returns for 49 industry portfolios.\n\n"
+    "Missing data are indicated by -99.99 or -999.\n\n\n"
+    "  Average Value Weighted Returns -- Daily\n"
+    ",Agric,Food,Soda\n"
+    "19260701,   0.56,  -0.07, -99.99\n"
+    "19260702,   0.29,   0.06,  -999\n"
+    "19260706,  -0.33,   0.18,   1.25\n\n\n"
+    "  Average Equal Weighted Returns -- Daily\n"
+    ",Agric,Food,Soda\n"
+    "19260701,   1.10,  -0.20, -99.99\n"
+    "19260702,  -0.40,   0.30,  -999\n"
+    "19260706,   0.05,   0.10,   2.00\n\n"
+    "Copyright 2026 Eugene F. Fama and Kenneth R. French\n"
+)
+
+
+def test_portfolio_files_are_read_per_weighting():
+    value = performance_model.read_factor_file(
+        zipped(PORTFOLIO_FILE), "Average Value Weighted Returns"
+    )
+    equal = performance_model.read_factor_file(
+        zipped(PORTFOLIO_FILE), "Average Equal Weighted Returns"
+    )
+
+    # Each block on its own: three unique days, never the dates of the other block again.
+    for returns in (value, equal):
+        assert list(returns.columns) == ["Agric", "Food", "Soda"]
+        assert returns.index.is_unique and len(returns) == 3
+        assert str(returns.index[0]) == "1926-07-01"
+        # Both missing markers are NaN, never a return of -99.99%.
+        assert returns["Soda"].iloc[:2].isna().all()
+
+    assert value.loc[pd.Period("1926-07-01", "D"), "Agric"] == pytest.approx(0.0056)
+    assert equal.loc[pd.Period("1926-07-01", "D"), "Agric"] == pytest.approx(0.011)
+    assert equal.loc[pd.Period("1926-07-06", "D"), "Soda"] == pytest.approx(0.02)
+
+    # Without a block the first one is read, as for the factor files.
+    pd.testing.assert_frame_equal(
+        performance_model.read_factor_file(zipped(PORTFOLIO_FILE)), value
+    )
+
+
+def test_portfolio_sets_are_downloaded_per_weighting(monkeypatch):
+    requested = []
+
+    class Response:
+        content = zipped(PORTFOLIO_FILE)
+
+    def fake_get_request(url, **kwargs):  # noqa: ARG001
+        requested.append(url)
+        return Response()
+
+    monkeypatch.setattr(performance_model, "get_request", fake_get_request)
+    monkeypatch.setattr(performance_model, "_factor_files", {})
+    monkeypatch.setattr(performance_model, "get_active_cache", lambda: None)
+
+    value = performance_model.obtain_fama_and_french_portfolios()
+    equal = performance_model.obtain_fama_and_french_portfolios(weighting="equal")
+
+    # One file holds both weightings, so it is downloaded once.
+    assert requested == [
+        performance_model.KEN_FRENCH_URL + "49_Industry_Portfolios_daily_CSV.zip"
+    ]
+    assert value.iloc[0]["Agric"] == pytest.approx(0.0056)
+    assert equal.iloc[0]["Agric"] == pytest.approx(0.011)
+
+    with pytest.raises(InvalidArgumentError, match="portfolios must be one of"):
+        performance_model.obtain_fama_and_french_portfolios("industries_12")
+    with pytest.raises(InvalidArgumentError, match="weighting must be one of"):
+        performance_model.obtain_fama_and_french_portfolios(weighting="market")
+
+
+def test_factor_returns_join_every_factor_on_its_own_history(monkeypatch):
+    early = pd.period_range("1926-07-01", periods=4, freq="D")
+    late = early[2:]
+    three = pd.DataFrame(
+        {"Mkt-RF": [0.01, 0.02, 0.03, 0.04], "SMB": 9.0, "HML": 0.001, "RF": 0.0001},
+        index=early,
+    )
+    five = pd.DataFrame(
+        {
+            "Mkt-RF": [0.03, 0.04],
+            "SMB": [0.002, 0.003],
+            "HML": 0.001,
+            "RMW": 0.004,
+            "CMA": 0.005,
+            "RF": 0.0001,
+        },
+        index=late,
+    )
+    momentum = pd.DataFrame({"Mom": [0.006, 0.007, 0.008]}, index=early[1:])
+    monkeypatch.setattr(
+        performance_model,
+        "obtain_fama_and_french_three_factor_dataset",
+        lambda region: three,
+    )
+    monkeypatch.setattr(
+        performance_model, "obtain_fama_and_french_dataset", lambda region: five
+    )
+    monkeypatch.setattr(
+        performance_model, "obtain_carhart_momentum_dataset", lambda region: momentum
+    )
+
+    factors = performance_model.obtain_factor_returns_dataset("Europe")
+
+    assert list(factors.columns) == ["Mkt-RF", "SMB", "HML", "RMW", "CMA", "MOM", "RF"]
+    # The market, value and risk-free rate reach back as far as the three factor file; SMB is
+    # the five factor one, so it is empty (not the three factor SMB) before that file starts.
+    assert factors["Mkt-RF"].tolist() == [0.01, 0.02, 0.03, 0.04]
+    assert factors["SMB"].iloc[:2].isna().all()
+    assert factors["SMB"].iloc[2:].tolist() == [0.002, 0.003]
+    assert np.isnan(factors["MOM"].iloc[0]) and factors["MOM"].iloc[1] == 0.006
+
+    with pytest.raises(ValueError, match="region must be one of"):
+        performance_model.obtain_factor_returns_dataset("Mars")

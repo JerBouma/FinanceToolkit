@@ -555,7 +555,7 @@ def data_library_answers(monkeypatch):
             ["Mkt-RF", "SMB", "HML", "RMW", "CMA", "MOM", "RF"]
             if method_name == "get_factor_returns"
             else ["Agric", "Hlth", "SMALL LoBM", "BIG HiBM"]
-        )
+        ) + (["HML", "Value", "Growth"] if kwargs.get("long_short") else [])
         return pd.DataFrame(
             rng.normal(0, 0.01, (len(days), len(columns))), index=days, columns=columns
         )
@@ -579,6 +579,8 @@ def test_the_returns_of_ken_french_are_series_named_by_their_columns(
     assert kwargs["region"] == "Europe"
     assert kwargs["start_date"] == ""
     assert "HML" in answer
+    # Without a benchmark among the series the one they are correlated with is named.
+    assert "every series is correlated with MOM" in answer
     # Returns are analyzed as changes, not as levels whose percentage changes are taken.
     assert "changes='none'" in answer
 
@@ -597,6 +599,16 @@ def test_the_returns_of_ken_french_are_series_named_by_their_columns(
         indicator="get_correlation",
         series="performance:get_fama_and_french_portfolios:Manuf",
     )
+    # The long-short returns of the six portfolios are columns like the portfolios.
+    answer = call_econometrics(
+        indicator="get_correlation",
+        series="performance:get_fama_and_french_portfolios:HML,Value:"
+        "portfolios=size_book_to_market_6:long_short=true",
+    )
+    method_name, kwargs = data_library_answers[-1]
+    assert kwargs["long_short"] in (True, "true")
+    assert "has no column" not in answer and "Value" in answer
+
     # The growth of 1 is a level, so it keeps the default changes.
     assert "changes='none'" not in call_econometrics(
         indicator="get_correlation",

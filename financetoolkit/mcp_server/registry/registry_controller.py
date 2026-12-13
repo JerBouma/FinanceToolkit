@@ -1037,6 +1037,39 @@ def keep_unknown_arguments(
     metadata.arg_model = ArgumentsWithUnknown
 
 
+# The most column names a show_columns note lists before it counts the rest.
+LISTED_COLUMNS = 40
+
+
+def _unmatched_columns_note(
+    unmatched_columns: list[str], available_columns: list[str]
+) -> str:
+    """
+    The note on show_columns names that are not in an answer: the closest available name of
+    each (such as 'Util' for 'Utils') and the available names, the first ones and how many more.
+    """
+    suggestions = [
+        f"'{near[0]}' for '{name}'"
+        for name in unmatched_columns
+        if (
+            near := difflib.get_close_matches(
+                str(name), [str(column) for column in available_columns], n=1
+            )
+        )
+    ]
+    listed = ", ".join(str(column) for column in available_columns[:LISTED_COLUMNS])
+    more = len(available_columns) - LISTED_COLUMNS
+
+    return (
+        "show_columns: "
+        + ", ".join(f"'{name}'" for name in unmatched_columns)
+        + " is not part of this answer."
+        + (f" Did you mean {', '.join(suggestions)}?" if suggestions else "")
+        + f" Available: {listed}"
+        + (f" and {more} more." if more > 0 else ".")
+    )
+
+
 def unknown_parameter_notes(
     tool_name: str,
     unknown: list[str],
@@ -5055,11 +5088,7 @@ class ToolRegistry:
                 if unmatched_columns:
                     notes.insert(
                         1 if indicator_note else 0,
-                        "show_columns: "
-                        + ", ".join(f"'{name}'" for name in unmatched_columns)
-                        + " is not part of this answer. Available: "
-                        + ", ".join(available_columns[:40])
-                        + ".",
+                        _unmatched_columns_note(unmatched_columns, available_columns),
                     )
                 # A forecast's rows are steps ahead, not sessions, even when the first step is today.  # noqa: E501
                 if (

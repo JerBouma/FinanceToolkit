@@ -20,7 +20,7 @@ from financetoolkit.utilities.error_model import (
     handle_errors,
     validate_window,
 )
-from financetoolkit.utilities.logger_model import get_logger
+from financetoolkit.utilities.logger_model import QUALIFIES_ANSWER, get_logger
 from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import (
     apply_rounding,
@@ -430,6 +430,14 @@ class StatisticsEconometrics:
                 if BENCHMARK_TICKER in series
                 else series[1] if len(series) > 1 else None
             )
+            # Without a benchmark the second series is the one every other is compared with.
+            if against not in (None, BENCHMARK_TICKER):
+                logger.warning(
+                    "against was not given, so every series is correlated with %s, the second "
+                    "one.",
+                    against,
+                    extra=QUALIFIES_ANSWER,
+                )
 
         if against in series:
             # The same series of another asset, e.g. the returns of the Benchmark.

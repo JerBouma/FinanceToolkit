@@ -1,5 +1,7 @@
 """Econometrics Controller Tests""" ""
 
+import re
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -157,6 +159,23 @@ def test_get_diebold_mariano_test_invalid_method(econometrics_module):
 
 def test_get_ols(recorder, econometrics_module):
     recorder.capture(econometrics_module.get_ols(period="weekly"))
+
+
+def test_get_ols_names_the_dependent_ticker_it_chose(econometrics_module, caplog):
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        result = econometrics_module.get_ols(period="weekly")
+
+    # The first ticker is explained by the others, named with the sample it used.
+    assert "dependent_ticker was not given, so AAPL is regressed on MSFT over" in (
+        caplog.text
+    )
+    assert re.search(r"over \d+ observations from \S+ to \S+\.", caplog.text)
+    assert not result.empty
+
+    caplog.clear()
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        econometrics_module.get_ols(dependent_ticker="MSFT", period="weekly")
+    assert "dependent_ticker was not given" not in caplog.text
 
 
 def test_get_ols_include_benchmark(recorder, econometrics_module):

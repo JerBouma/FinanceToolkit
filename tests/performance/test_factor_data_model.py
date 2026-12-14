@@ -129,3 +129,8 @@ def test_find_linked_file_takes_the_current_year(monkeypatch):
             "https://global-q.org/factors.html",
             factor_data_model.GLOBAL_Q_FILE_PATTERN,
         )
+
+
+def test_an_empty_broker_dealer_file_is_not_taken_for_a_changed_layout():
+    with pytest.raises(ValueError, match="empty file"):
+        factor_data_model.read_broker_dealer_file("")

@@ -101,6 +101,49 @@ def report_cache_database_error(error: Exception) -> None:
         )
 
 
+def fill_total_revenue(income_statement: pd.DataFrame, ticker: str) -> pd.DataFrame:
+    """
+    Fill the total revenue Yahoo Finance leaves out with gross profit plus cost of revenue,
+    which is how gross profit is defined.
+
+    Companies without a gross profit, such as banks and insurers, keep an empty total
+    revenue: Yahoo Finance's OperatingRevenue is far from their total revenue.
+
+    Args:
+        income_statement (pd.DataFrame): Yahoo Finance's income statement, with line items
+            as the index and period end dates as the columns.
+        ticker (str): The ticker of the statement, named when the revenue stays empty.
+
+    Returns:
+        pd.DataFrame: The income statement with TotalRevenue filled where it can be.
+    """
+    revenue = (
+        income_statement.loc["TotalRevenue"]
+        if "TotalRevenue" in income_statement.index
+        else pd.Series(np.nan, index=income_statement.columns)
+    )
+
+    if revenue.notna().all():
+        return income_statement
+
+    if {"GrossProfit", "CostOfRevenue"}.issubset(income_statement.index):
+        revenue = revenue.combine_first(
+            income_statement.loc["GrossProfit"] + income_statement.loc["CostOfRevenue"]
+        )
+
+    if revenue.isna().all():
+        logger.warning(
+            "Yahoo Finance returns no total revenue for %s, so its Revenue is empty.",
+            ticker,
+        )
+        return income_statement
+
+    income_statement = income_statement.copy()
+    income_statement.loc["TotalRevenue"] = revenue
+
+    return income_statement
+
+
 def get_financial_statement(
     ticker: str,
     statement: str,
@@ -199,6 +242,9 @@ def get_financial_statement(
             if "OperatingIncome" in financial_statement.index
             else reported
         )
+
+    if statement == "income" and not financial_statement.empty:
+        financial_statement = fill_total_revenue(financial_statement, ticker)
 
     if not financial_statement.empty:
         record_source(policy_model.YAHOO_FINANCE)

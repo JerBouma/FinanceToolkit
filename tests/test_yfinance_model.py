@@ -1050,3 +1050,28 @@ def test_the_balance_sheet_keeps_its_rows(monkeypatch):
     balance = yfinance_model.get_financial_statement("SAP.SG", "balance")
 
     assert balance.loc["OperatingIncome"].astype(float).tolist() == [8.0, 7808.0]
+
+
+def test_total_revenue_is_gross_profit_plus_cost_of_revenue_where_yahoo_omits_it():
+    statement = pd.DataFrame(
+        {"2025": [np.nan, 40.0, 60.0], "2024": [90.0, 30.0, 59.0]},
+        index=["TotalRevenue", "GrossProfit", "CostOfRevenue"],
+    )
+
+    filled = yfinance_model.fill_total_revenue(statement, "AAPL")
+
+    # The period Yahoo reports keeps its figure, only the missing one is derived.
+    assert filled.loc["TotalRevenue"].tolist() == [100.0, 90.0]
+    without_row = yfinance_model.fill_total_revenue(
+        statement.drop(index="TotalRevenue"), "AAPL"
+    )
+    assert without_row.loc["TotalRevenue"].tolist() == [100.0, 89.0]
+
+
+def test_total_revenue_stays_empty_without_a_gross_profit(caplog):
+    statement = pd.DataFrame({"2025": [50.0]}, index=["OperatingRevenue"])
+
+    filled = yfinance_model.fill_total_revenue(statement, "JPM")
+
+    assert "TotalRevenue" not in filled.index
+    assert "no total revenue for JPM" in caplog.text

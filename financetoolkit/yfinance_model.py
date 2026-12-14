@@ -27,6 +27,11 @@ from financetoolkit.utilities.sources_model import record_source
 
 logger = logger_model.get_logger()
 
+# How far the balance sheet's share count may lie from the traded shares to stand in for
+# the weighted average: wide enough for a year of buybacks or issuance, far narrower than
+# the difference of a depositary receipt or a second share class.
+SHARE_COUNT_TOLERANCE = 0.25
+
 # The raw name of the row holding each fiscal period's last day, mapped to Period End Date by statistics_yf.csv as FinancialModelingPrep's periodEndDate is by statistics.csv.  # noqa: E501
 PERIOD_END_DATE_ITEM = "periodEndDate"
 # The operating income as the company reports it, which stands in for Yahoo Finance's own
@@ -144,6 +149,99 @@ def fill_total_revenue(income_statement: pd.DataFrame, ticker: str) -> pd.DataFr
     return income_statement
 
 
+def fill_share_counts(
+    income_statement: pd.DataFrame, ticker_info, period: str, ticker: str
+) -> pd.DataFrame:
+    """
+    Fill the weighted average share counts Yahoo Finance leaves out with the shares
+    outstanding at the end of each period, from the balance sheet.
+
+    Market capitalisation and every per share figure need a share count. The period end
+    count differs from the weighted average by the shares issued or bought back during the
+    period and leaves out dilution, which the warning says.
+
+    The balance sheet counts the company's own shares, which are not the units the price
+    of a depositary receipt (TSM is five ordinary shares) or of a second share class (the
+    BRK-B count is in class A shares) refers to. The count is only used when it is close to
+    the number of traded shares Yahoo Finance gives for the ticker.
+
+    Args:
+        income_statement (pd.DataFrame): Yahoo Finance's income statement, with line items
+            as the index and period end dates as the columns.
+        ticker_info (yf.Ticker): The yfinance ticker the statement was read from.
+        period (str): The frequency of the statement, "yearly" or "quarterly".
+        ticker (str): The ticker of the statement.
+
+    Returns:
+        pd.DataFrame: The income statement with the share counts filled where possible.
+    """
+    missing = [
+        item
+        for item in ["BasicAverageShares", "DilutedAverageShares"]
+        if item not in income_statement.index or income_statement.loc[item].isna().any()
+    ]
+
+    if not missing:
+        return income_statement
+
+    try:
+        balance_sheet = ticker_info.get_balance_sheet(freq=period)
+        information = ticker_info.info
+    except (
+        OSError,
+        IndexError,
+        AttributeError,
+        KeyError,
+        TypeError,
+        yf.exceptions.YFRateLimitError,
+        *CACHE_DATABASE_ERRORS,
+    ):
+        error_model.report_request_failure()
+        return income_statement
+
+    if "OrdinarySharesNumber" not in balance_sheet.index:
+        return income_statement
+
+    shares = balance_sheet.loc["OrdinarySharesNumber"].reindex(income_statement.columns)
+
+    if shares.isna().all():
+        return income_statement
+
+    traded_shares = information.get("impliedSharesOutstanding") or information.get(
+        "sharesOutstanding"
+    )
+    latest_shares = shares.dropna().sort_index().iloc[-1]
+
+    if (
+        not traded_shares
+        or abs(latest_shares / traded_shares - 1) > SHARE_COUNT_TOLERANCE
+    ):
+        logger.warning(
+            "Yahoo Finance returns no weighted average share count for %s and its balance "
+            "sheet count does not match the traded shares, so market capitalisation and per "
+            "share figures are empty.",
+            ticker,
+        )
+        return income_statement
+
+    income_statement = income_statement.copy()
+
+    for item in missing:
+        income_statement.loc[item] = (
+            income_statement.loc[item].combine_first(shares)
+            if item in income_statement.index
+            else shares
+        )
+
+    logger.warning(
+        "Yahoo Finance returns no weighted average share count for %s, so the shares "
+        "outstanding at the end of each period are used, which leaves out dilution.",
+        ticker,
+    )
+
+    return income_statement
+
+
 def get_financial_statement(
     ticker: str,
     statement: str,
@@ -245,6 +343,9 @@ def get_financial_statement(
 
     if statement == "income" and not financial_statement.empty:
         financial_statement = fill_total_revenue(financial_statement, ticker)
+        financial_statement = fill_share_counts(
+            financial_statement, ticker_info, period, ticker
+        )
 
     if not financial_statement.empty:
         record_source(policy_model.YAHOO_FINANCE)

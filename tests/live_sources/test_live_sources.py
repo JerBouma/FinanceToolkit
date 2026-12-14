@@ -1130,8 +1130,9 @@ def test_source_is_reachable_and_parses(name, caplog):
 
 
 @pytest.mark.parametrize("name", ["NBER recession indicator"])
-def test_recession_indicator_covers_the_current_month(name):
-    indicator = nber_model.get_recession_indicator()["United States"]
+def test_recession_indicator_covers_the_current_month(name, caplog):
+    data = fetch_or_explain(name, nber_model.get_recession_indicator, caplog)
+    indicator = data["United States"]
 
     assert indicator.index[-1].strftime("%Y-%m") == TODAY.strftime("%Y-%m")
     assert set(indicator.unique()) <= {0, 1}

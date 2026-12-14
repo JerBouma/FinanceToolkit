@@ -276,8 +276,14 @@ def read_broker_dealer_file(text: str) -> pd.DataFrame:
         indexed by quarter.
 
     Raises:
-        ValueError: When the file misses one of the series or its header row.
+        ValueError: When the file is empty or misses one of the series or its header row.
     """
+    if not text.strip():
+        raise ValueError(
+            "The Federal Reserve Board answered with an empty file for the broker-dealer "
+            "balance sheet. Try again later."
+        )
+
     lines = text.splitlines()
     header = next(
         (

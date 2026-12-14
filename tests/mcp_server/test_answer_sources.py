@@ -30,3 +30,15 @@ def test_published_data_names_its_publishers():
     assert _answer_sources(
         "economics", "get_economic_policy_uncertainty", {policy_model.FRED}
     ) == ["FRED (Federal Reserve Bank of St. Louis)"]
+
+
+def test_the_returns_of_ken_french_name_his_data_library():
+    # Published returns, which the performance tool only compounds per period.
+    for method_name in ("get_factor_returns", "get_fama_and_french_portfolios"):
+        assert _answer_sources(
+            "performance", method_name, {policy_model.KEN_FRENCH}
+        ) == ["Kenneth R. French Data Library"]
+    # The factor models calculated from them are the Finance Toolkit's own.
+    assert _answer_sources(
+        "performance", "get_factor_correlations", {policy_model.KEN_FRENCH}
+    ) == [TOOLKIT_SOURCE]

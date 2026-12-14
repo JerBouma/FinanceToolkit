@@ -590,6 +590,9 @@ class Toolkit:
             )
 
         self._end_date = end_date if end_date else datetime.now().strftime("%Y-%m-%d")
+        # Data series with a history of their own (the returns of Ken French's data library)
+        # cover all of it unless a start date is given.
+        self._default_start_date = not start_date
         # The default start lies before the end date, also when only an early end is given.
         self._start_date = (
             start_date
@@ -1337,6 +1340,7 @@ class Toolkit:
             currency_returns_function=(
                 self._get_currency_returns if self._currency else None
             ),
+            default_start_date=self._default_start_date,
         )
 
         if self._portfolio_weights:

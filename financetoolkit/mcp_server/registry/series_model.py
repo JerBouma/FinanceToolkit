@@ -129,7 +129,10 @@ def _matches(level: object, wanted: str) -> bool:
 
 
 def to_series_columns(
-    result: object, reference: SeriesReference, benchmark: str | None = None
+    result: object,
+    reference: SeriesReference,
+    benchmark: str | None = None,
+    entities_are_columns: bool = False,
 ) -> pd.DataFrame:
     """
     Arranges the answer of an indicator as series by date: the dates become the rows,
@@ -147,6 +150,9 @@ def to_series_columns(
             calculated with. The Toolkit reports a requested ticker that is also its
             benchmark under "Benchmark", which is then read as that ticker. Defaults to
             None, no requested ticker is the benchmark.
+        entities_are_columns (bool, optional): Whether the entities name the columns of an
+            answer that has no tickers or countries (the factor returns of Ken French's data
+            library), so at least one of them has to be a column. Defaults to False.
 
     Returns:
         pd.DataFrame: The series, a column each, by date.
@@ -189,6 +195,11 @@ def to_series_columns(
         for label in labels
     ]
     keep = list(named)
+    if not any(keep) and entities_are_columns:
+        raise ValueError(
+            f"{reference.indicator} has no column {', '.join(reference.entities)}. Choose "
+            f"from: {', '.join(str(column) for column in frame.columns)[:600]}."
+        )
     # An answer for one ticker or country often has no level naming it.
     if not any(keep):
         keep = [True] * len(labels)

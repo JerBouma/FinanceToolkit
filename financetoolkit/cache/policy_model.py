@@ -406,6 +406,8 @@ POLICIES: dict[str, CachePolicy] = {
     ),
     # The Ken French factor files are published monthly as a single zip archive; named "factors_decimal" because the loaders were corrected to divide the published percentages by 100, and the rename is what stops a cache warmed by an older release from serving percent-scaled factors against decimal returns, so the policy has to follow that rename or the archive falls back to the one day default and is re-downloaded every day.  # noqa: E501
     f"{KEN_FRENCH}.factors_decimal": CachePolicy(ttl_seconds=7 * DAY),
+    # The portfolio files are republished monthly with the factor files.
+    f"{KEN_FRENCH}.portfolios_decimal": CachePolicy(ttl_seconds=7 * DAY),
     # The q-factors are republished once a year and the Pastor-Stambaugh liquidity factor a few times a year;
     # the Financial Accounts every quarter, revising earlier quarters.
     f"{GLOBAL_Q}.factors": CachePolicy(ttl_seconds=7 * DAY),

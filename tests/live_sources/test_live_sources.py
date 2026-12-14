@@ -894,6 +894,51 @@ SOURCES = {
         for region in performance_model.FACTOR_REGIONS
         if region != "United States"
     },
+    # The regional momentum factors, named MOM in the factor returns of every region.
+    **{
+        f"Kenneth French {region} momentum factor": (
+            lambda region=region: performance_model.obtain_factor_returns_dataset(
+                region
+            ),
+            "MOM",
+            "monthly",
+            (-0.25, 0.25),
+        )
+        for region in performance_model.FACTOR_REGIONS
+        if region != "United States"
+    },
+    # The monthly factor files of every region, the source of the monthly and coarser factor
+    # returns.
+    **{
+        f"Kenneth French {region} monthly factors": (
+            lambda region=region: performance_model.obtain_factor_returns_dataset(
+                region, monthly=True
+            ),
+            "MOM",
+            "monthly",
+            (-0.6, 0.6),
+        )
+        for region in performance_model.FACTOR_REGIONS
+    },
+    # The portfolio files of the library, each in its value-weighted and equal-weighted block.
+    **{
+        f"Kenneth French {portfolios} {weighting}-weighted portfolios": (
+            lambda portfolios=portfolios, weighting=weighting: (
+                performance_model.obtain_fama_and_french_portfolios(
+                    portfolios, weighting
+                )
+            ),
+            column,
+            "monthly",
+            (-0.5, 0.5),
+        )
+        for portfolios, column in [
+            ("industries_49", "Food"),
+            ("size_book_to_market_6", "SMALL LoBM"),
+            ("size_momentum_6", "BIG HiPRIOR"),
+        ]
+        for weighting in performance_model.PORTFOLIO_WEIGHTINGS
+    },
 }
 
 # The Cboe volatility indices behind the implied volatility term structures, in percent.

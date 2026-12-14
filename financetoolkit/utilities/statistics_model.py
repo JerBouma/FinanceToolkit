@@ -87,6 +87,13 @@ _whole_range_label: ContextVar[pd.Period | None] = ContextVar(
     "whole_range_label", default=None
 )
 
+# The dates a method run with period="all" measured when they are not the dates of the tickers'
+# prices, such as the factor returns of Ken French's library: the result is labelled by the first
+# and last of them rather than by the price history, which can start decades later.
+_whole_range_dates: ContextVar[pd.PeriodIndex | None] = ContextVar(
+    "whole_range_dates", default=None
+)
+
 
 # Short forms of country names, matched in lowercase, and the names the sources use.
 COUNTRY_ALIASES = {
@@ -195,6 +202,20 @@ def get_period_labels(index: pd.Index, period: str) -> pd.PeriodIndex:
     )
 
 
+def record_whole_range_dates(dates: pd.Index) -> None:
+    """
+    Record the dates a method measures while it runs with period="all", so its result is labelled
+    by the first and last of them (see `whole_range_period`). Only for a method whose data is not
+    the tickers' prices, such as the factor returns of Ken French's library; outside a method run
+    with period="all" it does nothing.
+
+    Args:
+        dates (pd.Index): The dates measured, a PeriodIndex or DatetimeIndex.
+    """
+    if _whole_range_label.get() is not None:
+        _whole_range_dates.set(to_period_index(dates).sort_values())
+
+
 def _name_whole_range_axis(index: pd.Index, label: pd.Period, name: str) -> pd.Index:
     """
     The index with the label of the whole date range replaced by its name, on the level that
@@ -281,18 +302,22 @@ def _whole_range_method(function: Callable, signature: inspect.Signature) -> Cal
 
         label = pd.Period(end_date, freq="D")
         token = _whole_range_label.set(label)
+        dates_token = _whole_range_dates.set(None)
         try:
             result = function(*bound.args, **bound.kwargs)
+            measured_dates = _whole_range_dates.get()
         finally:
             _whole_range_label.reset(token)
+            _whole_range_dates.reset(dates_token)
 
         start_date = getattr(instance, "_start_date", None)
         historical_data = getattr(instance, "_historical_data", None)
-        dates = (
-            historical_data["daily"].loc[start_date:end_date].index
-            if historical_data is not None
-            else pd.PeriodIndex([], freq="D")
-        )
+        if measured_dates is not None:
+            dates = measured_dates
+        elif historical_data is not None:
+            dates = historical_data["daily"].loc[start_date:end_date].index
+        else:
+            dates = pd.PeriodIndex([], freq="D")
         name = (
             f"{dates[0]} to {dates[-1]}"
             if len(dates)

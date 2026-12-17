@@ -566,7 +566,9 @@ _PORTFOLIO_PARAM_DESCRIPTIONS: dict[str, str] = {
         "The trades of the portfolio as a list, e.g. [{'date': '2023-01-03', 'ticker': "
         "'AAPL', 'volume': 10, 'price': 125.1}, {'date': '2024-06-03', 'ticker': 'AAPL', "
         "'volume': -5, 'price': 194.0}]. volume is negative for a sale; price (for every "
-        "trade or none: the close of the day), costs (negative) and currency are optional. "
+        "trade or none: the close of the day), costs (negative) and currency are optional; "
+        "a date with a time of day ('2023-01-03 15:30:00', for every trade or none) orders "
+        "the trades of a day. "
         f"At most {MAX_TRANSACTIONS} trades."
     ),
     "holdings": (
@@ -1812,6 +1814,34 @@ def _mentions_benchmark(result: object) -> bool:
     )
 
 
+def _only_benchmark_has_values(result: object) -> bool:
+    """Whether the Benchmark has the only values of a result, as when none of the tickers
+    has data: a 'Benchmark' row or column with values and none elsewhere.
+
+    Args:
+        result (object): The value returned by the indicator.
+
+    Returns:
+        bool: True when every value of the result is in a 'Benchmark' row or column.
+    """
+    if not isinstance(result, pd.DataFrame | pd.Series):
+        return False
+    frame = result.to_frame() if isinstance(result, pd.Series) else result
+    rows, columns = (
+        pd.Series(
+            [
+                "Benchmark" in (label if isinstance(label, tuple) else (label,))
+                for label in axis
+            ],
+            dtype=bool,
+        ).to_numpy()
+        for axis in (frame.index, frame.columns)
+    )
+    if not (rows.any() or columns.any()) or not frame.notna().to_numpy().any():
+        return False
+    return not frame.loc[~rows, ~columns].notna().to_numpy().any()
+
+
 def _name_indicators(indicators: list[str], every_indicator: list[str]) -> str:
     """The indicators of a tool that take a parameter, in a few words.
 
@@ -2470,10 +2500,11 @@ def _transactions(value: object) -> list[dict[str, object]]:
             raise ValueError(
                 f"Transaction {number} has no {', '.join(name.lower() for name in missing)}."
             )
-        date = str(fields["Date"]).strip().replace("/", "-")
-        if not validation_model.is_valid_date(date):
+        date = _transaction_date(fields["Date"])
+        if date is None:
             raise ValueError(
-                f"Transaction {number} has an invalid date {fields['Date']!r}; use YYYY-MM-DD."
+                f"Transaction {number} has an invalid date {fields['Date']!r}; use YYYY-MM-DD, "
+                "or YYYY-MM-DD HH:MM:SS with the time of day."
             )
         trade: dict[str, object] = {
             "Date": date,
@@ -2507,7 +2538,43 @@ def _transactions(value: object) -> list[dict[str, object]]:
                 f"{column} is given for {given} of the {len(trades)} transactions; give it "
                 "for every transaction or for none."
             )
+    # The Portfolio reads every date with one format, and a date without a time among
+    # those with one has no place in the order of its day.
+    timed = sum(len(str(trade["Date"])) > len("YYYY-MM-DD") for trade in trades)
+    if 0 < timed < len(trades):
+        raise ValueError(
+            f"A time of day is given for {timed} of the {len(trades)} transactions; give it "
+            "for every transaction or for none."
+        )
     return trades
+
+
+def _transaction_date(value: object) -> str | None:
+    """
+    The date of a transaction as YYYY-MM-DD, or as YYYY-MM-DD HH:MM:SS when it has a time of
+    day (written with a space or a T, with or without seconds), which orders the trades of
+    a day as the Portfolio does.
+
+    Args:
+        value (object): The date as the client sent it.
+
+    Returns:
+        str | None: The date, None when it is not a valid date.
+    """
+    text = str(value).strip().replace("/", "-")
+    if validation_model.is_valid_date(text):
+        return text
+    for date_format in (
+        "%Y-%m-%d %H:%M:%S",
+        "%Y-%m-%d %H:%M",
+        "%Y-%m-%dT%H:%M:%S",
+        "%Y-%m-%dT%H:%M",
+    ):
+        try:
+            return datetime.strptime(text, date_format).strftime("%Y-%m-%d %H:%M:%S")
+        except ValueError:
+            continue
+    return None
 
 
 def _portfolio_inputs(arguments: dict[str, Any]) -> dict[str, Any]:
@@ -4579,17 +4646,32 @@ class ToolRegistry:
                             "Please check the symbol (e.g. ASML.AS for Amsterdam)."
                         )
                 # The listing an ISIN was read as, and the currency of prices that are not
-                # all in US dollars (a London price of 3643 is in pence).
-                listings = (
-                    provider.get_listings(**toolkit_arguments)
+                # all in US dollars (a London price of 3643 is in pence). A portfolio has no
+                # tickers of its own, so its holdings and trades given by ISIN are looked up.
+                listing_tickers = (
+                    tickers
                     if dispatch_category in ("ticker", "toolkit")
-                    and tickers
+                    else list(dict.fromkeys(isin_tickers.values()))
+                )
+                listings = (
+                    provider.get_listings(
+                        **{**toolkit_arguments, "tickers": listing_tickers}
+                    )
+                    if listing_tickers
                     and (
                         isin_tickers
                         or method_name in ("get_quote", "get_historical_data")
                     )
                     else {}
                 )
+                # Trades with a price and no currency are booked in the currency of the
+                # listing, which for an ISIN is the one its search found, not necessarily
+                # the one it was bought in.
+                priced_trades = {
+                    str(trade["Ticker"])
+                    for trade in (portfolio_inputs or {}).get("transactions", [])
+                    if "Price" in trade and "Currency" not in trade
+                }
                 for isin, ticker in isin_tickers.items():
                     listing = listings.get(ticker, {})
                     details = [
@@ -4605,6 +4687,13 @@ class ToolRegistry:
                         + (f" ({', '.join(details)})" if details else "")
                         + ", the listing Yahoo Finance's search finds first; an ISIN can "
                         "have several listings, so pass the ticker of another to use it."
+                        + (
+                            " The prices of its transactions are taken to be in "
+                            f"{listing['Currency']}, the currency of that listing, unless "
+                            "they have a currency."
+                            if ticker in priced_trades and listing.get("Currency")
+                            else ""
+                        )
                     )
                 # With a currency the prices are in it, which the note on the conversion says.
                 if (
@@ -4757,6 +4846,18 @@ class ToolRegistry:
                         if row_selection > 0
                         else list(result[row_selection:])
                     )
+                # The Benchmark alone, when none of the tickers has data, is no answer to the
+                # request (ranked, it would come first), unless it is one of the tickers.
+                if (
+                    tickers
+                    and not (
+                        benchmark_ticker
+                        and benchmark_ticker.upper()
+                        in {ticker.upper() for ticker in tickers}
+                    )
+                    and _only_benchmark_has_values(result)
+                ):
+                    result = result.iloc[0:0]
                 # An answer without values (an indicator that failed) is answered with
                 # why, without notes on selecting its rows or ranking it.
                 no_values = isinstance(result, pd.DataFrame | pd.Series) and not (

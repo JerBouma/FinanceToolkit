@@ -725,3 +725,82 @@ def test_a_ticker_series_that_ends_early_is_not_said_to_await_publication(answer
 
     assert not any("published" in note for note in result["_notes"])
     assert any(note.startswith("MSFT (latest 2026-11-04)") for note in result["_notes"])
+
+
+def test_a_trade_by_isin_says_the_currency_of_its_price(answer, monkeypatch):
+    from financetoolkit import yfinance_model  # noqa: PLC0415
+
+    monkeypatch.setattr(registry_controller, "_ISIN_TICKERS", {})
+    monkeypatch.setattr(
+        yfinance_model,
+        "convert_isin_to_ticker",
+        lambda isin: "IWDA.L" if isin == "IE00B4L5Y983" else isin,
+    )
+    monkeypatch.setattr(
+        ToolkitProvider,
+        "get_listings",
+        lambda self, **kwargs: {
+            ticker: {"Exchange Name": "LSE", "Currency": "USD"}
+            for ticker in kwargs["tickers"]
+        },
+    )
+    answer["result"] = pd.DataFrame({"Return": [0.25]}, index=["IWDA.L"])
+    trade = {"date": "2025-01-06", "ticker": "IE00B4L5Y983", "volume": 10}
+    overview = {"indicator": "get_portfolio_overview"}
+
+    priced = call(
+        "portfolio_performance",
+        {**overview, "transactions": [{**trade, "price": 105.78}]},
+    )
+    in_euros = call(
+        "portfolio_performance",
+        {**overview, "transactions": [{**trade, "price": 105.78, "currency": "EUR"}]},
+    )
+
+    assert (
+        "IE00B4L5Y983 is read as IWDA.L (exchange LSE, prices in USD), the listing Yahoo "
+        "Finance's search finds first; an ISIN can have several listings, so pass the "
+        "ticker of another to use it. The prices of its transactions are taken to be in "
+        "USD, the currency of that listing, unless they have a currency."
+        in priced["_notes"]
+    )
+    assert not any("taken to be in" in note for note in in_euros["_notes"])
+
+
+def test_the_benchmark_alone_is_no_answer_for_a_ticker_without_data(answer):
+    answer["result"] = pd.DataFrame(
+        {"ZZZZNOEXIST": [float("nan")], "Benchmark": [589.49]},
+        index=pd.period_range("2025-01-08", periods=1, freq="D"),
+    )
+    answer["log"] = ["No data found for the following tickers: ZZZZNOEXIST"]
+    arguments = {
+        "indicator": "get_historical_data",
+        "tickers": "ZZZZNOEXIST",
+        "start_date": "2025-01-02",
+        "end_date": "2025-01-08",
+    }
+
+    ranked = call("market_data", {**arguments, "rank": True})
+    plain = call("market_data", arguments)
+
+    for result in (ranked, plain):
+        assert result["error"] == "No data available."
+        assert "ZZZZNOEXIST" in result["reason"]
+
+
+def test_a_ticker_that_is_the_benchmark_keeps_its_answer(answer):
+    answer["result"] = pd.DataFrame(
+        {"ZZZZNOEXIST": [float("nan")], "Benchmark": [589.49]},
+        index=pd.period_range("2025-01-08", periods=1, freq="D"),
+    )
+
+    result = call(
+        "market_data",
+        {
+            "indicator": "get_historical_data",
+            "tickers": "ZZZZNOEXIST,SPY",
+            "benchmark_ticker": "SPY",
+        },
+    )
+
+    assert "error" not in result

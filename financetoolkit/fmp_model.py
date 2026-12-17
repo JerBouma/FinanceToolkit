@@ -708,19 +708,25 @@ def get_financial_statement(
         # period it ends.
         financial_statement["periodEndDate"] = period_end_dates.dt.strftime("%Y-%m-%d")
 
-        # A fiscal period is labelled with the calendar period holding most of it, at both frequencies, so yearly and quarterly output stay consistent, and identically to the Yahoo Finance path.  # noqa: E501
+        # A fiscal period is labelled with the calendar period holding most of it, at both frequencies, so yearly and quarterly output stay consistent, and identically to the Yahoo Finance path. The quarters FinancialModelingPrep reports as the fourth of their fiscal year end it, which puts quarters of different lengths (Kroger's 16, 12, 12 and 12 weeks) in order within their year.  # noqa: E501
         financial_statement["date"] = (
             helpers.convert_period_end_dates_to_calendar_periods(
                 period_end_dates=period_end_dates,
                 quarter=quarter,
                 ticker=ticker,
                 fiscal_year_adjustments=fiscal_year_adjustments,
+                fiscal_year_ends=(
+                    period_end_dates[financial_statement["period"] == "Q4"]
+                    if quarter and "period" in financial_statement
+                    else None
+                ),
             )
         )
 
-        # Two different fiscal periods can map onto one calendar period, e.g. after a change
-        # of fiscal year end. Only the first (most recent) is kept, which is reported since the
-        # other period's figures are then missing from the output.
+        # Two different fiscal periods can map onto one calendar period after a change of
+        # fiscal year end, when the transition period is shorter than a quarter. Only the first
+        # (most recent) is kept, which is reported since the other period's figures are then
+        # missing from the output.
         fiscal_periods = period_end_dates.groupby(
             financial_statement["date"].to_numpy()
         ).unique()

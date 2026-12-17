@@ -585,6 +585,133 @@ def test_twelve_week_quarters_ending_later_in_a_month_stay_in_that_month():
     assert [str(label) for label in labels] == ["2023Q1", "2023Q2"]
 
 
+@pytest.mark.parametrize(
+    "dates, fiscal_year_ends, labels",
+    [
+        # Kroger's 16, 12, 12 and 12-week quarters: the month rule puts the November and the
+        # January quarter both in 2024Q4, and in other years the August and the November
+        # quarter both in the third quarter.
+        (
+            ["2024-05-25", "2024-08-17", "2024-11-09", "2025-02-01", "2025-05-24"],
+            ["2025-02-01"],
+            ["2024Q1", "2024Q2", "2024Q3", "2024Q4", "2025Q1"],
+        ),
+        (
+            ["2022-05-21", "2022-08-13", "2022-11-05", "2023-01-28"],
+            ["2023-01-28"],
+            ["2022Q1", "2022Q2", "2022Q3", "2022Q4"],
+        ),
+        # The current fiscal year, before its fourth quarter, from an earlier year end.
+        (
+            ["2026-05-23", "2026-08-15", "2026-11-07"],
+            ["2026-01-31"],
+            ["2026Q1", "2026Q2", "2026Q3"],
+        ),
+        # AutoZone's 12, 12, 16 and 12-week quarters ending in November, February, May and August.
+        (
+            ["2023-11-18", "2024-02-10", "2024-05-04", "2024-08-31"],
+            ["2024-08-31"],
+            ["2023Q4", "2024Q1", "2024Q2", "2024Q3"],
+        ),
+        # Costco's 12, 12, 12 and 16-week quarters, Home Depot's and Apple's 13-week ones and
+        # calendar quarters keep the month rule's labels.
+        (
+            ["2025-11-23", "2026-02-15", "2026-05-10", "2026-08-30", "2026-11-22"],
+            ["2026-08-30"],
+            ["2025Q4", "2026Q1", "2026Q2", "2026Q3", "2026Q4"],
+        ),
+        (
+            ["2020-05-03", "2020-08-02", "2020-11-01", "2021-01-31"],
+            ["2021-01-31"],
+            ["2020Q1", "2020Q2", "2020Q3", "2020Q4"],
+        ),
+        (
+            ["2024-12-28", "2025-03-29", "2025-06-28", "2025-09-27"],
+            ["2025-09-27"],
+            ["2024Q4", "2025Q1", "2025Q2", "2025Q3"],
+        ),
+        (
+            ["2025-03-31", "2025-06-30", "2025-09-30", "2025-12-31"],
+            ["2024-12-31"],
+            ["2025Q1", "2025Q2", "2025Q3", "2025Q4"],
+        ),
+    ],
+)
+def test_quarters_are_counted_back_from_the_end_of_their_fiscal_year(
+    dates, fiscal_year_ends, labels
+):
+    # In the order a provider returns them, latest first.
+    result = helpers.convert_period_end_dates_to_calendar_periods(
+        pd.Series(pd.to_datetime(dates[::-1])),
+        quarter=True,
+        fiscal_year_ends=pd.to_datetime(fiscal_year_ends),
+    )
+
+    assert result.astype(str).tolist() == labels[::-1]
+
+
+def test_a_change_of_fiscal_year_end_counts_each_quarter_in_its_own_year():
+    # Best Buy's fiscal 2012 ended on 3 March 2012 and its fiscal 2013 on 2 February 2013, so
+    # its quarters before and after the change both count back from their own year end. The
+    # first quarter of the new year shares 2012Q1 with the last of the old, as it did before.
+    dates = pd.to_datetime(
+        [
+            "2011-08-27",
+            "2011-11-26",
+            "2012-03-03",
+            "2012-05-05",
+            "2012-08-04",
+            "2012-11-03",
+            "2013-02-02",
+        ]
+    )
+
+    labels = helpers.convert_period_end_dates_to_calendar_periods(
+        dates,
+        quarter=True,
+        fiscal_year_ends=pd.to_datetime(["2012-03-03", "2013-02-02"]),
+    )
+
+    assert labels.astype(str).tolist() == [
+        "2011Q3",
+        "2011Q4",
+        "2012Q1",
+        "2012Q1",
+        "2012Q2",
+        "2012Q3",
+        "2012Q4",
+    ]
+
+
+def test_quarters_without_a_fiscal_year_end_take_the_month_rule():
+    # The dates of several companies together, as a supplied dataset has them.
+    dates = pd.to_datetime(["2024-11-09", "2024-11-23", "2025-02-01"])
+
+    for fiscal_year_ends in (None, [], [None]):
+        labels = helpers.convert_period_end_dates_to_calendar_periods(
+            dates, quarter=True, fiscal_year_ends=fiscal_year_ends
+        )
+        assert labels.astype(str).tolist() == ["2024Q4", "2024Q4", "2024Q4"]
+
+
+def test_count_quarters_to_fiscal_year_end():
+    # Kroger's quarters, the 53-week year ending on 3 February 2024 and the one after it.
+    year_end_months, remaining = helpers.count_quarters_to_fiscal_year_end(
+        pd.to_datetime(
+            ["2023-11-04", "2024-02-03", "2024-05-25", "2025-02-01", pd.NaT]
+        ),
+        pd.to_datetime(["2024-02-03", "2025-02-01"]),
+    )
+
+    assert remaining.tolist() == [1, 0, 3, 0, 0]
+    assert year_end_months.astype(str).tolist()[:4] == [
+        "2024-01",
+        "2024-01",
+        "2025-01",
+        "2025-01",
+    ]
+
+
 def test_a_fiscal_year_ending_in_the_first_days_of_june_belongs_to_the_previous_year():
     labels = helpers.convert_period_end_dates_to_calendar_periods(
         pd.to_datetime(["2023-06-05", "2023-06-06"]), quarter=False
@@ -659,8 +786,8 @@ def test_goodwill_and_intangible_assets_without_some_of_the_rows():
     ].tolist() == [100.0, 70.0]
 
 
-def test_add_basket_total_is_empty_for_a_ticker_without_statements():
-    """A ticker with no statement at all leaves the Total empty, as a missing value does."""
+def test_add_basket_total_leaves_out_a_ticker_without_statements(caplog):
+    """A ticker with no statement at all is left out of every period, and named."""
     statement = pd.DataFrame(
         {"2023": [10.0, 30.0], "2024": [12.0, 33.0]},
         index=pd.MultiIndex.from_product([["AAPL", "MSFT"], ["Revenue"]]),
@@ -670,8 +797,108 @@ def test_add_basket_total_is_empty_for_a_ticker_without_statements():
         statement, ["AAPL", "MSFT", "NVDA"], not_summed=[]
     )
 
-    assert result.loc[("Total", "Revenue")].isna().all()
+    assert result.loc[("Total", "Revenue")].tolist() == [40.0, 45.0]
     assert result.loc[("AAPL", "Revenue"), "2024"] == 12.0
+    assert "leaves out the tickers without a statement" in caplog.text
+    assert "NVDA (every period)" in caplog.text
+
+
+def test_add_basket_total_sums_the_tickers_that_report_a_period(caplog):
+    """
+    A ticker that has not reported a period is left out of that period only, while a figure
+    missing for a ticker that does report it leaves that figure of the Total empty.
+    """
+    nan = np.nan
+    statement = pd.DataFrame(
+        {
+            "2024Q3": [10.0, 1.0, 30.0, 3.0, 50.0, 5.0],
+            "2024Q4": [12.0, 1.2, 33.0, nan, 55.0, 5.5],
+            "2025Q1": [14.0, 1.4, nan, nan, 60.0, 6.0],
+        },
+        index=pd.MultiIndex.from_product(
+            [["COST", "KR", "WMT"], ["Revenue", "Net Income"]]
+        ),
+    )
+
+    result = helpers.add_basket_total(statement, ["COST", "KR", "WMT"], not_summed=[])
+
+    assert result.loc[("Total", "Revenue")].tolist() == [90.0, 100.0, 74.0]
+    # KR reports 2024Q4 without a net income, so the Total has none: one over the revenue of
+    # all three would be no margin of the basket. In 2025Q1 KR has no statement at all.
+    net_income = result.loc[("Total", "Net Income")]
+    assert net_income["2024Q3"] == 9.0
+    assert np.isnan(net_income["2024Q4"])
+    assert net_income["2025Q1"] == 7.4
+    assert "KR (2025Q1)" in caplog.text
+    assert "COST" not in caplog.text and "WMT" not in caplog.text
+
+    from financetoolkit.mcp_server.registry import diagnostics_model
+
+    note = caplog.records[-1].getMessage()
+    assert diagnostics_model.MISSING_DATA_PATTERN.search(note)
+    assert diagnostics_model.VALUE_NOTE_PATTERN.search(note)
+
+
+def test_unreported_zeros_as_missing_leaves_out_a_single_zero(caplog):
+    """
+    A line item that is 0 in one period and has a value in every other one is a figure the
+    statement does not report; zeros of an item 0 more often, or never reported, stay.
+    """
+    periods = pd.period_range("2025Q1", "2026Q2", freq="Q")
+    rows = {
+        # A partly read latest quarter: revenue filled, the rest 0.
+        ("COST", "Revenue"): [62, 63, 86, 67, 69, 75],
+        ("COST", "Net Income"): [1.8, 1.9, 2.6, 2.0, 2.0, 0],
+        ("COST", "Cost of Goods Sold"): [55, 56, 75, 58, 60, 0],
+        # Never reported, and genuinely 0 in two quarters.
+        ("COST", "Research and Development Expenses"): [0, 0, 0, 0, 0, 0],
+        ("COST", "Other Expenses"): [1, 0, 2, 0, 3, 4],
+        # Too few other periods to tell.
+        ("KR", "Net Income"): [np.nan, np.nan, np.nan, 0.6, 0.9, 0],
+        ("KR", "Revenue"): [45, 34, 0, 34, 46, 35],
+    }
+    statement = pd.DataFrame.from_dict(rows, orient="index", columns=periods).astype(
+        float
+    )
+    statement.index = pd.MultiIndex.from_tuples(statement.index)
+
+    result = helpers.unreported_zeros_as_missing(statement, "income statement")
+
+    assert np.isnan(result.loc[("COST", "Net Income"), periods[-1]])
+    assert np.isnan(result.loc[("COST", "Cost of Goods Sold"), periods[-1]])
+    assert np.isnan(result.loc[("KR", "Revenue"), periods[2]])
+    unchanged = [
+        ("COST", "Revenue"),
+        ("COST", "Research and Development Expenses"),
+        ("COST", "Other Expenses"),
+        ("KR", "Net Income"),
+    ]
+    pd.testing.assert_frame_equal(result.loc[unchanged], statement.loc[unchanged])
+    assert result.loc[("COST", "Net Income"), periods[0]] == 1.8
+
+    notes = [record.getMessage() for record in caplog.records]
+    assert notes == [
+        "No income statement data is available for COST in 2026Q2 (Net Income, Cost of Goods Sold): "
+        "the statement reports 0 where its other periods report a value, so it is left out.",
+        "No income statement data is available for KR in 2025Q3 (Revenue): the statement reports 0 "
+        "where its other periods report a value, so it is left out.",
+    ]
+
+    from financetoolkit.mcp_server.registry import diagnostics_model
+
+    assert all(diagnostics_model.MISSING_DATA_PATTERN.search(note) for note in notes)
+
+    # Periods before the start date are judged but not named.
+    caplog.clear()
+    helpers.unreported_zeros_as_missing(
+        statement, "income statement", start_date="2026-01-01"
+    )
+    assert len(caplog.records) == 1
+    assert (
+        caplog.records[0]
+        .getMessage()
+        .startswith("No income statement data is available for COST in 2026Q2 (")
+    )
 
 
 def test_add_basket_total_sums_the_tickers_per_item():

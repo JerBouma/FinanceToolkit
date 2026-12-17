@@ -1097,6 +1097,7 @@ def synthetic_models(items, quarterly=True):
     models._start_date = None
     models._end_date = None
     models._period_end_dates_source = None
+    models._profile_source = None
     models._historical_data = {
         "daily": pd.DataFrame(
             {("Close", ticker): [100.0] for ticker in tickers},
@@ -4208,3 +4209,57 @@ def test_a_dividend_model_without_dividend_growth_says_why(
         "growth rate"
     )
     assert caplog.text.count(message) == 2
+
+
+def test_scores_for_non_financial_companies_name_the_financial_ones(
+    test_toolkit, caplog
+):
+    models = test_toolkit.models
+    caplog.set_level("WARNING", logger="financetoolkit")
+
+    # Both report a cost of goods sold and have no profile, so neither is named.
+    models.get_altman_z_score()
+    assert "is meant for non-financial companies" not in caplog.text
+
+    # A bank by the industry of its profile is named, also with a cost of goods sold.
+    models = test_toolkit.models
+    models._profile_source = PROFILE.replace(
+        "Software - Infrastructure", "Banks - Diversified"
+    )
+    for method, score in [
+        (models.get_altman_z_score, "Altman Z-Score"),
+        (models.get_zmijewski_score, "Zmijewski Score"),
+        (models.get_springate_score, "Springate Score"),
+        (models.get_grover_score, "Grover Score"),
+        (models.get_taffler_z_score, "Taffler Z-Score"),
+        (models.get_beneish_m_score, "Beneish M-Score"),
+        (models.get_montier_c_score, "Montier C-Score"),
+    ]:
+        caplog.clear()
+        method()
+        assert f"The {score} is meant for non-financial companies" in caplog.text, score
+        assert "says little about MSFT (by the industry" in caplog.text, score
+        assert "AAPL" not in caplog.text.split("says little about")[1], score
+
+
+def test_latest_rate_names_an_earlier_period(models_module, caplog):
+    balance = models_module._balance_sheet_statement
+    periods = balance.columns
+    rates = pd.DataFrame(0.08, index=models_module._tickers, columns=periods)
+    # MSFT has no rate for its latest period with a balance sheet, so the one before is used.
+    rates.loc["MSFT", periods[-1]] = np.nan
+    caplog.set_level("WARNING", logger="financetoolkit")
+
+    latest = models_module._latest_rate(rates, "weighted average cost of capital")
+
+    assert latest.to_dict() == {"AAPL": 0.08, "MSFT": 0.08}
+    assert (
+        f"MSFT has none for {periods[-1]}, so its default is that of {periods[-2]} "
+        "(0.0800)" in caplog.text
+    )
+    assert "AAPL has none" not in caplog.text
+
+    # A rate for every latest period is the rate of today, without a warning.
+    caplog.clear()
+    models_module._latest_rate(rates.fillna(0.07), "weighted average cost of capital")
+    assert "is not available" not in caplog.text

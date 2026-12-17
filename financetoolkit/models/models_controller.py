@@ -352,6 +352,46 @@ class ModelsBase:
         )
         return return_on_equity, dividend_payout_ratio
 
+    def _profile_row(self, item: str) -> pd.Series:
+        """An item of the company profile per ticker, NaN where it is not known."""
+        profile = self._profile
+        if profile is None or profile.empty or item not in profile.index:
+            return pd.Series(float("nan"), index=self._tickers, dtype=object)
+
+        values = profile.loc[item].reindex(self._tickers)
+
+        # FinancialModelingPrep reports an unknown value as an empty string.
+        return values.where(values.astype(str).str.strip() != "")
+
+    def _warn_financial_companies(self, score: str) -> None:
+        """
+        Logs which tickers are banks, insurers or other financial companies, for a score
+        estimated on non-financial companies: those in a lending, insuring or dealing industry
+        of their company profile (helpers.FINANCIAL_INDUSTRIES), or those without a cost of
+        goods sold in most periods, which also covers tickers without a profile (no API key,
+        Yahoo Finance as the source).
+        """
+        industries = self._profile_row("Industry")
+        cost_of_goods_sold = self._rows(self._income_statement, "Cost of Goods Sold")
+
+        financial = [
+            ticker
+            for ticker in self._peer_tickers
+            if industries.get(ticker) in helpers.FINANCIAL_INDUSTRIES
+            # Most periods without, as a stray figure in one year does not make one.
+            or (cost_of_goods_sold.loc[ticker].dropna() == 0).mean()
+            >= 0.5  # noqa: PLR2004
+        ]
+        if financial:
+            logger.warning(
+                "The %s is meant for non-financial companies and does not apply to banks, "
+                "insurers, brokers and lenders, whose liabilities are their business, so it "
+                "says little about %s (by the industry of their company profile, or no cost "
+                "of goods sold).",
+                score,
+                ", ".join(financial),
+            )
+
     def _rows(self, statement: pd.DataFrame, row: str) -> pd.DataFrame:
         """A statement row per ticker (rows) and period (columns); NaN when not reported."""
         if row not in statement.index.get_level_values(1):

@@ -66,17 +66,6 @@ class ConstraintsModels:
             trailing,
         )
 
-    def _profile_row(self, item: str) -> pd.Series:
-        """An item of the company profile per ticker, NaN where it is not known."""
-        profile = self._profile
-        if profile is None or profile.empty or item not in profile.index:
-            return pd.Series(float("nan"), index=self._tickers, dtype=object)
-
-        values = profile.loc[item].reindex(self._tickers)
-
-        # FinancialModelingPrep reports an unknown value as an empty string.
-        return values.where(values.astype(str).str.strip() != "")
-
     def _price_level_since_base_year(self) -> pd.DataFrame:
         """
         The US consumer price level of every ticker's fiscal period end relative to the

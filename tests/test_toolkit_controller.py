@@ -469,8 +469,14 @@ def _counting_toolkit(test_toolkit):
     def get_intraday_data(*args, **kwargs):
         calls.append("intraday prices")
 
+    def get_profile(*args, **kwargs):
+        # The test Toolkit has no profiles; the models that read them leave them out.
+        calls.append("profile")
+        return pd.DataFrame()
+
     toolkit.get_historical_data = get_historical_data
     toolkit.get_intraday_data = get_intraday_data
+    toolkit.get_profile = get_profile
 
     return toolkit, calls
 

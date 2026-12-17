@@ -138,6 +138,9 @@ class DistressModels:
         score is best read as a trend and next to its equity term. None of the versions is meant for banks or
         insurers, whose working capital and sales do not have the meaning the models were estimated on.
 
+        A warning names the banks, insurers, brokers and lenders among the tickers: those whose company profile
+        puts them in such an industry, or that report no cost of goods sold in most periods.
+
         The Altman Z-Score is the original model of Altman (1968), estimated on listed US manufacturers. It measures
         the equity cushion at the market value of the shares, so a falling share price lowers the score before the
         accounts show any distress.
@@ -420,24 +423,7 @@ class DistressModels:
             method=method,
         )
 
-        # The models were estimated on non-financial companies. A company without any cost
-        # of goods sold, such as a bank or an insurer, has no working capital or sales in
-        # their sense, so its score (e.g. "distress") says nothing; the result says so.
-        cost_of_goods_sold = self._income_statement.loc[:, "Cost of Goods Sold", :]
-
-        if not_applicable := [
-            ticker
-            for ticker in cost_of_goods_sold.index
-            # Most periods without, as a stray figure in one year does not make one.
-            if (cost_of_goods_sold.loc[ticker].dropna() == 0).mean()
-            >= 0.5  # noqa: PLR2004
-        ]:
-            logger.warning(
-                "The Altman Z-Score does not apply to companies that report no cost of "
-                "goods sold, as banks and insurers do: the models were estimated on "
-                "non-financial companies, so it is no measure of financial distress for %s.",
-                ", ".join(not_applicable),
-            )
+        self._warn_financial_companies("Altman Z-Score")
 
         altman_results = self._finalize_components(
             altman_z_score,
@@ -811,6 +797,9 @@ class DistressModels:
         retailers and other lease-heavy companies carry more liabilities than the companies of the sample did,
         which raises their score. Banks and insurers, whose liabilities are their business, fall outside it.
 
+        A warning names the banks, insurers, brokers and lenders among the tickers: those whose company profile
+        puts them in such an industry, or that report no cost of goods sold in most periods.
+
         Also known as: Zmijewski Score, ZFC score.
 
         Args:
@@ -950,6 +939,8 @@ class DistressModels:
                 zmijewski_results, "Zmijewski Score", [0.0], ["Safe", "Distress"]
             )
 
+        self._warn_financial_companies("Zmijewski Score")
+
         return zmijewski_results
 
     @handle_errors
@@ -1004,6 +995,9 @@ class DistressModels:
         outside it. Since IFRS 16 and ASC 842 brought leases onto the balance sheet, the right-of-use assets raise
         the total assets and the current lease liabilities lower the working capital, so lease-heavy companies
         score lower than the companies it was estimated on without being closer to failure.
+
+        A warning names the banks, insurers, brokers and lenders among the tickers: those whose company profile
+        puts them in such an industry, or that report no cost of goods sold in most periods.
 
         Also known as: Springate Score, S-Score.
 
@@ -1145,6 +1139,8 @@ class DistressModels:
                 springate_results, "Springate Score", [0.862], ["Distress", "Safe"]
             )
 
+        self._warn_financial_companies("Springate Score")
+
         return springate_results
 
     @handle_errors
@@ -1199,6 +1195,9 @@ class DistressModels:
         liabilities lower the working capital of lease-heavy companies, both of which lower the score compared with
         the companies it was estimated on. The score uses no market data, so it reacts only when the accounts are
         published, and it says nothing about how close a company is to its debt maturities or covenants.
+
+        A warning names the banks, insurers, brokers and lenders among the tickers: those whose company profile
+        puts them in such an industry, or that report no cost of goods sold in most periods.
 
         Also known as: Grover Score, Grover G-Score.
 
@@ -1312,6 +1311,8 @@ class DistressModels:
             ebit_to_total_assets_ratio=grover_score["EBIT to Total Assets"],
             return_on_assets_ratio=grover_score["Return on Assets"],
         )
+
+        self._warn_financial_companies("Grover Score")
 
         return self._finalize_components(
             grover_score,
@@ -1647,6 +1648,9 @@ class DistressModels:
         current liabilities than the companies of the sample did, which lowers $$X_1$$ and raises $$X_3$$, and both lower
         the score.
 
+        A warning names the banks, insurers, brokers and lenders among the tickers: those whose company profile
+        puts them in such an industry, or that report no cost of goods sold in most periods.
+
         Also known as: Taffler Z-Score, UK z-score.
 
         Args:
@@ -1793,6 +1797,8 @@ class DistressModels:
             taffler_results = add_score_zone(
                 taffler_results, "Taffler Z-Score", [0.0], ["Distress", "Safe"]
             )
+
+        self._warn_financial_companies("Taffler Z-Score")
 
         return taffler_results
 

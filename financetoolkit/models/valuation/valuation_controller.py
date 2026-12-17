@@ -45,7 +45,7 @@ from financetoolkit.utilities.error_model import (
     handle_errors,
     validate_window,
 )
-from financetoolkit.utilities.logger_model import get_logger
+from financetoolkit.utilities.logger_model import QUALIFIES_ANSWER, get_logger
 from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import (
     apply_rounding,
@@ -4806,7 +4806,10 @@ class ValuationModels:
             period valued, calculated over a year (the last 4 quarters with quarterly data, with a beta of
             their daily returns). With the Free Cash Flow to Equity it is the cost of equity instead, which
             defaults to the Cost of Equity of the weighted average cost of capital (the Capital Asset
-            Pricing Model) of the period valued.
+            Pricing Model) of the period valued. A period can have no rate, such as one with debt and no
+            interest expense, which has no cost of debt: that period is not valued with `historical=True`,
+            while the valuation of the latest period then uses the rate of the latest period with one and a
+            warning names that period and rate.
             periods (int, optional): The number of periods to use for the cash flow projections, at least 1.
                 Defaults to 5.
             cash_flow_type (str, optional): The type of cash flow to use for the cash flow projections. Both
@@ -6192,6 +6195,8 @@ class ValuationModels:
             tickers, or a list or dict that contains a rate of return for each ticker. Defaults
             to None, which uses the latest Cost of Equity of each company: the CAPM with the
             equity risk premium of its country, as in the weighted average cost of capital.
+            Where the latest period has none, it is that of the latest period with one, and a
+            warning names that period and rate.
             high_growth_rate (float, list or dict, optional): The constant growth rate applied
             to dividends during the explicit high-growth phase. Can be one number to use for all
             tickers, or a list or dict that contains a high growth rate for each ticker.
@@ -7597,13 +7602,55 @@ class ValuationModels:
             returns_within[self._tickers], returns_within[self._benchmark_name]
         )
 
+    def _latest_rate(self, rates: pd.DataFrame, name: str) -> pd.Series:
+        """
+        The latest rate per ticker of a ticker (rows) by period (columns) frame, the default
+        discount rate of the valuations of today. A period can have no rate, such as a WACC
+        of a period with debt and no interest expense, which has no cost of debt. Where that
+        is the latest period with a balance sheet, the rate is that of the latest period with
+        one, and a warning names that period and rate, as it is of an earlier year.
+        """
+        latest = self._latest(rates)
+        last_reported = self._rows(self._balance_sheet_statement, "Total Assets").apply(
+            lambda values: values.last_valid_index(), axis=1
+        )
+
+        earlier = []
+        for ticker in rates.index:
+            values = rates.loc[ticker].dropna()
+            reported = last_reported.get(ticker)
+            # Compared as text, as the rates and the statements can label the same
+            # period as a Period or a string ("2024", "2024Q4"), which sort alike.
+            if (
+                not values.empty
+                and reported is not None
+                and str(values.index[-1]) < str(reported)
+            ):
+                earlier.append(
+                    f"{ticker} has none for {reported}, so its default is that of "
+                    f"{values.index[-1]} ({values.iloc[-1]:.4f})"
+                )
+        if earlier:
+            logger.warning(
+                "The %s of the latest period is not available for every ticker: %s. Pass "
+                "the rate to value with another.",
+                name,
+                "; ".join(earlier),
+                extra=QUALIFIES_ANSWER,
+            )
+
+        return latest
+
     def _latest_weighted_average_cost_of_capital(self) -> pd.Series:
         """The latest WACC per ticker, for the valuations of today."""
-        return self._latest(self._weighted_average_cost_of_capital_rates())
+        return self._latest_rate(
+            self._weighted_average_cost_of_capital_rates(),
+            "weighted average cost of capital",
+        )
 
     def _latest_cost_of_equity(self) -> pd.Series:
         """The latest Cost of Equity per ticker, for the valuations of today."""
-        return self._latest(self._cost_of_equity())
+        return self._latest_rate(self._cost_of_equity(), "cost of equity")
 
     def _weighted_average_cost_of_capital_rates(self) -> pd.DataFrame:
         """
@@ -7982,7 +8029,9 @@ class ValuationModels:
             unlevered_cost_of_capital (float, list or dict, optional): The return required on the
                 assets without debt, which discounts the cash flows. Defaults to None, which uses
                 the risk-free rate plus the latest unlevered beta (over a
-                year) times the equity risk premium of the Cost of Equity.
+                year) times the equity risk premium of the Cost of Equity. Where the latest period
+                has none, it is that of the latest period with one, and a warning names that period
+                and rate, as it does for the cost of debt of the tax savings.
             market_risk_premium (float | None, optional): The annual equity risk premium of the
                 unlevered cost of capital. Defaults to None, which takes the equity risk premium of
                 each company's country, as the Cost of Equity of the weighted average cost of capital.
@@ -8086,13 +8135,16 @@ class ValuationModels:
             unlevered_cost_of_capital,
             self._tickers,
             "unlevered cost of capital",
-            lambda: self._latest(self._unlevered_cost_of_capital(market_risk_premium)),
+            lambda: self._latest_rate(
+                self._unlevered_cost_of_capital(market_risk_premium),
+                "unlevered cost of capital",
+            ),
         )
         wacc = self._weighted_average_cost_of_capital(
             trailing=4 if self._quarterly else None
         )
-        costs_of_debt = self._latest(
-            wacc.xs("Cost of Debt", level=1).reindex(self._tickers)
+        costs_of_debt = self._latest_rate(
+            wacc.xs("Cost of Debt", level=1).reindex(self._tickers), "cost of debt"
         )
         tax_rates = self._latest(
             wacc.xs("Corporate Tax Rate", level=1).reindex(self._tickers)
@@ -8223,7 +8275,10 @@ class ValuationModels:
                 The discount rate, one number or a number per ticker. Defaults to None,
                 which uses the latest Weighted Average Cost of Capital of each company,
                 calculated over a year (the last 4 quarters with quarterly data) whatever
-                `trailing` the cash flows use, as the rate is a yearly one.
+                `trailing` the cash flows use, as the rate is a yearly one. Where the latest
+                period has none (a period with debt and no interest expense has no cost of
+                debt), it is that of the latest period with one, and a warning names that
+                period and rate.
             periods (int, optional): The number of projection periods, at least 1. Defaults to 5.
             cash_flow_type (str, optional): The cash flow to project. The reported cash flows are after interest
                 (cash flows to equity), so that discounting them at the WACC and subtracting the debt counts the
@@ -8468,7 +8523,10 @@ class ValuationModels:
                 The discount rate, one number or a number per ticker. Defaults to None,
                 which uses the latest Weighted Average Cost of Capital of each company,
                 calculated over a year (the last 4 quarters with quarterly data) whatever
-                `trailing` the cash flows use, as the rate is a yearly one.
+                `trailing` the cash flows use, as the rate is a yearly one. Where the latest
+                period has none (a period with debt and no interest expense has no cost of
+                debt), it is that of the latest period with one, and a warning names that
+                period and rate.
             periods (int, optional): The number of periods the operating margin and tax rate
                 are averaged over; with `trailing`, the number of trailing sums, `trailing`
                 calendar periods apart so that they do not overlap, counted back from the
@@ -8689,7 +8747,8 @@ class ValuationModels:
                 The expected discount rate. Defaults to None, which uses the latest Weighted
                 Average Cost of Capital of each company, calculated over a year (the last 4
                 quarters with quarterly data) whatever `trailing` the cash flows use, as the
-                rate is a yearly one.
+                rate is a yearly one. Where the latest period has none, it is that of the
+                latest period with one, and a warning names that period and rate.
             weighted_average_cost_of_capital_volatility (float, optional): Its standard
                 deviation, 0 or more. Defaults to 0.01.
             periods (int, optional): The number of projection periods, at least 1. Defaults to 5.

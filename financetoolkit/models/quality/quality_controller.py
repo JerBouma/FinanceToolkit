@@ -344,6 +344,9 @@ class QualityModels:
         estimated without financial companies and is not suited to banks and insurers, so a score above the
         threshold is a prompt to read the accounts, not a finding.
 
+        A warning names the banks, insurers, brokers and lenders among the tickers: those whose company profile
+        puts them in such an industry, or that report no cost of goods sold in most periods.
+
         The Eight-Variable Beneish M-Score is the model of Beneish (1999), which weighs eight indices: the five
         of the five-variable model and the indices of the overhead costs, the leverage and the total accruals.
 
@@ -628,6 +631,8 @@ class QualityModels:
             ],
         )
 
+        self._warn_financial_companies("Beneish M-Score")
+
         return self._finalize_components(
             beneish_m_score,
             rounding,
@@ -747,6 +752,9 @@ class QualityModels:
         cheapest just before its profits fall. Banks and insurers have no operating income or working capital in
         this sense, which is why Greenblatt leaves them out.
 
+        A warning names the banks, insurers, brokers and lenders among the tickers: those whose company profile
+        puts them in such an industry, or that report no cost of goods sold in most periods.
+
         For more information, see the following sources:
 
         - Greenblatt, J. (2006). "The Little Book That Beats the Market." Wiley.
@@ -840,6 +848,9 @@ class QualityModels:
                 self._peer_tickers
             ),
         )
+
+        self._warn_financial_companies("Magic Formula")
+
         # The ranks need the operating income of a full trailing sum, so the periods before
         # the first one are left out (and the result is empty, with a warning, without one).
         return self._finish_score(
@@ -1197,6 +1208,9 @@ class QualityModels:
         much as a large one, and the score of a single year moves a lot; a score that stays high for several years says
         more. Banks and insurers have no inventory or working capital in this sense, and the score is not meant for them.
 
+        A warning names the banks, insurers, brokers and lenders among the tickers: those whose company profile
+        puts them in such an industry, or that report no cost of goods sold in most periods.
+
         For more information, see the following sources:
 
         - Montier, J. (2008). "Cooking the Books, or, More Sailing Under the Black Flag."
@@ -1294,6 +1308,9 @@ class QualityModels:
         )
         # The signs compare a full trailing sum with the one a year back.
         first_columns = (lag - 1 if trailing else 0) + lag
+
+        self._warn_financial_companies("Montier C-Score")
+
         return self._finish_score(
             results,
             rounding,

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "finance-toolkit": {
+      "type": "streamable-http",
+      "url": "https://financetoolkit.jeroenbouma.com/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://financetoolkit.jeroenbouma.com/oauth/authorize",
+            "tokenUrl": "https://financetoolkit.jeroenbouma.com/oauth/token",
+            "registrationUrl": "https://financetoolkit.jeroenbouma.com/oauth/register",
+            "client": {
+              "mode": "dcr"
+            }
+          }
+        }
+      }
+    }
+  }
+}

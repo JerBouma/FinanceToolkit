@@ -997,3 +997,33 @@ def test_the_root_page_has_the_full_steps_of_each_card_itself() -> None:
         assert f'id="{card}-steps"' in page
     assert "#remote-" not in page
     assert "$" not in page
+
+
+def test_the_domain_challenge_of_the_plugin_directory_is_served_only_when_set(
+    monkeypatch,
+) -> None:
+    """ChatGPT's plugin directory verifies the host with a token served as plain text."""
+
+    def served(token: str | None) -> tuple[int, str, str]:
+        if token is None:
+            monkeypatch.delenv("FT_MCP_OPENAI_APPS_CHALLENGE", raising=False)
+        else:
+            monkeypatch.setenv("FT_MCP_OPENAI_APPS_CHALLENGE", token)
+        mcp = FastMCP("TestChallengeServer")
+        register_auth_routes(mcp)
+        app = mcp.sse_app()
+        app.add_middleware(MCPAuthMiddleware)
+        response = TestClient(app, base_url="http://127.0.0.1:8000").get(
+            "/.well-known/openai-apps-challenge"
+        )
+        return (
+            response.status_code,
+            response.text,
+            response.headers.get("content-type", ""),
+        )
+
+    assert served(None)[0] == 404  # noqa: PLR2004
+    assert served("   ")[0] == 404  # noqa: PLR2004
+    status, text, content_type = served("token-123 \n")
+    assert (status, text) == (200, "token-123")  # noqa: PLR2004
+    assert content_type.startswith("text/plain")

@@ -1039,6 +1039,7 @@ def _is_browser(request: Request) -> bool:
 
 
 ANONYMOUS_ACCESS_ENVIRONMENT_VARIABLE = "FT_MCP_ALLOW_ANONYMOUS"
+DOMAIN_CHALLENGE_ENVIRONMENT_VARIABLE = "FT_MCP_OPENAI_APPS_CHALLENGE"
 
 
 def allows_anonymous_access() -> bool:
@@ -1275,6 +1276,15 @@ def register_auth_routes(mcp: Any) -> None:
     @mcp.custom_route("/", methods=["GET"])
     async def root(request: Request) -> HTMLResponse:
         return HTMLResponse(ROOT_PAGE, headers=PAGE_HEADERS)
+
+    # The token the plugin directory of ChatGPT asks to be served as plain text to verify who runs
+    # this host. It is no secret, but it is only served once it is set.
+    domain_challenge = os.environ.get(DOMAIN_CHALLENGE_ENVIRONMENT_VARIABLE, "").strip()
+    if domain_challenge:
+
+        @mcp.custom_route("/.well-known/openai-apps-challenge", methods=["GET"])
+        async def openai_apps_challenge(request: Request) -> Response:
+            return Response(content=domain_challenge, media_type="text/plain")
 
     @mcp.custom_route("/.well-known/oauth-protected-resource", methods=["GET"])
     async def oauth_protected_resource(request: Request) -> JSONResponse:

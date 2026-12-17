@@ -59,7 +59,10 @@ def _number(value: float) -> str:
 
 
 def _month_day(day: str) -> str:
-    return datetime.strptime(day, "%Y-%m-%d").strftime("%-d %b")
+    # The day as a number: strftime has no code for a day without a leading zero that
+    # works on every platform (Windows refuses the one of Linux and macOS).
+    date = datetime.strptime(day, "%Y-%m-%d")
+    return f"{date.day} {date:%b}"
 
 
 def _rolling_mean(values: list[float], window: int = 7) -> list[float]:

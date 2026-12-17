@@ -238,3 +238,44 @@ def test_the_provider_needs_a_key_for_a_portfolio(tmp_path):
 
     with pytest.raises(ValueError):
         provider.get_portfolio_instance({"holdings": {"AAPL": 1.0}}, "", "SPY")
+
+
+def test_a_time_of_day_orders_the_trades_of_a_day(captured):
+    call(
+        indicator="get_trades",
+        transactions=[
+            {"date": "2025-01-02 12:00:00", "ticker": "AAPL", "volume": 10},
+            {"date": "2025-01-08T09:45", "ticker": "AAPL", "volume": -10},
+            {"date": "2025-01-08 15:00", "ticker": "AAPL", "volume": 10},
+        ],
+    )
+
+    assert [trade["Date"] for trade in captured[-1]["portfolio"]["transactions"]] == [
+        "2025-01-02 12:00:00",
+        "2025-01-08 09:45:00",
+        "2025-01-08 15:00:00",
+    ]
+
+
+def test_a_time_of_day_is_given_for_every_trade_or_none(captured):
+    answer = call(
+        transactions=[
+            {"date": "2025-01-02", "ticker": "AAPL", "volume": 10},
+            {"date": "2025-01-08 09:45:00", "ticker": "AAPL", "volume": -10},
+        ]
+    )
+
+    assert "A time of day is given for 1 of the 2 transactions" in answer
+    assert not captured
+
+
+def test_the_portfolio_takes_the_times_the_tool_passes_on():
+    from financetoolkit.portfolio import portfolio_model  # noqa: PLC0415
+
+    # A sale in the morning comes before a purchase in the afternoon of the same day.
+    dates = pd.Series(["2025-01-08 15:00:00", "2025-01-08 09:45:00"])
+    parsed = portfolio_model.parse_dates(
+        dates, ["%Y-%m-%d", "%Y-%d-%m", "%Y-%m-%d %H:%M:%S"]
+    )
+
+    assert list(parsed.hour) == [15, 9]

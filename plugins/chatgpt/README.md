@@ -13,7 +13,7 @@ The package that is uploaded to ChatGPT's plugin directory. It holds no server o
 ## Build
 
 ```bash
-python chatgpt-plugin/build.py finance-toolkit-plugin.zip
+python plugins/chatgpt/build.py finance-toolkit-plugin.zip
 ```
 
 This writes the portable-format ZIP and, next to it, `finance-toolkit-plugin-codex-format.zip`: the same package in the Codex format (`.codex-plugin/plugin.json` and `.mcp.json`), to upload instead when the dashboard refuses the first. The build checks the package against the rules of the submission (names, lengths, HTTPS URLs, icons, skills, test cases) and only writes the ZIP when it passes. Raise `version` in `plugin.json` for every new upload.

@@ -7,7 +7,7 @@ they never drift from the calls the server documents. `validate` checks the pack
 the rules of the submission (names, lengths, HTTPS URLs, icons, paths, JSON), so a problem is
 found here and not after the upload.
 
-Usage: python chatgpt-plugin/build.py [output.zip]
+Usage: python plugins/chatgpt/build.py [output.zip]
 """
 
 import json
@@ -20,14 +20,9 @@ from pathlib import Path
 import yaml
 
 PLUGIN = Path(__file__).resolve().parent
-CONFIG = PLUGIN.parent / "financetoolkit" / "mcp_server" / "config.yaml"
-ICON = (
-    PLUGIN.parent
-    / "financetoolkit"
-    / "mcp_server"
-    / "mcpb"
-    / "finance_toolkit_icon.png"
-)
+ROOT = PLUGIN.parents[1]
+CONFIG = ROOT / "financetoolkit" / "mcp_server" / "config.yaml"
+ICON = ROOT / "financetoolkit" / "mcp_server" / "mcpb" / "finance_toolkit_icon.png"
 SERVER = "https://financetoolkit.jeroenbouma.com"
 NAME_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 SEMVER_PATTERN = re.compile(r"\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?")

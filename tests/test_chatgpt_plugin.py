@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 @pytest.fixture(scope="module")
 def plugin_build():
     spec = importlib.util.spec_from_file_location(
-        "chatgpt_plugin_build", ROOT / "chatgpt-plugin" / "build.py"
+        "chatgpt_plugin_build", ROOT / "plugins" / "chatgpt" / "build.py"
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)

@@ -535,8 +535,9 @@ _TOOLKIT_CURRENCY_DESCRIPTION = (
 )
 
 # The indicators of the tools with a currency whose amounts stay as they are published: the
-# calendars, the history of price targets, figures of filings and the market values of a
-# fund's holdings. Their answers say so instead of that the amounts are converted.
+# calendars, the history of price targets, figures of filings, the market values of a fund's
+# holdings and the fund information (its NAV and assets in the currency it publishes them in).
+# Their answers say so instead of that the amounts are converted.
 UNCONVERTED_METHODS = frozenset(
     {
         "get_dividend_calendar",
@@ -555,6 +556,7 @@ UNCONVERTED_METHODS = frozenset(
         "get_mergers_acquisitions",
         "get_holdings",
         "get_holders",
+        "get_information",
     }
 )
 

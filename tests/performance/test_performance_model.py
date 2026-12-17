@@ -2650,7 +2650,9 @@ def test_forecast_cone_matches_pyfolio_on_the_same_paths():
 def test_probability_of_backtest_overfitting_with_constant_selected_sharpe():
     returns = pd.DataFrame({"A": [0.25, 0.125] * 4, "B": [-0.25, 0.125] * 4})
 
-    result = performance_model.get_probability_of_backtest_overfitting(returns, blocks=4)
+    result = performance_model.get_probability_of_backtest_overfitting(
+        returns, blocks=4
+    )
 
     assert result["Probability of Backtest Overfitting"] == 0
     assert result["Average Out-of-Sample Rank"] == pytest.approx(2 / 3)

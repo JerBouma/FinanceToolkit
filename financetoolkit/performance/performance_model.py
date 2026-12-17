@@ -8545,6 +8545,8 @@ def get_probability_of_backtest_overfitting(
     The returns beyond a multiple of S rows are left out from the end, as in ffn. The Sharpe
     ratios skip missing returns. A combination in which a strategy has no Sharpe ratio (too
     few returns, or returns without variation) leaves the statistics undefined (NaN).
+    If the selected in-sample Sharpe ratio is constant across splits, only performance
+    degradation is undefined.
 
     Referenced against:
     - ffn, calc_prob_backtest_overfitting: https://github.com/pmorissette/ffn/blob/v1.4.1/ffn/core.py#L3165
@@ -8625,9 +8627,12 @@ def get_probability_of_backtest_overfitting(
     relative_rank = (lower + (equal + 1) / 2) / (returns.shape[1] + 1)
     logits = np.log(relative_rank / (1 - relative_rank))
 
-    degradation = linregress(
-        in_sample_sharpe[rows_index, selected], selected_out_of_sample
-    ).slope
+    selected_in_sample = in_sample_sharpe[rows_index, selected]
+    degradation = (
+        linregress(selected_in_sample, selected_out_of_sample).slope
+        if (selected_in_sample != selected_in_sample[0]).any()
+        else np.nan
+    )
 
     return pd.Series(
         {

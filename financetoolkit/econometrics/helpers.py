@@ -259,3 +259,71 @@ def run_per_series(
             for column in data.columns
         }
     )
+
+
+# The smallest diagonal element of the triangular factor of an ADF design, relative to the
+# largest, at which the columns count as independent. Below it the regression is (nearly)
+# singular and the test falls back to statsmodels, whose pseudo-inverse handles that case.
+ADF_RANK_TOLERANCE = 1e-10
+
+
+def is_singular_design(triangle: np.ndarray) -> bool:
+    """
+    Check whether the columns of a regression design are (nearly) linearly dependent, so that
+    its coefficients are not identified.
+
+    With the design decomposed as $$X = Q * R$$, it counts as singular when the smallest absolute
+    diagonal element of the triangular factor R is at most `ADF_RANK_TOLERANCE` times the
+    largest.
+
+    Args:
+        triangle (np.ndarray): The triangular factor R of the QR decomposition of the design.
+
+    Returns:
+        bool: True when the design is (nearly) singular.
+    """
+    diagonal = np.abs(np.diag(triangle))
+
+    return bool(diagonal.min() <= ADF_RANK_TOLERANCE * diagonal.max())
+
+
+# The share of the variance of the dependent series left in the residuals at or below which the
+# cointegrating regression counts as an exact fit: only rounding errors are left, so a unit root
+# test on them gives an arbitrary (often infinite) statistic.
+EXACT_FIT_RESIDUAL_SHARE = np.finfo(float).eps
+
+
+def get_degenerate_pair_reason(
+    dependent: np.ndarray, independent: np.ndarray
+) -> str | None:
+    """
+    Check whether a pair of series leaves a residual-based cointegration test nothing to test:
+    a constant series, or two series that are exactly collinear.
+
+    The pair is exactly collinear when the OLS regression of the dependent on the independent
+    series and a constant leaves at most `EXACT_FIT_RESIDUAL_SHARE` of the variance of the
+    dependent series in its residuals:
+
+    - 1 - R^2 = sum(hat(u_t)^2) / sum((A_t - mean(A))^2)
+
+    with $$hat(u_t)$$ the residuals and $$A_t$$ the dependent series. Its residuals are then only
+    rounding errors, on which a unit root test returns an arbitrary statistic (an infinite
+    Engle-Granger statistic with a p-value of 0 for a series and twice itself).
+
+    Args:
+        dependent (np.ndarray): The dependent series, without missing values.
+        independent (np.ndarray): The independent series, without missing values.
+
+    Returns:
+        str | None: Why the pair cannot be tested, or None when it can.
+    """
+    if np.ptp(dependent) == 0 or np.ptp(independent) == 0:
+        return "a series is constant, so there is no relation to test"
+
+    design = np.column_stack([np.ones(len(independent)), independent])
+    residuals = dependent - design @ np.linalg.lstsq(design, dependent, rcond=None)[0]
+    deviations = dependent - dependent.mean()
+    if residuals @ residuals <= EXACT_FIT_RESIDUAL_SHARE * (deviations @ deviations):
+        return "the series are exactly collinear, so the spread has no variance to test"
+
+    return None

@@ -327,7 +327,8 @@ def _build_mcp_app(transport: str = "stdio") -> FastMCP:
                 + base64.b64encode(
                     (
                         pathlib.Path(__file__).parent
-                        / "mcpb"
+                        / "auth"
+                        / "static"
                         / "finance_toolkit_icon_96.png"
                     ).read_bytes()
                 ).decode(),
@@ -393,6 +394,7 @@ def _build_mcp_app(transport: str = "stdio") -> FastMCP:
         tickers_optional=configuration.get("tickers_optional", []),
         parameter_limits=configuration.get("parameter_limits", {}),
         undated_methods=configuration.get("undated_methods", []),
+        full_history_methods=configuration.get("full_history_methods", []),
     )
 
     utility_registry = UtilityToolRegistry(

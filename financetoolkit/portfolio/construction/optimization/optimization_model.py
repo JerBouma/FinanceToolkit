@@ -559,8 +559,12 @@ def _linear_constraints(constraints: WeightConstraints) -> list[dict]:
 
 
 def _target_return(mu: np.ndarray, target: float) -> dict:
-    """The constraint that the expected return of the weights equals the target."""
-    return {"type": "eq", "fun": lambda w: w @ mu - target, "jac": lambda w: mu}
+    """
+    The constraint that the expected return of the weights is at least the target, as on
+    the efficient frontier of Markowitz (1952) and Merton (1972): a target below the return
+    of the minimum risk portfolio does not bind and gives that portfolio.
+    """
+    return {"type": "ineq", "fun": lambda w: w @ mu - target, "jac": lambda w: mu}
 
 
 def _is_feasible(
@@ -1585,6 +1589,9 @@ def get_expected_returns(
       covariance S itself, the Bayes-Stein estimator uses Jorion's rescaled Σ.
     - Riskfolio-Lib's `mean_vector` holds the exponential average with normalized weights as
       its first variant and the recursion as its second.
+    - The CAPM return takes the arithmetic average return of the benchmark times P.
+      PyPortfolioOpt's `capm_return` compounds the benchmark's return by default
+      (`compounding=True`); the values here match its `compounding=False`.
     """
     if method in ("exponential", "exponential_geometric") and span < 1:
         raise InvalidArgumentError(
@@ -1701,16 +1708,16 @@ def get_expected_returns_and_covariance(
             seed 0). Defaults to "sample".
         covariance_span (int, optional): The span in periods of the "exponential"
             covariance. Defaults to 180.
-        expected_returns (str, optional): The estimator of the expected returns; the centroid needs
-            a ranking, see get_expected_returns. Options are: "mean" (the historical average),
-            "geometric" (the compounded average), "exponential" (the exponentially weighted average,
-            recent periods weigh most), "exponential_geometric" (that average compounded over a
-            year), "capm" (the returns the Capital Asset Pricing Model implies from each asset's
-            beta to the benchmark, Sharpe, 1964), "bayes_stein" (the averages shrunk towards that of
-            the minimum variance portfolio, Jorion, 1986), "james_stein" (the averages shrunk
-            towards their grand mean, James and Stein, 1961), "bodnar_okhrin_parolya" (the averages
-            and their grand mean combined with optimal weights, Bodnar, Okhrin and Parolya, 2019).
-            Defaults to "mean".
+        expected_returns (str, optional): The estimator of the expected returns; the centroid of
+            get_expected_returns is not available here, as it needs a ranking. Options are: "mean"
+            (the historical average), "geometric" (the compounded average), "exponential" (the
+            exponentially weighted average, recent periods weigh most), "exponential_geometric"
+            (that average compounded over a year), "capm" (the returns the Capital Asset Pricing
+            Model implies from each asset's beta to the benchmark, Sharpe, 1964), "bayes_stein" (the
+            averages shrunk towards that of the minimum variance portfolio, Jorion, 1986),
+            "james_stein" (the averages shrunk towards their grand mean, James and Stein, 1961),
+            "bodnar_okhrin_parolya" (the averages and their grand mean combined with optimal
+            weights, Bodnar, Okhrin and Parolya, 2019). Defaults to "mean".
         expected_returns_span (int, optional): The span in periods of the exponential
             expected returns. Defaults to 180.
         benchmark_returns (pd.Series | None, optional): The returns per period of the
@@ -2016,11 +2023,12 @@ def get_mean_variance_weights(
     It is a portfolio on the efficient frontier, the lowest variance for its expected
     return, at a target return, a target volatility or a risk aversion.
 
-    With a target return, the portfolio with the lowest variance that expects that return.
-    With a target volatility $$sigma_star$$, the portfolio with the highest expected return whose
-    volatility is at most $$sigma_star$$: maximize $$w' * mu$$ subject to $$w' * Sigma * w <= sigma_star^2$$,
-    the same efficient frontier approached from the risk side (Merton, 1972). Otherwise the
-    portfolio that maximizes the expected return minus half the risk aversion times the variance.
+    With a target return, the portfolio with the lowest variance that expects at least that return:
+    minimize $$w' * Sigma * w$$ subject to $$w' * mu >= mu_star$$. With a target volatility
+    $$sigma_star$$, the portfolio with the highest expected return whose volatility is at most
+    $$sigma_star$$: maximize $$w' * mu$$ subject to $$w' * Sigma * w <= sigma_star^2$$, the same
+    efficient frontier approached from the risk side (Merton, 1972). Otherwise the portfolio that
+    maximizes the expected return minus half the risk aversion times the variance.
     A transaction cost c lowers the expected return by $$c * sum(i=1..N, abs(w_i - w_{0,i}))$$, so the
     utility maximized is $$w' * mu - c * sum(i=1..N, d_i) - lambda / 2 * w' * Sigma * w$$ with
     $$d_i >= abs(w_i - w_{0,i})$$, and with a target volatility the return maximized is
@@ -2052,8 +2060,9 @@ def get_mean_variance_weights(
         expected_returns (pd.Series): The annualized expected return per asset.
         covariance (pd.DataFrame): The annualized covariance matrix.
         target_return (float | None, optional): The annualized return the portfolio must
-            expect. Defaults to None, which uses the target volatility or the risk
-            aversion instead.
+            at least expect; below the return of the minimum variance portfolio within the
+            constraints it does not bind and gives that portfolio. Defaults to None, which
+            uses the target volatility or the risk aversion instead.
         risk_aversion (float, optional): The trade-off between return and variance; higher
             values give less risky portfolios. Not used with a target return or target
             volatility. Defaults to 2.5.
@@ -2126,11 +2135,13 @@ def get_mean_variance_weights(
                 "A transaction cost applies to the risk aversion form; it cannot be "
                 "combined with a target return."
             )
-        lowest, highest, _ = _return_range(mu, constraints)
-        if not lowest - 1e-9 <= target_return <= highest + 1e-9:
+        # Only a target above the highest return is out of reach: a lower one does not
+        # bind and gives the minimum variance portfolio.
+        _, highest, _ = _return_range(mu, constraints)
+        if target_return > highest + 1e-9:
             raise InvalidArgumentError(
                 f"A target return of {target_return:.4f} cannot be reached within the "
-                f"constraints ({lowest:.4f} to {highest:.4f}); pass a target return in that range."
+                f"constraints (at most {highest:.4f}); pass a target return up to {highest:.4f}."
             )
         weights = _solve(
             lambda w: w @ regularized @ w,
@@ -2899,8 +2910,6 @@ def get_hierarchical_risk_parity_weights(
         pd.Series: The weight per asset.
     """
     _validate_covariance(covariance)
-    if len(covariance) < 2:  # noqa: PLR2004
-        raise ValueError("At least two assets are needed.")
     constraints = get_weight_constraints(
         covariance.index, minimum_weight, maximum_weight
     )
@@ -2915,6 +2924,10 @@ def get_hierarchical_risk_parity_weights(
             "Hierarchical Risk Parity holds long positions only; the minimum weight "
             "cannot be negative."
         )
+    # A single asset has nothing to cluster and holds everything, as in the minimum
+    # variance and risk parity portfolios.
+    if len(covariance) == 1:
+        return _as_series(np.ones(1), covariance.index)
     order = get_hierarchical_order(
         covariance, linkage_method, correlation, distance, similarity
     )
@@ -3049,6 +3062,13 @@ def get_hierarchical_clusters(
     Returns:
         tuple[np.ndarray, np.ndarray]: The linkage matrix of the clustering and the
             cluster of every asset, numbered from 0.
+
+    Notes:
+    - skfolio's HierarchicalClustering picks the number of clusters from the sum of the
+      average distances within the clusters, so its default cut, and the HERC weights that
+      follow from it, can differ from those here; with the same number of clusters the
+      results match (on 10 assets no difference at 6 clusters, up to 0.285 in a weight at
+      the defaults).
     """
     check_option("cluster_criterion", cluster_criterion, CLUSTER_CRITERIA)
     check_option("linkage_method", linkage_method, LINKAGE_METHODS)
@@ -3502,6 +3522,13 @@ def get_hierarchical_equal_risk_contribution_weights(
 
     Returns:
         pd.Series: The weight per asset.
+
+    Notes:
+    - skfolio's HierarchicalClustering picks the number of clusters from the sum of the
+      average distances within the clusters, so its default cut, and the HERC weights that
+      follow from it, can differ from those here; with the same number of clusters the
+      results match (on 10 assets no difference at 6 clusters, up to 0.285 in a weight at
+      the defaults).
     """
     _validate_covariance(covariance)
     if cluster_criterion == "onc" and clusters is None:
@@ -4996,7 +5023,7 @@ def get_mean_risk_weights(
 
     It is the portfolio with the lowest risk, or with the best return per unit of that risk.
     With the minimum risk objective it is the portfolio with the lowest $$rho(w)$$, or with a
-    target return the lowest $$rho(w)$$ that expects that return, and with the maximum ratio
+    target return $$mu_star$$ the lowest $$rho(w)$$ with $$w' * bar(r) >= mu_star$$, and with the maximum ratio
     objective the portfolio with the highest $$w' * (bar(r) - r_f) / rho(w)$$.
 
     The linear measures (see `get_risk_measure_programme`) are solved as linear programmes
@@ -5034,7 +5061,9 @@ def get_mean_risk_weights(
         objective (str, optional): Options are: "minimum_risk" (the lowest risk), "maximum_ratio"
             (the highest excess return per unit of risk). Defaults to "minimum_risk".
         target_return (float | None, optional): The expected return per period the
-            minimum risk portfolio must have. Defaults to None, no target.
+            minimum risk portfolio must at least have; below the return of the portfolio
+            with the lowest risk it does not bind and gives that portfolio. Defaults to
+            None, no target.
         risk_free_rate (float, optional): The risk free rate per period of the ratio.
             Defaults to 0.
         alpha (float, optional): The tail probability of the CVaR, the CVaR range, the
@@ -5115,11 +5144,11 @@ def get_mean_risk_weights(
             "free rate, so none has a positive return to risk ratio."
         )
     if target_return is not None:
-        lowest, highest, _ = _return_range(mean, constraints)
-        if not lowest - 1e-12 <= target_return <= highest + 1e-12:
+        _, highest, _ = _return_range(mean, constraints)
+        if target_return > highest + 1e-12:
             raise InvalidArgumentError(
                 f"A target return of {target_return:.6f} per period cannot be reached "
-                f"within the constraints ({lowest:.6f} to {highest:.6f}); pass a target return in that range."
+                f"within the constraints (at most {highest:.6f}); pass a target return up to {highest:.6f}."
             )
 
     if risk_measure in QUADRATIC_RISK_MEASURES:
@@ -5239,26 +5268,36 @@ def get_mean_risk_weights(
             ],
             format="csr",
         )
-        equality = [
-            stack(constraints.equality, sparse.csr_matrix((1, len(programme.cost)))),
-            stack(programme_equality, programme.equality_auxiliary),
-        ]
-        targets = [constraints.target, np.zeros(equality_rows)]
+        upper = np.concatenate(
+            [programme.upper, np.zeros(len(starting_cuts)), constraints.upper]
+        )
         if target_return is not None:
-            equality.append(
-                sparse.csr_matrix(
-                    np.concatenate([mean, np.zeros(width - assets)])[None]
-                )
+            # The expected return of at least the target, as the row -w'r <= -target.
+            inequality = sparse.vstack(
+                [
+                    inequality,
+                    sparse.csr_matrix(
+                        np.concatenate([-mean, np.zeros(width - assets)])[None]
+                    ),
+                ],
+                format="csr",
             )
-            targets.append(np.array([target_return]))
+            upper = np.append(upper, -target_return)
         solution = get_cutting_plane_solution(
             np.concatenate([np.zeros(variables), programme.cost]),
             inequality,
-            np.concatenate(
-                [programme.upper, np.zeros(len(starting_cuts)), constraints.upper]
+            upper,
+            sparse.vstack(
+                [
+                    stack(
+                        constraints.equality,
+                        sparse.csr_matrix((1, len(programme.cost))),
+                    ),
+                    stack(programme_equality, programme.equality_auxiliary),
+                ],
+                format="csr",
             ),
-            sparse.vstack(equality, format="csr"),
-            np.concatenate(targets),
+            np.concatenate([constraints.target, np.zeros(equality_rows)]),
             constraints.bounds + programme.bounds,
             cuts,
             stabilization,
@@ -6742,8 +6781,10 @@ def get_black_litterman_returns(
         - Walters, J. (2014). "The Black-Litterman Model in Detail."
           https://ssrn.com/abstract=1314585
 
+    Referenced against:
+    - PyPortfolioOpt, BlackLittermanModel: https://github.com/PyPortfolio/PyPortfolioOpt/blob/v1.6.0/pypfopt/black_litterman.py#L86
+
     Shares similar logic:
-    - PyPortfolioOpt, BlackLittermanModel: https://pyportfolioopt.readthedocs.io/en/latest/BlackLitterman.html#pypfopt.black_litterman.BlackLittermanModel
     - Riskfolio-Lib, black_litterman: https://riskfolio-lib.readthedocs.io/en/latest/riskfoliolib/parameters.html#ParamsEstimation.black_litterman
 
     Args:

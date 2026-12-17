@@ -307,18 +307,16 @@ class VolatilityRisk:
         can show (Ding, Granger and Engle, 1993).
 
         The formula for the Fractionally Integrated GARCH starts from the fractional difference $$(1 - L)^D$$ of Granger
-        and Joyeux (1980) and Hosking (1981), with L the lag operator and D between 0 and 1, whose weights $$pi_k$$ decay
-        hyperbolically:
+        and Joyeux (1980) and Hosking (1981), with L the lag operator and D between 0 and 1, whose weights $$pi_k$$ start at
+        $$pi_0 = 1$$ and decay hyperbolically:
 
-        - pi_0 = 1
         - pi_k = pi_{k-1} * (k - 1 - D) / k
 
         Combined with the ARCH parameter $$phi$$ and the GARCH parameter $$beta$$, these weights give the weight
-        $$lambda_k$$ of the squared shock k periods back, through the coefficients $$c_k$$ and $$g_k$$ of
+        $$lambda_k$$ of the squared shock k periods back, through the coefficients $$c_k$$ and $$g_k$$ (with $$g_0 = 1$$) of
         $$(1 - phi * L) * (1 - L)^D / (1 - beta * L)$$:
 
         - c_k = pi_k - phi * pi_{k-1}
-        - g_0 = 1
         - g_k = c_k + beta * g_{k-1}
         - lambda_k = -g_k
 
@@ -473,7 +471,8 @@ class VolatilityRisk:
                 exist the result is returned in full. Defaults to None, which keeps every column.
 
         Returns:
-            pd.DataFrame | pd.Series: GARCH values
+            pd.DataFrame | pd.Series: GARCH values: the conditional variance of every period, a variance per
+            period of the returns (daily for daily returns), not annualized.
 
         Notes:
         - Every asset is fitted on its own available returns, so an asset with a shorter history (or a gap)
@@ -665,11 +664,14 @@ class VolatilityRisk:
         - sigma_{n+h}^2 = sigma_L^2 + (sigma_{n+1}^2 - sigma_L^2) * (alpha + gamma / 2 + beta)^(h - 1)
         - sigma_L^2 = omega / (1 - alpha - gamma / 2 - beta)
 
-        The formula for EGARCH, with L the long-run log variance, is as follows:
+        The formula for EGARCH, with L the long-run log variance and Phi the standard normal CDF, is as follows:
 
-        - ln(sigma_{n+h}^2) = L + beta^(h - 1) * (ln(sigma_{n+1}^2) - L)
+        - L_h = L + beta^(h - 1) * (ln(sigma_{n+1}^2) - L)
         - L = omega / (1 - beta)
-        - sigma_{n+h}^2 = exp(ln(sigma_{n+h}^2))
+        - sigma_{n+h}^2 = exp(L_h) * prod(k=0..h-2, exp(-a_k * sqrt(2 / pi)) * E(exp(a_k * abs(z) + g_k * z)))
+        - E(exp(a * abs(z) + g * z)) = exp((a + g)^2 / 2) * Phi(a + g) + exp((a - g)^2 / 2) * Phi(a - g)
+        - a_k = beta^k * alpha
+        - g_k = beta^k * gamma
 
         The formula for IGARCH is as follows:
 
@@ -701,13 +703,17 @@ class VolatilityRisk:
         Where n is the last observation, $$h = 1$$, ..., H the forecast step up to the number of forecast steps H,
         $$sigma_{n+1}^2$$ the one-step-ahead variance of the fitted recursion and $$sigma_L^2$$ the long-run variance. The
         leverage term of GJR-GARCH enters at its expectation, $$gamma / 2$$, as a negative shock is as likely as a
-        positive one; the shock terms of EGARCH drop out at their expectation of zero, so its forecast is the
-        exponential of the expected log variance. The other models also take the shock terms at their expectation over
-        the innovation distribution, which makes the recursion of the power of the volatility linear; transforming its
-        forecast back, like the exponential of EGARCH, understates the expected variance somewhat (Jensen's
-        inequality) when the power is not 2. With a skewed distribution the leverage term of GJR-GARCH enters at
-        $$gamma * E(min(z, 0)^2)$$ instead of $$gamma / 2$$, and EGARCH's shock term at
-        $$alpha * (E(abs(z)) - sqrt(2 / pi))$$. The mean model only changes the residuals the recursion runs on.
+        positive one. The EGARCH forecast is the expected variance (Nelson, 1991, Theorem 2.1): every future shock
+        multiplies it by the expected exponential of its weighted shock term, in closed form for normal innovations
+        and over the distribution for the generalized error distribution. Under the Student-t, skewed Student-t and
+        Johnson SU distributions that expectation is infinite (their tails are heavier than exponential), so there
+        the EGARCH forecast is the exponential of the expected log variance, with the shock term at
+        $$alpha * (E(abs(z)) - sqrt(2 / pi))$$. The other models take the shock terms at their expectation over the
+        innovation distribution, which makes the recursion of the power of the volatility linear; transforming its
+        forecast back understates the expected variance somewhat (Jensen's inequality) when the power is not 2. With a
+        skewed distribution the leverage term of GJR-GARCH enters at $$gamma * E(min(z, 0)^2)$$ instead of
+        $$gamma / 2$$. The mean model only changes the residuals the recursion runs on. The forecasts are variances
+        per period of the returns, not annualized.
 
         For more information about the methods, see the following sources:
 
@@ -743,7 +749,9 @@ class VolatilityRisk:
             forecast_steps (int, optional): Time steps to calculate GARCH and to forecast sigma_2 values for. Defaults to 10.
             within_period (bool, optional): Whether to calculate GARCH within each specified period or all
             at once. Thus whether to look at the GARCH within each specific year (if period = 'yearly') or
-            look at the entirety of all years. Defaults to False.
+            look at the entirety of all years. Within periods, each period's forecast continues from its own
+            last return, with a column per ticker and period and the steps ahead (1 to forecast_steps) as rows.
+            Defaults to False.
             method (str, optional): The model. Options are: "garch" (GARCH(1, 1)), "gjr" (GJR-GARCH(1, 1, 1)),
                 "egarch" (EGARCH(1, 1)), "igarch" (IGARCH(1, 1)), "aparch" (APARCH(1, 1)), "tgarch" (threshold GARCH),
                 "ngarch" (nonlinear GARCH), "avgarch" (absolute value GARCH), "nagarch" (nonlinear asymmetric GARCH),
@@ -776,7 +784,8 @@ class VolatilityRisk:
                 exist the result is returned in full. Defaults to None, which keeps every column.
 
         Returns:
-            pd.DataFrame | pd.Series: sigma_2 forecast values
+            pd.DataFrame | pd.Series: sigma_2 forecast values: the expected variance of every period after the
+            last return, a variance per period of the returns, not annualized.
 
         Notes:
         - Every asset is fitted on its own available returns, so an asset with a shorter history (or a gap)
@@ -847,7 +856,13 @@ class VolatilityRisk:
             forecast_steps=forecast_steps,
             realized_measure=self._get_realized_measure(method, period, within_period),
         )
-        sigma_2_forecast.index = _forecast_index(returns.index, period, forecast_steps)
+        # Within periods each period has a forecast of its own from its last return onward,
+        # so the rows are the steps ahead rather than dates.
+        sigma_2_forecast.index = (
+            pd.RangeIndex(1, forecast_steps + 1, name="Step")
+            if within_period
+            else _forecast_index(returns.index, period, forecast_steps)
+        )
 
         return finalize_dataset(
             dataset=sigma_2_forecast,
@@ -910,11 +925,11 @@ class VolatilityRisk:
 
         The formula for GARCH is as follows:
 
-        - sigma_t^2 = omega + alpha * r(t-1)^2 + beta * sigma(t-1)^2
+        - sigma_t^2 = omega + alpha * e(t-1)^2 + beta * sigma(t-1)^2
 
         The formula for GJR-GARCH is as follows:
 
-        - sigma_t^2 = omega + (alpha + gamma * I(t-1)) * r(t-1)^2 + beta * sigma(t-1)^2
+        - sigma_t^2 = omega + (alpha + gamma * I(t-1)) * e(t-1)^2 + beta * sigma(t-1)^2
 
         The formula for EGARCH is as follows:
 
@@ -947,11 +962,13 @@ class VolatilityRisk:
 
         - Unconditional Variance = (omega / (1 - Persistence))^(2 / d)
         - Unconditional Variance = omega / (1 - rho)
-        - Unconditional Variance = exp(omega / (1 - beta))
+        - Unconditional Variance = exp(omega / (1 - beta)) * prod(k=0..K, E(exp(beta^k * (alpha * (abs(z) - sqrt(2 / pi)) + gamma * z))))
         - Unconditional Variance = exp((omega + gamma * xi) / (1 - beta - gamma * phi))
 
-        The lines are the models with a power, component GARCH, EGARCH and the realized GARCH. IGARCH and FIGARCH
-        with $$D > 0$$ have none (NaN).
+        The lines are the models with a power, component GARCH, EGARCH (the expected variance, Nelson, 1991, Theorem
+        2.1, with K the number of factors after which the rest no longer changes the product, with the expectation in closed form for normal innovations; under the Student-t, skewed Student-t and
+        Johnson SU distributions it is infinite and the factors are those of the expected log variance) and the
+        realized GARCH. IGARCH and FIGARCH with $$D > 0$$ have none (NaN).
 
         The formula for the half-life, the information criteria and the standard errors is as follows, with LL the
         log-likelihood, k the number of estimated parameters, n the number of returns in the likelihood and Diag the
@@ -965,8 +982,8 @@ class VolatilityRisk:
         - Standard Error = sqrt(Diag(H^(-1)))
         - Robust Standard Error = sqrt(Diag(H^(-1) * J * H^(-1)))
 
-        Where $$r_t$$ are the returns (not demeaned), $$I(t-1)$$ is 1 when $$r(t-1) < 0$$ and 0 otherwise and
-        $$z_t = r_t / sigma_t$$. The parameters maximize the log-likelihood within the bounds that keep the variance
+        Where $$e_t$$ is the shock of period t, the return $$r_t$$ less the mean of the mean model (the return itself
+        with the default zero mean), $$I(t-1)$$ is 1 when $$e(t-1) < 0$$ and 0 otherwise and $$z_t = e_t / sigma_t$$. The parameters maximize the log-likelihood within the bounds that keep the variance
         positive and the model stationary, such as $$omega$$, $$alpha$$ and $$beta$$ above 0 and $$alpha + beta$$ below 1
         for GARCH. The realized GARCH maximizes the joint log-likelihood of the returns and the realized measure (Hansen,
         Huang and Shek, 2012), so its information criteria do not compare with those of the other models.
@@ -1060,7 +1077,8 @@ class VolatilityRisk:
         Returns:
             pd.DataFrame: Omega, Alpha and Beta values per asset, with Gamma between Alpha and Beta for
             GJR-GARCH and EGARCH, the other parameters of the model as listed above (Beta = 1 - Alpha for
-            IGARCH) and, with the diagnostics, the diagnostics below them.
+            IGARCH) and, with the diagnostics, the diagnostics below them. Omega and the unconditional variance
+            are per period of the returns, not annualized.
 
         Notes:
         - Every asset is fitted on its own available returns, so an asset with a shorter history (or a gap)
@@ -1074,7 +1092,9 @@ class VolatilityRisk:
         - The fitted parameters serve directly, for example to seed a separate volatility simulation, where the GARCH
         model and the GARCH forecast give the (forecasted) conditional variance path.
         - The log-likelihood is maximized with L-BFGS-B from a domain-informed initial guess and 32 points of a Sobol
-        sequence, finished with Nelder-Mead, on the parameters scaled to their bounds. The models other than GARCH,
+        sequence, finished with Nelder-Mead, on the parameters scaled to their bounds. When the maximum lies on (or
+        within 1e-3 of) the stationarity constraint, a final SLSQP step with that constraint converges onto it, as the
+        arch package's fit does, so the parameters are the same on every machine. The models other than GARCH,
         GJR-GARCH and EGARCH with normal innovations and no mean are fitted on the returns divided by their standard
         deviation, and their parameters converted back. The variance recursion starts from a backcast, an exponentially
         weighted average (decay 0.94) of the first 75 squared returns, as the arch package does, so the estimates agree
@@ -1267,7 +1287,8 @@ class VolatilityRisk:
 
         Notes:
         - Every asset is fitted on its own available returns, see `get_garch_parameters`.
-        - The variance is that of a single period of the chosen `period`; its square root is the volatility.
+        - The variance is that of a single period of the chosen `period`, not annualized; its square root is the
+        volatility.
         - A fit with a persistence of at least $$1 - 10^-6$$ is treated as integrated, as IGARCH, so its curve is NaN:
           its unconditional variance $$omega / (1 - P)$$ is unbounded as the persistence P approaches 1.
         - The shocks z run from -5 to 5 in steps of 0.5.
@@ -1454,7 +1475,7 @@ class VolatilityRisk:
 
         Returns:
             pd.DataFrame: The Mean, 5%, 25%, 50%, 75% and 95% of the simulated values per asset, indexed by the
-            periods after the last return.
+            periods after the last return. Variances and returns are per period of the returns, not annualized.
 
         Notes:
         - Every asset is fitted on its own available returns, see `get_garch_parameters`.

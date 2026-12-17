@@ -409,10 +409,6 @@ def test_optimizers_explain_a_covariance_they_cannot_use():
     with pytest.raises(ValueError, match="missing values"):
         optimization_model.get_inverse_volatility_weights(missing)
 
-    single = pd.DataFrame([[0.04]], index=["A"], columns=["A"])
-    with pytest.raises(ValueError, match="two assets"):
-        optimization_model.get_hierarchical_risk_parity_weights(single)
-
     statistics = optimization_model.get_portfolio_statistics(
         pd.Series({"A": 1.0}),
         pd.Series({"A": 0.05}),
@@ -4947,3 +4943,107 @@ def test_the_weights_of_an_optimizer_pass_the_limits_it_was_given(limits):
     assert (
         optimization_model.get_weight_limit_check(free, **limits)["Difference"] != 0
     ).any()
+
+
+def _factor_inputs() -> tuple[pd.DataFrame, pd.Series, pd.DataFrame, pd.Series]:
+    """Six assets driven by one factor, with market weights drawn after them."""
+    rng = np.random.default_rng(5)
+    factor = rng.normal(0, 0.01, 500)
+    returns = pd.DataFrame(
+        rng.normal(0.0004, 0.015, (500, 6))
+        + np.outer(factor, rng.uniform(0.5, 1.5, 6)),
+        columns=[f"A{i}" for i in range(6)],
+    )
+    market = pd.Series(rng.uniform(1, 5, 6), index=returns.columns)
+    return returns, returns.mean() * 252, returns.cov() * 252, market / market.sum()
+
+
+def test_target_return_is_a_lower_bound_as_in_pyportfolioopt():
+    _, mu, covariance, _ = _factor_inputs()
+    # PyPortfolioOpt 1.6.0, EfficientFrontier(mu, S).efficient_return(target): below the
+    # minimum variance portfolio's return (0.2120) the target does not bind and gives
+    # that portfolio, above it the target binds.
+    minimum_variance = [0.26305, 0.143326, 0.206855, 0.179216, 0.149162, 0.058391]
+    for target in (float(mu.mean()), -1.0):
+        weights = optimization_model.get_mean_variance_weights(
+            mu, covariance, target_return=target
+        )
+        np.testing.assert_allclose(weights, minimum_variance, atol=1e-5)
+        assert weights @ mu == pytest.approx(0.2120358, abs=1e-6)
+    np.testing.assert_allclose(
+        optimization_model.get_mean_variance_weights(
+            mu, covariance, target_return=0.25
+        ),
+        [0.278184, 0.124376, 0.359178, 0.071541, 0.166721, 0.0],
+        atol=1e-5,
+    )
+    with pytest.raises(InvalidArgumentError, match="at most 0.3447"):
+        optimization_model.get_mean_variance_weights(mu, covariance, target_return=0.4)
+
+
+@pytest.mark.parametrize(
+    "risk_measure", ["mad", "semideviation", "gini_mean_difference", "cvar"]
+)
+def test_mean_risk_target_return_below_the_minimum_risk_does_not_bind(risk_measure):
+    returns, _, _, _ = _factor_inputs()
+    minimum_risk = optimization_model.get_mean_risk_weights(returns, risk_measure)
+    below = optimization_model.get_mean_risk_weights(
+        returns,
+        risk_measure,
+        target_return=float(minimum_risk @ returns.mean()) - 0.0002,
+    )
+    np.testing.assert_allclose(below, minimum_risk, atol=1e-4)
+
+    target = float(returns.mean().max()) * 0.9
+    above = optimization_model.get_mean_risk_weights(
+        returns, risk_measure, target_return=target
+    )
+    assert above @ returns.mean() >= target - 1e-9
+
+
+def test_hierarchical_risk_parity_holds_a_single_asset_fully():
+    covariance = pd.DataFrame([[0.04]], index=["A"], columns=["A"])
+    weights = optimization_model.get_hierarchical_risk_parity_weights(covariance)
+    pd.testing.assert_series_equal(
+        weights, optimization_model.get_minimum_variance_weights(covariance)
+    )
+    assert weights.name == "Weight" and weights.loc["A"] == 1.0
+
+
+def test_black_litterman_returns_match_pyportfolioopt():
+    _, _, covariance, market = _factor_inputs()
+    posterior, posterior_covariance = optimization_model.get_black_litterman_returns(
+        covariance,
+        market,
+        {"A0": 0.10, "A1-A2": 0.02},
+        {"A0": 0.6, "A1-A2": 0.3},
+        2.5,
+        0.05,
+    )
+
+    # PyPortfolioOpt 1.6.0, BlackLittermanModel(S, pi="market", market_caps=w,
+    # risk_aversion=2.5, P, Q, omega="idzorek", view_confidences=[0.6, 0.3], tau=0.05).
+    np.testing.assert_allclose(
+        posterior["Black-Litterman Return"],
+        [
+            0.0789935051,
+            0.0754789498,
+            0.0631146486,
+            0.0691529538,
+            0.0715063664,
+            0.1043241655,
+        ],
+        atol=1e-8,
+    )
+    np.testing.assert_allclose(
+        np.diag(posterior_covariance),
+        [
+            0.064279105,
+            0.0785992687,
+            0.0716457981,
+            0.0748997866,
+            0.0815755856,
+            0.095008341,
+        ],
+        atol=1e-8,
+    )

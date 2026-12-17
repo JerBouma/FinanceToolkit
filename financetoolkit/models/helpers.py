@@ -19,6 +19,30 @@ logger = get_logger()
 # r - g <= 2%. Such values are kept but flagged.
 NARROW_SPREAD = 0.02
 
+# The industries of the company profile (FinancialModelingPrep's, and Yahoo Finance's names
+# where they differ) whose business is lending, insuring or dealing in securities: their
+# liabilities are their business, so the distress and accounting scores estimated on
+# non-financial companies say little about them. Payment networks, exchanges, data
+# providers, asset managers and insurance brokers run an operating business and stay out.
+FINANCIAL_INDUSTRIES = frozenset(
+    {
+        "Banks",
+        "Banks - Diversified",
+        "Banks - Regional",
+        "Insurance - Diversified",
+        "Insurance - Life",
+        "Insurance - Property & Casualty",
+        "Insurance - Reinsurance",
+        "Insurance - Specialty",
+        "Financial - Capital Markets",
+        "Investment - Banking & Investment Services",
+        "Financial - Mortgages",
+        "REIT - Mortgage",
+        "Capital Markets",
+        "Mortgage Finance",
+    }
+)
+
 
 PERIOD_TRANSLATION: dict[str, str] = {
     "weekly": "W",

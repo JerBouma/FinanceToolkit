@@ -97,8 +97,9 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
         above zero throughout).
 
         A model calibrated to the history does not reproduce today's curve, which is what the
-        comparison with the market shows. The Hull-White model adds a time-varying mean that
-        does.
+        comparison with the market shows and the Curve RMSE measures: the root mean squared
+        difference between the model's and the market's zero-coupon rates over the maturities
+        of the curve. The Hull-White model adds a time-varying mean that does.
 
         For more information, see the following papers:
 
@@ -111,6 +112,10 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
 
         Also known as: short rate model, mean reversion of interest rates, Vasicek model, CIR
         model, equilibrium term structure model.
+
+        Referenced against:
+        - QuantLib, Vasicek.discountBond (Vasicek): https://www.quantlib.org/reference/class_quant_lib_1_1_vasicek.html
+        - QuantLib, CoxIngersollRoss.discountBond (CIR): https://www.quantlib.org/reference/class_quant_lib_1_1_cox_ingersoll_ross.html
 
         Args:
             country (str, optional): The country, see the government bond yield curve.
@@ -127,12 +132,24 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
 
         Returns:
             pd.DataFrame: Per model (columns Vasicek and CIR) the Speed of Mean Reversion, the
-            Long-Run Mean, the Volatility, the Current Rate, the Half-Life in years and (CIR
-            only) the Feller Ratio, then the zero-coupon rate per maturity (continuously compounded), with the market's
-            zero-coupon rates in the Market column.
+            Long-Run Mean, the Volatility, the Current Rate, the Half-Life in years, (CIR only)
+            the Feller Ratio and the Curve RMSE, then the zero-coupon rate per maturity (annually
+            compounded), with the market's zero-coupon rates in the Market column. The parameters
+            and the Current Rate describe the continuously compounded short rate.
 
         Notes:
         - Related measures: the short rate simulation (the Hull-White model), the swaption price.
+        - The parameters are estimated from the history of the short rate (the real-world
+        dynamics, without a market price of risk), not fitted to today's curve, so the model
+        curve generally differs from the market's: with constant parameters the Vasicek and CIR
+        curves run from the current rate towards a long-run yield, rising, falling or with a
+        single hump, and cannot follow a curve that is inverted at the short end and rises
+        further out. The Curve RMSE (a decimal, on the annually compounded zero-coupon rates)
+        shows how far apart the two are; a curve fitted exactly to the market is the Hull-White
+        or CIR++ model of the swaption price and the zero-coupon bond option.
+        - Over a few decades of daily data the speed of mean reversion carries the upward
+        small-sample bias of the regression (about 0.1 on 40 years of a rate with a speed of 0.5),
+        while the long-run mean and the volatility are recovered closely.
 
         As an example:
 
@@ -154,20 +171,21 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
         | Current Rate            |    0.0425 | 0.0425 |   0.0425 |
         | Half-Life               |    7.9398 | 4.6816 |          |
         | Feller Ratio            |           | 1.6148 |          |
-        | Zero Rate 1M            |    0.0424 | 0.0424 |   0.041  |
-        | Zero Rate 1.5M          |    0.0424 | 0.0423 |   0.041  |
-        | Zero Rate 2M            |    0.0423 | 0.0422 |   0.0415 |
-        | Zero Rate 3M            |    0.0422 | 0.0421 |   0.042  |
-        | Zero Rate 4M            |    0.0421 | 0.0419 |   0.0427 |
-        | Zero Rate 6M            |    0.0419 | 0.0416 |   0.0425 |
-        | Zero Rate 1Y            |    0.0413 | 0.0407 |   0.0439 |
-        | Zero Rate 2Y            |    0.0402 | 0.039  |   0.0464 |
-        | Zero Rate 3Y            |    0.0391 | 0.0375 |   0.047  |
-        | Zero Rate 5Y            |    0.0371 | 0.0347 |   0.0477 |
-        | Zero Rate 7Y            |    0.0353 | 0.0324 |   0.0485 |
-        | Zero Rate 10Y           |    0.0328 | 0.0297 |   0.0497 |
-        | Zero Rate 20Y           |    0.0269 | 0.0242 |   0.0548 |
-        | Zero Rate 30Y           |    0.0232 | 0.0216 |   0.0534 |
+        | Curve RMSE              |    0.0135 | 0.0151 |          |
+        | Zero Rate 1M            |    0.0434 | 0.0433 |   0.0419 |
+        | Zero Rate 1.5M          |    0.0433 | 0.0432 |   0.0418 |
+        | Zero Rate 2M            |    0.0432 | 0.0431 |   0.0423 |
+        | Zero Rate 3M            |    0.0431 | 0.043  |   0.0429 |
+        | Zero Rate 4M            |    0.043  | 0.0428 |   0.0436 |
+        | Zero Rate 6M            |    0.0428 | 0.0425 |   0.0435 |
+        | Zero Rate 1Y            |    0.0422 | 0.0416 |   0.0449 |
+        | Zero Rate 2Y            |    0.041  | 0.0398 |   0.0475 |
+        | Zero Rate 3Y            |    0.0399 | 0.0382 |   0.0481 |
+        | Zero Rate 5Y            |    0.0378 | 0.0354 |   0.0489 |
+        | Zero Rate 7Y            |    0.0359 | 0.033  |   0.0497 |
+        | Zero Rate 10Y           |    0.0334 | 0.0301 |   0.051  |
+        | Zero Rate 20Y           |    0.0273 | 0.0245 |   0.0563 |
+        | Zero Rate 30Y           |    0.0235 | 0.0218 |   0.0548 |
         """
         period = validate_period(
             period, ["daily", "weekly", "monthly"], "short rate model"
@@ -189,6 +207,7 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
         rows = [
             *SHORT_RATE_PARAMETERS,
             "Feller Ratio",
+            "Curve RMSE",
             *(f"Zero Rate {label}" for label in zero_rates.index),
         ]
         result = pd.DataFrame(np.nan, index=rows, columns=["Vasicek", "CIR", "Market"])
@@ -220,11 +239,22 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
                 if model == "cir"
                 else np.nan
             )
-            result[column] = [*parameters.values(), feller_ratio, *model_yields]
+            # The model yields are continuously compounded; the curve is returned annually
+            # compounded, as the market's zero-coupon rates are.
+            model_zero_rates = np.expm1(model_yields)
+            curve_rmse = np.sqrt(
+                np.mean((model_zero_rates - zero_rates.to_numpy()) ** 2)
+            )
+            result[column] = [
+                *parameters.values(),
+                feller_ratio,
+                curve_rmse,
+                *model_zero_rates,
+            ]
 
         result.loc["Current Rate", "Market"] = rates.iloc[-1]
         result.loc[[f"Zero Rate {label}" for label in zero_rates.index], "Market"] = (
-            np.log1p(zero_rates.to_numpy())
+            zero_rates.to_numpy()
         )
         result.index.name = "Parameter"
 
@@ -346,9 +376,9 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
         |       0 | 0.0425 | 0.0425 | 0.0425 | 0.0425 | 0.0425 | 0.0425 |
         |       1 | 0.0489 | 0.0393 | 0.0449 | 0.0489 | 0.0529 | 0.0587 |
         |       2 | 0.0483 | 0.035  | 0.0429 | 0.0483 | 0.0537 | 0.0614 |
-        |       3 | 0.0485 | 0.0332 | 0.0421 | 0.0484 | 0.0547 | 0.0643 |
-        |       4 | 0.0493 | 0.0324 | 0.0423 | 0.0492 | 0.0563 | 0.0666 |
-        |       5 | 0.0503 | 0.0322 | 0.0427 | 0.0503 | 0.0579 | 0.0689 |
+        |       3 | 0.0486 | 0.0333 | 0.0422 | 0.0485 | 0.0548 | 0.0644 |
+        |       4 | 0.0492 | 0.0323 | 0.0422 | 0.0492 | 0.0563 | 0.0666 |
+        |       5 | 0.0503 | 0.0322 | 0.0427 | 0.0502 | 0.0578 | 0.0688 |
         """
         period = validate_period(
             period, ["daily", "weekly", "monthly"], "short rate simulation"

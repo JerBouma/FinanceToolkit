@@ -708,19 +708,25 @@ def get_financial_statement(
         # period it ends.
         financial_statement["periodEndDate"] = period_end_dates.dt.strftime("%Y-%m-%d")
 
-        # A fiscal period is labelled with the calendar period holding most of it, at both frequencies, so yearly and quarterly output stay consistent, and identically to the Yahoo Finance path.  # noqa: E501
+        # A fiscal period is labelled with the calendar period holding most of it, at both frequencies, so yearly and quarterly output stay consistent, and identically to the Yahoo Finance path. The quarters FinancialModelingPrep reports as the fourth of their fiscal year end it, which puts quarters of different lengths (Kroger's 16, 12, 12 and 12 weeks) in order within their year.  # noqa: E501
         financial_statement["date"] = (
             helpers.convert_period_end_dates_to_calendar_periods(
                 period_end_dates=period_end_dates,
                 quarter=quarter,
                 ticker=ticker,
                 fiscal_year_adjustments=fiscal_year_adjustments,
+                fiscal_year_ends=(
+                    period_end_dates[financial_statement["period"] == "Q4"]
+                    if quarter and "period" in financial_statement
+                    else None
+                ),
             )
         )
 
-        # Two different fiscal periods can map onto one calendar period, e.g. after a change
-        # of fiscal year end. Only the first (most recent) is kept, which is reported since the
-        # other period's figures are then missing from the output.
+        # Two different fiscal periods can map onto one calendar period after a change of
+        # fiscal year end, when the transition period is shorter than a quarter. Only the first
+        # (most recent) is kept, which is reported since the other period's figures are then
+        # missing from the output.
         fiscal_periods = period_end_dates.groupby(
             financial_statement["date"].to_numpy()
         ).unique()
@@ -767,15 +773,22 @@ def _unrounded_adjusted_close(
     With the dividends, the close is adjusted the way FMP and Yahoo Finance adjust it: every
     ex-dividend date multiplies the closes before it by one minus the dividend divided by
     the close of the day before, so the return of an ex-dividend day is Close / (Previous
-    Close - Dividend) - 1. Without the dividends (not retrieved, or only some of them, such
-    as the latest payments of a Free plan), FMP's adjusted close is kept, unless it
+    Close - Dividend) - 1. The prices only reach a year past the end date, so the result is
+    then scaled to FMP's adjusted close, which holds the dividends up to today, with one factor
+    fitted by least squares over every day: the level of a day agrees with FMP's to within its
+    rounding whatever the end date, and the returns stay as they are. A factor fitted over
+    every day rather than taken from the last day keeps the rounding of a single price out of
+    the level. Without the dividends (not retrieved, or only some of them, such as the latest
+    payments of a Free plan), FMP's adjusted close is kept, unless it
     only differs from the close by its rounding (no dividends in the range: currencies,
     cryptocurrencies, indices and shares that pay none), in which case it is the close.
 
-    The formula is as follows, with the product over the E ex-dividend dates after the day, $$Dividend_e$$ the dividend
-    and $$Previous Close_e$$ the close of the day before ex-dividend date e:
+    The formula is as follows, with the product over the E ex-dividend dates after the day, $$Dividend_e$$ the dividend,
+    $$Previous Close_e$$ the close of the day before ex-dividend date e and the sums over every day:
 
-    - Adj Close = Close * prod(e=1..E, 1 - Dividend_e / Previous Close_e)
+    - Rebuilt = Close * prod(e=1..E, 1 - Dividend_e / Previous Close_e)
+    - Factor = sum(FMP Adj Close * Rebuilt) / sum(Rebuilt^2)
+    - Adj Close = Rebuilt * Factor
 
     Args:
         close (pd.Series): The split-adjusted close, unrounded.
@@ -789,9 +802,34 @@ def _unrounded_adjusted_close(
         pd.Series: The adjusted close, empty where FMP's is.
     """
     if dividends is not None:
-        return helpers.dividend_adjusted_close(close, dividends).where(
+        rebuilt = helpers.dividend_adjusted_close(close, dividends).where(
             adjusted_close.notna()
         )
+
+        # The prices end a year after the end date, so the dividends paid since are not in
+        # the rebuilt close, while FMP's adjusted close holds every dividend up to today. The
+        # two differ by one factor (plus FMP's rounding to cents), fitted by least squares over
+        # every day, so the level is FMP's whatever the end date and the returns are unchanged.
+        known = rebuilt.notna() & (rebuilt > 0)
+
+        # Within FMP's rounding of the rebuilt close (no later dividends, or a currency pair
+        # whose rounding is far larger than any factor) there is no factor to fit.
+        if (
+            not known.any()
+            or ((adjusted_close - rebuilt)[known].abs() <= rounding * (1 + 1e-9)).all()
+        ):
+            return rebuilt
+
+        factor = (adjusted_close[known] * rebuilt[known]).sum() / (
+            rebuilt[known] ** 2
+        ).sum()
+
+        # Later dividends only lower the adjusted close, so a factor above one beyond the
+        # rounding (FMP's adjusted close missing, replaced by the close) is no such factor.
+        if 0 < factor <= 1 + rounding / rebuilt[known].min():
+            return rebuilt * min(factor, 1.0)
+
+        return rebuilt
 
     known = adjusted_close.notna() & close.notna()
 
@@ -1367,10 +1405,15 @@ def get_revenue_segmentation(
     end_date: str | None = None,
     sleep_timer: bool = False,
     user_subscription: str = "Free",
+    fiscal_year_adjustments: dict | None = None,
 ) -> tuple[pd.DataFrame, list[str]]:
     """
     Retrieves revenue segmentation data (geographic or product) for one or multiple companies,
     and returns a DataFrame containing the data.
+
+    The periods are labelled as the financial statements are, with the calendar period most of
+    the fiscal period falls in, so a breakdown sits under the same year or quarter as the
+    statement it splits up.
 
     Args:
         tickers (list[str] | str): A single ticker or a list of company tickers.
@@ -1378,10 +1421,13 @@ def get_revenue_segmentation(
         api_key (str): API key for the financial data provider.
         quarter (bool): Whether to retrieve quarterly data. Defaults to False (annual data).
         start_date (str): The start date to filter data with.
-        end_date (str): The end date to filter data with.
+        end_date (str): The end date to filter data with: a fiscal period ending after it is left out.
         sleep_timer (bool): Whether to set a sleep timer when the rate limit is reached. Note that this only works
         if you have a Premium subscription (Starter or higher) from FinancialModelingPrep. Defaults to False.
         user_subscription (str): The subscription type of the user. Defaults to "Free".
+        fiscal_year_adjustments (dict | None, optional): The registry of relabelled fiscal periods per ticker,
+            filled as for the statements (see `helpers.convert_period_end_dates_to_calendar_periods`).
+            Defaults to None.
 
     Returns:
         tuple[pd.DataFrame, list[str]]: A DataFrame containing the financial statement data and the list of
@@ -1413,17 +1459,48 @@ def get_revenue_segmentation(
                         [revenue_segmentation, pd.DataFrame(period_data_dict)], axis=1
                     )
 
-                if quarter:
-                    revenue_segmentation.columns = pd.PeriodIndex(
-                        revenue_segmentation.columns, freq="Q"
-                    )
-                else:
-                    revenue_segmentation.columns = pd.PeriodIndex(
-                        revenue_segmentation.columns, freq="Y"
-                    )
+                # Most recent period first, as the statements are, so that of two periods in
+                # one calendar period the most recent is the one kept below.
+                period_end_dates = pd.to_datetime(
+                    pd.Series(revenue_segmentation.columns)
+                )
+                order = period_end_dates.sort_values(ascending=False).index
+                revenue_segmentation = revenue_segmentation.iloc[:, order]
+                period_end_dates = period_end_dates[order]
+
+                # A fiscal period that ends after the end date was not over then (Apple's
+                # fiscal 2025 ends in September 2025), as for the statements.
+                if end_date:
+                    known = (period_end_dates <= pd.Timestamp(end_date)).to_numpy()
+                    revenue_segmentation = revenue_segmentation.loc[:, known]
+                    period_end_dates = period_end_dates[known]
+
+                # Labelled as the statements are: the calendar period holding most of the fiscal
+                # period, with a period ending in the first days of a month counted in the month
+                # before. That also gives a breakdown dated a day or two from its statement
+                # (Johnson & Johnson's 2 January 2021 against 3 January 2021) the same label.
+                labels = helpers.convert_period_end_dates_to_calendar_periods(
+                    period_end_dates=period_end_dates,
+                    quarter=quarter,
+                    ticker=ticker,
+                    fiscal_year_adjustments=fiscal_year_adjustments,
+                )
+                revenue_segmentation.columns = labels
 
                 if revenue_segmentation.columns.duplicated().any():
-                    # Duplicate statements for one period are equal, so one copy can be dropped.
+                    # Two fiscal periods in one calendar period (after a change of fiscal year
+                    # end): the most recent is kept, as for the statements.
+                    for label in labels[labels.duplicated()].unique():
+                        end_dates = period_end_dates[(labels == label)]
+                        logger.warning(
+                            "%s reports the %s segmentation of the fiscal periods ending %s in "
+                            "one calendar period (%s). Only the period ending %s is kept.",
+                            ticker,
+                            method,
+                            ", ".join(str(date.date()) for date in end_dates),
+                            label,
+                            end_dates.iloc[0].date(),
+                        )
                     revenue_segmentation = revenue_segmentation.loc[
                         :, ~revenue_segmentation.columns.duplicated()
                     ]
@@ -1471,9 +1548,9 @@ def get_revenue_segmentation(
             "Non Us": "Non-US",
             "Americas Segment": "Americas",
             "Europe Segment": "Europe",
-            "Greater China Segment": "China",
+            "Greater China Segment": "Greater China",
             "Japan Segment": "Japan",
-            "Rest of Asia Pacific Segment": "Asia Pacific",
+            "Rest of Asia Pacific Segment": "Rest of Asia Pacific",
             "Asia-Pacific": "Asia Pacific",
             "J P": "Japan",
             "North America Segment": "North America",

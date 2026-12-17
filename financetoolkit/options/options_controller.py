@@ -18,7 +18,11 @@ from financetoolkit.ratios import valuation_model
 from financetoolkit.risk.helpers import get_observations_per_year
 from financetoolkit.utilities import logger_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
-from financetoolkit.utilities.error_model import InvalidArgumentError, handle_errors
+from financetoolkit.utilities.error_model import (
+    InvalidArgumentError,
+    count_request_failures,
+    handle_errors,
+)
 from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import apply_rounding
 
@@ -73,6 +77,10 @@ class OptionsBase:
                 Defaults to pd.DataFrame().
             quarterly (bool, optional): Whether to use quarterly data. Defaults to False.
             rounding (int | None, optional): The number of decimals to round the results to. Defaults to 4.
+            start_date (str | None, optional): The date, as YYYY-MM-DD, the Toolkit retrieved
+                the historical data from. Defaults to None.
+            end_date (str | None, optional): The date, as YYYY-MM-DD, the Toolkit retrieved
+                the historical data up to. Defaults to None.
             earnings_function (Callable | None, optional): Returns the next earnings date per
                 ticker, used by get_implied_move. Defaults to None.
 
@@ -123,6 +131,8 @@ class OptionsBase:
         |            295 |  0      |      -0      | 0      | -0      | 0      |   -0      | 201.877  |  0      |       0      |  0      |  -0      |  0      |  0      | -0      | 0      |  0      |  0      | -0      |   0      |
         """
         self._tickers = tickers
+        # The tickers without expiries after a failed request, which are not known to list no options.
+        self._unreached_tickers: set[str] = set()
         self._daily_historical_source = daily_historical
         self._annual_historical_source = annual_historical
         self._risk_free_rate_source = risk_free_rate
@@ -445,10 +455,16 @@ class OptionsBase:
 
     def _expiration_dates(self) -> dict[str, list[str]]:
         """The expiration dates Yahoo Finance lists for each ticker, as each has its own."""
-        return {
-            ticker: options_model.get_option_expiry_dates(ticker=ticker)
-            for ticker in self._tickers
-        }
+        dates: dict[str, list[str]] = {}
+        for ticker in self._tickers:
+            with count_request_failures() as failed_requests:
+                dates[ticker] = options_model.get_option_expiry_dates(ticker=ticker)
+            # Without expiries after a failed request, a ticker is not known to list no options.
+            if dates[ticker] or not failed_requests():
+                self._unreached_tickers.discard(ticker)
+            else:
+                self._unreached_tickers.add(ticker)
+        return dates
 
     def _all_expiration_dates(self, shared_first: bool = False) -> list[str]:
         """
@@ -600,8 +616,8 @@ class OptionsBase:
                 f"No options data is available for {ticker} expiring on {expiration_date}, so it is left out. "
                 f"Its expiration dates are {', '.join(available)}."
                 if available
-                else f"No options data is available for {ticker}, so it is left out: Yahoo Finance lists no "
-                "options of it."
+                else f"No options data is available for {ticker}, so it is left out: "
+                f"{helpers.no_options_reason(ticker in self._unreached_tickers)}."
             )
 
         chains = [

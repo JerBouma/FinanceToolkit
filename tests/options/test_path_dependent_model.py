@@ -727,3 +727,42 @@ def test_the_double_barriers_refuse_a_lower_barrier_of_zero(function, name):
     parameters = inspect.signature(function).parameters
     with pytest.raises(ValueError, match=f"{name} must be above 0"):
         function(**{key: value for key, value in base.items() if key in parameters})
+
+
+@pytest.mark.parametrize(
+    "direction, low, high", [("down", 80.0, 90.0), ("up", 110.0, 125.0)]
+)
+@pytest.mark.parametrize("put_option", [False, True])
+def test_the_soft_barrier_is_the_average_hard_barrier_over_the_band(
+    direction, low, high, put_option
+):
+    # Every direction and option type, including those where QuantLib's
+    # AnalyticSoftBarrierEngine gives values below 0 or above the vanilla option.
+    from scipy.integrate import quad
+
+    inputs = {"stock_price": 100.0, "risk_free_rate": 0.05, "volatility": 0.25}
+    timing = {"time_to_expiration": 1.0, "dividend_yield": 0.02}
+    expected = quad(
+        lambda barrier: exotics_model.get_barrier_option(
+            **inputs,
+            strike_price=100.0,
+            barrier=barrier,
+            **timing,
+            put_option=put_option,
+            barrier_direction=direction,
+            knock_type="out",
+        ),
+        low,
+        high,
+        limit=200,
+    )[0] / (high - low)
+
+    assert path_dependent_model.get_soft_barrier_option(
+        **inputs,
+        strike_price=100.0,
+        first_barrier=low,
+        second_barrier=high,
+        **timing,
+        put_option=put_option,
+        barrier_direction=direction,
+    ) == pytest.approx(expected, abs=1e-9)

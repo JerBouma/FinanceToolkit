@@ -855,8 +855,7 @@ def get_lyapunov_spectrum(
         - The map $$T_i$$ moves a perturbation from i to $$i + m$$, so the decompositions are chained
           over i, $$i + m$$, $$i + 2 * m$$ and onwards (m interleaved chains that together use every
           vector). nolds' `lyap_e` chains the maps of consecutive vectors, which mixes perturbations at
-          different times; on maps with known exponents (logistic, Hénon) the chained
-          products here recover them more closely.
+          different times.
 
     Args:
         data (pd.Series | np.ndarray): The series, e.g. returns.

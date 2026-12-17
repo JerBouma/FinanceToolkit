@@ -346,6 +346,17 @@ def _no_data(
 
     if reason:
         payload["reason"] = reason
+        # A note the reason already gives (whole, or cut to the length of a reason) is
+        # said once.
+        parts = reason.split(" | ")
+        notes = [
+            note
+            for note in notes or []
+            if note not in parts
+            and not any(
+                part.endswith("...") and note.startswith(part[:-3]) for part in parts
+            )
+        ]
     if notes:
         payload["_notes"] = notes
     if sources:
@@ -387,6 +398,29 @@ def _is_dated_per_ticker(index: pd.Index) -> bool:
 
 # The share of the rows with values a trailing period needs a value for to count as the latest one.
 MINIMUM_PERIOD_COVERAGE = 0.5
+
+
+# A maturity as a curve labels it: 1M, 10Y, 2.5Y.
+MATURITY_LABEL = re.compile(r"^\d+(?:\.\d+)?\s?[DWMY]$")
+
+
+def is_maturity_table(data: pd.DataFrame | pd.Series) -> bool:
+    """
+    Whether the rows are the maturities of a curve (with a summary row or two, such as the
+    variance a principal component explains) rather than periods or a list: every row is
+    part of the answer, so a limit would cut the curve rather than shorten a history.
+
+    Args:
+        data (pd.DataFrame | pd.Series): The result.
+
+    Returns:
+        bool: True when most rows are labelled by a maturity.
+    """
+    if isinstance(data.index, pd.MultiIndex) or _is_time_index(data.index):
+        return False
+    maturities = sum(bool(MATURITY_LABEL.match(str(label))) for label in data.index)
+
+    return maturities > 1 and maturities > len(data.index) / 2
 
 
 def select_rows(data: pd.DataFrame | pd.Series, limit: int) -> pd.DataFrame | pd.Series:
@@ -662,7 +696,8 @@ def skipped_periods_note(data: pd.DataFrame | pd.Series) -> str | None:
         return None
 
     frame = data.to_frame() if isinstance(data, pd.Series) else data
-    gaps = []
+    # Series that skip the same periods (the maturities of one curve) are named together.
+    gaps: dict[str, list[str]] = {}
     for column in frame.columns:
         values = frame[column]
         first, last = values.first_valid_index(), values.last_valid_index()
@@ -676,14 +711,19 @@ def skipped_periods_note(data: pd.DataFrame | pd.Series) -> str | None:
                 if len(skipped) > SKIPPED_PERIODS_SHOWN
                 else ""
             )
-            gaps.append(f"{column} ({shown})" if frame.shape[1] > 1 else shown)
+            gaps.setdefault(shown, []).append(
+                " ".join(map(str, column)) if isinstance(column, tuple) else str(column)
+            )
 
     if not gaps:
         return None
 
     return (
         "No value for "
-        + "; ".join(gaps[:5])
+        + "; ".join(
+            f"{', '.join(columns)} ({shown})" if frame.shape[1] > 1 else shown
+            for shown, columns in list(gaps.items())[:5]
+        )
         + ": the source skipped them, so they are "
         "empty rows (the rows around them are not consecutive periods) and a change over "
         "them is empty too."

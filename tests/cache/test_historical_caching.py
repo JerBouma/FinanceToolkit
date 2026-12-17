@@ -752,6 +752,115 @@ def test_overlapping_requests_keep_the_cache_on_one_adjustment_basis(
     )
 
 
+FMP_DAYS = pd.period_range("2015-01-01", "2026-12-01", freq="D")
+FMP_CLOSE = pd.Series(
+    50
+    * 1.0002 ** (FMP_DAYS.to_timestamp() - pd.Timestamp("2015-01-01")).days.to_numpy(),
+    index=FMP_DAYS,
+)
+FMP_DIVIDENDS = pd.Series(
+    [0.5 if day.day == 1 and day.month % 3 == 0 else 0.0 for day in FMP_DAYS],
+    index=FMP_DAYS,
+)
+
+
+def fmp_prices_on_todays_basis(basis):
+    """
+    FinancialModelingPrep prices a year either side of the range, with an adjusted close rounded to cents that holds
+    every dividend up to today, times `basis` for a dividend that went ex since.
+    """
+    adjusted = (
+        historical_model.fmp_model.helpers.dividend_adjusted_close(
+            FMP_CLOSE, FMP_DIVIDENDS
+        )
+        * basis["value"]
+    ).round(2)
+
+    def prices(ticker, api_key, start, end, **kwargs):  # noqa: ARG001
+        window = slice(
+            pd.Period(pd.Timestamp(start) - pd.Timedelta(days=365), freq="D"),
+            pd.Period(pd.Timestamp(end) + pd.Timedelta(days=365), freq="D"),
+        )
+        close = FMP_CLOSE.loc[window]
+        dividends = FMP_DIVIDENDS.loc[window]
+
+        return pd.DataFrame(
+            {
+                "Open": close,
+                "High": close,
+                "Low": close,
+                "Close": close,
+                "Adj Close": historical_model.fmp_model._unrounded_adjusted_close(
+                    close, adjusted.loc[window], dividends
+                ),
+                "Volume": 100.0,
+                "Dividends": dividends,
+            }
+        )
+
+    return prices
+
+
+def test_the_adjusted_close_of_a_day_does_not_depend_on_the_requested_range(
+    cache, tmp_path, monkeypatch
+):
+    """A short and a long range give a day the same adjusted close, in either order and stored or not."""
+    monkeypatch.setattr(
+        historical_model.fmp_model,
+        "get_historical_data",
+        fmp_prices_on_todays_basis({"value": 1.0}),
+    )
+
+    long_first = collect_from_any_provider("2017-01-02", "2024-12-31", cache)
+    short_after = collect_from_any_provider("2017-01-02", "2017-01-31", cache)
+    short = collect_from_any_provider(
+        "2017-01-02",
+        "2017-01-31",
+        cache_controller.Cache(location=tmp_path / "fresh.db"),
+    )
+
+    for data in (long_first, short_after):
+        pd.testing.assert_series_equal(
+            data["Adj Close"]["AAPL"].loc[short.index],
+            short["Adj Close"]["AAPL"],
+            # Fitted to FMP's prices in cents, so equal up to that rounding.
+            rtol=1e-5,
+        )
+
+
+def test_a_new_dividend_rebases_the_stored_prices_without_a_false_return(
+    cache, tmp_path, monkeypatch
+):
+    """After a dividend that went ex since the stored range, an extended range has the returns of a fresh one."""
+    basis = {"value": 1.0}
+    monkeypatch.setattr(
+        historical_model.fmp_model,
+        "get_historical_data",
+        fmp_prices_on_todays_basis(basis),
+    )
+
+    collect_from_any_provider("2019-01-01", "2020-12-31", cache)
+    basis["value"] = 0.99
+    monkeypatch.setattr(
+        historical_model.fmp_model,
+        "get_historical_data",
+        fmp_prices_on_todays_basis(basis),
+    )
+    extended = collect_from_any_provider("2019-01-01", "2022-12-31", cache)
+    fresh = collect_from_any_provider(
+        "2019-01-01",
+        "2022-12-31",
+        cache_controller.Cache(location=tmp_path / "fresh.db"),
+    )
+
+    pd.testing.assert_series_equal(
+        extended["Return"]["AAPL"], fresh["Return"]["AAPL"], check_exact=False
+    )
+    pd.testing.assert_series_equal(
+        extended["Adj Close"]["AAPL"], fresh["Adj Close"]["AAPL"], rtol=1e-5
+    )
+
+
 def test_a_remembered_yahoo_finance_history_does_not_hide_earlier_provider_data(
     cache, monkeypatch
 ):

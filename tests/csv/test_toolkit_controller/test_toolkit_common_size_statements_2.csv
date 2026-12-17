@@ -1,0 +1,55 @@
+,,2020,2021,2022,2023
+AAPL,Revenue,,1.0,1.0,1.0
+AAPL,Cost of Goods Sold,,0.5974,0.5743,0.5629
+AAPL,Gross Profit,,0.4026,0.4257,0.4371
+AAPL,Research and Development Expenses,,0.0635,0.0634,0.0722
+AAPL,General and Administrative Expenses,,0.0,0.0,0.0
+AAPL,Selling and Marketing Expenses,,0.0,0.0,0.0
+AAPL,"Selling, General and Administrative Expenses",,0.0654,0.0619,0.0643
+AAPL,Other Expenses,,0.0,0.0002,0.0008
+AAPL,Operating Expenses,,0.129,0.1255,0.1369
+AAPL,Cost and Expenses,,0.7264,0.6998,0.6997
+AAPL,Interest Income,,0.0103,0.0075,0.0085
+AAPL,Interest Expense,,0.0086,0.0073,0.0088
+AAPL,Net Interest Income,,0.0017,0.0001,-0.0004
+AAPL,Depreciation and Amortization,,0.0349,0.0295,0.0291
+AAPL,EBITDA,,0.3086,0.3299,0.3297
+AAPL,EBIT,,0.2737,0.3005,0.3006
+AAPL,Non Operating Income Excluding Interest,,0.0,0.0,0.0
+AAPL,Operating Income,,0.2737,0.3005,0.3006
+AAPL,Total Other Income Expenses,,0.0017,-0.0001,-0.0012
+AAPL,Income Before Tax,,0.2753,0.3004,0.2994
+AAPL,Income Tax Expense,,0.0378,0.0445,0.0463
+AAPL,Net Income from Continuing Operations,,0.2375,0.2558,0.2531
+AAPL,Net Income from Discontinued Operations,,0.0,0.0,0.0
+AAPL,Other Adjustments to Net Income,,0.0,0.0,0.0
+AAPL,Net Income before Deductions,,0.2375,0.2558,0.2531
+AAPL,Net Income Deductions,,0.0,0.0,0.0
+AAPL,Net Income,,0.2375,0.2558,0.2531
+MSFT,Revenue,,1.0,1.0,1.0
+MSFT,Cost of Goods Sold,,0.316,0.3136,0.3133
+MSFT,Gross Profit,,0.684,0.6864,0.6867
+MSFT,Research and Development Expenses,,0.1285,0.1235,0.1261
+MSFT,General and Administrative Expenses,,0.0328,0.03,0.0329
+MSFT,Selling and Marketing Expenses,,0.1277,0.1145,0.1087
+MSFT,"Selling, General and Administrative Expenses",,0.1605,0.1445,0.1415
+MSFT,Other Expenses,,0.0002,0.0002,-0.0006
+MSFT,Operating Expenses,,0.289,0.268,0.2676
+MSFT,Cost and Expenses,,0.605,0.5816,0.5809
+MSFT,Interest Income,,0.0155,0.0115,0.0124
+MSFT,Interest Expense,,0.0159,0.012,0.0098
+MSFT,Net Interest Income,,-0.0004,-0.0005,0.0026
+MSFT,Depreciation and Amortization,,0.0787,0.0714,0.069
+MSFT,EBITDA,,0.4936,0.506,0.5007
+MSFT,EBIT,,0.4149,0.4346,0.4317
+MSFT,Non Operating Income Excluding Interest,,-0.0199,-0.0162,-0.0126
+MSFT,Operating Income,,0.395,0.4184,0.4191
+MSFT,Total Other Income Expenses,,0.0041,0.0041,0.0027
+MSFT,Income Before Tax,,0.399,0.4226,0.4218
+MSFT,Income Tax Expense,,0.0597,0.0568,0.0681
+MSFT,Net Income from Continuing Operations,,0.3393,0.3658,0.3537
+MSFT,Net Income from Discontinued Operations,,0.0,0.0,0.0
+MSFT,Other Adjustments to Net Income,,0.0,0.0,0.0
+MSFT,Net Income before Deductions,,0.3393,0.3658,0.3537
+MSFT,Net Income Deductions,,0.0,0.0,0.0
+MSFT,Net Income,,0.3393,0.3658,0.3537

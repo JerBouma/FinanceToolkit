@@ -20,9 +20,7 @@ def test_versions_are_aligned():
     ]["version"]
 
     manifest_version = json.loads(
-        (
-            PROJECT_ROOT / "financetoolkit" / "mcp_server" / "mcpb" / "manifest.json"
-        ).read_text()
+        (PROJECT_ROOT / "plugins" / "claude" / "mcpb" / "manifest.json").read_text()
     )["version"]
 
     server_metadata = json.loads((PROJECT_ROOT / "server.json").read_text())
@@ -41,9 +39,7 @@ def test_versions_are_aligned():
     # The bundle installs the pinned financetoolkit[mcp] from PyPI, so its pyproject.toml
     # has to name the version being released.
     bundle_project = tomllib.loads(
-        (
-            PROJECT_ROOT / "financetoolkit" / "mcp_server" / "mcpb" / "pyproject.toml"
-        ).read_text()
+        (PROJECT_ROOT / "plugins" / "claude" / "mcpb" / "pyproject.toml").read_text()
     )["project"]
     assert (
         bundle_project["version"] == pyproject_version
@@ -55,11 +51,7 @@ def test_versions_are_aligned():
     # The Claude directory follows the plugin's version: it has to rise with every release.
     plugin_version = json.loads(
         (
-            PROJECT_ROOT
-            / "plugins"
-            / "financetoolkit"
-            / ".claude-plugin"
-            / "plugin.json"
+            PROJECT_ROOT / "plugins" / "claude" / ".claude-plugin" / "plugin.json"
         ).read_text()
     )["version"]
     assert (
@@ -91,7 +83,7 @@ def test_gemini_context_is_the_plugin_skill():
     skill = (
         PROJECT_ROOT
         / "plugins"
-        / "financetoolkit"
+        / "claude"
         / "skills"
         / "financial-analysis"
         / "SKILL.md"
@@ -100,7 +92,7 @@ def test_gemini_context_is_the_plugin_skill():
     manifest = json.loads((PROJECT_ROOT / "gemini-extension.json").read_text())
 
     assert (PROJECT_ROOT / manifest["contextFileName"]).read_text() == body, (
-        "assets/skills/GEMINI.md differs from plugins/financetoolkit/skills/financial-analysis/SKILL.md; "
+        "assets/skills/GEMINI.md differs from plugins/claude/skills/financial-analysis/SKILL.md; "
         "copy the skill's text after its frontmatter into assets/skills/GEMINI.md"
     )
 
@@ -112,9 +104,7 @@ def test_bundle_manifest_lists_the_server_tools():
         (PROJECT_ROOT / "financetoolkit" / "mcp_server" / "config.yaml").read_text()
     )
     manifest = json.loads(
-        (
-            PROJECT_ROOT / "financetoolkit" / "mcp_server" / "mcpb" / "manifest.json"
-        ).read_text()
+        (PROJECT_ROOT / "plugins" / "claude" / "mcpb" / "manifest.json").read_text()
     )
     expected = [
         {"name": tool["tool_name"], "description": tool["description"]}

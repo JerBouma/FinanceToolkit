@@ -61,3 +61,66 @@ def test_a_period_ending_after_the_end_date_leaves_the_statistics_too(monkeypatc
     # Fiscal 2023 ends on 31 December, after the end date, so neither holds it.
     assert [str(period) for period in total.columns] == ["2021", "2022"]
     assert [str(period) for period in statistics.columns] == ["2021", "2022"]
+
+
+def test_a_line_item_reported_as_0_in_one_period_is_left_out(monkeypatch, caplog):
+    import numpy as np
+    import pandas as pd
+
+    from financetoolkit import fmp_model
+    from financetoolkit.mcp_server.registry import diagnostics_model
+
+    # A partly read latest quarter: the revenue is filled, the net income 0.
+    def fake_statement(ticker, **kwargs):
+        periods = ["2025Q3", "2025Q4", "2026Q1", "2026Q2", "2026Q3"]
+        return pd.DataFrame(
+            [
+                ["2025-09-30", "2025-12-31", "2026-03-31", "2026-06-30", "2026-09-30"],
+                ["USD"] * 5,
+                [60.0, 62.0, 63.0, 64.0, 75.0],
+                [1.8, 1.9, 2.0, 2.1, 0.0],
+                [0.0, 0.0, 0.0, 0.0, 0.0],
+            ],
+            index=[
+                "periodEndDate",
+                "reportedCurrency",
+                "revenue",
+                "bottomLineNetIncome",
+                "researchAndDevelopmentExpenses",
+            ],
+            columns=periods,
+        )
+
+    monkeypatch.setattr(fmp_model, "get_financial_statement", fake_statement)
+
+    def normalization(name):
+        return pd.read_csv(
+            f"financetoolkit/normalization/{name}.csv", index_col=0
+        ).iloc[:, 0]
+
+    total, *_ = fundamentals_model.collect_financial_statements(
+        tickers=["COST"],
+        statement="income",
+        api_key="KEY",
+        quarter=True,
+        fmp_statement_format=normalization("income"),
+        fmp_statistics_format=normalization("statistics"),
+        sleep_timer=False,
+        enforce_source="FinancialModelingPrep",
+    )
+
+    net_income = total.loc[("COST", "Net Income")]
+    assert np.isnan(net_income[pd.Period("2026Q3", freq="Q")])
+    assert net_income[pd.Period("2026Q2", freq="Q")] == 2.1
+    # An item the company never reports keeps its zeros.
+    assert (total.loc[("COST", "Research and Development Expenses")] == 0).all()
+
+    note = next(
+        record.getMessage()
+        for record in caplog.records
+        if "income statement" in record.getMessage()
+    )
+    assert note.startswith(
+        "No income statement data is available for COST in 2026Q3 (Net Income)"
+    )
+    assert diagnostics_model.MISSING_DATA_PATTERN.search(note)

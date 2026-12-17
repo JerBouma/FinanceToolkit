@@ -447,7 +447,7 @@ def get_monte_carlo_option_price(
         volatility (float): The volatility of the stock.
         time_to_expiration (float): The time to expiration of the option (in years).
         dividend_yield (float): The dividend yield of the stock. Defaults to 0.
-        put_option (bool): Whether the option is a put option or not.
+        put_option (bool): Whether the option is a put option or not. Defaults to False.
         simulations (int): The number of simulated stock price paths. Defaults to 10,000.
         time_steps (int): The number of time steps used to build each simulated path.
             Defaults to 100. Since only the terminal stock price affects a European

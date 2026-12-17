@@ -20,11 +20,12 @@ from financetoolkit.utilities.error_model import (
     handle_errors,
     validate_window,
 )
-from financetoolkit.utilities.logger_model import get_logger
+from financetoolkit.utilities.logger_model import QUALIFIES_ANSWER, get_logger
 from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import (
     apply_rounding,
     get_returns_between_shared_dates,
+    warn_about_short_histories,
 )
 from financetoolkit.utilities.transform_model import transform_result
 
@@ -160,6 +161,14 @@ class StatisticsEconometrics:
 
         linear_regression = calculate_per_series(
             data, statistics_model.get_linear_regression, window
+        )
+        warn_about_short_histories(
+            linear_regression.notna().any().groupby(level=1).any(),
+            data.notna().sum(),
+            "linear regression",
+            f"the regression window needs {window} {period} observations",
+            "Pass a shorter window, an earlier start_date or a shorter period, such as daily.",
+            needed=window,
         )
 
         return apply_rounding(
@@ -421,6 +430,14 @@ class StatisticsEconometrics:
                 if BENCHMARK_TICKER in series
                 else series[1] if len(series) > 1 else None
             )
+            # Without a benchmark the second series is the one every other is compared with.
+            if against not in (None, BENCHMARK_TICKER):
+                logger.warning(
+                    "against was not given, so every series is correlated with %s, the second "
+                    "one.",
+                    against,
+                    extra=QUALIFIES_ANSWER,
+                )
 
         if against in series:
             # The same series of another asset, e.g. the returns of the Benchmark.
@@ -1565,21 +1582,30 @@ class StatisticsEconometrics:
             **options,
         )
 
-        # A short window can leave every value NaN while the data has values, such as a sample entropy whose windows hold no two matching templates; no window length guarantees a match, so the result is checked instead.  # noqa: E501
-        if (
-            rolling
-            and not entropy.empty
-            and entropy.isna().all().all()
-            and data.notna().to_numpy().any()
-        ):
-            logger.warning(
-                "The rolling window of %s %s periods leaves the %s entropy NaN throughout: the "
-                "windows are too short for a value (the sample entropy needs two matching "
-                "templates in a window). Use a longer rolling window.",
-                rolling,
-                period,
-                method,
+        # A short series or window can leave every value NaN while the data has values, such as a sample entropy without two matching templates; no length guarantees a match, so the result is checked instead.  # noqa: E501
+        warn_about_short_histories(
+            (
+                entropy.notna().any()
+                if isinstance(entropy, pd.DataFrame)
+                else entropy.notna()
+            ),
+            data.notna().sum(),
+            "entropy",
+            f"the {method.replace('_', ' ')} entropy has no value "
+            + (
+                f"in any rolling window of {rolling} {period} observations"
+                if rolling
+                else f"over the {period} observations"
             )
+            + (
+                " (it needs two stretches of values that are alike)"
+                if method in ["sample", "approximate"]
+                else ""
+            ),
+            "Pass "
+            + ("a longer rolling window, " if rolling else "")
+            + "an earlier start_date or a shorter period, such as daily.",
+        )
 
         return apply_rounding(
             entropy, rounding if rounding is not None else self._rounding

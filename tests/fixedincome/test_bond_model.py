@@ -428,6 +428,14 @@ def test_yield_to_worst():
         100, 0.06, 10, [(-1, 100), (0, 100), (10, 100), (12, 100)], 106, 2
     ) == bond_model.get_yield_to_maturity(100, 0.06, 10, 106, 2)
 
+    # A call on the maturity date below par redeems for less, so it is the worst.
+    assert bond_model.get_yield_to_worst(
+        100, 0.06, 10, [(10, 98)], 106, 2
+    ) == bond_model.get_yield_to_call(100, 0.06, 10, 10, 98, 106, 2)
+    assert bond_model.get_yield_to_call(
+        100, 0.06, 10, 10, 98, 106, 2
+    ) < bond_model.get_yield_to_maturity(100, 0.06, 10, 106, 2)
+
     # A yield that cannot be solved leaves the worst unknown.
     assert np.isnan(bond_model.get_yield_to_worst(100, 0.05, 10, [(5, 100)], 1000, 2))
 

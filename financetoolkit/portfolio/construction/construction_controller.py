@@ -21,6 +21,7 @@ from financetoolkit.portfolio.helpers import (
     BENCHMARK_TICKER,
     PORTFOLIO_TICKER,
     WEIGHT_SUM_TOLERANCE,
+    check_weight_assets,
 )
 from financetoolkit.risk.helpers import trades_on_weekends
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
@@ -452,11 +453,7 @@ class PortfolioConstructionBase:
         """
         if weights is not None:
             resolved = pd.Series(weights, dtype=float)
-            unknown = [asset for asset in resolved.index if asset not in assets]
-            if unknown:
-                raise InvalidArgumentError(
-                    f"The weights name assets that are not loaded: {', '.join(unknown)}."
-                )
+            check_weight_assets(resolved.index, assets, self._benchmark_name)
             resolved = resolved.reindex(assets).fillna(0)
         elif self._portfolio_weights:
             latest = self._portfolio_weights.get("daily", pd.DataFrame())

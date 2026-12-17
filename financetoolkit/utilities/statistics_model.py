@@ -87,6 +87,13 @@ _whole_range_label: ContextVar[pd.Period | None] = ContextVar(
     "whole_range_label", default=None
 )
 
+# The dates a method run with period="all" measured when they are not the dates of the tickers'
+# prices, such as the factor returns of Ken French's library: the result is labelled by the first
+# and last of them rather than by the price history, which can start decades later.
+_whole_range_dates: ContextVar[pd.PeriodIndex | None] = ContextVar(
+    "whole_range_dates", default=None
+)
+
 
 # Short forms of country names, matched in lowercase, and the names the sources use.
 COUNTRY_ALIASES = {
@@ -195,6 +202,20 @@ def get_period_labels(index: pd.Index, period: str) -> pd.PeriodIndex:
     )
 
 
+def record_whole_range_dates(dates: pd.Index) -> None:
+    """
+    Record the dates a method measures while it runs with period="all", so its result is labelled
+    by the first and last of them (see `whole_range_period`). Only for a method whose data is not
+    the tickers' prices, such as the factor returns of Ken French's library; outside a method run
+    with period="all" it does nothing.
+
+    Args:
+        dates (pd.Index): The dates measured, a PeriodIndex or DatetimeIndex.
+    """
+    if _whole_range_label.get() is not None:
+        _whole_range_dates.set(to_period_index(dates).sort_values())
+
+
 def _name_whole_range_axis(index: pd.Index, label: pd.Period, name: str) -> pd.Index:
     """
     The index with the label of the whole date range replaced by its name, on the level that
@@ -281,18 +302,22 @@ def _whole_range_method(function: Callable, signature: inspect.Signature) -> Cal
 
         label = pd.Period(end_date, freq="D")
         token = _whole_range_label.set(label)
+        dates_token = _whole_range_dates.set(None)
         try:
             result = function(*bound.args, **bound.kwargs)
+            measured_dates = _whole_range_dates.get()
         finally:
             _whole_range_label.reset(token)
+            _whole_range_dates.reset(dates_token)
 
         start_date = getattr(instance, "_start_date", None)
         historical_data = getattr(instance, "_historical_data", None)
-        dates = (
-            historical_data["daily"].loc[start_date:end_date].index
-            if historical_data is not None
-            else pd.PeriodIndex([], freq="D")
-        )
+        if measured_dates is not None:
+            dates = measured_dates
+        elif historical_data is not None:
+            dates = historical_data["daily"].loc[start_date:end_date].index
+        else:
+            dates = pd.PeriodIndex([], freq="D")
         name = (
             f"{dates[0]} to {dates[-1]}"
             if len(dates)
@@ -519,6 +544,69 @@ def warn_about_missing_base_periods(
         )
 
 
+def warn_about_short_histories(
+    has_value: pd.Series,
+    observations: pd.Series,
+    indicator: str,
+    reason: str,
+    remedy: str,
+    needed: int | None = None,
+) -> list:
+    """
+    Logs a warning naming the series that have data but no value of an indicator, because
+    its window or lookback asks for more observations than they have: a five-year lookback
+    on three years of data reads as missing data otherwise. The words start as the MCP
+    server's notes of missing data do (`diagnostics_model.MISSING_DATA_PATTERN`), so they reach
+    its answer.
+
+    Args:
+        has_value (pd.Series): Whether the indicator has a value for the series, by series.
+        observations (pd.Series): The number of observations of each series.
+        indicator (str): The name of the indicator, such as "momentum".
+        reason (str): What the indicator needs, such as "the long term reversal needs 60
+            monthly returns".
+        remedy (str): What to pass instead, such as "Pass an earlier start_date.".
+        needed (int | None, optional): The fewest observations with a value: only series with
+            fewer are named. Defaults to None, which names every series with observations
+            and no value.
+
+    Returns:
+        list: The series named.
+    """
+    observations = observations.reindex(has_value.index).fillna(0).astype(int)
+    short = observations.index[
+        ~has_value.to_numpy(dtype=bool)
+        & (observations > 0).to_numpy()
+        & ((observations < needed).to_numpy() if needed else True)
+    ]
+    if short.empty:
+        return []
+
+    counts = observations[short]
+    if (counts == counts.iloc[0]).all():
+        available = (
+            f"There {'is' if counts.iloc[0] == 1 else 'are'} {counts.iloc[0]}"
+            f"{' for each' if len(counts) > 1 else ''}."
+        )
+    else:
+        available = (
+            "There are "
+            + ", ".join(f"{count} for {series}" for series, count in counts.items())
+            + "."
+        )
+
+    logger.warning(
+        "No %s data is available for %s: %s. %s %s",
+        indicator,
+        ", ".join(map(str, short)),
+        reason,
+        available,
+        remedy,
+    )
+
+    return list(short)
+
+
 def country_level(dataset: pd.Series | pd.DataFrame) -> pd.Index:
     """
     The countries of an economic dataset: its columns, or their first level when each country
@@ -664,6 +752,16 @@ def finalize_dataset(
     # metric undefined: NaN like any other missing value, also so that one such period
     # does not turn the growth or Z-Scores of the whole series into NaN.
     dataset = drop_non_finite(dataset)
+
+    # Series combined side by side (countries or tickers with their own dates) keep the
+    # dates of the first and add the others' after them, so the dates are put in order:
+    # the last rows of the answer, a growth rate and a window all assume they are.
+    if (
+        axis == "rows"
+        and isinstance(dataset.index, pd.DatetimeIndex | pd.PeriodIndex)
+        and not dataset.index.is_monotonic_increasing
+    ):
+        dataset = dataset.sort_index()
 
     # A month, quarter or year a source skipped (a month a statistics office did not
     # publish) becomes an empty row, so the periods stay consecutive and a growth rate
@@ -834,7 +932,7 @@ def finalize_dataset(
             ]
             logger.warning(
                 f"The following countries are not available for {indicator_name}: "
-                f"{', '.join(suggestions)}{euro_area_hint(missing_countries, dataset)}"
+                f"{', '.join(suggestions)}.{euro_area_hint(missing_countries, dataset)}"
             )
         dataset = dataset[
             [

@@ -67,6 +67,7 @@ from financetoolkit.helpers import (
     QUARTERLY_FILING_DEADLINE_MONTHS,
     LazyDict,
     add_basket_total,
+    common_size_statement,
     determine_availability_dates,
     determine_period_end_dates,
     fill_diluted_shares,
@@ -156,6 +157,23 @@ ANALYST_ESTIMATES_POINT_IN_TIME_DAYS = 7
 # The days of a quarter: with yearly statements, an earnings announcement belongs to the year in
 # which the quarter before it ended.
 QUARTER_DAYS = 92
+
+# A common-size statement holds shares of the revenue or the total assets, whose growth is the growth of a ratio
+# rather than of an amount; the change in a share is its difference over time (percentage points).
+COMMON_SIZE_GROWTH_MESSAGE = (
+    "common_size can not be combined with growth: the growth of a share of the revenue or the total assets is the "
+    "growth of a ratio. Pass transform='diff' with common_size for the change in the shares (in percentage points), "
+    "or leave common_size out for the growth of the amounts."
+)
+# The income statement lines that are no amounts (share counts, per-share figures and Yahoo Finance's tax
+# rate), which a common-size income statement leaves out as a share of the revenue means nothing for them.
+INCOME_STATEMENT_NOT_AMOUNTS = [
+    "EPS",
+    "EPS Diluted",
+    "Weighted Average Shares",
+    "Weighted Average Shares Diluted",
+    "Tax Rate for Calcs",
+]
 
 # The Treasury yields: rates in percent, which a currency conversion leaves as they are.
 TREASURY_YIELD_TICKERS = ("^IRX", "^FVX", "^TNX", "^TYX")
@@ -383,9 +401,11 @@ class Toolkit:
             the Total is the combined capital expenditure of the group. The ratios and models read these
             statements, so they return the Total as well, calculated on the summed figures: the capex
             coverage ratio of the Total is the combined operating cash flow over the combined capital
-            expenditure, which weighs each company by its size. A figure of the Total is left empty for
-            a period in which a ticker has no value for it, as the sum of the others would understate the
-            group. Per-share figures and share counts (EPS, Weighted Average Shares) do not add up across
+            expenditure, which weighs each company by its size. Each period sums the tickers that have a
+            statement for it: a company that has not reported its latest quarter yet is left out of that
+            quarter, and a warning names it, so the Total of that period covers fewer companies. Within a
+            period, a figure missing for one of the tickers that report it leaves that figure of the Total
+            empty, so that every figure of a period covers the same companies. Per-share figures and share counts (EPS, Weighted Average Shares) do not add up across
             companies and stay empty, and so do the ratios built on them (P/E, EPS growth); ratios built
             on the market cap (EV/EBITDA, free cash flow yield) use the summed market cap of the tickers.
             The figures are only summed when they are in one currency (the currency of the historical
@@ -410,7 +430,11 @@ class Toolkit:
             neither are fiscal years ending in June through December. A period ending in the first five
             days of a month, as the periods of a 52/53-week fiscal year can, counts as ending in the month
             before: Home Depot's quarter ending 3 August 2025 is 2025Q2, from FinancialModelingPrep
-            and Yahoo Finance alike. Which tickers were relabelled is reported in the log and available
+            and Yahoo Finance alike. Consecutive quarters always get consecutive calendar quarters, also
+            when they differ in length: Kroger's quarters of 16, 12, 12 and 12 weeks end in May, August,
+            November and January, and are labelled 2024Q1 through 2024Q4 (its fiscal year ending in
+            January 2025 is 2024) rather than putting the November and January quarters both in the
+            fourth calendar quarter. Which tickers were relabelled is reported in the log and available
             on the Toolkit as _fiscal_year_adjustments.
 
             The last day of each fiscal period is kept as well: daily ratios apply a period's figures
@@ -590,6 +614,9 @@ class Toolkit:
             )
 
         self._end_date = end_date if end_date else datetime.now().strftime("%Y-%m-%d")
+        # Data series with a history of their own (the returns of Ken French's data library)
+        # cover all of it unless a start date is given.
+        self._default_start_date = not start_date
         # The default start lies before the end date, also when only an early end is given.
         self._start_date = (
             start_date
@@ -1079,6 +1106,14 @@ class Toolkit:
                 sleep_timer=self._sleep_timer,
             ),
             country_risk_premiums=self._get_country_risk_premiums,
+            statement_currencies=lambda: self._get_statement_currencies(
+                self._get_statement_tickers("Models")
+            ),
+            risk_free_rate_currency=(
+                "EUR"
+                if self._risk_free_rate in validation_model.EURO_RISK_FREE_RATES
+                else "USD"
+            ),
             period_end_dates=lambda: self._get_daily_start_dates(
                 self._get_module_statement("balance_sheet_statement", "Models")
             ),
@@ -1329,6 +1364,7 @@ class Toolkit:
             currency_returns_function=(
                 self._get_currency_returns if self._currency else None
             ),
+            default_start_date=self._default_start_date,
         )
 
         if self._portfolio_weights:
@@ -1582,7 +1618,7 @@ class Toolkit:
             start_date=self._start_date,
             end_date=self._end_date,
             rounding=self._rounding,
-            currency_function=self._get_listing_currencies,
+            currency_function=lambda: self._get_listing_currencies(as_listed=True),
             prices_function=lambda tickers, start, end: holdings_model.get_prices(
                 tickers, start, end, self._other_toolkit
             ),
@@ -1593,6 +1629,7 @@ class Toolkit:
                 tickers, self._start_date, self._end_date
             )._get_listing_currencies(),
             benchmark_ticker=self._benchmark_ticker,
+            currency=self._currency,
         )
 
     @property
@@ -1804,6 +1841,27 @@ class Toolkit:
             point_in_time=self._point_in_time,
         )
 
+    def _get_statement_currencies(self, tickers: list[str]) -> pd.Series:
+        """
+        Returns the currency the financial statements of each ticker are in: the currency of
+        the historical data when the statements are converted to it, otherwise the latest
+        currency each ticker reported in.
+
+        Args:
+            tickers (list[str]): The tickers.
+
+        Returns:
+            pd.Series: The currency per ticker, empty when it is unknown.
+        """
+        if self._convert_currency and not self._statement_currencies.empty:
+            return self._get_listing_currencies().reindex(tickers)
+        if not self._statistics_statement.empty:
+            reported = self._statistics_statement.xs(
+                "Reported Currency", axis=0, level=1
+            ).reindex(tickers)
+            return reported.T.ffill().iloc[-1]
+        return pd.Series(dtype=object)
+
     def _add_basket_total(self, statement: pd.DataFrame) -> pd.DataFrame:
         """
         Adds the "Total" of the tickers to a financial statement when the Toolkit analyses them
@@ -1823,8 +1881,7 @@ class Toolkit:
             return statement
 
         # The basket is made of the tickers requested, not of the tickers that have statements:
-        # a ticker without any leaves the Total empty, as a missing value does, rather than
-        # the Total quietly becoming the sum of the others.
+        # a ticker without any is named as left out of the Total rather than quietly missing.
         tickers = [
             ticker for ticker in self._tickers if ticker not in ("Portfolio", "Total")
         ]
@@ -1835,16 +1892,7 @@ class Toolkit:
             )
             return statement
 
-        if self._convert_currency and not self._statement_currencies.empty:
-            currencies = self._get_listing_currencies().reindex(tickers)
-        elif not self._statistics_statement.empty:
-            reported = self._statistics_statement.xs(
-                "Reported Currency", axis=0, level=1
-            ).reindex(tickers)
-            # The latest currency each ticker reported in.
-            currencies = reported.T.ffill().iloc[-1]
-        else:
-            currencies = pd.Series(dtype=object)
+        currencies = self._get_statement_currencies(tickers)
 
         if len(set(currencies.dropna())) > 1:
             listed = ", ".join(
@@ -1857,18 +1905,6 @@ class Toolkit:
                 listed,
             )
             return statement
-
-        without_statements = [
-            ticker
-            for ticker in tickers
-            if ticker not in statement.index.unique(level=0)
-        ]
-        if without_statements:
-            logger.warning(
-                "%s has no financial statements, so the Total of the basket is left empty, "
-                "as the sum of the other tickers would understate it.",
-                ", ".join(without_statements),
-            )
 
         return add_basket_total(
             statement,
@@ -2924,6 +2960,11 @@ class Toolkit:
         Europe, Asia), as companies report them in their filings. The split shows where a company earns its money, and
         so how exposed it is to each region.
 
+        Each breakdown sits under the same year or quarter as the income statement it splits up: the calendar period
+        most of the fiscal period falls in (see "Fiscal periods and calendar periods" on the Toolkit), so NVIDIA's
+        fiscal year ending in January 2025 is 2024. A fiscal period ending after the end date is left out, and with
+        `point_in_time` a breakdown counts from the filing date of its statements, as the statements do.
+
         This data requires a Premium FMP subscription.
 
         Also known as: revenue by region, geographic revenue breakdown.
@@ -2964,13 +3005,13 @@ class Toolkit:
 
         Which returns:
 
-        |              |        2021 |        2022 |       2023 |        2024 |        2025 |
-        |:-------------|------------:|------------:|-----------:|------------:|------------:|
-        | Americas     | 1.53306e+11 | 1.69658e+11 | 1.6256e+11 | 1.67045e+11 | 1.78353e+11 |
-        | Asia Pacific | 2.6356e+10  | 2.9375e+10  | 2.9615e+10 | 3.0658e+10  | 3.3696e+10  |
-        | China        | 6.8366e+10  | 7.42e+10    | 7.2559e+10 | 6.6952e+10  | 6.4377e+10  |
-        | Europe       | 8.9307e+10  | 9.5118e+10  | 9.4294e+10 | 1.01328e+11 | 1.11032e+11 |
-        | Japan        | 2.8482e+10  | 2.5977e+10  | 2.4257e+10 | 2.5052e+10  | 2.8703e+10  |
+        |                      |        2021 |        2022 |       2023 |        2024 |        2025 |
+        |:---------------------|------------:|------------:|-----------:|------------:|------------:|
+        | Americas             | 1.53306e+11 | 1.69658e+11 | 1.6256e+11 | 1.67045e+11 | 1.78353e+11 |
+        | Europe               | 8.9307e+10  | 9.5118e+10  | 9.4294e+10 | 1.01328e+11 | 1.11032e+11 |
+        | Greater China        | 6.8366e+10  | 7.42e+10    | 7.2559e+10 | 6.6952e+10  | 6.4377e+10  |
+        | Japan                | 2.8482e+10  | 2.5977e+10  | 2.4257e+10 | 2.5052e+10  | 2.8703e+10  |
+        | Rest of Asia Pacific | 2.6356e+10  | 2.9375e+10  | 2.9615e+10 | 3.0658e+10  | 3.3696e+10  |
         """
         if not self._api_key:
             logger.error(
@@ -2982,6 +3023,10 @@ class Toolkit:
             return None
 
         if self._revenue_geographic_segmentation.empty or overwrite:
+            if self._point_in_time and self._statistics_statement.empty:
+                # The filing dates of the statements say when each breakdown became public.
+                self.get_balance_sheet_statement()
+
             (
                 self._revenue_geographic_segmentation,
                 self._invalid_tickers,
@@ -3005,7 +3050,13 @@ class Toolkit:
                     end_date=self._end_date,
                     sleep_timer=self._sleep_timer,
                     user_subscription=self._fmp_plan,
+                    fiscal_year_adjustments=self._fiscal_year_adjustments,
                 ),
+            )
+            # A breakdown is filed with the statements of its period, so with point_in_time it
+            # counts from their filing date, like the statements themselves.
+            self._revenue_geographic_segmentation = self._remove_unfiled_periods(
+                self._revenue_geographic_segmentation
             )
 
         if self._remove_invalid_tickers:
@@ -3033,6 +3084,11 @@ class Toolkit:
         The product segments are the split of a company's revenue over its products or business lines (e.g. iPad,
         Advertisement, Windows), as companies report them in their filings. The split shows which products drive the
         revenue and how much a company depends on each of them.
+
+        Each breakdown sits under the same year or quarter as the income statement it splits up: the calendar period
+        most of the fiscal period falls in (see "Fiscal periods and calendar periods" on the Toolkit), so NVIDIA's
+        fiscal year ending in January 2025 is 2024. A fiscal period ending after the end date is left out, and with
+        `point_in_time` a breakdown counts from the filing date of its statements, as the statements do.
 
         This data requires a Premium FMP subscription.
 
@@ -3074,13 +3130,13 @@ class Toolkit:
 
         Which returns:
 
-        |                            |      2021 |       2022 |       2023 |       2024 |        2025 |
-        |:---------------------------|----------:|-----------:|-----------:|-----------:|------------:|
-        | Automotive                 | 5.36e+08  | 5.66e+08   | 9.03e+08   | 1.091e+09  | 1.694e+09   |
-        | Data Center                | 6.696e+09 | 1.0613e+10 | 1.5005e+10 | 4.7525e+10 | 1.15186e+11 |
-        | Gaming                     | 7.759e+09 | 1.2462e+10 | 9.067e+09  | 1.0447e+10 | 1.135e+10   |
-        | Oem And Other              | 6.31e+08  | 1.162e+09  | 4.55e+08   | 3.06e+08   | 3.89e+08    |
-        | Professional Visualization | 1.053e+09 | 2.111e+09  | 1.544e+09  | 1.553e+09  | 1.878e+09   |
+        |                            |       2021 |       2022 |       2023 |        2024 |
+        |:---------------------------|-----------:|-----------:|-----------:|------------:|
+        | Automotive                 | 5.66e+08   | 9.03e+08   | 1.091e+09  | 1.694e+09   |
+        | Data Center                | 1.0613e+10 | 1.5005e+10 | 4.7525e+10 | 1.15186e+11 |
+        | Gaming                     | 1.2462e+10 | 9.067e+09  | 1.0447e+10 | 1.135e+10   |
+        | OEM And Other              | 1.162e+09  | 4.55e+08   | 3.06e+08   | 3.89e+08    |
+        | Professional Visualization | 2.111e+09  | 1.544e+09  | 1.553e+09  | 1.878e+09   |
         """
         if not self._api_key:
             logger.error(
@@ -3092,6 +3148,10 @@ class Toolkit:
             return None
 
         if self._revenue_product_segmentation.empty or overwrite:
+            if self._point_in_time and self._statistics_statement.empty:
+                # The filing dates of the statements say when each breakdown became public.
+                self.get_balance_sheet_statement()
+
             (
                 self._revenue_product_segmentation,
                 self._invalid_tickers,
@@ -3115,7 +3175,13 @@ class Toolkit:
                     end_date=self._end_date,
                     sleep_timer=self._sleep_timer,
                     user_subscription=self._fmp_plan,
+                    fiscal_year_adjustments=self._fiscal_year_adjustments,
                 ),
+            )
+            # A breakdown is filed with the statements of its period, so with point_in_time it
+            # counts from their filing date, like the statements themselves.
+            self._revenue_product_segmentation = self._remove_unfiled_periods(
+                self._revenue_product_segmentation
             )
 
         if self._remove_invalid_tickers:
@@ -3151,6 +3217,10 @@ class Toolkit:
         adjusted close price, its volume and dividends, and the return and cumulative return that follow from them.
         The cumulative return is the growth of 1 invested at the start: 1.0 on the first date and 1.25 after a 25%
         gain.
+
+        The adjusted close takes out every dividend paid up to today, as Financial Modeling Prep's own adjusted close
+        does, without its rounding to cents: whatever the end date, the adjusted close of a date agrees with Financial
+        Modeling Prep's to within that rounding, and the returns are those of the close with the dividends reinvested.
 
         The benchmark ticker comes along with the results, SPY (the S&P 500) by default but any ticker can be chosen,
         as models such as CAPM, Alpha and Beta measure a ticker against it.
@@ -7265,6 +7335,7 @@ class Toolkit:
         compound: bool = False,
         transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
+        common_size: bool = False,
     ):
         """
         Get the balance sheet statements of the tickers: their assets, liabilities and equity.
@@ -7285,12 +7356,25 @@ class Toolkit:
         With currency conversion, the statement is converted to the currency of the historical data at the closing
         rate, the exchange rate at the end of each period (IAS 21.39).
 
-        Also known as: assets, liabilities, shareholders equity, financial position.
+        The common-size balance sheet (vertical analysis) shows every line as a share of the total assets at the end of
+        the same period, so the make-up of the balance sheet can be compared across companies of different sizes and
+        across the years of one company. Share counts are left out of it, and a period without positive total assets
+        has no shares. The growth of a share is the growth of a ratio, so the common-size statement has no growth; the change
+        in the shares, in percentage points, is their difference over time.
 
-        For more information, see the following source:
+        The formula for the common-size balance sheet is as follows:
+
+        - Common-Size Line = Line / Total Assets
+
+        Also known as: assets, liabilities, shareholders equity, financial position, common-size balance sheet,
+        vertical analysis.
+
+        For more information, see the following sources:
 
         - International Accounting Standards Board (2003). IAS 21 "The Effects of Changes in Foreign Exchange Rates",
           paragraphs 39-40. IFRS Foundation.
+        - Fridson, M. and Alvarez, F. (2022). "Financial Statement Analysis: A Practitioner's Guide." Wiley, 5th
+          edition.
 
         Data source:
         - FinancialModelingPrep, Balance Sheet Statement (balance-sheet-statement):
@@ -7328,9 +7412,15 @@ class Toolkit:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            common_size (bool): Defines whether to return the common-size balance sheet: every line as a decimal
+            share of the total assets at the end of the same period. Can not be combined with growth.
+            Defaults to False.
 
         Returns:
             pd.DataFrame: A pandas DataFrame with the retrieved balance sheet statement data.
+
+        Raises:
+            InvalidArgumentError: If common_size and growth are combined.
 
         As an example:
 
@@ -7355,6 +7445,9 @@ class Toolkit:
         | NEE | 5.4827e+10 | 6.4966e+10 | 7.3211e+10 | 8.2333e+10 | 9.5619e+10 |
         | SO  | 5.547e+10  | 5.9135e+10 | 6.349e+10  | 6.6277e+10 | 7.4075e+10 |
         """
+        if common_size and growth:
+            raise InvalidArgumentError(COMMON_SIZE_GROWTH_MESSAGE)
+
         convert_currency = bool(
             self._convert_currency
             and (self._balance_sheet_statement.empty or overwrite)
@@ -7456,6 +7549,21 @@ class Toolkit:
 
         balance_sheet_statement = self._balance_sheet_statement
 
+        if common_size and not balance_sheet_statement.empty:
+            total_assets = balance_sheet_statement.index.get_level_values(1) == (
+                "Total Assets"
+            )
+            balance_sheet_statement = common_size_statement(
+                balance_sheet_statement,
+                balance_sheet_statement.loc[total_assets].droplevel(1),
+                # Yahoo Finance's share counts are numbers of shares, not amounts.
+                not_amounts=[
+                    "Share Issued",
+                    "Ordinary Shares Number",
+                    "Treasury Shares Number",
+                ],
+            )
+
         # The steps run before the growth, as in every other method.
         if transform:
             balance_sheet_statement = transform_time_series(
@@ -7504,6 +7612,7 @@ class Toolkit:
         trailing: int | None = None,
         transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
+        common_size: bool = False,
     ):
         """
         Get the income statements of the tickers: their revenue, expenses and profit.
@@ -7523,12 +7632,29 @@ class Toolkit:
         Yahoo Finance's own operating income, which leaves out items it considers unusual such as restructuring, for
         the periods without it.
 
-        Also known as: profit and loss statement, P&L statement, statement of operations.
+        The common-size income statement (vertical analysis) shows every line as a share of the revenue of the same
+        period, such as the cost of goods sold and the net income per unit of revenue, so the cost structure and the
+        margins can be compared across companies of different sizes and across periods. With a trailing window, the
+        trailing lines are shares of the trailing revenue. Share counts, per-share figures and tax rates are left out
+        of it, and a period without a positive revenue has no shares. Banks and insurers report their revenue in different
+        ways (gross interest income and premiums, or net of the interest expense and claims), so their shares of revenue are
+        only comparable with companies that report it the same way. The growth of a share is the growth of a ratio, so the
+        common-size statement has no growth; the change in the shares, in percentage points, is their difference over
+        time.
 
-        For more information, see the following source:
+        The formula for the common-size income statement is as follows:
+
+        - Common-Size Line = Line / Revenue
+
+        Also known as: profit and loss statement, P&L statement, statement of operations, common-size income
+        statement, vertical analysis.
+
+        For more information, see the following sources:
 
         - International Accounting Standards Board (2003). IAS 21 "The Effects of Changes in Foreign Exchange Rates",
           paragraphs 39-40. IFRS Foundation.
+        - Fridson, M. and Alvarez, F. (2022). "Financial Statement Analysis: A Practitioner's Guide." Wiley, 5th
+          edition.
 
         Data source:
         - FinancialModelingPrep, Income Statement (income-statement):
@@ -7568,12 +7694,16 @@ class Toolkit:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            common_size (bool): Defines whether to return the common-size income statement: every line as a decimal
+            share of the revenue of the same period, or of the trailing revenue with a trailing window. Can not be
+            combined with growth. Defaults to False.
 
         Returns:
             pd.DataFrame: A pandas DataFrame with the retrieved income statement data.
 
         Raises:
-            InvalidArgumentError: If trailing is not a whole number of at least one period.
+            InvalidArgumentError: If trailing is not a whole number of at least one period, or common_size and growth
+                are combined.
 
         Notes:
             - A trailing result keeps the value of the latest period for the Weighted Average Shares, Weighted Average
@@ -7602,6 +7732,9 @@ class Toolkit:
         | Net Income | 6.046e+09 | 5.07e+09   | 5.7e+09    | 3.219e+09  | 3.108e+09  |
         """
         validate_window("trailing", trailing, 1)
+
+        if common_size and growth:
+            raise InvalidArgumentError(COMMON_SIZE_GROWTH_MESSAGE)
 
         convert_currency = bool(
             self._convert_currency
@@ -7726,6 +7859,14 @@ class Toolkit:
                 trailing, len(self._income_statement.columns), income_statement
             )
 
+        if common_size and not income_statement.empty:
+            revenue = income_statement.index.get_level_values(1) == "Revenue"
+            income_statement = common_size_statement(
+                income_statement,
+                income_statement.loc[revenue].droplevel(1),
+                not_amounts=INCOME_STATEMENT_NOT_AMOUNTS,
+            )
+
         # The steps run before the growth, as in every other method.
         if transform:
             income_statement = transform_time_series(income_statement, transform)
@@ -7767,6 +7908,7 @@ class Toolkit:
         trailing: int | None = None,
         transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
+        common_size: bool = False,
     ):
         """
         Get the cash flow statements of the tickers: their cash flows from operations, investing and financing.
@@ -7783,13 +7925,29 @@ class Toolkit:
         Net Change in Cash is the change in the converted cash and Forex Changes on Cash holds the effect of the
         exchange rate changes on the cash held (IAS 7.28).
 
-        Also known as: operating cash flow, investing activities, financing activities.
+        The common-size cash flow statement (vertical analysis) shows every line as a share of the revenue of the same
+        period from the income statement, such as the operating cash flow and the capital expenditure per unit of
+        revenue, so the cash flows can be compared across companies of different sizes and across periods and tie in with
+        the common-size income statement; another convention takes each source or use of cash as a share of the total
+        inflows or outflows. With a trailing window, the trailing lines are shares of the trailing revenue. A period
+        without a positive revenue has no shares, and banks and insurers, which report their revenue in different ways,
+        are only comparable with companies that report it the same way. The growth of a share is the growth of a ratio, so the common-size statement has no growth; the change
+        in the shares, in percentage points, is their difference over time.
+
+        The formula for the common-size cash flow statement is as follows:
+
+        - Common-Size Line = Line / Revenue
+
+        Also known as: operating cash flow, investing activities, financing activities, common-size cash flow
+        statement, vertical analysis.
 
         For more information, see the following sources:
 
         - International Accounting Standards Board. IAS 7 "Statement of Cash Flows", paragraphs 25-28. IFRS Foundation.
         - International Accounting Standards Board (2003). IAS 21 "The Effects of Changes in Foreign Exchange Rates",
           paragraphs 39-40. IFRS Foundation.
+        - Fridson, M. and Alvarez, F. (2022). "Financial Statement Analysis: A Practitioner's Guide." Wiley, 5th
+          edition.
 
         Data source:
         - FinancialModelingPrep, Cash Flow Statement (cash-flow-statement):
@@ -7829,12 +7987,16 @@ class Toolkit:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            common_size (bool): Defines whether to return the common-size cash flow statement: every line as a
+            decimal share of the revenue of the same period from the income statement, or of the trailing revenue
+            with a trailing window. Can not be combined with growth. Defaults to False.
 
         Returns:
             pd.DataFrame: A pandas DataFrame with the retrieved cash flow statement data.
 
         Raises:
-            InvalidArgumentError: If trailing is not a whole number of at least one period.
+            InvalidArgumentError: If trailing is not a whole number of at least one period, or common_size and growth
+                are combined.
 
         Notes:
             - In a trailing result, Cash Beginning of Period is the cash at the beginning of the first period of the
@@ -7867,6 +8029,9 @@ class Toolkit:
         | Dividends Paid      | -1.0179e+10 | -1.0968e+10 | -1.1336e+10 | -1.18e+10   | -1.2751e+10 |
         """
         validate_window("trailing", trailing, 1)
+
+        if common_size and growth:
+            raise InvalidArgumentError(COMMON_SIZE_GROWTH_MESSAGE)
 
         convert_currency = bool(
             self._convert_currency
@@ -7993,6 +8158,27 @@ class Toolkit:
             report_long_trailing(
                 trailing, len(self._cash_flow_statement.columns), cash_flow_statement
             )
+
+        if common_size and not cash_flow_statement.empty:
+            # The revenue comes from the income statement, summed over the same trailing window.
+            if self._income_statement.empty:
+                self.get_income_statement(enforce_source=enforce_source)
+
+            revenue = pd.DataFrame(columns=cash_flow_statement.columns, dtype=float)
+            if self._income_statement.empty:
+                logger.warning(
+                    "The common-size cash flow statement needs the revenue of the income statement, which "
+                    "could not be retrieved, so it is left empty."
+                )
+            else:
+                revenue = trailing_sum(
+                    self._income_statement.loc[
+                        self._income_statement.index.get_level_values(1) == "Revenue"
+                    ],
+                    trailing,
+                ).droplevel(1)
+
+            cash_flow_statement = common_size_statement(cash_flow_statement, revenue)
 
         # The steps run before the growth, as in every other method.
         if transform:

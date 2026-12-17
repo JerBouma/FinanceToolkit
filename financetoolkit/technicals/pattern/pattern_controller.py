@@ -1361,10 +1361,15 @@ class PatternTechnicals:
             )
         if isinstance(forward_periods, int):
             forward_periods = [forward_periods]
-        if forward_periods and below is None and above is None:
+        if (forward_periods or show_crossings) and below is None and above is None:
             raise InvalidArgumentError(
-                "Please set below or above: the forward returns are measured after the "
-                "crossings of that line."
+                "Please set below or above: the "
+                + (
+                    "crossings are"
+                    if show_crossings
+                    else "forward returns are measured after the crossings"
+                )
+                + " of that line."
             )
 
         factors = factor_model.get_daily_factors(

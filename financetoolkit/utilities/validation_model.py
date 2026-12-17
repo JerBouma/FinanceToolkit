@@ -234,15 +234,29 @@ def validate_toolkit_parameters(
         )
 
     if benchmark_ticker in ticker_list:
-        logger.warning(
-            "Please note that the benchmark ticker (%s) is also "
-            "included in the tickers. Therefore, this ticker will be removed from the "
-            "tickers list. If this is not desired, please set the benchmark_ticker to None.",
-            benchmark_ticker,
-        )
+        logger.warning(benchmark_left_out(benchmark_ticker))
         ticker_list.remove(benchmark_ticker)
 
     return ticker_list
+
+
+def benchmark_left_out(benchmark_ticker: str) -> str:
+    """
+    Why a ticker that is also the benchmark is missing among the tickers, and how to keep
+    it: the Toolkit holds the benchmark apart, under "Benchmark", so it is no ticker and no
+    asset of a portfolio of the tickers.
+
+    Args:
+        benchmark_ticker (str): The benchmark ticker.
+
+    Returns:
+        str: The message.
+    """
+    return (
+        f"{benchmark_ticker} is the benchmark, so it is left out as a ticker, also as an "
+        "asset of a portfolio of the tickers; set benchmark_ticker to another ticker, or to "
+        "None, to include it."
+    )
 
 
 def is_valid_date(value: str) -> bool:

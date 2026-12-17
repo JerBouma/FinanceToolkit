@@ -27,6 +27,11 @@ from financetoolkit.utilities.sources_model import record_source
 
 logger = logger_model.get_logger()
 
+# How far the balance sheet's share count may lie from the traded shares to stand in for
+# the weighted average: wide enough for a year of buybacks or issuance, far narrower than
+# the difference of a depositary receipt or a second share class.
+SHARE_COUNT_TOLERANCE = 0.25
+
 # The raw name of the row holding each fiscal period's last day, mapped to Period End Date by statistics_yf.csv as FinancialModelingPrep's periodEndDate is by statistics.csv.  # noqa: E501
 PERIOD_END_DATE_ITEM = "periodEndDate"
 # The operating income as the company reports it, which stands in for Yahoo Finance's own
@@ -99,6 +104,142 @@ def report_cache_database_error(error: Exception) -> None:
             "could not be retrieved.",
             error,
         )
+
+
+def fill_total_revenue(income_statement: pd.DataFrame, ticker: str) -> pd.DataFrame:
+    """
+    Fill the total revenue Yahoo Finance leaves out with gross profit plus cost of revenue,
+    which is how gross profit is defined.
+
+    Companies without a gross profit, such as banks and insurers, keep an empty total
+    revenue: Yahoo Finance's OperatingRevenue is far from their total revenue.
+
+    Args:
+        income_statement (pd.DataFrame): Yahoo Finance's income statement, with line items
+            as the index and period end dates as the columns.
+        ticker (str): The ticker of the statement, named when the revenue stays empty.
+
+    Returns:
+        pd.DataFrame: The income statement with TotalRevenue filled where it can be.
+    """
+    revenue = (
+        income_statement.loc["TotalRevenue"]
+        if "TotalRevenue" in income_statement.index
+        else pd.Series(np.nan, index=income_statement.columns)
+    )
+
+    if revenue.notna().all():
+        return income_statement
+
+    if {"GrossProfit", "CostOfRevenue"}.issubset(income_statement.index):
+        revenue = revenue.combine_first(
+            income_statement.loc["GrossProfit"] + income_statement.loc["CostOfRevenue"]
+        )
+
+    if revenue.isna().all():
+        logger.warning(
+            "Yahoo Finance returns no total revenue for %s, so its Revenue is empty.",
+            ticker,
+        )
+        return income_statement
+
+    income_statement = income_statement.copy()
+    income_statement.loc["TotalRevenue"] = revenue
+
+    return income_statement
+
+
+def fill_share_counts(
+    income_statement: pd.DataFrame, ticker_info, period: str, ticker: str
+) -> pd.DataFrame:
+    """
+    Fill the weighted average share counts Yahoo Finance leaves out with the shares
+    outstanding at the end of each period, from the balance sheet.
+
+    Market capitalisation and every per share figure need a share count. The period end
+    count differs from the weighted average by the shares issued or bought back during the
+    period and leaves out dilution, which the warning says.
+
+    The balance sheet counts the company's own shares, which are not the units the price
+    of a depositary receipt (TSM is five ordinary shares) or of a second share class (the
+    BRK-B count is in class A shares) refers to. The count is only used when it is close to
+    the number of traded shares Yahoo Finance gives for the ticker.
+
+    Args:
+        income_statement (pd.DataFrame): Yahoo Finance's income statement, with line items
+            as the index and period end dates as the columns.
+        ticker_info (yf.Ticker): The yfinance ticker the statement was read from.
+        period (str): The frequency of the statement, "yearly" or "quarterly".
+        ticker (str): The ticker of the statement.
+
+    Returns:
+        pd.DataFrame: The income statement with the share counts filled where possible.
+    """
+    missing = [
+        item
+        for item in ["BasicAverageShares", "DilutedAverageShares"]
+        if item not in income_statement.index or income_statement.loc[item].isna().any()
+    ]
+
+    if not missing:
+        return income_statement
+
+    try:
+        balance_sheet = ticker_info.get_balance_sheet(freq=period)
+        information = ticker_info.info
+    except (
+        OSError,
+        IndexError,
+        AttributeError,
+        KeyError,
+        TypeError,
+        yf.exceptions.YFRateLimitError,
+        *CACHE_DATABASE_ERRORS,
+    ):
+        error_model.report_request_failure()
+        return income_statement
+
+    if "OrdinarySharesNumber" not in balance_sheet.index:
+        return income_statement
+
+    shares = balance_sheet.loc["OrdinarySharesNumber"].reindex(income_statement.columns)
+
+    if shares.isna().all():
+        return income_statement
+
+    traded_shares = information.get("impliedSharesOutstanding") or information.get(
+        "sharesOutstanding"
+    )
+    latest_shares = shares.dropna().sort_index().iloc[-1]
+
+    if (
+        not traded_shares
+        or abs(latest_shares / traded_shares - 1) > SHARE_COUNT_TOLERANCE
+    ):
+        logger.warning(
+            "Yahoo Finance returns no weighted average share count for %s and its balance "
+            "sheet count does not match the traded shares, so market capitalisation and per "
+            "share figures are empty.",
+            ticker,
+        )
+        return income_statement
+
+    income_statement = income_statement.copy()
+
+    for item in missing:
+        income_statement.loc[item] = (
+            income_statement.loc[item].combine_first(shares)
+            if item in income_statement.index
+            else shares
+        )
+
+    logger.warning(
+        "Yahoo Finance returns no weighted average share count for %s, so the shares "
+        "outstanding at the end of each period are used, which leaves out dilution.",
+        ticker,
+    )
+
+    return income_statement
 
 
 def get_financial_statement(
@@ -200,6 +341,12 @@ def get_financial_statement(
             else reported
         )
 
+    if statement == "income" and not financial_statement.empty:
+        financial_statement = fill_total_revenue(financial_statement, ticker)
+        financial_statement = fill_share_counts(
+            financial_statement, ticker_info, period, ticker
+        )
+
     if not financial_statement.empty:
         record_source(policy_model.YAHOO_FINANCE)
 
@@ -219,6 +366,12 @@ def get_financial_statement(
         quarter=quarter,
         ticker=ticker,
         fiscal_year_adjustments=fiscal_year_adjustments,
+        # The last fiscal year end puts quarters of different lengths in order within their year.
+        fiscal_year_ends=(
+            [get_company_information(ticker)["lastFiscalYearEnd"] or None]
+            if quarter
+            else None
+        ),
     )
 
     # The label above is a calendar period, so the date Yahoo Finance reports, the actual last day of each fiscal period, is kept as a row (picked up as the Period End Date statistic by get_statistics_statement): daily ratios apply a period's figures from that day on and currency translation takes its closing and average rates from the fiscal period it ends. Added before the duplicates are dropped so the date stays with the period that is kept.  # noqa: E501
@@ -312,20 +465,14 @@ def get_statistics_statement(
 
         if information["lastFiscalYearEnd"] and isinstance(periods, pd.PeriodIndex):
             if periods.freqstr.startswith("Q"):
-                # Months after the fiscal year end month, counted as the labels count them (a period ending in the first five days of a month ends in the month before), so Home Depot's quarter ending 3 August 2025 (fiscal year ending 1 February) is Q2.  # noqa: E501
-                end_months = helpers.determine_period_end_months(
-                    pd.to_datetime(statistics[PERIOD_END_DATE_ITEM])
+                # Counted back from the end of the fiscal year, as the labels count them, so Home Depot's quarter ending 3 August 2025 (fiscal year ending 1 February) is Q2 and Kroger's 16-week quarter ending 24 May 2025 Q1.  # noqa: E501
+                end_dates = pd.to_datetime(statistics[PERIOD_END_DATE_ITEM])
+                _, remaining = helpers.count_quarters_to_fiscal_year_end(
+                    end_dates, [information["lastFiscalYearEnd"]]
                 )
-                year_end_month = helpers.determine_period_end_months(
-                    pd.Series(pd.Timestamp(information["lastFiscalYearEnd"]))
-                )[0]
                 fiscal_quarters = [
-                    (
-                        None
-                        if pd.isna(end_month)
-                        else f"Q{(end_month.month - year_end_month.month - 1) % 12 // 3 + 1}"
-                    )
-                    for end_month in end_months
+                    None if pd.isna(end_date) else f"Q{4 - quarters}"
+                    for end_date, quarters in zip(end_dates, remaining, strict=True)
                 ]
             else:
                 fiscal_quarters = ["FY"] * len(periods)

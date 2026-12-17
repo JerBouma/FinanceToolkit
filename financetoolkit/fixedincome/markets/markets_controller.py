@@ -1636,7 +1636,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
         """
         The US CPI-U, not seasonally adjusted, from the month of the first day on: the
         latest three years from the BLS, and with a FRED API key the history before that from
-        FRED (CPIAUCNSA).
+        FRED (CPIAUCNS).
 
         Args:
             first_day (date): The first day of the first month needed.
@@ -1659,7 +1659,7 @@ class MarketsFixedIncome(CurvesFixedIncome):
         if not covered(cpi) and self._fred_api_key:
             # A year more, for the twelve-month change that fills an unreported month.
             history = fixedincome_fred_model.fetch_single_series(
-                "CPIAUCNSA",
+                "CPIAUCNS",
                 str(first_day - relativedelta(months=13)),
                 self._end_date,
                 self._fred_api_key,

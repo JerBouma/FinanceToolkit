@@ -1219,7 +1219,7 @@ tool_groups:
 
   - tool_name:    "performance"
     display_name: "Performance Metrics"
-    description:  "Risk-adjusted performance of tickers against the benchmark: returns (cumulative, log, excess, trailing, calendar), Sharpe ratio (standard, smart, Lo, adjusted, probabilistic, deflated; its standard error, difference test and minimum track record length), Sortino, Calmar, Sterling, Burke, Treynor, M2, Omega, information ratio, tracking error, alpha and beta (also Blume, Vasicek, Dimson, Frazzini-Pedersen, Fama's total risk beta, bull and bear), upside potential and Farinelli-Tibiletti ratio, CAPM, capture ratios, win rate, Kelly criterion, return statistics, Fama-French, Carhart and q-factor (model='q', 'q5') models (region= for Ken French's regional factors) and the GRS test of their joint alphas, liquidity (Pastor-Stambaugh) and broker-dealer leverage betas, style analysis, beta-implied returns ('the largest stock-specific fall since'), return signals per month (momentum 12-2, 6-2 and 12-7, short, medium and long-term reversal, Heston-Sadka seasonality, MAX, 52-week high ratio, residual momentum, information discreteness, time series momentum; a year of history first, residual momentum three, long-term reversal and seasonality five), bootstrap statistics, forecast cone, backtest overfitting and more. Requires tickers='AAPL,MSFT'. Results are per period (weekly, monthly, quarterly or yearly), or one value over start_date to end_date with period='all'; period='daily' needs rolling=N (e.g. rolling=60) except for the indicators that are daily by default. rolling=N gives a rolling N-period value over the full history. Sharpe, Sortino and similar ratios are per observation (per day within the period) unless annualize=true. Returns start from the first close on or after start_date: for a year-to-date return set start_date to the last trading day of the previous year. get_factor_analysis measures the predictive power of the metrics across ten or more tickers. method='lo' needs 30 or more returns per period; get_beta_implied_return needs start_date two or more years back, liquidity beta three, leverage beta five."
+    description:  "Risk-adjusted performance of tickers against the benchmark: returns (cumulative, log, excess, trailing, calendar), Sharpe ratio (standard, smart, Lo, adjusted, probabilistic, deflated; its standard error, difference test and minimum track record length), Sortino, Calmar, Sterling, Burke, Treynor, M2, Omega, information ratio, tracking error, alpha and beta (also Blume, Vasicek, Dimson, Frazzini-Pedersen, Fama's total risk beta, bull and bear), upside potential and Farinelli-Tibiletti ratio, CAPM, capture ratios, win rate, Kelly criterion, return statistics, Fama-French, Carhart and q-factor (model='q', 'q5') models (region= for Ken French's regional factors) and the GRS test of their joint alphas, liquidity (Pastor-Stambaugh) and broker-dealer leverage betas, style analysis, beta-implied returns ('the largest stock-specific fall since'), return signals per month (momentum 12-2, 6-2 and 12-7, short, medium and long-term reversal, Heston-Sadka seasonality, MAX, 52-week high ratio, residual momentum, information discreteness, time series momentum; a year of history first, residual momentum three, long-term reversal and seasonality five), bootstrap statistics, forecast cone, backtest overfitting and more, and the returns of Ken French's data library: the five factors, momentum and the risk-free rate per region (get_factor_returns) and the 49 industry and six size and book-to-market or size and momentum portfolios (get_fama_and_french_portfolios; long_short=true adds HML, Value and Growth or WML, Winners and Losers with their Small and Big parts), which take no tickers, cover their whole history (from 1926) unless start_date is given, give the growth of 1 with cumulative=true (transform='drawdown' for its drawdowns) and work as econometrics series ('performance:get_factor_returns:HML,MOM'). Requires tickers='AAPL,MSFT' otherwise. Results are per period (weekly, monthly, quarterly or yearly), or one value over start_date to end_date with period='all'; period='daily' needs rolling=N (e.g. rolling=60) except for the indicators that are daily by default. rolling=N gives a rolling N-period value over the full history. Sharpe, Sortino and similar ratios are per observation (per day within the period) unless annualize=true. Returns start from the first close on or after start_date: for a year-to-date return set start_date to the last trading day of the previous year. get_factor_analysis measures the predictive power of the metrics across ten or more tickers. method='lo' needs 30 or more returns per period; get_beta_implied_return needs start_date two or more years back, liquidity beta three, leverage beta five."
     module_name:  "performance"
     category:     "ticker"
     point_in_time: true
@@ -1489,7 +1489,7 @@ tool_groups:
 
   - tool_name:    "portfolio"
     display_name: "Portfolio Construction"
-    description:  "Portfolio construction for two or more tickers: optimal weights (minimum variance, maximum Sharpe, mean-variance, risk parity, hierarchical risk parity, HERC, NCO, Schur, inverse volatility, maximum diversification, maximum Omega, mean-risk with CVaR, CDaR and drawdowns, worst-case and distributionally robust, Black-Litterman, minimum tracking error, growth optimal, resampled, stacking, critical line), the efficient frontier and a walk-forward backtest of the optimizers; for given weights (weights={'AAPL': 0.6, 'MSFT': 0.4}, equal when omitted): risk and factor risk contributions (also through time with rolling=, e.g. 252 days), factor and Brinson attribution, risk metrics, stress tests, look-through exposure, diversification and a discrete allocation in whole shares; and the estimates behind them (expected returns, covariance, codependence, clusters, co-moments, entropy pooling, factor loadings, estimation uncertainty). The optimizers take bounds (minimum_weight=, maximum_weight=, sector_bounds=, country_bounds=), net_exposure= and gross_exposure= for long-short, current_weights= with maximum_turnover=, expected_returns= and covariance= estimators. Given weights that sum to less than one hold the rest as cash at the risk free rate (above one, borrowed). Prices and returns are in each asset's own listing currency unless currency= (e.g. 'EUR') converts them to that of the investor; the discrete allocation needs assets in one currency. Weights, returns and volatilities are annualized decimals. To follow a portfolio held over time, use portfolio_performance. search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:  "Portfolio construction for two or more tickers: optimal weights (minimum variance, maximum Sharpe, mean-variance, risk parity, hierarchical risk parity, HERC, NCO, Schur, inverse volatility, maximum diversification, maximum Omega, mean-risk with CVaR, CDaR and drawdowns, worst-case and distributionally robust, Black-Litterman, minimum tracking error, growth optimal, resampled, stacking, critical line), the efficient frontier and a walk-forward backtest of the optimizers; for given weights (weights={'AAPL': 0.6, 'MSFT': 0.4}, equal when omitted, except for get_weight_limit_check, which checks the weights given): risk and factor risk contributions (also through time with rolling=, e.g. 252 days), factor and Brinson attribution, risk metrics, stress tests, look-through exposure, diversification and a discrete allocation in whole shares; and the estimates behind them (expected returns, covariance, codependence, clusters, co-moments, entropy pooling, factor loadings, estimation uncertainty). The optimizers take bounds (minimum_weight=, maximum_weight=, sector_bounds=, country_bounds=), net_exposure= and gross_exposure= for long-short, current_weights= with maximum_turnover=, expected_returns= and covariance= estimators. Given weights that sum to less than one hold the rest as cash at the risk free rate (above one, borrowed; Brinson attribution scales them to one). Prices and returns are in each asset's own listing currency unless currency= (e.g. 'EUR') converts them to that of the investor; the discrete allocation needs assets in one currency. Weights are decimals; returns and volatilities annualized decimals. To follow a portfolio held over time, use portfolio_performance. search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:  "portfolio"
     category:     "ticker"
     risk_free_rate: true
@@ -1984,7 +1984,7 @@ tool_groups:
   # Method list is populated at startup from toolkit_direct_methods above.
   - tool_name:                    "market_data"
     display_name:                 "Raw Financial Data"
-    description:                  "Raw data per ticker: historical prices, income statement, balance sheet and cash flow statement, profile, quote, analyst estimates, price targets, grades, recommendations and today's consensus, earnings surprises, dividend and earnings calendars, executives, employees, share float, splits, mergers, insider statistics, institutional ownership, 13D/13G major holders, mutual fund holders, trades by members of Congress (chamber='senate', 'house' or 'both'), short sale volume, short interest with days to cover, earnings call transcripts (the full text of one call of one ticker per request), the market risk premium by country, US Treasury rates and the CFTC Commitment of Traders (tickers= futures symbols such as 'GC'). Use the dedicated tools for ratios, performance, risk and models rather than computing them from this data. Requires tickers='AAPL,MSFT'; currency and crypto pairs as EURUSD or BTCUSD. basket=true adds a 'Total' of the statements; currency='EUR' gives prices, statements, quotes and estimates in that one currency. The holdings of funds are in the etf tool. get_market_risk_premium and get_treasury_data need no tickers; get_short_volume is daily short sale volume, get_short_interest the open short positions twice a month. search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:                  "Raw data per ticker: historical prices, income statement, balance sheet and cash flow statement, profile, quote, analyst estimates, price targets, grades, recommendations and today's consensus, earnings surprises, dividend and earnings calendars, executives, employees, share float, splits, mergers, insider statistics, institutional ownership, 13D/13G major holders, mutual fund holders, trades by members of Congress (chamber='senate', 'house' or 'both'), short sale volume, short interest with days to cover, earnings call transcripts (the full text of one call of one ticker per request), the market risk premium by country, US Treasury rates and the CFTC Commitment of Traders (tickers= futures symbols such as 'GC'). Use the dedicated tools for ratios, performance, risk and models rather than computing them from this data. Requires tickers='AAPL,MSFT'; currency and crypto pairs as EURUSD or BTCUSD. basket=true adds a 'Total' of the statements; common_size=true gives the statement lines as shares of revenue (of total assets for the balance sheet); currency='EUR' gives prices, statements, quotes and estimates in that one currency. The holdings of funds are in the etf tool. get_market_risk_premium and get_treasury_data need no tickers; get_short_volume is daily short sale volume, get_short_interest the open short positions twice a month. search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:                  "toolkit"
     index_category:               "market_data"
     category:                     "toolkit"
@@ -2119,10 +2119,6 @@ method_defaults:
   # (rather than 25%) keep the tree readable. strike_price_range= asks for more.
   get_binomial_model:
     strike_price_range: 0.05
-  # Per million dollars traded, a large cap's price impact rounds to zero; per billion it
-  # does not. scale= asks for another unit.
-  get_amihud_illiquidity:
-    scale: 1000000000
   # Every simulated path is a column (2,048 by default); the unique price levels per
   # step are the same information in about 20 rows.
   get_stock_price_simulation:
@@ -2157,6 +2153,13 @@ method_defaults:
         method: "fixed_width"
   get_bubble_test:
     period: "weekly"
+  # A row per trading day since 1926 (49 columns for the industries) is far more than a
+  # question about recent factor or industry returns needs. limit=0 or start_date/end_date
+  # gives every row.
+  performance.get_factor_returns:
+    limit: -20
+  performance.get_fama_and_french_portfolios:
+    limit: -20
   get_bubble_episodes:
     period: "weekly"
 
@@ -2202,6 +2205,20 @@ undated_methods:
 tickers_optional:
   - "get_market_risk_premium"
   - "get_treasury_data"
+  - "get_factor_correlations"
+  - "get_factor_returns"
+  - "get_fama_and_french_portfolios"
+
+# ──────────────────────────────────────────────────────────────────────────────
+# Data series with a history of their own that take no tickers
+# The factor and portfolio returns of Ken French's data library go back to 1926: like
+# the Python methods they cover the whole history unless start_date is given, and in an
+# econometrics series= reference their entities are the columns of the answer
+# ('performance:get_factor_returns:HML,MOM:region=Europe').
+# ──────────────────────────────────────────────────────────────────────────────
+full_history_methods:
+  - "performance.get_factor_returns"
+  - "performance.get_fama_and_french_portfolios"
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Methods that accept countries but may be called without them

@@ -238,11 +238,13 @@ class Record:
 
         _, _, decimals = recorded.partition(".")
 
+        # One unit of the last digit, with room for the binary representation: 0.1215 - 0.1214
+        # is 1.0000000000000286e-4 in floating point, just above 1e-4.
         return math.isclose(
             recorded_value,
             captured_value,
             rel_tol=rel_tol,
-            abs_tol=10 ** -len(decimals) if decimals else 0.0,
+            abs_tol=10 ** -len(decimals) * (1 + 1e-9) if decimals else 0.0,
         )
 
     @staticmethod

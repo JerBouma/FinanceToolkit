@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 
 from financetoolkit.mcp_server import mcp_controller
+from financetoolkit.mcp_server.registry import registry_controller
 from financetoolkit.mcp_server.registry.diagnostics_model import set_call_state_notes
 from financetoolkit.mcp_server.registry.provider_model import ToolkitProvider
 from tests.mcp_server.answers import read_answer
@@ -79,6 +80,20 @@ def test_show_columns_that_match_nothing_are_named_first(answer):
     assert len(result["data"][0]) == 4  # noqa: PLR2004
     assert result["_notes"][0].startswith(
         "show_columns: '182' is not part of this answer"
+    )
+
+
+def test_show_columns_that_match_nothing_get_the_closest_name_and_a_count():
+    available = [f"Column {number}" for number in range(45)] + ["Util"]
+
+    note = registry_controller._unmatched_columns_note(["Utils"], available)
+
+    assert "Did you mean 'Util' for 'Utils'?" in note
+    # The first forty names and how many more there are, never a silent cut.
+    assert "Column 39 and 6 more." in note
+    assert note.endswith("and 6 more.")
+    assert registry_controller._unmatched_columns_note(["x"], ["Close"]).endswith(
+        "Available: Close."
     )
 
 
@@ -612,3 +627,180 @@ def test_a_transform_of_prices_keeps_the_note_on_repeated_closes(monkeypatch):
         "AAPL" in note
         for note in (for_msft.get("_notes", []) if isinstance(for_msft, dict) else [])
     )
+
+
+def test_a_listed_company_left_out_is_no_fund_and_gets_its_logged_reason(
+    answer, monkeypatch
+):
+    answer["result"] = pd.DataFrame(
+        {"KO": [0.0216]}, index=pd.period_range("2026-11-27", periods=1, freq="D")
+    )
+    answer["log"] = [
+        "No seasonal decomposition for AAPL: At least two seasons (504 values) are "
+        "needed, not 502."
+    ]
+    monkeypatch.setattr(
+        ToolkitProvider,
+        "get_listings",
+        lambda self, **kwargs: {
+            "KO": {"Instrument Type": "EQUITY"},
+            "AAPL": {"Instrument Type": "EQUITY"},
+            "ASML.AS": {"Instrument Type": "EQUITY"},
+        },
+    )
+
+    result = call(
+        "valuation",
+        {
+            "indicator": "get_dividend_yield",
+            "tickers": "KO,AAPL,ASML.AS,NOPE",
+            "show_daily": True,
+        },
+    )
+
+    assert result["_notes"][-3:] == [
+        "No seasonal decomposition for AAPL: At least two seasons (504 values) are "
+        "needed, not 502.",
+        "No data is available for ASML.AS, so it is left out.",
+        "No data is available for NOPE, so it is left out. Please check the symbol "
+        "(e.g. ASML.AS for Amsterdam).",
+    ]
+    assert not any("as funds are" in note for note in result["_notes"])
+
+
+def test_a_table_of_maturities_is_not_cut_by_a_limit(answer):
+    answer["result"] = pd.DataFrame(
+        {"PC1": [0.1, 0.2, 0.3, 0.7], "PC2": [0.4, 0.1, -0.2, 0.2]},
+        index=pd.Index(["1Y", "10Y", "30Y", "Explained Variance"], name="Maturity"),
+    )
+
+    result = call(
+        "rates",
+        {
+            "indicator": "get_yield_curve_principal_components",
+            "countries": "United States",
+            "limit": -2,
+        },
+    )
+
+    assert [row["Maturity"] for row in result["data"]] == [
+        "1Y",
+        "10Y",
+        "30Y",
+        "Explained Variance",
+    ]
+    assert (
+        "limit=-2 was not applied: the answer has one row per maturity rather than one "
+        "per period." in result["_notes"]
+    )
+
+
+def test_a_reason_is_not_repeated_in_the_notes(answer):
+    answer["result"] = pd.DataFrame()
+    answer["log"] = ["No commitment of traders data is available for AAPL, ASML.AS."]
+
+    result = call(
+        "market_data",
+        {"indicator": "get_commitment_of_traders", "tickers": "AAPL,ASML.AS"},
+    )
+
+    assert result["reason"] == answer["log"][0]
+    assert "_notes" not in result
+
+
+def test_a_ticker_series_that_ends_early_is_not_said_to_await_publication(answer):
+    dates = pd.period_range("2026-11-02", periods=6, freq="D")
+    answer["result"] = pd.DataFrame(
+        {
+            "AAPL": [1.0, 2.0, 3.0, 4.0, 5.0, 6.0],
+            "MSFT": [1.0, None, 2.0, None, None, None],
+        },
+        index=dates,
+    )
+
+    result = call(
+        "overlap",
+        {"indicator": "get_fair_value_gaps", "tickers": "AAPL,MSFT", "limit": -2},
+    )
+
+    assert not any("published" in note for note in result["_notes"])
+    assert any(note.startswith("MSFT (latest 2026-11-04)") for note in result["_notes"])
+
+
+def test_a_trade_by_isin_says_the_currency_of_its_price(answer, monkeypatch):
+    from financetoolkit import yfinance_model  # noqa: PLC0415
+
+    monkeypatch.setattr(registry_controller, "_ISIN_TICKERS", {})
+    monkeypatch.setattr(
+        yfinance_model,
+        "convert_isin_to_ticker",
+        lambda isin: "IWDA.L" if isin == "IE00B4L5Y983" else isin,
+    )
+    monkeypatch.setattr(
+        ToolkitProvider,
+        "get_listings",
+        lambda self, **kwargs: {
+            ticker: {"Exchange Name": "LSE", "Currency": "USD"}
+            for ticker in kwargs["tickers"]
+        },
+    )
+    answer["result"] = pd.DataFrame({"Return": [0.25]}, index=["IWDA.L"])
+    trade = {"date": "2025-01-06", "ticker": "IE00B4L5Y983", "volume": 10}
+    overview = {"indicator": "get_portfolio_overview"}
+
+    priced = call(
+        "portfolio_performance",
+        {**overview, "transactions": [{**trade, "price": 105.78}]},
+    )
+    in_euros = call(
+        "portfolio_performance",
+        {**overview, "transactions": [{**trade, "price": 105.78, "currency": "EUR"}]},
+    )
+
+    assert (
+        "IE00B4L5Y983 is read as IWDA.L (exchange LSE, prices in USD), the listing Yahoo "
+        "Finance's search finds first; an ISIN can have several listings, so pass the "
+        "ticker of another to use it. The prices of its transactions are taken to be in "
+        "USD, the currency of that listing, unless they have a currency."
+        in priced["_notes"]
+    )
+    assert not any("taken to be in" in note for note in in_euros["_notes"])
+
+
+def test_the_benchmark_alone_is_no_answer_for_a_ticker_without_data(answer):
+    answer["result"] = pd.DataFrame(
+        {"ZZZZNOEXIST": [float("nan")], "Benchmark": [589.49]},
+        index=pd.period_range("2025-01-08", periods=1, freq="D"),
+    )
+    answer["log"] = ["No data found for the following tickers: ZZZZNOEXIST"]
+    arguments = {
+        "indicator": "get_historical_data",
+        "tickers": "ZZZZNOEXIST",
+        "start_date": "2025-01-02",
+        "end_date": "2025-01-08",
+    }
+
+    ranked = call("market_data", {**arguments, "rank": True})
+    plain = call("market_data", arguments)
+
+    for result in (ranked, plain):
+        assert result["error"] == "No data available."
+        assert "ZZZZNOEXIST" in result["reason"]
+
+
+def test_a_ticker_that_is_the_benchmark_keeps_its_answer(answer):
+    answer["result"] = pd.DataFrame(
+        {"ZZZZNOEXIST": [float("nan")], "Benchmark": [589.49]},
+        index=pd.period_range("2025-01-08", periods=1, freq="D"),
+    )
+
+    result = call(
+        "market_data",
+        {
+            "indicator": "get_historical_data",
+            "tickers": "ZZZZNOEXIST,SPY",
+            "benchmark_ticker": "SPY",
+        },
+    )
+
+    assert "error" not in result

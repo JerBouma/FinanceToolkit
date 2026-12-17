@@ -123,7 +123,7 @@ def get_black_scholes(
         volatility (float or pd.Series): The volatility of the stock.
         time_to_expiration (float or pd.Series): The time to expiration of the option.
         dividend_yield (float or pd.Series): The dividend yield of the stock. Defaults to 0.
-        put_option (bool): Whether the option is a put option or not.
+        put_option (bool): Whether the option is a put option or not. Defaults to False.
 
     Returns:
         float | pd.Series: The Black-Scholes value.
@@ -204,7 +204,7 @@ def get_implied_volatility(
         risk_free_rate (float): The risk-free interest rate.
         time_to_expiration (float): The time to expiration of the option, in years.
         dividend_yield (float): The dividend yield of the stock. Defaults to 0.
-        put_option (bool): Whether the option is a put option or not.
+        put_option (bool): Whether the option is a put option or not. Defaults to False.
 
     Returns:
         float: The implied volatility, or NaN when the observed price admits no solution.
@@ -449,7 +449,7 @@ def get_garman_kohlhagen(
             model.
         volatility (float or pd.Series): The volatility of the exchange rate.
         time_to_expiration (float or pd.Series): The time to expiration of the option.
-        put_option (bool): Whether the option is a put option or not.
+        put_option (bool): Whether the option is a put option or not. Defaults to False.
 
     Returns:
         float | pd.Series: The Garman-Kohlhagen value.
@@ -718,7 +718,7 @@ def get_binary_option(
         volatility (float or pd.Series): The volatility of the stock.
         time_to_expiration (float or pd.Series): The time to expiration of the option.
         dividend_yield (float or pd.Series): The dividend yield of the stock. Defaults to 0.
-        put_option (bool): Whether the option is a put option or not.
+        put_option (bool): Whether the option is a put option or not. Defaults to False.
         option_type (str): The payoff. Options are: "cash-or-nothing" (a fixed cash amount),
             "asset-or-nothing" (the value of the stock). Defaults to "cash-or-nothing".
         cash_payout (float): The fixed cash amount paid out by a cash-or-nothing option
@@ -1159,6 +1159,62 @@ def _american_call_binomial_value(
     return float(values[0])
 
 
+# The binomial tree of an option with two exercise boundaries is averaged over this many steps
+# and one more, which cancels most of its odd-even swing: within about 1e-3 of a Crank-Nicolson
+# grid of 4,000 by 4,000 points, in about 0.06 seconds.
+_TWO_BOUNDARY_TREE_STEPS = 1000
+
+
+def _has_two_exercise_boundaries(
+    risk_free_rate: float | np.ndarray,
+    dividend_yield: float | np.ndarray,
+    put_option: bool,
+) -> bool | np.ndarray:
+    """
+    Whether the early exercise region lies between two boundaries (Battauz, De Donno and
+    Sbuelz, 2015). Exercising a put early earns $$r * K - q * S$$ per unit of time, which at
+    $$r <= 0$$ is positive only for a stock price above $$(r / q) * K$$, below the strike when
+    $$q < r$$. The put is then exercised between a lower and an upper boundary, which the single
+    boundary methods do not describe, and a call at $$q <= 0$$ with $$r < q$$ likewise (put-call
+    symmetry). See Battauz, A., De Donno, M., & Sbuelz, A. (2015). "Real Options and American
+    Derivatives: The Double Continuation Region." Management Science, 61(5), 1094-1107.
+    The rates may be arrays, which gives the answer per element.
+    """
+    if put_option:
+        return (np.asarray(risk_free_rate) <= 0) & (dividend_yield < risk_free_rate)
+    return (np.asarray(dividend_yield) <= 0) & (risk_free_rate < dividend_yield)
+
+
+def _two_boundary_put(
+    stock_price: float,
+    strike_price: float,
+    risk_free_rate: float,
+    volatility: float,
+    time_to_expiration: float,
+    dividend_yield: float,
+) -> float:
+    """
+    Helper function with the value of an American put with two exercise boundaries ($$r <= 0$$
+    and $$q < r$$), as the American call $$C(K, S, q, r)$$ it equals under the put-call symmetry of
+    McDonald and Schroder (1998), on the binomial tree of `_american_call_binomial_value`
+    averaged over 1,000 and 1,001 steps. A call with two boundaries ($$q <= 0$$ and $$r < q$$)
+    is this function with S and K and r and q swapped.
+    The tree finds both boundaries itself, as it compares the exercise value at every node.
+    """
+    return 0.5 * sum(
+        _american_call_binomial_value(
+            stock_price=strike_price,
+            strike_price=stock_price,
+            risk_free_rate=dividend_yield,
+            cost_of_carry=dividend_yield - risk_free_rate,
+            volatility=volatility,
+            time_to_expiration=time_to_expiration,
+            steps=steps,
+        )
+        for steps in (_TWO_BOUNDARY_TREE_STEPS, _TWO_BOUNDARY_TREE_STEPS + 1)
+    )
+
+
 def _bjerksund_stensland_bounds(
     stock_price: np.ndarray,
     strike_price: np.ndarray,
@@ -1175,9 +1231,9 @@ def _bjerksund_stensland_bounds(
     cost of carry below the risk-free rate. Both values are lower bounds of the American
     call, which elsewhere equals the larger of the two (the exercise value at expiration).
     Early exercise is not optimal when the cost of carry is at least the risk-free rate,
-    except with a negative risk-free rate, where paying the strike later costs more than
-    paying it now and deep in-the-money calls are exercised; the exercise value floors the
-    price there.
+    except with a negative risk-free rate at or below the cost of carry ($$q <= 0$$ and $$r < q$$),
+    where paying the strike later costs more than paying it now and the call has two
+    exercise boundaries; `get_bjerksund_stensland` prices those calls on a binomial tree.
     """
     exercise_value = np.maximum(stock_price - strike_price, 0.0)
     european_value = np.asarray(
@@ -1610,11 +1666,14 @@ def get_bjerksund_stensland(
         boundary, so its prices are close to but not a reference for the 2002 version; the
         prices of Haug (2007) and a finite-difference American price are.
 
-        Both versions are derived for a positive risk-free rate and cost of carry. Where either is
-        negative the flat boundaries can fall back to the European value while early exercise is
-        worth more: for S = K = 100, r = -2%, q = -3%, σ = 1% and T = 1 both give 0.0854 for the
-        put, against 0.1669 for a 10,000-step binomial tree. `american_model.get_qd_plus` prices
-        these options accurately.
+        Both versions are derived for a positive risk-free rate and cost of carry. A call with
+        $$q <= 0$$ and $$r < q$$ and a put with $$r <= 0$$ and $$q < r$$ are exercised between two
+        boundaries (Battauz, De Donno and Sbuelz, 2015), which no flat boundary describes, so
+        these options are priced on the binomial tree the methods of `american_model` use there,
+        averaged over 1,000 and 1,001 steps. For S = K = 100, r = -2%, q = -3%, σ = 1% and
+        T = 1 the put is 0.1667 against 0.1668 for QuantLib's FdBlackScholesVanillaEngine (the
+        flat boundaries give the European 0.0854), and for r = -1%, q = 0, σ = 20% the call is
+        7.5698 against 7.5685 (European 7.5131).
     """
     validate_numeric_inputs(
         arrays=True,
@@ -1669,6 +1728,28 @@ def get_bjerksund_stensland(
         volatility=volatility.ravel(),
         time_to_expiration=time_to_expiration.ravel(),
     ).reshape(shape)
+
+    # Options with two exercise boundaries are valued on the averaged binomial tree, a call
+    # as the put it equals with S and K and r and q swapped.
+    flat_value = value.reshape(-1)
+    two_boundaries = (time_to_expiration > 0) & _has_two_exercise_boundaries(
+        risk_free_rate, dividend_yield, put_option
+    )
+    for index in np.flatnonzero(two_boundaries):
+        spot, strike = stock_price.flat[index], strike_price.flat[index]
+        rate, dividend = risk_free_rate.flat[index], dividend_yield.flat[index]
+        flat_value[index] = max(
+            flat_value[index],
+            _two_boundary_put(
+                stock_price=spot if put_option else strike,
+                strike_price=strike if put_option else spot,
+                risk_free_rate=rate if put_option else dividend,
+                volatility=volatility.flat[index],
+                time_to_expiration=time_to_expiration.flat[index],
+                dividend_yield=dividend if put_option else rate,
+            ),
+        )
+    value = flat_value.reshape(shape)
 
     return value if value.ndim else float(value)
 

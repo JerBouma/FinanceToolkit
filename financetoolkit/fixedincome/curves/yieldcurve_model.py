@@ -43,7 +43,9 @@ def get_forward_rate(
     without first restating it, since a 4% nominal semi-annual rate is a 4.04% effective
     annual one.
 
-    For more information, see: https://en.wikipedia.org/wiki/Forward_rate
+    For more information, see:
+
+    - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 4.
 
     Args:
         near_rate (float | pd.Series): The zero/spot rate for the nearer maturity (in decimal).
@@ -124,7 +126,9 @@ def get_par_yield(
     dirty price minus the accrued coupon, equals par, the same price `bond_model.get_z_spread`
     compares against.
 
-    For more information, see: https://en.wikipedia.org/wiki/Par_yield
+    For more information, see:
+
+    - Hull, J.C. (2022). "Options, Futures, and Other Derivatives." Pearson, 11th edition, chapter 4.
 
     Args:
         spot_rates (pd.Series): The zero-coupon (spot) yield curve, indexed by maturity
@@ -320,7 +324,9 @@ def get_yield_curve_spread(
 
         Yield Curve Spread = Long-Term Yield - Short-Term Yield
 
-    For more information, see: https://en.wikipedia.org/wiki/Yield_spread
+    For more information, see:
+
+    - Fabozzi, F.J. (2016). "Bond Markets, Analysis, and Strategies." Pearson, 9th edition.
 
     Args:
         long_yield (float | pd.Series): The yield of the longer-dated instrument (in decimal).
@@ -409,7 +415,10 @@ def get_breakeven_inflation_rate(
 
         Breakeven Inflation Rate = Nominal Yield - Real Yield
 
-    For more information, see: https://en.wikipedia.org/wiki/Treasury_Inflation-Protected_Securities
+    For more information, see:
+
+    - Gürkaynak, R.S., Sack, B. and Wright, J.H. (2010). "The TIPS Yield Curve and Inflation Compensation." American
+    Economic Journal: Macroeconomics, 2(1), 70-92.
 
     Args:
         nominal_yield (float | pd.Series): The yield of the nominal (non-inflation-protected)

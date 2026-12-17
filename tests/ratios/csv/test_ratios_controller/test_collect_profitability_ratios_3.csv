@@ -55,8 +55,8 @@ MSFT,Return on Capital Employed,0.5183,0.5955,0.5953
 MSFT,Return on Tangible Assets,,0.4944,0.4853
 MSFT,Income Quality Ratio,1.3019,1.237,1.2172
 MSFT,Free Cash Flow to Operating Cash Flow Ratio,0.7376,0.7315,0.7056
-MSFT,Cash Tax Rate,0.0,0.0,0.0
-MSFT,Tax Rate Divergence,-0.1497,-0.1344,-0.1614
+MSFT,Cash Tax Rate,,,
+MSFT,Tax Rate Divergence,,,
 MSFT,Gross Profitability,0.6375,0.6893,0.6837
 MSFT,Operating Profitability,0.8295,0.8928,0.8123
 MSFT,Cash-Based Operating Profitability,,0.6642,0.6762

@@ -15,7 +15,7 @@ def test_get_amihud_illiquidity(recorder):
     returns = pd.Series([0.01, -0.02, 0.03])
     dollar_volume = pd.Series([1e6, 2e6, 1.5e6])
     result = market_liquidity_model.get_amihud_illiquidity(returns, dollar_volume)
-    expected = np.mean([0.01 / 1e6, 0.02 / 2e6, 0.03 / 1.5e6]) * 1_000_000
+    expected = np.mean([0.01 / 1e6, 0.02 / 2e6, 0.03 / 1.5e6]) * 1_000_000_000
     assert np.isclose(result, expected)
     recorder.capture(round(result, 6))
 
@@ -24,7 +24,7 @@ def test_get_amihud_illiquidity_zero_volume_day(recorder):
     returns = pd.Series([0.01, -0.02, 0.03])
     dollar_volume = pd.Series([1e6, 0.0, 1.5e6])
     result = market_liquidity_model.get_amihud_illiquidity(returns, dollar_volume)
-    expected = np.mean([0.01 / 1e6, 0.03 / 1.5e6]) * 1_000_000
+    expected = np.mean([0.01 / 1e6, 0.03 / 1.5e6]) * 1_000_000_000
     assert np.isclose(result, expected)
     recorder.capture(round(result, 6))
 
@@ -1007,6 +1007,7 @@ def test_the_liquidity_ratios_by_hand():
     )
     assert invariance.iloc[0] == pytest.approx(
         np.cbrt(returns.var() / dollar_volume.iloc[1:].mean())
+        * market_liquidity_model.INVARIANCE_BENCHMARK_SCALE
     )
 
     shares = pd.Series(1_000.0, index=index)
@@ -1096,3 +1097,18 @@ def test_idiosyncratic_skewness_is_the_skewness_of_the_residuals():
     assert np.isclose(
         volatility.loc["2024-03"], residuals.std(ddof=1) * np.sqrt(252 / 12)
     )
+
+
+def test_the_invariance_illiquidity_of_the_benchmark_stock_is_one():
+    # Kyle and Obizhaeva's benchmark stock: 2% daily volatility and 40 million dollars a day.
+    index = pd.period_range("2024-01-01", periods=20, freq="D")
+    returns = pd.Series([0.02, -0.02] * 10, index=index)
+    returns = returns * 0.02 / returns.std(ddof=1)
+    dollar_volume = pd.Series(40_000_000.0, index=index)
+
+    invariance = market_liquidity_model.get_invariance_illiquidity(
+        returns, dollar_volume
+    )
+
+    assert invariance.iloc[0] == pytest.approx(1)
+    assert abs(market_liquidity_model.INVARIANCE_BENCHMARK_SCALE - 4641.59) < 0.01

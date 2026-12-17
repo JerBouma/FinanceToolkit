@@ -40,6 +40,10 @@ MAXIMUM_SYMBOL_LENGTH = 10
 # The NAV is struck at the 16:00 New York close, so an update at any time is of the last close
 # 16 hours or more before it (an update before the open is of the previous day's close).
 NAV_CLOSE_HOURS = 16
+# The premium to the close of the trading day before the NAV Date within which a NAV, whose
+# premium to the close of its NAV Date is larger, is taken to be of that day: an issuer can
+# publish a NAV a trading day later than the update suggests.
+NAV_DATE_TOLERANCE = 0.0025
 # A premium or discount beyond half the NAV is a data error (a NAV in another unit or
 # currency, a stale price), not a market price.
 MAXIMUM_PREMIUM = 0.5
@@ -80,6 +84,7 @@ class ETF:
         sector_function: Callable[[list[str]], pd.Series] | None = None,
         holding_currency_function: Callable[[list[str]], pd.Series] | None = None,
         benchmark_ticker: str | None = None,
+        currency: str | None = None,
     ):
         """
         Initializes the ETF Controller Class, which the Toolkit creates as `toolkit.etf`.
@@ -98,9 +103,8 @@ class ETF:
             rounding (int | None, optional): The number of decimals to round the results to.
                 Defaults to 4.
             currency_function (Callable[[], pd.Series] | None, optional): Retrieves the
-                currency every ticker is listed (and its prices are quoted) in, to compare the
-                close with a NAV of the same currency. Defaults to None, which leaves the
-                listing currency unknown.
+                currency every ticker is listed in, to compare the close with a NAV of the same
+                currency. Defaults to None, which leaves the listing currency unknown.
             prices_function (Callable[[list[str], str, str], pd.DataFrame] | None, optional):
                 Retrieves the daily closing prices of other tickers (the holdings, and currency
                 pairs such as USDGBP=X for the exchange rates) between two dates, for the
@@ -117,6 +121,9 @@ class ETF:
                 currency (through holding_currency_function) tells whether its prices are
                 converted into a fund's currency to measure the tracking. Defaults to None,
                 which compares the prices as they are.
+            currency (str | None, optional): The currency the prices of historical_function
+                are converted to, in which the profile also gives the NAV and the assets.
+                Defaults to None, which keeps every fund in its listing currency.
 
         As an example:
 
@@ -141,6 +148,7 @@ class ETF:
         self._sector_function = sector_function
         self._holding_currency_function = holding_currency_function
         self._benchmark_ticker = benchmark_ticker
+        self._currency = currency
         # The funds without weightings (per "country" or "sector") after a call in which a
         # request failed, so a later call served from memory does not read them as funds
         # that have no weightings.
@@ -160,6 +168,15 @@ class ETF:
         return (
             currencies if isinstance(currencies, pd.Series) else pd.Series(dtype=object)
         )
+
+    def _price_currencies(self) -> pd.Series:
+        """
+        The currency the prices of every ticker are in: the currency of the Toolkit when it
+        converts them, else the listing currency.
+        """
+        if self._currency:
+            return pd.Series(self._currency, index=self._tickers, dtype=object)
+        return self._listing_currencies()
 
     def _holding_currencies(self, symbols: list[str]) -> pd.Series:
         """The currency every holding is listed in, empty when it cannot be retrieved."""
@@ -293,7 +310,7 @@ class ETF:
         exchange rate of the same date. A fund whose listing currency is unknown keeps its
         close as it is.
         """
-        currencies = self._listing_currencies().reindex(close.columns)
+        currencies = self._price_currencies().reindex(close.columns)
         dates = (
             close.index.to_timestamp()
             if isinstance(close.index, pd.PeriodIndex)
@@ -1008,10 +1025,9 @@ class ETF:
         the fund costs every year. A premium means buying the fund costs more than its holdings are worth, and a
         discount that it costs less.
 
-        The NAV is the latest one published, struck at a New York close (the last 16:00 close
-        before its update), so the premium compares the close on that date with the NAV (SEC Rule 6c-11), not the
-        latest price. A NAV days older than the close mostly shows how the market moved since, not what the fund
-        trades at.
+        The NAV is the latest one published, struck at a New York close, so the premium compares the close on that
+        date with the NAV (SEC Rule 6c-11), not the latest price. A NAV days older than the close mostly shows how the
+        market moved since, not what the fund trades at.
 
         Also known as: ETF profile.
 
@@ -1031,7 +1047,7 @@ class ETF:
             stale_nav (bool, optional): Whether to give the premium for a NAV that is not
                 current, comparing it with the nearest close available. Defaults to False,
                 which leaves the premium empty without a close within three days before the
-                NAV Date.
+                NAV Date or when the NAV is likely of the trading day before it.
             rounding (int | None, optional): The number of decimals to round the results to.
                 Defaults to None, which uses the rounding of the Toolkit.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -1044,10 +1060,18 @@ class ETF:
 
         Notes:
             - The dollar volume of a fund listed in another currency is converted at the exchange rate of every day.
-            - NAV Date is the New York close the NAV was struck at. The premium is empty without a close within three
-              days before the NAV Date (an end date in the past), when the NAV is in another currency than the listing
-              (a close in pence, GBp or GBX, is compared in pounds) and, with a logged warning, when it exceeds 50%
-              either way, which is a data error rather than a price.
+            - FinancialModelingPrep publishes the NAV without its date, so NAV Date is the latest New York close the NAV
+              can be struck at: the last 16:00 close 16 hours or more before the NAV was updated. An issuer can publish
+              its NAV a trading day later, so a NAV within 0.25% of the close of the trading day before while further
+              from that of the NAV Date is taken to be of that day and gets no premium, with a logged warning (the
+              premium is not taken from the close the NAV fits best, which would make every premium small).
+            - The premium is also empty without a close within three days before the NAV Date (an end date in the
+              past), when the NAV is in another currency than the listing (a close in pence, GBp or GBX, is compared in
+              pounds) and, with a logged warning, when it exceeds 50% either way, which is a data error rather than a
+              price.
+            - With a currency of the Toolkit, the Price is converted at the rate of its day, the NAV at the rate of the
+              NAV Date (that of the close it is compared with, so the premium is the fund's own) and the assets,
+              published in the NAV's currency, at the latest rate.
             - Including a stale NAV, the premium is given however old the NAV is: it compares the NAV with the last
               close on or before the NAV Date, or with the latest close when the prices end before the NAV Date or the
               NAV has no date.
@@ -1095,6 +1119,7 @@ class ETF:
         last_year = close.index[-min(len(close), TRADING_DAYS) :]
 
         currencies = self._listing_currencies()
+        today = pd.Timestamp.today().normalize()
 
         dollar_volume = self._dollar_volume(
             close.loc[last_year, funds], volume.loc[last_year, funds]
@@ -1162,9 +1187,63 @@ class ETF:
             if stale_nav and pd.isna(close_at_nav):
                 # Asked for regardless of age: the nearest close there is.
                 close_at_nav = float(before.iloc[-1]) if not before.empty else latest
+            nav_currency = info.get("NAV Currency")
+            listing_currency = currencies.get(fund)
+            assets = pd.to_numeric(info.get("Assets Under Management"), errors="coerce")
+            if self._currency:
+                # The prices are converted at the rate of each day, so the close is taken
+                # back into the listing currency at the rate of its date for the premium,
+                # which stays the fund's own; the NAV is converted at that same rate and the
+                # assets, published in the NAV's currency, at the latest rate.
+                fund_currency = (
+                    nav_currency
+                    if _major_currency(nav_currency)[0]
+                    else listing_currency
+                )
+                rate_date = nav_date if pd.notna(nav_date) else today
+                factors = self._conversion_factors(
+                    pd.Series({"Close": listing_currency, "NAV": fund_currency}),
+                    self._currency,
+                    pd.DatetimeIndex([rate_date, today]),
+                )
+                close_at_nav = close_at_nav / factors.iloc[0]["Close"]
+                if _major_currency(listing_currency)[0] is None:
+                    # Without the listing currency the close stays in the Toolkit's.
+                    listing_currency = self._currency
             premium = self._premium(
-                fund, close_at_nav, nav, info.get("NAV Currency"), currencies.get(fund)
+                fund, close_at_nav, nav, nav_currency, listing_currency
             )
+            if (
+                not stale_nav
+                and pd.notna(premium)
+                and len(before) > 1
+                and before.index[-1].to_timestamp() == nav_date
+            ):
+                # FMP publishes no date with the NAV, and an issuer can publish it a trading
+                # day later than the update suggests. A NAV that fits the previous close
+                # while the close of its NAV Date lies further away is then most likely of
+                # that day, and the premium would be the day's move: it is left empty, not
+                # taken from the close it fits, which would make every premium small.
+                previous_premium = (1 + premium) * float(before.iloc[-2]) / float(
+                    before.iloc[-1]
+                ) - 1
+                if abs(previous_premium) <= NAV_DATE_TOLERANCE < abs(premium):
+                    logger.warning(
+                        "No premium data is available for %s: its NAV fits the close of "
+                        "%s (%.2f%%) rather than that of the NAV Date %s (%.2f%%), so it is "
+                        "likely of the trading day before, as the NAV Date is taken from "
+                        "when FinancialModelingPrep updated it. stale_nav=True compares it "
+                        "with the close of the NAV Date.",
+                        fund,
+                        before.index[-2].strftime("%Y-%m-%d"),
+                        previous_premium * 100,
+                        f"{nav_date:%Y-%m-%d}",
+                        premium * 100,
+                    )
+                    premium = float("nan")
+            if self._currency:
+                nav = nav * factors.iloc[0]["NAV"]
+                assets = assets * factors.iloc[1]["NAV"]
             rows[fund] = {
                 "Name": info.get("Name"),
                 "ETF Company": info.get("ETF Company"),
@@ -1174,9 +1253,7 @@ class ETF:
                 "Expense Ratio": pd.to_numeric(
                     info.get("Expense Ratio"), errors="coerce"
                 ),
-                "Assets Under Management": pd.to_numeric(
-                    info.get("Assets Under Management"), errors="coerce"
-                ),
+                "Assets Under Management": assets,
                 "NAV": nav,
                 "NAV Date": (
                     nav_date.strftime("%Y-%m-%d") if pd.notna(nav_date) else None
@@ -1344,7 +1421,7 @@ class ETF:
 
         # A fund listed in another currency than the Benchmark is compared with the
         # Benchmark converted into its currency, once per currency.
-        currencies = self._listing_currencies()
+        currencies = self._price_currencies()
         benchmark_currency = (
             self._holding_currencies([self._benchmark_ticker]).get(
                 self._benchmark_ticker
@@ -2011,7 +2088,7 @@ class ETF:
                 | set(weights)
             )
         )
-        fund_currencies = self._listing_currencies()
+        fund_currencies = self._price_currencies()
 
         contributions = {}
         for fund, fund_weights in weights.items():

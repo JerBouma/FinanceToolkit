@@ -1,5 +1,7 @@
 """Black Scholes Model Tests"""
 
+import inspect
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -211,8 +213,8 @@ def test_greeks_without_uncertainty_are_their_limits_off_the_strike():
     )
     assert greek("get_charm", 90.0, 0.0, put_option=True) == pytest.approx(-dividend)
 
-    # At the strike the limits are infinite and stay so.
-    assert np.isinf(greek("get_gamma", 100.0, 0.0))
+    # At the strike Gamma is a Dirac delta, which no number describes.
+    assert np.isnan(greek("get_gamma", 100.0, 0.0))
     assert np.isnan(greek("get_second_order_partial_derivative", 100.0, 0.0))
 
     # Arrays keep their shape.
@@ -223,6 +225,81 @@ def test_greeks_without_uncertainty_are_their_limits_off_the_strike():
     assert gamma[1] == pytest.approx(
         float(greeks_model.get_gamma(110.0, 100.0, 0.5, rate, volatility, dividend))
     )
+
+
+@pytest.mark.parametrize("put_option", [False, True])
+def test_greeks_with_the_forward_at_the_strike_are_their_limits_or_nan(put_option):
+    from financetoolkit.options.greeks import greeks_model
+
+    # r = q puts the forward at the strike for S = K; the limits are those of a volatility
+    # (or time) just above 0.
+    rate = dividend = 0.02
+
+    def greek(name, time, volatility):
+        function = getattr(greeks_model, name)
+        arguments = (100.0, 100.0, time, rate, volatility, dividend)
+        if "put_option" in inspect.signature(function).parameters:
+            return float(function(*arguments, put_option=put_option))
+        return float(function(*arguments))
+
+    # Finite limits without volatility, checked against a volatility of 1e-7.
+    for name in (
+        "get_vanna",
+        "get_vomma",
+        "get_vera",
+        "get_veta",
+        "get_ultima",
+        "get_charm",
+        "get_theta",
+    ):
+        assert greek(name, 1.0, 0.0) == pytest.approx(
+            greek(name, 1.0, 1e-7), rel=1e-5, abs=1e-5
+        ), name
+    density = np.exp(-dividend) / np.sqrt(2 * np.pi)
+    assert greek("get_vanna", 1.0, 0.0) == pytest.approx(density / 2)
+    assert greek("get_vera", 1.0, 0.0) == pytest.approx(-100.0 * density / 2)
+    assert greek("get_ultima", 1.0, 0.0) == pytest.approx(-100.0 * density / 4)
+    assert greek("get_charm", 1.0, 0.0) == pytest.approx(
+        (-1 if put_option else 1) * dividend * np.exp(-dividend) / 2
+    )
+
+    # At expiration the curvature Greeks of volatility go to 0.
+    for name in ("get_vanna", "get_vomma", "get_vera", "get_ultima"):
+        assert greek(name, 0.0, 0.2) == 0.0, name
+
+    # Infinite limits are NaN, at expiration and without volatility.
+    for name in (
+        "get_gamma",
+        "get_dual_gamma",
+        "get_speed",
+        "get_zomma",
+        "get_color",
+        "get_second_order_partial_derivative",
+    ):
+        assert np.isnan(greek(name, 0.0, 0.2)), name
+        assert np.isnan(greek(name, 1.0, 0.0)), name
+    for name in ("get_charm", "get_veta", "get_theta"):
+        assert np.isnan(greek(name, 0.0, 0.2)), name
+
+    # Charm without volatility is infinite when r and q differ: the forward crosses the strike.
+    # (S = 100 * e^(-0.5) and r = 50% put the forward exactly at the strike in floats.)
+    stock_price = 100.0 * np.exp(-0.5)
+    assert np.isnan(
+        float(
+            greeks_model.get_charm(
+                stock_price, 100.0, 1.0, 0.5, 0.0, 0.0, put_option=put_option
+            )
+        )
+    )
+    assert float(
+        greeks_model.get_vanna(stock_price, 100.0, 1.0, 0.5, 0.0, 0.0)
+    ) == pytest.approx(1 / np.sqrt(2 * np.pi) / 2)
+
+    # Arrays keep their shape, with the tie next to an option off the strike.
+    vanna = greeks_model.get_vanna(
+        np.array([100.0, 110.0]), 100.0, 1.0, rate, 0.0, dividend
+    )
+    assert vanna.tolist() == [pytest.approx(density / 2), 0.0]
 
 
 def test_black_76_matches_quantlib():
@@ -437,18 +514,37 @@ def test_the_lambda_of_a_worthless_option_is_nan():
     assert np.isnan(values[1])
 
 
-def test_bjerksund_stensland_falls_to_the_european_value_with_a_negative_rate():
-    # The limitation the documentation and the controller's warning describe.
-    arguments = (100.0, 100.0, -0.02, 0.01, 1.0, -0.03, True)
-    european = black_scholes_model.get_black_scholes(
-        100.0, 100.0, -0.02, 0.01, 1.0, -0.03, put_option=True
-    )
-    assert black_scholes_model.get_bjerksund_stensland(*arguments) == pytest.approx(
-        european
-    )
-    from financetoolkit.options.pricing.american_model import get_qd_plus
+@pytest.mark.parametrize("method", ["2002", "1993"])
+@pytest.mark.parametrize(
+    "arguments, quantlib, european",
+    [
+        # Call with r < q = 0 and put with q < r < 0: two exercise boundaries. The prices are
+        # QuantLib's FdBlackScholesVanillaEngine (American, 2,000 by 2,000 points).
+        ((100.0, 100.0, -0.01, 0.2, 1.0, 0.0, False), 7.5685, 7.5131),
+        ((100.0, 100.0, -0.02, 0.01, 1.0, -0.03, True), 0.1668, 0.0854),
+    ],
+)
+def test_bjerksund_stensland_with_two_exercise_boundaries_matches_quantlib(
+    arguments, quantlib, european, method
+):
+    assert black_scholes_model.get_black_scholes(
+        *arguments[:6], put_option=arguments[6]
+    ) == pytest.approx(european, abs=1e-4)
+    assert black_scholes_model.get_bjerksund_stensland(
+        *arguments, method=method
+    ) == pytest.approx(quantlib, abs=2e-3)
 
-    assert get_qd_plus(*arguments) == pytest.approx(0.1669, abs=1e-3)
+
+def test_bjerksund_stensland_with_two_exercise_boundaries_on_a_grid():
+    stock_prices = np.array([[90.0, 100.0], [110.0, 120.0]])
+    grid = black_scholes_model.get_bjerksund_stensland(
+        stock_prices, 100.0, -0.01, 0.2, 1.0, 0.0
+    )
+    assert grid.shape == (2, 2)
+    for index in np.ndindex(2, 2):
+        assert grid[index] == black_scholes_model.get_bjerksund_stensland(
+            float(stock_prices[index]), 100.0, -0.01, 0.2, 1.0, 0.0
+        )
 
 
 def test_the_strike_density_refuses_prices_of_zero():

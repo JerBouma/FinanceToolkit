@@ -296,6 +296,32 @@ def test_a_daily_analysis_asks_statement_ratios_for_their_daily_values(
     assert "show_daily" not in indicator_answers[0][3]
 
 
+def test_a_quarterly_analysis_asks_an_indicator_for_its_quarterly_data(
+    indicator_answers,
+):
+    series = "macroeconomics:get_house_prices:United States:measure=price_to_income"
+    call_econometrics(
+        indicator="get_level_significance",
+        series=series,
+        period="quarterly",
+        start_date="1970-01-01",
+    )
+
+    # House prices have no period but quarterly data, which the analysis asks for
+    # rather than the annual data spread over the quarters.
+    assert indicator_answers[0][3]["quarterly"] is True
+
+    indicator_answers.clear()
+    call_econometrics(
+        indicator="get_level_significance",
+        series=series,
+        period="yearly",
+        start_date="1970-01-01",
+    )
+
+    assert indicator_answers[0][3]["quarterly"] is False
+
+
 def test_a_reference_passes_arguments_to_its_indicator(indicator_answers):
     reference = series_model.parse_series_references(
         "rates:get_outstanding_mortgage_rates:United States:Below 4%:cumulative=true"
@@ -512,3 +538,98 @@ def test_the_econometrics_tool_keeps_the_benchmark_and_names_single_tickers(
         ["AAPL Revenue", "MSFT Revenue"],
     ]
     assert "appear more than once" not in answer
+
+
+@pytest.fixture
+def data_library_answers(monkeypatch):
+    """Answer the returns of Ken French's data library with daily returns since 1926."""
+    calls = []
+    rng = np.random.default_rng(0)
+    days = pd.bdate_range("1926-07-01", periods=300).to_period("D")
+
+    def fake_call_method(
+        self, module_name, method_name, category, **kwargs
+    ):  # noqa: ARG001
+        calls.append((method_name, kwargs))
+        columns = (
+            ["Mkt-RF", "SMB", "HML", "RMW", "CMA", "MOM", "RF"]
+            if method_name == "get_factor_returns"
+            else ["Agric", "Hlth", "SMALL LoBM", "BIG HiBM"]
+        ) + (["HML", "Value", "Growth"] if kwargs.get("long_short") else [])
+        return pd.DataFrame(
+            rng.normal(0, 0.01, (len(days), len(columns))), index=days, columns=columns
+        )
+
+    monkeypatch.setattr(ToolkitProvider, "call_method", fake_call_method)
+    return calls
+
+
+def test_the_returns_of_ken_french_are_series_named_by_their_columns(
+    data_library_answers,
+):
+    answer = call_econometrics(
+        indicator="get_correlation",
+        series="performance:get_factor_returns:HML,MOM:region=Europe",
+    )
+
+    method_name, kwargs = data_library_answers[-1]
+    assert method_name == "get_factor_returns"
+    # No tickers: the factors are the columns, and without a start_date the whole history.
+    assert kwargs["tickers"] == ["SPY"] and kwargs["countries"] is None
+    assert kwargs["region"] == "Europe"
+    assert kwargs["start_date"] == ""
+    assert "HML" in answer
+    # Without a benchmark among the series the one they are correlated with is named.
+    assert "every series is correlated with MOM" in answer
+    # Returns are analyzed as changes, not as levels whose percentage changes are taken.
+    assert "changes='none'" in answer
+
+    call_econometrics(
+        indicator="get_correlation",
+        series="performance:get_fama_and_french_portfolios:SMALL LoBM,BIG HiBM:"
+        "portfolios=size_book_to_market_6",
+        start_date="1926-01-01",
+    )
+    method_name, kwargs = data_library_answers[-1]
+    assert kwargs["portfolios"] == "size_book_to_market_6"
+    assert kwargs["start_date"] == "1926-01-01"
+
+    # A label the answer does not have is named with the ones it has.
+    assert "has no column Manuf" in call_econometrics(
+        indicator="get_correlation",
+        series="performance:get_fama_and_french_portfolios:Manuf",
+    )
+    # The long-short returns of the six portfolios are columns like the portfolios.
+    answer = call_econometrics(
+        indicator="get_correlation",
+        series="performance:get_fama_and_french_portfolios:HML,Value:"
+        "portfolios=size_book_to_market_6:long_short=true",
+    )
+    method_name, kwargs = data_library_answers[-1]
+    assert kwargs["long_short"] in (True, "true")
+    assert "has no column" not in answer and "Value" in answer
+
+    # The growth of 1 is a level, so it keeps the default changes.
+    assert "changes='none'" not in call_econometrics(
+        indicator="get_correlation",
+        series="performance:get_factor_returns:HML,SMB:cumulative=true",
+    )
+
+
+def test_the_returns_of_ken_french_need_no_tickers_and_cover_their_history(
+    data_library_answers,
+):
+    answer = answer_text(
+        "performance", {"indicator": "get_factor_returns", "period": "daily"}
+    )
+
+    method_name, kwargs = data_library_answers[-1]
+    assert kwargs["tickers"] == ["SPY"] and kwargs["start_date"] == ""
+    # A day per row since 1926 is cut to the latest by default.
+    assert "limit=-20 applies by default" in answer
+
+    answer_text(
+        "performance",
+        {"indicator": "get_fama_and_french_portfolios", "start_date": "2000-01-01"},
+    )
+    assert data_library_answers[-1][1]["start_date"] == "2000-01-01"

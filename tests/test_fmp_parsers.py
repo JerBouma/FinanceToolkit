@@ -64,6 +64,105 @@ def test_revenue_segments_keep_their_names_and_missing_periods(monkeypatch):
     assert segments.loc["iPod", pd.Period("2020", freq="Y")] == 1.0
 
 
+def test_revenue_segments_are_labelled_like_the_statements(monkeypatch):
+    # Johnson & Johnson's 52/53-week years as FMP dates its breakdowns, a day or two before
+    # the statements (3 January 2021, 2 January 2022, 1 January 2023).
+    _answer(
+        monkeypatch,
+        [
+            {"date": "2022-12-31", "data": {"Pharmaceutical": 94.9}},
+            {"date": "2022-01-02", "data": {"Pharmaceutical": 93.8}},
+            {"date": "2021-01-02", "data": {"Pharmaceutical": 82.6}},
+        ],
+    )
+
+    segments, _ = fmp_model.get_revenue_segmentation(
+        "JNJ", method="product", api_key="KEY"
+    )
+
+    # Every fiscal year keeps its own year, as in the income statement.
+    assert segments.loc[("JNJ", "Pharmaceutical")].to_dict() == {
+        pd.Period("2020", freq="Y"): 82.6,
+        pd.Period("2021", freq="Y"): 93.8,
+        pd.Period("2022", freq="Y"): 94.9,
+    }
+
+    # A fiscal year ending in January is labelled with the year before, and that is recorded
+    # for the note on fiscal years, as for the statements.
+    _answer(
+        monkeypatch,
+        [
+            {"date": "2025-01-26", "data": {"Data Center": 115.2}},
+            {"date": "2024-01-28", "data": {"Data Center": 47.5}},
+        ],
+    )
+    adjustments: dict = {}
+    segments, _ = fmp_model.get_revenue_segmentation(
+        "NVDA", method="product", api_key="KEY", fiscal_year_adjustments=adjustments
+    )
+
+    assert list(segments.columns) == [
+        pd.Period("2023", freq="Y"),
+        pd.Period("2024", freq="Y"),
+    ]
+    assert {"fiscal_year": 2025, "calendar_year": 2024} in adjustments["NVDA"]
+
+    # A fiscal quarter is labelled with the calendar quarter holding most of it.
+    _answer(monkeypatch, [{"date": "2025-04-27", "data": {"Data Center": 39.1}}])
+    segments, _ = fmp_model.get_revenue_segmentation(
+        "NVDA", method="product", api_key="KEY", quarter=True
+    )
+
+    assert list(segments.columns) == [pd.Period("2025Q1", freq="Q")]
+
+
+def test_revenue_segments_of_a_period_ending_after_the_end_date_are_left_out(
+    monkeypatch,
+):
+    _answer(
+        monkeypatch,
+        [
+            {"date": "2025-09-27", "data": {"iPhone": 209.6}},
+            {"date": "2024-09-28", "data": {"iPhone": 201.2}},
+        ],
+    )
+
+    # Apple's fiscal 2025 ends on 27 September 2025, so it is not known on 15 January 2025.
+    segments, _ = fmp_model.get_revenue_segmentation(
+        "AAPL", method="product", api_key="KEY", end_date="2025-01-15"
+    )
+
+    assert list(segments.columns) == [pd.Period("2024", freq="Y")]
+
+
+def test_geographic_segments_keep_the_meaning_of_their_regions(monkeypatch):
+    _answer(
+        monkeypatch,
+        [
+            {
+                "date": "2024-09-28",
+                "data": {
+                    "Greater China Segment": 66.9,
+                    "Rest of Asia Pacific Segment": 30.7,
+                    "Japan Segment": 25.1,
+                },
+            },
+        ],
+    )
+
+    segments, _ = fmp_model.get_revenue_segmentation(
+        "AAPL", method="geographic", api_key="KEY"
+    )
+
+    # Greater China includes Hong Kong and Taiwan, the rest of Asia Pacific leaves out Greater
+    # China and Japan, so neither becomes a wider or narrower region.
+    assert set(segments.loc["AAPL"].index) == {
+        "Greater China",
+        "Rest of Asia Pacific",
+        "Japan",
+    }
+
+
 def test_an_unknown_segmentation_method_names_the_valid_ones():
     with pytest.raises(ValueError, match="'geographic' or 'product'"):
         fmp_model.get_revenue_segmentation("AAPL", method="income", api_key="KEY")
@@ -251,3 +350,39 @@ def test_the_commitment_of_traders_has_net_positions_and_decimal_shares(monkeypa
         == list(report.xs("GC", axis=1, level=1).columns).index("Non-Reportable Short")
         + 1
     )
+
+
+def test_statements_of_quarters_of_different_lengths_keep_every_quarter(
+    monkeypatch, caplog
+):
+    # Kroger's 16, 12, 12 and 12-week quarters, counted back from the quarter reported as the
+    # fourth of its fiscal year: the month rule alone puts the November and January quarters
+    # both in 2024Q4 and leaves out one of them.
+    quarters = [
+        ("2025-05-24", "Q1"),
+        ("2025-02-01", "Q4"),
+        ("2024-11-09", "Q3"),
+        ("2024-08-17", "Q2"),
+        ("2024-05-25", "Q1"),
+    ]
+    _answer(
+        monkeypatch,
+        [
+            {"symbol": "KR", "date": date, "period": period, "revenue": 1.0 + index}
+            for index, (date, period) in enumerate(quarters)
+        ],
+    )
+
+    statement = fmp_model.get_financial_statement(
+        "KR", statement="income", api_key="KEY", quarter=True
+    )
+
+    assert [str(period) for period in statement.columns] == [
+        "2025Q1",
+        "2024Q4",
+        "2024Q3",
+        "2024Q2",
+        "2024Q1",
+    ]
+    assert statement.loc["revenue"].tolist() == [1.0, 2.0, 3.0, 4.0, 5.0]
+    assert "in one calendar period" not in caplog.text

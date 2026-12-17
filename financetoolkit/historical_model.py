@@ -662,9 +662,9 @@ def get_historical_data(
             and not historical_data.empty
         ):
             if rebased:
-                # The stored prices outside the range retrieved again stay on the old basis (each
-                # FinancialModelingPrep window is adjusted up to its own last day), so merged with the
-                # new ones the day where they meet would show the difference as a return. The entry is
+                # The stored prices outside the range retrieved again stay on the old basis (the
+                # dividends up to the day they were retrieved), so merged with the new ones the day
+                # where they meet would show the difference as a return. The entry is
                 # replaced instead and the dropped ranges are retrieved again when asked for: rescaling
                 # them by the ratio on the overlap only holds when the bases differ by a constant.
                 cache.invalidate(

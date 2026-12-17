@@ -11,7 +11,8 @@ from scipy.special import ndtr
 from financetoolkit.options.helpers import validate_numeric_inputs
 from financetoolkit.options.pricing.black_scholes_model import (
     MAXIMUM_IMPLIED_VOLATILITY,
-    _american_call_binomial_value,
+    _has_two_exercise_boundaries,
+    _two_boundary_put,
     get_black_scholes,
 )
 from financetoolkit.utilities.error_model import check_option
@@ -52,11 +53,6 @@ _QD_FIXED_POINT_WEIGHTS = (
 )
 _QD_FIXED_POINT_ITERATIONS = 100
 _QD_FIXED_POINT_TOLERANCE = 1e-12
-
-# The binomial tree of an option with two exercise boundaries is averaged over this many steps
-# and one more, which cancels most of its odd-even swing: within about 1e-3 of a Crank-Nicolson
-# grid of 4,000 by 4,000 points, in about 0.06 seconds.
-_TWO_BOUNDARY_TREE_STEPS = 1000
 
 
 def _european_and_derivatives(
@@ -133,52 +129,6 @@ def _early_exercise_is_optimal(
     if put_option:
         return risk_free_rate > 0
     return dividend_yield > 0
-
-
-def _has_two_exercise_boundaries(
-    risk_free_rate: float, dividend_yield: float, put_option: bool
-) -> bool:
-    """
-    Whether the early exercise region lies between two boundaries (Battauz, De Donno and
-    Sbuelz, 2015). Exercising a put early earns $$r * K - q * S$$ per unit of time, which at
-    r ≤ 0 is positive only for a stock price above (r / q) * K, below the strike when q < r.
-    The put is then exercised between a lower and an upper boundary, which the single
-    boundary methods do not describe, and a call at q ≤ 0 with r < q likewise (put-call
-    symmetry). See Battauz, A., De Donno, M., & Sbuelz, A. (2015). "Real Options and American
-    Derivatives: The Double Continuation Region." Management Science, 61(5), 1094-1107.
-    """
-    if put_option:
-        return risk_free_rate <= 0 and dividend_yield < risk_free_rate
-    return dividend_yield <= 0 and risk_free_rate < dividend_yield
-
-
-def _two_boundary_put(
-    stock_price: float,
-    strike_price: float,
-    risk_free_rate: float,
-    volatility: float,
-    time_to_expiration: float,
-    dividend_yield: float,
-) -> float:
-    """
-    Helper function with the value of an American put with two exercise boundaries (r ≤ 0
-    and $$q < r$$), as the American call $$C(K, S, q, r)$$ it equals under the put-call symmetry of
-    McDonald and Schroder (1998), on the binomial tree of
-    `black_scholes_model._american_call_binomial_value` averaged over 1,000 and 1,001 steps.
-    The tree finds both boundaries itself, as it compares the exercise value at every node.
-    """
-    return 0.5 * sum(
-        _american_call_binomial_value(
-            stock_price=strike_price,
-            strike_price=stock_price,
-            risk_free_rate=dividend_yield,
-            cost_of_carry=dividend_yield - risk_free_rate,
-            volatility=volatility,
-            time_to_expiration=time_to_expiration,
-            steps=steps,
-        )
-        for steps in (_TWO_BOUNDARY_TREE_STEPS, _TWO_BOUNDARY_TREE_STEPS + 1)
-    )
 
 
 def _quadratic_exponent(
@@ -681,6 +631,12 @@ def get_barone_adesi_whaley(
         Approximation of American Option Values." The Journal of Finance, 42(2), 301-320.
         For S = K = 100, r = 5%, q = 3%, σ = 25% and T = 1 the put is 8.9030, where the
         exact American value is 8.8827.
+
+        The quadratic approximation overprices long-dated options, as its exercise premium
+        is fitted near expiration: for S = K = 100, r = 5%, q = 3%, σ = 30% and T = 30 the
+        call is 47.933 against 43.169 for QuantLib's FdBlackScholesVanillaEngine (QuantLib's
+        BaroneAdesiWhaleyApproximationEngine gives the same 47.933). `get_qd_plus` and
+        `get_qd_fixed_point` price long maturities accurately (43.165 and 43.173).
     """
     _validate(
         stock_price,

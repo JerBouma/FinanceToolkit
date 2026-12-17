@@ -1050,3 +1050,66 @@ def test_the_balance_sheet_keeps_its_rows(monkeypatch):
     balance = yfinance_model.get_financial_statement("SAP.SG", "balance")
 
     assert balance.loc["OperatingIncome"].astype(float).tolist() == [8.0, 7808.0]
+
+
+def test_total_revenue_is_gross_profit_plus_cost_of_revenue_where_yahoo_omits_it():
+    statement = pd.DataFrame(
+        {"2025": [np.nan, 40.0, 60.0], "2024": [90.0, 30.0, 59.0]},
+        index=["TotalRevenue", "GrossProfit", "CostOfRevenue"],
+    )
+
+    filled = yfinance_model.fill_total_revenue(statement, "AAPL")
+
+    # The period Yahoo reports keeps its figure, only the missing one is derived.
+    assert filled.loc["TotalRevenue"].tolist() == [100.0, 90.0]
+    without_row = yfinance_model.fill_total_revenue(
+        statement.drop(index="TotalRevenue"), "AAPL"
+    )
+    assert without_row.loc["TotalRevenue"].tolist() == [100.0, 89.0]
+
+
+def test_total_revenue_stays_empty_without_a_gross_profit(caplog):
+    statement = pd.DataFrame({"2025": [50.0]}, index=["OperatingRevenue"])
+
+    filled = yfinance_model.fill_total_revenue(statement, "JPM")
+
+    assert "TotalRevenue" not in filled.index
+    assert "no total revenue for JPM" in caplog.text
+
+
+class ShareCountTicker:
+    """A stand-in for yfinance.Ticker with a balance sheet share count and a traded one."""
+
+    def __init__(self, balance_sheet_shares, traded_shares):
+        self.info = {"sharesOutstanding": traded_shares}
+        self.balance_sheet = pd.DataFrame(
+            {"2025": [balance_sheet_shares]}, index=["OrdinarySharesNumber"]
+        )
+
+    def get_balance_sheet(self, freq):
+        return self.balance_sheet
+
+
+def test_share_counts_come_from_the_balance_sheet_where_yahoo_omits_them():
+    statement = pd.DataFrame({"2025": [100.0]}, index=["TotalRevenue"])
+
+    filled = yfinance_model.fill_share_counts(
+        statement, ShareCountTicker(1000.0, 1010.0), "yearly", "AAPL"
+    )
+
+    assert filled.loc["BasicAverageShares", "2025"] == 1000.0
+    assert filled.loc["DilutedAverageShares", "2025"] == 1000.0
+
+
+@pytest.mark.parametrize("traded_shares", [200.0, 1_500_000.0, None])
+def test_share_counts_in_other_units_than_the_traded_shares_stay_empty(
+    traded_shares, caplog
+):
+    statement = pd.DataFrame({"2025": [100.0]}, index=["TotalRevenue"])
+
+    filled = yfinance_model.fill_share_counts(
+        statement, ShareCountTicker(1000.0, traded_shares), "yearly", "TSM"
+    )
+
+    assert "BasicAverageShares" not in filled.index
+    assert "does not match the traded shares" in caplog.text

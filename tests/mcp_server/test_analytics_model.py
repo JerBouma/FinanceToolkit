@@ -295,3 +295,13 @@ def test_calls_are_counted_per_app(tmp_path):
     page = client.get("/stats", headers={"accept": "text/html"}).text
     assert "Calls per app" in page
     assert "ChatGPT" in page
+
+
+def test_the_day_labels_need_no_platform_specific_format():
+    import inspect  # noqa: PLC0415
+
+    from financetoolkit.mcp_server.analytics import stats_page_model  # noqa: PLC0415
+
+    # strftime has no code for a day without a leading zero that Windows takes.
+    assert stats_page_model._month_day("2026-12-05") == "5 Dec"
+    assert "%-" not in inspect.getsource(stats_page_model)

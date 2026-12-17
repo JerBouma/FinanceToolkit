@@ -433,3 +433,152 @@ def test_breach_counts_match_the_kupiec_inputs():
     assert counts["Observations"] == 5  # noqa: PLR2004
     assert counts["Breaches"] == 2  # noqa: PLR2004
     assert counts["Expected Breaches"] == 0.25  # noqa: PLR2004
+
+
+def test_get_christoffersen_test_without_breaches_is_a_positive_zero():
+    returns = pd.Series([0.01] * 50)
+    var_estimates = pd.Series([-0.05] * 50)
+
+    statistic = backtesting_model.get_christoffersen_test(returns, var_estimates)[
+        "Christoffersen Statistic"
+    ]
+
+    assert statistic == 0
+    assert np.copysign(1, statistic) == 1
+
+
+def _changing_var_sample(alpha: float, observations: int, seed: int):
+    """Returns with a volatility that moves over time and the VaR that is correct for them."""
+    rng = np.random.default_rng(seed)
+    volatility = 0.01 * np.exp(0.5 * np.sin(np.arange(observations) / 40))
+
+    return (
+        pd.Series(rng.standard_normal(observations) * volatility),
+        pd.Series(spstats.norm.ppf(alpha) * volatility),
+    )
+
+
+def test_get_dynamic_quantile_test_matches_a_regression_on_the_hits(recorder):
+    sm = pytest.importorskip("statsmodels.api")
+    alpha = 0.05
+    returns, var_estimates = _changing_var_sample(alpha, 500, seed=3)
+    result = backtesting_model.get_dynamic_quantile_test(
+        returns, var_estimates, alpha=alpha
+    )
+
+    hits = (returns < var_estimates).astype(float) - alpha
+    regressors = sm.add_constant(
+        pd.concat(
+            {
+                **{f"lag_{lag}": hits.shift(lag) for lag in range(1, 5)},
+                "var": var_estimates,
+            },
+            axis=1,
+        ).iloc[4:]
+    )
+    fit = sm.OLS(hits.iloc[4:], regressors).fit()
+
+    # beta'X'X beta is the sum of the squared fitted values.
+    assert result["Dynamic Quantile Statistic"] == pytest.approx(
+        np.sum(fit.fittedvalues**2) / (alpha * (1 - alpha))
+    )
+    recorder.capture(result.round(4))
+
+
+def test_get_dynamic_quantile_test_sees_what_the_coverage_tests_miss():
+    # Pairs of breaches three periods apart, 5% of the periods in total and never two in a row.
+    breaches = np.zeros(1000, dtype=bool)
+    breaches[10::40] = True
+    breaches[13::40] = True
+    returns = pd.Series(np.where(breaches, -0.03, 0.001))
+    var_estimates = pd.Series(np.full(1000, -0.02))
+
+    for name in ("get_kupiec_test", "get_conditional_coverage_test"):
+        result = getattr(backtesting_model, name)(returns, var_estimates, 0.05)
+        assert result["P-Value"] > SIGNIFICANCE_LEVEL
+
+    result = backtesting_model.get_dynamic_quantile_test(returns, var_estimates, 0.05)
+    assert result["P-Value"] == pytest.approx(1 / 1000)
+
+
+def test_get_dynamic_quantile_test_rejects_a_var_that_ignores_the_volatility():
+    returns, var_estimates = _changing_var_sample(0.05, 1000, seed=5)
+    constant = pd.Series(np.full(1000, returns.quantile(0.05)))
+
+    correct = backtesting_model.get_dynamic_quantile_test(returns, var_estimates, 0.05)
+    ignoring = backtesting_model.get_dynamic_quantile_test(returns, constant, 0.05)
+
+    assert correct["P-Value"] > SIGNIFICANCE_LEVEL
+    assert ignoring["P-Value"] < SIGNIFICANCE_LEVEL
+
+
+def test_get_dynamic_quantile_test_keeps_its_size_under_the_null():
+    alpha = 0.01
+    p_values = []
+    for seed in range(200):
+        returns, var_estimates = _changing_var_sample(alpha, 500, seed)
+        p_values.append(
+            backtesting_model.get_dynamic_quantile_test(
+                returns, var_estimates, alpha, simulations=99, seed=seed
+            )["P-Value"]
+        )
+
+    # The χ² distribution rejects about 17% of the time at 5%; the simulated sequences give 5%,
+    # up to 1.5 pp of simulation error.
+    assert np.mean(np.array(p_values) <= SIGNIFICANCE_LEVEL) < 0.1
+
+
+def test_get_dynamic_quantile_test_without_breaches():
+    # Every hit is -alpha, so the constant fits them exactly: DQ = (n - lags) * alpha / (1 - alpha).
+    returns, _ = _changing_var_sample(0.05, 504, seed=1)
+    result = backtesting_model.get_dynamic_quantile_test(
+        returns, pd.Series(np.full(504, -1.0)), 0.05
+    )
+
+    assert result["Dynamic Quantile Statistic"] == pytest.approx(500 * 0.05 / 0.95)
+    assert result["P-Value"] < SIGNIFICANCE_LEVEL
+
+
+def test_get_dynamic_quantile_test_does_not_depend_on_the_scale_of_the_var():
+    returns, var_estimates = _changing_var_sample(0.05, 400, seed=2)
+
+    pd.testing.assert_series_equal(
+        backtesting_model.get_dynamic_quantile_test(returns, var_estimates, 0.05),
+        backtesting_model.get_dynamic_quantile_test(
+            returns * 1e-4, var_estimates * 1e-4, 0.05
+        ),
+    )
+
+
+def test_get_dynamic_quantile_test_needs_more_periods_than_regressors():
+    returns, var_estimates = _changing_var_sample(0.05, 10, seed=1)
+
+    assert (
+        backtesting_model.get_dynamic_quantile_test(returns, var_estimates, 0.05)
+        .isna()
+        .all()
+    )
+
+
+def test_get_dynamic_quantile_test_dataframe(recorder):
+    first, first_var = _changing_var_sample(0.05, 400, seed=1)
+    second, second_var = _changing_var_sample(0.05, 400, seed=2)
+    # A shorter history of one column leaves the other unchanged.
+    second.iloc[:100] = np.nan
+    result = backtesting_model.get_dynamic_quantile_test(
+        pd.DataFrame({"A": first, "B": second}),
+        pd.DataFrame({"A": first_var, "B": second_var}),
+        0.05,
+    )
+
+    pd.testing.assert_series_equal(
+        result["A"],
+        backtesting_model.get_dynamic_quantile_test(first, first_var, 0.05),
+        check_names=False,
+    )
+    recorder.capture(result.round(4))
+
+
+def test_get_dynamic_quantile_test_rejects_other_input():
+    with pytest.raises(TypeError):
+        backtesting_model.get_dynamic_quantile_test([0.01], [0.02], 0.05)

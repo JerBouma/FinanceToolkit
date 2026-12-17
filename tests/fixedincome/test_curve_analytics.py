@@ -8,6 +8,7 @@ from financetoolkit.cache.cache_controller import clear_active_cache
 from financetoolkit.economics.sources import ecb_model as economics_ecb_model
 from financetoolkit.fixedincome.curves import curve_model, yieldcurve_model
 from financetoolkit.fixedincome.fixedincome_controller import FixedIncome
+from financetoolkit.fixedincome.short_rates import short_rate_model
 from financetoolkit.fixedincome.sources import fiscaldata_model, fred_model
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
@@ -206,6 +207,32 @@ def test_short_rate_model(fixedincome, monkeypatch):
     )
     assert result.loc["Zero Rate 30Y", "Market"] > result.loc["Zero Rate 1M", "Market"]
     assert np.isnan(result.loc["Feller Ratio", "Vasicek"])
+    # The zero-coupon rates are annually compounded, the model's converted from its
+    # continuously compounded yields, and the Curve RMSE is the distance between the two curves.
+    zero_rows = [row for row in result.index if row.startswith("Zero Rate")]
+    for column in ("Vasicek", "CIR"):
+        difference = result.loc[zero_rows, column] - result.loc[zero_rows, "Market"]
+        assert result.loc["Curve RMSE", column] == pytest.approx(
+            np.sqrt((difference**2).mean())
+        )
+    assert np.isnan(result.loc["Curve RMSE", "Market"])
+    assert result.loc["Zero Rate 1M", "CIR"] == pytest.approx(
+        np.expm1(
+            short_rate_model.get_model_yields(
+                np.array([1 / 12]),
+                "cir",
+                *result.loc[
+                    [
+                        "Speed of Mean Reversion",
+                        "Long-Run Mean",
+                        "Volatility",
+                        "Current Rate",
+                    ],
+                    "CIR",
+                ],
+            )[0]
+        )
+    )
     assert result.loc["Feller Ratio", "CIR"] == pytest.approx(
         2
         * result.loc["Speed of Mean Reversion", "CIR"]

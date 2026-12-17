@@ -461,10 +461,6 @@ def get_black_price(
     pricing options on future contracts, bond options, interest rate caps and floors, and swaptions. This function
     implements the swaption case only.
 
-    Black's Model is a mathematical model used for pricing financial derivatives, its primary applications are for
-    pricing options on future contracts, bond options, interest rate caps and floors, and swaptions. This function
-    implements the swaption case only.
-
     Swaption is an option on an interest rate swap that gives the holder the right, but not the obligation,
     to enter into the swap at a predetermined fixed rate (strike rate) at a specified future time (maturity).
 
@@ -518,8 +514,9 @@ def get_black_price(
     - QuantLib, BlackSwaptionEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_black_swaption_engine.html
 
     Args:
-        forward_rate (float): Forward rate of the underlying swap. Must be positive.
-        strike_rate (float): Strike rate of the swaption. Must be positive.
+        forward_rate (float): Forward rate of the underlying swap. Must be above -shift (positive without a
+            shift).
+        strike_rate (float): Strike rate of the swaption. Must be above -shift (positive without a shift).
         volatility (float): Volatility of the underlying swap, quoted on the basis given by
         `volatility_type` and defaulting to the lognormal (relative) convention this model
         is defined in.
@@ -548,7 +545,8 @@ def get_black_price(
         Defaults to "physical".
 
     Returns:
-        tuple[float, float]: A tuple containing the price of the swaption and the payoff of the underlying option.
+        tuple[float, float]: The price of the swaption and its undiscounted value per unit of annuity (the price
+        divided by notional times annuity).
 
     Raises:
         ValueError: If volatility_type is not 'lognormal' or 'normal', if the forward
@@ -621,10 +619,6 @@ def get_bachelier_price(
     rates. It assumes that the distribution of the underlying rate follows a normal distribution with constant
     volatility. This function implements the swaption case.
 
-    The Bachelier Model is an alternative to Black's Model for pricing options on futures contracts and interest
-    rates. It assumes that the distribution of the underlying rate follows a normal distribution with constant
-    volatility. This function implements the swaption case.
-
     Exercising a swaption is not a single payment at expiration but the right to enter a swap that exchanges
     cash flows at every payment date over the underlying swap's tenor. The swaption price therefore discounts
     the option payoff by the swap's annuity (present value of a basis point) rather than a single discount
@@ -635,7 +629,7 @@ def get_bachelier_price(
     points of annual rate movement, not 0.65%. This is the opposite convention to
     `get_black_price`, which takes a relative lognormal volatility, and the two numbers
     differ by a factor of roughly the forward rate — reusing a 20% lognormal quote here
-    would price the swaption around thirty times too high on a 3.25% forward. Pass
+    would price the swaption around thirty times too high on a 3.25% forward.
     A relative volatility can be handed to this function with its volatility type, which
     converts it explicitly — see `_convert_volatility` for the approximation used.
 
@@ -662,7 +656,6 @@ def get_bachelier_price(
     - Bachelier, L. (1900). "Théorie de la spéculation." Annales scientifiques de l'ENS, 17,
       21-86.
     - Mercurio, F. (2008). "Cash-Settled Swaptions and No-Arbitrage." Risk, 21(2), 96-98.
-    - https://en.wikipedia.org/wiki/Bachelier_model
 
     Referenced against:
     - QuantLib, BachelierSwaptionEngine: https://www.quantlib.org/reference/class_quant_lib_1_1_bachelier_swaption_engine.html
@@ -696,7 +689,8 @@ def get_bachelier_price(
         Defaults to "physical".
 
     Returns:
-        tuple[float, float]: A tuple containing the price of the swaption and the payoff of the underlying option.
+        tuple[float, float]: The price of the swaption and its undiscounted value per unit of annuity (the price
+        divided by notional times annuity).
 
     Raises:
         ValueError: If volatility_type is not 'lognormal' or 'normal', if a lognormal

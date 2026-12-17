@@ -13,6 +13,33 @@ from financetoolkit.helpers import get_non_trading_days
 from financetoolkit.utilities.error_model import InvalidArgumentError
 from financetoolkit.utilities.excel_model import read_excel as read_workbook
 from financetoolkit.utilities.statistics_model import drop_non_finite
+from financetoolkit.utilities.validation_model import benchmark_left_out
+
+
+def check_weight_assets(
+    names: list | pd.Index, assets: list[str], benchmark_name: str | None
+) -> None:
+    """
+    Refuses weights that name assets the portfolio does not hold, and says why when one is
+    the benchmark, which the Toolkit leaves out of the tickers.
+
+    Args:
+        names (list | pd.Index): The assets the weights name.
+        assets (list[str]): The assets that are loaded.
+        benchmark_name (str | None): The ticker of the benchmark, None without one.
+
+    Raises:
+        InvalidArgumentError: If the weights name an asset that is not loaded.
+    """
+    unknown = [str(name) for name in names if name not in assets]
+    if not unknown:
+        return
+
+    message = f"The weights name assets that are not loaded: {', '.join(unknown)}."
+    if benchmark_name and benchmark_name.upper() in (name.upper() for name in unknown):
+        message += " " + benchmark_left_out(benchmark_name)
+
+    raise InvalidArgumentError(message)
 
 
 def read_excel(location: str):

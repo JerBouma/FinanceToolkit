@@ -29,14 +29,12 @@ def get_drawdown_samples(
 
     - Wealth_t = prod(s=1..t, 1 + Return_s)
     - Peak_t = max(Peak(t-1), Wealth_t)
-    - Peak_0 = 1
     - Drawdown_t = Wealth_t / Peak_t - 1
 
     The formula for the uncompounded drawdown is as follows:
 
     - Sum_t = sum(s=1..t, Return_s)
     - Peak_t = max(Peak(t-1), Sum_t)
-    - Peak_0 = 0
     - Drawdown_t = Sum_t - Peak_t
 
     The uncompounded drawdown is the absolute drawdown of Riskfolio-Lib (`MDD_Abs`, `DaR_Abs`) and

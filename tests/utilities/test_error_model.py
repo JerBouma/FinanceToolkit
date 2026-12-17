@@ -654,3 +654,26 @@ def test_a_window_given_as_a_float_is_asked_as_a_whole_number():
     ):
         validate_window("time_steps", 10.0)
     validate_window("time_steps", np.int64(10))
+
+
+def test_a_failed_factor_analysis_names_the_tickers_it_ranks_without_the_benchmark():
+    class Module:
+        def __init__(self):
+            self._tickers = ["AAPL", "MSFT", "Benchmark"]
+
+        @error_model.handle_errors
+        def get_factor_analysis(self):
+            raise ValueError("Nothing to rank.")
+
+        @error_model.handle_errors
+        def get_relative_strength_index(self):
+            raise ValueError("No prices.")
+
+    with patch("financetoolkit.utilities.error_model.logger") as mock_logger:
+        Module().get_factor_analysis()
+        # The Benchmark is never ranked, so it is no ticker the analysis failed for.
+        assert mock_logger.error.call_args[0][2] == " for AAPL, MSFT"
+
+        Module().get_relative_strength_index()
+        # An indicator is calculated for the Benchmark as well.
+        assert mock_logger.error.call_args[0][2] == " for AAPL, MSFT, Benchmark"

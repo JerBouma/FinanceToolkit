@@ -419,11 +419,10 @@ class DrawdownRisk:
 
         - Wealth_t = prod(s=1..t, 1 + Return_s)
         - Peak_t = max(Peak(t-1), Wealth_t)
-        - Peak_0 = 1
         - Drawdown_t = Wealth_t / Peak_t - 1
         - DaR = Quantile(Drawdown, alpha)
 
-        Where $$Wealth_t$$ is the value of 1 invested at the start, $$Peak_t$$ its running high and $$alpha$$ the share of
+        Where $$Wealth_t$$ is the value of 1 invested at the start, $$Peak_t$$ its running high, which starts at that 1, and $$alpha$$ the share of
         the periods in the tail.
 
         Where the Maximum Drawdown rests on the single worst moment of the sample, the DaR describes how deep the
@@ -558,11 +557,10 @@ class DrawdownRisk:
 
         - Wealth_t = prod(s=1..t, 1 + Return_s)
         - Peak_t = max(Peak(t-1), Wealth_t)
-        - Peak_0 = 1
         - Drawdown_t = Wealth_t / Peak_t - 1
         - EDaR = -min(z * ln(mean(exp(-Drawdown_t / z)) / alpha))
 
-        Where $$Wealth_t$$ is the value of 1 invested at the start, $$Peak_t$$ its running high, $$alpha$$ the share of
+        Where $$Wealth_t$$ is the value of 1 invested at the start, $$Peak_t$$ its running high, which starts at that 1, $$alpha$$ the share of
         the periods in the tail and the minimum (the infimum) runs over the risk aversion $$z > 0$$.
 
         The EDaR is at least as severe as the Drawdown at Risk and the Conditional Drawdown at Risk at the same alpha and
@@ -701,11 +699,10 @@ class DrawdownRisk:
 
         - Wealth_t = prod(s=1..t, 1 + Return_s)
         - Peak_t = max(Peak(t-1), Wealth_t)
-        - Peak_0 = 1
         - Drawdown_t = Wealth_t / Peak_t - 1
         - Maximum Drawdown = min(Drawdown_t)
 
-        Where $$Wealth_t$$ is the value of 1 invested at the start and $$Peak_t$$ its running high, so $$Drawdown_t$$ is
+        Where $$Wealth_t$$ is the value of 1 invested at the start and $$Peak_t$$ its running high, which starts at that 1, so $$Drawdown_t$$ is
         the decline from the highest value so far.
 
         The Maximum Drawdown is a single-path statistic: it depends entirely on the window chosen, so a figure over a
@@ -1132,11 +1129,10 @@ class DrawdownRisk:
 
         - Wealth_t = prod(s=1..t, 1 + Return_s)
         - Peak_t = max(Peak(t-1), Wealth_t)
-        - Peak_0 = 1
         - Drawdown_t = Wealth_t / Peak_t - 1
         - Recovery Needed_t = Peak_t / Wealth_t - 1
 
-        Where $$Wealth_t$$ is the value of 1 invested at the start and $$Peak_t$$ its running high. The Recovery Needed
+        Where $$Wealth_t$$ is the value of 1 invested at the start and $$Peak_t$$ its running high, which starts at that 1. The Recovery Needed
         equals $$-Drawdown_t / (1 + Drawdown_t)$$, and Deepest Since is, for $$Drawdown_t < 0$$, the last date $$s < t$$
         with $$Drawdown_s <= Drawdown_t$$.
 
@@ -1623,6 +1619,8 @@ class DrawdownRisk:
         high is the variant StockCharts popularised. While fewer than window observations are available, the high is
         taken over the observations so far, so periods shorter than the window still have a value.
         - The result is a decimal (0.05 is a root mean squared drawdown of 5%), where Martin quotes percentages.
+        - Martin averages the squared drawdowns over the n observations; quantstats' `ulcer_index` divides by n - 1, which
+        gives a slightly larger value.
         - Without compounding the drawdowns are the absolute declines of 1 plus the summed returns from their high,
         $$Wealth_t - Highest High_t$$, with $$Wealth_t$$ 1 plus the sum of the returns up to t, instead of the relative
         ones.
@@ -1723,12 +1721,11 @@ class DrawdownRisk:
 
         - Wealth_t = prod(s=1..t, 1 + Return_s)
         - Peak_t = max(Peak(t-1), Wealth_t)
-        - Peak_0 = 1
         - Drawdown_t = Wealth_t / Peak_t - 1
         - Pain Index = sum(t=1..n, abs(Drawdown_t)) / n
 
         Where $$Wealth_t$$ compounds the daily returns within each period from a starting value of 1, so a loss on the
-        first day of the period is a drawdown as well, $$Peak_t$$ is the highest wealth since the start of the period and
+        first day of the period is a drawdown as well, $$Peak_t$$ is the highest wealth since the start of the period, starting at 1, and
         n is the number of daily returns in the period.
 
         Like the Ulcer Index it grows with both the depth and the duration of the drawdowns, so an asset that falls 10%
@@ -1881,11 +1878,10 @@ class DrawdownRisk:
 
         - Wealth_t = prod(s=1..t, 1 + Return_s)
         - Peak_t = max(Peak(t-1), Wealth_t)
-        - Peak_0 = 1
         - Drawdown_t = Wealth_t / Peak_t - 1
         - Average Drawdown = sum(j=1..d, Trough_j) / d
 
-        Where $$Wealth_t$$ is the value of 1 invested at the start, $$Peak_t$$ its running high and $$Trough_j$$ the
+        Where $$Wealth_t$$ is the value of 1 invested at the start, $$Peak_t$$ its running high, which starts at that 1, and $$Trough_j$$ the
         lowest Drawdown of the j-th of the d episodes below a high (one that has not recovered by the end of the window
         included).
 

@@ -1089,3 +1089,14 @@ def test_reporting_spans_need_periods_as_columns():
     )
 
     assert helpers.get_reporting_spans(statement).isna().all().all()
+
+
+def test_common_size_statement_has_no_shares_of_a_base_that_is_not_positive():
+    index = pd.MultiIndex.from_product([["AAA"], ["Net Income"]])
+    statement = pd.DataFrame([[10.0, 10.0, 10.0, 10.0]], index=index, columns=range(4))
+    base = pd.DataFrame([[200.0, 0.0, -50.0, np.nan]], index=["AAA"], columns=range(4))
+
+    shares = helpers.common_size_statement(statement, base)
+
+    assert shares.iloc[0, 0] == 0.05
+    assert shares.iloc[0, 1:].isna().all()

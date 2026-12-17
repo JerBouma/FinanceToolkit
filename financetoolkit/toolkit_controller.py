@@ -7301,9 +7301,9 @@ class Toolkit:
         growth: bool = False,
         lag: int | list[int] = 1,
         compound: bool = False,
-        common_size: bool = False,
         transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
+        common_size: bool = False,
     ):
         """
         Get the balance sheet statements of the tickers: their assets, liabilities and equity.
@@ -7326,8 +7326,8 @@ class Toolkit:
 
         The common-size balance sheet (vertical analysis) shows every line as a share of the total assets at the end of
         the same period, so the make-up of the balance sheet can be compared across companies of different sizes and
-        across the years of one company. Share counts are left out of it, and a period without total assets has no
-        shares. The growth of a share is the growth of a ratio, so the common-size statement has no growth; the change
+        across the years of one company. Share counts are left out of it, and a period without positive total assets
+        has no shares. The growth of a share is the growth of a ratio, so the common-size statement has no growth; the change
         in the shares, in percentage points, is their difference over time.
 
         The formula for the common-size balance sheet is as follows:
@@ -7371,9 +7371,6 @@ class Toolkit:
             compound (bool): Defines whether the growth is the compound annual growth rate over the lag
             (e.g. lag=5, or lag=20 with quarterly data, for the five-year CAGR) instead of the total change.
             Defaults to False.
-            common_size (bool): Defines whether to return the common-size balance sheet: every line as a decimal
-            share of the total assets at the end of the same period. Can not be combined with growth.
-            Defaults to False.
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
@@ -7383,6 +7380,9 @@ class Toolkit:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            common_size (bool): Defines whether to return the common-size balance sheet: every line as a decimal
+            share of the total assets at the end of the same period. Can not be combined with growth.
+            Defaults to False.
 
         Returns:
             pd.DataFrame: A pandas DataFrame with the retrieved balance sheet statement data.
@@ -7517,7 +7517,7 @@ class Toolkit:
 
         balance_sheet_statement = self._balance_sheet_statement
 
-        if common_size:
+        if common_size and not balance_sheet_statement.empty:
             total_assets = balance_sheet_statement.index.get_level_values(1) == (
                 "Total Assets"
             )
@@ -7578,9 +7578,9 @@ class Toolkit:
         lag: int | list[int] = 1,
         compound: bool = False,
         trailing: int | None = None,
-        common_size: bool = False,
         transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
+        common_size: bool = False,
     ):
         """
         Get the income statements of the tickers: their revenue, expenses and profit.
@@ -7604,7 +7604,9 @@ class Toolkit:
         period, such as the cost of goods sold and the net income per unit of revenue, so the cost structure and the
         margins can be compared across companies of different sizes and across periods. With a trailing window, the
         trailing lines are shares of the trailing revenue. Share counts, per-share figures and tax rates are left out
-        of it, and a period without revenue has no shares. The growth of a share is the growth of a ratio, so the
+        of it, and a period without a positive revenue has no shares. Banks and insurers report their revenue in different
+        ways (gross interest income and premiums, or net of the interest expense and claims), so their shares of revenue are
+        only comparable with companies that report it the same way. The growth of a share is the growth of a ratio, so the
         common-size statement has no growth; the change in the shares, in percentage points, is their difference over
         time.
 
@@ -7651,9 +7653,6 @@ class Toolkit:
             compound (bool): Defines whether the growth is the compound annual growth rate over the lag
             (e.g. lag=5, or lag=20 with quarterly data, for the five-year CAGR) instead of the total change.
             Defaults to False.
-            common_size (bool): Defines whether to return the common-size income statement: every line as a decimal
-            share of the revenue of the same period, or of the trailing revenue with a trailing window. Can not be
-            combined with growth. Defaults to False.
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
@@ -7663,6 +7662,9 @@ class Toolkit:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            common_size (bool): Defines whether to return the common-size income statement: every line as a decimal
+            share of the revenue of the same period, or of the trailing revenue with a trailing window. Can not be
+            combined with growth. Defaults to False.
 
         Returns:
             pd.DataFrame: A pandas DataFrame with the retrieved income statement data.
@@ -7825,7 +7827,7 @@ class Toolkit:
                 trailing, len(self._income_statement.columns), income_statement
             )
 
-        if common_size:
+        if common_size and not income_statement.empty:
             revenue = income_statement.index.get_level_values(1) == "Revenue"
             income_statement = common_size_statement(
                 income_statement,
@@ -7872,9 +7874,9 @@ class Toolkit:
         lag: int | list[int] = 1,
         compound: bool = False,
         trailing: int | None = None,
-        common_size: bool = False,
         transform: str | list[str] | None = None,
         show_columns: str | list[str] | None = None,
+        common_size: bool = False,
     ):
         """
         Get the cash flow statements of the tickers: their cash flows from operations, investing and financing.
@@ -7893,9 +7895,11 @@ class Toolkit:
 
         The common-size cash flow statement (vertical analysis) shows every line as a share of the revenue of the same
         period from the income statement, such as the operating cash flow and the capital expenditure per unit of
-        revenue, so the cash flows can be compared across companies of different sizes and across periods. With a
-        trailing window, the trailing lines are shares of the trailing revenue. A period without revenue has no
-        shares. The growth of a share is the growth of a ratio, so the common-size statement has no growth; the change
+        revenue, so the cash flows can be compared across companies of different sizes and across periods and tie in with
+        the common-size income statement; another convention takes each source or use of cash as a share of the total
+        inflows or outflows. With a trailing window, the trailing lines are shares of the trailing revenue. A period
+        without a positive revenue has no shares, and banks and insurers, which report their revenue in different ways,
+        are only comparable with companies that report it the same way. The growth of a share is the growth of a ratio, so the common-size statement has no growth; the change
         in the shares, in percentage points, is their difference over time.
 
         The formula for the common-size cash flow statement is as follows:
@@ -7942,9 +7946,6 @@ class Toolkit:
             compound (bool): Defines whether the growth is the compound annual growth rate over the lag
             (e.g. lag=5, or lag=20 with quarterly data, for the five-year CAGR) instead of the total change.
             Defaults to False.
-            common_size (bool): Defines whether to return the common-size cash flow statement: every line as a
-            decimal share of the revenue of the same period from the income statement, or of the trailing revenue
-            with a trailing window. Can not be combined with growth. Defaults to False.
             transform (str | list[str] | None, optional): Time series steps applied in order, such as
                 "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
                 "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
@@ -7954,6 +7955,9 @@ class Toolkit:
                 on every column level, or the rows when no column has those names (such as the line
                 items of a financial statement). Names that do not exist are logged, and when none
                 exist the result is returned in full. Defaults to None, which keeps every column.
+            common_size (bool): Defines whether to return the common-size cash flow statement: every line as a
+            decimal share of the revenue of the same period from the income statement, or of the trailing revenue
+            with a trailing window. Can not be combined with growth. Defaults to False.
 
         Returns:
             pd.DataFrame: A pandas DataFrame with the retrieved cash flow statement data.
@@ -8123,7 +8127,7 @@ class Toolkit:
                 trailing, len(self._cash_flow_statement.columns), cash_flow_statement
             )
 
-        if common_size:
+        if common_size and not cash_flow_statement.empty:
             # The revenue comes from the income statement, summed over the same trailing window.
             if self._income_statement.empty:
                 self.get_income_statement(enforce_source=enforce_source)

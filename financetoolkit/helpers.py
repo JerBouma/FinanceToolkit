@@ -1341,7 +1341,8 @@ def common_size_statement(
     Divides every line of a financial statement by a base of the same ticker and period, such
     as the revenue or the total assets, for a common-size statement (vertical analysis).
 
-    A period whose base is zero or missing has no shares (NaN), and lines that are no amounts
+    A period whose base is zero, negative or missing has no shares (NaN), since a share of a base that is not
+    positive means nothing, and lines that are no amounts
     (share counts, per-share figures, tax rates) are left out, as a share of the base means
     nothing for them.
 
@@ -1360,7 +1361,7 @@ def common_size_statement(
             index=statement.index.get_level_values(0), columns=statement.columns
         )
         .astype(float)
-        .where(lambda values: values != 0)
+        .where(lambda values: values > 0)
     )
 
     return statement.astype(float) / denominator.to_numpy()

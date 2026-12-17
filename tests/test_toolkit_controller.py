@@ -1,5 +1,7 @@
 # ruff: noqa
 """Toolkit Controller Tests""" ""
+import inspect
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -2883,3 +2885,36 @@ def test_the_first_days_of_a_range_take_the_last_quote_before_it(monkeypatch, ca
     assert np.allclose(on_trading_days.iloc[:3], 2 * np.expm1(0.04 / 2))
     assert np.allclose(on_trading_days.iloc[3:], 2 * np.expm1(0.02 / 2))
     assert "starts on" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "method",
+    [
+        Toolkit.get_balance_sheet_statement,
+        Toolkit.get_income_statement,
+        Toolkit.get_cash_flow_statement,
+    ],
+)
+def test_common_size_is_the_last_parameter_so_positional_calls_keep_working(method):
+    assert list(inspect.signature(method).parameters)[-1] == "common_size"
+
+
+@pytest.mark.parametrize(
+    "method",
+    ["get_balance_sheet_statement", "get_income_statement", "get_cash_flow_statement"],
+)
+def test_common_size_of_a_statement_that_is_not_available_is_empty(method):
+    toolkit = Toolkit(
+        tickers=["AAPL"],
+        balance=balance_dataset,
+        income=income_dataset,
+        cash=cash_dataset,
+        convert_currency=False,
+        sleep_timer=False,
+    )
+    # Supplied statements are never downloaded again, so these stay empty.
+    toolkit._balance_sheet_statement = pd.DataFrame()
+    toolkit._income_statement = pd.DataFrame()
+    toolkit._cash_flow_statement = pd.DataFrame()
+
+    assert getattr(toolkit, method)(common_size=True).empty

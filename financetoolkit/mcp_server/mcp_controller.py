@@ -327,7 +327,8 @@ def _build_mcp_app(transport: str = "stdio") -> FastMCP:
                 + base64.b64encode(
                     (
                         pathlib.Path(__file__).parent
-                        / "mcpb"
+                        / "auth"
+                        / "static"
                         / "finance_toolkit_icon_96.png"
                     ).read_bytes()
                 ).decode(),

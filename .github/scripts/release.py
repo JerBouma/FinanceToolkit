@@ -35,7 +35,7 @@ def file_versions() -> dict[str, str]:
     """Every place the release version is written, as each channel reads it."""
     project = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]
     server = json.loads((ROOT / "server.json").read_text())
-    bundle = ROOT / "financetoolkit" / "mcp_server" / "mcpb"
+    bundle = ROOT / "plugins" / "claude" / "mcpb"
     bundle_project = tomllib.loads((bundle / "pyproject.toml").read_text())["project"]
     pin = next(
         (

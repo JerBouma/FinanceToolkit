@@ -194,4 +194,4 @@ cython_debug/
 articles/
 
 # Created by the release for the MCP bundle
-financetoolkit/mcp_server/mcpb/uv.lock
+plugins/claude/mcpb/uv.lock

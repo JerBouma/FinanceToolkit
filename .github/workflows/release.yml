@@ -78,7 +78,7 @@ jobs:
       # The bundle is locked and built in Publish, once PyPI serves the version it pins.
       - name: Validate the bundle manifest
         if: steps.release.outputs.release == 'true'
-        run: npx --yes @anthropic-ai/mcpb@2.1.2 validate financetoolkit/mcp_server/mcpb/manifest.json
+        run: npx --yes @anthropic-ai/mcpb@2.1.2 validate plugins/claude/mcpb/manifest.json
 
       - name: Upload the release files
         if: steps.release.outputs.release == 'true'
@@ -87,7 +87,7 @@ jobs:
           name: release
           path: |
             dist/
-            financetoolkit/mcp_server/mcpb/
+            plugins/claude/mcpb/
             release-notes.md
           if-no-files-found: error
           # Keeps the bundle's .mcpbignore.
@@ -151,7 +151,7 @@ jobs:
       # 2.x, which dropped mcp.server.fastmcp) can't break an installed bundle. PyPI's index can trail its
       # JSON API by a few minutes, so the lock is retried until it resolves the new version.
       - name: Lock and build financetoolkit.mcpb
-        working-directory: financetoolkit/mcp_server/mcpb
+        working-directory: plugins/claude/mcpb
         run: |
           for attempt in $(seq 1 30); do
             if uv lock --refresh-package financetoolkit; then

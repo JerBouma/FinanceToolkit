@@ -22,7 +22,7 @@ import yaml
 PLUGIN = Path(__file__).resolve().parent
 ROOT = PLUGIN.parents[1]
 CONFIG = ROOT / "financetoolkit" / "mcp_server" / "config.yaml"
-ICON = ROOT / "financetoolkit" / "mcp_server" / "mcpb" / "finance_toolkit_icon.png"
+ICON = ROOT / "plugins" / "claude" / "mcpb" / "finance_toolkit_icon.png"
 SERVER = "https://financetoolkit.jeroenbouma.com"
 NAME_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 SEMVER_PATTERN = re.compile(r"\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?")

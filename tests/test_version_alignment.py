@@ -20,9 +20,7 @@ def test_versions_are_aligned():
     ]["version"]
 
     manifest_version = json.loads(
-        (
-            PROJECT_ROOT / "financetoolkit" / "mcp_server" / "mcpb" / "manifest.json"
-        ).read_text()
+        (PROJECT_ROOT / "plugins" / "claude" / "mcpb" / "manifest.json").read_text()
     )["version"]
 
     server_metadata = json.loads((PROJECT_ROOT / "server.json").read_text())
@@ -41,9 +39,7 @@ def test_versions_are_aligned():
     # The bundle installs the pinned financetoolkit[mcp] from PyPI, so its pyproject.toml
     # has to name the version being released.
     bundle_project = tomllib.loads(
-        (
-            PROJECT_ROOT / "financetoolkit" / "mcp_server" / "mcpb" / "pyproject.toml"
-        ).read_text()
+        (PROJECT_ROOT / "plugins" / "claude" / "mcpb" / "pyproject.toml").read_text()
     )["project"]
     assert (
         bundle_project["version"] == pyproject_version
@@ -108,9 +104,7 @@ def test_bundle_manifest_lists_the_server_tools():
         (PROJECT_ROOT / "financetoolkit" / "mcp_server" / "config.yaml").read_text()
     )
     manifest = json.loads(
-        (
-            PROJECT_ROOT / "financetoolkit" / "mcp_server" / "mcpb" / "manifest.json"
-        ).read_text()
+        (PROJECT_ROOT / "plugins" / "claude" / "mcpb" / "manifest.json").read_text()
     )
     expected = [
         {"name": tool["tool_name"], "description": tool["description"]}

@@ -1111,3 +1111,60 @@ def test_the_holdings_are_priced_on_their_close_without_retrieving_dividends():
     # The close holds no dividends, so a request per holding for them is saved.
     assert asked == [("daily", False)]
     pd.testing.assert_frame_equal(prices, close)
+
+
+def test_a_nav_that_fits_the_previous_close_gets_no_premium(etf, caplog):
+    close = etf._historical()["Close"]["AAA"]
+    # The update dates the NAV to the last close, but the NAV equals the close of the day
+    # before and the last close is 2% lower: the issuer published it a day later.
+    etf._historical().loc[close.index[-1], ("Close", "AAA")] = (
+        float(close.iloc[-2]) * 0.98
+    )
+    with_information(etf, NAV=float(close.iloc[-2]))
+
+    profile = etf.get_profile(rounding=8)
+    stale = etf.get_profile(stale_nav=True, rounding=8)
+
+    assert pd.isna(profile.loc["Premium/Discount", "AAA"])
+    assert (
+        "No premium data is available for AAA: its NAV fits the close of" in caplog.text
+    )
+    # The other fund's NAV fits the close of its NAV Date, so it keeps its premium.
+    assert profile.loc["Premium/Discount", "BBB"] == pytest.approx(0.01, abs=1e-4)
+    assert stale.loc["Premium/Discount", "AAA"] == pytest.approx(-0.02)
+
+
+def test_a_small_move_keeps_the_premium(etf):
+    close = etf._historical()["Close"]["AAA"]
+    # A premium of 0.2% at the NAV Date is within the tolerance either way.
+    etf._historical().loc[close.index[-1], ("Close", "AAA")] = (
+        float(close.iloc[-2]) * 1.001
+    )
+    with_information(etf, NAV=float(close.iloc[-2]) / 1.001)
+
+    assert etf.get_profile(rounding=8).loc["Premium/Discount", "AAA"] == pytest.approx(
+        1.001**2 - 1
+    )
+
+
+def test_the_nav_and_assets_are_converted_to_the_currency(etf):
+    # The prices are converted to euros at 1.25 dollars per euro, AAA is listed in dollars
+    # with its NAV 1% below its close, which rose 3% that day.
+    days = pd.date_range("2024-12-01", "2027-01-31")
+    close = etf._historical()["Close"]["AAA"]
+    etf._historical().loc[close.index[-1], ("Close", "AAA")] = (
+        float(close.iloc[-2]) * 1.03
+    )
+    close = etf._historical()["Close"]["AAA"]
+    etf._currency = "EUR"
+    etf._currency_function = lambda: pd.Series({"AAA": "USD", "BBB": "USD"})
+    etf._prices_function = lambda tickers, start, end: pd.DataFrame(
+        {"EURUSD=X": 1.25, "USDEUR=X": 0.8}, index=days
+    ).loc[start:end, tickers]
+    with_information(etf, NAV=float(close.iloc[-1]) * 1.25 / 1.01, NAV_Currency="USD")
+
+    profile = etf.get_profile(rounding=8)
+
+    assert profile.loc["NAV", "AAA"] == pytest.approx(float(close.iloc[-1]) / 1.01)
+    assert profile.loc["Assets Under Management", "AAA"] == pytest.approx(1e10 / 1.25)
+    assert profile.loc["Premium/Discount", "AAA"] == pytest.approx(0.01)

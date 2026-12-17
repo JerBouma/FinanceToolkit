@@ -1612,7 +1612,7 @@ class Toolkit:
             start_date=self._start_date,
             end_date=self._end_date,
             rounding=self._rounding,
-            currency_function=self._get_listing_currencies,
+            currency_function=lambda: self._get_listing_currencies(as_listed=True),
             prices_function=lambda tickers, start, end: holdings_model.get_prices(
                 tickers, start, end, self._other_toolkit
             ),
@@ -1623,6 +1623,7 @@ class Toolkit:
                 tickers, self._start_date, self._end_date
             )._get_listing_currencies(),
             benchmark_ticker=self._benchmark_ticker,
+            currency=self._currency,
         )
 
     @property

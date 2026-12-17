@@ -85,14 +85,46 @@ def test_fmp_adjusted_close_is_not_rounded_to_two_decimals():
     # 1 - 0.2775 / 24.87, so the ex-dividend return is 22.18 / (24.87 - 0.2775) - 1.
     shares = pd.Series([24.47, 24.87, 22.18, 22.49], index=days)
     dividends = pd.Series([0.0, 0.0, 0.2775, 0.0], index=days)
-    adjusted = fmp_model._unrounded_adjusted_close(
-        shares, shares.round(2) * 0.99, dividends
-    )
-    assert adjusted.iloc[2:].tolist() == [22.18, 22.49]
+    # FMP's adjusted close also holds a later dividend (1%) and is rounded to cents.
+    fmp_adjusted = (
+        fmp_model.helpers.dividend_adjusted_close(shares, dividends) * 0.99
+    ).round(2)
+    adjusted = fmp_model._unrounded_adjusted_close(shares, fmp_adjusted, dividends)
     assert adjusted.iloc[2] / adjusted.iloc[1] - 1 == pytest.approx(
         22.18 / (24.87 - 0.2775) - 1
     )
     assert adjusted.iloc[1] / adjusted.iloc[0] == pytest.approx(24.87 / 24.47)
+    # The level is FMP's, unrounded.
+    assert adjusted.iloc[2:].tolist() == pytest.approx(
+        [22.18 * 0.99, 22.49 * 0.99], abs=0.005
+    )
+
+
+def test_fmp_adjusted_close_does_not_depend_on_the_end_date():
+    from financetoolkit import fmp_model
+
+    # A quarterly dividend of 0.5 over two years; FMP adjusts for every one of them up to
+    # today and rounds to cents.
+    days = pd.period_range("2015-01-01", periods=730, freq="D")
+    close = pd.Series(40 * 1.0003 ** np.arange(730), index=days)
+    dividends = pd.Series(
+        [0.5 if day.day == 1 and day.month % 3 == 0 else 0.0 for day in days],
+        index=days,
+    )
+    fmp_adjusted = fmp_model.helpers.dividend_adjusted_close(close, dividends).round(2)
+
+    # The prices of a short and a long request reach a year past their end dates.
+    short = fmp_model._unrounded_adjusted_close(
+        close.iloc[:400], fmp_adjusted.iloc[:400], dividends.iloc[:400]
+    )
+    long = fmp_model._unrounded_adjusted_close(close, fmp_adjusted, dividends)
+
+    assert short.iloc[0] == pytest.approx(long.iloc[0], rel=1e-5)
+    assert short.iloc[0] == pytest.approx(fmp_adjusted.iloc[0], abs=0.005)
+    # The returns are those of the close and the dividends in both.
+    pd.testing.assert_series_equal(
+        short.pct_change(), long.iloc[:400].pct_change(), rtol=1e-12
+    )
 
 
 def test_a_return_without_dividends_is_the_price_return(monkeypatch):

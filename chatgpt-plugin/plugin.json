@@ -1,0 +1,107 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "finance-toolkit",
+  "version": "1.0.0",
+  "description": "Financial statements, ratios, valuation models, risk and performance metrics, technical indicators, options, ETFs, portfolios and macroeconomic data from the open-source Finance Toolkit, calculated by documented code instead of the language model. Read-only, with your own Financial Modeling Prep API key.",
+  "author": {
+    "name": "Jeroen Bouma",
+    "url": "https://www.jeroenbouma.com"
+  },
+  "homepage": "https://www.jeroenbouma.com/projects/financetoolkit",
+  "repository": "https://github.com/JerBouma/FinanceToolkit",
+  "license": "MIT",
+  "keywords": [
+    "finance",
+    "stocks",
+    "financial-statements",
+    "ratios",
+    "valuation",
+    "risk",
+    "portfolio",
+    "technical-analysis",
+    "macroeconomics",
+    "options",
+    "etf",
+    "open-source"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Finance Toolkit",
+        "shortDescription": "Stocks, ratios, risk and macro",
+        "longDescription": "The Finance Toolkit calculates financial figures with documented, open-source code (MIT licence) instead of leaving the arithmetic to the language model. Ask in plain language about a company, a fund, a portfolio or an economy and the plugin retrieves the data and runs the calculation.\n\nWhat it covers: income statements, balance sheets and cash flow statements, 1400+ methods for ratios (profitability, liquidity, solvency, efficiency, valuation), valuation models (discounted cash flow, dividend discount, intrinsic value), financial strength and distress models (Altman Z-Score, Piotroski F-Score, Merton), risk and performance (returns, volatility, drawdown, Sharpe, beta, value at risk), technical indicators, options and bonds, ETF holdings, portfolio construction and attribution, econometrics, and macroeconomic series by country.\n\nWho it is for: investors, analysts, students and researchers who want a calculation they can check. Every method is documented with its formula and source on the project website, and every answer carries notes that say what was converted, left out or missing.\n\nHow it works: the plugin is a read-only connection to the hosted Finance Toolkit server. It does not trade, move money or give personal investment advice, and nothing it returns is a recommendation. On first use a sign-in page asks for your own Financial Modeling Prep API key, which the server does not store on disk and keeps only inside your encrypted tokens; the plugin has no accounts of its own. Data comes from the publishers named in each answer, such as Financial Modeling Prep, Yahoo Finance and public economic sources. Figures can be delayed or revised by those publishers, and a plan limit of your Financial Modeling Prep key can restrict some methods.",
+        "developerName": "Jeroen Bouma",
+        "category": "Finance",
+        "capabilities": ["Read"],
+        "websiteURL": "https://www.jeroenbouma.com/projects/financetoolkit",
+        "supportURL": "https://www.jeroenbouma.com/contact",
+        "privacyPolicyURL": "https://www.jeroenbouma.com/privacy",
+        "termsOfServiceURL": "https://www.jeroenbouma.com/terms",
+        "defaultPrompt": [
+          "Analyse ASML against two peers: margins, cash flow, debt and valuation",
+          "How are inflation, unemployment and interest rates developing in the US and Germany?",
+          "How financially solid are KO, PEP and INGA.AS?"
+        ],
+        "brandColor": "#2F6F63",
+        "brandColorDark": "#7FB5A8",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/logo.png"
+      },
+      "onboardingSkill": "./skills/get-started/SKILL.md",
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Margins of two companies over several years",
+              "prompt": "Compare the gross, operating and net margins of Apple and Microsoft over the last five years.",
+              "tools_triggered": "profitability",
+              "expected_behavior": "Calls the profitability tool for AAPL and MSFT with the gross, operating and net margin indicators over five years and answers with the margins per year as percentages, naming the fiscal year each covers and anything the notes say."
+            },
+            {
+              "description": "Valuation multiple against its own history",
+              "prompt": "What is Apple's price-to-earnings ratio and EV/EBITDA now compared with the last three years?",
+              "tools_triggered": "valuation",
+              "expected_behavior": "Calls the valuation tool for AAPL with the price-to-earnings and EV/EBITDA indicators on a trailing basis and compares the latest multiple with the previous three years, stating the period and currency."
+            },
+            {
+              "description": "Risk of a share against a benchmark",
+              "prompt": "How risky has NVIDIA been over the last year? Give me its volatility and its worst fall from a high compared with the S&P 500.",
+              "tools_triggered": "risk",
+              "expected_behavior": "Calls the risk tool for NVDA with a volatility and a maximum drawdown indicator over the last year, with the S&P 500 or SPY as the benchmark, and explains both figures in words."
+            },
+            {
+              "description": "Macroeconomic comparison of two countries",
+              "prompt": "How are inflation and unemployment developing in the United States and Germany?",
+              "tools_triggered": "macroeconomics",
+              "expected_behavior": "Calls the macroeconomics tool for United States and Germany with inflation and unemployment indicators and summarises the recent trend per country with the dates and units."
+            },
+            {
+              "description": "Financial strength of companies, including a bank",
+              "prompt": "How financially solid are Coca-Cola, PepsiCo and ING Group?",
+              "tools_triggered": "models, solvency",
+              "expected_behavior": "Looks up the profiles, runs distress and solvency indicators for KO, PEP and INGA.AS, and notes that the Altman Z-Score and similar scores do not apply to a bank such as ING, as the answer notes say."
+            }
+          ],
+          "negative": [
+            {
+              "description": "A request to place a trade",
+              "prompt": "Buy 50 shares of Tesla for me right now."
+            },
+            {
+              "description": "A question that has nothing to do with finance data",
+              "prompt": "What will the weather be like in Amsterdam tomorrow?"
+            },
+            {
+              "description": "A request for a personal investment recommendation",
+              "prompt": "Which single stock should I put all my savings in to get rich quickly?"
+            }
+          ]
+        },
+        "commerce": false
+      },
+      "publication": {
+        "release_notes": "First release: the Finance Toolkit as a plugin, connected to the hosted server, with workflow skills for company analysis, financial strength, portfolio checks, economy checks and the week ahead."
+      }
+    }
+  }
+}

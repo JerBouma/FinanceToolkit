@@ -908,3 +908,16 @@ def test_a_split_tool_shares_the_descriptions_and_defaults_of_its_module():
         .inputSchema["properties"]["alpha"]["description"]
         .endswith("The tail probability or size of the test, e.g. 0.05.")
     )
+
+
+def test_every_tool_says_explicitly_that_it_only_reads_and_destroys_nothing():
+    """The plugin directory of ChatGPT scans every tool for the three hints as booleans."""
+    tools = asyncio.run(mcp_controller.mcp.list_tools())
+
+    assert tools
+    for tool in tools:
+        hints = tool.annotations
+        assert hints is not None, tool.name
+        assert hints.readOnlyHint is True, tool.name
+        assert hints.destructiveHint is False, tool.name
+        assert isinstance(hints.openWorldHint, bool), tool.name

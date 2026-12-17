@@ -2966,6 +2966,11 @@ class Toolkit:
         Europe, Asia), as companies report them in their filings. The split shows where a company earns its money, and
         so how exposed it is to each region.
 
+        Each breakdown sits under the same year or quarter as the income statement it splits up: the calendar period
+        most of the fiscal period falls in (see "Fiscal periods and calendar periods" on the Toolkit), so NVIDIA's
+        fiscal year ending in January 2025 is 2024. A fiscal period ending after the end date is left out, and with
+        `point_in_time` a breakdown counts from the filing date of its statements, as the statements do.
+
         This data requires a Premium FMP subscription.
 
         Also known as: revenue by region, geographic revenue breakdown.
@@ -3006,13 +3011,13 @@ class Toolkit:
 
         Which returns:
 
-        |              |        2021 |        2022 |       2023 |        2024 |        2025 |
-        |:-------------|------------:|------------:|-----------:|------------:|------------:|
-        | Americas     | 1.53306e+11 | 1.69658e+11 | 1.6256e+11 | 1.67045e+11 | 1.78353e+11 |
-        | Asia Pacific | 2.6356e+10  | 2.9375e+10  | 2.9615e+10 | 3.0658e+10  | 3.3696e+10  |
-        | China        | 6.8366e+10  | 7.42e+10    | 7.2559e+10 | 6.6952e+10  | 6.4377e+10  |
-        | Europe       | 8.9307e+10  | 9.5118e+10  | 9.4294e+10 | 1.01328e+11 | 1.11032e+11 |
-        | Japan        | 2.8482e+10  | 2.5977e+10  | 2.4257e+10 | 2.5052e+10  | 2.8703e+10  |
+        |                      |        2021 |        2022 |       2023 |        2024 |        2025 |
+        |:---------------------|------------:|------------:|-----------:|------------:|------------:|
+        | Americas             | 1.53306e+11 | 1.69658e+11 | 1.6256e+11 | 1.67045e+11 | 1.78353e+11 |
+        | Europe               | 8.9307e+10  | 9.5118e+10  | 9.4294e+10 | 1.01328e+11 | 1.11032e+11 |
+        | Greater China        | 6.8366e+10  | 7.42e+10    | 7.2559e+10 | 6.6952e+10  | 6.4377e+10  |
+        | Japan                | 2.8482e+10  | 2.5977e+10  | 2.4257e+10 | 2.5052e+10  | 2.8703e+10  |
+        | Rest of Asia Pacific | 2.6356e+10  | 2.9375e+10  | 2.9615e+10 | 3.0658e+10  | 3.3696e+10  |
         """
         if not self._api_key:
             logger.error(
@@ -3024,6 +3029,10 @@ class Toolkit:
             return None
 
         if self._revenue_geographic_segmentation.empty or overwrite:
+            if self._point_in_time and self._statistics_statement.empty:
+                # The filing dates of the statements say when each breakdown became public.
+                self.get_balance_sheet_statement()
+
             (
                 self._revenue_geographic_segmentation,
                 self._invalid_tickers,
@@ -3047,7 +3056,13 @@ class Toolkit:
                     end_date=self._end_date,
                     sleep_timer=self._sleep_timer,
                     user_subscription=self._fmp_plan,
+                    fiscal_year_adjustments=self._fiscal_year_adjustments,
                 ),
+            )
+            # A breakdown is filed with the statements of its period, so with point_in_time it
+            # counts from their filing date, like the statements themselves.
+            self._revenue_geographic_segmentation = self._remove_unfiled_periods(
+                self._revenue_geographic_segmentation
             )
 
         if self._remove_invalid_tickers:
@@ -3075,6 +3090,11 @@ class Toolkit:
         The product segments are the split of a company's revenue over its products or business lines (e.g. iPad,
         Advertisement, Windows), as companies report them in their filings. The split shows which products drive the
         revenue and how much a company depends on each of them.
+
+        Each breakdown sits under the same year or quarter as the income statement it splits up: the calendar period
+        most of the fiscal period falls in (see "Fiscal periods and calendar periods" on the Toolkit), so NVIDIA's
+        fiscal year ending in January 2025 is 2024. A fiscal period ending after the end date is left out, and with
+        `point_in_time` a breakdown counts from the filing date of its statements, as the statements do.
 
         This data requires a Premium FMP subscription.
 
@@ -3116,13 +3136,13 @@ class Toolkit:
 
         Which returns:
 
-        |                            |      2021 |       2022 |       2023 |       2024 |        2025 |
-        |:---------------------------|----------:|-----------:|-----------:|-----------:|------------:|
-        | Automotive                 | 5.36e+08  | 5.66e+08   | 9.03e+08   | 1.091e+09  | 1.694e+09   |
-        | Data Center                | 6.696e+09 | 1.0613e+10 | 1.5005e+10 | 4.7525e+10 | 1.15186e+11 |
-        | Gaming                     | 7.759e+09 | 1.2462e+10 | 9.067e+09  | 1.0447e+10 | 1.135e+10   |
-        | Oem And Other              | 6.31e+08  | 1.162e+09  | 4.55e+08   | 3.06e+08   | 3.89e+08    |
-        | Professional Visualization | 1.053e+09 | 2.111e+09  | 1.544e+09  | 1.553e+09  | 1.878e+09   |
+        |                            |       2021 |       2022 |       2023 |        2024 |
+        |:---------------------------|-----------:|-----------:|-----------:|------------:|
+        | Automotive                 | 5.66e+08   | 9.03e+08   | 1.091e+09  | 1.694e+09   |
+        | Data Center                | 1.0613e+10 | 1.5005e+10 | 4.7525e+10 | 1.15186e+11 |
+        | Gaming                     | 1.2462e+10 | 9.067e+09  | 1.0447e+10 | 1.135e+10   |
+        | OEM And Other              | 1.162e+09  | 4.55e+08   | 3.06e+08   | 3.89e+08    |
+        | Professional Visualization | 2.111e+09  | 1.544e+09  | 1.553e+09  | 1.878e+09   |
         """
         if not self._api_key:
             logger.error(
@@ -3134,6 +3154,10 @@ class Toolkit:
             return None
 
         if self._revenue_product_segmentation.empty or overwrite:
+            if self._point_in_time and self._statistics_statement.empty:
+                # The filing dates of the statements say when each breakdown became public.
+                self.get_balance_sheet_statement()
+
             (
                 self._revenue_product_segmentation,
                 self._invalid_tickers,
@@ -3157,7 +3181,13 @@ class Toolkit:
                     end_date=self._end_date,
                     sleep_timer=self._sleep_timer,
                     user_subscription=self._fmp_plan,
+                    fiscal_year_adjustments=self._fiscal_year_adjustments,
                 ),
+            )
+            # A breakdown is filed with the statements of its period, so with point_in_time it
+            # counts from their filing date, like the statements themselves.
+            self._revenue_product_segmentation = self._remove_unfiled_periods(
+                self._revenue_product_segmentation
             )
 
         if self._remove_invalid_tickers:

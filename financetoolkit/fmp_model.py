@@ -1367,10 +1367,15 @@ def get_revenue_segmentation(
     end_date: str | None = None,
     sleep_timer: bool = False,
     user_subscription: str = "Free",
+    fiscal_year_adjustments: dict | None = None,
 ) -> tuple[pd.DataFrame, list[str]]:
     """
     Retrieves revenue segmentation data (geographic or product) for one or multiple companies,
     and returns a DataFrame containing the data.
+
+    The periods are labelled as the financial statements are, with the calendar period most of
+    the fiscal period falls in, so a breakdown sits under the same year or quarter as the
+    statement it splits up.
 
     Args:
         tickers (list[str] | str): A single ticker or a list of company tickers.
@@ -1378,10 +1383,13 @@ def get_revenue_segmentation(
         api_key (str): API key for the financial data provider.
         quarter (bool): Whether to retrieve quarterly data. Defaults to False (annual data).
         start_date (str): The start date to filter data with.
-        end_date (str): The end date to filter data with.
+        end_date (str): The end date to filter data with: a fiscal period ending after it is left out.
         sleep_timer (bool): Whether to set a sleep timer when the rate limit is reached. Note that this only works
         if you have a Premium subscription (Starter or higher) from FinancialModelingPrep. Defaults to False.
         user_subscription (str): The subscription type of the user. Defaults to "Free".
+        fiscal_year_adjustments (dict | None, optional): The registry of relabelled fiscal periods per ticker,
+            filled as for the statements (see `helpers.convert_period_end_dates_to_calendar_periods`).
+            Defaults to None.
 
     Returns:
         tuple[pd.DataFrame, list[str]]: A DataFrame containing the financial statement data and the list of
@@ -1413,17 +1421,48 @@ def get_revenue_segmentation(
                         [revenue_segmentation, pd.DataFrame(period_data_dict)], axis=1
                     )
 
-                if quarter:
-                    revenue_segmentation.columns = pd.PeriodIndex(
-                        revenue_segmentation.columns, freq="Q"
-                    )
-                else:
-                    revenue_segmentation.columns = pd.PeriodIndex(
-                        revenue_segmentation.columns, freq="Y"
-                    )
+                # Most recent period first, as the statements are, so that of two periods in
+                # one calendar period the most recent is the one kept below.
+                period_end_dates = pd.to_datetime(
+                    pd.Series(revenue_segmentation.columns)
+                )
+                order = period_end_dates.sort_values(ascending=False).index
+                revenue_segmentation = revenue_segmentation.iloc[:, order]
+                period_end_dates = period_end_dates[order]
+
+                # A fiscal period that ends after the end date was not over then (Apple's
+                # fiscal 2025 ends in September 2025), as for the statements.
+                if end_date:
+                    known = (period_end_dates <= pd.Timestamp(end_date)).to_numpy()
+                    revenue_segmentation = revenue_segmentation.loc[:, known]
+                    period_end_dates = period_end_dates[known]
+
+                # Labelled as the statements are: the calendar period holding most of the fiscal
+                # period, with a period ending in the first days of a month counted in the month
+                # before. That also gives a breakdown dated a day or two from its statement
+                # (Johnson & Johnson's 2 January 2021 against 3 January 2021) the same label.
+                labels = helpers.convert_period_end_dates_to_calendar_periods(
+                    period_end_dates=period_end_dates,
+                    quarter=quarter,
+                    ticker=ticker,
+                    fiscal_year_adjustments=fiscal_year_adjustments,
+                )
+                revenue_segmentation.columns = labels
 
                 if revenue_segmentation.columns.duplicated().any():
-                    # Duplicate statements for one period are equal, so one copy can be dropped.
+                    # Two fiscal periods in one calendar period (after a change of fiscal year
+                    # end): the most recent is kept, as for the statements.
+                    for label in labels[labels.duplicated()].unique():
+                        end_dates = period_end_dates[(labels == label)]
+                        logger.warning(
+                            "%s reports the %s segmentation of the fiscal periods ending %s in "
+                            "one calendar period (%s). Only the period ending %s is kept.",
+                            ticker,
+                            method,
+                            ", ".join(str(date.date()) for date in end_dates),
+                            label,
+                            end_dates.iloc[0].date(),
+                        )
                     revenue_segmentation = revenue_segmentation.loc[
                         :, ~revenue_segmentation.columns.duplicated()
                     ]
@@ -1471,9 +1510,9 @@ def get_revenue_segmentation(
             "Non Us": "Non-US",
             "Americas Segment": "Americas",
             "Europe Segment": "Europe",
-            "Greater China Segment": "China",
+            "Greater China Segment": "Greater China",
             "Japan Segment": "Japan",
-            "Rest of Asia Pacific Segment": "Asia Pacific",
+            "Rest of Asia Pacific Segment": "Rest of Asia Pacific",
             "Asia-Pacific": "Asia Pacific",
             "J P": "Japan",
             "North America Segment": "North America",

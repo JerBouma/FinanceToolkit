@@ -1,5 +1,7 @@
 # ruff: noqa
 """Toolkit Controller Tests""" ""
+import inspect
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -67,6 +69,139 @@ def test_toolkit_cash(recorder):
     recorder.capture(toolkit.get_cash_flow_statement())
     recorder.capture(toolkit.get_cash_flow_statement(growth=True))
     recorder.capture(toolkit.get_cash_flow_statement(growth=True, lag=[1, 2, 3]))
+
+
+def test_toolkit_common_size_statements(recorder):
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        balance=balance_dataset,
+        income=income_dataset,
+        cash=cash_dataset,
+        convert_currency=False,
+        start_date="2019-12-31",
+        end_date="2023-01-01",
+        sleep_timer=False,
+    )
+
+    recorder.capture(toolkit.get_balance_sheet_statement(common_size=True))
+    recorder.capture(toolkit.get_income_statement(common_size=True))
+    recorder.capture(toolkit.get_income_statement(common_size=True, trailing=2))
+    recorder.capture(toolkit.get_cash_flow_statement(common_size=True))
+    recorder.capture(toolkit.get_cash_flow_statement(common_size=True, trailing=2))
+
+
+def test_toolkit_common_size_shares_are_lines_over_their_base():
+    """Each line is divided by the revenue (income, cash flow) or total assets (balance sheet) of its ticker and period."""
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        balance=balance_dataset,
+        income=income_dataset,
+        cash=cash_dataset,
+        convert_currency=False,
+        start_date="2017-12-31",
+        end_date="2023-01-01",
+        sleep_timer=False,
+    )
+
+    income = toolkit.get_income_statement(rounding=12)
+    trailing_income = toolkit.get_income_statement(trailing=2, rounding=12)
+    balance = toolkit.get_balance_sheet_statement(rounding=12)
+    cash = toolkit.get_cash_flow_statement(rounding=12)
+    trailing_cash = toolkit.get_cash_flow_statement(trailing=2, rounding=12)
+
+    for ticker in ["AAPL", "MSFT"]:
+        revenue = income.loc[ticker].loc["Revenue"]
+        trailing_revenue = trailing_income.loc[ticker].loc["Revenue"]
+
+        shares = toolkit.get_income_statement(common_size=True, rounding=12).loc[ticker]
+        assert shares.loc["Revenue"].eq(1).all()
+        pd.testing.assert_series_equal(
+            shares.loc["Cost of Goods Sold"],
+            income.loc[ticker].loc["Cost of Goods Sold"] / revenue,
+            check_names=False,
+        )
+        # Share counts and per-share figures are no amounts, so they are left out.
+        assert not shares.index.isin(["EPS", "Weighted Average Shares"]).any()
+
+        trailing_shares = toolkit.get_income_statement(
+            common_size=True, trailing=2, rounding=12
+        ).loc[ticker]
+        pd.testing.assert_series_equal(
+            trailing_shares.loc["Net Income"],
+            trailing_income.loc[ticker].loc["Net Income"] / trailing_revenue,
+            check_names=False,
+        )
+
+        shares = toolkit.get_balance_sheet_statement(common_size=True, rounding=12).loc[
+            ticker
+        ]
+        assert shares.loc["Total Assets"].eq(1).all()
+        pd.testing.assert_series_equal(
+            shares.loc["Total Equity"],
+            balance.loc[ticker].loc["Total Equity"]
+            / balance.loc[ticker].loc["Total Assets"],
+            check_names=False,
+        )
+
+        shares = toolkit.get_cash_flow_statement(common_size=True, rounding=12).loc[
+            ticker
+        ]
+        pd.testing.assert_series_equal(
+            shares.loc["Free Cash Flow"],
+            cash.loc[ticker].loc["Free Cash Flow"] / revenue.reindex(cash.columns),
+            check_names=False,
+        )
+
+        trailing_shares = toolkit.get_cash_flow_statement(
+            common_size=True, trailing=2, rounding=12
+        ).loc[ticker]
+        pd.testing.assert_series_equal(
+            trailing_shares.loc["Operating Cash Flow"],
+            trailing_cash.loc[ticker].loc["Operating Cash Flow"]
+            / trailing_revenue.reindex(cash.columns),
+            check_names=False,
+        )
+
+
+def test_toolkit_common_size_without_a_base_is_nan():
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        income=income_dataset,
+        convert_currency=False,
+        start_date="2019-12-31",
+        end_date="2023-01-01",
+        sleep_timer=False,
+    )
+    income = toolkit._income_statement.copy()
+    period = income.columns[-1]
+    income.loc[("AAPL", "Revenue"), period] = 0
+    toolkit._income_statement = income
+
+    shares = toolkit.get_income_statement(common_size=True)
+
+    assert shares.loc["AAPL"][period].isna().all()
+    assert shares.loc["MSFT"][period].notna().any()
+
+
+def test_toolkit_common_size_refuses_growth():
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        balance=balance_dataset,
+        income=income_dataset,
+        cash=cash_dataset,
+        convert_currency=False,
+        start_date="2019-12-31",
+        end_date="2023-01-01",
+        sleep_timer=False,
+    )
+
+    for method in (
+        toolkit.get_balance_sheet_statement,
+        toolkit.get_income_statement,
+        toolkit.get_cash_flow_statement,
+    ):
+        with pytest.raises(InvalidArgumentError, match="transform='diff'"):
+            method(common_size=True, growth=True)
 
 
 def test_toolkit_historical(recorder):
@@ -2750,3 +2885,36 @@ def test_the_first_days_of_a_range_take_the_last_quote_before_it(monkeypatch, ca
     assert np.allclose(on_trading_days.iloc[:3], 2 * np.expm1(0.04 / 2))
     assert np.allclose(on_trading_days.iloc[3:], 2 * np.expm1(0.02 / 2))
     assert "starts on" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    "method",
+    [
+        Toolkit.get_balance_sheet_statement,
+        Toolkit.get_income_statement,
+        Toolkit.get_cash_flow_statement,
+    ],
+)
+def test_common_size_is_the_last_parameter_so_positional_calls_keep_working(method):
+    assert list(inspect.signature(method).parameters)[-1] == "common_size"
+
+
+@pytest.mark.parametrize(
+    "method",
+    ["get_balance_sheet_statement", "get_income_statement", "get_cash_flow_statement"],
+)
+def test_common_size_of_a_statement_that_is_not_available_is_empty(method):
+    toolkit = Toolkit(
+        tickers=["AAPL"],
+        balance=balance_dataset,
+        income=income_dataset,
+        cash=cash_dataset,
+        convert_currency=False,
+        sleep_timer=False,
+    )
+    # Supplied statements are never downloaded again, so these stay empty.
+    toolkit._balance_sheet_statement = pd.DataFrame()
+    toolkit._income_statement = pd.DataFrame()
+    toolkit._cash_flow_statement = pd.DataFrame()
+
+    assert getattr(toolkit, method)(common_size=True).empty

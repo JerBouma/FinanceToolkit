@@ -20,7 +20,7 @@ from financetoolkit.utilities import logger_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,
-    get_request_failures,
+    count_request_failures,
     handle_errors,
 )
 from financetoolkit.utilities.sources_model import track_sources
@@ -131,6 +131,8 @@ class OptionsBase:
         |            295 |  0      |      -0      | 0      | -0      | 0      |   -0      | 201.877  |  0      |       0      |  0      |  -0      |  0      |  0      | -0      | 0      |  0      |  0      | -0      |   0      |
         """
         self._tickers = tickers
+        # The tickers without expiries after a failed request, which are not known to list no options.
+        self._unreached_tickers: set[str] = set()
         self._daily_historical_source = daily_historical
         self._annual_historical_source = annual_historical
         self._risk_free_rate_source = risk_free_rate
@@ -454,12 +456,13 @@ class OptionsBase:
     def _expiration_dates(self) -> dict[str, list[str]]:
         """The expiration dates Yahoo Finance lists for each ticker, as each has its own."""
         dates: dict[str, list[str]] = {}
-        # The tickers without expiries after a failed request, which are not known to list no options.
-        self._unreached_tickers = set()
         for ticker in self._tickers:
-            failures_before = get_request_failures()
-            dates[ticker] = options_model.get_option_expiry_dates(ticker=ticker)
-            if not dates[ticker] and get_request_failures() != failures_before:
+            with count_request_failures() as failed_requests:
+                dates[ticker] = options_model.get_option_expiry_dates(ticker=ticker)
+            # Without expiries after a failed request, a ticker is not known to list no options.
+            if dates[ticker] or not failed_requests():
+                self._unreached_tickers.discard(ticker)
+            else:
                 self._unreached_tickers.add(ticker)
         return dates
 

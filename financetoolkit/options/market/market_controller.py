@@ -19,7 +19,7 @@ from financetoolkit.utilities import logger_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,
-    get_request_failures,
+    count_request_failures,
     handle_errors,
     validate_window,
 )
@@ -174,15 +174,15 @@ class MarketOptions:
     ) -> list[str]:
         """The expiries of a ticker to use: as given, otherwise the nearest ones."""
         validate_window("number_of_expirations", number_of_expirations)
-        failures_before = get_request_failures()
-        available = options_model.get_option_expiry_dates(ticker)
+        with count_request_failures() as failed_requests:
+            available = options_model.get_option_expiry_dates(ticker)
         if not available:
             # Said here, as a ticker without expiries is otherwise left out without a word;
             # after a failed request (a timeout, a rate limit) it is not known that there are none.
             logger.warning(
                 "No options data is available for %s, so it is left out: %s.",
                 ticker,
-                no_options_reason(get_request_failures() != failures_before),
+                no_options_reason(bool(failed_requests())),
             )
             return []
         if expiration_dates is not None:

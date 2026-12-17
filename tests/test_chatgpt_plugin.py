@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+import re
 import zipfile
 from pathlib import Path
 
@@ -36,10 +37,12 @@ def test_every_prompt_of_the_server_is_a_skill_with_its_calls(plugin_build):
     }
     for prompt in config["prompts"]:
         text = skills[f"skills/{prompt['name'].replace('_', '-')}/SKILL.md"]
-        # The first call of the prompt is in the skill, and no placeholder is left unfilled.
-        first_call = " ".join(prompt["text"].split()).split(" 1. ")[1].split(" ")[0]
-        assert first_call in text
-        assert "{" not in text.split("---", 2)[2].replace("{'", "")
+        steps = re.split(r"\s(?=\d+\. )", " ".join(prompt["text"].split()))[1:]
+        # Every numbered step of the prompt is in the skill, in order, and no placeholder is left.
+        position = 0
+        for step in steps:
+            position = text.index(step.split()[1], position)
+        assert re.search(r"\{\w+\}", text) is None
 
 
 def test_the_zip_has_the_plugin_at_its_root_and_readable_files(plugin_build, tmp_path):
@@ -123,3 +126,28 @@ def test_the_codex_format_has_the_same_content_in_the_places_the_codex_format_re
         ]
     )
     assert manifest["interface"]["logo"].removeprefix("./") in codex
+
+
+def test_a_malformed_colour_is_a_problem_and_no_crash(plugin_build):
+    package = plugin_build.files()
+    manifest = json.loads(package["plugin.json"])
+    manifest["extensions"]["com.openai"]["interface"]["brandColor"] = "teal"
+    del manifest["extensions"]["com.openai"]["interface"]["brandColorDark"]
+
+    problems = plugin_build.validate(
+        {**package, "plugin.json": json.dumps(manifest).encode()}
+    )
+
+    assert "brandColor format" in problems and "brandColorDark format" in problems
+
+
+def test_numbered_steps_split_in_sequence_only(plugin_build):
+    text = "Do this. 1. Take limit=-5. 2. Use top 5. 3. Finish. Then say so."
+
+    assert plugin_build.numbered_steps(text).split("\n\n") == [
+        "Do this.",
+        "1. Take limit=-5.",
+        "2. Use top 5.",
+        "3. Finish.",
+        "Then say so.",
+    ]

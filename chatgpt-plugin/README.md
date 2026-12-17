@@ -16,8 +16,8 @@ The package that is uploaded to ChatGPT's plugin directory. It holds no server o
 python chatgpt-plugin/build.py finance-toolkit-plugin.zip
 ```
 
-The build checks the package against the rules of the submission (names, lengths, HTTPS URLs, icons, skills, test cases) and only writes the ZIP when it passes. Raise `version` in `plugin.json` for every new upload.
+This writes the portable-format ZIP and, next to it, `finance-toolkit-plugin-codex-format.zip`: the same package in the Codex format (`.codex-plugin/plugin.json` and `.mcp.json`), to upload instead when the dashboard refuses the first. The build checks the package against the rules of the submission (names, lengths, HTTPS URLs, icons, skills, test cases) and only writes the ZIP when it passes. Raise `version` in `plugin.json` for every new upload.
 
 ## Outside the ZIP
 
-These belong in the dashboard, not in the package: the reviewer's sign-in details (a working Financial Modeling Prep API key), the demo recording URL and the domain verification. The verification token is served by the server from `/.well-known/openai-apps-challenge` once `FT_MCP_OPENAI_APPS_CHALLENGE` is set on it.
+These belong in the dashboard, not in the package: the reviewer's sign-in details (a working Financial Modeling Prep API key), the demo recording URL and the domain verification. The verification token is served by the server from `/.well-known/openai-apps-challenge` once `FT_MCP_OPENAI_APPS_CHALLENGE` is set on it; the server reads the variable at start, so it needs a restart.

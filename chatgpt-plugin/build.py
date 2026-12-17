@@ -40,6 +40,19 @@ def skill_name(prompt_name: str) -> str:
     return prompt_name.replace("_", "-")
 
 
+def numbered_steps(text: str) -> str:
+    """Puts each numbered step ("1. ", "2. ", ...) of a prompt on its own paragraph, in sequence only."""
+    position = 0
+    number = 1
+    while (found := text.find(f" {number}. ", position)) != -1:
+        text = f"{text[:found]}\n\n{text[found + 1:]}"
+        position = found + 3
+        number += 1
+    # The closing instruction ("Then write ...") after the last step is a paragraph of its own.
+    head, last = text[:position], text[position:]
+    return head + last.replace(". Then ", ".\n\nThen ", 1)
+
+
 def skill_text(prompt: dict, rules: str) -> str:
     """
     The SKILL.md of a server prompt: what it is for, the inputs to ask the user for, the calls to
@@ -68,22 +81,24 @@ def skill_text(prompt: dict, rules: str) -> str:
         f"- `{argument['name']}`: {' '.join(argument['description'].split())}"
         for argument in arguments
     )
+    example = "; ".join(
+        f"{name} = {value}" for name, value in defaults.items() if value
+    )
+    if example:
+        inputs += f"\n\nExample inputs when none are given: {example}."
     steps = " ".join(prompt["text"].split())
     steps = re.sub(r"\{(\w+)\}", lambda match: f"<{match.group(1)}>", steps)
-    steps = re.sub(r"\s(\d+)\. ", r"\n\n\1. ", steps)
-    steps = steps.replace(". Then ", ".\n\nThen ")
+    steps = numbered_steps(steps)
     notes = " ".join(rules.split()).removeprefix("Rules for the answer: ")
     notes = notes[:1].upper() + notes[1:]
     title = prompt.get("title") or prompt["name"]
     return (
         f"---\n{front}---\n\n# {title}\n\n"
-        f"## Inputs\n\nAsk the user for these; when one is left out, use the example given or pick as described.\n\n{inputs}\n\n"
+        "## Inputs\n\nAsk the user for these; when one is left out, use the example given "
+        f"or pick as described.\n\n{inputs}\n\n"
         "## Calls\n\nA call written as `valuation get_price_to_earnings_ratio` is the tool `valuation` with "
         f"`indicator='get_price_to_earnings_ratio'`; the other values are its arguments.\n\n{steps}\n\n"
         f"## Rules for the answer\n\n{notes}\n"
-        f"\nExample inputs when none are given: "
-        + "; ".join(f"{name} = {value}" for name, value in defaults.items() if value)
-        + ".\n"
     )
 
 
@@ -281,18 +296,12 @@ def validate(package: dict[str, bytes]) -> list[str]:
             0 < len(prompt) <= 128 and "@" not in prompt,
             f"default prompt: {prompt[:30]}",
         )
-    check(
-        contrast(interface.get("brandColor", "#000000"), "#FFFFFF") >= 2,
-        "brandColor contrast with white",
-    )
-    check(
-        contrast(interface.get("brandColorDark", "#FFFFFF"), "#212121") >= 2,
-        "brandColorDark contrast with #212121",
-    )
-    for field in ("brandColor", "brandColorDark"):
-        check(
-            bool(COLOR_PATTERN.fullmatch(interface.get(field, ""))), f"{field} format"
-        )
+    for field, background in (("brandColor", "#FFFFFF"), ("brandColorDark", "#212121")):
+        color = interface.get(field, "")
+        if not isinstance(color, str) or not COLOR_PATTERN.fullmatch(color):
+            problems.append(f"{field} format")
+            continue
+        check(contrast(color, background) >= 2, f"{field} contrast with {background}")
     for field in ("logo", "composerIcon"):
         path = interface.get(field, "")
         check(path.startswith("./"), f"{field} path starts with ./")
@@ -424,10 +433,9 @@ if __name__ == "__main__":
     target = (
         Path(sys.argv[1]) if len(sys.argv) > 1 else Path("finance-toolkit-plugin.zip")
     )
-    found = build(target) or build(
-        target.with_name(f"{target.stem}-codex-format.zip"), codex_format=True
-    )
+    twin = target.with_name(f"{target.stem}-codex-format.zip")
+    found = build(target) + build(twin, codex_format=True)
     for problem in found:
         print("PROBLEM:", problem)
-    print(f"{target} and its Codex-format twin written" if not found else "not written")
+    print("not written" if found else f"{target} and {twin} written")
     sys.exit(1 if found else 0)

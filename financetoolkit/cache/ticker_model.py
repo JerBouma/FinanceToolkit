@@ -249,12 +249,18 @@ def collect_per_ticker(
                     )
 
         # Events that need not happen (a company that did not split) are none, not
-        # missing data.
-        if dataset in EVENT_DATASETS:
+        # missing data, but only when the source answered: after a failed request they
+        # are unavailable like any other dataset.
+        absent = [
+            ticker
+            for ticker in without_data
+            if answered or ticker not in missing_tickers
+        ]
+        if dataset in EVENT_DATASETS and absent:
             dates = parameters or {}
             logger.warning(
                 "%s had no %s%s.",
-                ", ".join(without_data),
+                ", ".join(absent),
                 EVENT_DATASETS[dataset],
                 (
                     f" between {dates['start_date']} and {dates['end_date']}"
@@ -262,7 +268,8 @@ def collect_per_ticker(
                     else ""
                 ),
             )
-        else:
+            without_data = [ticker for ticker in without_data if ticker not in absent]
+        if without_data:
             logger.warning(
                 "No %s data is available for %s.",
                 dataset.removesuffix("_selection").replace("_", " "),

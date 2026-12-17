@@ -18,7 +18,11 @@ from financetoolkit.ratios import valuation_model
 from financetoolkit.risk.helpers import get_observations_per_year
 from financetoolkit.utilities import logger_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
-from financetoolkit.utilities.error_model import InvalidArgumentError, handle_errors
+from financetoolkit.utilities.error_model import (
+    InvalidArgumentError,
+    get_request_failures,
+    handle_errors,
+)
 from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import apply_rounding
 
@@ -449,10 +453,15 @@ class OptionsBase:
 
     def _expiration_dates(self) -> dict[str, list[str]]:
         """The expiration dates Yahoo Finance lists for each ticker, as each has its own."""
-        return {
-            ticker: options_model.get_option_expiry_dates(ticker=ticker)
-            for ticker in self._tickers
-        }
+        dates: dict[str, list[str]] = {}
+        # The tickers without expiries after a failed request, which are not known to list no options.
+        self._unreached_tickers = set()
+        for ticker in self._tickers:
+            failures_before = get_request_failures()
+            dates[ticker] = options_model.get_option_expiry_dates(ticker=ticker)
+            if not dates[ticker] and get_request_failures() != failures_before:
+                self._unreached_tickers.add(ticker)
+        return dates
 
     def _all_expiration_dates(self, shared_first: bool = False) -> list[str]:
         """
@@ -604,8 +613,8 @@ class OptionsBase:
                 f"No options data is available for {ticker} expiring on {expiration_date}, so it is left out. "
                 f"Its expiration dates are {', '.join(available)}."
                 if available
-                else f"No options data is available for {ticker}, so it is left out: Yahoo Finance lists no "
-                "options of it."
+                else f"No options data is available for {ticker}, so it is left out: "
+                f"{helpers.no_options_reason(ticker in self._unreached_tickers)}."
             )
 
         chains = [

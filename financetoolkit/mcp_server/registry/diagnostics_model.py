@@ -467,7 +467,7 @@ def _expiry_notes_per_ticker(notes: list[str]) -> list[str]:
         elif all(NO_EXPIRATIONS in expiry["error"] for expiry in expiries):
             combined.append(
                 f"No options data is available for {match['ticker']}, so it is left out: "
-                "Yahoo Finance lists no options of it."
+                "Yahoo Finance returned no options for it."
             )
         else:
             dates = [expiry["date"] for expiry in expiries]

@@ -2900,3 +2900,53 @@ def test_a_ticker_without_listed_options_is_named_once(
         )
         == 1
     )
+
+
+def test_a_failed_request_for_expiries_is_no_confirmed_absence_of_options(
+    options_module, chains, monkeypatch, caplog
+):
+    from financetoolkit.options import options_model
+    from financetoolkit.utilities import error_model
+
+    def failing(ticker):
+        if ticker == "AAPL":
+            return EXPIRY_DATES["AAPL"]
+        # A timeout or rate limit: Yahoo Finance returns no dates and the request is reported as failed.
+        error_model.report_request_failure()
+        return []
+
+    monkeypatch.setattr(options_model, "get_option_expiry_dates", failing)
+
+    with caplog.at_level("WARNING"):
+        options_module.get_option_chains()
+
+    assert "Yahoo Finance could not be reached for its option expiries" in caplog.text
+    assert "lists no options of it" not in caplog.text
+
+
+def test_a_failed_expiry_request_is_not_named_as_a_ticker_without_options(
+    option_market, monkeypatch, caplog
+):
+    from financetoolkit.options import options_model  # noqa: PLC0415
+    from financetoolkit.utilities import error_model  # noqa: PLC0415
+
+    module, _ = option_market
+    listed = options_model.get_option_expiry_dates(module._tickers[0])
+    unreached = module._tickers[-1]
+
+    def expiries(ticker):
+        if ticker != unreached:
+            return listed
+        error_model.report_request_failure()
+        return []
+
+    monkeypatch.setattr(options_model, "get_option_expiry_dates", expiries)
+
+    with caplog.at_level("WARNING"):
+        module.get_put_call_ratio()
+
+    assert (
+        f"No options data is available for {unreached}, so it is left out: Yahoo "
+        "Finance could not be reached for its option expiries." in caplog.text
+    )
+    assert "lists no options of it" not in caplog.text

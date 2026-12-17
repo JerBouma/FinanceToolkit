@@ -838,6 +838,50 @@ def test_point_in_time_keeps_the_periods_with_filing_dates(monkeypatch, known_fm
     assert revenue.loc["MSFT"].notna().all()
 
 
+def test_point_in_time_revenue_segments_count_from_the_filing_of_their_statements(
+    monkeypatch, known_fmp_plan
+):
+    # AAPL has a filing date for 2022 only, MSFT for every year.
+    statistics = pd.DataFrame(
+        [
+            [None, None, "2023-02-02 18:30:00"],
+            ["2021-01-20", "2022-01-20", "2023-01-20"],
+        ],
+        index=pd.MultiIndex.from_tuples(
+            [("AAPL", "Accepted Date"), ("MSFT", "Filing Date")]
+        ),
+        columns=["2020", "2021", "2022"],
+    )
+    segments = pd.DataFrame(
+        [[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]],
+        index=pd.MultiIndex.from_tuples([("AAPL", "iPhone"), ("MSFT", "Windows")]),
+        columns=pd.PeriodIndex(["2020", "2021", "2022"], freq="Y"),
+    )
+
+    for end_date, aapl in (
+        ("2023-06-30", [np.nan, np.nan, 3.0]),
+        ("2023-02-02", [np.nan, np.nan, np.nan]),
+    ):
+        toolkit = _point_in_time_toolkit(monkeypatch, statistics, end_date)
+        toolkit._api_key = "KEY"
+        monkeypatch.setattr(
+            toolkit,
+            "_collect_per_ticker",
+            lambda **kwargs: (segments.copy(), []),  # noqa: ARG005
+        )
+
+        for breakdown in (
+            toolkit.get_revenue_product_segmentation(),
+            toolkit.get_revenue_geographic_segmentation(),
+        ):
+            # AAPL's 2022 was accepted after the close of 2 February 2023, so it is public
+            # from the 3rd; MSFT had filed every year by then.
+            assert breakdown.loc[("MSFT", "Windows")].tolist() == [4.0, 5.0, 6.0]
+            np.testing.assert_array_equal(
+                breakdown.loc[("AAPL", "iPhone")].to_numpy(), aapl
+            )
+
+
 def test_point_in_time_leaves_out_supplied_statements(caplog):
     toolkit = Toolkit(
         tickers=["AAPL", "MSFT"],

@@ -8,6 +8,13 @@ services:
   finance-toolkit-mcp:
     build: .
     restart: unless-stopped
+    # The request logs (client IP, path, status) rotate: at most three files of 10 MB, so
+    # they cover the most recent requests only, as the privacy policy states.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     ports:
       - "8000:8000"
     environment:
@@ -18,6 +25,9 @@ services:
       # 1 counts the tool calls and publishes the totals at /stats; the counts are kept
       # in mcp_stats.json on the volume below. Off by default.
       FT_MCP_ANALYTICS: "${FT_MCP_ANALYTICS:-0}"
+      # The token that ChatGPT's plugin directory asks to be served at
+      # /.well-known/openai-apps-challenge to verify the domain. Not served when empty.
+      FT_MCP_OPENAI_APPS_CHALLENGE: "${FT_MCP_OPENAI_APPS_CHALLENGE:-}"
       # The addresses of the reverse proxy in front of the server (comma-separated, CIDR
       # ranges allowed), whose X-Forwarded-For header names the client. Requests from any
       # other address are taken at face value. 127.0.0.1 by default.

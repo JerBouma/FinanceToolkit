@@ -13,7 +13,11 @@ from financetoolkit.portfolio.construction.optimization import (
     estimation_model,
     optimization_model,
 )
-from financetoolkit.portfolio.helpers import BENCHMARK_TICKER, PORTFOLIO_TICKER
+from financetoolkit.portfolio.helpers import (
+    BENCHMARK_TICKER,
+    PORTFOLIO_TICKER,
+    check_weight_assets,
+)
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,
@@ -6025,11 +6029,7 @@ class OptimizationConstruction:
             given = latest.iloc[-1].reindex(assets).fillna(0).astype(float)
         else:
             given = pd.Series(weights, dtype=float)
-            unknown = [asset for asset in given.index if asset not in assets]
-            if unknown:
-                raise InvalidArgumentError(
-                    f"The weights name assets that are not loaded: {', '.join(unknown)}."
-                )
+            check_weight_assets(given.index, assets, self._benchmark_name)
             given = given.reindex(assets, fill_value=0.0)
         table = optimization_model.get_weight_limit_check(
             given,

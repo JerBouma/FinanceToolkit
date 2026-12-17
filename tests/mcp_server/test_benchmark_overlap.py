@@ -131,3 +131,47 @@ def test_a_chosen_benchmark_asked_as_a_ticker_is_kept(toolkit_calls):
     )
 
     assert toolkit_calls == ["SPY"]
+
+
+def test_a_portfolio_says_the_benchmark_is_no_asset_of_it(monkeypatch):
+    def exposure(self, module_name, method_name, category, **kwargs):  # noqa: ARG001
+        # The Toolkit leaves SPY out of the tickers and shows it beside the portfolio.
+        return pd.DataFrame(
+            {"Exposure": [1.0], "Benchmark Exposure": [0.35]},
+            index=pd.Index(["Technology"], name="metric"),
+        )
+
+    monkeypatch.setattr(ToolkitProvider, "call_method", exposure)
+
+    answer = json.loads(
+        call(
+            "portfolio",
+            {
+                "indicator": "get_look_through_exposure",
+                "tickers": "AAPL,SPY",
+                "benchmark_ticker": "SPY",
+            },
+        )
+    )
+
+    benchmark_notes = [note for note in answer["_notes"] if "benchmark" in note]
+    assert benchmark_notes == [
+        "SPY is the benchmark, so it is left out as a ticker, also as an asset of a "
+        "portfolio of the tickers; set benchmark_ticker to another ticker, or to None, "
+        "to include it."
+    ]
+
+
+def test_a_benchmark_metric_keeps_where_the_benchmark_data_went(monkeypatch):
+    def beta(self, module_name, method_name, category, **kwargs):  # noqa: ARG001
+        return pd.DataFrame({"NVDA": [1.5], "Benchmark": [1.0]}, index=["2026"])
+
+    monkeypatch.setattr(ToolkitProvider, "call_method", beta)
+
+    answer = call(
+        "performance",
+        {"indicator": "get_beta", "tickers": "NVDA,SPY", "benchmark_ticker": "SPY"},
+    )
+
+    assert "its data is reported under 'Benchmark'" in answer
+    assert "left out as a ticker" not in answer

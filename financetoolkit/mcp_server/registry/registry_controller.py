@@ -5101,25 +5101,30 @@ class ToolRegistry:
                 # A note on how the benchmark was chosen only confuses an answer that has
                 # no benchmark in it, such as an ETF's holdings. The days a ticker did not
                 # trade stay named, as another ticker traded on them.
-                if not _mentions_benchmark(result):
+                mentions_benchmark = _mentions_benchmark(result)
+                if not mentions_benchmark:
                     notes = [
                         note
                         for note in notes
                         if "the benchmark" not in note or note in filled_days
                     ]
-                    requested = {ticker.upper() for ticker in tickers or []}
-                    # A requested ticker that is the benchmark is then simply absent, which needs saying; as the only ticker it is kept (with another benchmark).  # noqa: E501
-                    if (
-                        benchmark_ticker
-                        and benchmark_ticker.upper() in requested
-                        and len(requested) > 1
-                        and isinstance(result, pd.DataFrame | pd.Series)
-                        and benchmark_ticker not in _labels(result)
-                    ):
-                        notes.append(
-                            f"{benchmark_ticker} is the benchmark, so it is left out as a "
-                            "ticker; set benchmark_ticker to another ticker to include it."
-                        )
+                # A requested ticker that is the benchmark is then simply absent, which needs saying; as the only ticker it is kept (with another benchmark).  # noqa: E501
+                # A portfolio's answer can show the benchmark beside it (a benchmark exposure), while the
+                # ticker is still no asset of the portfolio, so it says so in place of where the data went.  # noqa: E501
+                requested = {ticker.upper() for ticker in tickers or []}
+                if (
+                    (not mentions_benchmark or dispatch_module == "portfolio")
+                    and benchmark_ticker
+                    and benchmark_ticker.upper() in requested
+                    and len(requested) > 1
+                    and isinstance(result, pd.DataFrame | pd.Series)
+                    and benchmark_ticker not in _labels(result)
+                ):
+                    _, reported_note = resolve_benchmark_ticker(
+                        tickers or [], benchmark_ticker
+                    )
+                    notes = [note for note in notes if note != reported_note]
+                    notes.append(validation_model.benchmark_left_out(benchmark_ticker))
                 reason = summarize_reasons(call_messages, qualifiers)
                 answer_outcome: list[str] = []
                 formatted = format_result(

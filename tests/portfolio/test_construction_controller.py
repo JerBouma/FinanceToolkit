@@ -3165,3 +3165,22 @@ def test_the_weights_of_an_optimizer_pass_a_check_of_its_limits(test_toolkit):
         "Weight AAPL": "20 percentage points over",
         "Sector Technology": "30 percentage points over",
     }
+
+
+def test_weights_naming_the_benchmark_say_it_is_left_out(test_toolkit):
+    construction = _offline_construction(test_toolkit)
+    construction._benchmark_name = "SPY"
+    reason = (
+        r"not loaded: SPY\. SPY is the benchmark, so it is left out as a ticker, also as "
+        r"an asset of a portfolio of the tickers; set benchmark_ticker to another ticker"
+    )
+
+    with pytest.raises(InvalidArgumentError, match=reason):
+        construction.get_risk_contributions(weights={"AAPL": 0.5, "SPY": 0.5})
+    with pytest.raises(InvalidArgumentError, match=reason):
+        construction.get_weight_limit_check(weights={"AAPL": 0.5, "SPY": 0.5})
+
+    # Another unknown asset is only named.
+    with pytest.raises(InvalidArgumentError) as error:
+        construction.get_weight_limit_check(weights={"AAPL": 0.5, "TSLA": 0.5})
+    assert str(error.value) == "The weights name assets that are not loaded: TSLA."

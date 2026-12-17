@@ -474,8 +474,7 @@ instructions: >-
   Toolkit for the figures it calculates (ratios, models, technical indicators, performance,
   risk, econometrics, options, portfolio and derived economic figures), else the publisher
   of the data (such as FinancialModelingPrep or the Bank for International Settlements);
-  mention them when citing the figures. To find which tickers exist (by sector, country
-  or exchange), use the Finance Database server. The server's prompts (company_analysis,
+  mention them when citing the figures. The server's prompts (company_analysis,
   financial_strength, portfolio_check, economy_check, week_ahead) list the calls of a full
   analysis in order. Asked what the toolkit can do, describe its areas in plain language
   with a question for each, not tool names or exact counts, and show one small live
@@ -1482,7 +1481,7 @@ tool_groups:
 
   - tool_name:    "etf"
     display_name: "ETF Analysis"
-    description:  "ETFs and other funds: holdings (the 25 largest by weight unless limit= says otherwise), sector and country weightings, information, profile (expense ratio, assets, NAV, premium or discount), tracking against benchmark_ticker (the fund's index or another fund of it), concentration (merge_share_classes=true counts GOOGL and GOOG as one, also in holdings), overlap and active share between funds, look-through valuation, liquidity, the contribution of each holding or sector to the return (and its share of it) and the return without some holdings (exclude=). Requires tickers='VOO,QQQ'; tickers that are not a fund return no data. get_holders is the reverse of the holdings: the ETFs and funds that hold tickers='AAPL', the most shares first (the first 25 unless limit= says otherwise). The holdings carry no sector or country: use the weightings or the Finance Database server. get_contribution and get_return_excluding price the holdings one request each (holdings= limits that). search_metrics with an indicator's name gives its parameters, options and defaults."
+    description:  "ETFs and other funds: holdings (the 25 largest by weight unless limit= says otherwise), sector and country weightings, information, profile (expense ratio, assets, NAV, premium or discount), tracking against benchmark_ticker (the fund's index or another fund of it), concentration (merge_share_classes=true counts GOOGL and GOOG as one, also in holdings), overlap and active share between funds, look-through valuation, liquidity, the contribution of each holding or sector to the return (and its share of it) and the return without some holdings (exclude=). Requires tickers='VOO,QQQ'; tickers that are not a fund return no data. get_holders is the reverse of the holdings: the ETFs and funds that hold tickers='AAPL', the most shares first (the first 25 unless limit= says otherwise). The holdings carry no sector or country: use the weightings. get_contribution and get_return_excluding price the holdings one request each (holdings= limits that). search_metrics with an indicator's name gives its parameters, options and defaults."
     module_name:  "etf"
     category:     "ticker"
     currency:     true

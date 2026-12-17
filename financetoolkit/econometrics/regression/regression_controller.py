@@ -19,10 +19,13 @@ from financetoolkit.utilities.error_model import (
     check_period,
     handle_errors,
 )
+from financetoolkit.utilities.logger_model import QUALIFIES_ANSWER, get_logger
 from financetoolkit.utilities.sources_model import track_sources
 from financetoolkit.utilities.statistics_model import apply_rounding
 
 # ruff: noqa: E501
+
+logger = get_logger()
 
 
 @filter_shown_columns
@@ -291,6 +294,7 @@ class RegressionEconometrics:
                 "'nonrobust' and clusters at None."
             )
 
+        dependent_given = dependent_ticker is not None
         period = period if period else "daily"
         dependent_ticker, independent_tickers = self._resolve_dependent_independent(
             dependent_ticker=dependent_ticker,
@@ -300,6 +304,19 @@ class RegressionEconometrics:
         returns = self._get_series_column(
             period, column, [dependent_ticker, *independent_tickers]
         )
+        # Without a dependent ticker the first series is explained by the others, which is
+        # named with the sample so a regression of several series is never read the wrong way.
+        if not dependent_given and not returns.empty:
+            logger.warning(
+                "dependent_ticker was not given, so %s is regressed on %s over %d observations "
+                "from %s to %s.",
+                dependent_ticker,
+                ", ".join(independent_tickers),
+                len(returns),
+                returns.index[0],
+                returns.index[-1],
+                extra=QUALIFIES_ANSWER,
+            )
 
         # Positionally aligned by the fit, so it has to be reindexed onto the regression's own index first -- `returns` has already dropped any period with missing data, which a caller-supplied cluster label will not have.  # noqa: E501
         aligned_clusters = (

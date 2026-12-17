@@ -134,6 +134,8 @@ PERIOD_BLOCK_EXEMPT = frozenset(
         "get_outperformance_probability",
         "get_returns",
         "get_currency_contribution",
+        "get_factor_returns",
+        "get_fama_and_french_portfolios",
     }
 )
 # The indicators whose own limit also takes a negative number, for the last rows.
@@ -770,8 +772,9 @@ CALCULATED_METHODS = frozenset(
         "get_return_excluding",
     }
 )
-# Published as they are, although the docstring gives the formula the publisher uses (or, for
-# the financial statements, the formula of their common-size option, shares of the published lines).
+# Published as they are, although the docstring gives the formula the publisher uses or the module calculates
+# its other figures (the returns of Ken French's data library, which the performance tool only compounds per
+# period; for the financial statements, the formula of their common-size option, shares of the published lines).
 PUBLISHED_METHODS = frozenset(
     {
         "get_balance_sheet_statement",
@@ -781,6 +784,8 @@ PUBLISHED_METHODS = frozenset(
         "get_economic_policy_uncertainty",
         "get_eiopa_risk_free_rate",
         "get_eiopa_symmetric_adjustment",
+        "get_factor_returns",
+        "get_fama_and_french_portfolios",
         "get_federal_reserve_svensson_parameters",
         "get_geopolitical_risk_index",
         "get_income_statement",
@@ -829,13 +834,10 @@ def _answer_sources(
     Returns:
         list[str]: The names for "_sources".
     """
-    calculated = (
+    calculated = method_name not in PUBLISHED_METHODS and (
         module_name in CALCULATED_MODULES
         or method_name in CALCULATED_METHODS
-        or (
-            method_name in _documented_formulas()
-            and method_name not in PUBLISHED_METHODS
-        )
+        or method_name in _documented_formulas()
     )
     if not call_sources:
         return []
@@ -1037,6 +1039,39 @@ def keep_unknown_arguments(
             return dumped
 
     metadata.arg_model = ArgumentsWithUnknown
+
+
+# The most column names a show_columns note lists before it counts the rest.
+LISTED_COLUMNS = 40
+
+
+def _unmatched_columns_note(
+    unmatched_columns: list[str], available_columns: list[str]
+) -> str:
+    """
+    The note on show_columns names that are not in an answer: the closest available name of
+    each (such as 'Util' for 'Utils') and the available names, the first ones and how many more.
+    """
+    suggestions = [
+        f"'{near[0]}' for '{name}'"
+        for name in unmatched_columns
+        if (
+            near := difflib.get_close_matches(
+                str(name), [str(column) for column in available_columns], n=1
+            )
+        )
+    ]
+    listed = ", ".join(str(column) for column in available_columns[:LISTED_COLUMNS])
+    more = len(available_columns) - LISTED_COLUMNS
+
+    return (
+        "show_columns: "
+        + ", ".join(f"'{name}'" for name in unmatched_columns)
+        + " is not part of this answer."
+        + (f" Did you mean {', '.join(suggestions)}?" if suggestions else "")
+        + f" Available: {listed}"
+        + (f" and {more} more." if more > 0 else ".")
+    )
 
 
 def unknown_parameter_notes(
@@ -2575,6 +2610,7 @@ class ToolRegistry:
         tickers_optional: list[str] | None = None,
         parameter_limits: dict[str, Any] | None = None,
         undated_methods: list[str] | None = None,
+        full_history_methods: list[str] | None = None,
     ) -> None:
         """Initialise the registry with the FastMCP instance and shared subsystems.
 
@@ -2625,6 +2661,10 @@ class ToolRegistry:
             undated_methods (list[str] | None): The "tool.method" indicators whose answer is
                 the latest published data whatever the date range, such as fund holdings; a
                 start_date or end_date given to them is named as ignored. Defaults to None.
+            full_history_methods (list[str] | None): The "tool.method" indicators of a data
+                series that takes no tickers (the returns of Ken French's data library): they
+                cover the whole history of the series unless start_date is given, and a series
+                reference names their columns as its entities. Defaults to None.
         """
         self._mcp = mcp
         self._provider = provider
@@ -2658,6 +2698,9 @@ class ToolRegistry:
         self._tickers_optional: frozenset[str] = frozenset(tickers_optional or [])
         self._parameter_limits: dict[str, Any] = parameter_limits or {}
         self._undated_methods: frozenset[str] = frozenset(undated_methods or [])
+        self._full_history_methods: frozenset[str] = frozenset(
+            full_history_methods or []
+        )
         # A tool split from another (its index_category names that tool) shares the
         # other tool's keys ("risk.*", "econometrics.alpha"), so a method moved into it
         # keeps its defaults, parameter descriptions and undated range.
@@ -2885,6 +2928,7 @@ class ToolRegistry:
         basket: bool = False,
         deflate_with: str | None = None,
         point_in_time: bool = False,
+        start_date_given: bool = True,
     ) -> pd.DataFrame:
         """
         Retrieves the indicators an econometrics call names as its series, each through
@@ -2910,6 +2954,9 @@ class ToolRegistry:
             point_in_time (bool, optional): Whether the indicators of the tools that take
                 point_in_time are asked for the data as it was public on each day. Defaults
                 to False.
+            start_date_given (bool, optional): Whether the call was given its start_date. The
+                indicators of a data series with a history of its own (config.yaml
+                full_history_methods) cover all of it when it was not. Defaults to True.
 
         Returns:
             pd.DataFrame: The series, a column each, by date.
@@ -2968,7 +3015,12 @@ class ToolRegistry:
                     f"`{reference.indicator}` is not an indicator of `{tools[0]}` (series '{reference.text}')."
                 )
             module, category = routes[reference.indicator]
-            by_ticker = category in (
+            # The entities of a data series without tickers (the factor returns of Ken
+            # French's data library) are its columns, as they are named in the answer.
+            full_history = (
+                f"{tools[0]}.{reference.indicator}" in self._full_history_methods
+            )
+            by_ticker = not full_history and category in (
                 self._inspector.categories.get("ticker", "ticker"),
                 self._inspector.categories.get("toolkit", "toolkit"),
             )
@@ -2992,21 +3044,26 @@ class ToolRegistry:
                     "'market_data:get_income_statement:NVDA,AMD:Revenue' with basket=true "
                     "gives each ticker and their Total."
                 )
-            entities = (
-                [entity.upper() for entity in reference.entities]
-                if by_ticker
-                else [
+            if full_history:
+                entities = list(reference.entities)
+            elif by_ticker:
+                entities = [entity.upper() for entity in reference.entities]
+            else:
+                entities = [
                     normalize_country_name(entity, country_names())
                     for entity in reference.entities
                 ]
-            )
             arguments = {
                 "module_name": module,
                 "method_name": reference.indicator,
                 "category": category,
-                "tickers": entities if by_ticker else None,
-                "countries": None if by_ticker else entities,
-                "start_date": start_date,
+                # The Toolkit a data series without tickers is reached through needs one
+                # to be built, as for a call of its own tool (config.yaml tickers_optional).
+                "tickers": entities if by_ticker else ["SPY"] if full_history else None,
+                "countries": None if by_ticker or full_history else entities,
+                "start_date": (
+                    "" if full_history and not start_date_given else start_date
+                ),
                 "end_date": end_date,
                 "quarterly": quarterly,
                 "benchmark_ticker": benchmark_ticker,
@@ -3092,10 +3149,19 @@ class ToolRegistry:
                     f"`{tools[0]}` (`{reference.indicator}`) in the series '{reference.text[:80]}': {problem}"
                 )
             arguments.update(given)
-            prepared.append((reference, arguments, entities, by_ticker, parameters))
+            prepared.append(
+                (reference, arguments, entities, by_ticker, full_history, parameters)
+            )
 
         frames = []
-        for reference, arguments, entities, by_ticker, parameters in prepared:
+        for (
+            reference,
+            arguments,
+            entities,
+            by_ticker,
+            full_history,
+            parameters,
+        ) in prepared:
             # The messages logged while the indicator runs explain an empty answer, such as
             # a method it does not know.
             messages = current_call_messages()
@@ -3106,7 +3172,9 @@ class ToolRegistry:
             if period == "daily" and "show_daily" in parameters:
                 arguments["show_daily"] = True
             result = None
-            if period and "period" in parameters:
+            # The whole range as one period ("all") is what the analysis measures, from the
+            # series over time: an indicator asked for it would answer a single value.
+            if period and period != "all" and "period" in parameters:
                 result = self._provider.call_method(**arguments, period=period)
             # An indicator that is not published at the period (a monthly series asked for
             # weekly) is read at its own frequency instead, which the analysis resamples.
@@ -3140,7 +3208,15 @@ class ToolRegistry:
                 else None
             )
             frames.append(
-                (resolved, series_model.to_series_columns(result, resolved, benchmark))
+                (
+                    resolved,
+                    series_model.to_series_columns(
+                        result,
+                        resolved,
+                        benchmark,
+                        entities_are_columns=full_history,
+                    ),
+                )
             )
         return series_model.combine_series(frames)
 
@@ -3514,9 +3590,32 @@ class ToolRegistry:
             raw_series = (
                 kwargs.pop("series", None) if module_name == "econometrics" else None
             )
-            changes = (
+            given_changes = (
                 kwargs.pop("changes", None) if module_name == "econometrics" else None
-            ) or "percentage"
+            )
+            changes = given_changes or "percentage"
+            # Series that are returns already (the factor and portfolio returns of Ken
+            # French's data library, config.yaml full_history_methods, without cumulative)
+            # are analyzed as changes unless changes says otherwise: their percentage changes
+            # mean nothing.
+            returns_note = None
+            if raw_series and not given_changes:
+                with contextlib.suppress(ValueError):
+                    references = series_model.parse_series_references(raw_series)
+                    if all(
+                        any(
+                            key.split(".", 1)[1] == reference.indicator
+                            and reference.tool in (None, key.split(".", 1)[0])
+                            for key in self._full_history_methods
+                        )
+                        and not to_boolean(reference.arguments.get("cumulative", False))
+                        for reference in references
+                    ):
+                        changes = "none"
+                        returns_note = (
+                            "The series are returns already, so they are analyzed as "
+                            "changes (changes='none'); pass changes to analyze them otherwise."
+                        )
             deflate_with = (
                 kwargs.pop("deflate_with", None)
                 if module_name == "econometrics"
@@ -3865,6 +3964,13 @@ class ToolRegistry:
             # rather than read as the date of the positions.
             elif f"{tool_name}.{method_name}" in self._undated_methods:
                 ignored_params.extend(given_dates)
+            # A data series with a history of its own (config.yaml full_history_methods)
+            # covers all of it unless a start_date is given, as in Python.
+            if (
+                f"{tool_name}.{method_name}" in self._full_history_methods
+                and "start_date" not in given_dates
+            ):
+                start_date = ""
 
             # MCP-only defaults (config.yaml method_defaults) keep a broad request small: they
             # apply only to what the caller left unset, so an explicit value always wins. The
@@ -3907,7 +4013,7 @@ class ToolRegistry:
                     f"{abs(row_selection)} {'row' if abs(row_selection) == 1 else 'rows'}); "
                     "limit=0 gives every row, start_date/end_date another range."
                 )
-            server_default_notes: list[str] = []
+            server_default_notes: list[str] = [returns_note] if returns_note else []
             for pname, configured in method_defaults.items():
                 value = configured
                 # A default written as {"value": ..., "only_with": {parameter: value}} applies
@@ -4110,6 +4216,7 @@ class ToolRegistry:
                                 basket=toolkit_basket,
                                 deflate_with=deflate_with,
                                 point_in_time=point_in_time,
+                                start_date_given="start_date" in given_dates,
                             ),
                             changes=changes,
                             **method_kwargs,
@@ -4985,11 +5092,7 @@ class ToolRegistry:
                 if unmatched_columns:
                     notes.insert(
                         1 if indicator_note else 0,
-                        "show_columns: "
-                        + ", ".join(f"'{name}'" for name in unmatched_columns)
-                        + " is not part of this answer. Available: "
-                        + ", ".join(available_columns[:40])
-                        + ".",
+                        _unmatched_columns_note(unmatched_columns, available_columns),
                     )
                 # A forecast's rows are steps ahead, not sessions, even when the first step is today.  # noqa: E501
                 if (

@@ -9,6 +9,7 @@ import pandas as pd
 import pytest
 
 from financetoolkit.mcp_server import mcp_controller
+from financetoolkit.mcp_server.registry import registry_controller
 from financetoolkit.mcp_server.registry.diagnostics_model import set_call_state_notes
 from financetoolkit.mcp_server.registry.provider_model import ToolkitProvider
 from tests.mcp_server.answers import read_answer
@@ -79,6 +80,20 @@ def test_show_columns_that_match_nothing_are_named_first(answer):
     assert len(result["data"][0]) == 4  # noqa: PLR2004
     assert result["_notes"][0].startswith(
         "show_columns: '182' is not part of this answer"
+    )
+
+
+def test_show_columns_that_match_nothing_get_the_closest_name_and_a_count():
+    available = [f"Column {number}" for number in range(45)] + ["Util"]
+
+    note = registry_controller._unmatched_columns_note(["Utils"], available)
+
+    assert "Did you mean 'Util' for 'Utils'?" in note
+    # The first forty names and how many more there are, never a silent cut.
+    assert "Column 39 and 6 more." in note
+    assert note.endswith("and 6 more.")
+    assert registry_controller._unmatched_columns_note(["x"], ["Close"]).endswith(
+        "Available: Close."
     )
 
 

@@ -3176,6 +3176,10 @@ class Toolkit:
         The cumulative return is the growth of 1 invested at the start: 1.0 on the first date and 1.25 after a 25%
         gain.
 
+        The adjusted close takes out every dividend paid up to today, as Financial Modeling Prep's own adjusted close
+        does, without its rounding to cents: whatever the end date, the adjusted close of a date agrees with Financial
+        Modeling Prep's to within that rounding, and the returns are those of the close with the dividends reinvested.
+
         The benchmark ticker comes along with the results, SPY (the S&P 500) by default but any ticker can be chosen,
         as models such as CAPM, Alpha and Beta measure a ticker against it.
 

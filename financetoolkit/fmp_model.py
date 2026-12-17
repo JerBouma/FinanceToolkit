@@ -767,15 +767,22 @@ def _unrounded_adjusted_close(
     With the dividends, the close is adjusted the way FMP and Yahoo Finance adjust it: every
     ex-dividend date multiplies the closes before it by one minus the dividend divided by
     the close of the day before, so the return of an ex-dividend day is Close / (Previous
-    Close - Dividend) - 1. Without the dividends (not retrieved, or only some of them, such
-    as the latest payments of a Free plan), FMP's adjusted close is kept, unless it
+    Close - Dividend) - 1. The prices only reach a year past the end date, so the result is
+    then scaled to FMP's adjusted close, which holds the dividends up to today, with one factor
+    fitted by least squares over every day: the level of a day agrees with FMP's to within its
+    rounding whatever the end date, and the returns stay as they are. A factor fitted over
+    every day rather than taken from the last day keeps the rounding of a single price out of
+    the level. Without the dividends (not retrieved, or only some of them, such as the latest
+    payments of a Free plan), FMP's adjusted close is kept, unless it
     only differs from the close by its rounding (no dividends in the range: currencies,
     cryptocurrencies, indices and shares that pay none), in which case it is the close.
 
-    The formula is as follows, with the product over the E ex-dividend dates after the day, $$Dividend_e$$ the dividend
-    and $$Previous Close_e$$ the close of the day before ex-dividend date e:
+    The formula is as follows, with the product over the E ex-dividend dates after the day, $$Dividend_e$$ the dividend,
+    $$Previous Close_e$$ the close of the day before ex-dividend date e and the sums over every day:
 
-    - Adj Close = Close * prod(e=1..E, 1 - Dividend_e / Previous Close_e)
+    - Rebuilt = Close * prod(e=1..E, 1 - Dividend_e / Previous Close_e)
+    - Factor = sum(FMP Adj Close * Rebuilt) / sum(Rebuilt^2)
+    - Adj Close = Rebuilt * Factor
 
     Args:
         close (pd.Series): The split-adjusted close, unrounded.
@@ -789,9 +796,34 @@ def _unrounded_adjusted_close(
         pd.Series: The adjusted close, empty where FMP's is.
     """
     if dividends is not None:
-        return helpers.dividend_adjusted_close(close, dividends).where(
+        rebuilt = helpers.dividend_adjusted_close(close, dividends).where(
             adjusted_close.notna()
         )
+
+        # The prices end a year after the end date, so the dividends paid since are not in
+        # the rebuilt close, while FMP's adjusted close holds every dividend up to today. The
+        # two differ by one factor (plus FMP's rounding to cents), fitted by least squares over
+        # every day, so the level is FMP's whatever the end date and the returns are unchanged.
+        known = rebuilt.notna() & (rebuilt > 0)
+
+        # Within FMP's rounding of the rebuilt close (no later dividends, or a currency pair
+        # whose rounding is far larger than any factor) there is no factor to fit.
+        if (
+            not known.any()
+            or ((adjusted_close - rebuilt)[known].abs() <= rounding * (1 + 1e-9)).all()
+        ):
+            return rebuilt
+
+        factor = (adjusted_close[known] * rebuilt[known]).sum() / (
+            rebuilt[known] ** 2
+        ).sum()
+
+        # Later dividends only lower the adjusted close, so a factor above one beyond the
+        # rounding (FMP's adjusted close missing, replaced by the close) is no such factor.
+        if 0 < factor <= 1 + rounding / rebuilt[known].min():
+            return rebuilt * min(factor, 1.0)
+
+        return rebuilt
 
     known = adjusted_close.notna() & close.notna()
 

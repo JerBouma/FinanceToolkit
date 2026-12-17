@@ -190,3 +190,23 @@ def test_a_company_without_stock_splits_had_none_rather_than_missing_data(
         caplog.text
     )
     assert "data is available" not in caplog.text
+
+
+def test_a_failed_request_for_stock_splits_is_no_confirmed_absence(tmp_path, caplog):
+    def collector(tickers):
+        # A timeout: the request failed instead of returning no splits.
+        ticker_model.error_model.report_request_failure()
+        return pd.DataFrame()
+
+    ticker_model.collect_per_ticker(
+        cache=cache_controller.Cache(location=tmp_path / "cache.db"),
+        source="FinancialModelingPrep",
+        dataset="stock_splits",
+        tickers=["AAPL"],
+        ticker_axis=ticker_model.TICKER_ON_INDEX,
+        collector=collector,
+        parameters={"start_date": "2024-12-09", "end_date": "2026-12-09"},
+    )
+
+    assert "No stock splits data is available for AAPL." in caplog.text
+    assert "had no stock splits" not in caplog.text

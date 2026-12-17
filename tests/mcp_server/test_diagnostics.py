@@ -537,7 +537,7 @@ def test_the_options_a_ticker_misses_per_expiry_are_one_note():
 
     assert notes == [
         "No options data is available for ASML.AS, so it is left out: Yahoo Finance "
-        "lists no options of it.",
+        "returned no options for it.",
         "No quote data is available for NOPE.",
         "No options data is available for MSFT expiring on 2026-12-11 and 2026-12-18, "
         "so those expiries are left out (Expiration `2026-12-11` cannot be found. "

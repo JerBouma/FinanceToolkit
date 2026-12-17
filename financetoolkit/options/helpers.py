@@ -22,6 +22,22 @@ from financetoolkit.utilities.error_model import (
 logger = logger_model.get_logger()
 
 
+def no_options_reason(request_failed: bool) -> str:
+    """
+    Why a ticker has no option expiries: after a failed request (no connection, a rate limit)
+    it is not known whether it lists options, otherwise Yahoo Finance lists none.
+
+    Args:
+        request_failed (bool): Whether a request failed while the expiries were retrieved.
+
+    Returns:
+        str: The reason, to follow "so it is left out: ".
+    """
+    if request_failed:
+        return "Yahoo Finance could not be reached for its option expiries"
+    return "Yahoo Finance lists no options of it"
+
+
 # The most strike prices per ticker: every one is priced for each expiration (and in a
 # binomial model has a tree of its own), so a grid of a high share price in small steps
 # would not fit in memory.

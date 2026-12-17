@@ -18,8 +18,8 @@ Every release builds `financetoolkit.mcpb` from this directory and attaches it t
 ## Building and Testing Locally
 
 1. Install the [MCPB CLI](https://github.com/modelcontextprotocol/mcpb) with `npm install -g @anthropic-ai/mcpb`.
-2. Lock the dependencies with `uv lock --directory financetoolkit/mcp_server/mcpb` (the lock isn't committed; the release creates it).
-3. Build the bundle from the repository root with `mcpb pack financetoolkit/mcp_server/mcpb dist/financetoolkit.mcpb`.
+2. Lock the dependencies with `uv lock --directory plugins/claude/mcpb` (the lock isn't committed; the release creates it).
+3. Build the bundle from the repository root with `mcpb pack plugins/claude/mcpb dist/financetoolkit.mcpb`.
 4. Double-click `dist/financetoolkit.mcpb` to install it into Claude Desktop.
 
 The bundle installs the pinned version from PyPI, so it runs the latest release rather than local changes. To test local changes, run the server from your checkout with `uv run financetoolkit-mcp` instead.

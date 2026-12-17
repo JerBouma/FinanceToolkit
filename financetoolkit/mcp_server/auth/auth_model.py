@@ -1236,9 +1236,7 @@ def register_auth_routes(mcp: Any) -> None:
     async def health(request: Request) -> JSONResponse:
         return JSONResponse({"status": "ok"})
 
-    _icon_path = (
-        pathlib.Path(__file__).parent.parent / "mcpb" / "finance_toolkit_icon.png"
-    )
+    _icon_path = pathlib.Path(__file__).parent / "static" / "finance_toolkit_icon.png"
 
     @mcp.custom_route("/oauth/icon", methods=["GET"])
     async def oauth_icon(request: Request) -> Response:

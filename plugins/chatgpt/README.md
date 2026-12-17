@@ -8,7 +8,7 @@ The package that is uploaded to ChatGPT's plugin directory. It holds no server o
 - `mcp.json`: the connection to the hosted server (OAuth with dynamic client registration, as the server publishes it).
 - `skills/get-started/SKILL.md`: the onboarding skill.
 - The other skills are written from the prompts of the server in `financetoolkit/mcp_server/config.yaml` when the ZIP is built, so they follow the server.
-- The icon is `financetoolkit/mcp_server/mcpb/finance_toolkit_icon.png`.
+- The icon is `plugins/claude/mcpb/finance_toolkit_icon.png`.
 
 ## Build
 

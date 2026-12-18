@@ -654,8 +654,8 @@ def get_historical_data(
                     historical_data = yf.Ticker(
                         to_yahoo_finance_symbol(ticker)
                     ).history(**history_parameters, repair=repair_splits)
-                except ModuleNotFoundError:
-                    # The repair needs yfinance's optional "repair" extra (scikit-learn in recent versions), which a plain install lacks; the prices are then taken unrepaired rather than lost.  # noqa: E501
+                except ImportError:
+                    # The repair needs yfinance's optional "repair" extra (scikit-learn), which a plain install lacks: older yfinance versions fail on the import (ModuleNotFoundError) and newer ones check for it up front (a plain ImportError); the prices are then taken unrepaired rather than lost.  # noqa: E501
                     logger.info(
                         "yfinance's price repair needs its 'repair' extra (pip install 'yfinance[repair]'), "
                         "so the prices of %s are not repaired.",

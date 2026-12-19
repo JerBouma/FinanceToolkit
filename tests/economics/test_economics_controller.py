@@ -262,6 +262,126 @@ def test_get_carbon_footprint(recorder, economics_module):
     recorder.capture(economics_module.get_carbon_footprint(growth=True))
 
 
+def test_get_under_five_mortality_rate(recorder, economics_module):
+    recorder.capture(
+        economics_module.get_under_five_mortality_rate(
+            countries=["Netherlands", "United States"]
+        )
+    )
+    recorder.capture(
+        economics_module.get_under_five_mortality_rate(
+            countries=["Netherlands", "United States"], growth=True
+        )
+    )
+
+
+def test_get_maternal_mortality_ratio(recorder, economics_module):
+    recorder.capture(
+        economics_module.get_maternal_mortality_ratio(
+            countries=["Netherlands", "United States"]
+        )
+    )
+    recorder.capture(
+        economics_module.get_maternal_mortality_ratio(
+            countries=["Netherlands", "United States"], growth=True
+        )
+    )
+
+
+def test_get_women_in_parliament(recorder, economics_module):
+    recorder.capture(
+        economics_module.get_women_in_parliament(
+            countries=["Netherlands", "United States"]
+        )
+    )
+    recorder.capture(
+        economics_module.get_women_in_parliament(
+            countries=["Netherlands", "United States"], growth=True
+        )
+    )
+
+
+def test_get_internet_usage(recorder, economics_module):
+    recorder.capture(
+        economics_module.get_internet_usage(countries=["Netherlands", "United States"])
+    )
+    recorder.capture(
+        economics_module.get_internet_usage(
+            countries=["Netherlands", "United States"], growth=True
+        )
+    )
+
+
+def test_get_homicide_rate(recorder, economics_module):
+    recorder.capture(
+        economics_module.get_homicide_rate(countries=["Netherlands", "United States"])
+    )
+    recorder.capture(
+        economics_module.get_homicide_rate(
+            countries=["Netherlands", "United States"], growth=True
+        )
+    )
+
+
+def test_get_education_completion_rate(recorder, economics_module):
+    recorder.capture(
+        economics_module.get_education_completion_rate(countries="United States")
+    )
+    recorder.capture(
+        economics_module.get_education_completion_rate(
+            level="primary", countries="United States"
+        )
+    )
+
+
+def test_get_electricity_access(recorder, economics_module):
+    recorder.capture(
+        economics_module.get_electricity_access(
+            countries=["Netherlands", "United States"]
+        )
+    )
+    recorder.capture(
+        economics_module.get_electricity_access(
+            countries=["Netherlands", "United States"], growth=True
+        )
+    )
+
+
+def test_get_safe_drinking_water(recorder, economics_module):
+    recorder.capture(
+        economics_module.get_safe_drinking_water(
+            countries=["Netherlands", "United States"]
+        )
+    )
+    recorder.capture(
+        economics_module.get_safe_drinking_water(
+            countries=["Netherlands", "United States"], growth=True
+        )
+    )
+
+
+def test_get_air_pollution(recorder, economics_module):
+    recorder.capture(
+        economics_module.get_air_pollution(countries=["Netherlands", "United States"])
+    )
+    recorder.capture(
+        economics_module.get_air_pollution(
+            countries=["Netherlands", "United States"], growth=True
+        )
+    )
+
+
+def test_get_water_stress(recorder, economics_module):
+    recorder.capture(
+        economics_module.get_water_stress(countries=["Netherlands", "United States"])
+    )
+    recorder.capture(
+        economics_module.get_water_stress(
+            countries=["Netherlands", "United States"], growth=True
+        )
+    )
+
+
 def test_get_unemployment_rate(recorder, economics_module):
     recorder.capture(economics_module.get_unemployment_rate())
     recorder.capture(economics_module.get_unemployment_rate(growth=True))

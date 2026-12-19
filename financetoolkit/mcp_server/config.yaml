@@ -694,8 +694,8 @@ category_descriptions:
   etf:                     "ETF analysis (holdings, information, sector and country weightings, profile and premium/discount to NAV, tracking difference and error, concentration, overlap and active share between funds, look-through valuation of the holdings, liquidity, contribution of holdings and sectors to the return, return without some holdings or sectors)."
   government:              "Government fiscal metrics by country (debt, deficit, expenditure, revenue, tax, interest expenditure, expenditure by function such as defence, health and education). Use countries= param. Supports rolling= (moving-average) and trailing= (trailing-period sum)."
   macroeconomics:          "Macroeconomic indicators by country (GDP, real GDP, CPI, PPI, export and import prices, inflation, trade, investment, consumption, confidence, money supply, output gap, net international investment position, real interest rate, crisis indicators, commodity forward curves and term structure). Use countries= param (the commodity forward curve and term structure take commodity= instead, every commodity when left out). Supports rolling= (moving-average) and trailing= (trailing-period sum)."
-  environment:             "Environmental and ESG data. Carbon, emissions, waste and energy indicators use countries= (supports rolling=/trailing=); ESG scores use tickers=."
-  jobs:                    "Labour and social metrics by country (unemployment, population, poverty, income inequality). Use countries= param. Supports rolling= (moving-average) and trailing= (trailing-period sum)."
+  environment:             "Environmental and ESG data. Carbon, emissions, waste, energy, electricity access, safe drinking water, air pollution and water stress indicators use countries= (supports rolling=/trailing=); ESG scores use tickers=."
+  jobs:                    "Labour and social metrics by country (unemployment, population, poverty, income inequality, child and maternal mortality, education, internet use). Use countries= param. Supports rolling= (moving-average) and trailing= (trailing-period sum)."
   rates:                   "Interest rate data — central bank rates, government/corporate bond yields, EURIBOR, short/long-term rates, U.S. Treasury par yield curve, real (TIPS) yield curve, breakeven inflation, zero-coupon curves, Nelson-Siegel-Svensson fits, bond carry and roll-down, yield curve principal components, Vasicek/CIR/Hull-White short-rate models, U.S. Treasury auction results. Use countries= param. Economics-sourced rates support rolling=/trailing=."
   fixed_income:            "Bond calculations on real bonds, from market prices (statistics, present value on the Treasury zero curve, duration, convexity, yield to maturity, Z-spread, key rate duration, Taylor price change next to the realised price change between two dates, Treasury bill bond-equivalent yields), price, yield, duration and convexity of a bond described by its terms, rates from the market curves (forward rates, par yields, yield curve spreads, breakeven inflation, inflation swap rates and the forward CPI), swap rates, FRA rates, asset swap and I-spreads of corporate bonds, FX forward rates, default probabilities implied by credit spreads, prices of every Treasury and thousands of corporate bonds, Treasury FRN discount margins, TIPS index ratios and breakevens, Treasury forward prices and futures basis with the cheapest to deliver, and mortgage payments, affordability and amortization at the US mortgage rate."
   discovery:               "Market discovery (lists of stocks, ETFs, indices, currencies and cryptocurrencies, stock screener, gainers and losers, sector and industry performance, Damodaran industry averages, earnings, IPO and split calendars, 8-K filings, insider trades, news, index constituents past and present). No tickers needed."
@@ -1642,13 +1642,13 @@ tool_groups:
       - "get_economic_calendar"
 
   # ── Environment & ESG (mixed: economics + toolkit) ───────────────────────
-  # The carbon, emissions, waste and energy indicators (OECD, Eurostat, NGFS, EEX) come from
+  # The carbon, emissions, waste, energy and SDG indicators (OECD, Eurostat, United Nations, NGFS, EEX) come from
   # Economics (use countries=).
   # ESG scores come from Toolkit (use tickers=). This is the only tool where
   # BOTH tickers= and countries= are accepted.
   - tool_name:       "environment"
     display_name:    "Environment & ESG"
-    description:     "Environmental and ESG data: ESG scores and ESG risk ratings with the industry rank per company (tickers='AAPL'), carbon footprint, greenhouse gas emissions (per_capita=true for tonnes per person) and renewable energy per country (countries='United States'), the European countries' municipal waste and recycling rate, circular material use, environmental taxes, energy intensity and energy import dependency (Eurostat), the EU ETS carbon price and the NGFS climate scenarios (variable=, scenario=, model=, risk=). This is the only tool that takes tickers= or countries=, depending on the indicator. get_carbon_price needs no countries and countries= is optional for get_climate_scenario."
+    description:     "Environmental and ESG data: ESG scores and ESG risk ratings with the industry rank per company (tickers='AAPL'), carbon footprint, greenhouse gas emissions (per_capita=true for tonnes per person) and renewable energy per country (countries='United States'), electricity access, safe drinking water, air pollution (PM2.5) and water stress (United Nations SDG database), the European countries' municipal waste and recycling rate, circular material use, environmental taxes, energy intensity and energy import dependency (Eurostat), the EU ETS carbon price and the NGFS climate scenarios (variable=, scenario=, model=, risk=). This is the only tool that takes tickers= or countries=, depending on the indicator. get_carbon_price needs no countries and countries= is optional for get_climate_scenario."
     module_name:     "mixed"
     category:        "mixed"
     index_category:  "environment"
@@ -1666,6 +1666,10 @@ tool_groups:
       - "get_environmental_taxes"
       - "get_energy_intensity"
       - "get_energy_import_dependency"
+      - "get_electricity_access"
+      - "get_safe_drinking_water"
+      - "get_air_pollution"
+      - "get_water_stress"
     method_to_module:
       get_carbon_footprint:
         module:   "economics"
@@ -1706,12 +1710,24 @@ tool_groups:
       get_energy_import_dependency:
         module:   "economics"
         category: "standalone"
+      get_electricity_access:
+        module:   "economics"
+        category: "standalone"
+      get_safe_drinking_water:
+        module:   "economics"
+        category: "standalone"
+      get_air_pollution:
+        module:   "economics"
+        category: "standalone"
+      get_water_stress:
+        module:   "economics"
+        category: "standalone"
 
   # ── Economics: Jobs & Society ────────────────────────────────────────────
   # Unemployment, labour productivity, population, poverty, income inequality.
   - tool_name:       "jobs"
     display_name:    "Jobs & Society"
-    description:     "Labour and social data by country (countries=, never tickers=): unemployment and job vacancy rates, the unemployment gap to the CBO natural rate (gap=true, US), labour market tightness, Okun's law (window= for a rolling one), wage growth (US hourly earnings, Eurostat labour cost index; real=true after inflation), participation and employment-to-population, the labour income share, the Sahm rule indicator, labour productivity, unit labour costs, population, poverty, income inequality and life tables (one or two countries at a time), and US-only series (jobless claims, insured unemployment, nonfarm payrolls, the household survey levels) that return a 'United States' column whatever countries= says. Each indicator comes at the highest frequency it is published at unless period= says otherwise. Rates are decimal fractions. rolling=N smooths and trailing=N sums the series. The US job vacancy, payroll and household survey history beyond three years comes from FRED (a local server needs a FRED API key). point_in_time=true gives US payrolls, jobless claims, the insured unemployment rate and the job vacancy rate as first published, indexed by the day each was published; other indicators and countries are left out."
+    description:     "Labour and social data by country (countries=, never tickers=): unemployment and job vacancy rates, the unemployment gap to the CBO natural rate (gap=true, US), labour market tightness, Okun's law (window= for a rolling one), wage growth (US hourly earnings, Eurostat labour cost index; real=true after inflation), participation and employment-to-population, the labour income share, the Sahm rule indicator, labour productivity, unit labour costs, population, poverty, income inequality, life tables (one or two countries at a time), under-five and maternal mortality, women in parliament, internet usage, the homicide rate and the education completion rate (level=) from the United Nations SDG database (mortality and homicide per 1,000 or 100,000, the rest decimals), and US-only series (jobless claims, insured unemployment, nonfarm payrolls, the household survey levels) that return a 'United States' column whatever countries= says. Each indicator comes at the highest frequency it is published at unless period= says otherwise. Rates are decimal fractions. rolling=N smooths and trailing=N sums the series. The US job vacancy, payroll and household survey history beyond three years comes from FRED (a local server needs a FRED API key). point_in_time=true gives US payrolls, jobless claims, the insured unemployment rate and the job vacancy rate as first published, indexed by the day each was published; other indicators and countries are left out."
     module_name:     "economics"
     category:        "standalone"
     index_category:  "jobs"
@@ -1736,6 +1752,12 @@ tool_groups:
       - "get_initial_jobless_claims"
       - "get_continuing_jobless_claims"
       - "get_insured_unemployment_rate"
+      - "get_under_five_mortality_rate"
+      - "get_maternal_mortality_ratio"
+      - "get_women_in_parliament"
+      - "get_internet_usage"
+      - "get_homicide_rate"
+      - "get_education_completion_rate"
 
   # ── Interest Rates (mixed: economics + fixedincome) ──────────────────────
   # Short/long-term interest rates and central bank policy from Economics.

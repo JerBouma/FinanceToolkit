@@ -24,6 +24,7 @@ from financetoolkit.economics.sources import (
     ons_model,
     sbj_model,
     treasury_model,
+    un_sdg_model,
 )
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
@@ -4747,3 +4748,141 @@ def test_yearly_eurostat_datasets_are_asked_for_again_over_three_years(monkeypat
     assert datasets == ["yearly_dataset", "dataset"]
     assert policy_model.get_policy("Eurostat", "yearly_dataset").revision_days == 1095
     assert policy_model.get_policy("Eurostat", "dataset").revision_days == 365
+
+
+UN_AREAS = [
+    {
+        "geoAreaCode": 1,
+        "geoAreaName": "World (total) by SDG regions",
+        "type": "Region",
+        "children": [
+            {
+                "geoAreaCode": 150,
+                "geoAreaName": "Europe",
+                "type": "Region",
+                "children": [
+                    {
+                        "geoAreaCode": 528,
+                        "geoAreaName": "Netherlands (Kingdom of the)",
+                        "type": "Country",
+                        "children": None,
+                    },
+                    {
+                        "geoAreaCode": 276,
+                        "geoAreaName": "Germany",
+                        "type": "Country",
+                        "children": None,
+                    },
+                    {
+                        "geoAreaCode": 890,
+                        "geoAreaName": "Yugoslavia [former]",
+                        "type": "Country",
+                        "children": None,
+                    },
+                ],
+            }
+        ],
+    }
+]
+
+
+def un_record(code, name, year, value, **dimensions):
+    return {
+        "geoAreaCode": str(code),
+        "geoAreaName": name,
+        "timePeriodStart": float(year),
+        "value": value,
+        "dimensions": {"Reporting Type": "G", **dimensions},
+    }
+
+
+def fake_un(records, requested):
+    """Answers the area tree and the records of one series, noting the series requests."""
+
+    def respond(url, timeout):
+        if "GeoArea/Tree" in url:
+            return FakeResponse(UN_AREAS)
+
+        requested.append(url)
+
+        return FakeResponse({"totalPages": 1, "data": records})
+
+    return respond
+
+
+def test_un_series_pins_the_breakdown_and_names_the_countries(monkeypatch, cache):
+    requested = []
+    records = [
+        un_record(528, "Netherlands (Kingdom of the)", 2022, "4.0", Sex="BOTHSEX"),
+        un_record(528, "Netherlands (Kingdom of the)", 2022, "4.4", Sex="MALE"),
+        un_record(528, "Netherlands (Kingdom of the)", 2023, "3.9", Sex="BOTHSEX"),
+        un_record(276, "Germany", 2023, "<0.1", Sex="BOTHSEX"),
+        un_record(276, "Germany", 2022, "3.8", Sex="BOTHSEX"),
+        un_record(1, "World (total) by SDG regions", 2023, "37", Sex="BOTHSEX"),
+        # A region is no country, and a former state is left out.
+        un_record(150, "Europe", 2023, "5", Sex="BOTHSEX"),
+        un_record(890, "Yugoslavia [former]", 2023, "9", Sex="BOTHSEX"),
+    ]
+    monkeypatch.setattr(un_sdg_model, "get_request", fake_un(records, requested))
+
+    rate = un_sdg_model.get_under_five_mortality_rate()
+
+    # The Netherlands under the name used across the module, the world as "World".
+    assert list(rate.columns) == ["Germany", "Netherlands", "World"]
+    assert rate.loc[pd.Period("2022", "Y"), "Netherlands"] == 4.0
+    assert rate.loc[pd.Period("2023", "Y"), "Netherlands"] == 3.9
+    # A bound such as "<0.1" is no figure.
+    assert pd.isna(rate.loc[pd.Period("2023", "Y"), "Germany"])
+    assert "seriesCode=SH_DYN_MORT" in requested[0]
+    assert "areaCode" not in requested[0]
+
+
+def test_un_series_asks_only_for_the_countries_requested(monkeypatch, cache):
+    requested = []
+    records = [
+        un_record(528, "Netherlands (Kingdom of the)", 2023, "97", Sex="BOTHSEX")
+    ]
+    monkeypatch.setattr(un_sdg_model, "get_request", fake_un(records, requested))
+
+    usage = un_sdg_model.get_internet_usage(countries="netherlands")
+
+    # The percentages are decimals, the country is found whatever its casing.
+    assert usage.loc[pd.Period("2023", "Y"), "Netherlands"] == pytest.approx(0.97)
+    assert requested[0].endswith("&areaCode=528")
+    assert un_sdg_model.get_internet_usage(countries="Atlantis").empty
+
+
+def test_un_series_with_an_unpinned_breakdown_is_an_error(monkeypatch, cache):
+    records = [
+        un_record(528, "Netherlands (Kingdom of the)", 2023, "97", Sex="MALE"),
+        un_record(528, "Netherlands (Kingdom of the)", 2023, "96", Sex="FEMALE"),
+    ]
+    monkeypatch.setattr(un_sdg_model, "get_request", fake_un(records, []))
+
+    with pytest.raises(ValueError, match="breakdown is not pinned"):
+        un_sdg_model.get_series("IT_USE_ii99", "internet usage")
+
+
+def test_un_education_completion_rate_pins_the_level_and_validates_it(
+    monkeypatch, cache
+):
+    records = [
+        un_record(
+            528,
+            "Netherlands (Kingdom of the)",
+            2023,
+            level_value,
+            Sex="BOTHSEX",
+            Location="ALLAREA",
+            Quantile="_T",
+            **{"Education level": level},
+        )
+        for level, level_value in [("PRIMAR", "99"), ("UPPSEC", "88")]
+    ]
+    monkeypatch.setattr(un_sdg_model, "get_request", fake_un(records, []))
+
+    upper = un_sdg_model.get_education_completion_rate()
+    primary = un_sdg_model.get_education_completion_rate(level="primary")
+
+    assert upper.loc[pd.Period("2023", "Y"), "Netherlands"] == pytest.approx(0.88)
+    assert primary.loc[pd.Period("2023", "Y"), "Netherlands"] == pytest.approx(0.99)

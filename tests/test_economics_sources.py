@@ -4658,3 +4658,92 @@ def test_the_household_survey_names_its_levels(monkeypatch):
     assert (
         from_fred["Labour Force"] == from_fred["Employed"] + from_fred["Unemployed"]
     ).all()
+
+
+def test_eurostat_environment_datasets_pin_their_series_and_convert_percent(
+    monkeypatch,
+):
+    urls = []
+
+    # Excerpts of the yearly answers for Germany and the Netherlands.
+    def fake(url, timeout):
+        urls.append(url)
+        return FakeResponse(json_stat(["DE", "NL"], ["2022", "2023"], [50, 40, 30, 20]))
+
+    monkeypatch.setattr(eurostat_model, "get_request", fake)
+
+    circular = eurostat_model.get_circular_material_use_rate("2022-01-01", "2023-12-31")
+    taxes = eurostat_model.get_environmental_taxes("2022-01-01", "2023-12-31")
+    dependency = eurostat_model.get_energy_import_dependency("2022-01-01", "2023-12-31")
+    intensity = eurostat_model.get_energy_intensity("2022-01-01", "2023-12-31")
+    emissions = eurostat_model.get_greenhouse_gas_emissions("2022-01-01", "2023-12-31")
+    per_person = eurostat_model.get_greenhouse_gas_emissions(
+        "2022-01-01", "2023-12-31", per_capita=True
+    )
+
+    assert "env_ac_cur?freq=A&unit=PC" in urls[0]
+    assert "env_ac_tax?freq=A&tax=ENV&unit=PC_GDP" in urls[1]
+    assert "nrg_ind_id?freq=A&siec=TOTAL&unit=PC" in urls[2]
+    assert "nrg_ind_ei?freq=A&nrg_bal=EI_GDP_PPS&unit=KGOE_TEUR_PPS" in urls[3]
+    assert "sdg_13_10?freq=A&src_crf=TOTX4_MEMO&unit=MTCO2E" in urls[4]
+    assert "sdg_13_10?freq=A&src_crf=TOTX4_MEMO&unit=T_HAB" in urls[5]
+    # The shares are published in percent and returned as decimals, the levels as published.
+    assert circular.loc[pd.Period("2022", "Y"), "Germany"] == pytest.approx(0.5)
+    assert taxes.loc[pd.Period("2023", "Y"), "Netherlands"] == pytest.approx(0.2)
+    assert dependency.loc[pd.Period("2022", "Y"), "Netherlands"] == pytest.approx(0.3)
+    assert intensity.loc[pd.Period("2022", "Y"), "Germany"] == 50
+    assert emissions.loc[pd.Period("2023", "Y"), "Germany"] == 40
+    assert per_person.loc[pd.Period("2023", "Y"), "Germany"] == 40
+
+
+def test_eurostat_municipal_recycling_rate_divides_recycling_by_waste_generated(
+    monkeypatch,
+):
+    urls = []
+
+    def fake(url, timeout):
+        urls.append(url)
+        # Germany generates 600 and 500 kilograms per person, recycles 420 and 0, and the
+        # Netherlands generate 0 (not reported as zero waste) and recycle 270.
+        values = [600, 500, 0, 450] if "wst_oper=GEN" in url else [420, 0, 270, 250]
+        return FakeResponse(json_stat(["DE", "NL"], ["2022", "2023"], values))
+
+    monkeypatch.setattr(eurostat_model, "get_request", fake)
+
+    waste = eurostat_model.get_municipal_waste("2022-01-01", "2023-12-31")
+    rate = eurostat_model.get_municipal_recycling_rate("2022-01-01", "2023-12-31")
+
+    assert "env_wasmun?freq=A&unit=KG_HAB&wst_oper=GEN" in urls[0]
+    assert waste.loc[pd.Period("2022", "Y"), "Germany"] == 600
+    assert rate.loc[pd.Period("2022", "Y"), "Germany"] == pytest.approx(0.7)
+    assert rate.loc[pd.Period("2023", "Y"), "Germany"] == 0
+    # No waste generated gives no rate rather than a division by zero.
+    assert pd.isna(rate.loc[pd.Period("2022", "Y"), "Netherlands"])
+    assert rate.loc[pd.Period("2023", "Y"), "Netherlands"] == pytest.approx(250 / 450)
+
+
+def test_yearly_eurostat_datasets_are_asked_for_again_over_three_years(monkeypatch):
+    from financetoolkit.cache import policy_model
+
+    datasets = []
+    real = eurostat_model.collect_ranged_data
+
+    def spy(**kwargs):
+        datasets.append(kwargs["dataset"])
+        return real(**kwargs)
+
+    monkeypatch.setattr(eurostat_model, "collect_ranged_data", spy)
+    monkeypatch.setattr(
+        eurostat_model,
+        "get_request",
+        lambda url, timeout: FakeResponse(json_stat(["DE"], ["2023"], [1.0])),
+    )
+
+    eurostat_model.get_environmental_taxes("2023-01-01", "2023-12-31")
+    eurostat_model.get_unemployment_rate("2026-01-01", "2026-03-31")
+
+    # A yearly figure is published a year or two late, beyond the window of the monthly
+    # releases, so it keeps its own policy.
+    assert datasets == ["yearly_dataset", "dataset"]
+    assert policy_model.get_policy("Eurostat", "yearly_dataset").revision_days == 1095
+    assert policy_model.get_policy("Eurostat", "dataset").revision_days == 365

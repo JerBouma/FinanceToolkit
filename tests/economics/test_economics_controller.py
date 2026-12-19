@@ -262,6 +262,41 @@ def test_get_carbon_footprint(recorder, economics_module):
     recorder.capture(economics_module.get_carbon_footprint(growth=True))
 
 
+def test_get_greenhouse_gas_emissions(recorder, economics_module):
+    recorder.capture(economics_module.get_greenhouse_gas_emissions())
+    recorder.capture(economics_module.get_greenhouse_gas_emissions(per_capita=True))
+
+
+def test_get_municipal_waste(recorder, economics_module):
+    recorder.capture(economics_module.get_municipal_waste())
+    recorder.capture(economics_module.get_municipal_waste(growth=True))
+
+
+def test_get_municipal_recycling_rate(recorder, economics_module):
+    recorder.capture(economics_module.get_municipal_recycling_rate())
+    recorder.capture(economics_module.get_municipal_recycling_rate(growth=True))
+
+
+def test_get_circular_material_use_rate(recorder, economics_module):
+    recorder.capture(economics_module.get_circular_material_use_rate())
+    recorder.capture(economics_module.get_circular_material_use_rate(growth=True))
+
+
+def test_get_environmental_taxes(recorder, economics_module):
+    recorder.capture(economics_module.get_environmental_taxes())
+    recorder.capture(economics_module.get_environmental_taxes(growth=True))
+
+
+def test_get_energy_intensity(recorder, economics_module):
+    recorder.capture(economics_module.get_energy_intensity())
+    recorder.capture(economics_module.get_energy_intensity(growth=True))
+
+
+def test_get_energy_import_dependency(recorder, economics_module):
+    recorder.capture(economics_module.get_energy_import_dependency())
+    recorder.capture(economics_module.get_energy_import_dependency(growth=True))
+
+
 def test_get_unemployment_rate(recorder, economics_module):
     recorder.capture(economics_module.get_unemployment_rate())
     recorder.capture(economics_module.get_unemployment_rate(growth=True))

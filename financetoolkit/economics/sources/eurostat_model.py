@@ -674,3 +674,229 @@ def get_life_table(
     )
 
     return single.sort_index(axis=1, level=[0, 1], sort_remaining=False)
+
+
+# The greenhouse gas emissions of the Sustainable Development Goals indicator 13.10: the
+# net domestic emissions without land use, land use change and forestry (LULUCF), in
+# million tonnes of CO2 equivalent or tonnes per person.
+GREENHOUSE_GAS_DATASET = "sdg_13_10"
+
+
+def get_greenhouse_gas_emissions(
+    start_date: str, end_date: str, per_capita: bool = False
+) -> pd.DataFrame:
+    """
+    Retrieve the yearly greenhouse gas emissions released on the territory of a country, without land use, land use
+    change and forestry (LULUCF), in CO2 equivalents.
+
+    The emissions are those of the national inventories reported under the United Nations Framework Convention on
+    Climate Change (UNFCCC) and Regulation (EU) 2018/1999: carbon dioxide, methane, nitrous oxide and the fluorinated
+    gases, each converted into CO2 equivalents with its global warming potential.
+
+    Args:
+        start_date (str): The start date (YYYY-MM-DD).
+        end_date (str): The end date (YYYY-MM-DD).
+        per_capita (bool): Whether to return tonnes per person instead of million tonnes.
+            Defaults to False.
+
+    Returns:
+        pd.DataFrame: The emissions, indexed by year with a column per country.
+    """
+    return collect_eurostat_data(
+        GREENHOUSE_GAS_DATASET,
+        {
+            "freq": "A",
+            "src_crf": "TOTX4_MEMO",
+            "unit": "T_HAB" if per_capita else "MTCO2E",
+        },
+        (
+            "greenhouse gas emissions per person"
+            if per_capita
+            else "greenhouse gas emissions"
+        ),
+        start_date,
+        end_date,
+    )
+
+
+# The municipal waste by waste management operation (Implementing Decision (EU) 2019/1004).
+MUNICIPAL_WASTE_DATASET = "env_wasmun"
+
+
+def _get_municipal_waste_operation(
+    operation: str, description: str, start_date: str, end_date: str
+) -> pd.DataFrame:
+    """
+    Retrieves the kilograms per person of one waste management operation of municipal waste.
+    """
+    return collect_eurostat_data(
+        MUNICIPAL_WASTE_DATASET,
+        {"freq": "A", "unit": "KG_HAB", "wst_oper": operation},
+        description,
+        start_date,
+        end_date,
+    )
+
+
+def get_municipal_waste(start_date: str, end_date: str) -> pd.DataFrame:
+    """
+    Retrieve the yearly municipal waste generated per person, in kilograms.
+
+    Municipal waste is the waste collected by or for municipalities: household waste and similar waste from
+    commerce, offices and public institutions.
+
+    Args:
+        start_date (str): The start date (YYYY-MM-DD).
+        end_date (str): The end date (YYYY-MM-DD).
+
+    Returns:
+        pd.DataFrame: The kilograms per person, indexed by year with a column per country.
+    """
+    return _get_municipal_waste_operation(
+        "GEN", "municipal waste generated", start_date, end_date
+    )
+
+
+def get_municipal_recycling_rate(start_date: str, end_date: str) -> pd.DataFrame:
+    """
+    Retrieve the yearly share of municipal waste that is recycled: the recycling (materials, composting and digestion)
+    over the waste generated, both in kilograms per person.
+
+    Preparing for reuse is counted as recycling, as in the municipal waste recycling rate of the EU waste targets.
+    Both are published per person, so the population cancels.
+
+    Args:
+        start_date (str): The start date (YYYY-MM-DD).
+        end_date (str): The end date (YYYY-MM-DD).
+
+    Returns:
+        pd.DataFrame: The recycling rate as a decimal (0.48 for 48%), indexed by year with a
+        column per country.
+    """
+    generated = _get_municipal_waste_operation(
+        "GEN", "municipal waste generated", start_date, end_date
+    )
+    recycled = _get_municipal_waste_operation(
+        "RCY", "municipal waste recycled", start_date, end_date
+    )
+
+    if generated.empty or recycled.empty:
+        return pd.DataFrame()
+
+    # A country that reports one of the two has no rate; a share above 1 would be an
+    # inconsistent report and is kept as published rather than clipped.
+    return recycled.div(generated.where(generated > 0))
+
+
+# The circular material use rate: the share of the material used that comes from recycled waste.
+CIRCULAR_MATERIAL_USE_DATASET = "env_ac_cur"
+
+
+def get_circular_material_use_rate(start_date: str, end_date: str) -> pd.DataFrame:
+    """
+    Retrieve the yearly circular material use rate: the share of the materials used in the economy that comes from
+    recycled waste.
+
+    Args:
+        start_date (str): The start date (YYYY-MM-DD).
+        end_date (str): The end date (YYYY-MM-DD).
+
+    Returns:
+        pd.DataFrame: The rate as a decimal (0.12 for 12%), indexed by year with a column per country.
+    """
+    circular_material_use_rate = collect_eurostat_data(
+        CIRCULAR_MATERIAL_USE_DATASET,
+        {"freq": "A", "unit": "PC"},
+        "circular material use rate",
+        start_date,
+        end_date,
+    )
+
+    # Eurostat publishes the rate in percent.
+    return circular_material_use_rate / 100
+
+
+# The environmental tax revenues (Regulation (EU) No 691/2011, the environmental accounts).
+ENVIRONMENTAL_TAX_DATASET = "env_ac_tax"
+
+
+def get_environmental_taxes(start_date: str, end_date: str) -> pd.DataFrame:
+    """
+    Retrieve the yearly revenue from environmental taxes (on energy, transport, pollution and resources) as a share of
+    the gross domestic product.
+
+    Args:
+        start_date (str): The start date (YYYY-MM-DD).
+        end_date (str): The end date (YYYY-MM-DD).
+
+    Returns:
+        pd.DataFrame: The revenue over GDP as a decimal (0.024 for 2.4%), indexed by year with a
+        column per country.
+    """
+    environmental_taxes = collect_eurostat_data(
+        ENVIRONMENTAL_TAX_DATASET,
+        {"freq": "A", "tax": "ENV", "unit": "PC_GDP"},
+        "environmental taxes",
+        start_date,
+        end_date,
+    )
+
+    # Eurostat publishes the share in percent.
+    return environmental_taxes / 100
+
+
+# The energy intensity of the economy (Regulation (EC) No 1099/2008, the energy statistics).
+ENERGY_INTENSITY_DATASET = "nrg_ind_ei"
+
+
+def get_energy_intensity(start_date: str, end_date: str) -> pd.DataFrame:
+    """
+    Retrieve the yearly energy intensity of the economy: the gross inland energy consumption per unit of gross
+    domestic product, in kilograms of oil equivalent per thousand euro in purchasing power standards.
+
+    Args:
+        start_date (str): The start date (YYYY-MM-DD).
+        end_date (str): The end date (YYYY-MM-DD).
+
+    Returns:
+        pd.DataFrame: The kilograms of oil equivalent per thousand euro, indexed by year with a
+        column per country.
+    """
+    return collect_eurostat_data(
+        ENERGY_INTENSITY_DATASET,
+        {"freq": "A", "nrg_bal": "EI_GDP_PPS", "unit": "KGOE_TEUR_PPS"},
+        "energy intensity",
+        start_date,
+        end_date,
+    )
+
+
+# The energy import dependency: net imports over gross available energy.
+ENERGY_IMPORT_DEPENDENCY_DATASET = "nrg_ind_id"
+
+
+def get_energy_import_dependency(start_date: str, end_date: str) -> pd.DataFrame:
+    """
+    Retrieve the yearly energy import dependency: the net imports of all energy products over the gross available
+    energy.
+
+    A country that exports more energy than it uses has a negative dependency.
+
+    Args:
+        start_date (str): The start date (YYYY-MM-DD).
+        end_date (str): The end date (YYYY-MM-DD).
+
+    Returns:
+        pd.DataFrame: The dependency as a decimal (0.58 for 58%), indexed by year with a
+        column per country.
+    """
+    energy_import_dependency = collect_eurostat_data(
+        ENERGY_IMPORT_DEPENDENCY_DATASET,
+        {"freq": "A", "siec": "TOTAL", "unit": "PC"},
+        "energy import dependency",
+        start_date,
+        end_date,
+    )
+
+    # Eurostat publishes the dependency in percent.
+    return energy_import_dependency / 100

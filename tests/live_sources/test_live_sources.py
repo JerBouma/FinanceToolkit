@@ -970,6 +970,42 @@ for _symbol in CBOE_VOLATILITY_INDICES:
 # expected column, whose latest value must lie in the given range; their age is not
 # checked. Each source: a request, the column to check and the range.
 STATIC_SOURCES = {
+    # Eurostat's yearly environment and energy statistics, which publish once a year.
+    "Eurostat greenhouse gas emissions": (
+        lambda: eurostat_model.get_greenhouse_gas_emissions(YEARLY_START, END),
+        "Germany",
+        (300, 1000),
+    ),
+    "Eurostat municipal waste": (
+        lambda: eurostat_model.get_municipal_waste(YEARLY_START, END),
+        "Germany",
+        (400, 800),
+    ),
+    "Eurostat municipal recycling rate": (
+        lambda: eurostat_model.get_municipal_recycling_rate(YEARLY_START, END),
+        "Germany",
+        (0.3, 0.9),
+    ),
+    "Eurostat circular material use rate": (
+        lambda: eurostat_model.get_circular_material_use_rate(YEARLY_START, END),
+        "Germany",
+        (0.05, 0.3),
+    ),
+    "Eurostat environmental taxes": (
+        lambda: eurostat_model.get_environmental_taxes(YEARLY_START, END),
+        "Germany",
+        (0.005, 0.05),
+    ),
+    "Eurostat energy intensity": (
+        lambda: eurostat_model.get_energy_intensity(YEARLY_START, END),
+        "Germany",
+        (30, 150),
+    ),
+    "Eurostat energy import dependency": (
+        lambda: eurostat_model.get_energy_import_dependency(YEARLY_START, END),
+        "Germany",
+        (0.4, 0.9),
+    ),
     # The Global SDG Indicators Database of the United Nations, requested for one country.
     "United Nations under-five mortality rate": (
         lambda: un_sdg_model.get_under_five_mortality_rate(["Germany"]),

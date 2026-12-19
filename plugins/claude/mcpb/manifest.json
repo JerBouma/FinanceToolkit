@@ -171,7 +171,7 @@
     },
     {
       "name": "environment",
-      "description": "Environmental and ESG data: ESG scores and ESG risk ratings with the industry rank per company (tickers='AAPL'), carbon emissions, renewable energy, electricity access, safe drinking water, air pollution (PM2.5) and water stress per country (countries='United States'; the last four from the United Nations SDG database), the EU ETS carbon price and the NGFS climate scenarios (variable=, scenario=, model=, risk=). This is the only tool that takes tickers= or countries=, depending on the indicator. get_carbon_price needs no countries and countries= is optional for get_climate_scenario."
+      "description": "Environmental and ESG data: ESG scores and ESG risk ratings with the industry rank per company (tickers='AAPL'), carbon footprint, greenhouse gas emissions (per_capita=true for tonnes per person) and renewable energy per country (countries='United States'), electricity access, safe drinking water, air pollution (PM2.5) and water stress (United Nations SDG database), the European countries' municipal waste and recycling rate, circular material use, environmental taxes, energy intensity and energy import dependency (Eurostat), the EU ETS carbon price and the NGFS climate scenarios (variable=, scenario=, model=, risk=). This is the only tool that takes tickers= or countries=, depending on the indicator. get_carbon_price needs no countries and countries= is optional for get_climate_scenario."
     },
     {
       "name": "jobs",

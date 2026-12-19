@@ -25,6 +25,7 @@ from financetoolkit.economics.sources import (
     ilo_model,
     oecd_model,
     ons_model,
+    un_sdg_model,
     world_bank_model,
 )
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
@@ -2565,6 +2566,726 @@ class JobsEconomics:
             end_date=self._end_date,
             default_rounding=self._rounding,
             indicator_name="Population Statistics",
+            countries=countries,
+            rolling=rolling,
+            transform=transform,
+            trailing=trailing,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+        )
+
+    @handle_errors
+    def get_under_five_mortality_rate(
+        self,
+        countries: list[str] | str | None = None,
+        rolling: int | None = None,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the under-five mortality rate of a variety of countries: the deaths of children before their fifth birthday, per
+        1,000 live births.
+
+        The under-five mortality rate is the probability that a child born in a year dies before reaching the age of five,
+        per 1,000 live births. It is the main indicator of child survival (Sustainable Development Goal 3.2, which asks
+        for a rate of at most 25 per 1,000 in every country by 2030) and reflects the state of health care, nutrition,
+        sanitation and income: it falls fast as a country develops, and its level is one of the clearest differences
+        between rich and poor countries.
+
+        The figures are modelled estimates of the United Nations Inter-agency Group for Child Mortality Estimation, which
+        combines the household surveys, censuses and registration data of each country into a smooth series with an
+        uncertainty range, so the latest years are projections of the trend where new data is missing and the figures are
+        revised with every release. The rate is published for both sexes together.
+
+        Close relatives are the maternal mortality ratio, the life tables and the poverty rate.
+
+        For more information, see the following sources:
+
+        - United Nations Inter-agency Group for Child Mortality Estimation (UN IGME), Levels and Trends in Child Mortality: https://childmortality.org
+        - United Nations Statistics Division, SDG indicator 3.2.1 metadata: https://unstats.un.org/sdgs/metadata/files/Metadata-03-02-01.pdf
+
+        Also known as: child mortality, infant mortality, U5MR, child survival.
+
+        Data source:
+        - United Nations Statistics Division, Global SDG Indicators Database, series SH_DYN_MORT (SDG indicator 3.2.1): https://unstats.un.org/sdgs/dataportal
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
+            trailing (int, optional): The trailing window size to use for summing the data over trailing periods (e.g. a trailing-4-quarter sum). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: A DataFrame containing the Under-Five Mortality Rate.
+
+        Notes:
+        - The database answers a request for every country slowly, up to a minute the first time (the answer is then kept for a week), and a request for a few countries within seconds, so name the countries wanted.
+        - The rate is in deaths per 1,000 live births, as published, for both sexes.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date="2010-01-01", end_date="2023-12-31")
+
+        economics.get_under_five_mortality_rate(countries=['Netherlands', 'United States', 'Vietnam'])
+        ```
+
+        Which returns:
+
+        |      |   Netherlands |   United States |   Vietnam |
+        |:-----|--------------:|----------------:|----------:|
+        | 2010 |        4.4442 |          7.3059 |   23.1132 |
+        | 2011 |        4.3328 |          7.1665 |   22.8129 |
+        | 2012 |        4.2428 |          7.0423 |   22.5459 |
+        | 2013 |        4.1713 |          6.9345 |   22.2512 |
+        | 2014 |        4.1168 |          6.839  |   21.9513 |
+        | 2015 |        4.0785 |          6.7529 |   21.6353 |
+        | 2016 |        4.055  |          6.6741 |   21.2857 |
+        | 2017 |        4.0421 |          6.6023 |   20.8883 |
+        | 2018 |        4.0321 |          6.54   |   20.4683 |
+        | 2019 |        4.0209 |          6.4939 |   20.0095 |
+        | 2020 |        4.0048 |          6.4699 |   19.4923 |
+        | 2021 |        3.982  |          6.465  |   18.9442 |
+        | 2022 |        3.9532 |          6.4733 |   18.3796 |
+        | 2023 |        3.9202 |          6.4826 |   17.8254 |
+        """
+        under_five_mortality_rate_df = un_sdg_model.get_under_five_mortality_rate(
+            countries=countries
+        )
+
+        return finalize_dataset(
+            dataset=under_five_mortality_rate_df,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Under-Five Mortality Rate",
+            countries=countries,
+            rolling=rolling,
+            transform=transform,
+            trailing=trailing,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+        )
+
+    @handle_errors
+    def get_maternal_mortality_ratio(
+        self,
+        countries: list[str] | str | None = None,
+        rolling: int | None = None,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the maternal mortality ratio of a variety of countries: the deaths of women from pregnancy and childbirth, per
+        100,000 live births.
+
+        The maternal mortality ratio is the number of women who die from pregnancy-related causes during pregnancy or
+        within 42 days of its end, per 100,000 live births. It measures the safety of childbirth and so the reach and
+        quality of health care for women (Sustainable Development Goal 3.1, which asks for fewer than 70 per 100,000 live
+        births in every country by 2030).
+
+        The formula is as follows:
+
+        - Maternal Mortality Ratio = Maternal Deaths / Live Births * 100000
+
+        The figures are modelled estimates of the United Nations Maternal Mortality Estimation Inter-Agency Group (the
+        World Health Organization, UNICEF, UNFPA, the World Bank Group and the United Nations Population Division),
+        which adjusts for the underreporting and misclassification of maternal deaths in civil registration. They are
+        revised with each round and the ratio of a country with few births moves strongly from year to year.
+
+        Close relatives are the under-five mortality rate, the life tables and the poverty rate.
+
+        For more information, see the following sources:
+
+        - World Health Organization, Trends in maternal mortality 2000 to 2023: https://www.who.int/publications/i/item/9789240108462
+        - United Nations Statistics Division, SDG indicator 3.1.1 metadata: https://unstats.un.org/sdgs/metadata/files/Metadata-03-01-01.pdf
+
+        Also known as: maternal deaths, MMR, childbirth mortality.
+
+        Data source:
+        - United Nations Statistics Division, Global SDG Indicators Database, series SH_STA_MORT (SDG indicator 3.1.1): https://unstats.un.org/sdgs/dataportal
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
+            trailing (int, optional): The trailing window size to use for summing the data over trailing periods (e.g. a trailing-4-quarter sum). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: A DataFrame containing the Maternal Mortality Ratio.
+
+        Notes:
+        - The database answers a request for every country slowly, up to a minute the first time (the answer is then kept for a week), and a request for a few countries within seconds, so name the countries wanted.
+        - The ratio is in deaths per 100,000 live births, as published.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date="2010-01-01", end_date="2022-12-31")
+
+        economics.get_maternal_mortality_ratio(countries=['Netherlands', 'United States', 'Vietnam'])
+        ```
+
+        Which returns:
+
+        |      |   Netherlands |   United States |   Vietnam |
+        |:-----|--------------:|----------------:|----------:|
+        | 2010 |        6.4446 |         14.5839 |   62.3189 |
+        | 2011 |        6.5866 |         15.3436 |   61.0552 |
+        | 2012 |        6.0639 |         15.6815 |   60.4216 |
+        | 2013 |        5.6158 |         16.0628 |   59.6567 |
+        | 2014 |        5.4729 |         16.5358 |   59.0146 |
+        | 2015 |        5.1286 |         17.0217 |   57.6287 |
+        | 2016 |        5.2649 |         17.7895 |   56.0467 |
+        | 2017 |        5.0108 |         17.8565 |   54.7343 |
+        | 2018 |        4.7895 |         17.5501 |   53.1889 |
+        | 2019 |        4.814  |         17.519  |   52.2033 |
+        | 2020 |        3.8157 |         22.4582 |   51.3338 |
+        | 2021 |        4.9279 |         31.2146 |   52.2359 |
+        | 2022 |        4.4097 |         20.0367 |   49.1046 |
+        """
+        maternal_mortality_ratio_df = un_sdg_model.get_maternal_mortality_ratio(
+            countries=countries
+        )
+
+        return finalize_dataset(
+            dataset=maternal_mortality_ratio_df,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Maternal Mortality Ratio",
+            countries=countries,
+            rolling=rolling,
+            transform=transform,
+            trailing=trailing,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+        )
+
+    @handle_errors
+    def get_women_in_parliament(
+        self,
+        countries: list[str] | str | None = None,
+        rolling: int | None = None,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the share of women in parliament of a variety of countries: the seats of the national parliament that women hold.
+
+        The proportion of seats held by women in national parliaments is the number of seats held by women over the total
+        number of seats, on 1 February of the year (Sustainable Development Goal 5.5.1). It is the standard measure of
+        the political representation of women, and tracks wider differences in the position of women in society and in
+        the economy.
+
+        The formula is as follows:
+
+        - Women in Parliament = Seats Held by Women / Total Number of Seats
+
+        For a parliament with two chambers the figure covers the lower chamber, or the single chamber, as the
+        Inter-Parliamentary Union reports it. A quota system raises the share quickly, so the level reflects the rules of
+        the electoral system as much as the attitudes of voters, and it can fall in the year of an election.
+
+        Close relatives are the labour force participation, the labour share and the income inequality.
+
+        For more information, see the following sources:
+
+        - Inter-Parliamentary Union, Women in national parliaments: https://data.ipu.org/women-ranking
+        - United Nations Statistics Division, SDG indicator 5.5.1 metadata: https://unstats.un.org/sdgs/metadata/files/Metadata-05-05-01a.pdf
+
+        Also known as: female representation, women in politics, gender parity in parliament.
+
+        Data source:
+        - United Nations Statistics Division, Global SDG Indicators Database, series SG_GEN_PARL (SDG indicator 5.5.1): https://unstats.un.org/sdgs/dataportal
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
+            trailing (int, optional): The trailing window size to use for summing the data over trailing periods (e.g. a trailing-4-quarter sum). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: A DataFrame containing the Women in Parliament.
+
+        Notes:
+        - The database answers a request for every country slowly, up to a minute the first time (the answer is then kept for a week), and a request for a few countries within seconds, so name the countries wanted.
+        - The figure is the share of the seats on 1 February of each year, as the Inter-Parliamentary Union reports it.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date="2015-01-01", end_date="2024-12-31")
+
+        economics.get_women_in_parliament(countries=['Netherlands', 'United States', 'Vietnam'])
+        ```
+
+        Which returns:
+
+        |      |   Netherlands |   United States |   Vietnam |
+        |:-----|--------------:|----------------:|----------:|
+        | 2015 |        0.3733 |          0.1935 |    0.243  |
+        | 2016 |        0.3733 |          0.1935 |    0.243  |
+        | 2017 |        0.38   |          0.1908 |    0.2672 |
+        | 2018 |        0.36   |          0.1949 |    0.2672 |
+        | 2019 |        0.3133 |          0.2356 |    0.2672 |
+        | 2020 |        0.3333 |          0.2343 |    0.2672 |
+        | 2021 |        0.3333 |          0.2725 |    0.2672 |
+        | 2022 |        0.4067 |          0.2771 |    0.3026 |
+        | 2023 |        0.4067 |          0.2943 |    0.3026 |
+        | 2024 |        0.3867 |          0.291  |    0.3063 |
+        """
+        women_in_parliament_df = un_sdg_model.get_women_in_parliament(
+            countries=countries
+        )
+
+        return finalize_dataset(
+            dataset=women_in_parliament_df,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Women in Parliament",
+            countries=countries,
+            rolling=rolling,
+            transform=transform,
+            trailing=trailing,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+        )
+
+    @handle_errors
+    def get_internet_usage(
+        self,
+        countries: list[str] | str | None = None,
+        rolling: int | None = None,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the internet usage of a variety of countries: the share of the population that uses the internet.
+
+        The proportion of individuals using the internet is the number of people who used the internet in the last three
+        months over the population (Sustainable Development Goal 17.8.1; the International Telecommunication Union is its
+        custodian). It measures the digital reach of an economy, and with it the market for online services and the
+        access to information and finance.
+
+        The formula is as follows:
+
+        - Internet Usage = Individuals Using the Internet / Population
+
+        The estimate comes from household surveys, which most countries run only every few years, so the years between
+        them and the latest years are modelled and the figure is revised when a new survey arrives. The internet can be
+        accessed from any device, so the measure includes mobile use.
+
+        Close relatives are the labour productivity, the education completion rate and the electricity access.
+
+        For more information, see the following sources:
+
+        - International Telecommunication Union, Measuring digital development: https://www.itu.int/en/ITU-D/Statistics/Pages/default.aspx
+        - United Nations Statistics Division, SDG indicator 17.8.1 metadata: https://unstats.un.org/sdgs/metadata/files/Metadata-17-08-01.pdf
+
+        Also known as: internet penetration, internet users, digital access, online population.
+
+        Data source:
+        - United Nations Statistics Division, Global SDG Indicators Database, series IT_USE_ii99 (SDG indicator 17.8.1): https://unstats.un.org/sdgs/dataportal
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
+            trailing (int, optional): The trailing window size to use for summing the data over trailing periods (e.g. a trailing-4-quarter sum). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: A DataFrame containing the Internet Usage.
+
+        Notes:
+        - The database answers a request for every country slowly, up to a minute the first time (the answer is then kept for a week), and a request for a few countries within seconds, so name the countries wanted.
+        - The share is the publisher's own figure for both sexes, published in percent and divided by 100 here.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date="2015-01-01", end_date="2024-12-31")
+
+        economics.get_internet_usage(countries=['Netherlands', 'United States', 'Vietnam'])
+        ```
+
+        Which returns:
+
+        |      |   Netherlands |   United States |   Vietnam |
+        |:-----|--------------:|----------------:|----------:|
+        | 2015 |         0.917 |           0.746 |     0.45  |
+        | 2016 |         0.904 |           0.855 |     0.53  |
+        | 2017 |         0.932 |           0.873 |     0.581 |
+        | 2018 |         0.919 |           0.885 |     0.698 |
+        | 2019 |         0.933 |           0.894 |     0.687 |
+        | 2020 |         0.913 |           0.903 |     0.703 |
+        | 2021 |         0.921 |           0.913 |     0.742 |
+        | 2022 |         0.925 |           0.927 |     0.786 |
+        | 2023 |         0.97  |           0.935 |     0.781 |
+        | 2024 |         0.97  |           0.947 |     0.842 |
+        """
+        internet_usage_df = un_sdg_model.get_internet_usage(countries=countries)
+
+        return finalize_dataset(
+            dataset=internet_usage_df,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Internet Usage",
+            countries=countries,
+            rolling=rolling,
+            transform=transform,
+            trailing=trailing,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+        )
+
+    @handle_errors
+    def get_homicide_rate(
+        self,
+        countries: list[str] | str | None = None,
+        rolling: int | None = None,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the homicide rate of a variety of countries: the victims of intentional homicide per 100,000 people.
+
+        The intentional homicide rate is the number of victims of the unlawful death inflicted on a person with the intent
+        to cause death or serious injury, per 100,000 people (Sustainable Development Goal 16.1.1; the United Nations
+        Office on Drugs and Crime is its custodian). It is the best-measured indicator of violence and a proxy for
+        security and the rule of law, which investors weigh in the risk of a country.
+
+        The formula is as follows:
+
+        - Homicide Rate = Victims of Intentional Homicide / Population * 100000
+
+        The figures come from the criminal justice or public health records of the countries, which classify homicide in
+        different ways, and a country with few homicides shows a rate that moves with a handful of cases. A country that
+        does not report to the United Nations Office on Drugs and Crime has no value.
+
+        Close relatives are the poverty rate, the income inequality and the unemployment rate.
+
+        For more information, see the following sources:
+
+        - United Nations Office on Drugs and Crime, Global Study on Homicide: https://www.unodc.org/unodc/en/data-and-analysis/global-study-on-homicide.html
+        - United Nations Statistics Division, SDG indicator 16.1.1 metadata: https://unstats.un.org/sdgs/metadata/files/Metadata-16-01-01.pdf
+
+        Also known as: murder rate, violent crime, intentional homicide.
+
+        Data source:
+        - United Nations Statistics Division, Global SDG Indicators Database, series VC_IHR_PSRC (SDG indicator 16.1.1): https://unstats.un.org/sdgs/dataportal
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
+            trailing (int, optional): The trailing window size to use for summing the data over trailing periods (e.g. a trailing-4-quarter sum). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: A DataFrame containing the Homicide Rate.
+
+        Notes:
+        - The database answers a request for every country slowly, up to a minute the first time (the answer is then kept for a week), and a request for a few countries within seconds, so name the countries wanted.
+        - The rate is in victims per 100,000 people, as published, for both sexes.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date="2015-01-01", end_date="2023-12-31")
+
+        economics.get_homicide_rate(countries=['Netherlands', 'Germany', 'Brazil'])
+        ```
+
+        Which returns:
+
+        |      |   Netherlands |   Germany |   Brazil |
+        |:-----|--------------:|----------:|---------:|
+        | 2015 |          0.61 |      0.83 |    28.85 |
+        | 2016 |          0.55 |      1.16 |    30.12 |
+        | 2017 |          0.76 |      0.98 |    31.16 |
+        | 2018 |          0.57 |      0.95 |    27.16 |
+        | 2019 |          0.71 |      0.75 |    21.24 |
+        | 2020 |          0.69 |      0.94 |    22.87 |
+        | 2021 |          0.71 |      0.83 |    21.74 |
+        | 2022 |          0.8  |      0.82 |    21.1  |
+        | 2023 |          0.69 |      0.91 |    20.58 |
+        """
+        homicide_rate_df = un_sdg_model.get_homicide_rate(countries=countries)
+
+        return finalize_dataset(
+            dataset=homicide_rate_df,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Homicide Rate",
+            countries=countries,
+            rolling=rolling,
+            transform=transform,
+            trailing=trailing,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+        )
+
+    @handle_errors
+    def get_education_completion_rate(
+        self,
+        countries: list[str] | str | None = None,
+        rolling: int | None = None,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+        level: str = "upper_secondary",
+    ):
+        """
+        Get the education completion rate of a variety of countries: the share of young people who finish primary, lower
+        secondary or upper secondary school.
+
+        The completion rate is the share of children and young people three to five years older than the intended age of
+        entry into the last grade of a level who have completed that level (Sustainable Development Goal 4.1.2; the
+        UNESCO Institute for Statistics is its custodian). It measures how many people finish school rather than only how
+        many enrol, and so the human capital of the future labour force.
+
+        The formula is as follows:
+
+        - Completion Rate = Completers / Age Group Population
+
+        The figure comes from household and labour force surveys, so many countries have a value only for the survey years.
+        It covers both sexes, all areas and all wealth groups together; the
+        rate can exceed the share who finish on time, because the age group sits three to five years above the intended
+        age.
+
+        Close relatives are the labour force participation, the labour productivity and the poverty rate.
+
+        For more information, see the following sources:
+
+        - UNESCO Institute for Statistics, SDG 4 data and indicators: https://uis.unesco.org
+        - United Nations Statistics Division, SDG indicator 4.1.2 metadata: https://unstats.un.org/sdgs/metadata/files/Metadata-04-01-02.pdf
+
+        Also known as: school completion, graduation rate, educational attainment, schooling.
+
+        Data source:
+        - United Nations Statistics Division, Global SDG Indicators Database, series SE_TOT_CPLR (SDG indicator 4.1.2): https://unstats.un.org/sdgs/dataportal
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
+            trailing (int, optional): The trailing window size to use for summing the data over trailing periods (e.g. a trailing-4-quarter sum). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+            level (str, optional): The education level. Options are: "primary" (primary education), "lower_secondary"
+                (lower secondary education), "upper_secondary" (upper secondary education). Defaults to "upper_secondary".
+
+        Returns:
+            pd.DataFrame: A DataFrame containing the Education Completion Rate.
+
+        Notes:
+        - The database answers a request for every country slowly, up to a minute the first time (the answer is then kept for a week), and a request for a few countries within seconds, so name the countries wanted.
+        - The rate is the publisher's own figure for both sexes, all areas and all wealth quintiles, published in percent and divided by 100 here.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date="2010-01-01", end_date="2023-12-31")
+
+        economics.get_education_completion_rate(countries=['United States', 'Vietnam', 'Brazil'])
+        ```
+
+        Which returns:
+
+        |      |   United States |   Vietnam |   Brazil |
+        |:-----|----------------:|----------:|---------:|
+        | 2010 |          0.9012 |           |          |
+        | 2011 |                 |    0.4839 |    0.587 |
+        | 2012 |                 |           |    0.586 |
+        | 2013 |          0.9153 |           |    0.601 |
+        | 2014 |                 |    0.5511 |    0.611 |
+        | 2015 |          0.9299 |           |    0.633 |
+        | 2016 |          0.9359 |           |    0.64  |
+        | 2017 |          0.9396 |           |    0.642 |
+        | 2018 |          0.9264 |           |    0.663 |
+        | 2019 |          0.934  |           |    0.693 |
+        | 2020 |          0.9504 |           |    0.73  |
+        | 2021 |          0.9458 |    0.5789 |    0.734 |
+        | 2022 |          0.9254 |           |    0.735 |
+        | 2023 |          0.9285 |           |    0.737 |
+        """
+        education_completion_rate_df = un_sdg_model.get_education_completion_rate(
+            countries=countries, level=level
+        )
+
+        return finalize_dataset(
+            dataset=education_completion_rate_df,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Education Completion Rate",
             countries=countries,
             rolling=rolling,
             transform=transform,

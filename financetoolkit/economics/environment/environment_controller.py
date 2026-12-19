@@ -9,7 +9,12 @@ from financetoolkit.economics.helpers import (
     resample_to_period,
     validate_period,
 )
-from financetoolkit.economics.sources import eex_model, ngfs_model, oecd_model
+from financetoolkit.economics.sources import (
+    eex_model,
+    ngfs_model,
+    oecd_model,
+    un_sdg_model,
+)
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,
@@ -282,6 +287,484 @@ class EnvironmentEconomics:
             end_date=self._end_date,
             default_rounding=self._rounding,
             indicator_name="Carbon Footprint",
+            countries=countries,
+            rolling=rolling,
+            transform=transform,
+            trailing=trailing,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+        )
+
+    @handle_errors
+    def get_electricity_access(
+        self,
+        countries: list[str] | str | None = None,
+        rolling: int | None = None,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the electricity access of a variety of countries: the share of the population with electricity.
+
+        The proportion of the population with access to electricity is the number of people living in households with an
+        electricity connection over the population (Sustainable Development Goal 7.1.1; the World Bank is its
+        custodian). Access to electricity underpins health, education and productivity, and the investment needed to
+        reach the people without it is a large part of the energy transition in developing countries.
+
+        The formula is as follows:
+
+        - Electricity Access = Population With Access to Electricity / Population
+
+        The figures combine household surveys and censuses with a model that fills the years between them, so the
+        latest years are estimates. The measure counts a connection, not the reliability or the quantity of the supply,
+        and is published as 100% for the countries with universal access.
+
+        Close relatives are the renewable energy, the carbon footprint and the safe drinking water.
+
+        For more information, see the following sources:
+
+        - World Bank, Tracking SDG 7: The Energy Progress Report: https://trackingsdg7.esmap.org
+        - United Nations Statistics Division, SDG indicator 7.1.1 metadata: https://unstats.un.org/sdgs/metadata/files/Metadata-07-01-01.pdf
+
+        Also known as: electrification, power access, energy access.
+
+        Data source:
+        - United Nations Statistics Division, Global SDG Indicators Database, series EG_ACS_ELEC (SDG indicator 7.1.1): https://unstats.un.org/sdgs/dataportal
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
+            trailing (int, optional): The trailing window size to use for summing the data over trailing periods (e.g. a trailing-4-quarter sum). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: A DataFrame containing the Electricity Access.
+
+        Notes:
+        - The database answers a request for every country slowly, up to a minute the first time (the answer is then kept for a week), and a request for a few countries within seconds, so name the countries wanted.
+        - The share is the publisher's own figure for urban and rural areas together, published in percent and divided by 100 here.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date="2010-01-01", end_date="2023-12-31")
+
+        economics.get_electricity_access(countries=['Vietnam', 'Brazil', 'Nigeria'])
+        ```
+
+        Which returns:
+
+        |      |   Vietnam |   Brazil |   Nigeria |
+        |:-----|----------:|---------:|----------:|
+        | 2010 |     0.974 |    0.986 |     0.48  |
+        | 2011 |     0.99  |    0.993 |     0.559 |
+        | 2012 |     0.979 |    0.995 |     0.53  |
+        | 2013 |     0.985 |    0.996 |     0.556 |
+        | 2014 |     0.992 |    0.997 |     0.542 |
+        | 2015 |     0.993 |    0.997 |     0.525 |
+        | 2016 |     0.992 |    0.997 |     0.593 |
+        | 2017 |     1     |    0.998 |     0.544 |
+        | 2018 |     1     |    0.997 |     0.565 |
+        | 2019 |     0.994 |    0.998 |     0.554 |
+        | 2020 |     0.998 |    0.997 |     0.554 |
+        | 2021 |     1     |    0.995 |     0.595 |
+        | 2022 |     1     |    1     |     0.605 |
+        | 2023 |     0.998 |    0.998 |     0.612 |
+        """
+        electricity_access_df = un_sdg_model.get_electricity_access(countries=countries)
+
+        return finalize_dataset(
+            dataset=electricity_access_df,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Electricity Access",
+            countries=countries,
+            rolling=rolling,
+            transform=transform,
+            trailing=trailing,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+        )
+
+    @handle_errors
+    def get_safe_drinking_water(
+        self,
+        countries: list[str] | str | None = None,
+        rolling: int | None = None,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the safe drinking water of a variety of countries: the share of the population using safely managed drinking
+        water services.
+
+        The proportion of the population using safely managed drinking water services is the share who use an improved
+        source on their premises, available when needed and free of contamination (Sustainable Development Goal 6.1.1;
+        the World Health Organization and UNICEF are its custodians). Clean water is basic to public health and its
+        provision is a large infrastructure investment.
+
+        The formula is as follows:
+
+        - Safe Drinking Water = Population Using Safely Managed Drinking Water / Population
+
+        The estimates come from the Joint Monitoring Programme of the two agencies, which fits a smooth trend through
+        the household surveys and censuses, so the latest years are estimates. A basic improved source that is not on the
+        premises or not free of contamination does not count, which is why the figures are below the older measure of
+        access to an improved source.
+
+        Close relatives are the electricity access, the water stress and the poverty rate.
+
+        For more information, see the following sources:
+
+        - WHO/UNICEF Joint Monitoring Programme for Water Supply, Sanitation and Hygiene: https://washdata.org
+        - United Nations Statistics Division, SDG indicator 6.1.1 metadata: https://unstats.un.org/sdgs/metadata/files/Metadata-06-01-01.pdf
+
+        Also known as: clean water, drinking water, water supply, water services.
+
+        Data source:
+        - United Nations Statistics Division, Global SDG Indicators Database, series SH_H2O_SAFE (SDG indicator 6.1.1): https://unstats.un.org/sdgs/dataportal
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
+            trailing (int, optional): The trailing window size to use for summing the data over trailing periods (e.g. a trailing-4-quarter sum). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: A DataFrame containing the Safe Drinking Water.
+
+        Notes:
+        - The database answers a request for every country slowly, up to a minute the first time (the answer is then kept for a week), and a request for a few countries within seconds, so name the countries wanted.
+        - The share is the publisher's own figure for urban and rural areas together, published in percent and divided by 100 here.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date="2010-01-01", end_date="2023-12-31")
+
+        economics.get_safe_drinking_water(countries=['United States', 'Vietnam', 'Brazil'])
+        ```
+
+        Which returns:
+
+        |      |   United States |   Vietnam |   Brazil |
+        |:-----|----------------:|----------:|---------:|
+        | 2010 |          0.9556 |    0.5116 |   0.7925 |
+        | 2011 |          0.9572 |    0.517  |   0.7948 |
+        | 2012 |          0.9589 |    0.5225 |   0.797  |
+        | 2013 |          0.9605 |    0.5279 |   0.8047 |
+        | 2014 |          0.9621 |    0.5334 |   0.8123 |
+        | 2015 |          0.9637 |    0.5388 |   0.8199 |
+        | 2016 |          0.9654 |    0.5442 |   0.8273 |
+        | 2017 |          0.9669 |    0.5495 |   0.835  |
+        | 2018 |          0.9685 |    0.5548 |   0.8426 |
+        | 2019 |          0.9701 |    0.5601 |   0.8501 |
+        | 2020 |          0.9716 |    0.5653 |   0.8574 |
+        | 2021 |          0.9732 |    0.5705 |   0.8643 |
+        | 2022 |          0.9747 |    0.5756 |   0.8712 |
+        | 2023 |          0.9757 |    0.5807 |   0.8795 |
+        """
+        safe_drinking_water_df = un_sdg_model.get_safe_drinking_water(
+            countries=countries
+        )
+
+        return finalize_dataset(
+            dataset=safe_drinking_water_df,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Safe Drinking Water",
+            countries=countries,
+            rolling=rolling,
+            transform=transform,
+            trailing=trailing,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+        )
+
+    @handle_errors
+    def get_air_pollution(
+        self,
+        countries: list[str] | str | None = None,
+        rolling: int | None = None,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the air pollution of a variety of countries: the annual mean level of fine particulate matter (PM2.5), weighted by
+        population, in micrograms per cubic metre.
+
+        Fine particulate matter is the airborne particles smaller than 2.5 micrometres, which reach deep into the lungs
+        and cause heart and lung disease. The annual mean level, weighted by where people live, is the exposure of the
+        average resident (Sustainable Development Goal 11.6.2). The World Health Organization's air quality guideline for
+        the annual mean is 5 micrograms per cubic metre, and higher levels link a country's growth to health costs.
+
+        The levels combine satellite observations and ground monitors in a model, so they are estimates for the whole
+        country area; a rural or urban breakdown is available from the source but not used here, so the value covers all
+        areas together.
+
+        Close relatives are the carbon footprint, the renewable energy and the safe drinking water.
+
+        For more information, see the following sources:
+
+        - World Health Organization, WHO global air quality guidelines: https://www.who.int/publications/i/item/9789240034228
+        - United Nations Statistics Division, SDG indicator 11.6.2 metadata: https://unstats.un.org/sdgs/metadata/files/Metadata-11-06-02.pdf
+
+        Also known as: PM2.5, particulate matter, smog, air quality.
+
+        Data source:
+        - United Nations Statistics Division, Global SDG Indicators Database, series EN_ATM_PM25 (SDG indicator 11.6.2): https://unstats.un.org/sdgs/dataportal
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
+            trailing (int, optional): The trailing window size to use for summing the data over trailing periods (e.g. a trailing-4-quarter sum). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: A DataFrame containing the Air Pollution.
+
+        Notes:
+        - The database answers a request for every country slowly, up to a minute the first time (the answer is then kept for a week), and a request for a few countries within seconds, so name the countries wanted.
+        - The unit is micrograms per cubic metre, as published, for all areas together.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date="2012-01-01", end_date="2023-12-31")
+
+        economics.get_air_pollution(countries=['Netherlands', 'United States', 'India'])
+        ```
+
+        Which returns:
+
+        |      |   Netherlands |   United States |   India |
+        |:-----|--------------:|----------------:|--------:|
+        | 2012 |       13.2553 |          8.9551 | 55.6119 |
+        | 2013 |       12.8163 |          8.7841 | 57.5208 |
+        | 2014 |       12.3346 |          8.7582 | 56.3463 |
+        | 2015 |       12.1544 |          8.4289 | 56.5021 |
+        | 2016 |       11.1817 |          7.6822 | 59.4098 |
+        | 2017 |       11.1327 |          8.015  | 54.2748 |
+        | 2018 |       11.125  |          8.2865 | 53.31   |
+        | 2019 |       10.3873 |          7.4651 | 46.7109 |
+        | 2020 |        9.3797 |          7.8229 | 41.9974 |
+        | 2021 |        9.462  |          8.253  | 44.7699 |
+        | 2022 |        9.6455 |          7.957  | 43.037  |
+        | 2023 |        9.0322 |          9.8307 | 42.4967 |
+        """
+        air_pollution_df = un_sdg_model.get_air_pollution(countries=countries)
+
+        return finalize_dataset(
+            dataset=air_pollution_df,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Air Pollution",
+            countries=countries,
+            rolling=rolling,
+            transform=transform,
+            trailing=trailing,
+            growth=growth,
+            lag=lag,
+            rounding=rounding,
+            standardize=standardize,
+            axis="rows",
+            row_slice=True,
+        )
+
+    @handle_errors
+    def get_water_stress(
+        self,
+        countries: list[str] | str | None = None,
+        rolling: int | None = None,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        growth: bool = False,
+        lag: int = 1,
+        standardize: bool = False,
+        rounding: int | None = None,
+        show_columns: str | list[str] | None = None,
+    ):
+        """
+        Get the water stress of a variety of countries: the freshwater withdrawn as a share of the freshwater available.
+
+        The level of water stress is the total freshwater withdrawn by all sectors over the total renewable freshwater
+        resources, after taking the environmental flow requirements into account (Sustainable Development Goal 6.4.2;
+        the Food and Agriculture Organization is its custodian). A high level means demand presses on supply, a risk for
+        agriculture, industry and cities that depend on the water.
+
+        The formula is as follows:
+
+        - Water Stress = Total Freshwater Withdrawal / (Total Renewable Freshwater Resources - Environmental Flow Requirements)
+
+        The ratio is a national average, which hides the difference between regions and seasons: a country with plenty of
+        water in one basin and scarcity in another shows a moderate figure. A value above 100% means the withdrawals
+        exceed the renewable resources, usually from the use of groundwater that is not replenished or of desalination.
+
+        Close relatives are the safe drinking water, the electricity access and the carbon footprint.
+
+        For more information, see the following sources:
+
+        - Food and Agriculture Organization of the United Nations, AQUASTAT: https://www.fao.org/aquastat/en/
+        - United Nations Statistics Division, SDG indicator 6.4.2 metadata: https://unstats.un.org/sdgs/metadata/files/Metadata-06-04-02.pdf
+
+        Also known as: water scarcity, water withdrawal, water use.
+
+        Data source:
+        - United Nations Statistics Division, Global SDG Indicators Database, series ER_H2O_STRESS (SDG indicator 6.4.2): https://unstats.un.org/sdgs/dataportal
+
+        Args:
+            countries (list[str] | str | None, optional): The countries to include in the data. Defaults to None.
+            rolling (int, optional): The rolling window size to use for smoothing the data (simple moving average). Defaults to None.
+            trailing (int, optional): The trailing window size to use for summing the data over trailing periods (e.g. a trailing-4-quarter sum). Defaults to None.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott). They run before growth and the date range, on the
+                history fetched with it: at least a year of daily and weekly, two years of monthly
+                and three years of quarterly data before the start date, so a longer window needs
+                an earlier start_date. Defaults to None.
+            growth (bool, optional): Whether to return the growth data or the actual data. Defaults to False.
+            lag (int, optional): The number of periods to lag the data by. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            rounding (int | None, optional): The number of decimals to round the results to.
+                Defaults to None, which uses the rounding of the Economics class.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: A DataFrame containing the Water Stress.
+
+        Notes:
+        - The database answers a request for every country slowly, up to a minute the first time (the answer is then kept for a week), and a request for a few countries within seconds, so name the countries wanted.
+        - The level is the publisher's own figure for all sectors, published in percent and divided by 100 here.
+
+        As an example:
+
+        ```python
+        from financetoolkit import Economics
+
+        economics = Economics(start_date="2010-01-01", end_date="2022-12-31")
+
+        economics.get_water_stress(countries=['Netherlands', 'United States', 'India'])
+        ```
+
+        Which returns:
+
+        |      |   Netherlands |   United States |   India |
+        |:-----|--------------:|----------------:|--------:|
+        | 2010 |        0.2075 |          0.2654 |  0.6649 |
+        | 2011 |        0.1935 |          0.2614 |  0.6643 |
+        | 2012 |        0.2035 |          0.2574 |  0.6637 |
+        | 2013 |        0.202  |          0.2534 |  0.6631 |
+        | 2014 |        0.1802 |          0.2494 |  0.6624 |
+        | 2015 |        0.1597 |          0.2454 |  0.6618 |
+        | 2016 |        0.1523 |          0.2454 |  0.6612 |
+        | 2017 |        0.1503 |          0.2454 |  0.6606 |
+        | 2018 |        0.1637 |          0.2454 |  0.6599 |
+        | 2019 |        0.17   |          0.2454 |  0.6593 |
+        | 2020 |        0.168  |          0.2454 |  0.6587 |
+        | 2021 |        0.1608 |          0.2454 |  0.6587 |
+        | 2022 |        0.1666 |          0.2454 |  0.6587 |
+        """
+        water_stress_df = un_sdg_model.get_water_stress(countries=countries)
+
+        return finalize_dataset(
+            dataset=water_stress_df,
+            start_date=self._start_date,
+            end_date=self._end_date,
+            default_rounding=self._rounding,
+            indicator_name="Water Stress",
             countries=countries,
             rolling=rolling,
             transform=transform,

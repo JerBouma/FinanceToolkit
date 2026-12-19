@@ -821,7 +821,7 @@ class EnvironmentEconomics:
         - United Nations Framework Convention on Climate Change, Reporting requirements for national greenhouse gas
           inventories: https://unfccc.int/process-and-meetings/transparency-and-reporting/reporting-and-review-under-the-convention
         - Regulation (EU) 2018/1999 on the Governance of the Energy Union and Climate Action: https://eur-lex.europa.eu/eli/reg/2018/1999/oj
-        - Eurostat, Greenhouse gas emissions by source sector (env_air_gge), metadata: https://ec.europa.eu/eurostat/cache/metadata/en/env_air_gge_esms.htm
+        - Eurostat, Greenhouse gas emissions by source sector (`env_air_gge`), metadata: https://ec.europa.eu/eurostat/cache/metadata/en/env_air_gge_esms.htm
 
         Also known as: CO2 emissions, carbon emissions, GHG emissions, territorial emissions.
 
@@ -947,7 +947,7 @@ class EnvironmentEconomics:
 
         - Commission Implementing Decision (EU) 2019/1004 laying down rules for the calculation, verification and reporting
           of data on waste: https://eur-lex.europa.eu/eli/dec_impl/2019/1004/oj
-        - Eurostat, Municipal waste statistics (env_wasmun), metadata: https://ec.europa.eu/eurostat/cache/metadata/en/env_wasmun_esms.htm
+        - Eurostat, Municipal waste statistics (`env_wasmun`), metadata: https://ec.europa.eu/eurostat/cache/metadata/en/env_wasmun_esms.htm
 
         Also known as: household waste, waste generation, rubbish per person.
 
@@ -1187,7 +1187,7 @@ class EnvironmentEconomics:
         For more information, see the following sources:
 
         - European Commission, Circular economy monitoring framework: https://environment.ec.europa.eu/topics/circular-economy/monitoring-framework_en
-        - Eurostat, Circular material use rate (env_ac_cur), metadata: https://ec.europa.eu/eurostat/cache/metadata/en/env_ac_cur_esms.htm
+        - Eurostat, Circular material use rate (`env_ac_cur`), metadata: https://ec.europa.eu/eurostat/cache/metadata/en/env_ac_cur_esms.htm
 
         Also known as: CMU, circularity rate, circular economy.
 
@@ -1306,7 +1306,7 @@ class EnvironmentEconomics:
         For more information, see the following sources:
 
         - Regulation (EU) No 691/2011 on European environmental economic accounts: https://eur-lex.europa.eu/eli/reg/2011/691/oj
-        - Eurostat, Environmental tax revenues (env_ac_tax), metadata: https://ec.europa.eu/eurostat/cache/metadata/en/env_ac_tax_esms.htm
+        - Eurostat, Environmental tax revenues (`env_ac_tax`), metadata: https://ec.europa.eu/eurostat/cache/metadata/en/env_ac_tax_esms.htm
 
         Also known as: green taxes, eco taxes, energy taxes, pollution taxes.
 

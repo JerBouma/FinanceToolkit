@@ -275,7 +275,7 @@ def collect_eurostat_data(
 
     return collect_ranged_data(
         source=policy_model.EUROSTAT,
-        dataset="dataset",
+        dataset="yearly_dataset" if frequency == "A" else "dataset",
         entity=f"{dataset}?{query}",
         fetch=fetch,
         start_date=start_date,
@@ -723,21 +723,6 @@ def get_greenhouse_gas_emissions(
 MUNICIPAL_WASTE_DATASET = "env_wasmun"
 
 
-def _get_municipal_waste_operation(
-    operation: str, description: str, start_date: str, end_date: str
-) -> pd.DataFrame:
-    """
-    Retrieves the kilograms per person of one waste management operation of municipal waste.
-    """
-    return collect_eurostat_data(
-        MUNICIPAL_WASTE_DATASET,
-        {"freq": "A", "unit": "KG_HAB", "wst_oper": operation},
-        description,
-        start_date,
-        end_date,
-    )
-
-
 def get_municipal_waste(start_date: str, end_date: str) -> pd.DataFrame:
     """
     Retrieve the yearly municipal waste generated per person, in kilograms.
@@ -752,8 +737,12 @@ def get_municipal_waste(start_date: str, end_date: str) -> pd.DataFrame:
     Returns:
         pd.DataFrame: The kilograms per person, indexed by year with a column per country.
     """
-    return _get_municipal_waste_operation(
-        "GEN", "municipal waste generated", start_date, end_date
+    return collect_eurostat_data(
+        MUNICIPAL_WASTE_DATASET,
+        {"freq": "A", "unit": "KG_HAB", "wst_oper": "GEN"},
+        "municipal waste generated",
+        start_date,
+        end_date,
     )
 
 
@@ -773,11 +762,13 @@ def get_municipal_recycling_rate(start_date: str, end_date: str) -> pd.DataFrame
         pd.DataFrame: The recycling rate as a decimal (0.48 for 48%), indexed by year with a
         column per country.
     """
-    generated = _get_municipal_waste_operation(
-        "GEN", "municipal waste generated", start_date, end_date
-    )
-    recycled = _get_municipal_waste_operation(
-        "RCY", "municipal waste recycled", start_date, end_date
+    generated = get_municipal_waste(start_date, end_date)
+    recycled = collect_eurostat_data(
+        MUNICIPAL_WASTE_DATASET,
+        {"freq": "A", "unit": "KG_HAB", "wst_oper": "RCY"},
+        "municipal waste recycled",
+        start_date,
+        end_date,
     )
 
     if generated.empty or recycled.empty:

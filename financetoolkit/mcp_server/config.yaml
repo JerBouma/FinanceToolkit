@@ -1642,7 +1642,8 @@ tool_groups:
       - "get_economic_calendar"
 
   # ── Environment & ESG (mixed: economics + toolkit) ───────────────────────
-  # Carbon footprint and renewable energy come from Economics (use countries=).
+  # The carbon, emissions, waste and energy indicators (OECD, Eurostat, NGFS, EEX) come from
+  # Economics (use countries=).
   # ESG scores come from Toolkit (use tickers=). This is the only tool where
   # BOTH tickers= and countries= are accepted.
   - tool_name:       "environment"

@@ -378,8 +378,8 @@ class EnvironmentEconomics:
             pd.DataFrame: A DataFrame containing the Greenhouse Gas Emissions.
 
         Notes:
-        - The emissions are the total without LULUCF and memo items, in million tonnes of CO2 equivalent (tonnes per person
-          with per_capita=True). Eurostat covers the European Union, its members, the other European countries and the
+        - The emissions are the total without LULUCF and memo items, in million tonnes of CO2 equivalent, or tonnes per person
+          when the per person figures are chosen. Eurostat covers the European Union, its members, the other European countries and the
           candidates that report.
         - The series ends with a first estimate of the latest year, which later inventories revise.
 
@@ -1054,8 +1054,8 @@ class EnvironmentEconomics:
         - Energy Import Dependency = Net Imports / (Gross Inland Energy Consumption + International Maritime Bunkers)
 
         The share is taken for all energy products, so it hides the mix: oil, gas and coal are not equally replaceable,
-        and a country can depend on imports for gas alone. Net imports take stock changes into account, so a year of
-        large stock building raises the figure.
+        and a country can depend on imports for gas alone. Stock changes enter through the gross inland consumption in the denominator, so a year of
+        large stock building lowers it and raises the figure.
 
         Close relatives are the energy intensity, the renewable energy and the greenhouse gas emissions.
 

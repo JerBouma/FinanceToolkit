@@ -4720,3 +4720,30 @@ def test_eurostat_municipal_recycling_rate_divides_recycling_by_waste_generated(
     # No waste generated gives no rate rather than a division by zero.
     assert pd.isna(rate.loc[pd.Period("2022", "Y"), "Netherlands"])
     assert rate.loc[pd.Period("2023", "Y"), "Netherlands"] == pytest.approx(250 / 450)
+
+
+def test_yearly_eurostat_datasets_are_asked_for_again_over_three_years(monkeypatch):
+    from financetoolkit.cache import policy_model
+
+    datasets = []
+    real = eurostat_model.collect_ranged_data
+
+    def spy(**kwargs):
+        datasets.append(kwargs["dataset"])
+        return real(**kwargs)
+
+    monkeypatch.setattr(eurostat_model, "collect_ranged_data", spy)
+    monkeypatch.setattr(
+        eurostat_model,
+        "get_request",
+        lambda url, timeout: FakeResponse(json_stat(["DE"], ["2023"], [1.0])),
+    )
+
+    eurostat_model.get_environmental_taxes("2023-01-01", "2023-12-31")
+    eurostat_model.get_unemployment_rate("2026-01-01", "2026-03-31")
+
+    # A yearly figure is published a year or two late, beyond the window of the monthly
+    # releases, so it keeps its own policy.
+    assert datasets == ["yearly_dataset", "dataset"]
+    assert policy_model.get_policy("Eurostat", "yearly_dataset").revision_days == 1095
+    assert policy_model.get_policy("Eurostat", "dataset").revision_days == 365

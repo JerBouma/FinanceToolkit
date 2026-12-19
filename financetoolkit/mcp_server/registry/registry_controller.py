@@ -4259,6 +4259,31 @@ class ToolRegistry:
             else:
                 dispatch_module, dispatch_category = module_name, category
 
+            # A look-through with include_benchmark puts the benchmark in the portfolio as a
+            # fund, so it is the one the caller set, never one that took its place.
+            if method_name == "get_look_through_exposure" and method_kwargs.get(
+                "include_benchmark"
+            ):
+                kept, kept_note = resolve_benchmark_ticker(
+                    tickers or [], benchmark_ticker
+                )
+                replaced_note = benchmark_swap_note or (
+                    kept_note if kept != benchmark_ticker else None
+                )
+                if replaced_note:
+                    record_outcome("invalid", tool_name, method_name)
+                    raise ToolError(
+                        f"Invalid input for `{tool_name}` (`{method_name}`): "
+                        "`include_benchmark` adds the benchmark to the portfolio, which is "
+                        f"refused for a benchmark the server replaced. {replaced_note}"
+                        + (
+                            ""
+                            if benchmark_swap_note
+                            else " Leave out `include_benchmark` and give any weight under "
+                            "the ticker itself, or add another ticker to keep the benchmark."
+                        )
+                    )
+
             try:
                 call_started = time.perf_counter()
                 # The warnings and errors logged during the call explain an empty result,
@@ -5232,7 +5257,17 @@ class ToolRegistry:
                         tickers or [], benchmark_ticker
                     )
                     notes = [note for note in notes if note != reported_note]
-                    notes.append(validation_model.benchmark_left_out(benchmark_ticker))
+                    # With include_benchmark it is an asset of the portfolio after all.
+                    if dispatch_module == "portfolio" and method_kwargs.get(
+                        "include_benchmark"
+                    ):
+                        notes.append(
+                            f"{benchmark_ticker.upper()} is available as a portfolio asset under 'Benchmark'."
+                        )
+                    else:
+                        notes.append(
+                            validation_model.benchmark_left_out(benchmark_ticker)
+                        )
                 reason = summarize_reasons(call_messages, qualifiers)
                 answer_outcome: list[str] = []
                 formatted = format_result(

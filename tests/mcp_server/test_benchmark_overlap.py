@@ -5,6 +5,7 @@ import json
 
 import pandas as pd
 import pytest
+from mcp.server.fastmcp.exceptions import ToolError
 
 from financetoolkit.mcp_server import mcp_controller
 from financetoolkit.mcp_server.registry.provider_model import ToolkitProvider
@@ -160,6 +161,53 @@ def test_a_portfolio_says_the_benchmark_is_no_asset_of_it(monkeypatch):
         "portfolio of the tickers; set benchmark_ticker to another ticker, or to None, "
         "to include it."
     ]
+
+
+@pytest.mark.parametrize(
+    "indicator", ["get_look_through_exposure", "get_weight_limit_check"]
+)
+def test_a_portfolio_can_include_the_benchmark(monkeypatch, indicator):
+    def answer(self, module_name, method_name, category, **kwargs):  # noqa: ARG001
+        assert kwargs["include_benchmark"] is True
+        assert kwargs["benchmark_ticker"] == "SPY"
+        return pd.DataFrame({"Exposure": [0.675]}, index=["Technology"])
+
+    monkeypatch.setattr(ToolkitProvider, "call_method", answer)
+    result = call(
+        "portfolio",
+        {
+            "indicator": indicator,
+            "tickers": "AAPL,SPY",
+            "benchmark_ticker": "SPY",
+            "weights": {"AAPL": 0.5, "Benchmark": 0.5},
+            "include_benchmark": True,
+        },
+    )
+    assert "SPY is available as a portfolio asset under 'Benchmark'" in result
+    assert "left out as a ticker" not in result
+
+
+@pytest.mark.parametrize(
+    ("tickers", "benchmark", "replaced"),
+    [
+        ("AAPL,SPY", None, "SPY is one of the tickers, so \\^GSPC is the benchmark"),
+        ("AAPL,SPY,^GSPC", None, "SPY is one of the tickers, so QQQ is the benchmark"),
+        ("SPY", "SPY", "so \\^GSPC.*Leave out `include_benchmark` and give any weight"),
+    ],
+)
+def test_a_look_through_does_not_include_a_replaced_benchmark(
+    toolkit_calls, tickers, benchmark, replaced
+):
+    arguments = {"tickers": tickers, "include_benchmark": True}
+    if benchmark:
+        arguments["benchmark_ticker"] = benchmark
+    # The server names the benchmark it would use and asks nothing of the Toolkit.
+    with pytest.raises(ToolError, match=replaced):
+        call("portfolio", {"indicator": "get_look_through_exposure", **arguments})
+    assert toolkit_calls == []
+    # Another indicator takes the replaced benchmark as an asset, as before.
+    call("portfolio", {"indicator": "get_weight_limit_check", **arguments})
+    assert len(toolkit_calls) == 1
 
 
 def test_a_benchmark_metric_keeps_where_the_benchmark_data_went(monkeypatch):

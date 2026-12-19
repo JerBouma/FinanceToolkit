@@ -419,7 +419,7 @@ def _offline_construction(test_toolkit) -> PortfolioConstruction:
     )
 
     def funds(kind, tickers):
-        if tickers == ["SPY"]:
+        if "SPY" in tickers:
             return pd.DataFrame(
                 {"SPY": {"Technology": 0.4, "Healthcare": 0.6}}
                 if kind == "sector"
@@ -456,6 +456,85 @@ def test_get_look_through_exposure(recorder, test_toolkit):
     recorder.capture(construction.get_look_through_exposure(by="holdings"))
     with pytest.raises(InvalidArgumentError, match="by must be one of"):
         construction.get_look_through_exposure(by="industry")
+
+
+def test_look_through_includes_the_benchmark_only_when_requested(test_toolkit):
+    portfolio = _offline_construction(test_toolkit)
+    report = portfolio.get_look_through_exposure
+    assert report().loc["Technology", "Exposure"] == 1
+    # The two stocks are in Technology and the fund has 40% in Technology.
+    assert report(include_benchmark=True).loc["Technology", "Exposure"] == 0.8
+
+    weights = {"AAPL": 0.5, "Benchmark": 0.5}
+    sector = report(weights, include_benchmark=True)
+    assert sector.loc["Technology"].tolist() == pytest.approx([0.7, 0.4, 0.3])
+    country = report(weights, by="country", include_benchmark=True)
+    assert country.loc["United States"].tolist() == pytest.approx([0.985, 0.97, 0.015])
+    assert report().loc["Technology", "Exposure"] == 1
+
+
+def test_look_through_uses_the_benchmark_ticker_in_portfolio_weights(test_toolkit):
+    portfolio = _offline_construction(test_toolkit)
+    weights = {"AAPL": 0.4, "SPY": 0.6}
+    portfolio._portfolio_weights = {"daily": pd.DataFrame([weights])}
+    report = portfolio.get_look_through_exposure
+    assert report(include_benchmark=True).loc["Technology", "Exposure"] == 0.64
+    assert report(weights, include_benchmark=True).equals(
+        report(include_benchmark=True)
+    )
+
+
+def test_look_through_adds_direct_and_fund_holdings(test_toolkit):
+    portfolio = _offline_construction(test_toolkit)
+    portfolio._fund_function = lambda kind, tickers: pd.DataFrame(
+        {"SPY": {"AAPL": 0.1, "MSFT": 0.9}} if "SPY" in tickers else {}
+    )
+    holdings = portfolio.get_look_through_exposure(
+        {"AAPL": 0.5, "Benchmark": 0.5}, by="holdings", include_benchmark=True
+    )
+    assert holdings["Exposure"].to_dict() == pytest.approx({"AAPL": 0.55, "MSFT": 0.45})
+
+
+def test_look_through_asks_the_benchmark_fund_once(test_toolkit):
+    portfolio = _offline_construction(test_toolkit)
+    funds, asked = portfolio._fund_function, []
+    portfolio._fund_function = lambda kind, tickers: (
+        asked.append(kind) if "SPY" in tickers else None
+    ) or funds(kind, tickers)
+    # A fund against itself has no active exposure, whatever a second request would give.
+    itself = portfolio.get_look_through_exposure(
+        {"Benchmark": 1}, include_benchmark=True
+    )
+    assert (itself["Active Exposure"] == 0).all()
+    assert asked == ["sector"]
+
+
+def test_look_through_takes_the_benchmark_as_a_fund(test_toolkit):
+    portfolio = _offline_construction(test_toolkit)
+    report = portfolio.get_look_through_exposure
+    weights = {"AAPL": 0.5, "Benchmark": 0.5}
+    with pytest.raises(InvalidArgumentError, match="same asset"):
+        report({"Benchmark": 0.5, "SPY": 0.5}, include_benchmark=True)
+    # A fund without sector weights is "Unclassified", as an asset without them is.
+    portfolio._fund_function = lambda kind, tickers: pd.DataFrame(
+        {"SPY": {"Symbol": "SPY"}} if kind == "information" and "SPY" in tickers else {}
+    )
+    assert report(weights, include_benchmark=True)["Exposure"].to_dict() == {
+        "Technology": 0.5,
+        "Unclassified": 0.5,
+    }
+    # An index or a stock is no fund: it has nothing to look through, with or without a weight.
+    portfolio._benchmark_name = "^GSPC"
+    for by, given in (
+        ("sector", weights),
+        ("holdings", weights),
+        ("sector", {"AAPL": 1}),
+    ):
+        with pytest.raises(InvalidArgumentError, match="No fund data"):
+            report(given, by=by, include_benchmark=True)
+    portfolio._benchmark_name = None
+    with pytest.raises(InvalidArgumentError, match="benchmark_ticker"):
+        report(include_benchmark=True)
 
 
 def test_get_brinson_attribution(recorder, test_toolkit):

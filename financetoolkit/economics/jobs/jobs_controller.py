@@ -3276,8 +3276,6 @@ class JobsEconomics:
         | 2022 |          0.9254 |           |    0.735 |
         | 2023 |          0.9285 |           |    0.737 |
         """
-        check_option("level", level, un_sdg_model.EDUCATION_LEVELS)
-
         education_completion_rate_df = un_sdg_model.get_education_completion_rate(
             countries=countries, level=level
         )

@@ -328,7 +328,7 @@ class EnvironmentEconomics:
         latest years are estimates. The measure counts a connection, not the reliability or the quantity of the supply,
         and is published as 100% for the countries with universal access.
 
-        Close relatives are the renewable energy, the energy import dependency and the safe drinking water.
+        Close relatives are the renewable energy, the carbon footprint and the safe drinking water.
 
         For more information, see the following sources:
 
@@ -569,7 +569,7 @@ class EnvironmentEconomics:
         country area; a rural or urban breakdown is available from the source but not used here, so the value covers all
         areas together.
 
-        Close relatives are the greenhouse gas emissions, the carbon footprint and the energy intensity.
+        Close relatives are the carbon footprint, the renewable energy and the safe drinking water.
 
         For more information, see the following sources:
 
@@ -687,7 +687,7 @@ class EnvironmentEconomics:
         water in one basin and scarcity in another shows a moderate figure. A value above 100% means the withdrawals
         exceed the renewable resources, usually from the use of groundwater that is not replenished or of desalination.
 
-        Close relatives are the safe drinking water, the electricity access and the greenhouse gas emissions.
+        Close relatives are the safe drinking water, the electricity access and the carbon footprint.
 
         For more information, see the following sources:
 

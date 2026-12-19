@@ -472,6 +472,7 @@ _SCHEMA_PARAM_DESCRIPTIONS: dict[str, str] = {
     "usd": "true gives levels in millions of US dollars.",
     "functions": "Functions of government (COFOG), e.g. 'Defence,Health'.",
     "government.level": "'consolidated', 'general' or 'central' government.",
+    "jobs.level": "The education level: 'primary', 'lower_secondary' or 'upper_secondary'.",
     "series": (
         "Indicators of other tools instead of prices: tool:indicator:tickers, ';'-separated."
     ),

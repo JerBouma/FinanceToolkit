@@ -9,6 +9,7 @@ from financetoolkit.economics.helpers import (
     collect_cached_data,
     normalize_requested_countries,
 )
+from financetoolkit.utilities.error_model import check_option
 from financetoolkit.utilities.requests_model import get_request
 
 # The Global SDG Indicators Database of the United Nations Statistics Division, which
@@ -76,6 +77,48 @@ NOT_COUNTRIES = (
 WORLD_CODE = "1"
 
 
+def read_countries(tree: object) -> pd.DataFrame:
+    """
+    Reads the countries out of the area tree of the database, in which every country is a leaf.
+
+    Args:
+        tree (object): The decoded area tree.
+
+    Returns:
+        pd.DataFrame: The name of each country (as the Finance Toolkit names it) per geographic
+        area code, with the world as "World".
+
+    Raises:
+        ValueError: When the answer is not a tree or holds no country.
+    """
+    if not isinstance(tree, list):
+        raise ValueError(
+            f"The United Nations list of areas is not a tree: {str(tree)[:200]}"
+        )
+
+    names: dict[str, str] = {}
+    areas = list(tree)
+
+    while areas:
+        area = areas.pop()
+
+        if area.get("type") == "Country" and not any(
+            marker in area["geoAreaName"] for marker in NOT_COUNTRIES
+        ):
+            names[str(area["geoAreaCode"])] = UN_TO_COUNTRY_NAMES.get(
+                area["geoAreaName"], area["geoAreaName"]
+            )
+
+        areas.extend(area.get("children") or [])
+
+    if not names:
+        raise ValueError("The United Nations list of countries is empty.")
+
+    names[WORLD_CODE] = "World"
+
+    return pd.DataFrame({"Country": list(names.values())}, index=list(names))
+
+
 def get_country_names() -> pd.Series:
     """
     Retrieves the countries and territories of the database, named as elsewhere in the Finance Toolkit,
@@ -84,47 +127,118 @@ def get_country_names() -> pd.Series:
     Returns:
         pd.Series: The name of each country per geographic area code (as text), with the world as "World".
     """
-
-    def fetch() -> pd.DataFrame:
-        tree = get_request(AREAS_URL, timeout=120).json()
-        names: dict[str, str] = {}
-
-        def collect(area: dict) -> None:
-            if area.get("type") == "Country":
-                name = area["geoAreaName"]
-
-                if not any(marker in name for marker in NOT_COUNTRIES):
-                    names[str(area["geoAreaCode"])] = UN_TO_COUNTRY_NAMES.get(
-                        name, name
-                    )
-
-            for child in area.get("children") or []:
-                collect(child)
-
-        if not isinstance(tree, list):
-            raise ValueError(
-                f"The United Nations list of areas is not a tree: {str(tree)[:200]}"
-            )
-
-        for area in tree:
-            collect(area)
-
-        if not names:
-            raise ValueError("The United Nations list of countries is empty.")
-
-        names[WORLD_CODE] = "World"
-
-        return pd.DataFrame({"Country": list(names.values())}, index=list(names))
-
     countries = collect_cached_data(
         source=policy_model.UNITED_NATIONS,
         dataset="areas",
         entity="countries",
-        fetch=fetch,
+        fetch=lambda: read_countries(get_request(AREAS_URL, timeout=120).json()),
         description="United Nations countries",
     )
 
     return countries["Country"] if not countries.empty else pd.Series(dtype=str)
+
+
+def request_records(series: str, areas: str, description: str) -> list[dict]:
+    """
+    Requests every page of the records of a series.
+
+    Args:
+        series (str): The series code.
+        areas (str): The area codes to request, as "&areaCode=528&areaCode=276", or empty for every area.
+        description (str): What is retrieved, used in the error messages.
+
+    Returns:
+        list[dict]: The records.
+
+    Raises:
+        ValueError: When an answer is not a page of records.
+    """
+    records: list[dict] = []
+    page, pages = 1, 1
+
+    while page <= pages:
+        answer = get_request(
+            SERIES_URL.format(series=series, page=page, areas=areas), timeout=170
+        ).json()
+
+        if not isinstance(answer, dict) or "data" not in answer:
+            raise ValueError(
+                f"The United Nations answer for the {description} is not a page of "
+                f"records: {str(answer)[:200]}"
+            )
+
+        pages = int(answer.get("totalPages", 1))
+        records.extend(answer["data"])
+        page += 1
+
+    return records
+
+
+def parse_records(
+    records: list[dict],
+    names: pd.Series,
+    dimensions: dict[str, str],
+    description: str,
+) -> pd.DataFrame:
+    """
+    Turns the records of a series into a year by country table, for the breakdown pinned by the
+    dimensions and the countries (and the world) in the names.
+
+    Args:
+        records (list[dict]): The records.
+        names (pd.Series): The name of each country per geographic area code.
+        dimensions (dict[str, str]): The value each breakdown is pinned to.
+        description (str): What is retrieved, used in the error messages.
+
+    Returns:
+        pd.DataFrame: The values as published, indexed by year with a column per country.
+
+    Raises:
+        ValueError: When a record misses a field or a country has more than one value in a year.
+    """
+    kept = [
+        record
+        for record in records
+        if str(record.get("geoAreaCode")) in names.index
+        and all(
+            (record.get("dimensions") or {}).get(name) == value
+            for name, value in dimensions.items()
+        )
+    ]
+
+    if not kept:
+        return pd.DataFrame()
+
+    try:
+        observations = pd.DataFrame(
+            {
+                "country": [names[str(record["geoAreaCode"])] for record in kept],
+                "year": [int(float(record["timePeriodStart"])) for record in kept],
+                "value": [record["value"] for record in kept],
+            }
+        )
+    except KeyError as error:
+        raise ValueError(
+            f"The United Nations records of the {description} miss the field {error}, "
+            "which means the API changed."
+        ) from error
+
+    # Some values are bounds such as "<0.1", which are no figure.
+    observations["value"] = pd.to_numeric(observations["value"], errors="coerce")
+    observations = observations.dropna(subset=["value"])
+
+    if observations.duplicated(["country", "year"]).any():
+        raise ValueError(
+            f"The United Nations series of the {description} holds more than one value "
+            "per country and year, so a breakdown is not pinned."
+        )
+
+    data = observations.pivot(index="year", columns="country", values="value")
+    data.index = pd.PeriodIndex(data.index.astype(str), freq="Y")
+    data.index.name = None
+    data.columns.name = None
+
+    return data.sort_index().astype(float)
 
 
 def get_series(
@@ -175,76 +289,15 @@ def get_series(
     if requested is not None and not codes:
         return pd.DataFrame()
 
-    def fetch() -> pd.DataFrame:
-        records = []
-        page, pages = 1, 1
-        areas = "".join(f"&areaCode={code}" for code in codes)
-
-        while page <= pages:
-            answer = get_request(
-                SERIES_URL.format(series=series, page=page, areas=areas), timeout=170
-            ).json()
-
-            if not isinstance(answer, dict) or "data" not in answer:
-                raise ValueError(
-                    f"The United Nations answer for the {description} is not a page of "
-                    f"records: {str(answer)[:200]}"
-                )
-
-            pages = int(answer.get("totalPages", 1))
-            records.extend(answer["data"])
-            page += 1
-
-        # The regions and groups of countries are left out, the world is kept.
-        kept = [
-            record
-            for record in records
-            if str(record.get("geoAreaCode")) in names.index
-            and all(
-                (record.get("dimensions") or {}).get(name) == value
-                for name, value in dimensions.items()
-            )
-        ]
-
-        if not kept:
-            return pd.DataFrame()
-
-        try:
-            observations = pd.DataFrame(
-                {
-                    "country": [names[str(record["geoAreaCode"])] for record in kept],
-                    "year": [int(float(record["timePeriodStart"])) for record in kept],
-                    "value": [record["value"] for record in kept],
-                }
-            )
-        except KeyError as error:
-            raise ValueError(
-                f"The United Nations records of the {description} miss the field {error}, "
-                "which means the API changed."
-            ) from error
-
-        # Some values are bounds such as "<0.1", which are no figure.
-        observations["value"] = pd.to_numeric(observations["value"], errors="coerce")
-        observations = observations.dropna(subset=["value"])
-
-        if observations.duplicated(["country", "year"]).any():
-            raise ValueError(
-                f"The United Nations series of the {description} holds more than one value "
-                "per country and year, so a breakdown is not pinned."
-            )
-
-        data = observations.pivot(index="year", columns="country", values="value")
-        data.index = pd.PeriodIndex(data.index.astype(str), freq="Y")
-        data.index.name = None
-        data.columns.name = None
-
-        return data.sort_index().astype(float)
+    areas = "".join(f"&areaCode={code}" for code in codes)
 
     return collect_cached_data(
         source=policy_model.UNITED_NATIONS,
         dataset="series",
         entity=f"{series}?{sorted(dimensions.items())}&{codes}",
-        fetch=fetch,
+        fetch=lambda: parse_records(
+            request_records(series, areas, description), names, dimensions, description
+        ),
         description=description,
     )
 
@@ -374,6 +427,8 @@ def get_education_completion_rate(
         pd.DataFrame: The completion rate as a decimal (0.85 for 85%), indexed by year with a column per
         country.
     """
+    check_option("level", level, EDUCATION_LEVELS)
+
     return (
         get_series(
             "SE_TOT_CPLR",

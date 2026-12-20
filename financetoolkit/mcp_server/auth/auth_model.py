@@ -424,7 +424,6 @@ label span { color: var(--muted); font-weight: 400; }
       <label for="fmp_api_key">FMP API key</label>
       <div class="input-wrapper"><input class="key-input" type="password" id="fmp_api_key" name="fmp_api_key" placeholder="Paste your key" required autocomplete="current-password" spellcheck="false"><button type="button" class="toggle-btn" id="toggleBtn" aria-label="Show or hide the key"><svg class="i icon-visible" viewBox="0 0 24 24" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg><svg class="i icon-hidden" viewBox="0 0 24 24" aria-hidden="true"><path d="M17.9 17.9A10 10 0 0 1 12 20c-7 0-11-8-11-8a18.5 18.5 0 0 1 5-5.9M9.9 4.2A9 9 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.2 3.2M14.1 14.1a3 3 0 1 1-4.2-4.2M1 1l22 22"/></svg></button></div>
       <p class="hint">No key yet? <a href="https://www.jeroenbouma.com/fmp" target="_blank" rel="noopener noreferrer">Get one with 15% off</a>; the free plan is enough to try it.</p>
-      <p class="hint">Switching keys, or on the free plan? Signing in again replaces the old key. <a href="/plans" target="_blank" rel="noopener noreferrer">Plans and limits</a>.</p>
     </div>
     <div class="trust">
       <div><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>Your key is encrypted into the token your assistant keeps. The server doesn&rsquo;t store it.</span></div>

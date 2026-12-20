@@ -59,7 +59,14 @@ FMP_OFFER_PATTERN = re.compile(
     rf"{re.escape(FMP_SIGNUP_LINK)}|affiliate link", re.IGNORECASE
 )
 SENTENCE_END_PATTERN = re.compile(r"(?<=[.;!?])\s+|\n+")
-FMP_PLAN_NOTE = "A higher plan of FinancialModelingPrep gives access to this data."
+# The server's own page on the plans and on giving it a new key: where someone on the free plan
+# finds the way to more data again, after the sign-in page is long gone.
+PLANS_PAGE_URL = "https://financetoolkit.jeroenbouma.com/plans"
+PLANS_PAGE_NOTE = f"Plans and how to use a new key: {PLANS_PAGE_URL}"
+FMP_PLAN_NOTE = (
+    "A higher plan of FinancialModelingPrep gives access to this data; "
+    f"{PLANS_PAGE_URL} explains the plans and how to use a new key."
+)
 FMP_KEY_NOTE = "A FinancialModelingPrep API key gives access to this data."
 PLAN_WORDS_PATTERN = re.compile(r"\b(?:plan|subscription|upgrad\w*)\b", re.IGNORECASE)
 KEY_WORDS_PATTERN = re.compile(r"\b(?:api[ _]?key|key)\b", re.IGNORECASE)
@@ -127,6 +134,9 @@ def without_fmp_offer(message: str) -> str:
 
     if PLAN_WORDS_PATTERN.search(left_out) and not PLAN_WORDS_PATTERN.search(text):
         kept.append(FMP_PLAN_NOTE)
+    elif PLAN_WORDS_PATTERN.search(message):
+        # The message speaks of a plan with its own words: the page on plans goes with it.
+        kept.append(PLANS_PAGE_NOTE)
     elif KEY_WORDS_PATTERN.search(left_out) and not KEY_WORDS_PATTERN.search(text):
         kept.append(FMP_KEY_NOTE)
 

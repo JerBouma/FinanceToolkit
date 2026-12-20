@@ -290,7 +290,7 @@ ol.steps li { margin-bottom: 10px; }
   <div class="ask"><small>For example, ask:</small><p>Analyze ASML: how have its margins, return on invested capital and free cash flow developed over the last five years, how does its valuation compare with Applied Materials, and what does a discounted cash flow model say it is worth?</p></div>
 </section>
 <h2>Add it to your assistant</h2>
-<p class="sub">Nothing to install. The first time your assistant uses it, a page asks for your <a href="https://www.jeroenbouma.com/fmp">FMP API key</a>, once.</p>
+<p class="sub">Nothing to install. The first time your assistant uses it, a page asks for your <a href="https://www.jeroenbouma.com/fmp">FMP API key</a>, once. On the free plan, or want to switch keys later? See <a href="/plans">plans and keys</a>.</p>
 <div class="big">
 <div class="card chatgpt"><div class="head"><span class="plate">$logo_openai</span><div><strong>ChatGPT</strong><span>As a custom plugin</span></div></div><ol><li>Open Plugins, click <b>+</b> and choose <b>Add custom MCP server</b></li><li>Paste <code class="url">$url</code></li><li>Choose <b>OAuth</b> and create it as a plugin</li></ol><a class="btn" href="https://chatgpt.com/plugins">Open ChatGPT plugins <svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>"""
         + render_full_steps("chatgpt")
@@ -321,6 +321,53 @@ ol.steps li { margin-bottom: 10px; }
 ).substitute(url=SERVER_URL, guide=SETUP_GUIDE_URL, **LOGOS)
 
 # The sign-in page of the OAuth flow. Every value is HTML-escaped before it is substituted.
+# Where a user who connected once finds the plans and the way to a new key again: the
+# sign-in page only appears when a client connects, and the server keeps no key.
+PLANS_PAGE = (
+    framed_page(
+        "Plans and API keys &middot; Finance Toolkit MCP",
+        "What the free plan of Financial Modeling Prep covers, how to upgrade it with a discount and how to "
+        "give the Finance Toolkit MCP server a new API key.",
+        """
+main { max-width: 46rem; margin: 0 auto; padding: 2.4rem 16px 3rem; }
+h1 { margin: 0; font-size: clamp(1.7rem, 5vw, 2.2rem); line-height: 1.15; letter-spacing: -0.02em; }
+h2 { margin: 2rem 0 0.4rem; font-size: 1.2rem; letter-spacing: -0.01em; }
+p, li { color: var(--text-2); line-height: 1.65; }
+ul, ol { padding-left: 1.3rem; }
+.lead { margin: 0.9rem 0 0; font-size: 1.04rem; }
+.offer { margin: 1rem 0 0; padding: 16px 18px; border: 1px solid var(--border); border-radius: 14px;
+    background: var(--card); }
+.offer p { margin: 0 0 12px; }
+.offer small { display: block; margin-top: 10px; color: var(--muted); font-size: 0.8rem; }
+""",
+        """<main>
+<h1>Plans and API keys</h1>
+<p class="lead">The Finance Toolkit calculates with the data of your own <a href="https://www.jeroenbouma.com/fmp">Financial Modeling Prep</a> (FMP) key. The free plan is enough to try it, and a paid plan lifts its limits.</p>
+<h2>What the free plan covers</h2>
+<ul>
+<li>250 requests a day</li>
+<li>5 years of data</li>
+<li>Companies listed on US exchanges only</li>
+</ul>
+<p>Prices, ratios, valuation and risk calculations all work within this. Longer histories, other exchanges and a higher request limit need a paid plan. Country data such as rates, inflation and jobs does not use your FMP key.</p>
+<div class="offer">
+<p>Plans of FMP are <b>15% cheaper</b> through this link.</p>
+<a class="btn" href="https://www.jeroenbouma.com/fmp" target="_blank" rel="noopener noreferrer">Get 15% off an FMP plan</a>
+<small>This is an affiliate link: it costs you nothing extra and supports the project.</small>
+</div>
+<h2>Using a new key</h2>
+<p>The server does not store your key. It is encrypted into the sign-in your assistant keeps, so a new key is entered when the assistant signs in again:</p>
+<ol>
+<li>Remove the Finance Toolkit connector (or custom MCP server) in your assistant's settings.</li>
+<li>Add it again with <code>https://financetoolkit.jeroenbouma.com/mcp</code>; the <a href="https://www.jeroenbouma.com/projects/financetoolkit/mcp">setup guide</a> has the steps for each assistant.</li>
+<li>When the sign-in page asks for your FMP API key, paste the new one.</li>
+</ol>
+<p>A client that sends headers can instead pass the key as an <code>X-FMP-API-Key</code> header, and a new key then takes effect on its next request.</p>
+</main>""",
+    )
+    + "</body>\n</html>\n"
+)
+
 AUTHORIZE_PAGE = Template(
     framed_page(
         "Sign in &middot; Finance Toolkit MCP",
@@ -1274,6 +1321,10 @@ def register_auth_routes(mcp: Any) -> None:
     @mcp.custom_route("/", methods=["GET"])
     async def root(request: Request) -> HTMLResponse:
         return HTMLResponse(ROOT_PAGE, headers=PAGE_HEADERS)
+
+    @mcp.custom_route("/plans", methods=["GET"])
+    async def plans(request: Request) -> HTMLResponse:
+        return HTMLResponse(PLANS_PAGE, headers=PAGE_HEADERS)
 
     # The token the plugin directory of ChatGPT asks to be served as plain text to verify who runs
     # this host. It is no secret, but it is only served once it is set.

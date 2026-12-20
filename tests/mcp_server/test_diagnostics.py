@@ -485,7 +485,7 @@ def test_a_message_keeps_its_own_plan_or_key_wording_and_gets_a_plain_one_only_i
         diagnostics_model.without_fmp_offer(
             f"This needs a Premium subscription. {offer}"
         )
-        == "This needs a Premium subscription."
+        == f"This needs a Premium subscription. {diagnostics_model.PLANS_PAGE_NOTE}."
     )
     assert (
         diagnostics_model.without_fmp_offer(f"Consider upgrading your plan, {offer}")
@@ -602,3 +602,15 @@ def test_a_cost_of_debt_on_a_risk_free_rate_in_another_currency_is_a_note():
     )
 
     assert diagnostics_model.missing_data_notes([message]) == [message]
+
+
+def test_the_plan_note_points_to_the_plans_page_without_the_offer():
+    offer = "You can get 15% off by using the following affiliate link: https://www.jeroenbouma.com/fmp"
+
+    answer = diagnostics_model.without_fmp_offer(
+        f"Consider upgrading your plan. {offer}"
+    )
+
+    assert diagnostics_model.PLANS_PAGE_URL in answer
+    assert "15%" not in answer
+    assert "https://www.jeroenbouma.com/fmp" not in answer

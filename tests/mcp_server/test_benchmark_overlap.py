@@ -175,3 +175,44 @@ def test_a_benchmark_metric_keeps_where_the_benchmark_data_went(monkeypatch):
 
     assert "its data is reported under 'Benchmark'" in answer
     assert "left out as a ticker" not in answer
+
+
+def test_a_model_that_needs_a_benchmark_is_asked_again_with_the_default(monkeypatch):
+    calls = []
+
+    def fake_call_method(
+        self, module_name, method_name, category, **kwargs
+    ):  # noqa: ARG001
+        from financetoolkit.utilities.logger_model import get_logger
+
+        calls.append(kwargs["benchmark_ticker"])
+
+        if kwargs["benchmark_ticker"] is None:
+            get_logger().error(
+                "Please set a benchmark_ticker in the Toolkit class to calculate %s. "
+                "For example: toolkit = Toolkit(['TSLA'], benchmark_ticker='SPY')",
+                method_name,
+            )
+            return pd.DataFrame()
+
+        return pd.DataFrame({"ASML": [800.0]}, index=["Intrinsic Value"])
+
+    monkeypatch.setattr(ToolkitProvider, "call_method", fake_call_method)
+
+    answer = json.loads(
+        call(
+            "models",
+            {
+                "indicator": "get_intrinsic_valuation",
+                "tickers": "ASML",
+                "benchmark_ticker": "None",
+            },
+        )
+    )
+
+    assert calls == [None, "SPY"]
+    assert "800" in json.dumps(answer)
+    notes = " ".join(answer["_notes"])
+    assert "is calculated against SPY" in notes
+    assert "needs a market index" in notes
+    assert "Please set a benchmark_ticker" not in json.dumps(answer)

@@ -23,7 +23,7 @@ import requests
 from urllib3.exceptions import MaxRetryError
 
 from financetoolkit import currencies_model, helpers, yfinance_model
-from financetoolkit.cache import policy_model
+from financetoolkit.cache import memory_model, policy_model
 from financetoolkit.cache.cache_controller import get_active_cache
 from financetoolkit.cache.request_model import redact_credentials
 from financetoolkit.utilities import error_model, logger_model
@@ -303,6 +303,27 @@ def _request_failed(reason: str) -> pd.DataFrame:
     return frame
 
 
+# The answers of the stable endpoints kept in memory by a server that serves many callers
+# (the hosted MCP server); None for the package, which keeps them in its cache.
+RECENT_RESPONSES: memory_model.RecentResponses | None = None
+
+
+def keep_recent_responses(ttl_seconds: int = 900, maximum: int = 512) -> None:
+    """
+    Keeps the answers of the statements, daily prices, dividends, splits and profile in memory
+    for a while, per API key, so calculations of one session that ask for the same data of the
+    same company do not request it from FinancialModelingPrep again. The key is part of what
+    identifies an answer, so one subscriber's data is never given to another.
+
+    Args:
+        ttl_seconds (int): How long an answer is kept. Defaults to 900.
+        maximum (int): The most answers kept. Defaults to 512.
+    """
+    global RECENT_RESPONSES  # noqa: PLW0603
+
+    RECENT_RESPONSES = memory_model.RecentResponses(ttl_seconds, maximum)
+
+
 def get_financial_data(
     url: str,
     sleep_timer: bool = True,
@@ -330,6 +351,17 @@ def get_financial_data(
     error_retry_counter = 0
     limit_retry_counter = 0
 
+    recent_key = None
+
+    if RECENT_RESPONSES is not None and any(
+        endpoint in url for endpoint in memory_model.STABLE_ENDPOINTS
+    ):
+        recent_key = RECENT_RESPONSES.key(url, raw)
+        recent = RECENT_RESPONSES.recall(recent_key)
+
+        if recent is not None:
+            return recent
+
     while True:
         try:
             response = get_request(url, timeout=60)
@@ -345,14 +377,16 @@ def get_financial_data(
             ):
                 raise requests.exceptions.HTTPError(response=response)
 
-            if raw:
-                return response.json()
+            answer = (
+                response.json()
+                if raw
+                else pd.read_json(StringIO(response.text), dtype=IDENTIFIER_DTYPES)
+            )
 
-            json_io = StringIO(response.text)
+            if recent_key is not None and len(answer) > 0:
+                RECENT_RESPONSES.keep(recent_key, answer)
 
-            financial_data = pd.read_json(json_io, dtype=IDENTIFIER_DTYPES)
-
-            return financial_data
+            return answer
 
         except (requests.exceptions.HTTPError, ValueError) as e:
             error_message = (

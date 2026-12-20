@@ -2927,3 +2927,40 @@ def test_paid_plan_says_when_the_periods_returned_are_as_many_as_it_holds(
     assert "5 annual periods" in warned[0]
     assert "Starter plan" in warned[0]
     assert "2000-01-01" in warned[0]
+
+
+def test_recent_responses_serve_a_repeated_request_only_to_the_same_key(monkeypatch):
+    requested = []
+
+    class Answer:
+        text = json.dumps([{"date": "2023-12-31", "symbol": "XYZ", "revenue": 300}])
+
+        def raise_for_status(self):
+            return None
+
+    def fake_get_request(url, **_):
+        requested.append(url)
+        return Answer()
+
+    monkeypatch.setattr(fmp_model, "get_request", fake_get_request)
+    monkeypatch.setattr(fmp_model, "RECENT_RESPONSES", None)
+    fmp_model.keep_recent_responses(ttl_seconds=60, maximum=2)
+    base = "https://financialmodelingprep.com/stable"
+    statement = f"{base}/income-statement?symbol=XYZ&period=annual&apikey=one&limit=5"
+
+    first = fmp_model.get_financial_data(statement)
+    first.loc[0, "revenue"] = -1
+    again = fmp_model.get_financial_data(statement)
+    fmp_model.get_financial_data(statement.replace("apikey=one", "apikey=two"))
+    # A quote is always requested again.
+    quote = f"{base}/quote?symbol=XYZ&apikey=one"
+    fmp_model.get_financial_data(quote)
+    fmp_model.get_financial_data(quote)
+    # Beyond the maximum the oldest answer goes.
+    for symbol in ("A", "B"):
+        fmp_model.get_financial_data(f"{base}/profile?symbol={symbol}&apikey=one")
+    fmp_model.get_financial_data(statement)
+
+    assert again.loc[0, "revenue"] == 300
+    assert sum("income-statement" in url for url in requested) == 3
+    assert sum("/quote" in url for url in requested) == 2

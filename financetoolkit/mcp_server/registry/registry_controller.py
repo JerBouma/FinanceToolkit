@@ -107,6 +107,11 @@ from financetoolkit.utilities.logger_model import get_logger, redact
 from financetoolkit.utilities.sources_model import collect_sources, readable_sources
 from financetoolkit.utilities.statistics_model import normalize_country_name
 
+# What the Toolkit logs for a method that needs a benchmark (utilities/error_model.py).
+NEEDS_BENCHMARK_MESSAGE = (
+    "Please set a benchmark_ticker in the Toolkit class to calculate"
+)
+
 logger = get_logger()
 
 # Types that are not representable in JSON Schema — dropped during normalization.
@@ -432,7 +437,9 @@ _SCHEMA_PARAM_DESCRIPTIONS: dict[str, str] = {
     "start_date": "YYYY-MM-DD; empty for the default range (often five years).",
     "end_date": "YYYY-MM-DD; empty for today.",
     "quarterly": "true for quarterly instead of annual data.",
-    "benchmark_ticker": "SPY by default; 'None' for no benchmark.",
+    "benchmark_ticker": (
+        "SPY by default; 'None' for no benchmark (the WACC and the DCF need one for the beta)."
+    ),
     "risk_free_rate": "The Treasury yield used as the risk-free rate.",
     "basket": "true adds the tickers together as one company, 'Total'.",
     "point_in_time": "true for what was public on each day.",
@@ -3832,6 +3839,7 @@ class ToolRegistry:
             # benchmark that is not one of the tickers takes its place. A benchmark the
             # caller chose is kept (see resolve_benchmark_ticker).
             benchmark_swap_note = None
+            benchmark_retry_note = None
             if (
                 not benchmark_given
                 and benchmark_ticker
@@ -4314,6 +4322,44 @@ class ToolRegistry:
                             toolkit_currency=toolkit_currency,
                             **method_kwargs,
                         )
+                        # A model that needs a benchmark (the beta of the cost of capital and the
+                        # DCF) cannot be calculated without one, which is the Toolkit's setting
+                        # for a script and no answer for a client that wrote 'None'. It is asked
+                        # again with the server's benchmark, and the answer says so.
+                        upper_request_tickers = {
+                            ticker.upper() for ticker in tickers or []
+                        }
+                        if (
+                            benchmark_ticker is None
+                            and benchmark_given
+                            and any(
+                                NEEDS_BENCHMARK_MESSAGE in message
+                                for message in call_messages
+                            )
+                        ):
+                            retry_benchmark = inspector.benchmark_ticker
+
+                            if retry_benchmark.upper() in upper_request_tickers:
+                                retry_benchmark = substitute_benchmark(tickers or [])[0]
+                            call_messages[:] = [
+                                message
+                                for message in call_messages
+                                if NEEDS_BENCHMARK_MESSAGE not in message
+                            ]
+                            benchmark_ticker = retry_benchmark
+                            benchmark_retry_note = (
+                                f"{method_name} is calculated against {retry_benchmark}: the "
+                                "beta in its cost of capital needs a market index. "
+                                "Set benchmark_ticker to choose another."
+                            )
+                            result = provider.call_method(
+                                **call_arguments,
+                                benchmark_ticker=benchmark_ticker,
+                                toolkit_risk_free_rate=toolkit_risk_free_rate,
+                                toolkit_basket=toolkit_basket,
+                                toolkit_currency=toolkit_currency,
+                                **method_kwargs,
+                            )
                         upper_tickers = {ticker.upper() for ticker in tickers or []}
                         # The Toolkit leaves out a ticker that is also the benchmark and reports it as "Benchmark"; a Toolkit method without a benchmark (a quote, a profile) would lose that ticker altogether, so it is asked again without one. Sub-module methods (a beta) need the benchmark and keep it.  # noqa: E501
                         if (
@@ -4509,6 +4555,8 @@ class ToolRegistry:
                 )
                 if benchmark_swap_note:
                     notes.append(benchmark_swap_note)
+                if benchmark_retry_note:
+                    notes.append(benchmark_retry_note)
                 if default_limit_note:
                     notes.append(default_limit_note)
                 notes.extend(server_default_notes)

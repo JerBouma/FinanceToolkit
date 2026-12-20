@@ -129,10 +129,12 @@ def get_cached_financial_data(
                     if required_plan == "paid"
                     else f"the {required_plan} plan or higher"
                 )
-                message = (
-                    f"%s is not included in the Free plan of Financial Modeling Prep; {needed} "
-                    f"includes it. {_UPGRADE}"
+                subject = (
+                    "%s reaches back further than the Free plan of Financial Modeling Prep includes"
+                    if response.attrs.get("history")
+                    else "%s is not included in the Free plan of Financial Modeling Prep"
                 )
+                message = f"{subject}; {needed} includes it. {_UPGRADE}"
             log(message, _describe_request(url))
         return pd.DataFrame()
 

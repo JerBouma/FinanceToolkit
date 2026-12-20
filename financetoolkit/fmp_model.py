@@ -449,6 +449,15 @@ def get_financial_data(
 
         return restricted
 
+    if is_known_free_key(url) and (
+        longer_history_plan := plan_model.plan_for_longer_history(url)
+    ):
+        too_far_back = outside_plan(None, "SPECIAL ENDPOINT")
+        too_far_back.attrs["plan"] = longer_history_plan
+        too_far_back.attrs["history"] = True
+
+        return too_far_back
+
     # A ticker the plan does not cover is refused by every endpoint, so it is not requested: the
     # Free plan covers a fixed list, and any plan's refusal of a ticker is kept for the key.
     requested_ticker = parse_qs(urlparse(url).query).get("symbol", [""])[0]

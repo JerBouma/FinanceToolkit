@@ -3201,3 +3201,35 @@ def test_the_free_plan_asks_for_no_profile_of_a_ticker_outside_the_us(monkeypatc
     assert abroad.empty
     assert not home.empty
     assert len(requested) == 1
+
+
+def test_the_free_plan_asks_for_no_history_beyond_its_reach(monkeypatch):
+    requested = []
+
+    class Answer:
+        text = json.dumps([{"symbol": "AAPL", "date": "2026-12-01"}])
+
+        def raise_for_status(self):
+            return None
+
+    def fake_get_request(url, **_):
+        requested.append(url)
+        return Answer()
+
+    monkeypatch.setattr(fmp_model, "get_request", fake_get_request)
+    monkeypatch.setattr(fmp_model, "KEY_PLANS", {})
+    fmp_model.remember_key_plan("one", "Free", False)
+    base = "https://financialmodelingprep.com/stable/earnings-calendar"
+    today = pd.Timestamp.now().normalize()
+    recent = (today - pd.Timedelta(days=10)).strftime("%Y-%m-%d")
+    old = (today - pd.Timedelta(days=200)).strftime("%Y-%m-%d")
+
+    too_far = fmp_model.get_financial_data(f"{base}?from={old}&to={recent}&apikey=one")
+    within = fmp_model.get_financial_data(
+        f"{base}?from={recent}&to={recent}&apikey=one"
+    )
+
+    assert too_far.empty
+    assert too_far.attrs["plan"] == "Starter"
+    assert not within.empty
+    assert len(requested) == 1

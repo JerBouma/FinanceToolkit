@@ -1,7 +1,7 @@
 [project]
 name = "financetoolkit"
 version = "2.4.6"
-description = "Transparent and Efficient Financial Analysis"
+description = "Transparent and efficient financial analysis: 1400+ metrics with every formula written out, from ratios and valuation to risk, options and macroeconomics, plus an MCP server for AI assistants."
 license = {text = "MIT"}
 authors = [
     { name = "Jeroen Bouma", email = "info@jeroenbouma.com" }
@@ -9,34 +9,54 @@ authors = [
 readme = "README.md"
 classifiers = [
     "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
     "Intended Audience :: Financial and Insurance Industry",
+    "Intended Audience :: Science/Research",
+    "Topic :: Office/Business :: Financial",
     "Topic :: Office/Business :: Financial :: Investment",
+    "Topic :: Scientific/Engineering :: Information Analysis",
+    "Topic :: Software Development :: Libraries :: Python Modules",
     "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Programming Language :: Python :: 3.15",
+    "Typing :: Typed",
 ]
 keywords = [
     "Finance",
     "Toolkit",
     "Financial",
     "Analysis",
+    "Financial Analysis",
+    "Financial Ratios",
     "Fundamental",
     "Technical",
     "Quantitative",
+    "Valuation",
+    "Risk",
+    "Portfolio",
+    "Performance",
     "Database",
     "Equities",
+    "Stocks",
     "Currencies",
     "Economics",
+    "Macroeconomics",
+    "Econometrics",
+    "Fixed Income",
     "ETFs",
     "Funds",
     "Indices",
     "Moneymarkets",
     "Commodities",
-    "Options"
+    "Options",
+    "MCP",
+    "Model Context Protocol",
 ]
 requires-python = ">=3.11, <3.16"
 dependencies = [

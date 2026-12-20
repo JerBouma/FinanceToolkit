@@ -616,3 +616,15 @@ def test_an_answer_stopped_by_the_plan_says_how_to_use_a_new_key_without_the_off
     assert "15%" not in answer
     assert "affiliate" not in answer
     assert "jeroenbouma.com/fmp" not in answer
+
+
+def test_the_free_plan_history_warning_qualifies_an_answer_that_has_rows():
+    from financetoolkit import fmp_model
+
+    with diagnostics_model.capture_call_messages() as messages:
+        fmp_model.report_free_plan_history("annual", "2010-01-01")
+        qualifiers = diagnostics_model.current_call_qualifiers()
+
+    assert any("latest 5 annual periods" in message for message in messages)
+    assert any("latest 5 annual periods" in message for message in qualifiers)
+    assert not any("jeroenbouma.com/fmp" in message for message in messages)

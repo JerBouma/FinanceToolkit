@@ -646,6 +646,7 @@ def report_free_plan_history(period: str, start_date: str | None) -> None:
         FREE_PERIOD_LIMIT,
         "quarterly" if period == "quarter" else "annual",
         start_date,
+        extra=logger_model.QUALIFIES_ANSWER,
     )
 
 

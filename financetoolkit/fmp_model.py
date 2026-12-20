@@ -620,6 +620,41 @@ FREE_PERIOD_LIMIT = 5
 FREE_PERIOD_MARGIN = 2
 
 
+# The years of annual statements a paid plan holds, by the plan that stops there (Starter and
+# Premium, according to the plans of FinancialModelingPrep).
+PLAN_HISTORY_PERIODS = {5: "Starter", 30: "Premium"}
+
+
+def report_paid_plan_history(periods: int, start_date: str | None) -> None:
+    """
+    Reports that FinancialModelingPrep returned as many annual periods of a statement as a paid plan
+    holds, while the start date asks for more, once within `log_server_errors_once`. A company with
+    a shorter history returns as many by itself, so the message says what the plan holds rather than
+    that it cut the answer short.
+
+    Args:
+        periods (int): The number of annual periods returned, a key of PLAN_HISTORY_PERIODS.
+        start_date (str | None): The start date that asked for more.
+    """
+    logged = _server_errors_logged.get()
+
+    if logged is not None:
+        if "PLAN HISTORY" in logged:
+            return
+        logged.add("PLAN HISTORY")
+
+    logger.warning(
+        "Financial Modeling Prep returned %s annual periods of a financial statement, as far back as "
+        "the %s plan goes, so the answer may start later than the start date of %s. Consider "
+        "upgrading your plan to a higher plan. You can get 15%% off by using the following "
+        "affiliate link which also supports the project: https://www.jeroenbouma.com/fmp",
+        periods,
+        PLAN_HISTORY_PERIODS[periods],
+        start_date,
+        extra=logger_model.QUALIFIES_ANSWER,
+    )
+
+
 def report_free_plan_history(period: str, start_date: str | None) -> None:
     """
     Reports that the Free plan of FinancialModelingPrep returns fewer periods of a statement than
@@ -742,6 +777,17 @@ def get_financial_statement(
     financial_statement = get_financial_data(
         url=url, sleep_timer=sleep_timer, user_subscription=user_subscription
     )
+
+    # A paid plan holds a fixed span of annual statements too (5 years on Starter, 30 on Premium),
+    # and FinancialModelingPrep returns that many without saying that there are more.
+    if (
+        not financial_statement.empty
+        and user_subscription != "Free"
+        and not quarter
+        and len(financial_statement) in PLAN_HISTORY_PERIODS
+        and periods_wanted - len(financial_statement) >= FREE_PERIOD_MARGIN
+    ):
+        report_paid_plan_history(len(financial_statement), start_date)
 
     if not financial_statement.empty:
         financial_statement = financial_statement.drop("symbol", axis=1)

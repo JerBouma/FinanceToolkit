@@ -700,9 +700,10 @@ def check_for_error_messages(
 
     if us_stocks_only:
         logger.error(
-            "The Free plan of Financial Modeling Prep is limited to US stocks only. "
-            "Therefore the following tickers are not available: %s\nConsider upgrading your plan to Starter or "
-            "higher. You can get 15%% off by using the following affiliate link which also "
+            "Your plan of Financial Modeling Prep covers US stocks only (Free and Starter do, "
+            "Premium adds the UK and Canada and Ultimate covers every market). "
+            "Therefore the following tickers are not available: %s\nConsider upgrading your plan to a "
+            "higher plan. You can get 15%% off by using the following affiliate link which also "
             "supports the project: https://www.jeroenbouma.com/fmp",
             ", ".join(us_stocks_only),
         )

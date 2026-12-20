@@ -2889,3 +2889,41 @@ def test_free_plan_stays_silent_when_five_periods_cover_the_start_date(
         )
 
     assert not [record for record in caplog.records if "latest" in record.getMessage()]
+
+
+def test_paid_plan_says_when_the_periods_returned_are_as_many_as_it_holds(
+    responses, caplog
+):
+    canned, _ = responses
+    canned["income-statement"] = [
+        {"date": f"{2023 - year}-12-31", "symbol": "XYZ", "revenue": 300 - year}
+        for year in range(5)
+    ]
+
+    with caplog.at_level("WARNING"):
+        fmp_model.get_financial_statement(
+            "XYZ",
+            statement="income",
+            api_key="key",
+            start_date="2000-01-01",
+            user_subscription="Premium",
+        )
+        # A request five periods cover does not warn, nor one with another number of periods.
+        fmp_model.get_financial_statement(
+            "XYZ",
+            statement="income",
+            api_key="key",
+            start_date=f"{pd.Timestamp.today().year - 3}-01-01",
+            user_subscription="Premium",
+        )
+
+    warned = [
+        record.getMessage()
+        for record in caplog.records
+        if "as far back as" in record.getMessage()
+    ]
+
+    assert len(warned) == 1
+    assert "5 annual periods" in warned[0]
+    assert "Starter plan" in warned[0]
+    assert "2000-01-01" in warned[0]

@@ -12,7 +12,10 @@ from financetoolkit.portfolio.construction.construction_controller import (
 )
 from financetoolkit.portfolio.construction.optimization import optimization_model
 from financetoolkit.portfolio.sources import funds_model
-from financetoolkit.utilities.error_model import InvalidArgumentError
+from financetoolkit.utilities.error_model import (
+    InvalidArgumentError,
+    report_request_failure,
+)
 
 # pylint: disable=missing-function-docstring,redefined-outer-name
 
@@ -468,6 +471,11 @@ def test_look_through_includes_the_benchmark_only_when_requested(test_toolkit):
     weights = {"AAPL": 0.5, "Benchmark": 0.5}
     sector = report(weights, include_benchmark=True)
     assert sector.loc["Technology"].tolist() == pytest.approx([0.7, 0.4, 0.3])
+    # The option is where the other portfolio methods have it, before the rounding,
+    # so a number of decimals given there as before is refused, not taken for a yes.
+    assert report(weights, "sector", True).equals(sector)
+    with pytest.raises(InvalidArgumentError, match="has to be True or False"):
+        report(None, "sector", 2)
     country = report(weights, by="country", include_benchmark=True)
     assert country.loc["United States"].tolist() == pytest.approx([0.985, 0.97, 0.015])
     assert report().loc["Technology", "Exposure"] == 1
@@ -507,34 +515,121 @@ def test_look_through_asks_the_benchmark_fund_once(test_toolkit):
     )
     assert (itself["Active Exposure"] == 0).all()
     assert asked == ["sector"]
+    # Nor is a fund without sector weights asked twice whether it is a fund.
+    funds, asked[:] = _fund_without_weights, []
+    portfolio.get_look_through_exposure({"Benchmark": 1}, include_benchmark=True)
+    assert asked == ["sector", "information"]
 
 
-def test_look_through_takes_the_benchmark_as_a_fund(test_toolkit):
+def _fund_without_weights(kind, tickers):
+    return pd.DataFrame(
+        {"SPY": {"Symbol": "SPY"}} if kind == "information" and "SPY" in tickers else {}
+    )
+
+
+def test_look_through_takes_the_benchmark_as_a_fund(test_toolkit, caplog):
     portfolio = _offline_construction(test_toolkit)
     report = portfolio.get_look_through_exposure
     weights = {"AAPL": 0.5, "Benchmark": 0.5}
     with pytest.raises(InvalidArgumentError, match="same asset"):
         report({"Benchmark": 0.5, "SPY": 0.5}, include_benchmark=True)
     # A fund without sector weights is "Unclassified", as an asset without them is.
-    portfolio._fund_function = lambda kind, tickers: pd.DataFrame(
-        {"SPY": {"Symbol": "SPY"}} if kind == "information" and "SPY" in tickers else {}
-    )
+    portfolio._fund_function = _fund_without_weights
     assert report(weights, include_benchmark=True)["Exposure"].to_dict() == {
         "Technology": 0.5,
         "Unclassified": 0.5,
     }
-    # An index or a stock is no fund: it has nothing to look through, with or without a weight.
+    assert "is available for SPY, so its weight counts as Unclassified" in caplog.text
+    # An index or a stock is no fund: with a weight, long or short, it has nothing to
+    # look through.
     portfolio._benchmark_name = "^GSPC"
     for by, given in (
         ("sector", weights),
         ("holdings", weights),
-        ("sector", {"AAPL": 1}),
+        ("sector", {"AAPL": 1.5, "Benchmark": -0.5}),
     ):
         with pytest.raises(InvalidArgumentError, match="No fund data"):
             report(given, by=by, include_benchmark=True)
     portfolio._benchmark_name = None
     with pytest.raises(InvalidArgumentError, match="benchmark_ticker"):
         report(include_benchmark=True)
+
+
+def test_look_through_leaves_out_a_benchmark_without_a_weight(test_toolkit):
+    portfolio = _offline_construction(test_toolkit)
+    portfolio._benchmark_name = "^GSPC"
+    funds, asked = portfolio._fund_function, []
+    portfolio._fund_function = lambda kind, tickers: asked.append(
+        (kind, *tickers)
+    ) or funds(kind, tickers)
+    report = portfolio.get_look_through_exposure
+
+    def same_as_without(weights=None, by="sector"):
+        without, requests = report(weights, by), asked.copy()
+        del asked[:]
+        assert report(weights, by, include_benchmark=True).equals(without)
+        # Nor is anything more asked: an index is not looked up as a fund.
+        assert asked == requests
+        del asked[:]
+
+    # Weights that leave the benchmark out, and a Portfolio that does not hold it.
+    same_as_without({"AAPL": 1})
+    same_as_without({"AAPL": 1}, by="holdings")
+    portfolio._portfolio_weights = {"daily": pd.DataFrame([{"AAPL": 0.4, "MSFT": 0.6}])}
+    same_as_without()
+
+
+def test_look_through_tells_a_failed_request_from_no_fund(test_toolkit, monkeypatch):
+    portfolio = _offline_construction(test_toolkit)
+    monkeypatch.setenv("FINANCETOOLKIT_STRICT_ERRORS", "1")
+
+    def unanswered(kind, tickers):  # noqa: ARG001
+        report_request_failure()
+        return pd.DataFrame()
+
+    # A rate limit leaves a fund without fund data, which does not make it an index.
+    portfolio._fund_function = unanswered
+    for by in ("sector", "holdings"):
+        with pytest.raises(ValueError, match="could not be retrieved") as error:
+            portfolio.get_look_through_exposure(
+                {"AAPL": 0.5, "Benchmark": 0.5}, by, include_benchmark=True
+            )
+        assert not isinstance(error.value, InvalidArgumentError)
+
+    # The request of another asset that failed does not make an index a fund to wait
+    # for, and the index is asked on its own, once: a second request could fail too.
+    asked = []
+
+    def others_unanswered(kind, tickers):
+        asked.append((kind, *tickers))
+        if tickers != ["^GSPC"]:
+            report_request_failure()
+        return pd.DataFrame()
+
+    portfolio._fund_function, portfolio._benchmark_name = others_unanswered, "^GSPC"
+    for by in ("sector", "holdings"):
+        with pytest.raises(InvalidArgumentError, match="No fund data"):
+            portfolio.get_look_through_exposure(
+                {"AAPL": 0.5, "Benchmark": 0.5}, by, include_benchmark=True
+            )
+        assert [request for request in asked if "^GSPC" in request] == [
+            (by, "AAPL", "MSFT", "^GSPC"),
+            ("information", "^GSPC"),
+        ]
+        del asked[:]
+
+    # A fund whose weights were not answered is a fund still, as any other asset is.
+    def weights_unanswered(kind, tickers):
+        if kind != "information":
+            report_request_failure()
+        return _fund_without_weights(kind, tickers)
+
+    portfolio._fund_function, portfolio._benchmark_name = weights_unanswered, "SPY"
+    for by, row in (("sector", "Unclassified"), ("holdings", "SPY")):
+        exposure = portfolio.get_look_through_exposure(
+            {"AAPL": 0.5, "Benchmark": 0.5}, by, include_benchmark=True
+        )
+        assert exposure.loc[row, "Exposure"] == 0.5
 
 
 def test_get_brinson_attribution(recorder, test_toolkit):

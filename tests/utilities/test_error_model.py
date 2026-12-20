@@ -227,7 +227,7 @@ def test_check_for_error_messages_premium_query_parameter():
 
         mock_logger.error.assert_called()
         error_message = mock_logger.error.call_args[0][0]
-        assert "premium query parameter" in error_message.lower()
+        assert "not available under your current plan" in error_message.lower()
         assert "AAPL" not in result  # Should be removed
         assert "MSFT" in result  # Should remain
 
@@ -244,7 +244,7 @@ def test_check_for_error_messages_exclusive_endpoint():
 
         mock_logger.error.assert_called()
         error_message = mock_logger.error.call_args[0][0]
-        assert "exclusive endpoint" in error_message.lower()
+        assert "requires a paid plan" in error_message.lower()
         assert "AAPL" not in result
 
 
@@ -401,7 +401,7 @@ def test_check_for_error_messages_us_stocks_only():
 
         mock_logger.error.assert_called()
         error_message = mock_logger.error.call_args[0][0]
-        assert "US stocks only" in error_message
+        assert "US exchanges only" in error_message
         assert "AAPL" not in result
 
 
@@ -499,7 +499,7 @@ def test_check_for_error_messages_error_priority():
 
         # Check that the first error call is for premium query parameter
         first_error_call = mock_logger.error.call_args_list[0]
-        assert "premium query parameter" in first_error_call[0][0].lower()
+        assert "not available under your current plan" in first_error_call[0][0].lower()
 
         assert "AAPL" not in result
         assert "MSFT" in result

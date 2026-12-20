@@ -470,9 +470,9 @@ def test_an_answer_says_what_a_key_or_plan_gives_without_the_offer():
         assert offer not in text
 
     # What informs stays: the plan, the limit and the tickers it is about.
-    assert any("not available in the Free plan" in m and "AAPL" in m for m in messages)
+    assert any("requires a paid plan" in m and "AAPL" in m for m in messages)
     assert any("limit" in m and "MSFT" in m for m in messages)
-    assert any("US stocks only" in m and "ASML.AS" in m for m in messages)
+    assert any("US exchanges only" in m and "ASML.AS" in m for m in messages)
     assert any(m.startswith("stock-screener is an endpoint") for m in messages)
     assert diagnostics_model.FMP_KEY_NOTE in messages
     assert "A message without an offer stays as it is." in messages
@@ -628,3 +628,17 @@ def test_the_free_plan_history_warning_qualifies_an_answer_that_has_rows():
     assert any("latest 5 annual periods" in message for message in messages)
     assert any("latest 5 annual periods" in message for message in qualifiers)
     assert not any("jeroenbouma.com/fmp" in message for message in messages)
+
+
+def test_the_history_note_names_the_plan_that_lifts_it_and_the_basis_of_other_figures():
+    from financetoolkit import fmp_model
+
+    with diagnostics_model.capture_call_messages() as messages:
+        fmp_model.report_free_plan_history("annual", "2010-01-01")
+
+    note = messages[0]
+
+    assert "not on the same basis as these statements" in note
+    assert "Premium plan returns up to 30 years" in note
+    assert note.endswith(diagnostics_model.FMP_PLAN_NOTE)
+    assert "15%" not in note

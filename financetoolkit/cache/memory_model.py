@@ -2,6 +2,7 @@
 
 __docformat__ = "google"
 
+import copy
 import hashlib
 import threading
 import time
@@ -74,7 +75,7 @@ class RecentResponses:
 
             self._answers.move_to_end(key)
 
-        return kept[1].copy() if hasattr(kept[1], "copy") else kept[1]
+        return copy.deepcopy(kept[1])
 
     def keep(self, key: str, answer: Any) -> None:
         """
@@ -82,7 +83,7 @@ class RecentResponses:
             key (str): The key of the request.
             answer (Any): The answer, a DataFrame or the raw JSON.
         """
-        stored = answer.copy() if hasattr(answer, "copy") else answer
+        stored = copy.deepcopy(answer)
 
         with self._lock:
             self._answers[key] = (time.monotonic(), stored)

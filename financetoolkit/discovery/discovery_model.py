@@ -120,12 +120,20 @@ def get_cached_financial_data(
         if reason not in ("REQUEST FAILED", "INVALID API KEY"):
             # No data for a query is an answer, not a failure.
             log = logger.warning if reason == "NO DATA" else logger.error
-            log(
-                ERROR_RESPONSE_MESSAGES.get(
-                    reason, "Could not reach Financial Modeling Prep for %s."
-                ),
-                _describe_request(url),
+            message = ERROR_RESPONSE_MESSAGES.get(
+                reason, "Could not reach Financial Modeling Prep for %s."
             )
+            if required_plan := response.attrs.get("plan"):
+                needed = (
+                    "a paid plan"
+                    if required_plan == "paid"
+                    else f"the {required_plan} plan or higher"
+                )
+                message = (
+                    f"%s is not included in the Free plan of Financial Modeling Prep; {needed} "
+                    f"includes it. {_UPGRADE}"
+                )
+            log(message, _describe_request(url))
         return pd.DataFrame()
 
     return response

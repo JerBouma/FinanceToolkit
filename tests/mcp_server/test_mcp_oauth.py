@@ -1027,23 +1027,3 @@ def test_the_domain_challenge_of_the_plugin_directory_is_served_only_when_set(
     status, text, content_type = served("token-123 \n")
     assert (status, text) == (200, "token-123")  # noqa: PLR2004
     assert content_type.startswith("text/plain")
-
-
-def test_plans_page_is_public_and_linked_from_the_root_page():
-    mcp = FastMCP("TestPlansServer")
-    register_auth_routes(mcp)
-    app = mcp.streamable_http_app()
-    app.add_middleware(MCPAuthMiddleware)
-    client = TestClient(app, base_url="http://127.0.0.1:8000")
-
-    plans = client.get("/plans")
-
-    assert plans.status_code == 200  # noqa
-    assert "text/html" in plans.headers["content-type"]
-    assert plans.headers["X-Frame-Options"] == "DENY"
-    # The offer is the affiliate link and says so; a new key is entered by signing in again.
-    assert 'href="https://www.jeroenbouma.com/fmp"' in plans.text
-    assert "15% cheaper" in plans.text
-    assert "affiliate link" in plans.text
-    assert "X-FMP-API-Key" in plans.text
-    assert 'href="/plans"' in client.get("/").text

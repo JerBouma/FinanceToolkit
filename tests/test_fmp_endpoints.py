@@ -2826,3 +2826,66 @@ def test_every_country_of_the_calendar_has_a_time_zone():
     assert set(COUNTRY_TIME_ZONES) == set(COUNTRY_CODES)
     for zone in COUNTRY_TIME_ZONES.values():
         zoneinfo.ZoneInfo(zone)
+
+
+def test_free_plan_says_when_its_five_periods_start_later_than_the_start_date(
+    responses, caplog
+):
+    canned, requested = responses
+    canned["income-statement"] = [
+        {"date": "2023-12-31", "symbol": "XYZ", "revenue": 300},
+    ]
+
+    with caplog.at_level("WARNING"):
+        fmp_model.get_financial_statement(
+            "XYZ",
+            statement="income",
+            api_key="key",
+            start_date="2010-01-01",
+            user_subscription="Free",
+        )
+        fmp_model.get_financial_statement(
+            "XYZ",
+            statement="income",
+            api_key="key",
+            start_date="2010-01-01",
+            quarter=True,
+            user_subscription="Free",
+        )
+
+    messages = [record.getMessage() for record in caplog.records]
+    warned = [message for message in messages if "latest" in message]
+
+    assert "limit=5" in requested[0]
+    assert len(warned) == 2
+    assert "latest 5 annual periods" in warned[0]
+    assert "latest 5 quarterly periods" in warned[1]
+    assert "2010-01-01" in warned[0]
+
+
+def test_free_plan_stays_silent_when_five_periods_cover_the_start_date(
+    responses, caplog
+):
+    canned, _ = responses
+    canned["income-statement"] = [
+        {"date": "2023-12-31", "symbol": "XYZ", "revenue": 300},
+    ]
+    recent = f"{pd.Timestamp.today().year - 3}-01-01"
+
+    with caplog.at_level("WARNING"):
+        fmp_model.get_financial_statement(
+            "XYZ",
+            statement="income",
+            api_key="key",
+            start_date=recent,
+            user_subscription="Free",
+        )
+        fmp_model.get_financial_statement(
+            "XYZ",
+            statement="income",
+            api_key="key",
+            start_date="2010-01-01",
+            user_subscription="Premium",
+        )
+
+    assert not [record for record in caplog.records if "latest" in record.getMessage()]

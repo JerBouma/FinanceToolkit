@@ -59,14 +59,14 @@ FMP_OFFER_PATTERN = re.compile(
     rf"{re.escape(FMP_SIGNUP_LINK)}|affiliate link", re.IGNORECASE
 )
 SENTENCE_END_PATTERN = re.compile(r"(?<=[.;!?])\s+|\n+")
-# The server's own page on the plans and on giving it a new key: where someone on the free plan
-# finds the way to more data again, after the sign-in page is long gone.
-PLANS_PAGE_URL = "https://financetoolkit.jeroenbouma.com/plans"
-PLANS_PAGE_NOTE = f"Plans and how to use a new key: {PLANS_PAGE_URL}"
+# Where a plan stops an answer, the way to a higher plan: the sign-in page that asked for the key
+# appears only once, when the assistant connects, so how to sign in with a new key is told here, in one
+# sentence that replaces the package's "consider upgrading" advice.
 FMP_PLAN_NOTE = (
-    "A higher plan of FinancialModelingPrep gives access to this data; "
-    f"{PLANS_PAGE_URL} explains the plans and how to use a new key."
+    "A higher plan of FinancialModelingPrep covers this; to sign in with its new key, "
+    "remove the Finance Toolkit connector and add it again."
 )
+UPGRADE_ADVICE_PATTERN = re.compile(r"\bupgrad\w*", re.IGNORECASE)
 FMP_KEY_NOTE = "A FinancialModelingPrep API key gives access to this data."
 PLAN_WORDS_PATTERN = re.compile(r"\b(?:plan|subscription|upgrad\w*)\b", re.IGNORECASE)
 KEY_WORDS_PATTERN = re.compile(r"\b(?:api[ _]?key|key)\b", re.IGNORECASE)
@@ -130,13 +130,14 @@ def without_fmp_offer(message: str) -> str:
     left_out = " ".join(
         sentence for sentence in sentences if FMP_OFFER_PATTERN.search(sentence)
     )
+
     text = " ".join(kept)
 
-    if PLAN_WORDS_PATTERN.search(left_out) and not PLAN_WORDS_PATTERN.search(text):
+    if PLAN_WORDS_PATTERN.search(message):
+        kept = [
+            sentence for sentence in kept if not UPGRADE_ADVICE_PATTERN.search(sentence)
+        ]
         kept.append(FMP_PLAN_NOTE)
-    elif PLAN_WORDS_PATTERN.search(message):
-        # The message speaks of a plan with its own words: the page on plans goes with it.
-        kept.append(PLANS_PAGE_NOTE)
     elif KEY_WORDS_PATTERN.search(left_out) and not KEY_WORDS_PATTERN.search(text):
         kept.append(FMP_KEY_NOTE)
 

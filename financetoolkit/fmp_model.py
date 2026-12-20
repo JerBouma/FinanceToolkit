@@ -614,6 +614,41 @@ def determine_subscription_plan(api_key: str) -> tuple[str, bool]:
     return plan, invalid_key
 
 
+# The Free plan returns the latest five periods of a statement; a start date further back than that
+# (with a margin for the history a calculation fetches ahead of it) leaves the answer starting later.
+FREE_PERIOD_LIMIT = 5
+FREE_PERIOD_MARGIN = 2
+
+
+def report_free_plan_history(period: str, start_date: str | None) -> None:
+    """
+    Reports that the Free plan of FinancialModelingPrep returns fewer periods of a statement than
+    the start date asks for, once within `log_server_errors_once`: FinancialModelingPrep itself says
+    nothing about it. Where to get a higher plan follows for users of the package, which the MCP server
+    replaces with how to use the key of a higher plan.
+
+    Args:
+        period (str): The frequency of the statement, "annual" or "quarter".
+        start_date (str | None): The start date that asked for more.
+    """
+    logged = _server_errors_logged.get()
+
+    if logged is not None:
+        if "FREE PLAN HISTORY" in logged:
+            return
+        logged.add("FREE PLAN HISTORY")
+
+    logger.warning(
+        "The Free plan of Financial Modeling Prep returns the latest %s %s periods of a financial "
+        "statement, so the answer starts later than the start date of %s. Consider upgrading your "
+        "plan to a higher plan. You can get 15%% off by using the following affiliate link which "
+        "also supports the project: https://www.jeroenbouma.com/fmp",
+        FREE_PERIOD_LIMIT,
+        "quarterly" if period == "quarter" else "annual",
+        start_date,
+    )
+
+
 def get_financial_statement(
     ticker: str,
     statement: str = "",
@@ -664,16 +699,16 @@ def get_financial_statement(
 
     period = "quarter" if quarter else "annual"
 
-    periods_to_fetch = 5  # Default limit
+    periods_wanted = 5  # Default limit
 
-    if start_date and user_subscription != "Free":
+    if start_date:
         if quarter:
             # Convert dates to period objects
             start_period = pd.Period(pd.to_datetime(start_date), freq="Q")
             end_period = pd.Period(pd.to_datetime(datetime.today()), freq="Q")
 
             # Calculate number of quarters between dates
-            periods_to_fetch = (
+            periods_wanted = (
                 (end_period.year - start_period.year) * 4
                 + (end_period.quarter - start_period.quarter)
                 + 1
@@ -682,10 +717,20 @@ def get_financial_statement(
             # Calculate number of years between dates
             start_year = pd.to_datetime(start_date).year
             end_year = pd.to_datetime(datetime.today()).year
-            periods_to_fetch = end_year - start_year + 1
+            periods_wanted = end_year - start_year + 1
 
-    # Ensure we don't exceed the API's limit
-    periods_to_fetch = min(periods_to_fetch, 9999) if user_subscription != "Free" else 5
+    # Ensure we don't exceed the API's limit; a Free plan gets the latest five periods.
+    periods_to_fetch = (
+        min(periods_wanted, 9999) if user_subscription != "Free" else FREE_PERIOD_LIMIT
+    )
+
+    # FinancialModelingPrep does not say that it returns fewer periods than the plan holds, so the
+    # answer starts later than the start date without a word, unless it is said here. A margin of
+    # a year (or four quarters) covers the history a calculation fetches before the start date.
+    if user_subscription == "Free" and periods_wanted - FREE_PERIOD_LIMIT >= (
+        FREE_PERIOD_MARGIN * (4 if quarter else 1)
+    ):
+        report_free_plan_history(period, start_date)
 
     url = (
         f"https://financialmodelingprep.com/stable/{location}"

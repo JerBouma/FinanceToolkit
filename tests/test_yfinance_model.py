@@ -1165,3 +1165,39 @@ def test_fill_absent_items_fills_the_preferred_dividends_of_the_cash_flow_statem
 
     assert filled.loc["PreferredStockDividendPaid"].tolist() == [0.0, 0.0]
     assert yfinance_model.fill_absent_items(statement, "income").equals(statement)
+
+
+def test_fill_absent_items_leaves_an_item_empty_when_the_company_has_it_under_another_name():
+    """A bank with preferred equity reported as another line keeps the item empty."""
+    columns = pd.to_datetime(["2023-09-30", "2024-09-30"])
+    balance = pd.DataFrame(
+        [[1.0, 2.0], [5.0, 6.0]],
+        index=["TotalAssets", "PreferredStockEquity"],
+        columns=columns,
+    )
+    cash = pd.DataFrame(
+        [[1.0, 2.0], [-5.0, -6.0]],
+        index=["OperatingCashFlow", "PreferredStockPayments"],
+        columns=columns,
+    )
+
+    assert (
+        "PreferredStock"
+        not in yfinance_model.fill_absent_items(balance, "balance").index
+    )
+    assert (
+        "MinorityInterest" in yfinance_model.fill_absent_items(balance, "balance").index
+    )
+    assert (
+        "PreferredStockDividendPaid"
+        not in yfinance_model.fill_absent_items(cash, "cashflow").index
+    )
+
+
+def test_fill_absent_items_leaves_a_statement_with_duplicate_lines_as_it_is():
+    columns = pd.to_datetime(["2023-09-30", "2024-09-30"])
+    statement = pd.DataFrame(
+        [[1.0, 2.0], [3.0, 4.0]], index=["TotalAssets", "TotalAssets"], columns=columns
+    )
+
+    assert yfinance_model.fill_absent_items(statement, "balance").equals(statement)

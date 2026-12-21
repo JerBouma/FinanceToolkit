@@ -41,11 +41,32 @@ AS_REPORTED_OPERATING_INCOME = "TotalOperatingIncomeAsReported"
 # Line items Yahoo Finance leaves out of a statement when the company has none (no preferred stock, no minority
 # interest, no preferred dividends), as FinancialModelingPrep gives them as 0. Left empty they make every figure
 # that adds or subtracts them empty, such as the enterprise value and the book value per share. Each statement
-# maps to the items and to the line that shows the period is reported at all.
+# maps to the items, each with the lines that show the company does have it under another name, and to the
+# line that shows the period is reported at all.
 ABSENT_WHEN_NONE_ITEMS = {
-    "balance": (("PreferredStock", "MinorityInterest"), "TotalAssets"),
-    "cashflow": (("PreferredStockDividendPaid",), "OperatingCashFlow"),
+    "balance": (
+        {
+            "PreferredStock": (
+                "PreferredStockEquity",
+                "PreferredSecuritiesOutsideStockEquity",
+                "PreferredSharesNumber",
+            ),
+            "MinorityInterest": (),
+        },
+        "TotalAssets",
+    ),
+    "cashflow": (
+        {
+            "PreferredStockDividendPaid": (
+                "PreferredStockPayments",
+                "PreferredStockIssuance",
+                "NetPreferredStockIssuance",
+            )
+        },
+        "OperatingCashFlow",
+    ),
 }
+
 
 # The fiscal quarter of each period (Q1 to Q4, FY for a year), mapped to Period by statistics_yf.csv as FinancialModelingPrep's period is by statistics.csv.  # noqa: E501
 FISCAL_PERIOD_ITEM = "period"
@@ -167,7 +188,9 @@ def fill_absent_items(
 
     A company without preferred stock or minority interest has no such row at all, where
     FinancialModelingPrep reports 0. An item is only filled when it is empty in every period
-    of the statement, so a company that reports it in some periods keeps the gaps of the others.
+    of the statement and none of the lines that show the company has it under another name
+    holds a value, so a company that reports it, in some periods or as another line, keeps
+    the gaps.
 
     Args:
         financial_statement (pd.DataFrame): Yahoo Finance's statement, with line items as the
@@ -177,19 +200,24 @@ def fill_absent_items(
     Returns:
         pd.DataFrame: The statement with the absent items filled with 0 where they are reported.
     """
-    items, anchor = ABSENT_WHEN_NONE_ITEMS.get(statement, ((), ""))
+    items, anchor = ABSENT_WHEN_NONE_ITEMS.get(statement, ({}, ""))
 
-    if not items or anchor not in financial_statement.index:
+    if (
+        not items
+        or anchor not in financial_statement.index
+        or not financial_statement.index.is_unique
+    ):
         return financial_statement
 
     reported = financial_statement.loc[anchor].notna()
     financial_statement = financial_statement.copy()
 
-    for item in items:
-        if (
-            item in financial_statement.index
-            and financial_statement.loc[item].notna().any()
-        ):
+    for item, siblings in items.items():
+        names = [
+            name for name in (item, *siblings) if name in financial_statement.index
+        ]
+
+        if names and financial_statement.loc[names].notna().to_numpy().any():
             continue
 
         financial_statement.loc[item] = np.where(reported, 0.0, np.nan)

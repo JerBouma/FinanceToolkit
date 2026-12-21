@@ -5091,9 +5091,9 @@ class ValuationModels:
             )
             if cash_flow_series.empty:
                 logger.warning(
-                    "%s has no %s periods in a row with a %s, so its intrinsic value is not calculated.",
+                    "%s has no %s with a %s, so its intrinsic value is not calculated.",
                     ticker,
-                    trailing,
+                    f"{trailing} periods in a row" if trailing else "period",
                     cash_flow_type,
                 )
                 continue
@@ -5553,7 +5553,8 @@ class ValuationModels:
             self._income_statement.loc[:, "Income Before Tax", :], trailing
         )
         depreciation_and_amortization = trailing_sum(
-            self._income_statement.loc[:, "Depreciation and Amortization", :], trailing
+            self._cash_flow_statement.loc[:, "Depreciation and Amortization", :],
+            trailing,
         )
         capital_expenditure = -1 * (
             trailing_sum(
@@ -5720,7 +5721,8 @@ class ValuationModels:
             self._income_statement.loc[:, "Net Income", :], trailing
         )
         depreciation_and_amortization = trailing_sum(
-            self._income_statement.loc[:, "Depreciation and Amortization", :], trailing
+            self._cash_flow_statement.loc[:, "Depreciation and Amortization", :],
+            trailing,
         )
         capital_expenditure = -1 * (
             trailing_sum(

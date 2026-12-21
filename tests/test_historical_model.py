@@ -700,3 +700,39 @@ def test_convert_daily_to_other_period_whole_range():
     assert len(result) == 1
     assert result["Return", "A"].iloc[0] == pytest.approx(150 / 100 - 1)
     assert result["Cumulative Return", "A"].iloc[0] == pytest.approx(1.5)
+
+
+def test_yahoo_finance_standing_in_for_treasury_yields_is_said_without_errors(
+    monkeypatch, caplog
+):
+    monkeypatch.setattr(
+        historical_model.fmp_model,
+        "get_request",
+        _fmp_answers({("historical-price-eod/full", "^TNX")}),
+    )
+    yahoo = _frame("2024-01-02", "2024-01-05").assign(
+        Open=1.0, High=1.0, Low=1.0, Close=1.0, Volume=1.0, Dividends=0.0
+    )
+    monkeypatch.setattr(
+        historical_model.yfinance_model,
+        "get_historical_data",
+        lambda *args, **kwargs: yahoo,
+    )
+
+    with caplog.at_level("WARNING"):
+        historical_model.get_historical_data(
+            ["^TNX"],
+            api_key="KEY",
+            start="2024-01-02",
+            end="2024-01-05",
+            sleep_timer=False,
+            fallback_subject="the Treasury yields",
+        )
+
+    record = next(
+        record
+        for record in caplog.records
+        if "came from Yahoo Finance" in record.getMessage()
+    )
+    assert record.getMessage().startswith("The Treasury yields (^TNX) came from")
+    assert getattr(record, "qualifies_answer", False)

@@ -2968,3 +2968,25 @@ def test_common_size_of_a_statement_that_is_not_available_is_empty(method):
     toolkit._cash_flow_statement = pd.DataFrame()
 
     assert getattr(toolkit, method)(common_size=True).empty
+
+
+def test_a_missing_treasury_yield_is_said(monkeypatch, caplog):
+    from financetoolkit import toolkit_controller
+
+    monkeypatch.setattr(
+        toolkit_controller,
+        "_get_historical_data",
+        lambda *args, **kwargs: (pd.DataFrame(), []),
+    )
+    toolkit = Toolkit(["AAPL"], start_date="2024-01-02", end_date="2024-03-28")
+
+    with caplog.at_level("WARNING"):
+        toolkit.get_treasury_data()
+
+    record = next(
+        record
+        for record in caplog.records
+        if "No Treasury yield could be retrieved" in record.getMessage()
+    )
+    assert "risk free rate (10y) is missing" in record.getMessage()
+    assert getattr(record, "qualifies_answer", False)

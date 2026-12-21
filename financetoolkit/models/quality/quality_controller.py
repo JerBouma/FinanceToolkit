@@ -7,7 +7,7 @@ from typing import Literal
 import numpy as np
 import pandas as pd
 
-from financetoolkit.helpers import check_trailing, trailing_sum
+from financetoolkit.helpers import check_trailing, slice_periods, trailing_sum
 from financetoolkit.models.quality import beneish_model, piotroski_model, quality_model
 from financetoolkit.performance.performance_model import get_beta
 from financetoolkit.utilities.dataframe_model import concat_frames, filter_shown_columns
@@ -313,7 +313,7 @@ class QualityModels:
         if not piotroski_results.isna().to_numpy().any():
             piotroski_results = piotroski_results.astype(int)
 
-        return piotroski_results.loc[:, self._start_date : self._end_date]
+        return slice_periods(piotroski_results, self._start_date, self._end_date)
 
     @handle_errors
     def get_beneish_m_score(

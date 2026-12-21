@@ -18,6 +18,7 @@ from financetoolkit.helpers import (
     get_reporting_spans,
     leading_sum,
     require_input,
+    slice_periods,
     trailing_mean,
     trailing_sum,
 )
@@ -254,9 +255,9 @@ class ValuationModels:
 
         if standardize:
             enterprise_value_breakdown = calculate_standardization(
-                dataset=enterprise_value_breakdown.loc[
-                    :, self._start_date : self._end_date
-                ],
+                dataset=slice_periods(
+                    enterprise_value_breakdown, self._start_date, self._end_date
+                ),
                 rounding=rounding if rounding is not None else self._rounding,
                 axis="columns",
             )
@@ -264,7 +265,9 @@ class ValuationModels:
         if len(self._tickers) == 1:
             enterprise_value_breakdown = enterprise_value_breakdown.droplevel(level=0)
 
-        return enterprise_value_breakdown.loc[:, self._start_date : self._end_date]
+        return slice_periods(
+            enterprise_value_breakdown, self._start_date, self._end_date
+        )
 
     @handle_errors
     def get_tobins_q_ratio(
@@ -843,9 +846,9 @@ class ValuationModels:
 
         if standardize:
             weighted_average_cost_of_capital = calculate_standardization(
-                dataset=weighted_average_cost_of_capital.loc[
-                    :, self._start_date : self._end_date
-                ],
+                dataset=slice_periods(
+                    weighted_average_cost_of_capital, self._start_date, self._end_date
+                ),
                 rounding=rounding if rounding is not None else self._rounding,
                 axis="columns",
             )
@@ -859,9 +862,9 @@ class ValuationModels:
                 weighted_average_cost_of_capital.droplevel(level=0)
             )
 
-        return weighted_average_cost_of_capital.loc[
-            :, self._start_date : self._end_date
-        ]
+        return slice_periods(
+            weighted_average_cost_of_capital, self._start_date, self._end_date
+        )
 
     @handle_errors
     def get_optimal_capital_structure(
@@ -3497,7 +3500,7 @@ class ValuationModels:
         result = pd.concat([result, regression]).dropna(axis=1, how="all")
 
         return apply_rounding(
-            result.loc[:, self._start_date : self._end_date],
+            slice_periods(result, self._start_date, self._end_date),
             rounding if rounding is not None else self._rounding,
         )
 
@@ -5422,7 +5425,7 @@ class ValuationModels:
             intrinsic_values.dropna(axis=1, how="all"),
             rounding if rounding is not None else self._rounding,
         )
-        return intrinsic_values.loc[:, self._start_date : self._end_date]
+        return slice_periods(intrinsic_values, self._start_date, self._end_date)
 
     @handle_errors
     def get_free_cash_flow_to_firm(
@@ -6736,6 +6739,12 @@ class ValuationModels:
                 index=return_on_equity.index,
                 columns=return_on_equity.columns,
             )
+
+        # The return on equity starts a period later than the payout ratio where the statements
+        # cover different periods, so the growth is put on the periods of the payout ratio.
+        growth = pd.DataFrame(growth).reindex(
+            index=payout_ratio.index, columns=payout_ratio.columns
+        )
 
         net_income = self._rows(self._income_statement, "Net Income")
         net_income = trailing_sum(net_income, trailing)

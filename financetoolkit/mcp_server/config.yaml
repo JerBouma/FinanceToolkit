@@ -441,7 +441,7 @@ instructions: >-
   call search_metrics with what you want to measure. The tool schemas describe the
   parameters in a few words; search_metrics with an indicator's exact name (e.g.
   'get_garch') gives what it calculates and every parameter it takes with its full
-  description, options and default. Company tools take tickers (e.g. 'AAPL,ASML.AS');
+  description, options and default. Company tools take tickers (e.g. 'AAPL,MSFT');
   country tools take countries (e.g. 'United States,Germany'). In the ratio and model tools
   and market_data's statements, basket=true adds a 'Total': the tickers as one company, its
   ratios on the summed statements (per-share ratios stay empty). Rates, ratios and returns
@@ -2322,10 +2322,10 @@ prompts:
       history and its peers, and share performance against its home index.
     arguments:
       - name: ticker
-        description: ASML.AS when left empty. Any company, e.g. AAPL.
-        default: ASML.AS
+        description: AAPL when left empty. Any company, e.g. NVDA.
+        default: AAPL
       - name: peers
-        description: Two to four from the same industry when left empty. Or up to four of your own, e.g. AMAT,LRCX,KLAC.
+        description: Two to four from the same industry when left empty. Or up to four of your own, e.g. MSFT,GOOGL,META.
         default: two to four peers you pick from the same industry
     text: >-
       Analyse {ticker} against {peers} with the Finance Toolkit.
@@ -2370,8 +2370,8 @@ prompts:
       capital and returns for banks and insurers.
     arguments:
       - name: tickers
-        description: KO,PEP,INGA.AS,BNP.PA when left empty. Any companies, e.g. INGA.AS,BNP.PA,HSBA.L.
-        default: KO,PEP,INGA.AS,BNP.PA
+        description: KO,PEP,JPM,BAC when left empty. Any companies, e.g. JPM,BAC,WFC.
+        default: KO,PEP,JPM,BAC
     text: >-
       Assess the financial strength of {tickers} with the Finance Toolkit.
       1. market_data get_profile: the sector, industry and currency of each. Banks,
@@ -2418,10 +2418,10 @@ prompts:
       crises and, optionally, which candidate would diversify it.
     arguments:
       - name: tickers
-        description: NVDA,MSFT,VWCE.DE when left empty. Any holdings, e.g. AAPL,ASML.AS,IWDA.AS.
-        default: NVDA,MSFT,VWCE.DE
+        description: NVDA,MSFT,SPY when left empty. Any holdings, e.g. AAPL,GOOGL,SPY.
+        default: NVDA,MSFT,SPY
       - name: weights
-        description: Equal weights when left empty. Or a weight per holding, e.g. NVDA=0.4,MSFT=0.4,VWCE.DE=0.2.
+        description: Equal weights when left empty. Or a weight per holding, e.g. NVDA=0.4,MSFT=0.4,SPY=0.2.
         default: equal weights
       - name: candidates
         description: None when left empty. Or tickers that could be added, e.g. JPM,XOM,JNJ.

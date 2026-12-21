@@ -276,8 +276,10 @@ class Toolkit:
             tickers (list | str | None): A string or a list of strings containing the company ticker(s). E.g. 'TSLA' or 'MSFT'.
             Find tickers on various websites or via the FinanceDatabase: https://github.com/JerBouma/financedatabase. Defaults to None.
             api_key (str): An API key from FinancialModelingPrep. Obtain one at https://www.jeroenbouma.com/fmp or leave it
-            empty to use Yahoo Finance where possible. Defaults to the value of the FINANCIAL_MODELING_PREP_API_KEY
-            environment variable if set, otherwise an empty string.
+            empty to use Yahoo Finance where possible. The Free plan covers 87 tickers (such as AAPL, MSFT, GOOGL, AMZN,
+            TSLA, NVDA and META), Starter the companies on US exchanges and Premium adds the UK and Canada; any other
+            ticker is retrieved from Yahoo Finance where possible. Defaults to the value of the
+            FINANCIAL_MODELING_PREP_API_KEY environment variable if set, otherwise an empty string.
             start_date (str | None): A string containing the start date of the data. Needs to be formatted as YYYY-MM-DD.
             Defaults to 5 years/quarters back from the end date depending on the 'quarterly' flag.
             end_date (str | None): A string containing the end date of the data. Needs to be formatted as YYYY-MM-DD.

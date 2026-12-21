@@ -23,10 +23,10 @@ import requests
 from urllib3.exceptions import MaxRetryError
 
 from financetoolkit import currencies_model, helpers, yfinance_model
-from financetoolkit.cache import policy_model
+from financetoolkit.cache import memory_model, policy_model
 from financetoolkit.cache.cache_controller import get_active_cache
 from financetoolkit.cache.request_model import redact_credentials
-from financetoolkit.utilities import error_model, logger_model
+from financetoolkit.utilities import error_model, logger_model, plan_model
 from financetoolkit.utilities.dataframe_model import to_dataframe
 from financetoolkit.utilities.requests_model import get_request
 
@@ -303,6 +303,113 @@ def _request_failed(reason: str) -> pd.DataFrame:
     return frame
 
 
+# The answers of the stable endpoints kept in memory by a server that serves many callers
+# (the hosted MCP server); None for the package, which keeps them in its cache.
+RECENT_RESPONSES: memory_model.RecentResponses | None = None
+
+
+# The tickers a key's plan does not cover (the Free plan covers a limited set, of which FinancialModelingPrep
+# publishes no list), by a hash of the key and the ticker, with when each was refused. Every endpoint refuses
+# such a ticker, so once one request is refused no other is made for it. Only the fact that a plan refuses a
+# ticker is kept, in memory of the process, so nothing of the data and of no key.
+REFUSED_TICKERS: dict[str, float] = {}
+REFUSED_TICKER_SECONDS = 6 * 60 * 60
+REFUSED_TICKERS_MAXIMUM = 4096
+
+
+def refused_ticker_key(url: str) -> str | None:
+    """
+    The key of the ticker and API key of a request in the memory of refused tickers.
+
+    Args:
+        url (str): The request URL.
+
+    Returns:
+        str | None: The hash of the key and the ticker, or None for a request without
+            either, such as a batch of tickers.
+    """
+    query = parse_qs(urlparse(url).query)
+    ticker = query.get("symbol", [""])[0]
+    api_key = query.get("apikey", [""])[0]
+
+    if not ticker or not api_key:
+        return None
+
+    # The endpoints that follow the plan's list of tickers refuse a ticker together; any other
+    # endpoint answers for itself (the Free plan answers the profile of more tickers).
+    scope = "list" if plan_model.follows_free_plan_list(url) else urlparse(url).path
+
+    return hashlib.sha256(f"{api_key}|{ticker.upper()}|{scope}".encode()).hexdigest()
+
+
+def is_refused_ticker(refused_key: str | None) -> bool:
+    """
+    Args:
+        refused_key (str | None): The key from refused_ticker_key.
+
+    Returns:
+        bool: Whether the plan of the key refused the ticker within REFUSED_TICKER_SECONDS.
+    """
+    refused_at = REFUSED_TICKERS.get(refused_key) if refused_key else None
+
+    return (
+        refused_at is not None
+        and time.monotonic() - refused_at < REFUSED_TICKER_SECONDS
+    )
+
+
+def keep_refused_ticker(refused_key: str | None) -> None:
+    """
+    Args:
+        refused_key (str | None): The key from refused_ticker_key of a ticker the plan refused.
+    """
+    if refused_key is None:
+        return
+
+    if len(REFUSED_TICKERS) >= REFUSED_TICKERS_MAXIMUM:
+        REFUSED_TICKERS.pop(next(iter(REFUSED_TICKERS)), None)
+
+    REFUSED_TICKERS[refused_key] = time.monotonic()
+
+
+def outside_plan(recent_key: str | None, column: str) -> pd.DataFrame:
+    """
+    The answer for a request the plan of the API key does not cover, which the key's plan will
+    refuse again: it is reported as a failed request and, where recent responses are kept, kept
+    for the key like an answer, so a session does not spend requests on it again.
+
+    Args:
+        recent_key (str | None): The key of the request in the recent responses, if kept.
+        column (str): The marker column of the empty frame, e.g. "PREMIUM QUERY PARAMETER".
+
+    Returns:
+        pd.DataFrame: The empty frame with the marker column.
+    """
+    error_model.report_request_failure()
+    refused = pd.DataFrame(columns=[column])
+
+    if recent_key is not None and RECENT_RESPONSES is not None:
+        RECENT_RESPONSES.keep(recent_key, refused)
+
+    return refused
+
+
+def keep_recent_responses(ttl_seconds: int = 900, maximum: int = 512) -> None:
+    """
+    Keeps the answers of the statements, daily prices, dividends, splits and profile in memory
+    for a while, per API key, so calculations of one session that ask for the same data of the
+    same company do not request it from FinancialModelingPrep again. The key is part of what
+    identifies an answer, so one subscriber's data is never given to another.
+
+    Args:
+        ttl_seconds (int): How long an answer is kept. Defaults to 900.
+        maximum (int): The most answers kept. Defaults to 512.
+    """
+    global RECENT_RESPONSES  # noqa: PLW0603
+
+    RECENT_RESPONSES = memory_model.RecentResponses(ttl_seconds, maximum)
+
+
 def get_financial_data(
     url: str,
     sleep_timer: bool = True,
@@ -330,6 +437,62 @@ def get_financial_data(
     error_retry_counter = 0
     limit_retry_counter = 0
 
+    recent_key = None
+    refused_key = refused_ticker_key(url)
+
+    # An endpoint the Free plan does not include is refused whatever the ticker, so it is not requested.
+    if is_known_free_key(url) and (
+        required_plan := plan_model.plan_for_restricted_endpoint(url)
+    ):
+        restricted = outside_plan(None, "EXCLUSIVE ENDPOINT")
+        restricted.attrs["plan"] = required_plan
+
+        return restricted
+
+    if is_known_free_key(url) and (
+        longer_history_plan := plan_model.plan_for_longer_history(url)
+    ):
+        too_far_back = outside_plan(None, "SPECIAL ENDPOINT")
+        too_far_back.attrs["plan"] = longer_history_plan
+        too_far_back.attrs["history"] = True
+
+        return too_far_back
+
+    # A ticker the plan does not cover is refused by every endpoint, so it is not requested: the
+    # Free plan covers a fixed list, and any plan's refusal of a ticker is kept for the key.
+    requested_ticker = parse_qs(urlparse(url).query).get("symbol", [""])[0]
+
+    if is_refused_ticker(refused_key) or (
+        is_known_free_key(url)
+        and requested_ticker
+        and (
+            (
+                plan_model.follows_free_plan_list(url)
+                and not plan_model.is_covered_by_free_plan(requested_ticker)
+            )
+            or (
+                urlparse(url).path == "/stable/profile"
+                and plan_model.is_listed_outside_us(requested_ticker)
+            )
+        )
+    ):
+        error_model.report_request_failure()
+
+        return pd.DataFrame(columns=["PREMIUM QUERY PARAMETER"])
+
+    if RECENT_RESPONSES is not None and any(
+        endpoint in url for endpoint in memory_model.STABLE_ENDPOINTS
+    ):
+        recent_key = RECENT_RESPONSES.key(url, raw)
+        recent = RECENT_RESPONSES.recall(recent_key)
+
+        if recent is not None:
+            # A request the plan does not cover is as much a failure the second time.
+            if isinstance(recent, pd.DataFrame) and recent.empty:
+                error_model.report_request_failure()
+
+            return recent
+
     while True:
         try:
             response = get_request(url, timeout=60)
@@ -345,14 +508,16 @@ def get_financial_data(
             ):
                 raise requests.exceptions.HTTPError(response=response)
 
-            if raw:
-                return response.json()
+            answer = (
+                response.json()
+                if raw
+                else pd.read_json(StringIO(response.text), dtype=IDENTIFIER_DTYPES)
+            )
 
-            json_io = StringIO(response.text)
+            if recent_key is not None and len(answer) > 0:
+                RECENT_RESPONSES.keep(recent_key, answer)
 
-            financial_data = pd.read_json(json_io, dtype=IDENTIFIER_DTYPES)
-
-            return financial_data
+            return answer
 
         except (requests.exceptions.HTTPError, ValueError) as e:
             error_message = (
@@ -363,17 +528,16 @@ def get_financial_data(
             )
 
             if "Premium Query Parameter" in error_message:
-                error_model.report_request_failure()
-                return pd.DataFrame(columns=["PREMIUM QUERY PARAMETER"])
+                if "value set for 'symbol'" in error_message:
+                    keep_refused_ticker(refused_key)
+
+                return outside_plan(recent_key, "PREMIUM QUERY PARAMETER")
             if "Exclusive Endpoint" in error_message:
-                error_model.report_request_failure()
-                return pd.DataFrame(columns=["EXCLUSIVE ENDPOINT"])
+                return outside_plan(recent_key, "EXCLUSIVE ENDPOINT")
             if "Special Endpoint" in error_message:
-                error_model.report_request_failure()
-                return pd.DataFrame(columns=["SPECIAL ENDPOINT"])
+                return outside_plan(recent_key, "SPECIAL ENDPOINT")
             if "Premium Endpoint" in error_message:
-                error_model.report_request_failure()
-                return pd.DataFrame(columns=["SPECIAL ENDPOINT"])
+                return outside_plan(recent_key, "SPECIAL ENDPOINT")
             if "Bandwidth Limit Reach" in error_message:
                 return _unanswered(url, "BANDWIDTH LIMIT REACH")
             if "Limit Reach" in error_message:
@@ -388,6 +552,7 @@ def get_financial_data(
 
                 return _unanswered(url, "LIMIT REACH")
             if "US stocks only" in error_message:
+                keep_refused_ticker(refused_key)
                 error_model.report_request_failure()
                 return pd.DataFrame(columns=["US STOCKS ONLY"])
 
@@ -534,6 +699,42 @@ PLAN_RESTRICTION_MESSAGES = (
 )
 
 
+# The plan of each API key whose plan was determined in this process, by a hash of the key. What the plan
+# does not include is only left unrequested for a key known to be on the Free plan; where the plan is not
+# known (a call that is not told it), the request is made.
+KEY_PLANS: dict[str, str] = {}
+
+
+def remember_key_plan(api_key: str, plan: str, invalid_key: bool) -> None:
+    """
+    Keeps the plan of an API key for the requests of this process.
+
+    Args:
+        api_key (str): The API key.
+        plan (str): The plan the probe of the key found, "Free" or a paid one.
+        invalid_key (bool): Whether the key was refused, which says nothing about its plan.
+    """
+    if api_key and not invalid_key:
+        KEY_PLANS[hashlib.sha256(api_key.encode()).hexdigest()] = plan
+
+
+def is_known_free_key(url: str) -> bool:
+    """
+    Whether the API key of a request is known to be on the Free plan.
+
+    Args:
+        url (str): The request URL.
+
+    Returns:
+        bool: True when the plan of the key was determined and is the Free plan.
+    """
+    api_key = parse_qs(urlparse(url).query).get("apikey", [""])[0]
+
+    return bool(api_key) and (
+        KEY_PLANS.get(hashlib.sha256(api_key.encode()).hexdigest()) == "Free"
+    )
+
+
 def determine_subscription_plan(api_key: str) -> tuple[str, bool]:
     """
     Probe the API key to establish which FinancialModelingPrep plan it belongs to.
@@ -563,6 +764,8 @@ def determine_subscription_plan(api_key: str) -> tuple[str, bool]:
         )
 
         if cached_plan is not None:
+            remember_key_plan(api_key, cached_plan["plan"], cached_plan["invalid_key"])
+
             return cached_plan["plan"], cached_plan["invalid_key"]
 
     # A probe rather than a data request: AAPL is no ticker of the user's, so a refusal is
@@ -599,6 +802,13 @@ def determine_subscription_plan(api_key: str) -> tuple[str, bool]:
 
     # A rate limited, failed or unanswered probe says nothing about the plan, so it is not stored.
     if (
+        determined
+        and "LIMIT REACH" not in determine_plan
+        and "NO DATA" not in determine_plan
+    ):
+        remember_key_plan(api_key, plan, invalid_key)
+
+    if (
         cache is not None
         and determined
         and "LIMIT REACH" not in determine_plan
@@ -612,6 +822,120 @@ def determine_subscription_plan(api_key: str) -> tuple[str, bool]:
         )
 
     return plan, invalid_key
+
+
+# The Free plan returns the latest five periods of a statement; a start date further back than that
+# (with a margin for the history a calculation fetches ahead of it) leaves the answer starting later.
+FREE_PERIOD_LIMIT = 5
+FREE_PERIOD_MARGIN = 3
+
+
+# What the answer says besides the limit itself: the plan that lifts it (the annual statements of the
+# Premium plan go back up to 30 years) and that statements gathered elsewhere differ in their basis.
+COLLECTED_ELSEWHERE = (
+    "Figures collected elsewhere, such as from annual reports, are not on the same basis as "
+    "these statements."
+)
+PREMIUM_HISTORY = (
+    " The Premium plan returns up to 30 years of annual statements in the same call."
+)
+
+# The years of annual statements a paid plan holds, by the plan that stops there (Starter and
+# Premium, according to the plans of FinancialModelingPrep).
+PLAN_HISTORY_PERIODS = {5: "Starter", 30: "Premium"}
+
+
+def report_paid_plan_history(periods: int, start_date: str | None) -> None:
+    """
+    Reports that FinancialModelingPrep returned as many annual periods of a statement as a paid plan
+    holds, while the start date asks for more, once within `log_server_errors_once`. A company with
+    a shorter history returns as many by itself, so the message says what the plan holds rather than
+    that it cut the answer short.
+
+    Args:
+        periods (int): The number of annual periods returned, a key of PLAN_HISTORY_PERIODS.
+        start_date (str | None): The start date that asked for more.
+    """
+    logged = _server_errors_logged.get()
+
+    if logged is not None:
+        if "PLAN HISTORY" in logged:
+            return
+        logged.add("PLAN HISTORY")
+
+    logger.warning(
+        "Financial Modeling Prep returned %s annual periods of a financial statement, as far back as "
+        "the %s plan goes, so the answer may start later than the start date asks for. %s%s Consider "
+        "upgrading your plan to a higher plan. You can get 15%% off by using the following "
+        "affiliate link which also supports the project: https://www.jeroenbouma.com/fmp",
+        periods,
+        PLAN_HISTORY_PERIODS[periods],
+        COLLECTED_ELSEWHERE,
+        PREMIUM_HISTORY if PLAN_HISTORY_PERIODS[periods] == "Starter" else "",
+        extra=logger_model.QUALIFIES_ANSWER,
+    )
+
+
+def report_yahoo_history(
+    periods: int, period: str, first_period: str, start_date: str
+) -> None:
+    """
+    Reports that the statements of Yahoo Finance, which stands in where FinancialModelingPrep
+    returns none, start later than the start date, once within `log_server_errors_once`. Yahoo
+    Finance holds only the latest four annual or five quarterly statements.
+
+    Args:
+        periods (int): The number of periods returned.
+        period (str): The period of the statements, "quarter" or "annual".
+        first_period (str): The first period returned.
+    """
+    logged = _server_errors_logged.get()
+
+    if logged is not None:
+        if "YAHOO HISTORY" in logged:
+            return
+        logged.add("YAHOO HISTORY")
+
+    logger.warning(
+        "Yahoo Finance returns only the latest %s %s periods of a financial statement, so the answer "
+        "starts in %s, whatever the start date asks for. %s",
+        periods,
+        "quarterly" if period == "quarter" else "annual",
+        first_period,
+        COLLECTED_ELSEWHERE,
+        extra=logger_model.QUALIFIES_ANSWER,
+    )
+
+
+def report_free_plan_history(period: str, start_date: str | None) -> None:
+    """
+    Reports that the Free plan of FinancialModelingPrep returns fewer periods of a statement than
+    the start date asks for, once within `log_server_errors_once`: FinancialModelingPrep itself says
+    nothing about it. Where to get a higher plan follows for users of the package, which the MCP server
+    replaces with how to use the key of a higher plan.
+
+    Args:
+        period (str): The frequency of the statement, "annual" or "quarter".
+        start_date (str | None): The start date that asked for more.
+    """
+    logged = _server_errors_logged.get()
+
+    if logged is not None:
+        if "FREE PLAN HISTORY" in logged:
+            return
+        logged.add("FREE PLAN HISTORY")
+
+    logger.warning(
+        "The Free plan of Financial Modeling Prep returns the latest %s %s periods of a financial "
+        "statement, so the answer starts later than the start date asks for. %s%s Consider upgrading "
+        "your plan to a higher plan. You can get 15%% off by using the following affiliate link "
+        "which also supports the project: https://www.jeroenbouma.com/fmp",
+        FREE_PERIOD_LIMIT,
+        "quarterly" if period == "quarter" else "annual",
+        COLLECTED_ELSEWHERE,
+        "" if period == "quarter" else PREMIUM_HISTORY,
+        extra=logger_model.QUALIFIES_ANSWER,
+    )
 
 
 def get_financial_statement(
@@ -664,16 +988,16 @@ def get_financial_statement(
 
     period = "quarter" if quarter else "annual"
 
-    periods_to_fetch = 5  # Default limit
+    periods_wanted = 5  # Default limit
 
-    if start_date and user_subscription != "Free":
+    if start_date:
         if quarter:
             # Convert dates to period objects
             start_period = pd.Period(pd.to_datetime(start_date), freq="Q")
             end_period = pd.Period(pd.to_datetime(datetime.today()), freq="Q")
 
             # Calculate number of quarters between dates
-            periods_to_fetch = (
+            periods_wanted = (
                 (end_period.year - start_period.year) * 4
                 + (end_period.quarter - start_period.quarter)
                 + 1
@@ -682,10 +1006,12 @@ def get_financial_statement(
             # Calculate number of years between dates
             start_year = pd.to_datetime(start_date).year
             end_year = pd.to_datetime(datetime.today()).year
-            periods_to_fetch = end_year - start_year + 1
+            periods_wanted = end_year - start_year + 1
 
-    # Ensure we don't exceed the API's limit
-    periods_to_fetch = min(periods_to_fetch, 9999) if user_subscription != "Free" else 5
+    # Ensure we don't exceed the API's limit; a Free plan gets the latest five periods.
+    periods_to_fetch = (
+        min(periods_wanted, 9999) if user_subscription != "Free" else FREE_PERIOD_LIMIT
+    )
 
     url = (
         f"https://financialmodelingprep.com/stable/{location}"
@@ -696,6 +1022,29 @@ def get_financial_statement(
     financial_statement = get_financial_data(
         url=url, sleep_timer=sleep_timer, user_subscription=user_subscription
     )
+
+    # FinancialModelingPrep does not say that it returns fewer periods than the plan holds, so the
+    # answer starts later than the start date without a word, unless it is said here (only where it
+    # returned something). The current year has no annual statement yet and a calculation fetches
+    # history before its start date, which a margin of a few years (or quarters) covers.
+    if (
+        not financial_statement.empty
+        and user_subscription == "Free"
+        and periods_wanted - FREE_PERIOD_LIMIT
+        >= FREE_PERIOD_MARGIN * (4 if quarter else 1)
+    ):
+        report_free_plan_history(period, start_date)
+
+    # A paid plan holds a fixed span of annual statements too (5 years on Starter, 30 on Premium),
+    # and FinancialModelingPrep returns that many without saying that there are more.
+    if (
+        not financial_statement.empty
+        and user_subscription != "Free"
+        and not quarter
+        and len(financial_statement) in PLAN_HISTORY_PERIODS
+        and periods_wanted - len(financial_statement) >= FREE_PERIOD_MARGIN
+    ):
+        report_paid_plan_history(len(financial_statement), start_date)
 
     if not financial_statement.empty:
         financial_statement = financial_statement.drop("symbol", axis=1)

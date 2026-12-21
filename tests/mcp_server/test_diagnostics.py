@@ -470,9 +470,9 @@ def test_an_answer_says_what_a_key_or_plan_gives_without_the_offer():
         assert offer not in text
 
     # What informs stays: the plan, the limit and the tickers it is about.
-    assert any("not available in the Free plan" in m and "AAPL" in m for m in messages)
+    assert any("requires a paid plan" in m and "AAPL" in m for m in messages)
     assert any("limit" in m and "MSFT" in m for m in messages)
-    assert any("US stocks only" in m and "ASML.AS" in m for m in messages)
+    assert any("US exchanges only" in m and "ASML.AS" in m for m in messages)
     assert any(m.startswith("stock-screener is an endpoint") for m in messages)
     assert diagnostics_model.FMP_KEY_NOTE in messages
     assert "A message without an offer stays as it is." in messages
@@ -485,7 +485,7 @@ def test_a_message_keeps_its_own_plan_or_key_wording_and_gets_a_plain_one_only_i
         diagnostics_model.without_fmp_offer(
             f"This needs a Premium subscription. {offer}"
         )
-        == "This needs a Premium subscription."
+        == f"This needs a Premium subscription. {diagnostics_model.FMP_PLAN_NOTE}"
     )
     assert (
         diagnostics_model.without_fmp_offer(f"Consider upgrading your plan, {offer}")
@@ -602,3 +602,43 @@ def test_a_cost_of_debt_on_a_risk_free_rate_in_another_currency_is_a_note():
     )
 
     assert diagnostics_model.missing_data_notes([message]) == [message]
+
+
+def test_an_answer_stopped_by_the_plan_says_how_to_use_a_new_key_without_the_offer():
+    offer = "You can get 15% off by using the following affiliate link: https://www.jeroenbouma.com/fmp"
+
+    answer = diagnostics_model.without_fmp_offer(
+        f"This is not available in your plan. Consider upgrading your plan. {offer}"
+    )
+
+    assert answer.endswith(diagnostics_model.FMP_PLAN_NOTE)
+    assert "Consider upgrading" not in answer
+    assert "15%" not in answer
+    assert "affiliate" not in answer
+    assert "jeroenbouma.com/fmp" not in answer
+
+
+def test_the_free_plan_history_warning_qualifies_an_answer_that_has_rows():
+    from financetoolkit import fmp_model
+
+    with diagnostics_model.capture_call_messages() as messages:
+        fmp_model.report_free_plan_history("annual", "2010-01-01")
+        qualifiers = diagnostics_model.current_call_qualifiers()
+
+    assert any("latest 5 annual periods" in message for message in messages)
+    assert any("latest 5 annual periods" in message for message in qualifiers)
+    assert not any("jeroenbouma.com/fmp" in message for message in messages)
+
+
+def test_the_history_note_names_the_plan_that_lifts_it_and_the_basis_of_other_figures():
+    from financetoolkit import fmp_model
+
+    with diagnostics_model.capture_call_messages() as messages:
+        fmp_model.report_free_plan_history("annual", "2010-01-01")
+
+    note = messages[0]
+
+    assert "not on the same basis as these statements" in note
+    assert "Premium plan returns up to 30 years" in note
+    assert note.endswith(diagnostics_model.FMP_PLAN_NOTE)
+    assert "15%" not in note

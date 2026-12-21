@@ -14,6 +14,7 @@ import requests
 
 from financetoolkit import currencies_model, fmp_model, toolkit_controller
 from financetoolkit.cache import cache_controller
+from financetoolkit.utilities import plan_model
 
 
 @pytest.fixture(name="responses")
@@ -1045,7 +1046,7 @@ def test_an_unrecognised_error_is_logged_without_the_api_key(monkeypatch, caplog
     monkeypatch.setattr(fmp_model, "get_request", forbidden)
 
     with caplog.at_level("ERROR"):
-        result = fmp_model.get_financial_data(url)
+        result = fmp_model.get_financial_data(url, user_subscription="Premium")
 
     assert list(result.columns) == ["REQUEST FAILED"]
     assert "unrecognised error" in caplog.text
@@ -1637,7 +1638,9 @@ def test_each_symbol_is_requested_as_itself(monkeypatch):
 
     monkeypatch.setattr(fmp_model, "get_request", fake_get_request)
 
-    profile, _ = fmp_model.get_profile(["M&M.NS", "BRK.B", "^N225"], api_key="K")
+    profile, _ = fmp_model.get_profile(
+        ["M&M.NS", "BRK.B", "^N225"], api_key="K", user_subscription="Premium"
+    )
 
     assert profile.loc["Company Name"].to_dict() == {
         "M&M.NS": "Mahindra & Mahindra",
@@ -1739,8 +1742,12 @@ def test_an_error_message_sent_with_status_200_is_not_cached(
     monkeypatch.setattr(fmp_model, "get_request", lambda *_, **__: responses.pop(0))
     url = "https://financialmodelingprep.com/stable/quote?symbol=M&M.NS&apikey=K"
 
-    first = discovery_model.get_cached_financial_data(url)
-    second = discovery_model.get_cached_financial_data(url)
+    first = discovery_model.get_cached_financial_data(
+        url, user_subscription="Premium", sleep_timer=False
+    )
+    second = discovery_model.get_cached_financial_data(
+        url, user_subscription="Premium", sleep_timer=False
+    )
 
     # The rate limit is logged and answered with an empty frame, never cached.
     assert first.empty and list(first.columns) == []
@@ -2463,7 +2470,9 @@ def test_a_refused_key_is_reported_once_about_the_key(monkeypatch, caplog):
             "https://financialmodelingprep.com/stable/profile?symbol=ASML.AS&apikey=K",
             "https://financialmodelingprep.com/stable/income-statement?symbol=MSFT&apikey=K",
         ):
-            assert "INVALID API KEY" in fmp_model.get_financial_data(url)
+            assert "INVALID API KEY" in fmp_model.get_financial_data(
+                url, user_subscription="Premium"
+            )
 
     # Every request with the key is refused, so it is said once, naming no request.
     assert [record.getMessage() for record in caplog.records] == [
@@ -2826,3 +2835,401 @@ def test_every_country_of_the_calendar_has_a_time_zone():
     assert set(COUNTRY_TIME_ZONES) == set(COUNTRY_CODES)
     for zone in COUNTRY_TIME_ZONES.values():
         zoneinfo.ZoneInfo(zone)
+
+
+def test_free_plan_says_when_its_five_periods_start_later_than_the_start_date(
+    responses, caplog
+):
+    canned, requested = responses
+    canned["income-statement"] = [
+        {"date": "2023-12-31", "symbol": "XYZ", "revenue": 300},
+    ]
+
+    with caplog.at_level("WARNING"):
+        fmp_model.get_financial_statement(
+            "XYZ",
+            statement="income",
+            api_key="key",
+            start_date="2010-01-01",
+            user_subscription="Free",
+        )
+        fmp_model.get_financial_statement(
+            "XYZ",
+            statement="income",
+            api_key="key",
+            start_date="2010-01-01",
+            quarter=True,
+            user_subscription="Free",
+        )
+
+    messages = [record.getMessage() for record in caplog.records]
+    warned = [message for message in messages if "latest" in message]
+
+    assert "limit=5" in requested[0]
+    assert len(warned) == 2
+    assert "latest 5 annual periods" in warned[0]
+    assert "latest 5 quarterly periods" in warned[1]
+
+
+def test_free_plan_stays_silent_when_five_periods_cover_the_start_date(
+    responses, caplog
+):
+    canned, _ = responses
+    canned["income-statement"] = [
+        {"date": "2023-12-31", "symbol": "XYZ", "revenue": 300},
+    ]
+    recent = f"{pd.Timestamp.today().year - 3}-01-01"
+
+    with caplog.at_level("WARNING"):
+        fmp_model.get_financial_statement(
+            "XYZ",
+            statement="income",
+            api_key="key",
+            start_date=recent,
+            user_subscription="Free",
+        )
+        fmp_model.get_financial_statement(
+            "XYZ",
+            statement="income",
+            api_key="key",
+            start_date="2010-01-01",
+            user_subscription="Premium",
+        )
+
+    assert not [record for record in caplog.records if "latest" in record.getMessage()]
+
+
+def test_paid_plan_says_when_the_periods_returned_are_as_many_as_it_holds(
+    responses, caplog
+):
+    canned, _ = responses
+    canned["income-statement"] = [
+        {"date": f"{2023 - year}-12-31", "symbol": "XYZ", "revenue": 300 - year}
+        for year in range(5)
+    ]
+
+    with caplog.at_level("WARNING"):
+        fmp_model.get_financial_statement(
+            "XYZ",
+            statement="income",
+            api_key="key",
+            start_date="2000-01-01",
+            user_subscription="Premium",
+        )
+        # A request five periods cover does not warn, nor one with another number of periods.
+        fmp_model.get_financial_statement(
+            "XYZ",
+            statement="income",
+            api_key="key",
+            start_date=f"{pd.Timestamp.today().year - 3}-01-01",
+            user_subscription="Premium",
+        )
+
+    warned = [
+        record.getMessage()
+        for record in caplog.records
+        if "as far back as" in record.getMessage()
+    ]
+
+    assert len(warned) == 1
+    assert "5 annual periods" in warned[0]
+    assert "Starter plan" in warned[0]
+
+
+def test_recent_responses_serve_a_repeated_request_only_to_the_same_key(monkeypatch):
+    requested = []
+
+    class Answer:
+        text = json.dumps([{"date": "2023-12-31", "symbol": "XYZ", "revenue": 300}])
+
+        def raise_for_status(self):
+            return None
+
+    def fake_get_request(url, **_):
+        requested.append(url)
+        return Answer()
+
+    monkeypatch.setattr(fmp_model, "get_request", fake_get_request)
+    monkeypatch.setattr(fmp_model, "RECENT_RESPONSES", None)
+    fmp_model.keep_recent_responses(ttl_seconds=60, maximum=2)
+    base = "https://financialmodelingprep.com/stable"
+    statement = f"{base}/income-statement?symbol=XYZ&period=annual&apikey=one&limit=5"
+
+    first = fmp_model.get_financial_data(statement, user_subscription="Premium")
+    first.loc[0, "revenue"] = -1
+    again = fmp_model.get_financial_data(statement, user_subscription="Premium")
+    fmp_model.get_financial_data(
+        statement.replace("apikey=one", "apikey=two"), user_subscription="Premium"
+    )
+    # A quote is always requested again.
+    quote = f"{base}/quote?symbol=XYZ&apikey=one"
+    fmp_model.get_financial_data(quote, user_subscription="Premium")
+    fmp_model.get_financial_data(quote, user_subscription="Premium")
+    # Beyond the maximum the oldest answer goes.
+    for symbol in ("A", "B"):
+        fmp_model.get_financial_data(
+            f"{base}/profile?symbol={symbol}&apikey=one", user_subscription="Premium"
+        )
+    fmp_model.get_financial_data(statement, user_subscription="Premium")
+
+    assert again.loc[0, "revenue"] == 300
+    assert sum("income-statement" in url for url in requested) == 3
+    assert sum("/quote" in url for url in requested) == 2
+
+
+def test_free_plan_history_is_not_reported_where_nothing_was_returned(
+    responses, caplog
+):
+    canned, _ = responses
+    canned["income-statement"] = []
+
+    with caplog.at_level("WARNING"):
+        fmp_model.get_financial_statement(
+            "XYZ",
+            statement="income",
+            api_key="key",
+            start_date="2010-01-01",
+            user_subscription="Free",
+        )
+
+    assert not [record for record in caplog.records if "latest" in record.getMessage()]
+
+
+def test_free_plan_history_is_not_reported_for_a_default_five_year_window(
+    responses, caplog
+):
+    canned, _ = responses
+    canned["income-statement"] = [
+        {"date": "2025-12-31", "symbol": "XYZ", "revenue": 300},
+    ]
+    default_start = f"{pd.Timestamp.today().year - 5}-01-01"
+
+    with caplog.at_level("WARNING"):
+        fmp_model.get_financial_statement(
+            "XYZ",
+            statement="income",
+            api_key="key",
+            start_date=default_start,
+            user_subscription="Free",
+        )
+
+    assert not [record for record in caplog.records if "latest" in record.getMessage()]
+
+
+def test_a_request_outside_the_plan_is_asked_once_per_key(monkeypatch):
+    requested = []
+
+    class Refused(Exception):
+        pass
+
+    class Answer:
+        text = "Premium Query Parameter: this value is not available."
+
+        def raise_for_status(self):
+            raise requests.exceptions.HTTPError(response=self)
+
+    def fake_get_request(url, **_):
+        requested.append(url)
+        return Answer()
+
+    monkeypatch.setattr(fmp_model, "get_request", fake_get_request)
+    monkeypatch.setattr(fmp_model, "RECENT_RESPONSES", None)
+    fmp_model.keep_recent_responses(ttl_seconds=60, maximum=8)
+    url = "https://financialmodelingprep.com/stable/income-statement?symbol=ASML&apikey=one&limit=5"
+
+    first = fmp_model.get_financial_data(url, user_subscription="Premium")
+    again = fmp_model.get_financial_data(url, user_subscription="Premium")
+    other_key = fmp_model.get_financial_data(
+        url.replace("apikey=one", "apikey=two"), user_subscription="Premium"
+    )
+
+    assert list(first.columns) == ["PREMIUM QUERY PARAMETER"]
+    assert list(again.columns) == ["PREMIUM QUERY PARAMETER"]
+    assert list(other_key.columns) == ["PREMIUM QUERY PARAMETER"]
+    assert len(requested) == 2
+
+
+def test_a_ticker_the_plan_refuses_is_not_requested_again_from_any_endpoint(
+    monkeypatch,
+):
+    requested = []
+
+    class Refused:
+        text = (
+            "Premium Query Parameter: 'Special Endpoint : This value set for 'symbol' is not "
+            "available under your current subscription"
+        )
+
+        def raise_for_status(self):
+            raise requests.exceptions.HTTPError(response=self)
+
+    class Answer:
+        text = json.dumps([{"date": "2023-12-31", "symbol": "AAPL", "revenue": 1}])
+
+        def raise_for_status(self):
+            return None
+
+    def fake_get_request(url, **_):
+        requested.append(url)
+        return Refused() if "symbol=ASML" in url else Answer()
+
+    monkeypatch.setattr(fmp_model, "get_request", fake_get_request)
+    monkeypatch.setattr(fmp_model, "REFUSED_TICKERS", {})
+    base = "https://financialmodelingprep.com/stable"
+
+    statement = fmp_model.get_financial_data(
+        f"{base}/income-statement?symbol=ASML&apikey=one&limit=5",
+        user_subscription="Premium",
+    )
+    prices = fmp_model.get_financial_data(
+        f"{base}/historical-price-eod/full?symbol=ASML&apikey=one&from=2020-01-01",
+        user_subscription="Premium",
+    )
+    profile = fmp_model.get_financial_data(
+        f"{base}/balance-sheet-statement?symbol=ASML&apikey=one",
+        user_subscription="Premium",
+    )
+    other_key = fmp_model.get_financial_data(
+        f"{base}/balance-sheet-statement?symbol=ASML&apikey=two",
+        user_subscription="Premium",
+    )
+    other_ticker = fmp_model.get_financial_data(
+        f"{base}/balance-sheet-statement?symbol=AAPL&apikey=one"
+    )
+
+    assert list(statement.columns) == ["PREMIUM QUERY PARAMETER"]
+    assert list(prices.columns) == ["PREMIUM QUERY PARAMETER"]
+    assert list(profile.columns) == ["PREMIUM QUERY PARAMETER"]
+    assert list(other_key.columns) == ["PREMIUM QUERY PARAMETER"]
+    assert not other_ticker.empty
+    # The first request of ASML with key one, the first with key two and AAPL.
+    assert len(requested) == 3
+
+
+def test_the_free_plan_asks_for_none_of_the_tickers_it_does_not_cover(monkeypatch):
+    requested = []
+    monkeypatch.setattr(fmp_model, "KEY_PLANS", {})
+    fmp_model.remember_key_plan("one", "Free", False)
+    fmp_model.remember_key_plan("two", "Starter", False)
+
+    class Answer:
+        text = json.dumps([{"date": "2023-12-31", "symbol": "AAPL", "revenue": 1}])
+
+        def raise_for_status(self):
+            return None
+
+    def fake_get_request(url, **_):
+        requested.append(url)
+        return Answer()
+
+    monkeypatch.setattr(fmp_model, "get_request", fake_get_request)
+    base = "https://financialmodelingprep.com/stable"
+
+    covered = fmp_model.get_financial_data(f"{base}/quote?symbol=aapl&apikey=one")
+    not_covered = fmp_model.get_financial_data(f"{base}/quote?symbol=ASML&apikey=one")
+    paid = fmp_model.get_financial_data(
+        f"{base}/quote?symbol=ASML&apikey=two", user_subscription="Starter"
+    )
+    # The profile covers more tickers on the Free plan, so it is requested.
+    profile = fmp_model.get_financial_data(f"{base}/profile?symbol=ASML&apikey=one")
+
+    assert not covered.empty
+    assert list(not_covered.columns) == ["PREMIUM QUERY PARAMETER"]
+    assert not paid.empty
+    assert not profile.empty
+    assert len(requested) == 3
+    assert len(plan_model.FREE_PLAN_TICKERS) == 87
+
+
+def test_the_free_plan_asks_for_none_of_the_endpoints_it_does_not_include(monkeypatch):
+    requested = []
+    monkeypatch.setattr(fmp_model, "KEY_PLANS", {})
+    fmp_model.remember_key_plan("one", "Free", False)
+    fmp_model.remember_key_plan("two", "Starter", False)
+
+    class Answer:
+        text = json.dumps([{"symbol": "SPY", "name": "SPDR"}])
+
+        def raise_for_status(self):
+            return None
+
+    def fake_get_request(url, **_):
+        requested.append(url)
+        return Answer()
+
+    monkeypatch.setattr(fmp_model, "get_request", fake_get_request)
+    base = "https://financialmodelingprep.com/stable"
+
+    holdings = fmp_model.get_financial_data(
+        f"{base}/etf/holdings?symbol=SPY&apikey=one"
+    )
+    paid = fmp_model.get_financial_data(
+        f"{base}/etf/holdings?symbol=SPY&apikey=two", user_subscription="Starter"
+    )
+    open_endpoint = fmp_model.get_financial_data(
+        f"{base}/profile?symbol=SPY&apikey=one"
+    )
+
+    assert list(holdings.columns) == ["EXCLUSIVE ENDPOINT"]
+    assert holdings.attrs["plan"] == "Ultimate"
+    assert not paid.empty
+    assert not open_endpoint.empty
+    assert len(requested) == 2
+
+
+def test_the_free_plan_asks_for_no_profile_of_a_ticker_outside_the_us(monkeypatch):
+    requested = []
+
+    class Answer:
+        text = json.dumps([{"symbol": "IBM", "companyName": "IBM"}])
+
+        def raise_for_status(self):
+            return None
+
+    def fake_get_request(url, **_):
+        requested.append(url)
+        return Answer()
+
+    monkeypatch.setattr(fmp_model, "get_request", fake_get_request)
+    monkeypatch.setattr(fmp_model, "KEY_PLANS", {})
+    fmp_model.remember_key_plan("one", "Free", False)
+    base = "https://financialmodelingprep.com/stable"
+
+    abroad = fmp_model.get_financial_data(f"{base}/profile?symbol=ASML.AS&apikey=one")
+    home = fmp_model.get_financial_data(f"{base}/profile?symbol=IBM&apikey=one")
+
+    assert abroad.empty
+    assert not home.empty
+    assert len(requested) == 1
+
+
+def test_the_free_plan_asks_for_no_history_beyond_its_reach(monkeypatch):
+    requested = []
+
+    class Answer:
+        text = json.dumps([{"symbol": "AAPL", "date": "2026-12-01"}])
+
+        def raise_for_status(self):
+            return None
+
+    def fake_get_request(url, **_):
+        requested.append(url)
+        return Answer()
+
+    monkeypatch.setattr(fmp_model, "get_request", fake_get_request)
+    monkeypatch.setattr(fmp_model, "KEY_PLANS", {})
+    fmp_model.remember_key_plan("one", "Free", False)
+    base = "https://financialmodelingprep.com/stable/earnings-calendar"
+    today = pd.Timestamp.now().normalize()
+    recent = (today - pd.Timedelta(days=10)).strftime("%Y-%m-%d")
+    old = (today - pd.Timedelta(days=200)).strftime("%Y-%m-%d")
+
+    too_far = fmp_model.get_financial_data(f"{base}?from={old}&to={recent}&apikey=one")
+    within = fmp_model.get_financial_data(
+        f"{base}?from={recent}&to={recent}&apikey=one"
+    )
+
+    assert too_far.empty
+    assert too_far.attrs["plan"] == "Starter"
+    assert not within.empty
+    assert len(requested) == 1

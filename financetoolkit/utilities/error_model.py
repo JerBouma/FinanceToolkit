@@ -12,7 +12,7 @@ from contextvars import ContextVar
 import numpy as np
 import pandas as pd
 
-from financetoolkit.utilities import logger_model
+from financetoolkit.utilities import logger_model, plan_model
 
 logger = logger_model.get_logger()
 
@@ -591,17 +591,20 @@ def check_for_error_messages(
 
     if premium_query_parameter:
         logger.error(
-            "The following tickers are using a premium query parameter from Financial Modeling Prep: %s.\n"
-            "This is not available in your current plan. Consider upgrading your plan to a higher plan. "
+            "The following tickers are not available under your current plan of Financial Modeling Prep: %s. "
+            "The Free plan covers %s tickers, among them %s; Starter covers the US exchanges.\n"
+            "Consider upgrading your plan to a higher plan. "
             "You can get 15%% off by using the following affiliate link which also supports the project: "
             "https://www.jeroenbouma.com/fmp",
             ", ".join(premium_query_parameter),
+            len(plan_model.FREE_PLAN_TICKERS),
+            plan_model.FREE_PLAN_EXAMPLES,
         )
 
     if exclusive_endpoint:
         logger.error(
-            "The following tickers are using an exclusive endpoint from Financial Modeling Prep: %s.\n"
-            "This is not available in the Free plan. Consider upgrading your plan to a higher plan. "
+            "The following tickers are using an endpoint of Financial Modeling Prep that requires a paid plan: %s.\n"
+            "The Free plan does not include it. Consider upgrading your plan. "
             "You can get 15%% off by using the following affiliate link which also supports the project: "
             "https://www.jeroenbouma.com/fmp",
             ", ".join(exclusive_endpoint),
@@ -700,10 +703,12 @@ def check_for_error_messages(
 
     if us_stocks_only:
         logger.error(
-            "The Free plan of Financial Modeling Prep is limited to US stocks only. "
-            "Therefore the following tickers are not available: %s\nConsider upgrading your plan to Starter or "
-            "higher. You can get 15%% off by using the following affiliate link which also "
+            "Your plan of Financial Modeling Prep covers the US exchanges only (the Free plan covers "
+            "%s tickers, Premium adds the UK and Canada and Ultimate covers every market). "
+            "Therefore the following tickers are not available: %s\nConsider upgrading your plan to a "
+            "higher plan. You can get 15%% off by using the following affiliate link which also "
             "supports the project: https://www.jeroenbouma.com/fmp",
+            len(plan_model.FREE_PLAN_TICKERS),
             ", ".join(us_stocks_only),
         )
 

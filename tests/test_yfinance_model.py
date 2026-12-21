@@ -1201,3 +1201,15 @@ def test_fill_absent_items_leaves_a_statement_with_duplicate_lines_as_it_is():
     )
 
     assert yfinance_model.fill_absent_items(statement, "balance").equals(statement)
+
+
+def test_fill_absent_items_does_not_take_an_item_it_filled_as_a_sign_of_another():
+    """The preferred dividends filled with 0 do not make the preferred issuance count as reported."""
+    columns = pd.to_datetime(["2023-09-30", "2024-09-30"])
+    statement = pd.DataFrame([[1.0, 2.0]], index=["OperatingCashFlow"], columns=columns)
+
+    filled = yfinance_model.fill_absent_items(statement, "cashflow")
+
+    assert filled.loc["PreferredStockDividendPaid"].tolist() == [0.0, 0.0]
+    assert filled.loc["NetPreferredStockIssuance"].tolist() == [0.0, 0.0]
+    assert filled.loc["NetBusinessPurchaseAndSale"].tolist() == [0.0, 0.0]

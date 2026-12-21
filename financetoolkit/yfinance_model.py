@@ -39,10 +39,10 @@ PERIOD_END_DATE_ITEM = "periodEndDate"
 AS_REPORTED_OPERATING_INCOME = "TotalOperatingIncomeAsReported"
 
 # Line items Yahoo Finance leaves out of a statement when the company has none (no preferred stock, no minority
-# interest, no preferred dividends), as FinancialModelingPrep gives them as 0. Left empty they make every figure
-# that adds or subtracts them empty, such as the enterprise value and the book value per share. Each statement
-# maps to the items, each with the lines that show the company does have it under another name, and to the
-# line that shows the period is reported at all.
+# interest, no preferred dividends or issuance, no acquisitions), as FinancialModelingPrep gives them as 0. Left
+# empty they make every figure that adds or subtracts them empty, such as the enterprise value and the book value
+# per share. Each statement maps to the items, each with the lines that show the company does have it under
+# another name, and to the line that shows the period is reported at all.
 ABSENT_WHEN_NONE_ITEMS = {
     "balance": (
         {
@@ -61,7 +61,13 @@ ABSENT_WHEN_NONE_ITEMS = {
                 "PreferredStockPayments",
                 "PreferredStockIssuance",
                 "NetPreferredStockIssuance",
-            )
+            ),
+            "NetPreferredStockIssuance": (
+                "PreferredStockIssuance",
+                "PreferredStockPayments",
+                "PreferredStockDividendPaid",
+            ),
+            "NetBusinessPurchaseAndSale": ("PurchaseOfBusiness", "SaleOfBusiness"),
         },
         "OperatingCashFlow",
     ),
@@ -210,7 +216,7 @@ def fill_absent_items(
         return financial_statement
 
     reported = financial_statement.loc[anchor].notna()
-    financial_statement = financial_statement.copy()
+    filled = financial_statement.copy()
 
     for item, siblings in items.items():
         names = [
@@ -220,9 +226,9 @@ def fill_absent_items(
         if names and financial_statement.loc[names].notna().to_numpy().any():
             continue
 
-        financial_statement.loc[item] = np.where(reported, 0.0, np.nan)
+        filled.loc[item] = np.where(reported, 0.0, np.nan)
 
-    return financial_statement
+    return filled
 
 
 def fill_share_counts(

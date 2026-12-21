@@ -68,6 +68,11 @@ ABSENT_WHEN_NONE_ITEMS = {
                 "PreferredStockDividendPaid",
             ),
             "NetBusinessPurchaseAndSale": ("PurchaseOfBusiness", "SaleOfBusiness"),
+            "CommonStockIssuance": ("IssuanceOfCapitalStock",),
+            "NetShortTermDebtIssuance": (
+                "ShortTermDebtIssuance",
+                "ShortTermDebtPayments",
+            ),
         },
         "OperatingCashFlow",
     ),

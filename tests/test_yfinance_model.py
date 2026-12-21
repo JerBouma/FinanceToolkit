@@ -1213,3 +1213,5 @@ def test_fill_absent_items_does_not_take_an_item_it_filled_as_a_sign_of_another(
     assert filled.loc["PreferredStockDividendPaid"].tolist() == [0.0, 0.0]
     assert filled.loc["NetPreferredStockIssuance"].tolist() == [0.0, 0.0]
     assert filled.loc["NetBusinessPurchaseAndSale"].tolist() == [0.0, 0.0]
+    assert filled.loc["CommonStockIssuance"].tolist() == [0.0, 0.0]
+    assert filled.loc["NetShortTermDebtIssuance"].tolist() == [0.0, 0.0]

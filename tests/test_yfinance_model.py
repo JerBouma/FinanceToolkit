@@ -1215,3 +1215,30 @@ def test_fill_absent_items_does_not_take_an_item_it_filled_as_a_sign_of_another(
     assert filled.loc["NetBusinessPurchaseAndSale"].tolist() == [0.0, 0.0]
     assert filled.loc["CommonStockIssuance"].tolist() == [0.0, 0.0]
     assert filled.loc["NetShortTermDebtIssuance"].tolist() == [0.0, 0.0]
+
+
+def test_fill_absent_items_reports_the_research_and_the_working_capital_lines_a_company_does_not_have_as_0():
+    """A company without research spending or prepaid assets gets 0 for them, as the other source reports."""
+    columns = pd.to_datetime(["2023-09-30", "2024-09-30"])
+    income = pd.DataFrame([[10.0, 12.0]], index=["TotalRevenue"], columns=columns)
+    balance = pd.DataFrame([[5.0, 6.0]], index=["TotalAssets"], columns=columns)
+
+    assert yfinance_model.fill_absent_items(income, "income").loc[
+        "ResearchAndDevelopment"
+    ].tolist() == [0.0, 0.0]
+
+    filled = yfinance_model.fill_absent_items(balance, "balance")
+
+    assert filled.loc["PrepaidAssets"].tolist() == [0.0, 0.0]
+    assert filled.loc["Goodwill"].tolist() == [0.0, 0.0]
+
+
+def test_fill_absent_items_keeps_the_goodwill_of_a_company_that_reports_it_combined_with_intangibles():
+    columns = pd.to_datetime(["2023-09-30"])
+    balance = pd.DataFrame(
+        [[5.0], [2.0]],
+        index=["TotalAssets", "GoodwillAndOtherIntangibleAssets"],
+        columns=columns,
+    )
+
+    assert "Goodwill" not in yfinance_model.fill_absent_items(balance, "balance").index

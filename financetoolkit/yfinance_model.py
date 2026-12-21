@@ -52,9 +52,17 @@ ABSENT_WHEN_NONE_ITEMS = {
                 "PreferredSharesNumber",
             ),
             "MinorityInterest": (),
+            "PrepaidAssets": (),
+            "CurrentDeferredRevenue": (),
+            "NonCurrentDeferredRevenue": (),
+            "CurrentAccruedExpenses": (),
+            "NonCurrentDeferredTaxesLiabilities": (),
+            "Goodwill": ("GoodwillAndOtherIntangibleAssets",),
+            "OtherIntangibleAssets": ("GoodwillAndOtherIntangibleAssets",),
         },
         "TotalAssets",
     ),
+    "income": ({"ResearchAndDevelopment": ()}, "TotalRevenue"),
     "cashflow": (
         {
             "PreferredStockDividendPaid": (

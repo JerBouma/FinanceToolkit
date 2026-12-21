@@ -3035,3 +3035,31 @@ def test_toolkit_ttm_refuses_growth_and_transform():
 
         with pytest.raises(InvalidArgumentError):
             method(ttm=True, transform="diff")
+
+
+def test_toolkit_ttm_without_any_quarterly_figure_is_left_out():
+    """Quarterly statements without a single figure leave the TTM out instead of failing the call."""
+    empty_balance = quarterly_dataset(balance_dataset) * np.nan
+    empty_income = quarterly_dataset(income_dataset) * np.nan
+    empty_cash = quarterly_dataset(cash_dataset) * np.nan
+
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        balance=empty_balance,
+        income=empty_income,
+        cash=empty_cash,
+        quarterly=True,
+        convert_currency=False,
+        start_date="2022-01-01",
+        end_date="2022-12-31",
+        sleep_timer=False,
+    )
+
+    for method in (
+        toolkit.get_balance_sheet_statement,
+        toolkit.get_income_statement,
+        toolkit.get_cash_flow_statement,
+    ):
+        statement = method(ttm=True)
+
+        assert "TTM" not in list(statement.columns)

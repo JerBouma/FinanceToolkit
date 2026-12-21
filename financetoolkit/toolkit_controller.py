@@ -159,13 +159,14 @@ ANALYST_ESTIMATES_POINT_IN_TIME_DAYS = 7
 # which the quarter before it ended.
 QUARTER_DAYS = 92
 
-# A common-size statement holds shares of the revenue or the total assets, whose growth is the growth of a ratio
-# rather than of an amount; the change in a share is its difference over time (percentage points).
 TTM_MESSAGE = (
     "ttm can not be combined with growth or transform: the trailing twelve months are one more column next to the "
     "periods, not a period of their own. Leave ttm out, or use trailing=4 on quarterly data for the trailing "
     "twelve months at every quarter."
 )
+
+# A common-size statement holds shares of the revenue or the total assets, whose growth is the growth of a ratio
+# rather than of an amount; the change in a share is its difference over time (percentage points).
 COMMON_SIZE_GROWTH_MESSAGE = (
     "common_size can not be combined with growth: the growth of a share of the revenue or the total assets is the "
     "growth of a ratio. Pass transform='diff' with common_size for the change in the shares (in percentage points), "
@@ -7416,6 +7417,13 @@ class Toolkit:
             quarters = pd.concat({source._tickers[0]: quarters})
 
         ttm, latest = latest_period_values(quarters)
+
+        if ttm.shape[1] == 0:
+            logger.warning(
+                "The quarterly statements hold no figures, so the TTM is left out."
+            )
+            return statement
+
         ttm.columns = ["TTM"]
 
         if len(set(latest.values())) > 1:

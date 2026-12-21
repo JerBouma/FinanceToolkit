@@ -38,6 +38,15 @@ PERIOD_END_DATE_ITEM = "periodEndDate"
 # OperatingIncome (see get_financial_statement).
 AS_REPORTED_OPERATING_INCOME = "TotalOperatingIncomeAsReported"
 
+# Line items Yahoo Finance leaves out of a statement when the company has none (no preferred stock, no minority
+# interest, no preferred dividends), as FinancialModelingPrep gives them as 0. Left empty they make every figure
+# that adds or subtracts them empty, such as the enterprise value and the book value per share. Each statement
+# maps to the items and to the line that shows the period is reported at all.
+ABSENT_WHEN_NONE_ITEMS = {
+    "balance": (("PreferredStock", "MinorityInterest"), "TotalAssets"),
+    "cashflow": (("PreferredStockDividendPaid",), "OperatingCashFlow"),
+}
+
 # The fiscal quarter of each period (Q1 to Q4, FY for a year), mapped to Period by statistics_yf.csv as FinancialModelingPrep's period is by statistics.csv.  # noqa: E501
 FISCAL_PERIOD_ITEM = "period"
 
@@ -147,6 +156,45 @@ def fill_total_revenue(income_statement: pd.DataFrame, ticker: str) -> pd.DataFr
     income_statement.loc["TotalRevenue"] = revenue
 
     return income_statement
+
+
+def fill_absent_items(
+    financial_statement: pd.DataFrame, statement: str
+) -> pd.DataFrame:
+    """
+    Fill the line items Yahoo Finance only reports for companies that have them with 0 for the
+    periods the statement is reported in.
+
+    A company without preferred stock or minority interest has no such row at all, where
+    FinancialModelingPrep reports 0. An item is only filled when it is empty in every period
+    of the statement, so a company that reports it in some periods keeps the gaps of the others.
+
+    Args:
+        financial_statement (pd.DataFrame): Yahoo Finance's statement, with line items as the
+            index and period end dates as the columns.
+        statement (str): The type of statement: "balance", "income" or "cashflow".
+
+    Returns:
+        pd.DataFrame: The statement with the absent items filled with 0 where they are reported.
+    """
+    items, anchor = ABSENT_WHEN_NONE_ITEMS.get(statement, ((), ""))
+
+    if not items or anchor not in financial_statement.index:
+        return financial_statement
+
+    reported = financial_statement.loc[anchor].notna()
+    financial_statement = financial_statement.copy()
+
+    for item in items:
+        if (
+            item in financial_statement.index
+            and financial_statement.loc[item].notna().any()
+        ):
+            continue
+
+        financial_statement.loc[item] = np.where(reported, 0.0, np.nan)
+
+    return financial_statement
 
 
 def fill_share_counts(
@@ -348,6 +396,7 @@ def get_financial_statement(
         )
 
     if not financial_statement.empty:
+        financial_statement = fill_absent_items(financial_statement, statement)
         record_source(policy_model.YAHOO_FINANCE)
 
     if financial_statement.empty:

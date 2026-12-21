@@ -1124,3 +1124,44 @@ def test_share_counts_in_other_units_than_the_traded_shares_stay_empty(
 
     assert "BasicAverageShares" not in filled.index
     assert "does not match the traded shares" in caplog.text
+
+
+def test_fill_absent_items_reports_none_as_zero_in_the_reported_periods():
+    """Preferred stock and minority interest Yahoo Finance leaves out are 0 where the balance sheet is reported."""
+    columns = pd.to_datetime(["2023-09-30", "2024-09-30", "2025-09-30"])
+    statement = pd.DataFrame(
+        [[1.0, 2.0, np.nan], [5.0, 6.0, 7.0]],
+        index=["TotalAssets", "TotalDebt"],
+        columns=columns,
+    )
+
+    filled = yfinance_model.fill_absent_items(statement, "balance")
+
+    assert filled.loc["PreferredStock"].tolist()[:2] == [0.0, 0.0]
+    assert np.isnan(filled.loc["PreferredStock"].iloc[2])
+    assert filled.loc["MinorityInterest"].tolist()[:2] == [0.0, 0.0]
+    assert "PreferredStock" not in statement.index
+
+
+def test_fill_absent_items_keeps_the_gaps_of_a_company_that_reports_the_item():
+    columns = pd.to_datetime(["2023-09-30", "2024-09-30"])
+    statement = pd.DataFrame(
+        [[1.0, 2.0], [np.nan, 10.0], [3.0, 4.0]],
+        index=["TotalAssets", "MinorityInterest", "PreferredStock"],
+        columns=columns,
+    )
+
+    filled = yfinance_model.fill_absent_items(statement, "balance")
+
+    assert np.isnan(filled.loc["MinorityInterest"].iloc[0])
+    assert filled.loc["PreferredStock"].tolist() == [3.0, 4.0]
+
+
+def test_fill_absent_items_fills_the_preferred_dividends_of_the_cash_flow_statement():
+    columns = pd.to_datetime(["2023-09-30", "2024-09-30"])
+    statement = pd.DataFrame([[1.0, 2.0]], index=["OperatingCashFlow"], columns=columns)
+
+    filled = yfinance_model.fill_absent_items(statement, "cashflow")
+
+    assert filled.loc["PreferredStockDividendPaid"].tolist() == [0.0, 0.0]
+    assert yfinance_model.fill_absent_items(statement, "income").equals(statement)

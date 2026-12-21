@@ -642,3 +642,39 @@ def test_the_history_note_names_the_plan_that_lifts_it_and_the_basis_of_other_fi
     assert "Premium plan returns up to 30 years" in note
     assert note.endswith(diagnostics_model.FMP_PLAN_NOTE)
     assert "15%" not in note
+
+
+def test_the_requests_left_without_data_for_one_reason_are_one_note():
+    def unanswered(endpoint, symbol, reason="the API limit of the plan was reached"):
+        return (
+            f"No data is available for Financial Modeling Prep's {endpoint} request"
+            f"{f' of {symbol}' if symbol else ''}: {reason}, so what it holds is missing from the answer."
+        )
+
+    messages = [
+        unanswered("income-statement", "AAPL"),
+        unanswered("income-statement", "MSFT"),
+        "Yahoo Finance returns no weighted average share count for AAPL.",
+        unanswered("market-risk-premium", ""),
+        unanswered("profile", "AAPL", "the bandwidth limit of the plan was reached"),
+    ]
+    qualifiers = [m for m in messages if m.startswith("No data")]
+
+    notes = diagnostics_model.missing_data_notes(messages, qualifiers)
+
+    assert notes == [
+        "No data is available for Financial Modeling Prep's requests: the API limit of the plan was "
+        "reached, so what it holds is missing from the answer unless Yahoo Finance gave it. Requests "
+        "without data: income-statement (AAPL, MSFT); market-risk-premium.",
+        unanswered("profile", "AAPL", "the bandwidth limit of the plan was reached"),
+    ]
+
+
+def test_a_single_request_left_without_data_keeps_its_note():
+    message = (
+        "No data is available for Financial Modeling Prep's quote request of AAPL: the API limit of the "
+        "plan was reached, so what it holds is missing from the answer."
+    )
+
+    assert diagnostics_model.missing_data_notes([message], [message]) == [message]
+    assert diagnostics_model.summarize_reasons([message], [message]) == message

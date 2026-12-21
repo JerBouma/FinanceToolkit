@@ -484,6 +484,13 @@ instructions: >-
   year, growth on quarterly data takes lag=4 for the change on a year earlier, a company
   outside the US is compared with its own index through benchmark_ticker, and banks and
   insurers are not judged on interest coverage, EBITDA ratios or the Altman Z-score.
+  Calendar years of companies whose fiscal years end in different months come from their
+  quarters: quarterly=true with trailing=4 and sample='yearly' gives every year as its
+  four quarters summed (the 2025Q4 column is January to December 2025 for quarters that
+  end in March, June, September and December, and within a month of it for the others)
+  and the latest twelve months last. Yahoo Finance and the Free plan hold only the latest
+  four to six quarters, so there only the quarters and that last column exist: say so
+  instead of comparing fiscal years.
   For a backtest or a figure as known on a past end_date, pass point_in_time=true to the
   tools that take it: by default a fiscal year counts from its period end, with it from
   the day it was filed (and US FRED series as first published).

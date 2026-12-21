@@ -6,7 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from financetoolkit import Toolkit
+from financetoolkit import Toolkit, yfinance_model
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
 balance_dataset = pd.read_pickle("tests/datasets/balance_dataset.pickle")
@@ -2968,3 +2968,30 @@ def test_common_size_of_a_statement_that_is_not_available_is_empty(method):
     toolkit._cash_flow_statement = pd.DataFrame()
 
     assert getattr(toolkit, method)(common_size=True).empty
+
+
+def test_a_quote_and_a_profile_without_an_api_key_come_from_yahoo_finance(monkeypatch):
+    """Without a key Yahoo Finance answers, and a ticker it does not know is reported as without data."""
+    columns = {"AAPL": pd.Series({"Price": 340.5, "Currency": "USD"}, dtype=object)}
+
+    def company_rows(tickers, fields):
+        found = [ticker for ticker in tickers if ticker in columns]
+        frame = pd.DataFrame({ticker: columns[ticker] for ticker in found})
+        return frame, [ticker for ticker in tickers if ticker not in columns]
+
+    monkeypatch.setattr(yfinance_model, "get_company_rows", company_rows)
+    toolkit = Toolkit(
+        tickers=["AAPL", "NOPE"],
+        api_key="",
+        convert_currency=False,
+        sleep_timer=False,
+        progress_bar=False,
+        use_cached_data=False,
+    )
+
+    quote = toolkit.get_quote()
+
+    assert list(quote.columns) == ["AAPL"]
+    assert quote.loc["Price", "AAPL"] == 340.5
+    assert toolkit._invalid_tickers == ["NOPE"]
+    assert toolkit.get_profile().loc["Currency", "AAPL"] == "USD"

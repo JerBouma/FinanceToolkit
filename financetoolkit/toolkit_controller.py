@@ -12,7 +12,12 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import pandas as pd
 
-from financetoolkit import currencies_model, earnings_model, finra_model
+from financetoolkit import (
+    currencies_model,
+    earnings_model,
+    finra_model,
+    yfinance_model,
+)
 from financetoolkit.cache import cache_controller, policy_model, ticker_model
 from financetoolkit.discovery.discovery_model import (
     search_crypto_news as _search_crypto_news,
@@ -677,10 +682,12 @@ class Toolkit:
 
         self._progress_bar = progress_bar
 
+        # The profile and the quote also come from Yahoo Finance, so they exist without a key.
+        self._profile: pd.DataFrame = pd.DataFrame()
+        self._quote: pd.DataFrame = pd.DataFrame()
+
         if self._api_key or self._use_cached_data:
             # Initialize attributes to empty DataFrames
-            self._profile: pd.DataFrame = pd.DataFrame()
-            self._quote: pd.DataFrame = pd.DataFrame()
             self._rating: pd.DataFrame = pd.DataFrame()
             self._analyst_estimates: pd.DataFrame = pd.DataFrame()
             self._analyst_estimates_growth: pd.DataFrame = pd.DataFrame()
@@ -2004,6 +2011,11 @@ class Toolkit:
         Returns:
             pd.DataFrame: The profile per ticker, with the profile items as the index.
 
+        Notes:
+            - A ticker that the plan of the key does not cover, or that has no key at all, is taken from Yahoo
+              Finance, which does not publish every row (the ISIN, the CIK, the DCF and the IPO date are left
+              out).
+
         As an example:
 
         ```python
@@ -2029,27 +2041,24 @@ class Toolkit:
         | ISIN     | NL0010273215   | DE0007164600           | FR0000121014 |
         | Beta     | 1.302          | 0.775                  | 0.879        |
         """
-        if not self._api_key:
-            logger.error(
-                "The requested data requires the api_key parameter to be set, consider "
-                "obtaining a key with the following link: "
-                "https://www.jeroenbouma.com/fmp"
-                "\nThe free plan allows for 250 requests per day, a limit of 5 years and has no "
-                "quarterly data. Consider upgrading your plan. You can get 15% off by using the "
-                "above affiliate link which also supports the project."
-            )
-            return None
-
         if self._profile.empty:
-            self._profile, self._invalid_tickers = self._collect_per_ticker(
-                dataset="profile",
-                tickers=self._tickers,
-                ticker_axis=ticker_model.TICKER_ON_COLUMNS,
-                collector=lambda tickers: _get_profile(
-                    tickers=tickers,
-                    api_key=self._api_key,
-                    user_subscription=self._fmp_plan,
-                ),
+            if self._api_key:
+                self._profile, self._invalid_tickers = self._collect_per_ticker(
+                    dataset="profile",
+                    tickers=self._tickers,
+                    ticker_axis=ticker_model.TICKER_ON_COLUMNS,
+                    collector=lambda tickers: _get_profile(
+                        tickers=tickers,
+                        api_key=self._api_key,
+                        user_subscription=self._fmp_plan,
+                    ),
+                    report_missing=False,
+                )
+            self._profile, self._invalid_tickers = self._complete_with_yahoo_finance(
+                "profile",
+                self._profile,
+                self._invalid_tickers,
+                yfinance_model.PROFILE_FIELDS,
             )
             self._profile = self._convert_at_latest_rate(
                 self._profile,
@@ -2097,6 +2106,10 @@ class Toolkit:
         Returns:
             pd.DataFrame: The quote per ticker, with the quote items as the index.
 
+        Notes:
+            - A ticker that the plan of the key does not cover, or that has no key at all, is taken from Yahoo
+              Finance, which does not publish the earnings announcement.
+
         As an example:
 
         ```python
@@ -2120,27 +2133,24 @@ class Toolkit:
         | Year High | 414.6  | 633.29 | 387.49 |
         | Year Low  | 293.89 | 464.52 | 290.97 |
         """
-        if not self._api_key:
-            logger.error(
-                "The requested data requires the api_key parameter to be set, consider "
-                "obtaining a key with the following link: "
-                "https://www.jeroenbouma.com/fmp"
-                "\nThe free plan allows for 250 requests per day, a limit of 5 years and has no "
-                "quarterly data. Consider upgrading your plan. You can get 15% off by using the "
-                "above affiliate link which also supports the project."
-            )
-            return None
-
         if self._quote.empty:
-            self._quote, self._invalid_tickers = self._collect_per_ticker(
-                dataset="quote",
-                tickers=self._tickers,
-                ticker_axis=ticker_model.TICKER_ON_COLUMNS,
-                collector=lambda tickers: _get_quote(
-                    tickers=tickers,
-                    api_key=self._api_key,
-                    user_subscription=self._fmp_plan,
-                ),
+            if self._api_key:
+                self._quote, self._invalid_tickers = self._collect_per_ticker(
+                    dataset="quote",
+                    tickers=self._tickers,
+                    ticker_axis=ticker_model.TICKER_ON_COLUMNS,
+                    collector=lambda tickers: _get_quote(
+                        tickers=tickers,
+                        api_key=self._api_key,
+                        user_subscription=self._fmp_plan,
+                    ),
+                    report_missing=False,
+                )
+            self._quote, self._invalid_tickers = self._complete_with_yahoo_finance(
+                "quote",
+                self._quote,
+                self._invalid_tickers,
+                yfinance_model.QUOTE_FIELDS,
             )
             self._quote = self._convert_at_latest_rate(
                 self._quote,
@@ -10068,6 +10078,54 @@ class Toolkit:
 
         return treasury_data
 
+    def _complete_with_yahoo_finance(
+        self,
+        dataset: str,
+        frame: pd.DataFrame,
+        invalid_tickers: list[str],
+        fields: tuple[tuple[str, tuple[str, ...]], ...],
+    ) -> tuple[pd.DataFrame, list[str]]:
+        """
+        Add the tickers the main source holds nothing for (a key without a plan for them, a daily
+        limit that is reached, no key at all) from Yahoo Finance, so a quote or profile does not stop
+        where the statements and the prices carry on.
+
+        Args:
+            dataset (str): The name of the dataset for the warning, such as "quote".
+            frame (pd.DataFrame): The rows with the tickers that were found as columns.
+            invalid_tickers (list[str]): The tickers the main source reported without data.
+            fields (tuple): The rows to take from Yahoo Finance, see `yfinance_model.QUOTE_FIELDS`.
+
+        Returns:
+            tuple[pd.DataFrame, list[str]]: The rows with the tickers Yahoo Finance gave added, and the
+            tickers that remain without data.
+        """
+        missing = [
+            ticker
+            for ticker in self._tickers
+            if frame.empty or ticker not in frame.columns
+        ]
+
+        if not missing:
+            return frame, invalid_tickers
+
+        extra, without_data = yfinance_model.get_company_rows(missing, fields)
+
+        if without_data:
+            logger.warning(
+                "No %s data is available for %s.", dataset, ", ".join(without_data)
+            )
+
+        if extra.empty:
+            return frame, missing
+
+        combined = extra if frame.empty else pd.concat([frame, extra], axis=1)
+        combined = combined[
+            [ticker for ticker in self._tickers if ticker in combined.columns]
+        ]
+
+        return combined, without_data
+
     def _collect_per_ticker(
         self,
         dataset: str,
@@ -10075,6 +10133,7 @@ class Toolkit:
         ticker_axis: str,
         collector: Callable[[list[str]], Any],
         parameters: dict | None = None,
+        report_missing: bool = True,
     ) -> tuple[pd.DataFrame, list[str]]:
         """
         Retrieve a per-ticker dataset, requesting only the tickers not already cached.
@@ -10093,6 +10152,8 @@ class Toolkit:
                 cached. May return a frame, or a (frame, invalid_tickers) tuple.
             parameters (dict | None): Parameters that change the returned data, such as
                 the period or date range the endpoint was queried for.
+            report_missing (bool): Whether a ticker without data is said in a warning.
+                Defaults to True.
 
         Returns:
             tuple[pd.DataFrame, list[str]]: The combined frame and the tickers the
@@ -10106,6 +10167,7 @@ class Toolkit:
             ticker_axis=ticker_axis,
             collector=collector,
             parameters=parameters,
+            report_missing=report_missing,
         )
 
     def get_cache_contents(

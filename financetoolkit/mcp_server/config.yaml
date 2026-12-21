@@ -486,10 +486,10 @@ instructions: >-
   insurers are not judged on interest coverage, EBITDA ratios or the Altman Z-score.
   For a backtest or a figure as known on a past end_date, pass point_in_time=true to the
   tools that take it: by default a fiscal year counts from its period end, with it from
-  the day it was filed (and US FRED series as first published). Yearly figures of prices,
-  returns and risk are calendar years, while statements and their ratios are fiscal years, so for a
-  company whose fiscal year does not end in December the two do not line up exactly: say so
-  when comparing them.
+  the day it was filed (and US FRED series as first published). Yearly labels are calendar
+  years: a statement is labelled by the year its fiscal year ends in, so for a company whose
+  fiscal year does not end in December its statement and ratio figures cover other twelve months
+  than the returns and risk figures of the same year: say so when comparing them.
 
 # ──────────────────────────────────────────────────────────────────────────────
 # Module → Python class mapping

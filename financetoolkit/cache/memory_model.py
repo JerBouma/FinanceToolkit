@@ -8,6 +8,7 @@ import threading
 import time
 from collections import OrderedDict
 from typing import Any
+from urllib.parse import urlparse
 
 # The FinancialModelingPrep endpoints whose answer does not change within minutes: the
 # statements, the daily prices, the dividends, the splits and the profile. Quotes, news and
@@ -21,6 +22,28 @@ STABLE_ENDPOINTS = (
     "/stable/splits",
     "/stable/profile",
 )
+
+
+def is_stable_endpoint(url: str) -> bool:
+    """
+    Whether a request is for one of the endpoints whose answer does not change within minutes.
+
+    The endpoint is compared with the path of the request as a whole name, so the dividends
+    calendar and the splits calendar, which are always requested again, are not the dividends
+    and the splits.
+
+    Args:
+        url (str): The full request URL.
+
+    Returns:
+        bool: True when the request is for one of the stable endpoints listed above.
+    """
+    path = urlparse(url).path
+
+    return any(
+        path == endpoint.rstrip("/") or path.startswith(endpoint.rstrip("/") + "/")
+        for endpoint in STABLE_ENDPOINTS
+    )
 
 
 class RecentResponses:

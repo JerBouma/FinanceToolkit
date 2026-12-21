@@ -4340,7 +4340,10 @@ class ToolRegistry:
                             retry_benchmark = inspector.benchmark_ticker
 
                             if retry_benchmark.upper() in upper_request_tickers:
-                                retry_benchmark = substitute_benchmark(tickers or [])[0]
+                                retry_benchmark = (
+                                    substitute_benchmark(tickers or [])[0]
+                                    or retry_benchmark
+                                )
                             call_messages[:] = [
                                 message
                                 for message in call_messages

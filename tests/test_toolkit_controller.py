@@ -2945,8 +2945,10 @@ def test_the_first_days_of_a_range_take_the_last_quote_before_it(monkeypatch, ca
         Toolkit.get_cash_flow_statement,
     ],
 )
-def test_common_size_is_the_last_parameter_so_positional_calls_keep_working(method):
-    assert list(inspect.signature(method).parameters)[-1] == "common_size"
+def test_common_size_and_ttm_are_the_last_parameters_so_positional_calls_keep_working(
+    method,
+):
+    assert list(inspect.signature(method).parameters)[-2:] == ["common_size", "ttm"]
 
 
 @pytest.mark.parametrize(
@@ -2968,3 +2970,68 @@ def test_common_size_of_a_statement_that_is_not_available_is_empty(method):
     toolkit._cash_flow_statement = pd.DataFrame()
 
     assert getattr(toolkit, method)(common_size=True).empty
+
+
+def quarterly_dataset(dataset):
+    """The four yearly periods of a statement dataset, labelled as four consecutive quarters."""
+    quarters = dataset.copy()
+    quarters.columns = pd.period_range("2022Q1", periods=4, freq="Q")
+    return quarters
+
+
+def test_toolkit_ttm_is_the_last_four_quarters_summed():
+    """The TTM column sums the flows of the latest four quarters and takes the latest balance sheet."""
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        balance=quarterly_dataset(balance_dataset),
+        income=quarterly_dataset(income_dataset),
+        cash=quarterly_dataset(cash_dataset),
+        quarterly=True,
+        convert_currency=False,
+        start_date="2022-01-01",
+        end_date="2022-12-31",
+        sleep_timer=False,
+    )
+
+    income = toolkit.get_income_statement(rounding=12)
+    with_ttm = toolkit.get_income_statement(ttm=True, rounding=12)
+
+    assert list(with_ttm.columns)[-1] == "TTM"
+    assert with_ttm.loc[("AAPL", "Revenue"), "TTM"] == pytest.approx(
+        income.loc[("AAPL", "Revenue")].sum()
+    )
+
+    balance = toolkit.get_balance_sheet_statement(rounding=12)
+    balance_ttm = toolkit.get_balance_sheet_statement(ttm=True, rounding=12)
+
+    assert balance_ttm.loc[("AAPL", "Total Assets"), "TTM"] == pytest.approx(
+        balance.loc[("AAPL", "Total Assets")].iloc[-1]
+    )
+
+    cash = toolkit.get_cash_flow_statement(ttm=True, rounding=12)
+
+    assert list(cash.columns)[-1] == "TTM"
+
+
+def test_toolkit_ttm_refuses_growth_and_transform():
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        balance=balance_dataset,
+        income=income_dataset,
+        cash=cash_dataset,
+        convert_currency=False,
+        start_date="2019-12-31",
+        end_date="2023-01-01",
+        sleep_timer=False,
+    )
+
+    for method in (
+        toolkit.get_balance_sheet_statement,
+        toolkit.get_income_statement,
+        toolkit.get_cash_flow_statement,
+    ):
+        with pytest.raises(InvalidArgumentError):
+            method(ttm=True, growth=True)
+
+        with pytest.raises(InvalidArgumentError):
+            method(ttm=True, transform="diff")

@@ -109,6 +109,7 @@ def filed_statements(monkeypatch, known_fmp_plan):
         monkeypatch.setattr(
             yfinance_model, request, lambda *args, **kwargs: pd.DataFrame()
         )
+    monkeypatch.setattr(yfinance_model, "get_info_of_ticker", lambda ticker: None)
 
 
 def ask(tool: str, arguments: dict) -> dict:

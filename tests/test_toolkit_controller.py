@@ -2989,3 +2989,25 @@ def test_the_models_class_collects_the_statements_without_an_api_key(monkeypatch
     statement = toolkit._get_module_statement("income_statement", "Models")
 
     assert statement.equals(income_dataset)
+
+
+def test_a_missing_treasury_yield_is_said(monkeypatch, caplog):
+    from financetoolkit import toolkit_controller
+
+    monkeypatch.setattr(
+        toolkit_controller,
+        "_get_historical_data",
+        lambda *args, **kwargs: (pd.DataFrame(), []),
+    )
+    toolkit = Toolkit(["AAPL"], start_date="2024-01-02", end_date="2024-03-28")
+
+    with caplog.at_level("WARNING"):
+        toolkit.get_treasury_data()
+
+    record = next(
+        record
+        for record in caplog.records
+        if "No Treasury yield could be retrieved" in record.getMessage()
+    )
+    assert "risk free rate (10y) is missing" in record.getMessage()
+    assert getattr(record, "qualifies_answer", False)

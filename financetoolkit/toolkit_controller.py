@@ -6923,6 +6923,7 @@ class Toolkit:
                 divide_ohlc_by=divide_ohlc_by,
                 rounding=None,
                 show_errors=show_errors,
+                fallback_subject="the Treasury yields",
                 fill_nan=fill_nan,
                 sleep_timer=self._sleep_timer,
                 log_message="Obtaining treasury data",
@@ -6951,13 +6952,22 @@ class Toolkit:
                         )
                     )
 
-            if self._daily_treasury_data.empty:
-                logger.debug(
-                    "No treasury data could be retrieved. This is usually due to an invalid API key, "
-                    "reaching the API limit, or unavailability within Yahoo Finance. Consider "
-                    "obtaining a key with the following link or upgrading you plan: https://www.jeroenbouma.com/fmp"
-                    "\nYou can get 15% off by using the above affiliate link which also supports the project."
+            no_rate = self._daily_treasury_data.empty or (
+                risk_free_rate is not None
+                and (
+                    self._daily_risk_free_rate.empty
+                    or self._daily_risk_free_rate["Adj Close"].isna().all()
                 )
+            )
+            if no_rate:
+                logger.warning(
+                    "No Treasury yield could be retrieved from Financial Modeling Prep or Yahoo Finance, so "
+                    "the risk free rate (%s) is missing and the calculations that need it return no data.",
+                    self._risk_free_rate,
+                    extra=logger_model.QUALIFIES_ANSWER,
+                )
+
+            if self._daily_treasury_data.empty:
                 return pd.DataFrame()
 
         if period == "daily":

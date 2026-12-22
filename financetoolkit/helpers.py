@@ -1457,6 +1457,41 @@ def trailing_sum(frame: pd.DataFrame, trailing: int | None) -> pd.DataFrame:
     )
 
 
+def latest_period_values(
+    frame: pd.DataFrame,
+) -> tuple[pd.DataFrame, dict[str, pd.Period]]:
+    """
+    Takes, for every ticker of a statement, the figures of the latest period it has any figure for.
+
+    Each ticker keeps its own latest period, so a company that has not reported the newest quarter
+    yet is shown with the quarter before it instead of an empty column.
+
+    Args:
+        frame (pd.DataFrame): The statement, with the tickers and the items as index and the
+            periods as columns.
+
+    Returns:
+        tuple[pd.DataFrame, dict[str, pd.Period]]: A one-column statement with the figures of the
+        latest period of each ticker, and the latest period per ticker.
+    """
+    parts = {}
+    latest = {}
+
+    for ticker, rows in frame.groupby(level=0, sort=False):
+        has_data = rows.notna().any(axis=0)
+
+        if not has_data.any():
+            continue
+
+        latest[ticker] = rows.columns[has_data][-1]
+        parts[ticker] = rows[latest[ticker]]
+
+    if not parts:
+        return pd.DataFrame(index=frame.index), latest
+
+    return pd.concat(parts.values()).to_frame(), latest
+
+
 def common_size_statement(
     statement: pd.DataFrame,
     base: pd.DataFrame,

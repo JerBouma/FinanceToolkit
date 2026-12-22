@@ -13,6 +13,7 @@ from financetoolkit.helpers import (
     calendar_periods,
     check_trailing,
     get_goodwill_and_intangible_assets,
+    slice_periods,
     trailing_sum,
 )
 from financetoolkit.models import helpers
@@ -3084,4 +3085,4 @@ class DistressModels:
             level=1, key=lambda names: names.map(order), sort_remaining=False
         ).reindex(self._tickers, level=0)
 
-        return result.loc[:, self._start_date : self._end_date]
+        return slice_periods(result, self._start_date, self._end_date)

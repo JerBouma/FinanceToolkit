@@ -1405,6 +1405,30 @@ def get_reporting_spans(statement: pd.DataFrame) -> pd.DataFrame:
     return (ordinals - previous).where(reported)
 
 
+def slice_periods(
+    frame: pd.DataFrame, start_date: str | None, end_date: str | None
+) -> pd.DataFrame:
+    """
+    Keeps the periods of a frame between two dates, with the periods in order.
+
+    A frame built from statements that cover different periods (a balance sheet that starts a
+    year before the income statement) can hold its periods out of order, which a slice on a date
+    that is not a period of the frame cannot handle.
+
+    Args:
+        frame (pd.DataFrame): The data, with the periods as columns.
+        start_date (str | None): The first date to keep, or None for no start.
+        end_date (str | None): The last date to keep, or None for no end.
+
+    Returns:
+        pd.DataFrame: The columns from the start date to the end date, in order.
+    """
+    if not frame.columns.is_monotonic_increasing:
+        frame = frame.sort_index(axis=1)
+
+    return frame.loc[:, start_date:end_date]
+
+
 def trailing_sum(frame: pd.DataFrame, trailing: int | None) -> pd.DataFrame:
     """
     Sums a flow (an income or cash flow statement item) over the trailing calendar periods,

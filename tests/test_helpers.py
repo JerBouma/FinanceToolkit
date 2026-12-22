@@ -1359,3 +1359,15 @@ def test_latest_period_values_without_data_is_empty():
 
     assert values.empty
     assert latest == {}
+
+
+def test_slice_periods_sorts_periods_that_come_out_of_order():
+    """Frames built from statements covering different periods can hold their periods out of order."""
+    periods = pd.PeriodIndex(["2022", "2023", "2021"], freq="Y")
+    frame = pd.DataFrame([[2.0, 3.0, 1.0]], columns=periods)
+
+    sliced = helpers.slice_periods(frame, "2020-01-01", "2022-12-31")
+
+    assert list(sliced.columns) == list(pd.PeriodIndex(["2021", "2022"], freq="Y"))
+    assert sliced.iloc[0].tolist() == [1.0, 2.0]
+    assert list(helpers.slice_periods(frame, None, None).columns) == sorted(periods)

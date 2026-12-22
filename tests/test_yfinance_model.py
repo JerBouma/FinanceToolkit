@@ -1199,3 +1199,121 @@ def test_company_rows_leave_a_ticker_that_could_not_be_reached_out_of_the_unknow
 
     assert list(quote.columns) == ["AAPL"]
     assert without_data == ["NOPE"]
+
+
+def test_fill_absent_items_reports_none_as_zero_in_the_reported_periods():
+    """Preferred stock and minority interest Yahoo Finance leaves out are 0 where the balance sheet is reported."""
+    columns = pd.to_datetime(["2023-09-30", "2024-09-30", "2025-09-30"])
+    statement = pd.DataFrame(
+        [[1.0, 2.0, np.nan], [5.0, 6.0, 7.0]],
+        index=["TotalAssets", "TotalDebt"],
+        columns=columns,
+    )
+
+    filled = yfinance_model.fill_absent_items(statement, "balance")
+
+    assert filled.loc["PreferredStock"].tolist()[:2] == [0.0, 0.0]
+    assert np.isnan(filled.loc["PreferredStock"].iloc[2])
+    assert filled.loc["MinorityInterest"].tolist()[:2] == [0.0, 0.0]
+    assert "PreferredStock" not in statement.index
+
+
+def test_fill_absent_items_keeps_the_gaps_of_a_company_that_reports_the_item():
+    columns = pd.to_datetime(["2023-09-30", "2024-09-30"])
+    statement = pd.DataFrame(
+        [[1.0, 2.0], [np.nan, 10.0], [3.0, 4.0]],
+        index=["TotalAssets", "MinorityInterest", "PreferredStock"],
+        columns=columns,
+    )
+
+    filled = yfinance_model.fill_absent_items(statement, "balance")
+
+    assert np.isnan(filled.loc["MinorityInterest"].iloc[0])
+    assert filled.loc["PreferredStock"].tolist() == [3.0, 4.0]
+
+
+def test_fill_absent_items_fills_the_preferred_dividends_of_the_cash_flow_statement():
+    columns = pd.to_datetime(["2023-09-30", "2024-09-30"])
+    statement = pd.DataFrame([[1.0, 2.0]], index=["OperatingCashFlow"], columns=columns)
+
+    filled = yfinance_model.fill_absent_items(statement, "cashflow")
+
+    assert filled.loc["PreferredStockDividendPaid"].tolist() == [0.0, 0.0]
+    assert yfinance_model.fill_absent_items(statement, "income").equals(statement)
+
+
+def test_fill_absent_items_leaves_an_item_empty_when_the_company_has_it_under_another_name():
+    """A bank with preferred equity reported as another line keeps the item empty."""
+    columns = pd.to_datetime(["2023-09-30", "2024-09-30"])
+    balance = pd.DataFrame(
+        [[1.0, 2.0], [5.0, 6.0]],
+        index=["TotalAssets", "PreferredStockEquity"],
+        columns=columns,
+    )
+    cash = pd.DataFrame(
+        [[1.0, 2.0], [-5.0, -6.0]],
+        index=["OperatingCashFlow", "PreferredStockPayments"],
+        columns=columns,
+    )
+
+    assert (
+        "PreferredStock"
+        not in yfinance_model.fill_absent_items(balance, "balance").index
+    )
+    assert (
+        "MinorityInterest" in yfinance_model.fill_absent_items(balance, "balance").index
+    )
+    assert (
+        "PreferredStockDividendPaid"
+        not in yfinance_model.fill_absent_items(cash, "cashflow").index
+    )
+
+
+def test_fill_absent_items_leaves_a_statement_with_duplicate_lines_as_it_is():
+    columns = pd.to_datetime(["2023-09-30", "2024-09-30"])
+    statement = pd.DataFrame(
+        [[1.0, 2.0], [3.0, 4.0]], index=["TotalAssets", "TotalAssets"], columns=columns
+    )
+
+    assert yfinance_model.fill_absent_items(statement, "balance").equals(statement)
+
+
+def test_fill_absent_items_does_not_take_an_item_it_filled_as_a_sign_of_another():
+    """The preferred dividends filled with 0 do not make the preferred issuance count as reported."""
+    columns = pd.to_datetime(["2023-09-30", "2024-09-30"])
+    statement = pd.DataFrame([[1.0, 2.0]], index=["OperatingCashFlow"], columns=columns)
+
+    filled = yfinance_model.fill_absent_items(statement, "cashflow")
+
+    assert filled.loc["PreferredStockDividendPaid"].tolist() == [0.0, 0.0]
+    assert filled.loc["NetPreferredStockIssuance"].tolist() == [0.0, 0.0]
+    assert filled.loc["NetBusinessPurchaseAndSale"].tolist() == [0.0, 0.0]
+    assert filled.loc["CommonStockIssuance"].tolist() == [0.0, 0.0]
+    assert filled.loc["NetShortTermDebtIssuance"].tolist() == [0.0, 0.0]
+
+
+def test_fill_absent_items_reports_the_research_and_the_working_capital_lines_a_company_does_not_have_as_0():
+    """A company without research spending or prepaid assets gets 0 for them, as the other source reports."""
+    columns = pd.to_datetime(["2023-09-30", "2024-09-30"])
+    income = pd.DataFrame([[10.0, 12.0]], index=["TotalRevenue"], columns=columns)
+    balance = pd.DataFrame([[5.0, 6.0]], index=["TotalAssets"], columns=columns)
+
+    assert yfinance_model.fill_absent_items(income, "income").loc[
+        "ResearchAndDevelopment"
+    ].tolist() == [0.0, 0.0]
+
+    filled = yfinance_model.fill_absent_items(balance, "balance")
+
+    assert filled.loc["PrepaidAssets"].tolist() == [0.0, 0.0]
+    assert filled.loc["Goodwill"].tolist() == [0.0, 0.0]
+
+
+def test_fill_absent_items_keeps_the_goodwill_of_a_company_that_reports_it_combined_with_intangibles():
+    columns = pd.to_datetime(["2023-09-30"])
+    balance = pd.DataFrame(
+        [[5.0], [2.0]],
+        index=["TotalAssets", "GoodwillAndOtherIntangibleAssets"],
+        columns=columns,
+    )
+
+    assert "Goodwill" not in yfinance_model.fill_absent_items(balance, "balance").index

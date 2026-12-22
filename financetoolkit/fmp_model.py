@@ -480,9 +480,7 @@ def get_financial_data(
 
         return pd.DataFrame(columns=["PREMIUM QUERY PARAMETER"])
 
-    if RECENT_RESPONSES is not None and any(
-        endpoint in url for endpoint in memory_model.STABLE_ENDPOINTS
-    ):
+    if RECENT_RESPONSES is not None and memory_model.is_stable_endpoint(url):
         recent_key = RECENT_RESPONSES.key(url, raw)
         recent = RECENT_RESPONSES.recall(recent_key)
 

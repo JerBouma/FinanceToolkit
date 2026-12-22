@@ -7,6 +7,7 @@ from typing import Literal
 import pandas as pd
 
 from financetoolkit.helpers import (
+    calendar_periods,
     check_trailing,
     slice_periods,
     trailing_mean,
@@ -14,6 +15,7 @@ from financetoolkit.helpers import (
 )
 from financetoolkit.models.profitability import dupont_model, growth_model
 from financetoolkit.ratios import profitability_model, valuation_model
+from financetoolkit.ratios.helpers import unreported_as_missing
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,
@@ -1331,6 +1333,184 @@ class ProfitabilityModels:
         components["Rule of 40 Score"] = growth_model.get_rule_of_40(
             revenue_growth=components["Revenue Growth"],
             profit_margin=components[name],
+        )
+
+        return self._finalize_components(
+            components, rounding, growth, lag, standardize, transform=transform
+        )
+
+    @handle_errors
+    def get_sales_efficiency(
+        self,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the sales efficiency of a listed company: the magic number and the payback period
+        of its selling and marketing expenses.
+
+        The magic number is the revenue a company adds, as an amount per year, for every unit it spent on
+        selling and marketing in the period before. The payback period turns it around and takes the cost of
+        delivering that revenue into account: the number of months the gross profit on the added revenue needs to
+        earn the spending back. Together they answer whether a company that spends heavily to grow gets the growth
+        it pays for, which the selling and marketing to revenue ratio does not show.
+
+        Both come from the analysis of software companies. O'Driscoll (2010) describes the magic number with
+        subscription revenue and chose it because it needs nothing but reported figures, so it can be compared
+        between listed companies. A subscription starts to show in the revenue after it is sold, which is why the
+        spending is that of the period before.
+
+        These are proxies for listed companies. They use the total reported revenue, not the annual
+        recurring revenue or the revenue of new customers, which the financial statements do not hold. The
+        revenue added is therefore net of churn and includes expansion, price increases, one-off sales,
+        acquisitions and currency effects, and the gross margin is that of the whole company,
+        services included. The payback period is not the customer acquisition cost payback a
+        company reports itself, which uses the recurring revenue of new customers and is usually shorter.
+
+        The formula for the Sales Efficiency is as follows:
+
+        - New Revenue = (Revenue - Revenue(t-1)) * Periods per Year
+        - Gross Margin = (Revenue - Cost of Goods Sold) / Revenue
+        - Magic Number = New Revenue / Selling and Marketing Expenses(t-1)
+        - Payback Period = 12 * Selling and Marketing Expenses(t-1) / (New Revenue * Gross Margin)
+
+        Where Revenue, Cost of Goods Sold and Selling and Marketing Expenses are those of the income statement over
+        one period, a year by default (the trailing four quarters on quarterly data), (t-1) is the period before,
+        without overlap, and Periods per Year is 1 for a year and 4 for a quarter. The Payback Period is in months.
+
+        O'Driscoll (2010) reads a magic number above 1 as a compelling investment and one below 0.5 as a business
+        model that does not work yet. These are rules of thumb of a venture capital investor for subscription
+        companies, not estimated thresholds. Outside such companies, where revenue does not recur and depends less
+        on selling and marketing, neither measure has a basis.
+
+        The published magic number compares two consecutive quarters, which `trailing=1` gives on quarterly data. It
+        reacts sooner, but four times the change of one quarter also repeats the season: a company with a strong
+        fourth quarter looks efficient in that quarter and wasteful in the next. The default compares
+        whole years, which leaves the season out and, at the end of a fiscal year, equals the figure on yearly data.
+        Published benchmarks are mostly on the quarterly form, with the spending of one quarter before and not
+        that of one year before, so compare those with `trailing=1`.
+
+        For more information, see the following sources:
+
+        - O'Driscoll, R. (2010). "Magic Number Math." Scale Venture Partners
+          (https://www.scalevp.com/blog/magic-number-math).
+        - Ball, J. "Clouded Judgement", which publishes the gross margin adjusted payback of listed software
+          companies on the quarterly change of revenue (https://cloudedjudgement.substack.com).
+
+        Also known as: SaaS magic number, sales and marketing efficiency, CAC payback, customer acquisition cost
+        payback, S&M payback.
+
+        Args:
+            rounding (int, optional): The number of decimals to round the results to. Defaults to None.
+            growth (bool, optional): Whether to calculate the growth of the values. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            trailing (int | None, optional): The number of periods to sum the revenue and expenses over,
+                each sum compared with the one of as many periods before it. The window counts calendar
+                periods, so a period without a report makes it NaN. Defaults to None, which is 4 on
+                quarterly data (a trailing twelve months against the twelve months before) and single
+                years on yearly data. Use 1 on quarterly data for the change between two quarters.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per ticker the Gross Margin as a decimal, the Magic Number and the Payback
+            Period in months.
+
+        Notes:
+        - Not every company reports Selling and Marketing Expenses separately from General and
+        Administrative Expenses. The data then gives 0, which is read as not reported: both measures are
+        NaN, with a warning naming the ticker.
+        - The Magic Number is negative when the revenue shrinks. The Payback Period is NaN when the revenue
+        does not grow or the Gross Margin is not positive, as the expenses are then never earned back, and
+        it becomes very long when the revenue hardly grows.
+        - The first value needs two windows of data: two years, or eight quarters on quarterly data unless
+        `trailing` is shorter.
+        - Related measures: the selling and marketing to revenue ratio
+        (`Toolkit.ratios.get_selling_and_marketing_ratio`) and the Rule of 40
+        (`Toolkit.models.get_rule_of_40`).
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["CRM", "DDOG", "HUBS"],
+            start_date="2022-01-01",
+            end_date="2025-12-31",
+            enforce_source="YahooFinance",
+        )
+
+        toolkit.models.get_sales_efficiency()
+        ```
+
+        Which returns:
+
+        |      |                |   2022 |    2023 |    2024 |    2025 |
+        |:-----|:---------------|-------:|--------:|--------:|--------:|
+        | CRM  | Gross Margin   | 0.7334 |   0.755 |  0.7719 |         |
+        | CRM  | Magic Number   |        |  0.2591 |  0.2535 |         |
+        | CRM  | Payback Period |        | 61.3384 |  61.333 |         |
+        | DDOG | Gross Margin   |  0.793 |  0.8074 |  0.8079 |  0.7996 |
+        | DDOG | Magic Number   |        |  0.9151 |  0.9124 |  0.9819 |
+        | DDOG | Payback Period |        | 16.2405 | 16.2781 | 15.2856 |
+        | HUBS | Gross Margin   | 0.8221 |  0.8441 |  0.8503 |  0.8376 |
+        | HUBS | Magic Number   |        |  0.4957 |   0.428 |  0.4133 |
+        | HUBS | Payback Period |        | 28.6773 | 32.9746 | 34.6654 |
+        """
+        trailing, periods_per_year = self._annual_trailing(trailing)
+        window = trailing or 1
+
+        # On every calendar period, so that the shift is to the window right before this one.
+        income = calendar_periods(self._income_statement)
+        revenue = trailing_sum(self._rows(income, "Revenue"), trailing)
+        cost_of_goods_sold = trailing_sum(
+            self._rows(income, "Cost of Goods Sold"), trailing
+        )
+        previous_expenses = trailing_sum(
+            unreported_as_missing(
+                self._rows(income, "Selling and Marketing Expenses"),
+                "selling and marketing expenses",
+                "sales efficiency",
+                start_date=self._start_date,
+                end_date=self._end_date,
+            ),
+            trailing,
+        ).shift(window, axis=1)
+        new_revenue = (
+            (revenue - revenue.shift(window, axis=1)) * periods_per_year / window
+        )
+
+        components = {}
+        components["Gross Margin"] = profitability_model.get_gross_margin(
+            revenue=revenue.where(revenue > 0),
+            cost_of_goods_sold=cost_of_goods_sold,
+        )
+        components["Magic Number"] = growth_model.get_magic_number(
+            new_revenue=new_revenue,
+            selling_and_marketing_expenses=previous_expenses,
+        )
+        components["Payback Period"] = (
+            growth_model.get_selling_and_marketing_payback_period(
+                new_revenue=new_revenue,
+                gross_margin=components["Gross Margin"],
+                selling_and_marketing_expenses=previous_expenses,
+            )
         )
 
         return self._finalize_components(

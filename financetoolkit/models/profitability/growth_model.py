@@ -360,6 +360,76 @@ def get_rule_of_40(
     return revenue_growth + profit_margin
 
 
+def get_magic_number(
+    new_revenue: pd.Series | pd.DataFrame,
+    selling_and_marketing_expenses: pd.Series | pd.DataFrame,
+) -> pd.Series | pd.DataFrame:
+    """
+    The magic number of software and other subscription companies: the annualized revenue
+    gained per unit of selling and marketing expenses of the period before.
+
+    A magic number of 1 means that the selling and marketing expenses of a period came back
+    as revenue within a year, before the cost of delivering it.
+
+    The formula is as follows:
+
+        - Magic Number = New Revenue / Selling and Marketing Expenses(t-1)
+
+    Args:
+        new_revenue (pd.Series | pd.DataFrame): The change in revenue from the period before,
+            as an amount per year (times four for a change between two quarters).
+        selling_and_marketing_expenses (pd.Series | pd.DataFrame): The selling and marketing
+            expenses of the period before, not annualized.
+
+    Returns:
+        pd.Series | pd.DataFrame: The magic number, negative where the revenue shrinks and NaN
+        where the selling and marketing expenses are not positive.
+
+    References:
+    - O'Driscoll, R. (2010). "Magic Number Math." Scale Venture Partners.
+    """
+    return new_revenue / selling_and_marketing_expenses.where(
+        selling_and_marketing_expenses > 0
+    )
+
+
+def get_selling_and_marketing_payback_period(
+    new_revenue: pd.Series | pd.DataFrame,
+    gross_margin: pd.Series | pd.DataFrame,
+    selling_and_marketing_expenses: pd.Series | pd.DataFrame,
+) -> pd.Series | pd.DataFrame:
+    """
+    The payback period of the selling and marketing expenses in months: how long the gross
+    profit on the revenue gained takes to earn back the expenses of the period before.
+
+    The formula is as follows:
+
+        - Payback Period = 12 * Selling and Marketing Expenses(t-1) / (New Revenue * Gross Margin)
+
+    Args:
+        new_revenue (pd.Series | pd.DataFrame): The change in revenue from the period before,
+            as an amount per year (times four for a change between two quarters).
+        gross_margin (pd.Series | pd.DataFrame): The gross margin as a decimal.
+        selling_and_marketing_expenses (pd.Series | pd.DataFrame): The selling and marketing
+            expenses of the period before, not annualized.
+
+    Returns:
+        pd.Series | pd.DataFrame: The payback period in months, NaN where the revenue gained,
+        the gross profit on it or the selling and marketing expenses are not positive.
+
+    References:
+    - Ball, J. "Clouded Judgement." (the gross margin adjusted payback of listed companies).
+    """
+    new_gross_profit = new_revenue.where(new_revenue > 0) * gross_margin.where(
+        gross_margin > 0
+    )
+    return (
+        12
+        * selling_and_marketing_expenses.where(selling_and_marketing_expenses > 0)
+        / new_gross_profit
+    )
+
+
 def get_analyst_growth_forecast(
     reported_eps: pd.Series,
     estimated_eps: pd.Series,

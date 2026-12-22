@@ -7720,6 +7720,9 @@ class Toolkit:
         Notes:
             - A trailing result keeps the value of the latest period for the Weighted Average Shares, Weighted Average
               Shares Diluted and Tax Rate for Calcs rows instead of summing them.
+            - On quarterly data a trailing window of four periods read at the fourth quarter of a year is that calendar
+              year: January to December for a company whose quarters end in March, June, September and December, and
+              within a month of it for the others.
 
         As an example:
 
@@ -8013,6 +8016,9 @@ class Toolkit:
         Notes:
             - In a trailing result, Cash Beginning of Period is the cash at the beginning of the first period of the
               window and Cash End of Period the cash at the end of the last one.
+            - On quarterly data a trailing window of four periods read at the fourth quarter of a year is that calendar
+              year: January to December for a company whose quarters end in March, June, September and December, and
+              within a month of it for the others.
 
         As an example:
 

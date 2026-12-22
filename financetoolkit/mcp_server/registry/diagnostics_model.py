@@ -436,6 +436,15 @@ VALUE_NOTE_PATTERN = re.compile(
     r"|^The Total of the basket leaves out\b"
 )
 
+# The warning for a request FinancialModelingPrep left without data (fmp_model.report_unanswered_request):
+# an answer that needs several statements, prices and yields logs one per request and symbol, which the
+# notes take together per reason.
+UNANSWERED_NOTE_PATTERN = re.compile(
+    r"^No data is available for Financial Modeling Prep's (?P<endpoint>\S+) request"
+    r"(?: of (?P<symbol>\S+))?: (?P<reason>.+), so what it holds is missing from the answer\.$"
+)
+
+
 # The warning an option chain of one expiry logs when it cannot be retrieved
 # (yfinance_model.get_option_chain): an analysis over every expiry logs one per expiry,
 # which the notes take together per ticker.
@@ -496,6 +505,56 @@ def _expiry_notes_per_ticker(notes: list[str]) -> list[str]:
 EMPTY_ANSWER_PATTERN = re.compile(r"^No bubble episode is found for\b")
 
 
+def _unanswered_requests_together(notes: list[str]) -> list[str]:
+    """
+    The notes of the requests FinancialModelingPrep left without data for the same reason taken
+    together, in the place of the first: one note that names every endpoint with its symbols, so
+    an answer that took many requests from a limited plan is not a list of them. A reason that
+    holds one request stays as it is.
+
+    Args:
+        notes (list[str]): The notes.
+
+    Returns:
+        list[str]: The notes, with one per reason for the requests left without data.
+    """
+    requests: dict[str, dict[str, list[str]]] = {}
+    counts: dict[str, int] = {}
+
+    for note in notes:
+        if match := UNANSWERED_NOTE_PATTERN.match(note):
+            symbols = requests.setdefault(match["reason"], {}).setdefault(
+                match["endpoint"], []
+            )
+            counts[match["reason"]] = counts.get(match["reason"], 0) + 1
+            if match["symbol"]:
+                symbols.append(match["symbol"])
+
+    combined: list[str] = []
+    for note in notes:
+        match = UNANSWERED_NOTE_PATTERN.match(note)
+        if match is None:
+            combined.append(note)
+            continue
+        reason = match["reason"]
+        if reason not in requests:
+            continue
+        endpoints = requests.pop(reason)
+        if counts[reason] == 1:
+            combined.append(note)
+            continue
+        parts = [
+            f"{endpoint} ({', '.join(symbols)})" if symbols else endpoint
+            for endpoint, symbols in endpoints.items()
+        ]
+        combined.append(
+            f"No data is available for Financial Modeling Prep's requests: {reason}, so what it holds is "
+            f"missing from the answer unless Yahoo Finance gave it. Requests without data: {'; '.join(parts)}."
+        )
+
+    return combined
+
+
 def missing_data_notes(
     messages: list[str] | None, qualifiers: list[str] | None = None
 ) -> list[str]:
@@ -527,7 +586,7 @@ def missing_data_notes(
         ):
             notes.append(first_line)
 
-    return _expiry_notes_per_ticker(notes)
+    return _expiry_notes_per_ticker(_unanswered_requests_together(notes))
 
 
 def summarize_reasons(
@@ -586,7 +645,6 @@ def summarize_reasons(
         if first_line not in reasons:
             reasons.append(first_line)
 
-        if len(reasons) == MAXIMUM_REASONS:
-            break
+    reasons = _unanswered_requests_together(reasons)[:MAXIMUM_REASONS]
 
     return " | ".join(reasons) if reasons else None

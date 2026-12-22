@@ -1126,81 +1126,6 @@ def test_share_counts_in_other_units_than_the_traded_shares_stay_empty(
     assert "does not match the traded shares" in caplog.text
 
 
-def test_company_rows_take_the_first_field_that_holds_a_value_and_make_the_change_a_decimal(
-    monkeypatch,
-):
-    information = {
-        "AAPL": {
-            "symbol": "AAPL",
-            "longName": "Apple Inc.",
-            "regularMarketPrice": 340.5,
-            "regularMarketChangePercent": 1.25,
-            "quoteType": "EQUITY",
-        }
-    }
-    monkeypatch.setattr(
-        yfinance_model, "get_info_of_ticker", lambda ticker: information.get(ticker, {})
-    )
-
-    quote, without_data = yfinance_model.get_company_rows(
-        ["AAPL", "NOPE"], yfinance_model.QUOTE_FIELDS
-    )
-
-    assert without_data == ["NOPE"]
-    assert list(quote.columns) == ["AAPL"]
-    assert quote.loc["Price", "AAPL"] == 340.5
-    assert quote.loc["Change %", "AAPL"] == 0.0125
-    assert pd.isna(quote.loc["Year High", "AAPL"])
-    assert list(quote.index) == [row for row, _ in yfinance_model.QUOTE_FIELDS]
-
-
-def test_company_rows_mark_a_fund_so_the_portfolio_can_tell_it_from_a_stock(
-    monkeypatch,
-):
-    information = {
-        "SPY": {"symbol": "SPY", "longName": "SPDR S&P 500", "quoteType": "ETF"}
-    }
-    monkeypatch.setattr(
-        yfinance_model, "get_info_of_ticker", lambda ticker: information.get(ticker, {})
-    )
-
-    profile, _ = yfinance_model.get_company_rows(["SPY"], yfinance_model.PROFILE_FIELDS)
-
-    assert bool(profile.loc["isEtf", "SPY"]) is True
-    assert bool(profile.loc["isFund", "SPY"]) is False
-
-
-def test_company_rows_without_any_ticker_known_are_empty(monkeypatch):
-    monkeypatch.setattr(yfinance_model, "get_info_of_ticker", lambda ticker: {})
-
-    quote, without_data = yfinance_model.get_company_rows(
-        ["NOPE"], yfinance_model.QUOTE_FIELDS
-    )
-
-    assert quote.empty
-    assert without_data == ["NOPE"]
-
-
-def test_company_rows_leave_a_ticker_that_could_not_be_reached_out_of_the_unknown_ones(
-    monkeypatch,
-):
-    results = {
-        "AAPL": {"symbol": "AAPL", "longName": "Apple"},
-        "FAILED": None,
-        "NOPE": {},
-    }
-    monkeypatch.setattr(
-        yfinance_model, "get_info_of_ticker", lambda ticker: results[ticker]
-    )
-
-    quote, without_data = yfinance_model.get_company_rows(
-        ["AAPL", "FAILED", "NOPE"], yfinance_model.QUOTE_FIELDS
-    )
-
-    assert list(quote.columns) == ["AAPL"]
-    assert without_data == ["NOPE"]
-
-
 def test_fill_absent_items_reports_none_as_zero_in_the_reported_periods():
     """Preferred stock and minority interest Yahoo Finance leaves out are 0 where the balance sheet is reported."""
     columns = pd.to_datetime(["2023-09-30", "2024-09-30", "2025-09-30"])
@@ -1317,3 +1242,78 @@ def test_fill_absent_items_keeps_the_goodwill_of_a_company_that_reports_it_combi
     )
 
     assert "Goodwill" not in yfinance_model.fill_absent_items(balance, "balance").index
+
+
+def test_company_rows_take_the_first_field_that_holds_a_value_and_make_the_change_a_decimal(
+    monkeypatch,
+):
+    information = {
+        "AAPL": {
+            "symbol": "AAPL",
+            "longName": "Apple Inc.",
+            "regularMarketPrice": 340.5,
+            "regularMarketChangePercent": 1.25,
+            "quoteType": "EQUITY",
+        }
+    }
+    monkeypatch.setattr(
+        yfinance_model, "get_info_of_ticker", lambda ticker: information.get(ticker, {})
+    )
+
+    quote, without_data = yfinance_model.get_company_rows(
+        ["AAPL", "NOPE"], yfinance_model.QUOTE_FIELDS
+    )
+
+    assert without_data == ["NOPE"]
+    assert list(quote.columns) == ["AAPL"]
+    assert quote.loc["Price", "AAPL"] == 340.5
+    assert quote.loc["Change %", "AAPL"] == 0.0125
+    assert pd.isna(quote.loc["Year High", "AAPL"])
+    assert list(quote.index) == [row for row, _ in yfinance_model.QUOTE_FIELDS]
+
+
+def test_company_rows_mark_a_fund_so_the_portfolio_can_tell_it_from_a_stock(
+    monkeypatch,
+):
+    information = {
+        "SPY": {"symbol": "SPY", "longName": "SPDR S&P 500", "quoteType": "ETF"}
+    }
+    monkeypatch.setattr(
+        yfinance_model, "get_info_of_ticker", lambda ticker: information.get(ticker, {})
+    )
+
+    profile, _ = yfinance_model.get_company_rows(["SPY"], yfinance_model.PROFILE_FIELDS)
+
+    assert bool(profile.loc["isEtf", "SPY"]) is True
+    assert bool(profile.loc["isFund", "SPY"]) is False
+
+
+def test_company_rows_without_any_ticker_known_are_empty(monkeypatch):
+    monkeypatch.setattr(yfinance_model, "get_info_of_ticker", lambda ticker: {})
+
+    quote, without_data = yfinance_model.get_company_rows(
+        ["NOPE"], yfinance_model.QUOTE_FIELDS
+    )
+
+    assert quote.empty
+    assert without_data == ["NOPE"]
+
+
+def test_company_rows_leave_a_ticker_that_could_not_be_reached_out_of_the_unknown_ones(
+    monkeypatch,
+):
+    results = {
+        "AAPL": {"symbol": "AAPL", "longName": "Apple"},
+        "FAILED": None,
+        "NOPE": {},
+    }
+    monkeypatch.setattr(
+        yfinance_model, "get_info_of_ticker", lambda ticker: results[ticker]
+    )
+
+    quote, without_data = yfinance_model.get_company_rows(
+        ["AAPL", "FAILED", "NOPE"], yfinance_model.QUOTE_FIELDS
+    )
+
+    assert list(quote.columns) == ["AAPL"]
+    assert without_data == ["NOPE"]

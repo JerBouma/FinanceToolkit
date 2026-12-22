@@ -2972,18 +2972,10 @@ def test_common_size_of_a_statement_that_is_not_available_is_empty(method):
     assert getattr(toolkit, method)(common_size=True).empty
 
 
-def test_a_quote_and_a_profile_without_an_api_key_come_from_yahoo_finance(monkeypatch):
-    """Without a key Yahoo Finance answers, and a ticker it does not know is reported as without data."""
-    columns = {"AAPL": pd.Series({"Price": 340.5, "Currency": "USD"}, dtype=object)}
-
-    def company_rows(tickers, fields):
-        found = [ticker for ticker in tickers if ticker in columns]
-        frame = pd.DataFrame({ticker: columns[ticker] for ticker in found})
-        return frame, [ticker for ticker in tickers if ticker not in columns]
-
-    monkeypatch.setattr(yfinance_model, "get_company_rows", company_rows)
+def test_the_models_class_collects_the_statements_without_an_api_key(monkeypatch):
+    """Without a key the statements come from Yahoo Finance for the models as they do for the ratios."""
     toolkit = Toolkit(
-        tickers=["AAPL", "NOPE"],
+        tickers=["AAPL", "MSFT"],
         api_key="",
         convert_currency=False,
         sleep_timer=False,
@@ -2991,73 +2983,14 @@ def test_a_quote_and_a_profile_without_an_api_key_come_from_yahoo_finance(monkey
         use_cached_data=False,
     )
 
-    quote = toolkit.get_quote()
+    def collect(self, *args, **kwargs):
+        self._income_statement = income_dataset
 
-    assert list(quote.columns) == ["AAPL"]
-    assert quote.loc["Price", "AAPL"] == 340.5
-    assert toolkit._invalid_tickers == ["NOPE"]
-    assert toolkit.get_profile().loc["Currency", "AAPL"] == "USD"
+    monkeypatch.setattr(Toolkit, "get_income_statement", collect)
 
+    statement = toolkit._get_module_statement("income_statement", "Models")
 
-def test_a_toolkit_set_to_financial_modeling_prep_is_not_switched_to_yahoo_finance_for_a_quote(
-    monkeypatch,
-):
-    def company_rows(tickers, fields):
-        raise AssertionError("Yahoo Finance must not be asked")
-
-    monkeypatch.setattr(yfinance_model, "get_company_rows", company_rows)
-    toolkit = Toolkit(
-        tickers=["AAPL"],
-        api_key="",
-        convert_currency=False,
-        sleep_timer=False,
-        progress_bar=False,
-        use_cached_data=False,
-    )
-    toolkit._enforce_source = "FinancialModelingPrep"
-
-    frame, invalid = toolkit._complete_with_yahoo_finance(
-        "quote", pd.DataFrame(), [], yfinance_model.QUOTE_FIELDS
-    )
-
-    assert frame.empty
-    assert invalid == []
-
-
-def test_a_ticker_yahoo_finance_could_not_be_reached_for_is_not_reported_as_invalid(
-    monkeypatch,
-):
-    def company_rows(tickers, fields):
-        return pd.DataFrame({"AAPL": pd.Series({"Price": 1.0}, dtype=object)}), [
-            "UNKNOWN"
-        ]
-
-    monkeypatch.setattr(yfinance_model, "get_company_rows", company_rows)
-    toolkit = Toolkit(
-        tickers=["AAPL", "UNKNOWN", "FAILED"],
-        api_key="",
-        convert_currency=False,
-        sleep_timer=False,
-        progress_bar=False,
-        use_cached_data=False,
-    )
-
-    toolkit.get_quote()
-
-    assert toolkit._invalid_tickers == ["UNKNOWN"]
-
-
-def test_the_country_of_a_profile_from_yahoo_finance_is_the_code_the_premiums_are_looked_up_by():
-    profile = pd.DataFrame(
-        {
-            "AAPL": pd.Series({"Country": "United States"}, dtype=object),
-            "ZZZ": pd.Series({"Country": "Atlantis"}, dtype=object),
-        }
-    )
-
-    converted = Toolkit._country_names_to_codes(profile)
-
-    assert converted.loc["Country"].tolist() == ["US", "Atlantis"]
+    assert statement.equals(income_dataset)
 
 
 def quarterly_dataset(dataset):
@@ -3173,3 +3106,91 @@ def test_a_missing_treasury_yield_is_said(monkeypatch, caplog):
     )
     assert "risk free rate (10y) is missing" in record.getMessage()
     assert getattr(record, "qualifies_answer", False)
+
+
+def test_a_quote_and_a_profile_without_an_api_key_come_from_yahoo_finance(monkeypatch):
+    """Without a key Yahoo Finance answers, and a ticker it does not know is reported as without data."""
+    columns = {"AAPL": pd.Series({"Price": 340.5, "Currency": "USD"}, dtype=object)}
+
+    def company_rows(tickers, fields):
+        found = [ticker for ticker in tickers if ticker in columns]
+        frame = pd.DataFrame({ticker: columns[ticker] for ticker in found})
+        return frame, [ticker for ticker in tickers if ticker not in columns]
+
+    monkeypatch.setattr(yfinance_model, "get_company_rows", company_rows)
+    toolkit = Toolkit(
+        tickers=["AAPL", "NOPE"],
+        api_key="",
+        convert_currency=False,
+        sleep_timer=False,
+        progress_bar=False,
+        use_cached_data=False,
+    )
+
+    quote = toolkit.get_quote()
+
+    assert list(quote.columns) == ["AAPL"]
+    assert quote.loc["Price", "AAPL"] == 340.5
+    assert toolkit._invalid_tickers == ["NOPE"]
+    assert toolkit.get_profile().loc["Currency", "AAPL"] == "USD"
+
+
+def test_a_toolkit_set_to_financial_modeling_prep_is_not_switched_to_yahoo_finance_for_a_quote(
+    monkeypatch,
+):
+    def company_rows(tickers, fields):
+        raise AssertionError("Yahoo Finance must not be asked")
+
+    monkeypatch.setattr(yfinance_model, "get_company_rows", company_rows)
+    toolkit = Toolkit(
+        tickers=["AAPL"],
+        api_key="",
+        convert_currency=False,
+        sleep_timer=False,
+        progress_bar=False,
+        use_cached_data=False,
+    )
+    toolkit._enforce_source = "FinancialModelingPrep"
+
+    frame, invalid = toolkit._complete_with_yahoo_finance(
+        "quote", pd.DataFrame(), [], yfinance_model.QUOTE_FIELDS
+    )
+
+    assert frame.empty
+    assert invalid == []
+
+
+def test_a_ticker_yahoo_finance_could_not_be_reached_for_is_not_reported_as_invalid(
+    monkeypatch,
+):
+    def company_rows(tickers, fields):
+        return pd.DataFrame({"AAPL": pd.Series({"Price": 1.0}, dtype=object)}), [
+            "UNKNOWN"
+        ]
+
+    monkeypatch.setattr(yfinance_model, "get_company_rows", company_rows)
+    toolkit = Toolkit(
+        tickers=["AAPL", "UNKNOWN", "FAILED"],
+        api_key="",
+        convert_currency=False,
+        sleep_timer=False,
+        progress_bar=False,
+        use_cached_data=False,
+    )
+
+    toolkit.get_quote()
+
+    assert toolkit._invalid_tickers == ["UNKNOWN"]
+
+
+def test_the_country_of_a_profile_from_yahoo_finance_is_the_code_the_premiums_are_looked_up_by():
+    profile = pd.DataFrame(
+        {
+            "AAPL": pd.Series({"Country": "United States"}, dtype=object),
+            "ZZZ": pd.Series({"Country": "Atlantis"}, dtype=object),
+        }
+    )
+
+    converted = Toolkit._country_names_to_codes(profile)
+
+    assert converted.loc["Country"].tolist() == ["US", "Atlantis"]

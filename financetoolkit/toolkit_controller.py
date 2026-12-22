@@ -8593,11 +8593,6 @@ class Toolkit:
                     f"from FinancialModelingPrep and are left out, so the {module} class has no financial "
                     "statements to calculate this from."
                 )
-            if not self._api_key and module == "Models":
-                raise ValueError(
-                    "The models class requires an API key from FinancialModelPrep. "
-                    "Get an API key here: https://www.jeroenbouma.com/fmp"
-                )
             if not self._api_key and self._enforce_source == "FinancialModelingPrep":
                 raise ValueError(
                     "The ratios class requires an API key from FinancialModelPrep if you wish to enforce the usage. "

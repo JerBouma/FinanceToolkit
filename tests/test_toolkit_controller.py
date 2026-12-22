@@ -2972,6 +2972,27 @@ def test_common_size_of_a_statement_that_is_not_available_is_empty(method):
     assert getattr(toolkit, method)(common_size=True).empty
 
 
+def test_the_models_class_collects_the_statements_without_an_api_key(monkeypatch):
+    """Without a key the statements come from Yahoo Finance for the models as they do for the ratios."""
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        api_key="",
+        convert_currency=False,
+        sleep_timer=False,
+        progress_bar=False,
+        use_cached_data=False,
+    )
+
+    def collect(self, *args, **kwargs):
+        self._income_statement = income_dataset
+
+    monkeypatch.setattr(Toolkit, "get_income_statement", collect)
+
+    statement = toolkit._get_module_statement("income_statement", "Models")
+
+    assert statement.equals(income_dataset)
+
+
 def quarterly_dataset(dataset):
     """The four yearly periods of a statement dataset, labelled as four consecutive quarters."""
     quarters = dataset.copy()

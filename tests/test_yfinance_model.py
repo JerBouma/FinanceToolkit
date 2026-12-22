@@ -1179,3 +1179,23 @@ def test_company_rows_without_any_ticker_known_are_empty(monkeypatch):
 
     assert quote.empty
     assert without_data == ["NOPE"]
+
+
+def test_company_rows_leave_a_ticker_that_could_not_be_reached_out_of_the_unknown_ones(
+    monkeypatch,
+):
+    results = {
+        "AAPL": {"symbol": "AAPL", "longName": "Apple"},
+        "FAILED": None,
+        "NOPE": {},
+    }
+    monkeypatch.setattr(
+        yfinance_model, "get_info_of_ticker", lambda ticker: results[ticker]
+    )
+
+    quote, without_data = yfinance_model.get_company_rows(
+        ["AAPL", "FAILED", "NOPE"], yfinance_model.QUOTE_FIELDS
+    )
+
+    assert list(quote.columns) == ["AAPL"]
+    assert without_data == ["NOPE"]

@@ -2995,3 +2995,64 @@ def test_a_quote_and_a_profile_without_an_api_key_come_from_yahoo_finance(monkey
     assert quote.loc["Price", "AAPL"] == 340.5
     assert toolkit._invalid_tickers == ["NOPE"]
     assert toolkit.get_profile().loc["Currency", "AAPL"] == "USD"
+
+
+def test_a_toolkit_set_to_financial_modeling_prep_is_not_switched_to_yahoo_finance_for_a_quote(
+    monkeypatch,
+):
+    def company_rows(tickers, fields):
+        raise AssertionError("Yahoo Finance must not be asked")
+
+    monkeypatch.setattr(yfinance_model, "get_company_rows", company_rows)
+    toolkit = Toolkit(
+        tickers=["AAPL"],
+        api_key="",
+        convert_currency=False,
+        sleep_timer=False,
+        progress_bar=False,
+        use_cached_data=False,
+    )
+    toolkit._enforce_source = "FinancialModelingPrep"
+
+    frame, invalid = toolkit._complete_with_yahoo_finance(
+        "quote", pd.DataFrame(), [], yfinance_model.QUOTE_FIELDS
+    )
+
+    assert frame.empty
+    assert invalid == []
+
+
+def test_a_ticker_yahoo_finance_could_not_be_reached_for_is_not_reported_as_invalid(
+    monkeypatch,
+):
+    def company_rows(tickers, fields):
+        return pd.DataFrame({"AAPL": pd.Series({"Price": 1.0}, dtype=object)}), [
+            "UNKNOWN"
+        ]
+
+    monkeypatch.setattr(yfinance_model, "get_company_rows", company_rows)
+    toolkit = Toolkit(
+        tickers=["AAPL", "UNKNOWN", "FAILED"],
+        api_key="",
+        convert_currency=False,
+        sleep_timer=False,
+        progress_bar=False,
+        use_cached_data=False,
+    )
+
+    toolkit.get_quote()
+
+    assert toolkit._invalid_tickers == ["UNKNOWN"]
+
+
+def test_the_country_of_a_profile_from_yahoo_finance_is_the_code_the_premiums_are_looked_up_by():
+    profile = pd.DataFrame(
+        {
+            "AAPL": pd.Series({"Country": "United States"}, dtype=object),
+            "ZZZ": pd.Series({"Country": "Atlantis"}, dtype=object),
+        }
+    )
+
+    converted = Toolkit._country_names_to_codes(profile)
+
+    assert converted.loc["Country"].tolist() == ["US", "Atlantis"]

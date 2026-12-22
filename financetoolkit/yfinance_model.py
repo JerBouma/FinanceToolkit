@@ -1324,7 +1324,7 @@ PROFILE_FIELDS = (
 )
 
 
-def get_info_of_ticker(ticker: str) -> dict:
+def get_info_of_ticker(ticker: str) -> dict | None:
     """
     Retrieves everything Yahoo Finance publishes about a ticker in one request: its latest price,
     trading statistics and company description.
@@ -1333,7 +1333,8 @@ def get_info_of_ticker(ticker: str) -> dict:
         ticker (str): The ticker to retrieve the information of.
 
     Returns:
-        dict: The fields of the ticker, empty when Yahoo Finance does not know it or cannot be reached.
+        dict | None: The fields of the ticker, empty when Yahoo Finance does not know it and None when
+        it could not be reached.
     """
     try:
         with quiet_yfinance():
@@ -1348,7 +1349,7 @@ def get_info_of_ticker(ticker: str) -> dict:
         yf.exceptions.YFException,
     ) as error:
         report_failed_request(error)
-        return {}
+        return None
 
     # A symbol Yahoo Finance does not know still answers with a few fields, such as the trailing PEG ratio.
     if not any(
@@ -1373,7 +1374,8 @@ def get_company_rows(
 
     Returns:
         tuple[pd.DataFrame, list[str]]: The table, with a row empty for a ticker that does not have it,
-        and the tickers Yahoo Finance holds nothing for. The daily change is a decimal (0.0125 is +1.25%).
+        and the tickers Yahoo Finance does not know. A ticker it could not be reached for is in neither.
+        The daily change is a decimal (0.0125 is +1.25%).
     """
     results = helpers.run_in_parallel(
         get_info_of_ticker, [(ticker,) for ticker in tickers]
@@ -1382,6 +1384,9 @@ def get_company_rows(
     without_data: list[str] = []
 
     for ticker, found in zip(tickers, results, strict=True):
+        if found is None:
+            continue
+
         if not found:
             without_data.append(ticker)
             continue

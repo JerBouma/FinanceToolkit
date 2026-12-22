@@ -2001,6 +2001,7 @@ class Toolkit:
         Data source:
         - FinancialModelingPrep, Company Profile Data (profile):
           https://site.financialmodelingprep.com/developer/docs/stable/profile-symbol
+        - Yahoo Finance, through yfinance, for the tickers the plan does not cover.
 
         Args:
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -2014,7 +2015,7 @@ class Toolkit:
         Notes:
             - A ticker that the plan of the key does not cover, or that has no key at all, is taken from Yahoo
               Finance, which does not publish every row (the ISIN, the CIK, the DCF and the IPO date are left
-              out).
+              out), unless the source is enforced to Financial Modeling Prep.
 
         As an example:
 
@@ -2096,6 +2097,7 @@ class Toolkit:
 
         Data source:
         - FinancialModelingPrep, Stock Quote (quote): https://site.financialmodelingprep.com/developer/docs/stable/quote
+        - Yahoo Finance, through yfinance, for the tickers the plan does not cover.
 
         Args:
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -2108,7 +2110,8 @@ class Toolkit:
 
         Notes:
             - A ticker that the plan of the key does not cover, or that has no key at all, is taken from Yahoo
-              Finance, which does not publish the earnings announcement.
+              Finance, which does not publish the earnings announcement, unless the source is enforced to
+              Financial Modeling Prep.
 
         As an example:
 
@@ -10078,6 +10081,29 @@ class Toolkit:
 
         return treasury_data
 
+    @staticmethod
+    def _country_names_to_codes(profile: pd.DataFrame) -> pd.DataFrame:
+        """
+        The countries of a profile from Yahoo Finance as the ISO codes the other source gives, which the
+        country equity risk premiums are looked up by.
+
+        Args:
+            profile (pd.DataFrame): The profile with a Country row.
+
+        Returns:
+            pd.DataFrame: The profile with the country names that have a code replaced by it.
+        """
+        from financetoolkit.economics.helpers import COUNTRY_CODES  # noqa: PLC0415
+
+        codes = {name.upper(): code for code, name in COUNTRY_CODES.items()}
+        profile = profile.copy()
+        profile.loc["Country"] = [
+            codes.get(str(country).upper(), country)
+            for country in profile.loc["Country"]
+        ]
+
+        return profile
+
     def _complete_with_yahoo_finance(
         self,
         dataset: str,
@@ -10106,18 +10132,44 @@ class Toolkit:
             if frame.empty or ticker not in frame.columns
         ]
 
-        if not missing:
-            return frame, invalid_tickers
+        # A Toolkit that is set to Financial Modeling Prep is not switched to Yahoo Finance.
+        if not missing or self._enforce_source == "FinancialModelingPrep":
+            if missing and not self._api_key:
+                logger.error(
+                    "The requested data requires the api_key parameter to be set, consider "
+                    "obtaining a key with the following link: https://www.jeroenbouma.com/fmp"
+                )
+            elif missing:
+                logger.warning(
+                    "No %s data is available for %s.", dataset, ", ".join(missing)
+                )
+
+            return frame, invalid_tickers if self._api_key else []
 
         extra, without_data = yfinance_model.get_company_rows(missing, fields)
+        unreachable = [
+            ticker
+            for ticker in missing
+            if ticker not in without_data and ticker not in extra.columns
+        ]
 
         if without_data:
             logger.warning(
                 "No %s data is available for %s.", dataset, ", ".join(without_data)
             )
 
+        if unreachable:
+            logger.warning(
+                "Yahoo Finance could not be reached for the %s of %s.",
+                dataset,
+                ", ".join(unreachable),
+            )
+
         if extra.empty:
-            return frame, missing
+            return frame, without_data
+
+        if "Country" in extra.index:
+            extra = self._country_names_to_codes(extra)
 
         combined = extra if frame.empty else pd.concat([frame, extra], axis=1)
         combined = combined[

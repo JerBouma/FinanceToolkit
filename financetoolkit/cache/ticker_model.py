@@ -157,6 +157,7 @@ def collect_per_ticker(
     ticker_axis: str,
     collector: Callable[[list[str]], Any],
     parameters: dict | None = None,
+    report_missing: bool = True,
 ) -> tuple[pd.DataFrame, list[str]]:
     """
     Retrieve a per-ticker dataset, requesting only the tickers not already cached.
@@ -177,6 +178,8 @@ def collect_per_ticker(
             cached. May return a frame, or a (frame, invalid_tickers) tuple.
         parameters (dict | None): Parameters that change the returned data, such as the
             period or date range the endpoint was queried for.
+        report_missing (bool): Whether a ticker without data is said in a warning. A caller that
+            asks another source for those tickers says the ones that remain itself. Defaults to True.
 
     Returns:
         tuple[pd.DataFrame, list[str]]: The combined frame and the tickers the source
@@ -269,7 +272,7 @@ def collect_per_ticker(
                 ),
             )
             without_data = [ticker for ticker in without_data if ticker not in absent]
-        if without_data:
+        if without_data and report_missing:
             logger.warning(
                 "No %s data is available for %s.",
                 dataset.removesuffix("_selection").replace("_", " "),

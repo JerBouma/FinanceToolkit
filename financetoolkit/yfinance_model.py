@@ -1363,3 +1363,152 @@ def get_commodity_forward_curve(
     forward_curve = forward_curve.sort_index()
 
     return forward_curve
+
+
+# The rows of a quote and of a profile as the Toolkit names them, with the Yahoo Finance fields they come from
+# (the first one that holds a value), so the answer has the same rows whichever source gave it.
+QUOTE_FIELDS = (
+    ("Symbol", ("symbol",)),
+    ("Name", ("longName", "shortName")),
+    ("Price", ("currentPrice", "regularMarketPrice")),
+    ("Change", ("regularMarketChange",)),
+    ("Change %", ("regularMarketChangePercent",)),
+    ("Day Low", ("dayLow", "regularMarketDayLow")),
+    ("Day High", ("dayHigh", "regularMarketDayHigh")),
+    ("Year High", ("fiftyTwoWeekHigh",)),
+    ("Year Low", ("fiftyTwoWeekLow",)),
+    ("Market Capitalization", ("marketCap",)),
+    ("Price Average 50 Days", ("fiftyDayAverage",)),
+    ("Price Average 200 Days", ("twoHundredDayAverage",)),
+    ("Exchange", ("exchange",)),
+    ("Volume", ("regularMarketVolume", "volume")),
+    ("Average Volume", ("averageVolume",)),
+    ("Open", ("open", "regularMarketOpen")),
+    ("Previous Close", ("regularMarketPreviousClose", "previousClose")),
+    ("EPS", ("trailingEps",)),
+    ("PE", ("trailingPE",)),
+    ("Shares Outstanding", ("sharesOutstanding",)),
+    ("Timestamp", ("regularMarketTime",)),
+)
+PROFILE_FIELDS = (
+    ("Symbol", ("symbol",)),
+    ("Price", ("currentPrice", "regularMarketPrice")),
+    ("Beta", ("beta",)),
+    ("Market Capitalization", ("marketCap",)),
+    ("Volume", ("regularMarketVolume", "volume")),
+    ("Average Volume", ("averageVolume",)),
+    ("Last Dividend", ("lastDividendValue",)),
+    ("Change", ("regularMarketChange",)),
+    ("Change %", ("regularMarketChangePercent",)),
+    ("Company Name", ("longName", "shortName")),
+    ("Currency", ("currency",)),
+    ("Exchange", ("exchange",)),
+    ("Exchange Full Name", ("fullExchangeName",)),
+    ("Industry", ("industry",)),
+    ("Website", ("website",)),
+    ("Description", ("longBusinessSummary",)),
+    ("Sector", ("sector",)),
+    ("Country", ("country",)),
+    ("Full Time Employees", ("fullTimeEmployees",)),
+    ("Phone", ("phone",)),
+    ("Address", ("address1",)),
+    ("City", ("city",)),
+    ("State", ("state",)),
+    ("ZIP Code", ("zip",)),
+    ("isEtf", ("isEtf",)),
+    ("isFund", ("isFund",)),
+)
+
+
+def get_info_of_ticker(ticker: str) -> dict | None:
+    """
+    Retrieves everything Yahoo Finance publishes about a ticker in one request: its latest price,
+    trading statistics and company description.
+
+    Args:
+        ticker (str): The ticker to retrieve the information of.
+
+    Returns:
+        dict | None: The fields of the ticker, empty when Yahoo Finance does not know it and None when
+        it could not be reached.
+    """
+    try:
+        with quiet_yfinance():
+            information = yf.Ticker(to_yahoo_finance_symbol(ticker)).get_info() or {}
+    except (
+        OSError,
+        IndexError,
+        AttributeError,
+        KeyError,
+        TypeError,
+        ValueError,
+        yf.exceptions.YFException,
+    ) as error:
+        report_failed_request(error)
+        return None
+
+    # A symbol Yahoo Finance does not know still answers with a few fields, such as the trailing PEG ratio.
+    if not any(
+        information.get(field) is not None
+        for field in ("regularMarketPrice", "currentPrice", "longName")
+    ):
+        return {}
+
+    return information
+
+
+def get_company_rows(
+    tickers: list[str], fields: tuple[tuple[str, tuple[str, ...]], ...]
+) -> tuple[pd.DataFrame, list[str]]:
+    """
+    A table of company rows with the tickers as columns, from Yahoo Finance.
+
+    Args:
+        tickers (list[str]): The tickers to retrieve.
+        fields (tuple): The rows, each the Toolkit's name of the row and the Yahoo Finance fields it comes
+            from, the first one that holds a value.
+
+    Returns:
+        tuple[pd.DataFrame, list[str]]: The table, with a row empty for a ticker that does not have it,
+        and the tickers Yahoo Finance does not know. A ticker it could not be reached for is in neither.
+        The daily change is a decimal (0.0125 is +1.25%).
+    """
+    results = helpers.run_in_parallel(
+        get_info_of_ticker, [(ticker,) for ticker in tickers]
+    )
+    columns: dict[str, pd.Series] = {}
+    without_data: list[str] = []
+
+    for ticker, found in zip(tickers, results, strict=True):
+        if found is None:
+            continue
+
+        if not found:
+            without_data.append(ticker)
+            continue
+
+        # The marks the Portfolio tells a stock from a fund by, as the other source gives them.
+        information = {
+            **found,
+            "isEtf": found.get("quoteType") == "ETF",
+            "isFund": found.get("quoteType") == "MUTUALFUND",
+        }
+        values = {
+            row: next(
+                (information[key] for key in keys if information.get(key) is not None),
+                np.nan,
+            )
+            for row, keys in fields
+        }
+        # Yahoo Finance quotes the change in percent, as the other source does.
+        if pd.notna(values.get("Change %", np.nan)):
+            values["Change %"] = round(float(values["Change %"]) / 100, 10)
+
+        columns[ticker] = pd.Series(values, dtype=object)
+
+    if not columns:
+        return pd.DataFrame(), without_data
+
+    record_source(policy_model.YAHOO_FINANCE)
+
+    return pd.DataFrame(columns).loc[[row for row, _ in fields]], without_data

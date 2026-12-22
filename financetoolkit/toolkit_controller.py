@@ -12,7 +12,12 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import pandas as pd
 
-from financetoolkit import currencies_model, earnings_model, finra_model
+from financetoolkit import (
+    currencies_model,
+    earnings_model,
+    finra_model,
+    yfinance_model,
+)
 from financetoolkit.cache import cache_controller, policy_model, ticker_model
 from financetoolkit.discovery.discovery_model import (
     search_crypto_news as _search_crypto_news,
@@ -684,10 +689,12 @@ class Toolkit:
 
         self._progress_bar = progress_bar
 
+        # The profile and the quote also come from Yahoo Finance, so they exist without a key.
+        self._profile: pd.DataFrame = pd.DataFrame()
+        self._quote: pd.DataFrame = pd.DataFrame()
+
         if self._api_key or self._use_cached_data:
             # Initialize attributes to empty DataFrames
-            self._profile: pd.DataFrame = pd.DataFrame()
-            self._quote: pd.DataFrame = pd.DataFrame()
             self._rating: pd.DataFrame = pd.DataFrame()
             self._analyst_estimates: pd.DataFrame = pd.DataFrame()
             self._analyst_estimates_growth: pd.DataFrame = pd.DataFrame()
@@ -2001,6 +2008,7 @@ class Toolkit:
         Data source:
         - FinancialModelingPrep, Company Profile Data (profile):
           https://site.financialmodelingprep.com/developer/docs/stable/profile-symbol
+        - Yahoo Finance, through yfinance, for the tickers the plan does not cover.
 
         Args:
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -2010,6 +2018,11 @@ class Toolkit:
 
         Returns:
             pd.DataFrame: The profile per ticker, with the profile items as the index.
+
+        Notes:
+            - A ticker that the plan of the key does not cover, or that has no key at all, is taken from Yahoo
+              Finance, which does not publish every row (the ISIN, the CIK, the DCF and the IPO date are left
+              out), unless the source is enforced to Financial Modeling Prep.
 
         As an example:
 
@@ -2036,27 +2049,24 @@ class Toolkit:
         | ISIN     | NL0010273215   | DE0007164600           | FR0000121014 |
         | Beta     | 1.302          | 0.775                  | 0.879        |
         """
-        if not self._api_key:
-            logger.error(
-                "The requested data requires the api_key parameter to be set, consider "
-                "obtaining a key with the following link: "
-                "https://www.jeroenbouma.com/fmp"
-                "\nThe free plan allows for 250 requests per day, a limit of 5 years and has no "
-                "quarterly data. Consider upgrading your plan. You can get 15% off by using the "
-                "above affiliate link which also supports the project."
-            )
-            return None
-
         if self._profile.empty:
-            self._profile, self._invalid_tickers = self._collect_per_ticker(
-                dataset="profile",
-                tickers=self._tickers,
-                ticker_axis=ticker_model.TICKER_ON_COLUMNS,
-                collector=lambda tickers: _get_profile(
-                    tickers=tickers,
-                    api_key=self._api_key,
-                    user_subscription=self._fmp_plan,
-                ),
+            if self._api_key:
+                self._profile, self._invalid_tickers = self._collect_per_ticker(
+                    dataset="profile",
+                    tickers=self._tickers,
+                    ticker_axis=ticker_model.TICKER_ON_COLUMNS,
+                    collector=lambda tickers: _get_profile(
+                        tickers=tickers,
+                        api_key=self._api_key,
+                        user_subscription=self._fmp_plan,
+                    ),
+                    report_missing=False,
+                )
+            self._profile, self._invalid_tickers = self._complete_with_yahoo_finance(
+                "profile",
+                self._profile,
+                self._invalid_tickers,
+                yfinance_model.PROFILE_FIELDS,
             )
             self._profile = self._convert_at_latest_rate(
                 self._profile,
@@ -2094,6 +2104,7 @@ class Toolkit:
 
         Data source:
         - FinancialModelingPrep, Stock Quote (quote): https://site.financialmodelingprep.com/developer/docs/stable/quote
+        - Yahoo Finance, through yfinance, for the tickers the plan does not cover.
 
         Args:
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -2103,6 +2114,11 @@ class Toolkit:
 
         Returns:
             pd.DataFrame: The quote per ticker, with the quote items as the index.
+
+        Notes:
+            - A ticker that the plan of the key does not cover, or that has no key at all, is taken from Yahoo
+              Finance, which does not publish the earnings announcement, unless the source is enforced to
+              Financial Modeling Prep.
 
         As an example:
 
@@ -2127,27 +2143,24 @@ class Toolkit:
         | Year High | 414.6  | 633.29 | 387.49 |
         | Year Low  | 293.89 | 464.52 | 290.97 |
         """
-        if not self._api_key:
-            logger.error(
-                "The requested data requires the api_key parameter to be set, consider "
-                "obtaining a key with the following link: "
-                "https://www.jeroenbouma.com/fmp"
-                "\nThe free plan allows for 250 requests per day, a limit of 5 years and has no "
-                "quarterly data. Consider upgrading your plan. You can get 15% off by using the "
-                "above affiliate link which also supports the project."
-            )
-            return None
-
         if self._quote.empty:
-            self._quote, self._invalid_tickers = self._collect_per_ticker(
-                dataset="quote",
-                tickers=self._tickers,
-                ticker_axis=ticker_model.TICKER_ON_COLUMNS,
-                collector=lambda tickers: _get_quote(
-                    tickers=tickers,
-                    api_key=self._api_key,
-                    user_subscription=self._fmp_plan,
-                ),
+            if self._api_key:
+                self._quote, self._invalid_tickers = self._collect_per_ticker(
+                    dataset="quote",
+                    tickers=self._tickers,
+                    ticker_axis=ticker_model.TICKER_ON_COLUMNS,
+                    collector=lambda tickers: _get_quote(
+                        tickers=tickers,
+                        api_key=self._api_key,
+                        user_subscription=self._fmp_plan,
+                    ),
+                    report_missing=False,
+                )
+            self._quote, self._invalid_tickers = self._complete_with_yahoo_finance(
+                "quote",
+                self._quote,
+                self._invalid_tickers,
+                yfinance_model.QUOTE_FIELDS,
             )
             self._quote = self._convert_at_latest_rate(
                 self._quote,
@@ -10241,6 +10254,103 @@ class Toolkit:
 
         return treasury_data
 
+    @staticmethod
+    def _country_names_to_codes(profile: pd.DataFrame) -> pd.DataFrame:
+        """
+        The countries of a profile from Yahoo Finance as the ISO codes the other source gives, which the
+        country equity risk premiums are looked up by.
+
+        Args:
+            profile (pd.DataFrame): The profile with a Country row.
+
+        Returns:
+            pd.DataFrame: The profile with the country names that have a code replaced by it.
+        """
+        from financetoolkit.economics.helpers import COUNTRY_CODES  # noqa: PLC0415
+
+        codes = {name.upper(): code for code, name in COUNTRY_CODES.items()}
+        profile = profile.copy()
+        profile.loc["Country"] = [
+            codes.get(str(country).upper(), country)
+            for country in profile.loc["Country"]
+        ]
+
+        return profile
+
+    def _complete_with_yahoo_finance(
+        self,
+        dataset: str,
+        frame: pd.DataFrame,
+        invalid_tickers: list[str],
+        fields: tuple[tuple[str, tuple[str, ...]], ...],
+    ) -> tuple[pd.DataFrame, list[str]]:
+        """
+        Add the tickers the main source holds nothing for (a key without a plan for them, a daily
+        limit that is reached, no key at all) from Yahoo Finance, so a quote or profile does not stop
+        where the statements and the prices carry on.
+
+        Args:
+            dataset (str): The name of the dataset for the warning, such as "quote".
+            frame (pd.DataFrame): The rows with the tickers that were found as columns.
+            invalid_tickers (list[str]): The tickers the main source reported without data.
+            fields (tuple): The rows to take from Yahoo Finance, see `yfinance_model.QUOTE_FIELDS`.
+
+        Returns:
+            tuple[pd.DataFrame, list[str]]: The rows with the tickers Yahoo Finance gave added, and the
+            tickers that remain without data.
+        """
+        missing = [
+            ticker
+            for ticker in self._tickers
+            if frame.empty or ticker not in frame.columns
+        ]
+
+        # A Toolkit that is set to Financial Modeling Prep is not switched to Yahoo Finance.
+        if not missing or self._enforce_source == "FinancialModelingPrep":
+            if missing and not self._api_key:
+                logger.error(
+                    "The requested data requires the api_key parameter to be set, consider "
+                    "obtaining a key with the following link: https://www.jeroenbouma.com/fmp"
+                )
+            elif missing:
+                logger.warning(
+                    "No %s data is available for %s.", dataset, ", ".join(missing)
+                )
+
+            return frame, invalid_tickers if self._api_key else []
+
+        extra, without_data = yfinance_model.get_company_rows(missing, fields)
+        unreachable = [
+            ticker
+            for ticker in missing
+            if ticker not in without_data and ticker not in extra.columns
+        ]
+
+        if without_data:
+            logger.warning(
+                "No %s data is available for %s.", dataset, ", ".join(without_data)
+            )
+
+        if unreachable:
+            logger.warning(
+                "Yahoo Finance could not be reached for the %s of %s.",
+                dataset,
+                ", ".join(unreachable),
+            )
+
+        if extra.empty:
+            return frame, without_data
+
+        if "Country" in extra.index:
+            extra = self._country_names_to_codes(extra)
+
+        combined = extra if frame.empty else pd.concat([frame, extra], axis=1)
+        combined = combined[
+            [ticker for ticker in self._tickers if ticker in combined.columns]
+        ]
+
+        return combined, without_data
+
     def _collect_per_ticker(
         self,
         dataset: str,
@@ -10248,6 +10358,7 @@ class Toolkit:
         ticker_axis: str,
         collector: Callable[[list[str]], Any],
         parameters: dict | None = None,
+        report_missing: bool = True,
     ) -> tuple[pd.DataFrame, list[str]]:
         """
         Retrieve a per-ticker dataset, requesting only the tickers not already cached.
@@ -10266,6 +10377,8 @@ class Toolkit:
                 cached. May return a frame, or a (frame, invalid_tickers) tuple.
             parameters (dict | None): Parameters that change the returned data, such as
                 the period or date range the endpoint was queried for.
+            report_missing (bool): Whether a ticker without data is said in a warning.
+                Defaults to True.
 
         Returns:
             tuple[pd.DataFrame, list[str]]: The combined frame and the tickers the
@@ -10279,6 +10392,7 @@ class Toolkit:
             ticker_axis=ticker_axis,
             collector=collector,
             parameters=parameters,
+            report_missing=report_missing,
         )
 
     def get_cache_contents(

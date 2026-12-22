@@ -6,7 +6,12 @@ from typing import Literal
 
 import pandas as pd
 
-from financetoolkit.helpers import check_trailing, trailing_mean, trailing_sum
+from financetoolkit.helpers import (
+    check_trailing,
+    slice_periods,
+    trailing_mean,
+    trailing_sum,
+)
 from financetoolkit.models.profitability import dupont_model, growth_model
 from financetoolkit.ratios import profitability_model, valuation_model
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
@@ -248,7 +253,9 @@ class ProfitabilityModels:
 
         if standardize:
             dupont_analysis = calculate_standardization(
-                dataset=dupont_analysis.loc[:, self._start_date : self._end_date],
+                dataset=slice_periods(
+                    dupont_analysis, self._start_date, self._end_date
+                ),
                 rounding=rounding if rounding is not None else self._rounding,
                 axis="columns",
             )
@@ -256,7 +263,7 @@ class ProfitabilityModels:
         if len(self._tickers) == 1:
             dupont_analysis = dupont_analysis.droplevel(level=0)
 
-        return dupont_analysis.loc[:, self._start_date : self._end_date]
+        return slice_periods(dupont_analysis, self._start_date, self._end_date)
 
     @handle_errors
     def get_nissim_penman_decomposition(
@@ -496,9 +503,9 @@ class ProfitabilityModels:
 
         if standardize:
             nissim_penman_decomposition = calculate_standardization(
-                dataset=nissim_penman_decomposition.loc[
-                    :, self._start_date : self._end_date
-                ],
+                dataset=slice_periods(
+                    nissim_penman_decomposition, self._start_date, self._end_date
+                ),
                 rounding=rounding if rounding is not None else self._rounding,
                 axis="columns",
             )
@@ -506,7 +513,9 @@ class ProfitabilityModels:
         if len(self._tickers) == 1:
             nissim_penman_decomposition = nissim_penman_decomposition.droplevel(level=0)
 
-        return nissim_penman_decomposition.loc[:, self._start_date : self._end_date]
+        return slice_periods(
+            nissim_penman_decomposition, self._start_date, self._end_date
+        )
 
     @handle_errors
     @transform_result
@@ -696,7 +705,7 @@ class ProfitabilityModels:
         )
 
         decomposition = apply_rounding(
-            decomposition.loc[:, self._start_date : self._end_date],
+            slice_periods(decomposition, self._start_date, self._end_date),
             rounding if rounding is not None else self._rounding,
         ).dropna(how="all", axis=1)
 

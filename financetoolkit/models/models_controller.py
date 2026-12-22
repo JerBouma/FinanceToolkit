@@ -7,7 +7,7 @@ from functools import cached_property
 
 import pandas as pd
 
-from financetoolkit.helpers import LazyDict, check_trailing, trailing_sum
+from financetoolkit.helpers import LazyDict, check_trailing, slice_periods, trailing_sum
 from financetoolkit.models import helpers
 from financetoolkit.models.constraints.constraints_controller import ConstraintsModels
 from financetoolkit.models.distress.distress_controller import DistressModels
@@ -588,7 +588,7 @@ class ModelsBase:
         combined = apply_rounding(
             combined, rounding if rounding is not None else self._rounding
         )
-        return combined.loc[:, self._start_date : self._end_date]
+        return slice_periods(combined, self._start_date, self._end_date)
 
 
 # ruff: noqa: E501

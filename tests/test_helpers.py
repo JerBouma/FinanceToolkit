@@ -1329,6 +1329,38 @@ def test_common_size_statement_has_no_shares_of_a_base_that_is_not_positive():
     assert shares.iloc[0, 1:].isna().all()
 
 
+def test_latest_period_values_takes_the_latest_period_of_each_ticker():
+    """A ticker that has not reported the newest period is shown with its own latest one."""
+    periods = pd.period_range("2025Q1", periods=3, freq="Q")
+    statement = pd.DataFrame(
+        [[1.0, 2.0, 3.0], [10.0, 20.0, np.nan], [5.0, np.nan, np.nan]],
+        index=pd.MultiIndex.from_tuples(
+            [("AAA", "Revenue"), ("BBB", "Revenue"), ("BBB", "Net Income")]
+        ),
+        columns=periods,
+    )
+
+    values, latest = helpers.latest_period_values(statement)
+
+    assert latest == {"AAA": periods[2], "BBB": periods[1]}
+    assert values.iloc[:, 0].tolist()[0] == 3.0
+    assert values.loc[("BBB", "Revenue")].iloc[0] == 20.0
+    assert np.isnan(values.loc[("BBB", "Net Income")].iloc[0])
+
+
+def test_latest_period_values_without_data_is_empty():
+    statement = pd.DataFrame(
+        [[np.nan, np.nan]],
+        index=pd.MultiIndex.from_tuples([("AAA", "Revenue")]),
+        columns=pd.period_range("2025Q1", periods=2, freq="Q"),
+    )
+
+    values, latest = helpers.latest_period_values(statement)
+
+    assert values.empty
+    assert latest == {}
+
+
 def test_slice_periods_sorts_periods_that_come_out_of_order():
     """Frames built from statements covering different periods can hold their periods out of order."""
     periods = pd.PeriodIndex(["2022", "2023", "2021"], freq="Y")

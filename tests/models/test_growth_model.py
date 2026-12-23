@@ -222,6 +222,32 @@ def test_get_rule_of_40():
     assert growth_model.get_rule_of_40(0.3, 0.12) == pytest.approx(0.42)
 
 
+def test_get_magic_number_by_hand():
+    # Revenue from 100 to 110, 105, 100 and 95 in a quarter, times four.
+    new_revenue = pd.Series([40.0, 20.0, 0.0, -20.0, 40.0])
+    expenses = pd.Series([50.0, 50.0, 50.0, 50.0, 0.0])
+
+    magic_number = growth_model.get_magic_number(new_revenue, expenses)
+    assert magic_number[:4].tolist() == pytest.approx([0.8, 0.4, 0.0, -0.4])
+    # Without expenses there is nothing to divide by: NaN and not infinite.
+    assert np.isnan(magic_number[4])
+
+
+def test_get_selling_and_marketing_payback_period_by_hand():
+    new_revenue = pd.Series([40.0, 0.0, -20.0, 40.0, 40.0, -20.0])
+    gross_margin = pd.Series([0.8, 0.8, 0.8, -0.1, 0.8, -0.1])
+    expenses = pd.Series([50.0, 50.0, 50.0, 50.0, 0.0, 50.0])
+
+    payback_period = growth_model.get_selling_and_marketing_payback_period(
+        new_revenue, gross_margin, expenses
+    )
+    # 50 is earned back by a gross profit of 40 * 0.8 = 32 a year, in 18.75 months.
+    assert payback_period[0] == pytest.approx(18.75)
+    # Flat or shrinking revenue, a negative margin (also with shrinking revenue, where the two
+    # signs cancel) and no expenses have no payback.
+    assert payback_period[1:].isna().all()
+
+
 def test_the_analyst_growth_forecast_by_hand():
     years = pd.period_range("2022", "2028", freq="Y")
     reported = pd.Series([2.0, 2.2, 2.5, np.nan, np.nan, np.nan, np.nan], index=years)

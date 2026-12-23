@@ -248,6 +248,19 @@ def test_get_selling_and_marketing_payback_period_by_hand():
     assert payback_period[1:].isna().all()
 
 
+def test_get_calculated_billings_as_companies_report_them():
+    # In thousands of dollars, from the Form 10-K of Smartsheet (fiscal 2024, 2023 and 2022) and
+    # Anaplan (fiscal 2022 and 2021), which publish the calculated billings with their inputs.
+    revenue = pd.Series([958338, 766915, 550832, 592176, 447755])
+    deferred_revenue = pd.Series([570455, 459729, 334662, 382153, 295543])
+    beginning = pd.Series([459729, 334662, 223997, 295543, 220208])
+
+    billings = growth_model.get_calculated_billings(
+        revenue, deferred_revenue, beginning
+    )
+    assert billings.tolist() == [1069064, 891982, 661497, 678786, 523090]
+
+
 def test_the_analyst_growth_forecast_by_hand():
     years = pd.period_range("2022", "2028", freq="Y")
     reported = pd.Series([2.0, 2.2, 2.5, np.nan, np.nan, np.nan, np.nan], index=years)

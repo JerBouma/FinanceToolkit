@@ -95,6 +95,21 @@ def test_get_bond_equivalent_yield_type_error():
         )
 
 
+@pytest.mark.parametrize("days_to_maturity", [183, 364, 730])
+def test_get_bond_equivalent_yield_beyond_half_a_year_solves_the_semiannual_price(
+    days_to_maturity,
+):
+    # Treasury convention: a bill over half a year is priced as if its yield were compounded
+    # semiannually, so 1 / price = 1 + 2 a x + (2 a - 1) x^2 with x = yield / 2 and a = days / 365.
+    discount_yield = 0.05
+    bey = bond_model.get_bond_equivalent_yield(discount_yield, days_to_maturity)
+    price = 1 - discount_yield * days_to_maturity / 360
+    a = days_to_maturity / 365
+    x = bey / 2
+
+    assert 1 / price == pytest.approx(1 + 2 * a * x + (2 * a - 1) * x * x, rel=1e-12)
+
+
 def test_get_key_rate_duration(recorder):
     spot_rates = pd.Series({1: 0.03, 2: 0.035, 3: 0.04, 5: 0.045, 7: 0.048, 10: 0.05})
     recorder.capture(

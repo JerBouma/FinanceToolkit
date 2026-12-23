@@ -80,6 +80,20 @@ def test_style_analysis_recovers_the_mix():
     assert result["Selection Return"] == pytest.approx(0.012, abs=0.006)
 
 
+def test_style_weights_are_exact_for_a_noise_free_mix():
+    # Sharpe (1992) minimises the variance of the tracking difference, which is zero at the
+    # weights the fund was built from, so the weights come back exactly (up to the optimiser).
+    rng = np.random.default_rng(7)
+    styles = pd.DataFrame(
+        rng.normal(0.006, 0.04, (120, 3)), columns=["Growth", "Value", "Bonds"]
+    )
+    fund = 0.55 * styles["Growth"] + 0.45 * styles["Bonds"]
+
+    weights = performance_model.get_style_weights(fund, styles)
+
+    assert weights.to_numpy() == pytest.approx([0.55, 0.0, 0.45], abs=1e-7)
+
+
 def test_style_analysis_on_the_toolkit(performance_module):
     result = performance_module.get_style_analysis("MSFT, Benchmark", period="weekly")
 

@@ -840,9 +840,15 @@ def test_event_study():
     np.testing.assert_allclose(
         result["cumulative_abnormal_return"], abnormal.sum(), rtol=1e-9
     )
+    # var(CAR) = sigma^2 * (L2 + s'(X'X)^-1 s), s = (L2, sum of the event-window market returns) (MacKinlay, 1997)
+    design = sm.add_constant(market.iloc[estimation].to_numpy())
+    event_sum = np.array([len(abnormal), market.iloc[window].sum()])
+    car_variance = market_model.mse_resid * (
+        len(abnormal) + event_sum @ np.linalg.inv(design.T @ design) @ event_sum
+    )
     np.testing.assert_allclose(
         result["car_t_statistic"],
-        abnormal.sum() / np.sqrt(len(abnormal) * market_model.mse_resid),
+        abnormal.sum() / np.sqrt(car_variance),
         rtol=1e-9,
     )
 

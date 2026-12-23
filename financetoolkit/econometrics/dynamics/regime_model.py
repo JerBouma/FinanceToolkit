@@ -15,6 +15,15 @@ from financetoolkit.utilities.error_model import InvalidArgumentError, check_opt
 SCALE = 100.0
 # The seed of the random search for starting values, so a fit is reproducible.
 SEARCH_SEED = 0
+# Without a switching variance the local search can stop at a fit whose regime means lie close
+# together, so one more search draws the starting means from a window this many standard
+# deviations wide (plus or minus half of it) around the default start.
+WIDE_MEAN_SCALE = 10.0
+# The random starts of the wide search.
+WIDE_SEARCH_REPS = 20
+# A fit of the wide search is kept only if every regime holds at least this share of the periods,
+# so that search adds no regime of a single observation or a few outliers.
+MINIMUM_REGIME_SHARE = 0.05
 
 
 def get_markov_regime_switching(
@@ -38,7 +47,13 @@ def get_markov_regime_switching(
     switching variance).
 
     The random search for starting values runs from a fixed seed, so the same series always
-    gives the same fit; the caller's random state is restored afterwards.
+    gives the same fit; the caller's random state is restored afterwards. Two searches are
+    run: the statsmodels default, with 0 and with 20 random starts. Without a switching
+    variance a third search, with 20 random starts whose regime means are drawn from a window
+    10 standard deviations of the series wide, is also run, as the means of a local optimum
+    can lie close together. Its fit is kept only if its log-likelihood is finite and higher than
+    the best of the others and every regime's expected share of the periods, the mean of its
+    smoothed probabilities, is at least 5%; otherwise the best of the other fits is used.
 
     For more information, see the following paper:
 
@@ -111,6 +126,34 @@ def get_markov_regime_switching(
                     fits.append(model.fit(search_reps=search, disp=False))
                 except (ValueError, RuntimeError, np.linalg.LinAlgError):
                     continue
+        # A fit whose log-likelihood is NaN cannot be compared, so it is left out.
+        fits = [result for result in fits if np.isfinite(result.llf)]
+        if not switching_variance:
+            wide_scale = WIDE_MEAN_SCALE * np.std(values.to_numpy(dtype=float) * SCALE)
+            scale = np.array(
+                [
+                    wide_scale if name.startswith("const") else 1.0
+                    for name in model.param_names
+                ]
+            )
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                try:
+                    wide = model.fit(
+                        search_reps=WIDE_SEARCH_REPS, disp=False, search_scale=scale
+                    )
+                except (ValueError, RuntimeError, np.linalg.LinAlgError):
+                    wide = None
+            if (
+                wide is not None
+                and np.isfinite(wide.llf)
+                and (not fits or wide.llf > max(result.llf for result in fits))
+                and np.min(
+                    np.mean(np.asarray(wide.smoothed_marginal_probabilities), axis=0)
+                )
+                >= MINIMUM_REGIME_SHARE
+            ):
+                fits.append(wide)
     finally:
         np.random.set_state(random_state)
     if not fits:

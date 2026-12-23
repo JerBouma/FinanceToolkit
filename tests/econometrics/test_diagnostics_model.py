@@ -1173,9 +1173,16 @@ def test_variance_ratio_extensions():
         for q in (2, 4, 8, 16)
     )
     assert chow_denning["Chow-Denning Statistic"] == pytest.approx(largest)
-    assert chow_denning["P-Value"] == pytest.approx(
-        1 - (2 * stats.norm.cdf(largest) - 1) ** 4
+    # The horizons overlap, so the p-value is the maximum modulus of correlated normals: a
+    # Monte Carlo with the correlation of the robust statistics agrees within simulation error.
+    correlation = diagnostics_model._horizon_correlation(
+        returns.to_numpy(), diagnostics_model.CHOW_DENNING_HORIZONS
     )
+    draws = np.random.default_rng(0).multivariate_normal(
+        np.zeros(4), correlation, size=400_000
+    )
+    simulated_p_value = 1 - np.mean(np.max(np.abs(draws), axis=1) <= largest)
+    assert chow_denning["P-Value"] == pytest.approx(simulated_p_value, abs=0.01)
 
     # Wright (2000): under independence the rank statistic is close to standard normal, and
     # it rejects for an autocorrelated series.
@@ -1235,3 +1242,76 @@ def test_level_percentile_matches_scipy_percentileofscore():
     result = diagnostics_model.get_level_significance(PERCENTILE_VALUES)
 
     assert result["Percentile"] == pytest.approx(15.789473684210527 / 100, rel=1e-12)
+
+
+def test_chow_denning_p_value_is_the_studentized_maximum_modulus():
+    # The horizons overlap, so their statistics are correlated. The p-value of 0.2224 is the
+    # Monte Carlo probability (2 million draws, seed 0) of a maximum modulus above the
+    # statistic 1.6508672 under the correlation of the robust statistics of the horizons 2, 4,
+    # 8 and 16. The independence (Sidak) approximation gave 0.3403.
+    rng = np.random.default_rng(3)
+    returns = pd.Series(
+        rng.standard_t(5, 500) * 0.01, index=pd.bdate_range("2019-01-01", periods=500)
+    )
+
+    result = diagnostics_model.get_chow_denning_test(returns)
+
+    assert result["Chow-Denning Statistic"] == pytest.approx(1.6508672316, rel=1e-9)
+    assert result["P-Value"] == pytest.approx(0.2224, abs=0.002)
+    assert result["Horizon"] == 2
+
+
+def test_wright_sign_test_does_not_depend_on_a_shift_of_the_returns():
+    # S1 takes the sign of each return from the median, so adding a drift to every return
+    # leaves the signs, and the statistic, unchanged.
+    rng = np.random.default_rng(5)
+    returns = pd.Series(rng.standard_t(4, 300) * 0.01)
+
+    plain = diagnostics_model.get_wright_variance_ratio_test(
+        returns, q=5, method="wright_sign"
+    )
+    shifted = diagnostics_model.get_wright_variance_ratio_test(
+        returns + 0.02, q=5, method="wright_sign"
+    )
+
+    assert shifted["Wright S1 Statistic"] == pytest.approx(plain["Wright S1 Statistic"])
+    assert shifted["Variance Ratio"] == pytest.approx(plain["Variance Ratio"])
+
+
+def test_wright_rank_variance_ratio_is_the_lo_mackinlay_ratio_of_the_ranks():
+    # Wright's R1 is the Lo and MacKinlay (1988) variance ratio of the ranks, so the two
+    # estimators agree on the same series.
+    rng = np.random.default_rng(7)
+    returns = pd.Series(rng.standard_t(5, 250) * 0.01)
+    ranks = pd.Series(returns.rank().to_numpy())
+
+    wright = diagnostics_model.get_wright_variance_ratio_test(
+        returns, q=4, method="wright_rank"
+    )
+    lo_mackinlay = diagnostics_model.get_variance_ratio_test(ranks, q=4)
+
+    assert wright["Variance Ratio"] == pytest.approx(
+        lo_mackinlay["Variance Ratio"], rel=1e-9
+    )
+
+
+def test_wright_sign_counts_the_median_return_as_below():
+    # For an odd number of returns one of them is the median, and a sign is +1 or -1.
+    returns = pd.Series([3.0, -1.0, 2.0, 0.5, -2.0, 4.0, -3.0, 1.0, 0.0])
+    signs = np.where(returns > returns.median(), 1.0, -1.0)
+
+    result = diagnostics_model.get_wright_variance_ratio_test(
+        returns, q=2, method="wright_sign"
+    )
+
+    assert result["Wright S1 Statistic"] == pytest.approx(
+        float(diagnostics_model.get_wright_statistics(signs[None, :], 2)[0])
+    )
+
+
+@pytest.mark.parametrize("shape", [2.0, 1.5])
+def test_student_t_raw_moments_of_a_shape_without_a_variance(shape):
+    moments = garch_model.get_standardized_raw_moments("t", (shape,), 4)
+
+    assert moments[0] == 1.0
+    assert np.isnan(moments[2]) and np.isnan(moments[4])

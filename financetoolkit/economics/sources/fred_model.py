@@ -4,6 +4,7 @@ __docformat__ = "google"
 
 import pandas as pd
 
+from financetoolkit import helpers
 from financetoolkit.cache import policy_model
 from financetoolkit.fixedincome.sources.fred_model import (
     fetch_single_series,
@@ -144,7 +145,8 @@ def _get_cleveland_fed_series(
     data.index = pd.PeriodIndex(data.index.to_timestamp(), freq="M")
     data.index.name = None
 
-    return data.dropna(how="all")
+    # A month FRED does not publish stays empty, so the months after it keep their place.
+    return helpers.trim_empty_ends(data)
 
 
 def get_underlying_inflation_index(
@@ -262,7 +264,8 @@ def get_household_survey(start_date: str, end_date: str, api_key: str) -> pd.Dat
     data.index = pd.PeriodIndex(data.index.to_timestamp(), freq="M")
     data.index.name = None
 
-    return data.dropna(how="all")
+    # A month FRED does not publish stays empty, so the months after it keep their place.
+    return helpers.trim_empty_ends(data)
 
 
 def get_job_openings_rate(start_date: str, end_date: str, api_key: str) -> pd.DataFrame:
@@ -451,7 +454,7 @@ def get_industrial_production_index(
 
     Returns:
         pd.DataFrame: A single-column ("United States") DataFrame of the monthly
-            Industrial Production Index (2017 = 100), seasonally adjusted.
+            Industrial Production Index (2022 = 100), seasonally adjusted.
     """
     return _get_fred_series("INDPRO", start_date, end_date, api_key)
 
@@ -660,7 +663,11 @@ NATIONAL_ACTIVITY_SERIES = {
 
 
 def _get_chicago_fed_series(
-    series: dict[str, str], start_date: str, end_date: str, api_key: str
+    series: dict[str, str],
+    start_date: str,
+    end_date: str,
+    api_key: str,
+    monthly: bool = False,
 ) -> pd.DataFrame:
     """
     Retrieve Chicago Fed series from FRED, named by their column and with the Chicago Fed
@@ -688,7 +695,8 @@ def _get_chicago_fed_series(
     ]
     data.index.name = None
 
-    return data.dropna(how="all")
+    # A monthly series keeps the months FRED skipped as empty rows, so the next month stays where it is.
+    return helpers.trim_empty_ends(data) if monthly else data.dropna(how="all")
 
 
 def get_financial_conditions_index(
@@ -733,7 +741,7 @@ def get_national_activity_index(
         at trend), indexed by month.
     """
     data = _get_chicago_fed_series(
-        NATIONAL_ACTIVITY_SERIES, start_date, end_date, api_key
+        NATIONAL_ACTIVITY_SERIES, start_date, end_date, api_key, monthly=True
     )
 
     if not data.empty:

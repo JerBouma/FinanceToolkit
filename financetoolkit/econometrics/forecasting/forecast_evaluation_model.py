@@ -287,7 +287,11 @@ def get_volatility_forecast(
             Defaults to 21.
 
     Returns:
-        pd.Series | pd.DataFrame: The Variance forecast for each period, shaped like `returns`.
+        pd.Series | pd.DataFrame: The Variance forecast for each period with a return. The EWMA and rolling
+        forecasts cover the non-missing returns. The GARCH-family forecasts start with the first fit, so they
+        are shorter than the non-missing returns by `garch_window_size` - 1, and every period is NaN when
+        there are fewer returns than `garch_window_size`. A DataFrame has one column per asset, on the
+        periods of all assets.
     """
     if isinstance(returns, pd.DataFrame):
         return pd.DataFrame(
@@ -1260,7 +1264,9 @@ def get_directional_accuracy_test(
     The Pesaran-Timmermann test compares the share of correctly predicted signs with the share
     expected if the forecast and the actual signs were independent:
 
-    - P = (1 / n) Σ 1{forecast_t · actual_t > 0}, P_y = (1 / n) Σ 1{actual_t > 0}, P_x = (1 / n) Σ 1{forecast_t > 0}
+    - P = (1 / n) Σ 1{1{actual_t > 0} = 1{forecast_t > 0}}
+    - P_y = (1 / n) Σ 1{actual_t > 0}
+    - P_x = (1 / n) Σ 1{forecast_t > 0}
     - P* = P_y P_x + (1 - P_y) (1 - P_x)
     - V(P) = P* (1 - P*) / n
     - V(P*) = (2 P_y - 1)^2 P_x (1 - P_x) / n + (2 P_x - 1)^2 P_y (1 - P_y) / n + 4 P_y P_x (1 - P_y) (1 - P_x) / n^2
@@ -1276,6 +1282,10 @@ def get_directional_accuracy_test(
     - p = (1 + (1 / n) Σ sign(forecast_t)) / 2
     - V = 4 p (1 - p) Σ (actual_t - mean(actual))^2 / n^2
     - Statistic = (A - B) / √V
+
+    A value counts as positive only above zero, so under the Pesaran-Timmermann test a zero forecast with a negative
+    or a zero actual is a hit. The Anatolyev-Gerko test uses the signs of the values, where zero is its own sign. On
+    series with many exact zeros this convention can change the result considerably.
 
     Both statistics are standard normal under the null hypothesis of no directional
     predictability, and the p-value is one-sided, P(N(0, 1) > Statistic), since only a forecast
@@ -1324,7 +1334,10 @@ def get_directional_accuracy_test(
     y = aligned.iloc[:, 0].to_numpy(dtype=float)
     x = aligned.iloc[:, 1].to_numpy(dtype=float)
     n = len(y)
-    accuracy = float(np.mean(x * y > 0)) if n else np.nan
+    # Pesaran-Timmermann count a hit when the actual and the forecast are on the same side of zero,
+    # the sign convention of the statistic below; a zero actual and a zero forecast agree.
+    hits = (y > 0) == (x > 0) if method == "pesaran_timmermann" else x * y > 0
+    accuracy = float(np.mean(hits)) if n else np.nan
 
     statistic = np.nan
     if n >= MINIMUM_OBSERVATIONS_FOR_DIRECTIONAL_TEST:

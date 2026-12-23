@@ -196,12 +196,14 @@ def get_shrunk_covariance(
 
 def get_nearest_correlation(correlation: np.ndarray) -> np.ndarray:
     """
-    The correlation matrix itself when it is positive definite, otherwise the nearest one by
+    The correlation matrix itself when it is positive definite, otherwise a repaired one, by
     eigenvalue clipping.
 
-    The eigenvalues below 1e-13 are raised to it and the matrix is rescaled to a unit
-    diagonal. See Higham, N. J. (2002), "Computing the Nearest Correlation Matrix - A
-    Problem from Finance", IMA Journal of Numerical Analysis, 22(3), 329-343.
+    The eigenvalues below 1e-13 are raised to it and the matrix is rescaled to a unit diagonal.
+    The result is positive definite, but not the nearest correlation matrix: Higham (2002) finds
+    that one in the Frobenius norm by an iterative projection, which this repair does not do. See
+    Higham, N. J. (2002), "Computing the Nearest Correlation Matrix - A Problem from Finance", IMA
+    Journal of Numerical Analysis, 22(3), 329-343.
 
     Shares similar logic:
     - skfolio, cov_nearest (eigenvalue clipping): https://skfolio.org/generated/skfolio.utils.stats.cov_nearest.html
@@ -251,9 +253,9 @@ def get_gerber_covariance(
     matrix form that is positive semidefinite by construction, with $$Diag(H)$$ the diagonal of
     H as a column and the division element by element.
 
-    A matrix that is not positive definite is replaced by the nearest one by clipping the
-    eigenvalues of G (see `get_nearest_correlation`). The thresholds apply to the returns
-    themselves, not to their deviations from the mean, as in the paper.
+    A matrix that is not positive definite is repaired by clipping the eigenvalues of G (see
+    `get_nearest_correlation`). The thresholds apply to the returns themselves, not to their deviations
+    from the mean, as in the paper.
 
     See Gerber, S., Markowitz, H. M., Ernst, P. A., Miao, Y., Javid, B. and Sargen, P.
     (2022), "The Gerber Statistic: A Robust Co-Movement Measure for Portfolio
@@ -733,7 +735,7 @@ def get_geodesic_shrinkage_covariance(
     Σ(α) = B Λ^(1 - α) B' with S V = T V Λ, V' T V = I and B = T V.
 
     Unlike linear shrinkage, the trace is not kept at intermediate α. A sample covariance
-    that is not positive definite is first replaced by the nearest one (see
+    that is not positive definite is first repaired (see
     `get_nearest_correlation`).
 
     See Bhatia, R. (2007), Positive Definite Matrices, Princeton University Press, and
@@ -2506,7 +2508,8 @@ def get_gnpr_distance_matrix(
 
     $$d_1$$ is taken on the ranks (the empirical copula), as Marti et al. define it. Marti et al.
     compare the densities of the returns in $$d_0$$; here they are estimated with histograms of
-    a fixed bin width, `bandwidth`, laid from the lowest to the highest return of the pair.
+    a fixed bin width, `bandwidth`, whose cells are from $$k * h$$ up to $$(k + 1) * h$$ for every integer $$k$$,
+    the same grid for every pair of assets.
 
     See Marti, G., Andler, S., Nielsen, F. and Donnat, P. (2016), "Clustering Financial Time
     Series: How Long Is Enough?", Proceedings of the Twenty-Fifth International Joint
@@ -2542,9 +2545,9 @@ def get_gnpr_distance_matrix(
     marginal = np.zeros((assets, assets))
     for first, second in itertools.combinations(range(assets), 2):
         pair = values[:, [first, second]]
-        edges = np.arange(pair.min(), pair.max() + bandwidth, bandwidth)
-        if len(edges) < 2:  # noqa: PLR2004
-            edges = np.array([pair.min(), pair.min() + bandwidth])
+        # The cells are [k h, (k + 1) h) for every integer k, the same for every pair.
+        cells = np.floor(pair / bandwidth)
+        edges = bandwidth * np.arange(cells.min(), cells.max() + 2)
         histograms = [np.histogram(column, edges)[0] / periods for column in pair.T]
         marginal[first, second] = marginal[second, first] = 0.5 * np.sum(
             (np.sqrt(histograms[0]) - np.sqrt(histograms[1])) ** 2

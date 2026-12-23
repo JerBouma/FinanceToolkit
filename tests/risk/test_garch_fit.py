@@ -1451,3 +1451,124 @@ def test_fit_on_the_stationarity_wall_converges_onto_it(risk_module):
         np.testing.assert_allclose(
             garch_model.get_gjr_garch_weights(noisy)[1:], weights[1:], atol=1e-6
         )
+
+
+def test_absolute_value_garch_fit_reaches_the_maximum_likelihood():
+    # Returns from numpy default_rng(31): standard_t(5) * 0.01 + 0.0002 over 800 business days.
+    # The AVGARCH of arch 8.0 (normal, constant mean, same data) is a nested point of the model:
+    # Gamma 0 and Shift 0, Omega 0.000534, Alpha 0.022995, Beta 0.943247, Mu 0.000229, whose
+    # log-likelihood is 2317.97 here. The fit must reach at least that: the cold multi-start search
+    # used to stop on a degenerate point (Shift at its bound -10, Beta 0) at 2317.73.
+    rng = np.random.default_rng(31)
+    returns = rng.standard_t(5, 800) * 0.01 + 0.0002
+
+    weights = garch_model.get_garch_family_weights(
+        returns, method="avgarch", distribution="normal", mean="constant"
+    )
+    backcast = garch_model.get_backcast(
+        garch_model._starting_residuals(returns, "constant")
+    )
+    log_likelihood = garch_model.get_garch_family_log_likelihood(
+        returns, weights, "avgarch", "normal", "constant", backcast
+    )
+
+    # The likelihood of the nested point is 2317.97 and the maximum found from a warm start is 2321.42.
+    assert log_likelihood >= 2321.3
+    assert weights[3] > -5
+
+
+@pytest.mark.parametrize(
+    ("function", "weights"),
+    [
+        (garch_model.get_garch, [2e-6, 0.08, 0.9]),
+        (garch_model.get_gjr_garch, [2e-6, 0.04, 0.08, 0.9]),
+        (garch_model.get_egarch, [-0.1, 0.12, -0.05, 0.97]),
+    ],
+)
+def test_backcast_argument_is_used_for_series_and_frame_inputs(function, weights):
+    # A Series or DataFrame must give the same path as its array for every argument, the backcast included.
+    returns = pd.Series(
+        np.random.default_rng(7).standard_normal(200) * 0.01,
+        index=pd.bdate_range("2020-01-01", periods=200),
+    )
+    default = function(returns.values, weights=weights)
+    from_array = function(returns.values, weights=weights, backcast=3e-4)
+    from_series = function(returns, weights=weights, backcast=3e-4)
+    from_frame = function(returns.to_frame("A"), weights=weights, backcast=3e-4)
+
+    assert not np.allclose(from_array, default)
+    np.testing.assert_allclose(np.asarray(from_series), from_array, rtol=1e-12)
+    np.testing.assert_allclose(from_frame["A"].to_numpy(), from_array, rtol=1e-12)
+
+
+def test_raw_moments_of_student_t_are_exact():
+    # Standardized Student-t with 7 degrees of freedom: E(z^6) = ((nu - 2) / nu)^3 * E(T^6) with
+    # E(T^6) = 15 nu^3 / ((nu - 2)(nu - 4)(nu - 6)) = 343, so E(z^6) = 125 exactly.
+    moments = garch_model.get_standardized_raw_moments("t", (7.0,), 8)
+
+    np.testing.assert_allclose(moments[6], 125.0, rtol=1e-10)
+    np.testing.assert_allclose(moments[4], 5.0, rtol=1e-10)
+
+
+@pytest.mark.parametrize(
+    ("distribution", "parameters", "expected"),
+    [
+        # E(z^5) by scipy.integrate.quad of the standardized density (absolute tolerance 1e-13 per piece).
+        ("skewt", (6.0, 0.3), 45.323819301075396),
+        ("skewt_fernandez_steel", (6.0, 1.4), 49.14606867281205),
+    ],
+)
+def test_raw_moments_of_skewed_student_t_match_quadrature(
+    distribution, parameters, expected
+):
+    moments = garch_model.get_standardized_raw_moments(distribution, parameters, 8)
+
+    np.testing.assert_allclose(moments[5], expected, rtol=1e-8)
+
+
+def test_figarch_variance_path_matches_arch():
+    # FIGARCH(1, d, 1) with Omega 2e-6, Phi 0.3, D 0.4, Beta 0.5 on the simulated returns of seed 3 (300 days),
+    # values of arch 8.0 FIGARCH.compute_variance (truncation 1000) with the same backcast as the library.
+    returns = simulate_garch(2e-6, 0.08, 0.90, n=300, seed=3)
+
+    variance = garch_model.get_garch_family(
+        returns,
+        [2e-6, 0.3, 0.4, 0.5],
+        method="figarch",
+        distribution="normal",
+        mean="zero",
+    )
+
+    np.testing.assert_allclose(
+        [variance[0], variance[100], variance[-1]],
+        [0.00019625365446122156, 9.666187518967801e-05, 0.00013457919568774304],
+        rtol=1e-10,
+    )
+
+
+@pytest.mark.parametrize(
+    ("distribution", "parameters"),
+    [("t", (7.0,)), ("ged", (1.3,)), ("skewt", (6.0, 0.3))],
+)
+def test_standardized_expectation_of_the_square_is_one(distribution, parameters):
+    # Every standardized innovation has unit variance: E(z^2) = 1 exactly, a closed form to check the grid against.
+    expectation = garch_model.get_standardized_expectation(
+        garch_model.EXPECTATION_GRID**2, distribution, parameters
+    )
+
+    np.testing.assert_allclose(expectation, 1.0, rtol=1e-9)
+
+
+def test_raw_moments_of_skewed_student_t_near_the_fourth_moment_limit_are_exact():
+    # A symmetric standardized Student-t has E(z^4) = 3 (nu - 2) / (nu - 4); with nu = 4.05 that is 123.0,
+    # where the expectation grid of the quadrature used to miss the tail (45.8).
+    moments = garch_model.get_standardized_raw_moments("skewt", (4.05, 0.0), 4)
+
+    np.testing.assert_allclose(moments[4], 123.0, rtol=1e-6)
+
+
+def test_raw_moments_of_student_t_with_a_huge_shape_do_not_overflow():
+    # E(z^4) = 3 (nu - 2) / (nu - 4) = 3.0151515... at nu = 400, where math.gamma overflows.
+    moments = garch_model.get_standardized_raw_moments("t", (400.0,), 4)
+
+    np.testing.assert_allclose(moments[4], 3 * 398 / 396, rtol=1e-12)

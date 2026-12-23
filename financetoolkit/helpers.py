@@ -336,6 +336,7 @@ def convert_period_end_dates_to_calendar_periods(
 FISCAL_YEAR_END_DRIFT_DAYS = 10
 # The average length of a quarter, 365.25 / 4 days.
 AVERAGE_QUARTER_DAYS = 91.3125
+QUARTERS_PER_YEAR = 4
 
 
 def count_quarters_to_fiscal_year_end(
@@ -383,15 +384,20 @@ def count_quarters_to_fiscal_year_end(
         ]
 
         if len(following):
-            year_ends.append(following.min())
-            continue
+            year_end = following.min()
+        else:
+            # Without a reported year end within a year (the current fiscal year, or a year missing from the data),
+            # the day and month of the nearest one: in the calendar year of the quarter, or the next once it passed.
+            anchor = anchors[np.abs((anchors - date).days).argmin()]
+            year_end = anchor + pd.DateOffset(years=date.year - anchor.year)
+            if year_end < date - drift:
+                year_end += pd.DateOffset(years=1)
 
-        # Without a reported year end within a year (the current fiscal year, or a year missing from the data),
-        # the day and month of the nearest one: in the calendar year of the quarter, or the next once it passed.
-        anchor = anchors[np.abs((anchors - date).days).argmin()]
-        year_end = anchor + pd.DateOffset(years=date.year - anchor.year)
-        if year_end < date - drift:
-            year_end += pd.DateOffset(years=1)
+        # A fiscal year has four quarters, so a quarter more than three quarters before its year end
+        # belongs to the year before, and its year end is a year earlier.
+        if np.rint((year_end - date).days / AVERAGE_QUARTER_DAYS) >= QUARTERS_PER_YEAR:
+            year_end -= pd.DateOffset(years=1)
+
         year_ends.append(year_end)
 
     year_ends = pd.DatetimeIndex(year_ends)
@@ -2126,3 +2132,24 @@ def calculate_per_window(
     return combined.reindex(
         columns=pd.MultiIndex.from_product([outputs, list(results)])
     )
+
+
+def trim_empty_ends(data: pd.DataFrame) -> pd.DataFrame:
+    """
+    Drops the rows before the first and after the last row with a value, keeping the empty rows between them.
+
+    A period a source did not publish stays in the index as an empty row, so the periods after it keep their place
+    when they are shifted, grown or rolled over. Empty rows at either end hold no observation and are dropped.
+
+    Args:
+        data (pd.DataFrame): The data, indexed by period.
+
+    Returns:
+        pd.DataFrame: The rows from the first to the last one with a value.
+    """
+    filled = np.flatnonzero(data.notna().any(axis=1).to_numpy())
+
+    if filled.size == 0:
+        return data.iloc[:0]
+
+    return data.iloc[filled[0] : filled[-1] + 1]

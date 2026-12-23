@@ -1753,10 +1753,10 @@ class StabilityEconomics:
     ) -> pd.DataFrame:
         """
         Get the Economic Policy Uncertainty index of Baker, Bloom and Davis: how much newspapers write about
-        uncertainty over economic policy, monthly for 21 countries and the world.
+        uncertainty over economic policy, monthly for 20 countries and the world.
 
         The Economic Policy Uncertainty index of Baker, Bloom and Davis measures how much newspapers write about
-        uncertainty over economic policy, monthly for 21 countries and the world. It counts the newspaper articles that
+        uncertainty over economic policy, monthly for 20 countries and the world. It counts the newspaper articles that
         contain terms about the economy, about policy (such as legislation, deficit, regulation or central bank) and
         about uncertainty.
 

@@ -113,6 +113,20 @@ def test_statistics_of_a_ticker_that_times_out_are_empty(monkeypatch):
     assert error_model.get_request_failures() == failures + 1
 
 
+def test_a_statement_of_an_invalid_ticker_is_empty_rather_than_an_error(monkeypatch):
+    # NOSUCHTKR123 has the shape of an ISIN, which yfinance rejects when the ticker is created (it
+    # raises ValueError before any price or statement request). The statement documents an empty
+    # frame for an invalid ticker, as the other requests of this module give.
+    def invalid_ticker(symbol):
+        raise ValueError(f"Invalid ISIN number: {symbol}")
+
+    monkeypatch.setattr(yfinance_model.yf, "Ticker", invalid_ticker)
+    failures = error_model.get_request_failures()
+
+    assert yfinance_model.get_financial_statement("NOSUCHTKR123", "income").empty
+    assert error_model.get_request_failures() == failures + 1
+
+
 def test_statistics_keep_their_labels_and_types(monkeypatch):
     # The metadata of AAPL as Yahoo Finance reports it, with fields the statistics leave out.
     meta = {

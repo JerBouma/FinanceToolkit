@@ -2352,8 +2352,10 @@ class RatesEconomics:
         10-year Treasury yield over the 3-month Treasury bill implies. Estrella and Mishkin (1996, 1998) showed that this
         term spread predicts US recessions two to six quarters ahead better than other financial and macroeconomic
         indicators. The Federal Reserve Bank of New York publishes the probability each month from a probit fitted on the
-        monthly average spread (Estrella and Trubin, 2006), with an intercept of -0.5333 and a slope of -0.6330 on the
-        spread in percentage points, the coefficients that reproduce every probability of its published file.
+        monthly average spread, the form Estrella and Trubin (2006) use, with an intercept of -0.5333 and a slope of
+        -0.6330 on the spread in percentage points. These are the New York Fed's coefficients: they reproduce every
+        probability of its published file (allmonth.xls). Estrella and Trubin's own estimate on 1959-2005 Treasury data
+        is -0.6045 and -0.7374.
 
         The 3-month yield is the bond-equivalent yield of the 3-month bill, both yields are monthly averages and the term
         spread is in percentage points. N is the standard normal cumulative distribution function, Bill Yield and Bill
@@ -2374,6 +2376,7 @@ class RatesEconomics:
           Indicators." Review of Economics and Statistics, 80(1), 45-61.
         - Estrella, A. and Trubin, M. R. (2006). "The Yield Curve as a Leading Indicator: Some Practical Issues."
           Current Issues in Economics and Finance, 12(5), Federal Reserve Bank of New York.
+        - Federal Reserve Bank of New York. Recession probability file (allmonth.xls), the source of the coefficients.
         - Federal Reserve Bank of New York. "The Yield Curve as a Leading Indicator."
           https://www.newyorkfed.org/research/capital_markets/ycfaq
 

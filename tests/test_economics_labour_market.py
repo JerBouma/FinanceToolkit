@@ -293,3 +293,11 @@ def test_ilo_labour_income_share_names_countries_and_leaves_out_aggregates(
     assert list(share.columns) == ["United States"]
     assert share.loc["2024", "United States"] == pytest.approx(0.55452)
     assert share.index.tolist() == [pd.Period("2023", "Y"), pd.Period("2024", "Y")]
+
+
+def test_labour_market_tightness_uses_the_job_vacancy_rate_definition():
+    # The Eurostat job vacancy rate is vacancies / (occupied posts + vacancies), so vacancies per occupied post is
+    # v / (1 - v), and the unemployment rate is unemployed / labour force, so employed per unemployed is
+    # (1 - u) / u. At v = 4.5% and u = 4.1% the tightness is 1.10216, not the ratio v / u of 1.09756.
+    tightness = get_labour_market_tightness(pd.Series([0.045]), pd.Series([0.041]))
+    assert tightness.iloc[0] == pytest.approx(1.102158, rel=1e-6)

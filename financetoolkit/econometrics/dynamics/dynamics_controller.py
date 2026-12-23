@@ -90,10 +90,13 @@ class DynamicsEconometrics:
 
         The regimes are ordered from the lowest to the highest volatility, so Regime 1 is the calmest. Without a
         switching variance all regimes share one volatility, and they are ordered from the lowest to the highest mean
-        instead, so Regime 1 is the one with the lowest mean. The smoothed probabilities are those of each regime per
-        date given the whole sample. The Expected Duration is the average length of a regime in periods, the Share the
-        fraction of dates in which the regime has the highest smoothed probability, and the Current Regime that regime
-        on the last date, with its smoothed probability.
+        instead, so Regime 1 is the one with the lowest mean. Without a switching variance the fit also tries a wider
+        search for starting values, with the regime means drawn from a window 10 standard deviations wide, and keeps
+        that fit only if its log-likelihood is higher and every regime holds at least 5% of the dates on average
+        (the mean of its smoothed probabilities), so the wider search adds no regime of a few observations (the other fits are not held to this). The
+        smoothed probabilities are those of each regime per date given the whole sample. The Expected Duration is the
+        average length of a regime in periods, the Share the fraction of dates in which the regime has the highest
+        smoothed probability, and the Current Regime that regime on the last date, with its smoothed probability.
 
         For more information, see the following paper:
 
@@ -977,14 +980,14 @@ class DynamicsEconometrics:
 
         | Date   |   AAPL / MSFT |   AAPL / XOM |   MSFT / XOM |
         |:-------|--------------:|-------------:|-------------:|
-        | 2018   |        0.6047 |       0.2794 |       0.2729 |
-        | 2019   |        0.578  |       0.2982 |       0.2641 |
-        | 2020   |        0.6665 |       0.2879 |       0.226  |
-        | 2021   |        0.6199 |       0.1384 |       0.0786 |
+        | 2018   |        0.6048 |       0.2794 |       0.2725 |
+        | 2019   |        0.578  |       0.2983 |       0.2641 |
+        | 2020   |        0.6665 |       0.2883 |       0.2265 |
+        | 2021   |        0.62   |       0.1383 |       0.0786 |
         | 2022   |        0.7084 |       0.2283 |       0.1692 |
-        | 2023   |        0.5802 |       0.1706 |       0.0386 |
-        | 2024   |        0.5378 |       0.1018 |       0.0237 |
-        | 2025   |        0.4636 |       0.1991 |       0.114  |
+        | 2023   |        0.5802 |       0.1707 |       0.0388 |
+        | 2024   |        0.5378 |       0.102  |       0.0238 |
+        | 2025   |        0.4637 |       0.1994 |       0.1144 |
         """
         period = period if period else "daily"
         # The model aligns the assets on the dates they share, after the Benchmark is left
@@ -1127,7 +1130,7 @@ class DynamicsEconometrics:
 
         |    |     |   Hedge Ratio |   Intercept |   Half-Life |   Cointegration P-Value |   Z-Score |   Signal |   Number of Trades |
         |:---|:----|--------------:|------------:|------------:|------------------------:|----------:|---------:|-------------------:|
-        | KO | PEP |        0.8685 |     -0.3098 |     290.448 |                  0.8345 |     0.684 |        0 |                 42 |
+        | KO | PEP |        0.8683 |     -0.3053 |     290.869 |                  0.7519 |    0.6838 |        0 |                 42 |
         """
         validate_window("rolling", rolling, 2)
         period = period if period else "daily"

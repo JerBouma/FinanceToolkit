@@ -217,6 +217,22 @@ def test_bond_priced_on_the_curve_has_no_asset_swap_spread():
     assert market_value == pytest.approx(0, abs=1e-12)
 
 
+def test_asset_swap_spread_falls_with_the_price_as_quantlib_has_it():
+    # Flat 3% curve, 5% coupon, 5 years. QuantLib 1.44 AssetSwap (parSwap=True) with settlement two
+    # days after the evaluation date gives 417.3, 201.5 and -14.4 bp at prices 90, 100 and 110; the
+    # gap of about 0.1 bp is QuantLib's own fixing and schedule set-up. The price enters through the
+    # upfront payment, so the spread moves by (price - 100) / (100 * annuity) across the range.
+    flat = pd.Series([0.03, 0.03], index=[1.0, 30.0])
+    par = [
+        swap_model.get_asset_swap_spread(flat, 0.05, 5, price)[0]
+        for price in (90, 100, 110)
+    ]
+
+    assert par[0] == pytest.approx(0.04174099160340638, rel=REFERENCE)
+    assert par[1] == pytest.approx(0.02014697121575055, rel=REFERENCE)
+    assert par[2] == pytest.approx(-0.0014470491719052853, rel=REFERENCE)
+
+
 def test_i_spread_is_the_yield_over_the_swap_rate():
     swap_rate, _ = swap_model.get_swap_rate(CURVE, 7, fixed_frequency=2)
 

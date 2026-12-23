@@ -379,8 +379,13 @@ def get_financial_statement(
             "cashflow' for the statement parameter."
         )
 
-    # Create a ticker object from yfinance
-    ticker_info = yf.Ticker(to_yahoo_finance_symbol(ticker))
+    # Create a ticker object from yfinance. A ticker of the shape of an ISIN that is not one is rejected
+    # here, before any request, as an invalid ticker.
+    try:
+        ticker_info = yf.Ticker(to_yahoo_finance_symbol(ticker))
+    except ValueError:
+        error_model.report_request_failure()
+        return pd.DataFrame()
 
     # Get the requested financial statement
     try:

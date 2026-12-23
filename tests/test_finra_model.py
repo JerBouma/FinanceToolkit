@@ -410,3 +410,16 @@ def test_the_short_interest_to_float_is_empty_without_an_api_key(monkeypatch):
 
     assert short_interest["Short Interest to Float"].isna().all()
     assert short_interest["Days to Cover"].tolist() == [4.2905, 6.8678]
+
+
+def test_a_day_after_a_constant_window_has_no_z_score():
+    # Twenty days at the same short volume ratio have no spread to measure a change against.
+    volumes = pd.DataFrame(
+        {"Short Volume": [40.0] * 20 + [90.0], "Total Volume": 100.0},
+        index=pd.period_range("2026-03-02", periods=21, freq="D"),
+    )
+
+    statistics = finra_model.get_short_volume_ratio_statistics(volumes, window=20)
+
+    assert np.isnan(statistics["Short Volume Ratio Z-Score"].iloc[-1])
+    assert not np.isinf(statistics["Short Volume Ratio Z-Score"]).any()

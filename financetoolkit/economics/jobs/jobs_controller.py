@@ -417,8 +417,9 @@ class JobsEconomics:
 
         Monthly, every country comes from its most current publisher. Eurostat covers the euro area and the countries it
         publishes for, estimating the monthly figures of European Union countries without a monthly labour force survey.
-        The Office for National Statistics covers the United Kingdom and the IBGE Brazil, both as the average of the
-        three months ending in each month, as their labour force surveys report it. Eurostat and the ONS publish weeks
+        The Office for National Statistics covers the United Kingdom as the average of the three months centred on each
+        month (a quarter's figure equals its middle month), and the IBGE covers Brazil as the average of the three
+        months ending in each month, as its labour force survey reports it. Eurostat and the ONS publish weeks
         before the OECD republishes their figures; every other country comes from the OECD. The United States is extended
         with the months the Bureau of Labor Statistics has published since. The Global Macro Database (GMDB) is an
         alternative, annual source with the same decimal fractions.
@@ -3690,7 +3691,7 @@ class JobsEconomics:
         | 2025-07 |         170412 |     163140 |         7272 |                103373 |
         | 2025-08 |         170750 |     163370 |         7380 |                103251 |
         | 2025-09 |         171261 |     163656 |         7605 |                102964 |
-        | 2025-10 |         171401 |     163708 |         7693 |                103028 |
+        | 2025-10 |                |            |              |                       |
         | 2025-11 |         171541 |     163760 |         7781 |                103092 |
         | 2025-12 |         171495 |     163992 |         7503 |                103321 |
         """

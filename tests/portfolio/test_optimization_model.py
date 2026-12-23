@@ -4473,7 +4473,8 @@ def test_the_gnpr_distance_mixes_ranks_and_distributions():
     # The distribution term is the Hellinger distance of the histograms, by hand.
     first, second = returns["A0"].to_numpy(), returns["A2"].to_numpy()
     low, high = min(first.min(), second.min()), max(first.max(), second.max())
-    edges = np.arange(low, high + 0.005, 0.005)
+    # The cells are [k h, (k + 1) h) for every integer k, as in Marti et al. (2016).
+    edges = 0.005 * np.arange(np.floor(low / 0.005), np.floor(high / 0.005) + 2)
     hellinger = 0.5 * np.sum(
         (
             np.sqrt(np.histogram(first, edges)[0] / 500)
@@ -5047,3 +5048,51 @@ def test_black_litterman_returns_match_pyportfolioopt():
         ],
         atol=1e-8,
     )
+
+
+def test_hacine_gharbi_bin_counts_match_riskfolio():
+    # Riskfolio-Lib numBins (AuxFunctions.py): the univariate formula gives 9 bins at 250 periods,
+    # and the bivariate formula round(2^-0.5 * (1 + sqrt(1 + 24 n / (1 - rho^2)))^0.5) gives 6, 5
+    # and 4 bins for the pairs below, whose sample correlations are exactly 0.3, -0.5 and 0.
+    rng = np.random.default_rng(1)
+    first = rng.standard_normal(250)
+    assert estimation_model.get_number_of_bins(first, method="hacine_gharbi") == 9
+    for periods, correlation, bins in [(250, 0.3, 6), (60, -0.5, 5), (30, 0.0, 4)]:
+        x = rng.standard_normal(periods)
+        x = (x - x.mean()) / x.std()
+        y = rng.standard_normal(periods)
+        y = y - y.mean() - np.dot(y - y.mean(), x) / periods * x
+        y = y / y.std()
+        second = correlation * x + np.sqrt(1 - correlation**2) * y
+        assert np.corrcoef(x, second)[0, 1] == pytest.approx(correlation, abs=1e-12)
+        assert (
+            estimation_model.get_number_of_bins(x, second, method="hacine_gharbi")
+            == bins
+        )
+
+
+def test_exponential_comoment_weights_follow_the_span():
+    # With span 2, lambda = 1 - 2 / (2 + 1) = 1/3, so the weights of 3 periods are proportional
+    # to lambda^2, lambda and 1, i.e. 1/13, 3/13 and 9/13 (oldest first).
+    weights = estimation_model.get_comoment_weights(3, "exponential", 2)
+    assert weights == pytest.approx([1 / 13, 3 / 13, 9 / 13], rel=1e-12)
+    assert estimation_model.get_comoment_weights(4, "sample", 2) == pytest.approx(
+        [0.25] * 4
+    )
+
+
+def test_the_gnpr_histograms_sit_on_the_common_grid_of_multiples_of_the_bandwidth():
+    # Marti, Andler, Nielsen and Donnat (2016): the histogram cells are [h k, h (k + 1))
+    # for every integer k, the same for every pair. Hard-coded from that formula with theta 0.5,
+    # bandwidth 0.01 and the three assets below (eq. (17) with the rank term of eq. (18)).
+    returns = pd.DataFrame(
+        {
+            "A": [0.012, 0.018, 0.031, 0.041, 0.005, -0.004, 0.027, 0.036],
+            "B": [-0.002, 0.009, 0.015, 0.023, 0.033, 0.047, 0.011, 0.001],
+            "C": [0.004, -0.011, 0.022, 0.019, 0.008, 0.013, -0.006, 0.025],
+        }
+    )
+    distance = estimation_model.get_gnpr_distance_matrix(returns, 0.5, 0.01)
+    assert distance.loc["A", "B"] == pytest.approx(0.581467331055, rel=1e-9)
+    assert distance.loc["A", "C"] == pytest.approx(0.516406512019, rel=1e-9)
+    assert distance.loc["B", "C"] == pytest.approx(0.554477218364, rel=1e-9)

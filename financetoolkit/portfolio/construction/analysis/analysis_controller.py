@@ -2182,7 +2182,7 @@ class AnalysisConstruction:
 
         Gerber et al. found that it leads to portfolios that did better out of sample than those of the sample
         covariance, as it is less affected by noise and outliers; the original statistic need not give a positive
-        semidefinite matrix, which is then replaced by the nearest one.
+        semidefinite matrix, which is then repaired by eigenvalue clipping.
 
         The Detoned Covariance removes the first principal components of the correlation matrix, the market, and
         rescales the rest to a unit diagonal (López de Prado, 2020). The market component makes all assets look alike;

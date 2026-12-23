@@ -90,7 +90,7 @@ class QualityModels:
         - Accruals Criteria = 1 if Operating Cash Flow / Beginning Total Assets > ROA
         - Change in Leverage Criteria = 1 if Leverage < Leverage(t-1)
         - Change in Current Ratio Criteria = 1 if Current Ratio > Current Ratio(t-1)
-        - Number of Shares Criteria = 1 if Common Stock Issued = 0
+        - Number of Shares Criteria = 1 if Common Stock Issued <= 0
         - Gross Margin Criteria = 1 if Gross Margin > Gross Margin(t-1)
         - Asset Turnover Criteria = 1 if Asset Turnover > Asset Turnover(t-1)
 

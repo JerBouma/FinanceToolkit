@@ -277,6 +277,23 @@ def test_price_units_and_exchange_rates():
     assert get_base_currency({}, {"VTI": 1.0}) == "USD"
 
 
+def test_base_currency_ignores_tickers_without_a_currency():
+    # A missing currency (NaN in a pandas column, or None) is no currency: the rest decide,
+    # and USD is the answer when none is known (portfolio_model.get_base_currency).
+    assert (
+        get_base_currency(
+            {"VTI": np.nan, "IEGA.AS": "EUR"},
+            {"VTI": 0.9, "IEGA.AS": 0.1},
+        )
+        == "EUR"
+    )
+    assert get_base_currency({"VTI": np.nan}, {"VTI": 1.0}) == "USD"
+    assert (
+        get_base_currency({"VTI": None, "IEGA.AS": "EUR"}, {"VTI": 0.9, "IEGA.AS": 0.1})
+        == "EUR"
+    )
+
+
 def test_convert_prices_divides_by_the_units_and_the_rate_of_the_day():
     days = pd.period_range("2023-01-02", "2023-01-06", freq="D")
     prices = pd.DataFrame(

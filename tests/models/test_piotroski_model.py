@@ -152,9 +152,9 @@ def test_get_number_of_shares_criteria(sample_financial_data):
 
     assert isinstance(result, pd.Series)
     assert len(result) == 5
-    # Shares issued early and bought back later, so 0 for positive and 1 for negative.
+    # Shares issued in the early years, none in 2021 and zero or negative proceeds later: 0 for positive, 1 otherwise.
     expected = pd.Series(
-        [False, False, True, False, False],
+        [False, False, True, True, True],
         index=["2019", "2020", "2021", "2022", "2023"],
     )
     pd.testing.assert_series_equal(result, expected)
@@ -172,6 +172,28 @@ def test_get_number_of_shares_criteria_all_positive():
 
     # All positive (shares issued), so all criteria should be 0
     assert all(result == 0)
+
+
+def test_get_number_of_shares_criteria_net_repurchase_is_no_issuance():
+    """A zero or negative common stock issuance is no issuance, so the criterion is True.
+
+    Piotroski (2000) scores EQ_OFFER as 1 when the firm did not issue common equity in the year.
+    A negative value is not an amount of shares issued, so it reads as no issuance.
+    """
+    common_stock_issued = pd.Series(
+        [0.0, -2337.0, -3208.0, 1.0, np.nan],
+        index=["2017", "2018", "2019", "2020", "2021"],
+    )
+
+    result = piotroski_model.get_number_of_shares_criteria(
+        common_stock_issued=common_stock_issued
+    )
+
+    expected = pd.Series(
+        [True, True, True, False, False],
+        index=["2017", "2018", "2019", "2020", "2021"],
+    )
+    pd.testing.assert_series_equal(result, expected)
 
 
 def test_get_piotroski_score():

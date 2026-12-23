@@ -717,3 +717,36 @@ def test_heston_calibration_recovers_a_fat_tailed_surface():
     ):
         assert fit[name] == pytest.approx(value, rel=1e-3)
     assert fit["rmse"] < 1e-5
+
+
+def test_merton_and_variance_gamma_characteristic_functions_match_reference():
+    # Merton (1976) with 0.5 years, volatility 20%, jump intensity 0.5, mean -10% and volatility 15%, and Madan,
+    # Carr and Chang (1998) with 0.5 years, volatility 25%, drift -10% and variance rate 0.3. The values are the
+    # independent reference implementation of these two characteristic functions.
+    u = np.array([0.3, -1.7])
+    merton = levy_model.get_merton_characteristic_function(u, 0.5, 0.2, 0.5, -0.1, 0.15)
+    variance_gamma = levy_model.get_variance_gamma_characteristic_function(
+        u, 0.5, 0.25, -0.1, 0.3
+    )
+    expected_merton = np.array(
+        [
+            0.9987269415177966 - 0.004116635743988218j,
+            0.9601894713932818 + 0.020982662334638823j,
+        ]
+    )
+    assert merton == pytest.approx(expected_merton, abs=1e-10)
+    expected_gamma = np.array(
+        [
+            0.9985166395078631 - 0.0047723049172737775j,
+            0.9541673588711487 + 0.023712926502445032j,
+        ]
+    )
+    assert variance_gamma == pytest.approx(expected_gamma, abs=1e-10)
+    # The martingale condition: phi(-i) = E[exp(X)] = 1 for the log return X over the forward.
+    martingale = np.array([-1j])
+    assert levy_model.get_merton_characteristic_function(
+        martingale, 0.5, 0.2, 0.5, -0.1, 0.15
+    ) == pytest.approx(1.0)
+    assert levy_model.get_variance_gamma_characteristic_function(
+        martingale, 0.5, 0.25, -0.1, 0.3
+    ) == pytest.approx(1.0)

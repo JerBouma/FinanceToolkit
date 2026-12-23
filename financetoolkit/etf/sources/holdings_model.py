@@ -38,7 +38,10 @@ def get_prices(
     if historical.empty:
         return pd.DataFrame(columns=tickers)
     close = historical["Close"]
-    return close.to_frame(tickers[0]) if isinstance(close, pd.Series) else close
+    if isinstance(close, pd.Series):
+        return close.to_frame(tickers[0])
+    # The Toolkit adds its Benchmark to the prices; it is not one of the tickers asked for.
+    return close.reindex(columns=tickers)
 
 
 def get_sectors(

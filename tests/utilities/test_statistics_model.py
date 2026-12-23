@@ -1159,21 +1159,51 @@ def test_returns_between_shared_dates_compound_the_dates_only_one_traded():
 
     between = statistics_model.get_returns_between_shared_dates(returns)
 
-    # Friday keeps its own return (Thursday lies before the shared sample), Monday holds the
-    # coin's weekend and the last Wednesday, after the last shared date, is left out.
+    # Friday, the first shared date, has no earlier shared date to span from, so it is left out.
+    # Monday holds the coin's weekend, and the last Wednesday, after the last shared date, is left out.
     assert [str(date) for date in between.index] == [
-        "2024-01-05",
         "2024-01-08",
         "2024-01-09",
     ]
-    assert between["Coin"].tolist() == pytest.approx(
-        [0.02, 1.03 * 1.04 * 1.05 - 1, 0.06]
-    )
-    assert between["Stock"].tolist() == [0.1, 0.2, 0.3]
+    assert between["Coin"].tolist() == pytest.approx([1.03 * 1.04 * 1.05 - 1, 0.06])
+    assert between["Stock"].tolist() == [0.2, 0.3]
     assert between.loc["2024-01-09", "Coin"] == 0.06  # noqa: PLR2004
     assert statistics_model.get_returns_between_shared_dates(
         returns.assign(Stock=np.nan)
     ).empty
+
+
+def test_returns_between_shared_dates_pair_the_same_span_on_every_date():
+    # Coin trades every day, Stock on weekdays. Friday 5 January is the first day both have a
+    # return, but Coin's own move on Monday 8 January spans Sunday to Monday, Stock's spans
+    # Friday to Monday, so Monday is not paired with the same span and is left out.
+    dates = pd.period_range("2024-01-05", periods=7, freq="D")  # Friday to Thursday
+    coin = [100.0, 101.0, 102.0, 103.0, 104.0, 105.0, 106.0]
+    stock = [50.0, np.nan, np.nan, 51.0, 52.0, 53.0, 54.0]
+    prices = pd.DataFrame({"Coin": coin, "Stock": stock}, index=dates)
+    returns = pd.DataFrame(
+        {
+            "Coin": prices["Coin"].pct_change(),
+            "Stock": prices["Stock"].dropna().pct_change().reindex(dates),
+        },
+        index=dates,
+    )
+
+    between = statistics_model.get_returns_between_shared_dates(returns)
+
+    # Monday 8 January (the first shared date) is out; Tuesday to Thursday compare each
+    # date with the previous shared date, Monday.
+    assert [str(date) for date in between.index] == [
+        "2024-01-09",
+        "2024-01-10",
+        "2024-01-11",
+    ]
+    assert between["Coin"].tolist() == pytest.approx(
+        [104 / 103 - 1, 105 / 104 - 1, 106 / 105 - 1]
+    )
+    assert between["Stock"].tolist() == pytest.approx(
+        [52 / 51 - 1, 53 / 52 - 1, 54 / 53 - 1]
+    )
 
 
 def test_daily_growth_skips_the_days_a_ticker_did_not_trade():
@@ -1284,6 +1314,18 @@ def test_get_period_labels_gives_one_label_for_the_whole_range():
     assert whole_range.freqstr == "D"
     assert list(whole_range.unique().astype(str)) == ["2021-03-31"]
     assert len(statistics_model.get_period_labels(dates[:0], "all")) == 0
+
+
+def test_get_period_labels_names_the_periods_it_accepts_for_an_unknown_one():
+    # Daily periods are not grouped here, so the labels must refuse them with the accepted
+    # periods named, rather than a bare KeyError on the period's name.
+    dates = pd.period_range("2021-01-04", "2021-01-31", freq="D")
+
+    with pytest.raises(
+        InvalidArgumentError,
+        match="'weekly', 'monthly', 'quarterly', 'yearly' or 'all'",
+    ):
+        statistics_model.get_period_labels(dates, "daily")
 
 
 def test_validate_period_accepts_the_whole_range():

@@ -1795,7 +1795,7 @@ class EnvironmentEconomics:
         PPP US dollars, equity prices are an index with 2017 = 100 and the effective exchange rate is an index. The oil
         price is in US dollars per barrel, the gas and coal prices in US dollars per barrel of oil equivalent, and rates
         are decimal fractions (0.041 for 4.1%). The carbon price comes from the integrated assessment model itself: US
-        dollars of 2010 per tonne of CO2 for the world and the model's regions, every five years to 2100.
+        dollars of 2010 per tonne of CO2 for the world and the model's regions, every five years to 2100 (every ten years after 2060 for some models).
 
         A level is the NiGEM baseline, a world without further climate change and policy (the Baseline scenario), with
         the scenario's deviation applied. The deviation from the baseline shows the effect of the scenario itself:

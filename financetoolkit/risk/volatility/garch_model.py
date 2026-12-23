@@ -7,7 +7,7 @@ from collections import OrderedDict
 
 import numpy as np
 import pandas as pd
-from scipy import optimize, special
+from scipy import integrate, optimize, special
 from scipy.stats import qmc
 
 from financetoolkit.utilities.error_model import (
@@ -154,6 +154,16 @@ def _cached_weights(
     return weights
 
 
+def _finite_or_inadmissible(value: float) -> float:
+    """
+    The objective for a local search without an analytic gradient: an inadmissible point gives
+    `INADMISSIBLE_VALUE` rather than NaN or infinity, which the finite-difference gradient cannot
+    use. The gradient there is zero, so a start outside the admissible region stays where it is,
+    and its result is discarded by the `INADMISSIBLE_VALUE` filter in `_fit_multi_start`.
+    """
+    return value if np.isfinite(value) else INADMISSIBLE_VALUE
+
+
 # Outside the stationarity region the log-likelihood is infinite, so the finite-difference
 # gradient there subtracts infinities; L-BFGS-B handles the NaN step, and the warning it
 # raises says nothing to the user.
@@ -278,7 +288,11 @@ def _fit_multi_start(
         try:
             # With the analytic gradient every start sees the finite INADMISSIBLE_VALUE beyond the stationarity wall, so a start in the high-persistence region backs away from the wall instead of failing on it: on weekly returns the maximum sits close to that wall (alpha + beta of 0.96).  # noqa: E501
             result = optimize.minimize(
-                scaled_objective if gradient is None else scaled_value_and_gradient,
+                (
+                    (lambda unit: _finite_or_inadmissible(scaled_objective(unit)))
+                    if gradient is None
+                    else scaled_value_and_gradient
+                ),
                 np.clip(start, 0.0, 1.0),
                 args=() if gradient is None else (INADMISSIBLE_VALUE,),
                 jac=gradient is not None,
@@ -678,6 +692,8 @@ def get_garch(
         backcast (float | None): The squared return and variance before the first observation of a
         np.ndarray of returns. Defaults to None, which uses the backcast of the returns themselves
         (see `get_backcast`); a mean model passes the backcast of its starting residuals instead.
+        The likelihood that fits the parameters always starts from the backcast of the returns; the argument
+        sets the variance path only.
 
     Returns:
         np.array | pd.Series | pd.DataFrame: An object with sigma_2 values
@@ -701,6 +717,7 @@ def get_garch(
                     optimization_t=optimization_t,
                     p=p,
                     q=q,
+                    backcast=backcast,
                 )
 
                 if not period_data.dropna(how="all").empty:
@@ -717,6 +734,7 @@ def get_garch(
             optimization_t=optimization_t,
             p=p,
             q=q,
+            backcast=backcast,
         )
     if isinstance(returns, pd.Series):
         return get_garch(
@@ -726,6 +744,7 @@ def get_garch(
             optimization_t=optimization_t,
             p=p,
             q=q,
+            backcast=backcast,
         )
     if isinstance(returns, np.ndarray):
         if weights is None:
@@ -1053,6 +1072,8 @@ def get_gjr_garch(
         backcast (float | None): The squared return and variance before the first observation of a
         np.ndarray of returns. Defaults to None, which uses the backcast of the returns themselves
         (see `get_backcast`); a mean model passes the backcast of its starting residuals instead.
+        The likelihood that fits the parameters always starts from the backcast of the returns; the argument
+        sets the variance path only.
 
     Returns:
         np.array | pd.Series | pd.DataFrame: An object with sigma_2 values
@@ -1076,6 +1097,7 @@ def get_gjr_garch(
                     optimization_t=optimization_t,
                     p=p,
                     q=q,
+                    backcast=backcast,
                 )
 
                 if not period_data.dropna(how="all").empty:
@@ -1092,6 +1114,7 @@ def get_gjr_garch(
             optimization_t=optimization_t,
             p=p,
             q=q,
+            backcast=backcast,
         )
     if isinstance(returns, pd.Series):
         return get_gjr_garch(
@@ -1101,6 +1124,7 @@ def get_gjr_garch(
             optimization_t=optimization_t,
             p=p,
             q=q,
+            backcast=backcast,
         )
     if isinstance(returns, np.ndarray):
         if weights is None:
@@ -1383,6 +1407,8 @@ def get_egarch(
         backcast (float | None): The squared return and variance before the first observation of a
         np.ndarray of returns. Defaults to None, which uses the backcast of the returns themselves
         (see `get_backcast`); a mean model passes the backcast of its starting residuals instead.
+        The likelihood that fits the parameters always starts from the backcast of the returns; the argument
+        sets the variance path only.
 
     Returns:
         np.array | pd.Series | pd.DataFrame: An object with sigma_2 values
@@ -1406,6 +1432,7 @@ def get_egarch(
                     optimization_t=optimization_t,
                     p=p,
                     q=q,
+                    backcast=backcast,
                 )
 
                 if not period_data.dropna(how="all").empty:
@@ -1422,6 +1449,7 @@ def get_egarch(
             optimization_t=optimization_t,
             p=p,
             q=q,
+            backcast=backcast,
         )
     if isinstance(returns, pd.Series):
         return get_egarch(
@@ -1431,6 +1459,7 @@ def get_egarch(
             optimization_t=optimization_t,
             p=p,
             q=q,
+            backcast=backcast,
         )
     if isinstance(returns, np.ndarray):
         if weights is None:
@@ -2247,24 +2276,90 @@ def get_standardized_raw_moments(
             [0.0 if k % 2 else float(np.prod(np.arange(k - 1, 0, -2))) for k in powers]
         )
 
-    student_t = distribution in ("t", "skewt", "skewt_fernandez_steel")
+    if distribution == "t":
+        return _student_t_raw_moments(float(parameters[0]), order)
+    if distribution in ("skewt", "skewt_fernandez_steel"):
+        return _quadrature_raw_moments(distribution, tuple(parameters), order)
 
     return np.array(
         [
             (
-                math.nan
-                if student_t and parameters[0] <= k
-                else (
-                    1.0
-                    if k == 0
-                    else get_standardized_expectation(
-                        EXPECTATION_GRID**k, distribution, parameters
-                    )
+                1.0
+                if k == 0
+                else get_standardized_expectation(
+                    EXPECTATION_GRID**k, distribution, parameters
                 )
             )
             for k in powers
         ]
     )
+
+
+def _student_t_raw_moments(shape: float, order: int) -> np.ndarray:
+    """
+    The raw moments $$E(z^k)$$, k from 0 to `order`, of a standardized Student-t, in closed form from Gamma
+    functions of the shape: zero for an odd k, and NaN from the order equal to the shape on, where the moment does
+    not exist.
+    """
+    moments = []
+    for k in range(order + 1):
+        if k == 0:
+            moments.append(1.0)
+        elif k >= shape:
+            moments.append(math.nan)
+        elif k % 2:
+            moments.append(0.0)
+        else:
+            # The Gamma functions are taken on the log scale, so large shapes do not overflow.
+            log_moment = (
+                (k / 2) * math.log(shape - 2)
+                + math.lgamma((k + 1) / 2)
+                + math.lgamma((shape - k) / 2)
+                - math.lgamma(shape / 2)
+                - 0.5 * math.log(math.pi)
+            )
+            moments.append(math.exp(log_moment))
+    return np.array(moments)
+
+
+def _raw_moment_integrand(
+    z: float, k: int, distribution: str, parameters: tuple[float, ...]
+) -> float:
+    """z^k times the standardized density, the integrand of the raw moment E(z^k)."""
+    return z**k * math.exp(
+        float(get_standardized_log_density(np.array([z]), distribution, parameters)[0])
+    )
+
+
+def _quadrature_raw_moments(
+    distribution: str, parameters: tuple[float, ...], order: int
+) -> np.ndarray:
+    """
+    The raw moments E(z^k), k from 0 to `order`, of a standardized skewed Student-t by adaptive quadrature of
+    the density over the whole line (in pieces, so the heavy tails are reached). A moment with k at or above the
+    Shape does not exist and is NaN. The expectation grid (see `get_standardized_expectation`) stops at a finite
+    z and misses the tail mass of the higher moments by about 2e-4 at the 5th.
+    """
+    shape = parameters[0]
+    moments = [1.0]
+    breakpoints = [-np.inf, -50.0, -5.0, 0.0, 5.0, 50.0, np.inf]
+    for k in range(1, order + 1):
+        if k >= shape:
+            moments.append(math.nan)
+            continue
+        total = 0.0
+        for lower, upper in zip(breakpoints[:-1], breakpoints[1:]):
+            total += integrate.quad(
+                _raw_moment_integrand,
+                lower,
+                upper,
+                args=(k, distribution, parameters),
+                limit=500,
+                epsabs=1e-13,
+                epsrel=1e-12,
+            )[0]
+        moments.append(total)
+    return np.array(moments)
 
 
 def get_standardized_moments(

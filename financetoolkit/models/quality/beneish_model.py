@@ -37,7 +37,7 @@ def get_days_sales_in_receivables_index(
     """
     receivables_to_sales = net_receivables / revenue
 
-    return receivables_to_sales / receivables_to_sales.shift(lag, axis=1)
+    return receivables_to_sales / receivables_to_sales.T.shift(lag).T
 
 
 def get_gross_margin_index(
@@ -72,7 +72,7 @@ def get_gross_margin_index(
     """
     gross_margin = (revenue - cost_of_goods_sold) / revenue
 
-    return gross_margin.shift(lag, axis=1) / gross_margin
+    return gross_margin.T.shift(lag).T / gross_margin
 
 
 def get_asset_quality_index(
@@ -115,7 +115,7 @@ def get_asset_quality_index(
         (total_current_assets + property_plant_and_equipment) / total_assets
     )
 
-    return asset_quality / asset_quality.shift(lag, axis=1)
+    return asset_quality / asset_quality.T.shift(lag).T
 
 
 def get_sales_growth_index(
@@ -145,7 +145,7 @@ def get_sales_growth_index(
     - A high SGI is not proof of manipulation by itself but flags companies under pressure to
     keep growth rates up, a common precondition for earnings manipulation.
     """
-    return revenue / revenue.shift(lag, axis=1)
+    return revenue / revenue.T.shift(lag).T
 
 
 def get_depreciation_index(
@@ -190,7 +190,7 @@ def get_depreciation_index(
         depreciation_and_amortization + property_plant_and_equipment
     )
 
-    return depreciation_rate.shift(lag, axis=1) / depreciation_rate
+    return depreciation_rate.T.shift(lag).T / depreciation_rate
 
 
 def get_selling_general_and_administrative_expenses_index(
@@ -228,7 +228,7 @@ def get_selling_general_and_administrative_expenses_index(
     """
     sga_to_sales = selling_general_and_administrative_expenses / revenue
 
-    return sga_to_sales / sga_to_sales.shift(lag, axis=1)
+    return sga_to_sales / sga_to_sales.T.shift(lag).T
 
 
 def get_leverage_index(
@@ -264,7 +264,7 @@ def get_leverage_index(
     """
     leverage = (total_current_liabilities + long_term_debt) / total_assets
 
-    return leverage / leverage.shift(lag, axis=1)
+    return leverage / leverage.T.shift(lag).T
 
 
 def get_total_accruals_to_total_assets(

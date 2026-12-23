@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from financetoolkit.options.greeks import greeks_model
 from financetoolkit.options.pricing import black_scholes_model
 
 
@@ -670,3 +671,20 @@ def test_garman_kohlhagen_and_binary_options_match_quantlib(
         put_option=put_option,
         option_type="asset-or-nothing",
     ) == pytest.approx(asset, abs=1e-10)
+
+
+@pytest.mark.parametrize(
+    ("arguments", "expected_per_day"),
+    [
+        # Central finite difference of the Black-Scholes call price in time to expiry (step 1e-5),
+        # negated and divided by 365 for the change per calendar day.
+        ((100.0, 80.0, 1.0, 0.0, 0.3, 0.02), -2.6059702200598167 / 365),
+        ((100.0, 105.0, 0.5, 0.03, 0.25, 0.01), -7.687984686910453 / 365),
+    ],
+)
+def test_theta_is_the_change_per_calendar_day_of_the_black_scholes_price(
+    arguments, expected_per_day
+):
+    assert greeks_model.get_theta(*arguments) == pytest.approx(
+        expected_per_day, rel=1e-7
+    )

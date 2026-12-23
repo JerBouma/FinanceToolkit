@@ -50,6 +50,8 @@ def test_vasicek_density_integrates_to_the_distribution():
     assert portfolio_credit_model.get_vasicek_loss_density(0.7, P, RHO, R) == 0.0
 
 
+# P(at least one of five names defaults) with p = 0.05, rho = 0.25 and nu = 400, by direct integration.
+NTH_DEFAULT_T400 = 0.199119613669
 TRANCHES = [(0, 0.03), (0.03, 0.07), (0.07, 0.1), (0.1, 0.15), (0.15, 0.3), (0.3, 1.0)]
 
 
@@ -245,6 +247,42 @@ def test_student_t_copula_matches_monte_carlo():
         probabilities, correlation, recovery_rates=0.0
     )
     assert distribution.iloc[3:].sum() > gaussian.iloc[3:].sum()
+
+
+def test_student_t_copula_keeps_its_value_at_many_integration_points():
+    # Direct two-dimensional integral over the factor and the chi-squared mixing (scipy dblquad, error
+    # 1e-13) of P(at least one of five names defaults) with p = 0.05, rho = 0.25 and nu = 6.
+    probability = portfolio_credit_model.get_nth_to_default_probability(
+        np.full(5, 0.05),
+        0.25,
+        1,
+        copula="student_t",
+        degrees_of_freedom=6.0,
+        integration_points=400,
+    )
+    assert probability == pytest.approx(0.180490882200, rel=1e-8)
+    assert portfolio_credit_model.get_nth_to_default_probability(
+        np.full(5, 0.05),
+        0.25,
+        1,
+        copula="student_t",
+        degrees_of_freedom=6.0,
+        integration_points=500,
+    ) == pytest.approx(0.180490882200, rel=1e-8)
+
+
+def test_student_t_copula_with_large_degrees_of_freedom_is_finite():
+    # The same integral with nu = 400 (direct integral, error 1e-13), where the chi-squared
+    # normalising gamma function overflows.
+    probability = portfolio_credit_model.get_nth_to_default_probability(
+        np.full(5, 0.05),
+        0.25,
+        1,
+        copula="student_t",
+        degrees_of_freedom=400.0,
+        integration_points=64,
+    )
+    assert probability == pytest.approx(NTH_DEFAULT_T400, rel=1e-6)
 
 
 def test_nth_to_default_without_correlation():

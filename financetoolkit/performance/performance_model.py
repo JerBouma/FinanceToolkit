@@ -6635,7 +6635,10 @@ def get_sharpe_ratio_difference(
         means = values.mean(axis=0)
         mean_squares = (values**2).mean(axis=0)
         variances = mean_squares - means**2
-        difference = means[0] / np.sqrt(variances[0]) - means[1] / np.sqrt(variances[1])
+        # The point estimate is the difference of the Sharpe ratios as get_sharpe_ratio takes
+        # them (sample standard deviation); the moments above only give the standard error.
+        sharpe_ratios = means / values.std(axis=0, ddof=1)
+        difference = sharpe_ratios[0] - sharpe_ratios[1]
         cubed = variances**1.5
         gradient = np.array(
             [

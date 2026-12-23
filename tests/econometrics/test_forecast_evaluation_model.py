@@ -947,3 +947,12 @@ def test_a_constant_series_has_no_probability_integral_transform(model):
         forecast_evaluation_model.get_probability_integral_transform(
             returns.rename("C"), model, 200, 0.94, 100, "garch", "normal"
         )
+
+
+def test_get_directional_accuracy_test_counts_a_zero_pair_as_a_hit_when_both_are_not_positive():
+    # The Pesaran-Timmermann shares count a value as positive when it is above zero, so a
+    # forecast and an actual of exactly zero agree on the sign (both not positive) and are a hit.
+    actual = pd.Series([0.0, 0.0, 0.1, -0.1])
+    forecast = pd.Series([0.0, 0.0, 0.2, -0.2])
+    result = forecast_evaluation_model.get_directional_accuracy_test(actual, forecast)
+    assert result["Directional Accuracy"] == pytest.approx(1.0)

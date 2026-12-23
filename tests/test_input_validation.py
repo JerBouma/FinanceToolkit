@@ -272,3 +272,19 @@ def test_a_date_range_without_prices_explains_itself(caplog):
         "There is no daily historical data between 2023-06-01 and 2023-12-31"
         in caplog.text
     )
+
+
+def test_unknown_options_of_the_economic_sources_are_invalid_arguments():
+    from financetoolkit.economics.sources import ngfs_model, oecd_model, treasury_model
+
+    with pytest.raises(InvalidArgumentError, match="ratio must be one of"):
+        oecd_model.get_house_price_ratio("price_to_nothing", start_date="2025-01-01")
+    with pytest.raises(InvalidArgumentError, match="curve must be one of"):
+        treasury_model.get_yield_curve("bogus", "2025-01-01", "2025-02-01")
+    with pytest.raises(InvalidArgumentError, match="model must be one of"):
+        ngfs_model.get_carbon_price("Net Zero 2050", "NOT A MODEL")
+
+
+def test_an_unknown_house_price_measure_is_an_invalid_argument():
+    with pytest.raises(InvalidArgumentError, match="measure must be one of"):
+        Economics(gmdb_source=False).get_house_prices(measure="price_to_nothing")

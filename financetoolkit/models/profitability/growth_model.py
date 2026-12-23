@@ -6,7 +6,9 @@ __docformat__ = "google"
 import numpy as np
 import pandas as pd
 
+from financetoolkit.helpers import calendar_periods
 from financetoolkit.ratios.helpers import map_period_data_to_daily_data
+from financetoolkit.utilities.statistics_model import shift_periods
 
 
 def get_present_value_of_growth_opportunities(
@@ -198,8 +200,8 @@ def get_return_decomposition(
     The Price Return, Dividend Return and Total Return remain.
     - Dividends are added as paid, without reinvestment.
     """
-    price_relative = close_prices / close_prices.shift(lag, axis=1)
-    previous_earnings = earnings_per_share.shift(lag, axis=1)
+    price_relative = close_prices / shift_periods(close_prices, lag)
+    previous_earnings = shift_periods(earnings_per_share, lag)
     positive_earnings = (earnings_per_share > 0) & (previous_earnings > 0)
     # Without a price at both ends there is no return to split, even when earnings are reported.
     earnings_relative = (earnings_per_share / previous_earnings).where(
@@ -207,8 +209,14 @@ def get_return_decomposition(
     )
     multiple_relative = price_relative / earnings_relative
 
-    window_dividends = dividends_per_share.T.rolling(lag, min_periods=lag).sum().T
-    dividend_return = window_dividends / close_prices.shift(lag, axis=1)
+    # Over every calendar period, so that a window with a period that is not reported has no sum.
+    window_dividends = (
+        calendar_periods(dividends_per_share)
+        .T.rolling(lag, min_periods=lag)
+        .sum()
+        .T.reindex(columns=dividends_per_share.columns)
+    )
+    dividend_return = window_dividends / shift_periods(close_prices, lag)
     total_relative = price_relative + dividend_return
 
     if logarithmic:

@@ -4374,6 +4374,7 @@ def _company_with_changing_growth(length):
         "Total Equity": 500,
         "Total Shareholder Equity": 490,
         "Preferred Stock": 5,
+        "Net Receivables": 40,
         "Prepaids": 5,
         "Accounts Payable": 30,
         "Gross Property, Plant and Equipment": 450,
@@ -4436,7 +4437,10 @@ UNREPORTED_PERIODS = {
         ("get_accrual_components", {}),
         ("get_accrual_quality", {"window": 5}),
         ("get_accrual_quality", {"method": "mcnichols", "window": 7}),
+        ("get_accounting_conservatism", {"years": 1}),
         ("get_accruals_ratio", {}),
+        ("get_beneish_m_score", {}),
+        ("get_earnings_consistency", {"window": 3}),
         ("get_capitalized_research_and_development", {"amortization_years": 2}),
         ("get_cash_flow_return_on_investment", {}),
         ("get_dechow_f_score", {}),
@@ -4622,3 +4626,52 @@ def test_the_quality_score_compares_calendar_years(monkeypatch):
         pd.testing.assert_frame_equal(
             result, next_to_others[component][name][result.columns]
         )
+
+
+def test_the_quality_score_leaves_out_years_that_are_not_reported(monkeypatch):
+    """
+    The five-year volatility and the changes of the quality score count calendar years, so a year
+    no ticker reports gives the same scores whether its column is missing or empty.
+    """
+    company = _company_with_changing_growth(20)
+    items = {
+        row: {
+            ticker: [
+                value * (1 + 0.05 * position * (i % 3))
+                for i, value in enumerate(values["A"])
+            ]
+            for position, ticker in enumerate(("A", "B", "C"))
+        }
+        for row, values in company.items()
+    }
+    scores = []
+    for models in _with_unreported_periods(items, False, ["2020"]):
+        columns = pd.period_range("2010", periods=20, freq="Y")
+        days = pd.MultiIndex.from_product([columns, range(20)])
+        noise = np.random.default_rng(1).normal(0, 0.1, (len(days), 4))
+        models._within_historical_data = {
+            "yearly": {
+                "Return": pd.DataFrame(
+                    noise, index=days, columns=["A", "B", "C", "Benchmark"]
+                )
+            }
+        }
+        models._benchmark_name = "Benchmark"
+        zeros = pd.DataFrame(
+            0.0,
+            index=pd.MultiIndex.from_product(
+                [["A", "B", "C"], ["Ohlson O-Score", "Altman Z-Score"]]
+            ),
+            columns=columns,
+        )
+        monkeypatch.setattr(
+            models, "get_ohlson_o_score", lambda zeros=zeros, **_: zeros
+        )
+        monkeypatch.setattr(
+            models, "get_altman_z_score", lambda zeros=zeros, **_: zeros
+        )
+        scores.append(models.get_quality_score().astype(float))
+
+    alone, next_to_others = scores
+    assert alone.notna().any(axis=None)
+    pd.testing.assert_frame_equal(alone, next_to_others[alone.columns])

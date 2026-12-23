@@ -4557,6 +4557,23 @@ def test_the_residual_income_after_a_missing_year_has_no_beginning_book_value():
     assert book_value["2023"] == pytest.approx(equity["2022"])
 
 
+def test_the_mohanram_score_compares_calendar_years():
+    # Its signals compare a company with the median of the others, so it takes several.
+    rng = np.random.default_rng(3)
+    items = {
+        row: {
+            ticker: list(values["A"] * rng.uniform(0.8, 1.2, len(values["A"])))
+            for ticker in "ABC"
+        }
+        for row, values in _company_with_changing_growth(20).items()
+    }
+    left_out, empty = _with_unreported_periods(items, False, ["2020"])
+
+    result = left_out.get_mohanram_g_score()
+    assert result["2022"].notna().any(axis=None)
+    pd.testing.assert_frame_equal(result, empty.get_mohanram_g_score()[result.columns])
+
+
 def test_the_quality_score_compares_calendar_years(monkeypatch):
     from financetoolkit.models.quality import (  # noqa: PLC0415
         quality_controller,

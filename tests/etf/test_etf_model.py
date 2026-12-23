@@ -240,6 +240,27 @@ def test_companies_named_after_cash_or_currencies_are_securities(name):
     assert etf_model.is_security(holdings).iloc[0]
 
 
+@pytest.mark.parametrize(
+    "name",
+    [
+        "SPX SWAP ASSET LEG (SPXJPL)",
+        "S&P 500 Index SWAP Citibank NA",
+        "TRS MACQUARIE MQCP361E 07212026",
+        "BNY CASH RESERVE",
+        "Net Other Assets (Liabilities)",
+        "Synthetic Cash",
+    ],
+)
+def test_lines_that_name_no_issuer_are_not_securities(name):
+    # Swap legs, total return swaps and cash lines carry no ISIN, CUSIP or ticker, so nothing
+    # identifies an issuer behind them, whatever their name says.
+    holdings = pd.DataFrame(
+        {"Name": [name], "ISIN": [None], "CUSIP": [None]}, index=[name]
+    )
+
+    assert not etf_model.is_security(holdings).iloc[0]
+
+
 def test_the_concentration_reports_the_weight_it_leaves_out():
     result = etf_model.get_concentration(pd.Series({"A": 0.6, "B": 0.39}), 0.01)
 

@@ -450,6 +450,7 @@ class RatesEconomics:
             growth=growth,
             lag=lag,
             rounding=rounding,
+            keep_significant=True,
             standardize=standardize,
             axis="rows",
             row_slice=True,
@@ -804,6 +805,7 @@ class RatesEconomics:
             growth=growth,
             lag=lag,
             rounding=rounding,
+            keep_significant=True,
             standardize=standardize,
             axis="rows",
             row_slice=True,
@@ -899,7 +901,9 @@ class RatesEconomics:
         range for the federal funds rate (0.03875 for a range of 3.75% to 4.00%). For the euro area it reports the main
         refinancing rate up to 17 September 2024 and the deposit facility rate from 18 September 2024, when the ECB began
         steering money markets with it; the European Central Bank rates have either rate throughout. Yearly data comes
-        from the Global Macro Database (GMDB) instead, taken at the end of the year rather than averaged over it.
+        from the Global Macro Database (GMDB) instead, as its own annual figure. For the euro area that figure is
+        neither the rate at the end of the year nor the average of the daily rates: 3.625% for 2023, against 4.50%
+        for the main refinancing rate at the end of 2023 and an average of 3.81% over that year.
 
         The rate is a decimal fraction per annum (0.05375 for 5.375%), like every other rate in the Finance Toolkit.
 

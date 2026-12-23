@@ -528,7 +528,7 @@ def get_variance_ratio_test(
 
     - z*(q) = SQRT(n) * (VR(q) - 1) / SQRT(theta(q))
     - theta(q) = SUM over k = 1..q-1 of 4 * (1 - k / q)^2 * delta(k)
-    - delta(k) = n * SUM((r_t - mu)^2 * (r_t-k - mu)^2) / SUM((r_t - mu)^2)^2
+    - delta(k) = n * SUM((r_t - mu)^2 * (r_t-k - mu)^2) / (SUM((r_t - mu)^2))^2
 
     Both are asymptotically standard normal under the null hypothesis, allowing for two-sided
     p-values. A Variance Ratio above 1 with a significant (low) p-value indicates positive
@@ -1784,20 +1784,20 @@ def get_level_significance(
     - Largest Drawdown = min((x(t) - Peak(t)) / abs(Peak(t)))
     - Peak(t) = max(x(s))
 
-    with N the number of earlier observations $$s < T$$, $$N_below$$, $$N_equal$$ and $$N_above$$ those
+    with N the number of earlier observations s < T, $$N_below$$, $$N_equal$$ and $$N_above$$ those
     below, equal to and above $$x(T)$$ (Rank is 1 for the highest of the history), Years the
     years between the first and the latest date, $$Peak(t)$$ the highest value up to t ($$s <= t$$)
     and the Largest Drawdown the lowest over every t. The dates and counts are defined as
     follows:
 
-    - Highest Since: the last date $$s < T$$ with x(s) >= x(T).
-    - Lowest Since: the last date $$s < T$$ with x(s) <= x(T).
+    - Highest Since: the last date s < T with x(s) >= x(T).
+    - Lowest Since: the last date s < T with x(s) <= x(T).
     - Recovery Date: the first date after the trough with x >= the peak before it.
     - First Above Level: the first date s with x(s) > level.
     - Above Level Since: the first date of the run of observations above the level that
       the latest one belongs to.
-    - Last Above Level: the last date $$s < T$$ with x(s) > level.
-    - Last At Or Below Level: the last date $$s < T$$ with x(s) <= level.
+    - Last Above Level: the last date s < T with x(s) > level.
+    - Last At Or Below Level: the last date s < T with x(s) <= level.
     - Observations Above Level: the number of $$s <= T$$ with x(s) > level.
     - Observations At Or Below Level: the number of $$s <= T$$ with x(s) <= level.
 

@@ -143,6 +143,9 @@ def is_security(holdings: pd.DataFrame) -> pd.Series:
       with at most a currency and "& Equivalents" ("CASH", "USD CASH", "CASH & EQUIVALENTS"), so "Cash America
       International" and "Dollar General Corp" are stocks.
     - A CUSIP starting with 999 or CASH, which fund administrators use for cash lines.
+    - A line with no ticker, no ISIN and no CUSIP names no issuer, so it is not a security whatever its name says: swap
+      legs, total return swaps, net other assets and cash reserves carry none of them. Private bonds and Treasury bills
+      that Financial Modeling Prep lists without an identifier fall in the same group, so they are left out too.
 
     The identifiers come before the names: a line with a ticker (its label, other than its ISIN or name) and an ISIN
     is a security whatever its name says, as cash, collateral, margin and futures lines carry no issuer's ISIN. So
@@ -159,28 +162,41 @@ def is_security(holdings: pd.DataFrame) -> pd.Series:
         pd.Series: True for every security and False for the cash, derivative and stub lines,
         with the index of the holdings.
     """
-    flagged = pd.Series(False, index=holdings.index)
-    if "Name" in holdings:
-        names = holdings["Name"].fillna("").astype(str)
-        flagged |= names.str.contains(NOT_A_SECURITY) | names.str.fullmatch(
-            CASH_OR_CURRENCY
-        )
-        if "ISIN" in holdings:
-            isins = holdings["ISIN"].fillna("").astype(str).str.strip().str.upper()
-            labels = pd.Series(
-                holdings.index.get_level_values(-1).astype(str).str.strip(),
-                index=holdings.index,
-            )
-            tickers = (
-                ~labels.isin(["", "nan", "None"])
-                & labels.ne(isins)
-                & labels.ne(names.str.strip())
-            )
-            # A name says less than the identifiers of the issuer the line carries.
-            flagged &= ~(tickers & isins.str.fullmatch(ISIN_FORMAT))
-    if "CUSIP" in holdings:
-        cusips = holdings["CUSIP"].fillna("").astype(str).str.strip().str.upper()
-        flagged |= cusips.str.startswith(("999", "CASH"))
+    empty = pd.Series("", index=holdings.index)
+    names = holdings["Name"].fillna("").astype(str) if "Name" in holdings else empty
+    isins = (
+        holdings["ISIN"].fillna("").astype(str).str.strip().str.upper()
+        if "ISIN" in holdings
+        else empty
+    )
+    cusips = (
+        holdings["CUSIP"].fillna("").astype(str).str.strip().str.upper()
+        if "CUSIP" in holdings
+        else empty
+    )
+    labels = pd.Series(
+        holdings.index.get_level_values(-1).astype(str).str.strip(),
+        index=holdings.index,
+    )
+    # A ticker is a label of its own: not the ISIN or the name the label falls back to.
+    tickers = (
+        ~labels.isin(["", "nan", "None"])
+        & labels.ne(isins)
+        & labels.ne(names.str.strip())
+    )
+    valid_isins = isins.str.fullmatch(ISIN_FORMAT)
+    # A CUSIP of 999 or CASH is one fund administrators use for cash lines, not an issuer.
+    cash_cusips = cusips.str.startswith(("999", "CASH"))
+    valid_cusips = cusips.ne("") & ~cash_cusips
+
+    flagged = names.str.contains(NOT_A_SECURITY) | names.str.fullmatch(CASH_OR_CURRENCY)
+    # A name says less than the identifiers of the issuer the line carries.
+    flagged &= ~(tickers & valid_isins)
+    flagged |= cash_cusips
+    if "ISIN" in holdings or "CUSIP" in holdings:
+        # A line that names no issuer (swap legs, total return swaps, net other assets, cash
+        # reserves) is not a security whatever its name says: FMP gives such lines no identifier.
+        flagged |= ~(tickers | isins.ne("") | valid_cusips)
     return ~flagged
 
 

@@ -1015,7 +1015,7 @@ class DiagnosticsEconometrics:
         autocorrelation at the lags k below q from the products of squared deviations, $$delta(k)$$, and weighs them into
         $$theta(q)$$, so that it stays valid when volatility clusters:
 
-        - delta(k) = n * sum(t=k+1..n, (r_t - mu)^2 * (r(t-k) - mu)^2) / sum(t=1..n, (r_t - mu)^2)^2
+        - delta(k) = n * sum(t=k+1..n, (r_t - mu)^2 * (r(t-k) - mu)^2) / (sum(t=1..n, (r_t - mu)^2))^2
         - theta(q) = sum(k=1..q-1, 4 * (1 - k / q)^2 * delta(k))
         - z_het(q) = sqrt(n) * (VR(q) - 1) / sqrt(theta(q))
 

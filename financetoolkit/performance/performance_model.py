@@ -1260,13 +1260,25 @@ def obtain_factor_returns_dataset(
     return factor_returns[FACTOR_RETURN_COLUMNS]
 
 
-# The portfolio sets of Ken French's library with their daily files: the 49 industry portfolios
-# and the six portfolios formed on size and book-to-market and on size and the prior (2-12)
-# return. The library publishes these daily files for U.S. stocks only.
+# The portfolio sets of Ken French's library with their daily files and the columns each set keeps:
+# the 12 and 49 industry portfolios, the six portfolios formed on size and book-to-market and on size
+# and the prior (2-12) return, the five operating profitability quintiles and the 25 portfolios
+# formed on book-to-market and operating profitability. The operating profitability file also holds
+# deciles and a 30/40/30 split, which the set leaves out. The library publishes these daily files
+# for U.S. stocks only. None keeps every column of the file.
 FAMA_AND_FRENCH_PORTFOLIOS = {
-    "industries_49": "49_Industry_Portfolios_daily_CSV.zip",
-    "size_book_to_market_6": "6_Portfolios_2x3_daily_CSV.zip",
-    "size_momentum_6": "6_Portfolios_ME_Prior_12_2_Daily_CSV.zip",
+    "industries_12": ("12_Industry_Portfolios_daily_CSV.zip", None),
+    "industries_49": ("49_Industry_Portfolios_daily_CSV.zip", None),
+    "size_book_to_market_6": ("6_Portfolios_2x3_daily_CSV.zip", None),
+    "size_momentum_6": ("6_Portfolios_ME_Prior_12_2_Daily_CSV.zip", None),
+    "operating_profitability_5": (
+        "Portfolios_Formed_on_OP_Daily_CSV.zip",
+        ["Lo 20", "Qnt 2", "Qnt 3", "Qnt 4", "Hi 20"],
+    ),
+    "book_to_market_operating_profitability_25": (
+        "25_Portfolios_BEME_OP_5x5_daily_CSV.zip",
+        None,
+    ),
 }
 
 # The title of the block of every weighting within a portfolio file. The size and book-to-market
@@ -1291,9 +1303,12 @@ def obtain_fama_and_french_portfolios(
 
     Args:
         portfolios (str, optional): The set of portfolios. Options are: "industries_49" (49
-            industry portfolios), "size_book_to_market_6" (six portfolios formed on size and
-            book-to-market), "size_momentum_6" (six portfolios formed on size and the prior
-            (2-12) return). Defaults to "industries_49".
+            industry portfolios), "industries_12" (12 industry portfolios), "size_book_to_market_6"
+            (six portfolios formed on size and book-to-market), "size_momentum_6" (six portfolios
+            formed on size and the prior (2-12) return), "operating_profitability_5" (five portfolios
+            formed on operating profitability), "book_to_market_operating_profitability_25" (25
+            portfolios formed on book-to-market and operating profitability). Defaults to
+            "industries_49".
         weighting (str, optional): How the stocks within a portfolio are weighted. Options are:
             "value" (by market capitalization), "equal" (equally). Defaults to "value".
 
@@ -1304,7 +1319,8 @@ def obtain_fama_and_french_portfolios(
     check_option("portfolios", portfolios, FAMA_AND_FRENCH_PORTFOLIOS)
     check_option("weighting", weighting, PORTFOLIO_WEIGHTINGS)
 
-    portfolio_url = f"{KEN_FRENCH_URL}{FAMA_AND_FRENCH_PORTFOLIOS[portfolios]}"
+    file_name, columns = FAMA_AND_FRENCH_PORTFOLIOS[portfolios]
+    portfolio_url = f"{KEN_FRENCH_URL}{file_name}"
     # One file holds both weightings, so each is cached under its own entity.
     entity = f"{portfolio_url}#{weighting}"
 
@@ -1321,6 +1337,8 @@ def obtain_fama_and_french_portfolios(
     portfolio_dataset = read_factor_file(
         download_factor_file(portfolio_url), PORTFOLIO_WEIGHTINGS[weighting]
     )
+    if columns is not None:
+        portfolio_dataset = portfolio_dataset[columns]
 
     if cache is not None and not portfolio_dataset.empty:
         cache.set(
@@ -9091,7 +9109,7 @@ def get_implied_precision(
 
     - a = (n + theta^2) * (pi_plus - pi_minus)^2
     - b = (2 * n * pi_minus - theta^2 * (pi_plus - pi_minus)) * (pi_plus - pi_minus)
-    - c = n * pi_minus^2
+    - c = n * (pi_minus)^2
     - p_star = (-b + sqrt(b^2 - 4 * a * c)) / (2 * a)
 
     Where $$p_star$$ is the implied precision, theta the target Sharpe ratio, n the bets a year,

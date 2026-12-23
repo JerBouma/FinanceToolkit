@@ -4,6 +4,8 @@ __docformat__ = "google"
 
 import pandas as pd
 
+from financetoolkit.utilities.statistics_model import shift_periods
+
 
 def get_days_sales_in_receivables_index(
     net_receivables: pd.Series | pd.DataFrame,
@@ -37,7 +39,7 @@ def get_days_sales_in_receivables_index(
     """
     receivables_to_sales = net_receivables / revenue
 
-    return receivables_to_sales / receivables_to_sales.T.shift(lag).T
+    return receivables_to_sales / shift_periods(receivables_to_sales, lag)
 
 
 def get_gross_margin_index(
@@ -72,7 +74,7 @@ def get_gross_margin_index(
     """
     gross_margin = (revenue - cost_of_goods_sold) / revenue
 
-    return gross_margin.T.shift(lag).T / gross_margin
+    return shift_periods(gross_margin, lag) / gross_margin
 
 
 def get_asset_quality_index(
@@ -115,7 +117,7 @@ def get_asset_quality_index(
         (total_current_assets + property_plant_and_equipment) / total_assets
     )
 
-    return asset_quality / asset_quality.T.shift(lag).T
+    return asset_quality / shift_periods(asset_quality, lag)
 
 
 def get_sales_growth_index(
@@ -145,7 +147,7 @@ def get_sales_growth_index(
     - A high SGI is not proof of manipulation by itself but flags companies under pressure to
     keep growth rates up, a common precondition for earnings manipulation.
     """
-    return revenue / revenue.T.shift(lag).T
+    return revenue / shift_periods(revenue, lag)
 
 
 def get_depreciation_index(
@@ -190,7 +192,7 @@ def get_depreciation_index(
         depreciation_and_amortization + property_plant_and_equipment
     )
 
-    return depreciation_rate.T.shift(lag).T / depreciation_rate
+    return shift_periods(depreciation_rate, lag) / depreciation_rate
 
 
 def get_selling_general_and_administrative_expenses_index(
@@ -228,7 +230,7 @@ def get_selling_general_and_administrative_expenses_index(
     """
     sga_to_sales = selling_general_and_administrative_expenses / revenue
 
-    return sga_to_sales / sga_to_sales.T.shift(lag).T
+    return sga_to_sales / shift_periods(sga_to_sales, lag)
 
 
 def get_leverage_index(
@@ -264,7 +266,7 @@ def get_leverage_index(
     """
     leverage = (total_current_liabilities + long_term_debt) / total_assets
 
-    return leverage / leverage.T.shift(lag).T
+    return leverage / shift_periods(leverage, lag)
 
 
 def get_total_accruals_to_total_assets(

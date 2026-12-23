@@ -274,3 +274,22 @@ def test_the_analyst_growth_forecast_by_hand():
             "Long-Term Growth"
         ]
     )
+
+
+def test_the_return_decomposition_leaves_a_missing_year_empty():
+    # 2021 is not reported, so 2022 has no previous year, and two years back from 2022 is 2020.
+    columns = pd.PeriodIndex(["2019", "2020", "2022"], freq="Y")
+    prices = pd.DataFrame([[10.0, 11.0, 14.0]], index=["A"], columns=columns)
+    earnings = pd.DataFrame([[1.0, 1.1, 1.3]], index=["A"], columns=columns)
+    dividends = pd.DataFrame([[0.1, 0.2, 0.3]], index=["A"], columns=columns)
+
+    one_year = growth_model.get_return_decomposition(prices, earnings, dividends)
+    two_years = growth_model.get_return_decomposition(
+        prices, earnings, dividends, lag=2
+    )
+
+    assert one_year["2022"].isna().all()
+    assert one_year.loc[("A", "Price Return"), "2020"] == pytest.approx(0.1)
+    assert two_years.loc[("A", "Price Return"), "2022"] == pytest.approx(14 / 11 - 1)
+    # The dividends of the missing year are not known, so neither is the total return.
+    assert pd.isna(two_years.loc[("A", "Total Return"), "2022"])

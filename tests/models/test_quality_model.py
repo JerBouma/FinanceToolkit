@@ -769,3 +769,29 @@ def test_the_earnings_streak_and_consistency_by_hand():
         changes.mean() / np.abs(changes).mean()
     )
     assert np.isnan(result["Earnings Increase Streak"].loc["A", 0])
+
+
+def test_the_conservatism_of_the_year_after_an_unreported_one_is_empty():
+    # 2020 is empty for this company: its working capital is unknown, not 0, so 2021 has no change.
+    columns = pd.period_range("2018", periods=5, freq="Y")
+
+    def item(value):
+        return pd.DataFrame(
+            [[value, value, np.nan, value, value]], index=["A"], columns=columns
+        )
+
+    result = quality_model.get_conservatism(
+        net_income=item(10.0),
+        depreciation_and_amortization=item(2.0),
+        operating_cash_flow=item(9.0),
+        accounts_receivable=item(20.0),
+        inventory=item(5.0),
+        prepaids=item(1.0),
+        accounts_payable=item(8.0),
+        tax_payables=item(1.0),
+        total_assets=item(100.0),
+        years=1,
+    )
+
+    assert np.isnan(result.loc["A", pd.Period("2021", "Y")])
+    assert result.loc["A", pd.Period("2022", "Y")] == pytest.approx(-0.03)

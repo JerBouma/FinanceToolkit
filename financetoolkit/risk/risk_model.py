@@ -270,7 +270,8 @@ def get_max_drawdown(
 
     Args:
         returns (pd.Series | pd.DataFrame): A Series or Dataframe of returns
-        (method="return") or of raw levels (method="level"), e.g. prices, portfolio
+        (method="return"), of values such as the worth of a portfolio or fund (method="value"), or of raw
+        levels (method="level"), e.g. prices, portfolio
         value, or any other level series for which a percentage return is not
         meaningful (interest rates, or any series that can be zero or negative).
         method (str, optional): The kind of input. Options are: "return" (compounds
@@ -278,7 +279,9 @@ def get_max_drawdown(
         from the running peak), "level" (treats `returns` as already being a level
         series and measures the absolute decline, in the units of the input, from the
         running peak directly, well-defined even when the series can be zero or
-        negative, where a percentage decline is not). Defaults to "return".
+        negative, where a percentage decline is not), "value" (the fraction a value series that is never
+        negative lies below its running peak; a fall to zero is a drawdown of 100%, also when money is added
+        later, and the values before the first one above zero are left out). Defaults to "return".
 
     Returns:
         pd.Series | pd.DataFrame | float: MDD values as float if returns is a pd.Series,
@@ -287,9 +290,9 @@ def get_max_drawdown(
         the same units as the input.
 
     Raises:
-        ValueError: If `method` is not one of "return" or "level".
+        ValueError: If `method` is not one of "return", "level" or "value".
     """
-    check_option("method", method, ("return", "level"))
+    check_option("method", method, ("return", "level", "value"))
 
     if (
         isinstance(returns, pd.DataFrame)
@@ -312,6 +315,10 @@ def get_max_drawdown(
     if method == "level":
         return (returns - returns.cummax()).min()
 
+    if method == "value":
+        # A value of zero is a full drawdown and a later top-up starts from the earlier peak.
+        peak = returns.cummax()
+        return (returns / peak.where(peak > 0) - 1).min()
     wealth, peak = get_wealth_and_peak(returns)
 
     return mask_without_observations((wealth / peak - 1).min(), returns)
@@ -750,6 +757,7 @@ def get_variance(
     period: str,
     groups: pd.Series | np.ndarray | None = None,
     window: int | None = None,
+    ddof: int = 1,
 ) -> pd.Series | pd.DataFrame:
     """
     Calculate the variance of returns: how widely the returns spread around their mean, per
@@ -786,6 +794,8 @@ def get_variance(
         window (int | None, optional): The number of observations of a rolling window, at least 2,
             in periods. Defaults to None, which calculates the variance per period from the daily
             returns.
+        ddof (int, optional): The degrees of freedom taken from the number of observations: 1 for the
+            sample, 0 for the population (e.g. a distribution across simulated paths). Defaults to 1.
 
     Returns:
         pd.Series | pd.DataFrame: Variance values with time (or `groups`) as the
@@ -794,7 +804,7 @@ def get_variance(
     validate_window("window", window, 2)
 
     if window is not None:
-        return returns.rolling(window=window).var()
+        return returns.rolling(window=window).var(ddof=ddof)
 
     validate_period(period)
 
@@ -804,7 +814,7 @@ def get_variance(
     days_per_period = get_days_per_period(returns, period, groups)
     dates = groups if groups is not None else get_period_labels(returns.index, period)
 
-    return returns.groupby(dates).var() * days_per_period
+    return returns.groupby(dates).var(ddof=ddof) * days_per_period
 
 
 @by_own_trading_days(rolling_only=True)
@@ -813,6 +823,7 @@ def get_volatility(
     period: str,
     groups: pd.Series | np.ndarray | None = None,
     window: int | None = None,
+    ddof: int = 1,
 ) -> pd.Series | pd.DataFrame:
     """
     Calculate the Volatility of returns: the standard deviation of the returns, per week,
@@ -854,6 +865,8 @@ def get_volatility(
         window (int | None, optional): The number of observations of a rolling window, at least 2,
             in periods. Defaults to None, which calculates the Volatility per period from the daily
             returns.
+        ddof (int, optional): The degrees of freedom taken from the number of observations: 1 for the
+            sample, 0 for the population (e.g. a distribution across simulated paths). Defaults to 1.
 
     Returns:
         pd.Series | pd.DataFrame: Volatility values with time (or `groups`) as the
@@ -862,7 +875,7 @@ def get_volatility(
     validate_window("window", window, 2)
 
     if window is not None:
-        return returns.rolling(window=window).std()
+        return returns.rolling(window=window).std(ddof=ddof)
 
     validate_period(period)
 
@@ -872,7 +885,7 @@ def get_volatility(
     days_per_period = get_days_per_period(returns, period, groups)
     dates = groups if groups is not None else get_period_labels(returns.index, period)
 
-    return returns.groupby(dates).std() * np.sqrt(days_per_period)
+    return returns.groupby(dates).std(ddof=ddof) * np.sqrt(days_per_period)
 
 
 def get_compounded_volatility(
@@ -1904,7 +1917,7 @@ def get_excess_volatility(
 
 def get_mean_absolute_deviation(
     returns: pd.Series | pd.DataFrame,
-    period: str,
+    period: str | None = None,
     groups: pd.Series | np.ndarray | None = None,
     window_size: int | None = None,
 ) -> pd.Series | pd.DataFrame:
@@ -1925,8 +1938,9 @@ def get_mean_absolute_deviation(
 
     Args:
         returns (pd.Series | pd.DataFrame): A Series or Dataframe of daily returns.
-        period (str): The period to calculate the MAD for. Options are: "weekly", "monthly", "quarterly", "yearly".
-        Ignored when `groups` is provided.
+        period (str, optional): The period to calculate the MAD for. Options are: "weekly", "monthly",
+            "quarterly", "yearly". Ignored when `groups` is provided; without both, one value is calculated
+            over all returns. Defaults to None.
         groups (pd.Series | np.ndarray | None, optional): Explicit group labels, one
         per row of `returns`, to group by instead of deriving calendar periods from
         `returns.index` via `.asfreq()`. Use this when `returns` does not have a
@@ -1953,7 +1967,10 @@ def get_mean_absolute_deviation(
             window_size,
         )
 
-    validate_period(period)
+    if period is None and groups is None:
+        return (returns - returns.mean()).abs().mean()
+    if period is not None or groups is None:
+        validate_period(period)
 
     dates = groups if groups is not None else get_period_labels(returns.index, period)
 
@@ -1962,9 +1979,10 @@ def get_mean_absolute_deviation(
 
 def get_coefficient_of_variation(
     returns: pd.Series | pd.DataFrame,
-    period: str,
+    period: str | None = None,
     groups: pd.Series | np.ndarray | None = None,
     window_size: int | None = None,
+    ddof: int = 1,
 ) -> pd.Series | pd.DataFrame:
     """
     Calculate the Coefficient of Variation (CV) of returns for a given period from the daily
@@ -1982,8 +2000,9 @@ def get_coefficient_of_variation(
 
     Args:
         returns (pd.Series | pd.DataFrame): A Series or Dataframe of daily returns.
-        period (str): The period to calculate the CV for. Options are: "weekly", "monthly", "quarterly", "yearly".
-        Ignored when `groups` is provided.
+        period (str, optional): The period to calculate the CV for. Options are: "weekly", "monthly",
+            "quarterly", "yearly". Ignored when `groups` is provided; without both, one value is calculated
+            over all returns. Defaults to None.
         groups (pd.Series | np.ndarray | None, optional): Explicit group labels, one
         per row of `returns`, to group by instead of deriving calendar periods from
         `returns.index` via `.asfreq()`. Use this when `returns` does not have a
@@ -1992,6 +2011,8 @@ def get_coefficient_of_variation(
         window_size (int | None, optional): The number of returns of a rolling window, at least
         2, with the returns of the period they are given in; `period` and `groups` then do not
         apply. Defaults to None, which calculates the CV per period from the daily returns.
+        ddof (int, optional): The degrees of freedom taken from the number of observations: 1 for the
+            sample, 0 for the population (e.g. a distribution across simulated paths). Defaults to 1.
 
     Returns:
         pd.Series | pd.DataFrame: Coefficient of Variation values with time (or
@@ -2005,17 +2026,20 @@ def get_coefficient_of_variation(
     if window_size is not None:
         return apply_to_observations(
             returns,
-            lambda samples: samples.std(axis=1, ddof=1) / samples.mean(axis=1),
+            lambda samples: samples.std(axis=1, ddof=ddof) / samples.mean(axis=1),
             window_size,
         )
 
-    validate_period(period)
+    if period is None and groups is None:
+        return returns.std(ddof=ddof) / returns.mean()
+    if period is not None or groups is None:
+        validate_period(period)
 
     dates = groups if groups is not None else get_period_labels(returns.index, period)
 
     grouped = returns.groupby(dates)
 
-    return grouped.std() / grouped.mean()
+    return grouped.std(ddof=ddof) / grouped.mean()
 
 
 @by_own_trading_days

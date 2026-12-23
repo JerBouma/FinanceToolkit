@@ -1853,7 +1853,7 @@ class DrawdownRisk:
     def get_average_drawdown(
         self,
         period: str | None = None,
-        method: Literal["episode", "observation"] = "episode",
+        method: Literal["episode", "observation", "below_peak"] = "episode",
         compound_returns: bool = True,
         within_period: bool = False,
         rolling: int | None = None,
@@ -1916,7 +1916,8 @@ class DrawdownRisk:
             period (str, optional): The data frequency for returns. Options are: "daily", "weekly", "monthly",
                 "quarterly", "yearly", "all" (one value over the whole date range). Defaults to "daily".
             method (str, optional): The average. Options are: "episode" (the average depth of the drawdown
-            episodes), "observation" (the average drawdown of every period). Defaults to "episode".
+            episodes), "observation" (the average drawdown of every period), "below_peak" (the average drawdown of
+            the periods below a high). Defaults to "episode".
             compound_returns (bool, optional): Whether to compound the returns into the wealth path the drawdowns are
             measured on, or to sum them (absolute drawdowns). Defaults to True.
             within_period (bool, optional): Whether to calculate the Average Drawdown within the specified period

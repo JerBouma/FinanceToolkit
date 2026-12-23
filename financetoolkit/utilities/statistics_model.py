@@ -1162,18 +1162,26 @@ def by_own_trading_days(
                 index
             )
 
-        # A Series on the same dates (the benchmark, the risk free rate) is needed on
-        # every date the column is calculated on.
+        # A Series on the same dates (the benchmark, the risk free rate), or the column of
+        # the same name of a DataFrame (a benchmark per column), is needed on every date the
+        # column is calculated on.
+        # Other DataFrames are results per asset (e.g. rolling betas), which may have gaps.
+        benchmark = signature.bind_partial(returns, *args, **kwargs).arguments.get(
+            "benchmark_returns"
+        )
         partners = [
             value
             for value in values
-            if isinstance(value, pd.Series) and on_index(value)
+            if on_index(value) and (isinstance(value, pd.Series) or value is benchmark)
         ]
 
         def own_rows(column) -> tuple[np.ndarray, np.ndarray]:
             has_value = frame[column].notna()
             for partner in partners:
-                has_value &= partner.notna()
+                if isinstance(partner, pd.Series):
+                    has_value &= partner.notna()
+                elif column in partner.columns:
+                    has_value &= partner[column].notna()
             started = has_value.cummax()
             ended = has_value[::-1].cummax()[::-1]
             # Rows before the first and after the last value stay, as without other tickers.

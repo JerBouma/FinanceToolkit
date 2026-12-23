@@ -3117,7 +3117,7 @@ class DistressModels:
 
         Where Operating Cash Flow is that of the cash flow statement over one period, a year by default (the trailing
         four quarters on quarterly data), Months the number of months in that period and Cash and Short Term
-        Investments the balance at the end of it. With `include_capital_expenditure=True` the Free Cash Flow takes
+        Investments the balance at the end of it. With the capital expenditure included, the Free Cash Flow takes
         the place of the Operating Cash Flow.
 
         A negative Monthly Cash Burn means that the operations brought in cash. There is then no runway to measure and
@@ -3126,7 +3126,8 @@ class DistressModels:
         The Australian Securities Exchange (ASX) has companies that it admitted under its "commitments test", mostly
         ones with a developing business, publish this measure every quarter, in quarters instead of months: the cash
         and unused finance facilities over the net cash used in operating activities in the latest quarter, or "N/A"
-        when the operations brought in cash. Below two quarters they have to explain how they will continue. `trailing=1` on quarterly data follows that window. Two differences
+        when the operations brought in cash. Below two quarters they have to explain how they will continue. A burn over
+        one quarter of quarterly data follows that window. Two differences
         remain: the short term investments, which can be sold within a year, are included here, and unused facilities
         are not, as the statements do not hold them.
 
@@ -3173,7 +3174,7 @@ class DistressModels:
 
         Notes:
         - Rivian in the example below shows what the capital expenditure can add: with
-        `include_capital_expenditure=True` its runway in 2025 is 29.3 months instead of 93.7.
+        the capital expenditure included, its runway in 2025 is 29.3 months instead of 93.7.
         - A balance of 0 is read as not reported: the Cash and Short Term Investments and the Cash Runway are NaN,
         with a warning naming the ticker, and not a runway of 0 months.
         - When the statements are converted to another currency, the balance is converted at the rate at the end of

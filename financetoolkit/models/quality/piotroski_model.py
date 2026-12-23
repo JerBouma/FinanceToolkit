@@ -10,6 +10,7 @@ from financetoolkit.ratios import (
     profitability_model,
     solvency_model,
 )
+from financetoolkit.utilities.statistics_model import shift_periods
 
 
 def get_return_on_assets_criteria(
@@ -119,8 +120,8 @@ def get_change_in_return_on_asset_criteria(
         net_income=net_income, average_total_assets=beginning_total_assets
     )
 
-    change_in_return_on_assets_criteria = return_on_assets > return_on_assets.shift(
-        lag, axis=1
+    change_in_return_on_assets_criteria = return_on_assets > shift_periods(
+        return_on_assets, lag
     )
 
     return change_in_return_on_assets_criteria
@@ -221,7 +222,7 @@ def get_change_in_leverage_criteria(
         total_debt=long_term_debt, total_assets=average_total_assets
     )
 
-    debt_ratio_criteria = debt_ratio < debt_ratio.shift(lag, axis=1)
+    debt_ratio_criteria = debt_ratio < shift_periods(debt_ratio, lag)
 
     return debt_ratio_criteria
 
@@ -265,7 +266,7 @@ def get_change_in_current_ratio_criteria(
         current_assets=current_assets, current_liabilities=current_liabilities
     )
 
-    current_ratio_criteria = current_ratio > current_ratio.shift(lag, axis=1)
+    current_ratio_criteria = current_ratio > shift_periods(current_ratio, lag)
 
     return current_ratio_criteria
 
@@ -346,7 +347,7 @@ def get_gross_margin_criteria(
         revenue=revenue, cost_of_goods_sold=cost_of_goods_sold
     )
 
-    gross_margin_criteria = gross_margin > gross_margin.shift(lag, axis=1)
+    gross_margin_criteria = gross_margin > shift_periods(gross_margin, lag)
 
     return gross_margin_criteria
 
@@ -392,8 +393,8 @@ def get_asset_turnover_ratio_criteria(
         sales=sales, average_total_assets=beginning_total_assets
     )
 
-    asset_turnover_ratio_criteria = asset_turnover_ratio > asset_turnover_ratio.shift(
-        lag, axis=1
+    asset_turnover_ratio_criteria = asset_turnover_ratio > shift_periods(
+        asset_turnover_ratio, lag
     )
 
     return asset_turnover_ratio_criteria
@@ -549,7 +550,7 @@ def get_reported_mask(
             .set_axis(piotroski_results.index)
         )
 
-    reported_previous_period = broadcast(reported.shift(comparison_lag, axis=1))
+    reported_previous_period = broadcast(shift_periods(reported, comparison_lag))
     reported = broadcast(reported)
 
     needs_previous_period = piotroski_results.index.get_level_values(1).isin(

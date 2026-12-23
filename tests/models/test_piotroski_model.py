@@ -322,6 +322,39 @@ def test_piotroski_change_criteria_take_a_lag():
     ).loc["A"].tolist() == [False, False, True]
 
 
+def test_piotroski_change_criteria_need_the_year_before():
+    """A change over two years, as 2020 is not reported, does not score as one over a year."""
+    years = pd.PeriodIndex(["2018", "2019", "2021"], freq="Y")
+
+    def reported(*values):
+        return pd.DataFrame([values], index=["A"], columns=years, dtype=float)
+
+    # Every measure improves from each reported year to the next.
+    rising, falling = reported(10, 20, 40), reported(40, 20, 10)
+    steady = reported(100, 100, 100)
+    criteria = [
+        piotroski_model.get_change_in_return_on_asset_criteria(rising, steady),
+        piotroski_model.get_change_in_leverage_criteria(falling, steady),
+        piotroski_model.get_change_in_current_ratio_criteria(rising, steady),
+        piotroski_model.get_gross_margin_criteria(steady, falling),
+        piotroski_model.get_asset_turnover_ratio_criteria(rising, steady),
+    ]
+    for criterion in criteria:
+        assert criterion.loc["A"].tolist() == [False, True, False]
+
+    # So the score is left out for 2021, and a criterion of the year itself is not.
+    results = pd.DataFrame(
+        1.0,
+        index=pd.MultiIndex.from_product(
+            [["A"], ["Operating Cashflow Criteria", "Piotroski Score"]]
+        ),
+        columns=years,
+    )
+    mask = piotroski_model.get_reported_mask(steady.notna(), 1, results)
+    assert mask.loc[("A", "Piotroski Score")].tolist() == [False, True, False]
+    assert mask.loc[("A", "Operating Cashflow Criteria")].all()
+
+
 def test_accruals_criteria_with_statements_of_different_periods():
     net_income = pd.DataFrame({"2023": [1.0], "2024": [2.0]}, index=["A"])
     operating_cashflow = pd.DataFrame(

@@ -11,6 +11,7 @@ from scipy import stats
 
 from financetoolkit.models import helpers
 from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
+from financetoolkit.utilities.statistics_model import shift_periods
 
 # The coefficients of Model 1 of Dechow, Ge, Larson and Sloan (2011), and the share of firms
 # with a misstatement in their sample, which scales the probability into the F-Score.
@@ -54,8 +55,8 @@ QUALITY_MINIMUM_TICKERS = 3
 
 
 def _previous(frame: pd.DataFrame, lag: int = 1) -> pd.DataFrame:
-    """The value `lag` periods back (frames are tickers by periods)."""
-    return frame.shift(lag, axis=1)
+    """The value `lag` calendar periods back (frames are tickers by periods)."""
+    return shift_periods(frame, lag)
 
 
 def _change(frame: pd.DataFrame, lag: int = 1) -> pd.DataFrame:
@@ -850,9 +851,9 @@ def get_accrual_quality(
       The Accounting Review, 77(Supplement), 61-69.
     """
     regressors = [
-        operating_cash_flow.shift(lag, axis=1),
+        _previous(operating_cash_flow, lag),
         operating_cash_flow,
-        operating_cash_flow.shift(-lag, axis=1),
+        _previous(operating_cash_flow, -lag),
     ]
     if change_in_revenue is not None and property_plant_and_equipment is not None:
         regressors += [change_in_revenue, property_plant_and_equipment]
@@ -947,7 +948,7 @@ def get_earnings_attributes(
         )
 
     earnings = earnings_per_share.to_numpy(float)
-    previous_earnings = earnings_per_share.shift(lag, axis=1).to_numpy(float)
+    previous_earnings = _previous(earnings_per_share, lag).to_numpy(float)
     scaled_earnings = earnings_to_assets.to_numpy(float)
     scaled_cash_flow = cash_flow_to_assets.to_numpy(float)
     tickers, periods = earnings.shape
@@ -1060,7 +1061,7 @@ def get_graham_criteria(
         return condition.astype(float).where(mask)
 
     def years(frame: pd.DataFrame, count: int, start: int = 0) -> list[pd.DataFrame]:
-        return [frame.shift((start + year) * lag, axis=1) for year in range(count)]
+        return [_previous(frame, (start + year) * lag) for year in range(count)]
 
     def every_year(frames: list[pd.DataFrame], test) -> pd.DataFrame:
         passed = reduce(operator.and_, [test(frame) for frame in frames])

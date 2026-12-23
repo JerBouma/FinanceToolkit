@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 
 from financetoolkit.utilities.error_model import InvalidArgumentError
+from financetoolkit.utilities.statistics_model import shift_periods
 
 
 def get_net_operating_profit_after_taxes(
@@ -310,7 +311,7 @@ def get_research_and_development_asset(
         raise InvalidArgumentError("The amortizable life must be at least one year.")
 
     def year(k: int) -> pd.DataFrame:
-        return research_and_development.shift(k * periods_per_year, axis=1)
+        return shift_periods(research_and_development, k * periods_per_year)
 
     research_asset = sum(
         year(k) * (amortization_years - k) / amortization_years

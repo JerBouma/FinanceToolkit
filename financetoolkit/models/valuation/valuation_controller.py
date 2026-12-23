@@ -53,6 +53,7 @@ from financetoolkit.utilities.statistics_model import (
     calculate_growth,
     calculate_standardization,
     finalize_dataset,
+    shift_periods,
     warn_about_short_histories,
 )
 from financetoolkit.utilities.transform_model import (
@@ -2719,17 +2720,17 @@ class ValuationModels:
         span = years * periods_per_year
 
         nopat = self._net_operating_profit_after_taxes(trailing).reindex(self._tickers)
-        invested_capital = (
-            self._rows(self._balance_sheet_statement, "Total Equity")
-            + self._rows(self._balance_sheet_statement, "Total Debt")
-        ).shift(periods_per_year, axis=1)
+        closing_capital = self._rows(
+            self._balance_sheet_statement, "Total Equity"
+        ) + self._rows(self._balance_sheet_statement, "Total Debt")
+        invested_capital = shift_periods(closing_capital, periods_per_year)
 
         components = {}
         components["Net Operating Profit After Taxes"] = nopat
-        components["Change in NOPAT"] = nopat - nopat.shift(span, axis=1)
+        components["Change in NOPAT"] = nopat - shift_periods(nopat, span)
         components["Invested Capital"] = invested_capital
-        components["Change in Invested Capital"] = invested_capital - (
-            invested_capital.shift(span, axis=1)
+        components["Change in Invested Capital"] = invested_capital - shift_periods(
+            closing_capital, periods_per_year + span
         )
         components["Return on Incremental Invested Capital"] = (
             eva_model.get_return_on_incremental_invested_capital(
@@ -2874,16 +2875,17 @@ class ValuationModels:
             window = trailing or 1
             yearly_revenue = trailing_sum(revenue, periods_per_year)
             change_in_revenue = (
-                (yearly_revenue - yearly_revenue.shift(periods_per_year, axis=1))
+                (yearly_revenue - shift_periods(yearly_revenue, periods_per_year))
                 * window
                 / periods_per_year
             )
-            ppe_to_revenue = (
+            ppe_to_revenue = shift_periods(
                 self._rows(
                     self._balance_sheet_statement, "Property, Plant and Equipment"
                 )
-                / yearly_revenue.where(yearly_revenue > 0)
-            ).shift(periods_per_year, axis=1)
+                / yearly_revenue.where(yearly_revenue > 0),
+                periods_per_year,
+            )
             maintenance_capital_expenditure = (
                 intrinsic_model.get_greenwald_maintenance_capital_expenditure(
                     capital_expenditure=capital_expenditure,
@@ -4325,8 +4327,8 @@ class ValuationModels:
             income_tax_expense=flow(self._income_statement, "Income Tax Expense"),
             income_before_tax=flow(self._income_statement, "Income Before Tax"),
         )
-        beginning_capital = components["Adjusted Invested Capital"].shift(
-            periods_per_year, axis=1
+        beginning_capital = shift_periods(
+            components["Adjusted Invested Capital"], periods_per_year
         )
         components["Adjusted Return on Invested Capital"] = (
             components["Adjusted Operating Income"]
@@ -4652,7 +4654,7 @@ class ValuationModels:
         def average(row: str) -> pd.DataFrame:
             # The opening and closing balance of the year.
             values = self._rows(balance, row)
-            return (values + values.shift(periods_per_year, axis=1)) / 2
+            return (values + shift_periods(values, periods_per_year)) / 2
 
         depreciation = flow(self._income_statement, "Depreciation and Amortization")
         gross_property = average("Gross Property, Plant and Equipment")
@@ -6917,10 +6919,11 @@ class ValuationModels:
             self._income_statement.loc[:, "Net Income", :], trailing
         )
         # The capital charge applies to the book value the shareholders had invested at the start of the period (Ohlson, 1995): the closing balance of the previous period, or of `trailing` periods back for a trailing sum of Net Income.  # noqa: E501
-        beginning_book_value_of_equity = (
+        beginning_book_value_of_equity = shift_periods(
             self._balance_sheet_statement.loc[:, "Total Shareholder Equity", :]
-            - self._balance_sheet_statement.loc[:, "Preferred Stock", :]
-        ).shift(trailing or 1, axis=1)
+            - self._balance_sheet_statement.loc[:, "Preferred Stock", :],
+            trailing or 1,
+        )
 
         years = self._balance_sheet_statement.columns
         begin, end = str(years[0]), str(years[-1])

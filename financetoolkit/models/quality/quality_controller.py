@@ -18,6 +18,7 @@ from financetoolkit.utilities.error_model import (
 )
 from financetoolkit.utilities.logger_model import get_logger
 from financetoolkit.utilities.sources_model import track_sources
+from financetoolkit.utilities.statistics_model import shift_periods
 from financetoolkit.utilities.transform_model import transform_result
 
 # ruff: noqa: E501
@@ -197,7 +198,7 @@ class QualityModels:
         ]
 
         # Piotroski (2000) scales ROA, CFO, accruals and asset turnover by the total assets at the beginning of the window the flows cover (the previous period's closing balance, or that of `trailing` periods back, one year earlier with trailing=4 on quarterly data) and the leverage signal by the average of that beginning and the ending balance.  # noqa: E501
-        beginning_total_assets = total_assets.shift(trailing or 1, axis=1)
+        beginning_total_assets = shift_periods(total_assets, trailing or 1)
         average_total_assets = (beginning_total_assets + total_assets) / 2
 
         piotroski_score["Return on Assets Criteria"] = (
@@ -1471,7 +1472,7 @@ class QualityModels:
             "Low Accruals": (operating_cash_flow - net_income) / total_assets,
         }
         growth = {
-            name: profitability[name] - profitability[name].shift(growth_lag, axis=1)
+            name: profitability[name] - shift_periods(profitability[name], growth_lag)
             for name in [
                 "Gross Profits to Assets",
                 "Return on Equity",
@@ -1508,7 +1509,7 @@ class QualityModels:
 
         # Logarithms of the change only exist between two positive values.
         def log_change(frame: pd.DataFrame) -> pd.DataFrame:
-            previous = frame.shift(year, axis=1)
+            previous = shift_periods(frame, year)
             return np.log(frame.where(frame > 0) / previous.where(previous > 0))
 
         cash_flow = self._cash_flow_statement
@@ -1867,7 +1868,7 @@ class QualityModels:
         trailing = year if self._quarterly else None
 
         total_assets = self._rows(self._balance_sheet_statement, "Total Assets")
-        average_assets = (total_assets + total_assets.shift(year, axis=1)) / 2
+        average_assets = (total_assets + shift_periods(total_assets, year)) / 2
         average_assets = average_assets.where(average_assets > 0)
 
         def scaled_flow(statement: pd.DataFrame, row: str) -> pd.DataFrame:
@@ -1885,7 +1886,7 @@ class QualityModels:
                 self._rows(self._income_statement, "Revenue"), trailing
             )
             extra = {
-                "change_in_revenue": (revenue - revenue.shift(year, axis=1))
+                "change_in_revenue": (revenue - shift_periods(revenue, year))
                 / average_assets,
                 "property_plant_and_equipment": self._rows(
                     self._balance_sheet_statement, "Property, Plant and Equipment"
@@ -2076,9 +2077,9 @@ class QualityModels:
             self._income_statement, "Net Income from Continuing Operations"
         ).combine_first(flow(self._income_statement, "Net Income"))
         shares = self._rows(self._income_statement, "Weighted Average Shares")
-        beginning_assets = self._rows(
-            self._balance_sheet_statement, "Total Assets"
-        ).shift(year, axis=1)
+        beginning_assets = shift_periods(
+            self._rows(self._balance_sheet_statement, "Total Assets"), year
+        )
         beginning_assets = beginning_assets.where(beginning_assets > 0)
 
         if method == "leuz":
@@ -2574,7 +2575,7 @@ class QualityModels:
         net_income = inputs["Net Income"].abs()
         results["Discretionary Accruals to Net Income"] = (
             results["Discretionary Accruals"]
-            * inputs["Total Assets"].shift(lag, axis=1)
+            * shift_periods(inputs["Total Assets"], lag)
             / net_income.where(net_income > 0)
         )
         # The accruals are scaled by the assets a year back.

@@ -29,6 +29,7 @@ from financetoolkit.utilities.statistics_model import (
     calculate_standardization,
     drop_non_finite,
     finalize_dataset,
+    shift_periods,
 )
 from financetoolkit.utilities.transform_model import (
     transform_result,
@@ -1158,11 +1159,12 @@ class ProfitabilityModels:
             ],
         )
         # Damodaran's invested capital (book equity and debt net of cash) at the beginning of the period.  # noqa: E501
-        invested_capital = (
+        invested_capital = shift_periods(
             self._rows(balance, "Total Equity")
             + self._rows(balance, "Total Debt")
-            - self._rows(balance, "Cash and Short Term Investments")
-        ).shift(span, axis=1)
+            - self._rows(balance, "Cash and Short Term Investments"),
+            span,
+        )
         components["Invested Capital"] = invested_capital
         components["Return on Invested Capital"] = components[
             "Net Operating Profit After Taxes"
@@ -1313,7 +1315,7 @@ class ProfitabilityModels:
         trailing, periods_per_year = self._annual_trailing(trailing)
 
         revenue = trailing_sum(self._rows(self._income_statement, "Revenue"), trailing)
-        previous_revenue = revenue.shift(periods_per_year, axis=1)
+        previous_revenue = shift_periods(revenue, periods_per_year)
         if margin == "free_cash_flow":
             name = "Free Cash Flow Margin"
             profit = trailing_sum(

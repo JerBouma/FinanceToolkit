@@ -23,7 +23,11 @@ from financetoolkit.utilities.dataframe_model import concat_frames, filter_shown
 from financetoolkit.utilities.error_model import handle_errors
 from financetoolkit.utilities.logger_model import get_logger
 from financetoolkit.utilities.sources_model import track_sources
-from financetoolkit.utilities.statistics_model import apply_rounding, finalize_dataset
+from financetoolkit.utilities.statistics_model import (
+    apply_rounding,
+    finalize_dataset,
+    shift_periods,
+)
 
 logger = get_logger()
 
@@ -335,9 +339,10 @@ class ModelsBase:
         # Higgins measures the Return on Equity on the equity at the beginning of the period.
         # The shareholders' equity (without minority interests), as the Net Income is the income
         # attributable to the shareholders.
-        beginning_total_equity = self._balance_sheet_statement.loc[
-            :, "Total Shareholder Equity", :
-        ].shift(trailing or 1, axis=1)
+        beginning_total_equity = shift_periods(
+            self._balance_sheet_statement.loc[:, "Total Shareholder Equity", :],
+            trailing or 1,
+        )
         dividends = trailing_sum(
             self._cash_flow_statement.loc[:, "Dividends Paid", :], trailing
         )

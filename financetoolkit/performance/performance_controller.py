@@ -2386,9 +2386,10 @@ class Performance:
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
         """
-        Obtain the portfolio returns of Kenneth R. French's data library: the returns of the 49 industry
-        portfolios or of the six portfolios formed on size and book-to-market or on size and momentum, the U.S.
-        stock portfolios the Fama and French factors are built from and tested on.
+        Obtain the portfolio returns of Kenneth R. French's data library: the returns of the 12 or 49 industry
+        portfolios, of the six portfolios formed on size and book-to-market or on size and momentum, of the five
+        portfolios formed on operating profitability or of the 25 portfolios formed on book-to-market and operating
+        profitability. These are the U.S. stock portfolios the Fama and French factors are built from and tested on.
 
         The 49 industry portfolios of Fama and French (1997) assign every NYSE, AMEX and NASDAQ stock to an
         industry by its four-digit SIC code at the end of June of each year. The six portfolios formed on size and
@@ -2465,12 +2466,20 @@ class Performance:
           (6_Portfolios_2x3_daily): https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/Data_Library/six_portfolios.html
         - Kenneth R. French Data Library, 6 Portfolios Formed on Size and Momentum (2 x 3) [Daily]
           (6_Portfolios_ME_Prior_12_2_Daily): https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/Data_Library/det_6_port_form_sz_pr_12_2_daily.html
+        - Kenneth R. French Data Library, 12 Industry Portfolios [Daily] (12_Industry_Portfolios_daily):
+          https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/Data_Library/det_12_ind_port.html
+        - Kenneth R. French Data Library, Portfolios Formed on Operating Profitability [Daily]
+          (Portfolios_Formed_on_OP_Daily): https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/Data_Library/det_port_form_op.html
+        - Kenneth R. French Data Library, 25 Portfolios Formed on Book-to-Market and Operating Profitability (5 x 5) [Daily]
+          (25_Portfolios_BEME_OP_5x5_daily): https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/Data_Library/tw_5_ports_beme_op.html
 
         Args:
             portfolios (str, optional): The set of portfolios. Options are: "industries_49" (49 industry
-                portfolios), "size_book_to_market_6" (six portfolios formed on size and book-to-market),
-                "size_momentum_6" (six portfolios formed on size and the prior 2-12 month return). Defaults to
-                "industries_49".
+                portfolios), "industries_12" (12 industry portfolios), "size_book_to_market_6" (six portfolios
+                formed on size and book-to-market), "size_momentum_6" (six portfolios formed on size and the prior
+                2-12 month return), "operating_profitability_5" (five portfolios formed on operating profitability,
+                the quintiles), "book_to_market_operating_profitability_25" (25 portfolios formed on book-to-market
+                and operating profitability). Defaults to "industries_49".
             weighting (str, optional): How the stocks within a portfolio are weighted. Options are: "value"
                 (value-weighted, by market capitalization), "equal" (equal-weighted). Defaults to "value".
             period (str, optional): The period of the returns, compounded from the daily returns. Options are:
@@ -15609,7 +15618,7 @@ class Performance:
         - p_star = (-b + sqrt(b^2 - 4 * a * c)) / (2 * a)
         - a = (n + theta^2) * (pi_plus - pi_minus)^2
         - b = (2 * n * pi_minus - theta^2 * (pi_plus - pi_minus)) * (pi_plus - pi_minus)
-        - c = n * pi_minus^2
+        - c = n * (pi_minus)^2
         - n_star = theta^2 * (pi_plus - pi_minus)^2 * p * (1 - p) / ((pi_plus - pi_minus) * p + pi_minus)^2
         - Probability of Failure = Phi((p_star - p) / sqrt(p * (1 - p) / N))
 

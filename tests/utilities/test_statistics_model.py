@@ -581,6 +581,58 @@ def test_rounding_keeps_small_statistics_and_rounds_integers():
     ]
 
 
+def test_keep_significant_digits_keeps_levels_that_round_to_zero():
+    # Levels in a currency whose unit is very small (the Global Macro Database's pre-redenomination
+    # Argentine pesos) round to zero at four decimals; with keep_significant they keep their digits.
+    levels = pd.Series([6.946230396e-11, 0.0, -1.42e-13, 0.5])
+    frame = pd.DataFrame({"level": levels, "count": [1234, 5678, 9, 1]})
+
+    # By default a tiny return still rounds to zero, as the rounding of every other output does.
+    assert statistics_model.apply_rounding(levels, 4).tolist() == [0.0, 0.0, 0.0, 0.5]
+    assert statistics_model.apply_rounding(
+        levels, 4, keep_significant=True
+    ).tolist() == pytest.approx([6.946e-11, 0.0, -1.42e-13, 0.5], rel=1e-12)
+    kept = statistics_model.apply_rounding(frame, 4, keep_significant=True)
+    assert kept["level"].tolist() == pytest.approx(
+        [6.946e-11, 0.0, -1.42e-13, 0.5], rel=1e-12
+    )
+    assert kept["count"].tolist() == [1234, 5678, 9, 1]
+    # Without decimals to keep there is nothing to restore.
+    assert statistics_model.apply_rounding(
+        levels, -2, keep_significant=True
+    ).tolist() == [0.0, 0.0, 0.0, 0.0]
+
+
+def test_finalize_dataset_keeps_significant_digits_of_levels():
+    levels = pd.DataFrame(
+        {"Argentina": [6.946230396e-11, 7.08265e-11]},
+        index=pd.period_range("1885", periods=2, freq="Y"),
+    )
+
+    default = statistics_model.finalize_dataset(
+        levels,
+        "1885-01-01",
+        "1886-12-31",
+        default_rounding=4,
+        axis="rows",
+        row_slice=True,
+    )
+    kept = statistics_model.finalize_dataset(
+        levels,
+        "1885-01-01",
+        "1886-12-31",
+        default_rounding=4,
+        axis="rows",
+        row_slice=True,
+        keep_significant=True,
+    )
+
+    assert default["Argentina"].tolist() == [0.0, 0.0]
+    assert kept["Argentina"].tolist() == pytest.approx(
+        [6.946e-11, 7.083e-11], rel=1e-12
+    )
+
+
 @pytest.mark.parametrize("lag", [0, -1, 1.5, True, [], [1, 0]])
 def test_calculate_growth_refuses_lags_that_are_not_positive(lag):
     data = pd.DataFrame([[1.0, 2.0, 3.0]], columns=["2020", "2021", "2022"])

@@ -1544,15 +1544,15 @@ class ETF:
 
         Which returns:
 
-        |                              | VOO     | QQQ     | RSP      |
-        |:-----------------------------|:--------|:--------|:---------|
-        | Number of Holdings           | 515.0   | 101.0   | 503.0    |
-        | Largest Holding              | AAPL    | AAPL    | MRNA     |
-        | Largest Weight               | 0.0769  | 0.0846  | 0.0035   |
-        | Top 10 Weight                | 0.3725  | 0.4516  | 0.0281   |
-        | Herfindahl-Hirschman Index   | 0.0217  | 0.0298  | 0.002    |
-        | Effective Number of Holdings | 46.0154 | 33.5134 | 489.8022 |
-        | Cash and Derivatives Weight  | 0.0006  | 0.0018  | 0.0013   |
+        |                              | VOO    | QQQ     | RSP      |
+        |:-----------------------------|:-------|:--------|:---------|
+        | Number of Holdings           | 507.0  | 101.0   | 504.0    |
+        | Largest Holding              | AAPL   | AAPL    | AGPXX    |
+        | Largest Weight               | 0.0815 | 0.0749  | 0.0037   |
+        | Top 10 Weight                | 0.3684 | 0.4431  | 0.0259   |
+        | Herfindahl-Hirschman Index   | 0.0205 | 0.028   | 0.002    |
+        | Effective Number of Holdings | 48.88  | 35.7127 | 499.7112 |
+        | Cash and Derivatives Weight  | 0.0019 | 0.0007  | 0.0032   |
         """
         weights = self._weights(merge_share_classes, securities_only=True)
         # The signed sum of the cash, derivative and stub lines (a short future's contra line

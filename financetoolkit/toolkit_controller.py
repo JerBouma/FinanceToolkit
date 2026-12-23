@@ -2602,7 +2602,7 @@ class Toolkit:
           next one.
         - The Benchmark Reaction is the benchmark's return between the same dates, and the Abnormal Reaction is the
           Reaction minus the Benchmark Reaction (a market-adjusted return). Both need the Toolkit's `benchmark_ticker`.
-        - The Analyst Optimism is (estimate - reported) / P and the Forecast Error |estimate - reported| / P, with P
+        - The Analyst Optimism is the estimate minus the reported EPS, divided by P, and the Forecast Error is the absolute value of that difference, also divided by P, with P
           the share price at the close before day 0 (Frankel and Lee, 1998). A positive optimism is a consensus that
           was too high; scaled by the price, both compare across companies. P is the close as traded, as the EPS of
           that day is: the dividend-adjusted close falls with every later dividend. It is taken in the currency and

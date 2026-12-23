@@ -674,6 +674,7 @@ def finalize_dataset(
     trailing: int | None = None,
     dropna: bool = False,
     countries: list[str] | str | None = None,
+    keep_significant: bool = False,
     indicator_name: str = "",
     transform: str | list[str] | None = None,
 ) -> pd.Series | pd.DataFrame:
@@ -900,7 +901,7 @@ def finalize_dataset(
             dataset=dataset, rounding=rounding, axis=axis
         )
     elif not growth:
-        dataset = apply_rounding(dataset, rounding)
+        dataset = apply_rounding(dataset, rounding, keep_significant)
 
     if countries is not None and not isinstance(countries, str | list | tuple):
         raise TypeError(
@@ -1284,7 +1285,9 @@ def get_returns_between_shared_dates(returns: pd.DataFrame) -> pd.DataFrame:
 
 
 def apply_rounding(
-    dataset: pd.Series | pd.DataFrame, rounding: int | None
+    dataset: pd.Series | pd.DataFrame,
+    rounding: int | None,
+    keep_significant: bool = False,
 ) -> pd.Series | pd.DataFrame:
     """
     Rounds a dataset to the given number of decimals, leaving it untouched when no
@@ -1294,12 +1297,42 @@ def apply_rounding(
     Args:
         dataset (pd.Series | pd.DataFrame): the dataset to round.
         rounding (int | None): the number of decimals to round to, or None to skip rounding.
+        keep_significant (bool, optional): whether a number that is not zero but would round to zero
+            keeps its first `rounding` significant digits instead. Defaults to False, so such a number
+            rounds to zero.
 
     Returns:
         pd.Series | pd.DataFrame: the rounded dataset, or the dataset as-is when rounding is None.
     """
     if rounding is None:
         return dataset
+
+    if keep_significant and rounding > 0:
+        rounded = apply_rounding(dataset, rounding)
+
+        def restore_digits(original: pd.Series, result: pd.Series) -> pd.Series:
+            if not pd.api.types.is_numeric_dtype(
+                original
+            ) or pd.api.types.is_bool_dtype(original):
+                return result
+            values = original.astype(float)
+            tiny = result.eq(0) & values.ne(0) & np.isfinite(values)
+            if not tiny.any():
+                return result
+            restored = result.astype(float).copy()
+            restored[tiny] = values[tiny].map(
+                lambda value: float(f"{value:.{rounding}g}")
+            )
+            return restored
+
+        if isinstance(dataset, pd.Series):
+            return restore_digits(dataset, rounded)
+        for position in range(dataset.shape[1]):
+            rounded.isetitem(
+                position,
+                restore_digits(dataset.iloc[:, position], rounded.iloc[:, position]),
+            )
+        return rounded
 
     # A small negative number rounds to -0.0, which prints as "-0"; adding 0.0 turns it
     # into 0.0 and leaves every other number as it is. Numeric columns round as pandas

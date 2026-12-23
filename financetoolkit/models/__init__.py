@@ -93,6 +93,9 @@ _MODULES = {
         "get_ohlson_o_score",
         "get_total_liabilities_to_total_assets_ratio",
     ],
+    "financetoolkit.models.distress.runway_model": [
+        "get_cash_runway",
+    ],
     "financetoolkit.models.distress.shumway_model": [
         "get_excess_return",
         "get_monthly_returns",
@@ -293,6 +296,7 @@ __all__ = [
     "get_cash_flow_to_capital",
     "get_cash_flow_to_total_assets",
     "get_cash_flow_to_total_liabilities_ratio",
+    "get_cash_runway",
     "get_cash_to_capital",
     "get_change_in_current_ratio_criteria",
     "get_change_in_leverage_criteria",
@@ -558,6 +562,9 @@ if TYPE_CHECKING:
         get_ohlson_bankruptcy_probability,
         get_ohlson_o_score,
         get_total_liabilities_to_total_assets_ratio,
+    )
+    from financetoolkit.models.distress.runway_model import (
+        get_cash_runway,
     )
     from financetoolkit.models.distress.shumway_model import (
         get_excess_return,

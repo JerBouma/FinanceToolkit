@@ -3177,6 +3177,107 @@ def test_the_calculated_billings_without_reported_deferred_revenue(caplog):
     assert "No deferred revenue data is available for LUMPED, NEW in" in caplog.text
 
 
+def test_get_cash_runway(recorder, models_module):
+    recorder.capture(models_module.get_cash_runway())
+    recorder.capture(models_module.get_cash_runway(include_capital_expenditure=True))
+
+    # Microsoft in 2023, in billions: 34.704 of cash, 76.552 of short term investments and an operating
+    # cash flow of 87.582, so 7.2985 a month comes in and there is no runway.
+    microsoft = models_module.get_cash_runway().loc["MSFT"]["2023"]
+    assert microsoft["Cash and Short Term Investments"] == pytest.approx(111.256e9)
+    assert microsoft["Monthly Cash Burn"] == pytest.approx(-7.2985e9)
+    assert np.isnan(microsoft["Cash Runway"])
+
+
+# Five quarters of a company that uses 30, 60, 30, 90 and 60 of cash, or 6 more each quarter with
+# its capital expenditure.
+RUNWAY_QUARTERS = {
+    "Cash and Short Term Investments": {"A": [400.0, 340.0, 310.0, 220.0, 160.0]},
+    "Operating Cash Flow": {"A": [-30.0, -60.0, -30.0, -90.0, -60.0]},
+    "Free Cash Flow": {"A": [-36.0, -66.0, -36.0, -96.0, -66.0]},
+}
+
+
+def test_the_cash_runway_by_hand():
+    models = synthetic_models(RUNWAY_QUARTERS)
+
+    # A quarter has three months: 400 / 10, 340 / 20, 310 / 10, 220 / 30 and 160 / 20.
+    quarters = models.get_cash_runway(trailing=1).loc["A"]
+    assert quarters.loc["Monthly Cash Burn"].tolist() == [10, 20, 10, 30, 20]
+    assert quarters.loc["Cash Runway"].tolist() == pytest.approx(
+        [40, 17, 31, 22 / 3, 8]
+    )
+
+    # The year uses 210 and then 240, so 17.5 and 20 a month: 220 / 17.5 and 160 / 20.
+    year = models.get_cash_runway().loc["A"]
+    assert year.loc["Cash Runway"].iloc[:3].isna().all()
+    assert year.loc["Cash Runway"].iloc[3:].tolist() == pytest.approx([88 / 7, 8])
+
+    # With the capital expenditure the last year uses 264, so 22 a month.
+    free = models.get_cash_runway(include_capital_expenditure=True).loc["A"]
+    assert free.loc["Cash Runway"].iloc[-1] == pytest.approx(160 / 22)
+
+    yearly = synthetic_models(
+        {
+            "Cash and Short Term Investments": {"A": [220.0, 160.0]},
+            "Operating Cash Flow": {"A": [-210.0, -240.0]},
+        },
+        quarterly=False,
+    )
+    assert yearly.get_cash_runway().loc[("A", "Cash Runway")].tolist() == pytest.approx(
+        [88 / 7, 8]
+    )
+    # Two years use 450, so 18.75 a month.
+    assert yearly.get_cash_runway(trailing=2).loc[("A", "Cash Runway")].iloc[
+        -1
+    ] == pytest.approx(160 / 18.75)
+
+
+def test_the_cash_runway_leaves_out_a_quarter_that_is_not_reported():
+    models = synthetic_models(RUNWAY_QUARTERS)
+    columns = models._cash_flow_statement.columns.delete(2)
+    models._cash_flow_statement = models._cash_flow_statement[columns]
+    models._balance_sheet_statement = models._balance_sheet_statement[columns]
+
+    # Without 2019Q3 no four quarters in a row are left; single quarters are unaffected.
+    assert "Cash Runway" not in models.get_cash_runway().dropna(
+        how="all"
+    ).index.get_level_values(1)
+    quarters = models.get_cash_runway(trailing=1).loc[("A", "Cash Runway")]
+    assert quarters["2020Q1"] == pytest.approx(8)
+
+
+def test_the_cash_runway_without_a_burn_or_a_reported_balance(caplog):
+    models = synthetic_models(
+        {
+            "Cash and Short Term Investments": {
+                "BURNS": [240.0, 120.0],
+                "EARNS": [240.0, 300.0],
+                "UNKNOWN": [0.0, 120.0],
+            },
+            "Operating Cash Flow": {
+                "BURNS": [0.0, -120.0],
+                "EARNS": [-120.0, 60.0],
+                "UNKNOWN": [-120.0, -120.0],
+            },
+        },
+        quarterly=False,
+    )
+    runway = models.get_cash_runway().xs("Cash Runway", level=1)
+
+    # No infinite runway without a cash flow, no negative one when cash comes in and none of 0
+    # months for a balance that is not reported.
+    assert np.isnan(runway.loc["BURNS", "2010"])
+    assert np.isnan(runway.loc["EARNS", "2011"])
+    assert np.isnan(runway.loc["UNKNOWN", "2010"])
+    assert runway["2011"].dropna().to_dict() == {"BURNS": 12, "UNKNOWN": 12}
+    assert runway.loc["EARNS", "2010"] == 24
+    assert (
+        "No cash and short term investments data is available for UNKNOWN in"
+        in caplog.text
+    )
+
+
 def test_get_owner_earnings(recorder, models_module):
     recorder.capture(models_module.get_owner_earnings())
     recorder.capture(models_module.get_owner_earnings(method="greenwald"))

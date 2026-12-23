@@ -1169,7 +1169,7 @@ tool_groups:
 
   - tool_name:    "distress_models"
     display_name: "Distress Models"
-    description:  "Distress, credit and financial constraint models of companies: Altman Z (original, private, non-manufacturing, emerging), Ohlson O, Zmijewski, Springate, Grover, Fulmer, Taffler, Merton distance to default (method= for the iterative KMV, naive, Black-Cox and CreditGrades variants), Campbell-Hilscher-Szilagyi, Shumway, Damodaran's synthetic credit rating and the financial constraint indexes of Kaplan-Zingales, Whited-Wu and Hadlock-Pierce. On quarterly data the scores use a trailing year (trailing=1 for single quarters). The Whited-Wu index ranks tickers against each other, so it needs the peers in tickers=. The predictive power of these scores is get_factor_analysis in quality_models."
+    description:  "Distress, credit and financial constraint models of companies: Altman Z (original, private, non-manufacturing, emerging), Ohlson O, Zmijewski, Springate, Grover, Fulmer, Taffler, Merton distance to default (method= for the iterative KMV, naive, Black-Cox and CreditGrades variants), Campbell-Hilscher-Szilagyi, Shumway, Damodaran's synthetic credit rating, the cash runway (months of cash left at the current burn) and the financial constraint indexes of Kaplan-Zingales, Whited-Wu and Hadlock-Pierce. On quarterly data the scores use a trailing year (trailing=1 for single quarters). The Whited-Wu index ranks tickers against each other, so it needs the peers in tickers=. The predictive power of these scores is get_factor_analysis in quality_models."
     module_name:  "models"
     index_category: "models"
     category:     "ticker"
@@ -1180,6 +1180,7 @@ tool_groups:
     method_override:
       - "get_altman_z_score"
       - "get_campbell_hilscher_szilagyi_score"
+      - "get_cash_runway"
       - "get_fulmer_h_score"
       - "get_grover_score"
       - "get_kaplan_zingales_index"

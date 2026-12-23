@@ -259,6 +259,17 @@ def test_companies_named_after_cash_or_currencies_are_securities(name):
         "GOLDMAN FINL SQ TRSRY INST 506",
         "JP MORGAN 100 US TRSY CAPITAL 3163",
         "HOLOGIC INC- CVR",
+        "MSCI EmgMkt Dec26",
+        "EURO STOXX 50 Dec26",
+        "NASDAQ 100 E-MINI EQUITY INDEX 19/MAR/2027 NQH7 INDEX",
+        "Saudi Riyal",
+        "New Israeli Sheqel",
+        "Czech Koruna",
+        "AED CASH",
+        "SAR CASH(COMMITTED)",
+        "OTHER PAYABLE & RECEIVABLES",
+        "ETD USD BALANCE WITH R73215",
+        "CHF/USD",
     ],
 )
 def test_lines_that_name_no_issuer_are_not_securities(name):

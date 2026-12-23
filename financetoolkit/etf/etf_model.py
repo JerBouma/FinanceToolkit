@@ -55,7 +55,12 @@ NOT_A_SECURITY = re.compile(
 # issuer are never matched against these, so a company with such a word in its name stays.
 UNIDENTIFIED_NOT_A_SECURITY = re.compile(
     r"\b(?:SWAPS?|TRS|FWD|FUTR?|FUTURES?|CVR|COLLATERAL|TRSY|TRSRY)\b|\bNET\s+OTHER\s+ASSETS\b"
-    r"|\b(?:SYNTHETIC\s+CASH|CASH\s+(?:RESERVE|MAN|MGMT|MANAGEMENT))\b|\bSECURITIES\s+LENDING\b",
+    r"|\b(?:SYNTHETIC\s+CASH|CASH\s+(?:RESERVE|MAN|MGMT|MANAGEMENT))\b|\bSECURITIES\s+LENDING\b"
+    # A future named by its expiry ("Dec26") or as an E-mini, a cash line of a currency code and
+    # payables and receivables.
+    rf"|\b{MONTH}\d{{2}}\b|\bE-?MINI\b|^\s*[A-Z]{{3}}\s+CASH\b|\bPAYABLES?\b.*\bRECEIVABLES?\b"
+    # A margin balance at a broker and a currency pair.
+    r"|\bBALANCE\s+WITH\b|^\s*[A-Z]{3}/[A-Z]{3}\s*$",
     re.IGNORECASE,
 )
 # The format of an ISIN (ISO 6166): a country code, nine characters and a check digit.
@@ -64,7 +69,7 @@ ISIN_FORMAT = re.compile(r"^[A-Z]{2}[A-Z0-9]{9}\d$")
 CURRENCY = (
     r"(?:(?:[A-Z.]+\s+){0,2}(?:DOLLARS?|EUROS?|YEN|POUNDS?(?:\s+STERLING)?|STERLING|FRANCS?"
     r"|KRON[AEOR]R?|YUAN|RENMINBI|WON|RUPEES?|PESOS?|REAL|RAND|SHEKELS?|ZLOTY|FORINT|RINGGIT"
-    r"|BAHT|LIRA|RUPIAH)|USD|EUR|JPY|GBP|CHF|CAD|AUD|HKD|SGD|NZD|SEK|NOK|DKK|CNY|CNH|KRW|INR|MXN"
+    r"|BAHT|LIRA|RUPIAH|RIYAL|SHEQEL|KORUNA|DIRHAM)|USD|EUR|JPY|GBP|CHF|CAD|AUD|HKD|SGD|NZD|SEK|NOK|DKK|CNY|CNH|KRW|INR|MXN"
     r"|BRL|ZAR|TWD|ILS|PLN|HUF|MYR|THB|TRY|IDR)"
 )
 # A name that is only a currency, or cash with at most a currency and "& Equivalents", so a
@@ -152,7 +157,8 @@ def is_security(holdings: pd.DataFrame) -> pd.Series:
       International" and "Dollar General Corp" are stocks.
     - A CUSIP starting with 999 or CASH, which fund administrators use for cash lines.
     - On a line with no ticker, no ISIN and no CUSIP also: swap legs and total return swaps (Swap, TRS), currency
-      forwards (FWD), futures, CVRs, net other assets, synthetic cash, cash reserves, securities lending and money
+      forwards (FWD), futures (also named by their expiry, such as Dec26, or as an E-mini), payables and receivables,
+      margin balances, currency pairs, CVRs, net other assets, synthetic cash, cash reserves, securities lending and money
       market sweeps (Cash Management, TRSY, TRSRY). Such a line with any other name stays a security, as Financial
       Modeling Prep lists some shares, Treasury bills, private bonds and physical metal without an identifier.
 

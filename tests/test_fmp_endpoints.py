@@ -3233,3 +3233,25 @@ def test_the_free_plan_asks_for_no_history_beyond_its_reach(monkeypatch):
     assert too_far.attrs["plan"] == "Starter"
     assert not within.empty
     assert len(requested) == 1
+
+
+def test_a_remembered_us_stocks_only_refusal_keeps_its_reason(monkeypatch):
+    class Refused:
+        status_code = 402
+        text = "Special Endpoint: this endpoint covers US stocks only"
+
+        def raise_for_status(self):
+            raise requests.exceptions.HTTPError(response=self)
+
+    class UsOnly(Refused):
+        text = "This endpoint covers US stocks only"
+
+    monkeypatch.setattr(fmp_model, "get_request", lambda url, **_: UsOnly())
+    monkeypatch.setattr(fmp_model, "REFUSED_TICKERS", {})
+    url = "https://financialmodelingprep.com/stable/grades?symbol=ASML&apikey=one"
+
+    first = fmp_model.get_financial_data(url, user_subscription="Premium")
+    second = fmp_model.get_financial_data(url, user_subscription="Premium")
+
+    assert list(first.columns) == ["US STOCKS ONLY"]
+    assert list(second.columns) == ["US STOCKS ONLY"]

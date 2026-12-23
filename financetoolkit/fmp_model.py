@@ -309,10 +309,11 @@ RECENT_RESPONSES: memory_model.RecentResponses | None = None
 
 
 # The tickers a key's plan does not cover (the Free plan covers a limited set, of which FinancialModelingPrep
-# publishes no list), by a hash of the key and the ticker, with when each was refused. Every endpoint refuses
-# such a ticker, so once one request is refused no other is made for it. Only the fact that a plan refuses a
-# ticker is kept, in memory of the process, so nothing of the data and of no key.
-REFUSED_TICKERS: dict[str, float] = {}
+# publishes no list), by a hash of the key, the ticker and the endpoints it was refused for, with when and why.
+# The endpoints that follow the plan's list of tickers refuse such a ticker together, so once one of them is
+# refused no other is asked; any other endpoint answers for itself. Only the fact that a plan refuses a ticker is
+# kept, in memory of the process, so nothing of the data and of no key.
+REFUSED_TICKERS: dict[str, tuple[float, str]] = {}
 REFUSED_TICKER_SECONDS = 6 * 60 * 60
 REFUSED_TICKERS_MAXIMUM = 4096
 
@@ -342,26 +343,28 @@ def refused_ticker_key(url: str) -> str | None:
     return hashlib.sha256(f"{api_key}|{ticker.upper()}|{scope}".encode()).hexdigest()
 
 
-def is_refused_ticker(refused_key: str | None) -> bool:
+def refused_reason(refused_key: str | None) -> str | None:
     """
     Args:
         refused_key (str | None): The key from refused_ticker_key.
 
     Returns:
-        bool: Whether the plan of the key refused the ticker within REFUSED_TICKER_SECONDS.
+        str | None: Why the plan of the key refused the ticker within REFUSED_TICKER_SECONDS,
+            or None when it did not.
     """
-    refused_at = REFUSED_TICKERS.get(refused_key) if refused_key else None
+    refused = REFUSED_TICKERS.get(refused_key) if refused_key else None
 
-    return (
-        refused_at is not None
-        and time.monotonic() - refused_at < REFUSED_TICKER_SECONDS
-    )
+    if refused is None or time.monotonic() - refused[0] >= REFUSED_TICKER_SECONDS:
+        return None
+
+    return refused[1]
 
 
-def keep_refused_ticker(refused_key: str | None) -> None:
+def keep_refused_ticker(refused_key: str | None, reason: str) -> None:
     """
     Args:
         refused_key (str | None): The key from refused_ticker_key of a ticker the plan refused.
+        reason (str): The refusal, as the column of the answer names it.
     """
     if refused_key is None:
         return
@@ -369,7 +372,7 @@ def keep_refused_ticker(refused_key: str | None) -> None:
     if len(REFUSED_TICKERS) >= REFUSED_TICKERS_MAXIMUM:
         REFUSED_TICKERS.pop(next(iter(REFUSED_TICKERS)), None)
 
-    REFUSED_TICKERS[refused_key] = time.monotonic()
+    REFUSED_TICKERS[refused_key] = (time.monotonic(), reason)
 
 
 def outside_plan(recent_key: str | None, column: str) -> pd.DataFrame:
@@ -458,11 +461,12 @@ def get_financial_data(
 
         return too_far_back
 
-    # A ticker the plan does not cover is refused by every endpoint, so it is not requested: the
-    # Free plan covers a fixed list, and any plan's refusal of a ticker is kept for the key.
+    # A ticker the plan does not cover is not requested: the Free plan covers a fixed list, and any
+    # plan's refusal of a ticker is kept for the key and the endpoints it applies to.
     requested_ticker = parse_qs(urlparse(url).query).get("symbol", [""])[0]
 
-    if is_refused_ticker(refused_key) or (
+    remembered = refused_reason(refused_key)
+    if remembered or (
         is_known_free_key(url)
         and requested_ticker
         and (
@@ -478,7 +482,7 @@ def get_financial_data(
     ):
         error_model.report_request_failure()
 
-        return pd.DataFrame(columns=["PREMIUM QUERY PARAMETER"])
+        return pd.DataFrame(columns=[remembered or "PREMIUM QUERY PARAMETER"])
 
     if RECENT_RESPONSES is not None and memory_model.is_stable_endpoint(url):
         recent_key = RECENT_RESPONSES.key(url, raw)
@@ -527,7 +531,7 @@ def get_financial_data(
 
             if "Premium Query Parameter" in error_message:
                 if "value set for 'symbol'" in error_message:
-                    keep_refused_ticker(refused_key)
+                    keep_refused_ticker(refused_key, "PREMIUM QUERY PARAMETER")
 
                 return outside_plan(recent_key, "PREMIUM QUERY PARAMETER")
             if "Exclusive Endpoint" in error_message:
@@ -550,7 +554,7 @@ def get_financial_data(
 
                 return _unanswered(url, "LIMIT REACH")
             if "US stocks only" in error_message:
-                keep_refused_ticker(refused_key)
+                keep_refused_ticker(refused_key, "US STOCKS ONLY")
                 error_model.report_request_failure()
                 return pd.DataFrame(columns=["US STOCKS ONLY"])
 

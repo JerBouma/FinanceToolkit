@@ -50,6 +50,14 @@ NOT_A_SECURITY = re.compile(
     rf"|\bFUT(?:URES?)?\b\s+{EXPIRY}|\b{MONTH}[\s-]*\d{{2,4}}\s+FUT(?:URES?)?\b",
     re.IGNORECASE,
 )
+# What a line without any identifier is named when it is a swap or total return swap, a currency
+# forward, a future, a CVR, net other assets, a cash line or a money market sweep. Lines with an
+# issuer are never matched against these, so a company with such a word in its name stays.
+UNIDENTIFIED_NOT_A_SECURITY = re.compile(
+    r"\b(?:SWAPS?|TRS|FWD|FUTR?|FUTURES?|CVR|COLLATERAL|TRSY|TRSRY)\b|\bNET\s+OTHER\s+ASSETS\b"
+    r"|\b(?:SYNTHETIC\s+CASH|CASH\s+(?:RESERVE|MAN|MGMT|MANAGEMENT))\b|\bSECURITIES\s+LENDING\b",
+    re.IGNORECASE,
+)
 # The format of an ISIN (ISO 6166): a country code, nine characters and a check digit.
 ISIN_FORMAT = re.compile(r"^[A-Z]{2}[A-Z0-9]{9}\d$")
 # A currency named in full ("US DOLLAR", "JAPANESE YEN", "POUND STERLING") or by its code.
@@ -143,9 +151,10 @@ def is_security(holdings: pd.DataFrame) -> pd.Series:
       with at most a currency and "& Equivalents" ("CASH", "USD CASH", "CASH & EQUIVALENTS"), so "Cash America
       International" and "Dollar General Corp" are stocks.
     - A CUSIP starting with 999 or CASH, which fund administrators use for cash lines.
-    - A line with no ticker, no ISIN and no CUSIP names no issuer, so it is not a security whatever its name says: swap
-      legs, total return swaps, net other assets and cash reserves carry none of them. Private bonds and Treasury bills
-      that Financial Modeling Prep lists without an identifier fall in the same group, so they are left out too.
+    - On a line with no ticker, no ISIN and no CUSIP also: swap legs and total return swaps (Swap, TRS), currency
+      forwards (FWD), futures, CVRs, net other assets, synthetic cash, cash reserves, securities lending and money
+      market sweeps (Cash Management, TRSY, TRSRY). Such a line with any other name stays a security, as Financial
+      Modeling Prep lists some shares, Treasury bills, private bonds and physical metal without an identifier.
 
     The identifiers come before the names: a line with a ticker (its label, other than its ISIN or name) and an ISIN
     is a security whatever its name says, as cash, collateral, margin and futures lines carry no issuer's ISIN. So
@@ -193,10 +202,8 @@ def is_security(holdings: pd.DataFrame) -> pd.Series:
     # A name says less than the identifiers of the issuer the line carries.
     flagged &= ~(tickers & valid_isins)
     flagged |= cash_cusips
-    if "ISIN" in holdings or "CUSIP" in holdings:
-        # A line that names no issuer (swap legs, total return swaps, net other assets, cash
-        # reserves) is not a security whatever its name says: FMP gives such lines no identifier.
-        flagged |= ~(tickers | isins.ne("") | valid_cusips)
+    unidentified = ~(tickers | isins.ne("") | valid_cusips)
+    flagged |= unidentified & names.str.contains(UNIDENTIFIED_NOT_A_SECURITY)
     return ~flagged
 
 

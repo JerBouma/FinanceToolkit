@@ -109,8 +109,9 @@ def shorten_reason(reason: str, maximum: int = MAXIMUM_REASON_LENGTH) -> str:
 def without_fmp_offer(message: str) -> str:
     """
     A message of the package as an answer of the server gives it: without the sentences that
-    offer a FinancialModelingPrep key or plan with the sign-up link, and with a plain sentence
-    on what a key or a higher plan gives access to when only those sentences said so.
+    offer a FinancialModelingPrep key or plan with the sign-up link. A message about a plan ends
+    with a plain sentence on what a higher plan covers instead of the advice to upgrade, and one
+    that only mentioned a key in the offer gets a sentence on what a key gives access to.
 
     Args:
         message (str): The logged message.

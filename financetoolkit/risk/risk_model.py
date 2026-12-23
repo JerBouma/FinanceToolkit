@@ -287,7 +287,7 @@ def get_max_drawdown(
         pd.Series | pd.DataFrame | float: MDD values as float if returns is a pd.Series,
         otherwise as pd.Series or pd.DataFrame with time as index. In "return" mode
         this is a percentage (e.g. -0.5 for a 50% decline); in "level" mode it is in
-        the same units as the input.
+        the same units as the input, and in "value" mode it is the fraction below the peak.
 
     Raises:
         ValueError: If `method` is not one of "return", "level" or "value".
@@ -1939,8 +1939,8 @@ def get_mean_absolute_deviation(
     Args:
         returns (pd.Series | pd.DataFrame): A Series or Dataframe of daily returns.
         period (str, optional): The period to calculate the MAD for. Options are: "weekly", "monthly",
-            "quarterly", "yearly". Ignored when `groups` is provided; without both, one value is calculated
-            over all returns. Defaults to None.
+            "quarterly", "yearly". Not needed when `groups` is provided (a value given is still checked);
+            without both, one value is calculated over all returns. Defaults to None.
         groups (pd.Series | np.ndarray | None, optional): Explicit group labels, one
         per row of `returns`, to group by instead of deriving calendar periods from
         `returns.index` via `.asfreq()`. Use this when `returns` does not have a
@@ -1951,7 +1951,8 @@ def get_mean_absolute_deviation(
         apply. Defaults to None, which calculates the MAD per period from the daily returns.
 
     Returns:
-        pd.Series | pd.DataFrame: MAD values with time (or `groups`) as the index.
+        pd.Series | pd.DataFrame | float: MAD values with time (or `groups`) as the index. Without either, one
+        value per column (a float for a Series).
     """
     if not isinstance(returns, pd.Series | pd.DataFrame):
         raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
@@ -2001,8 +2002,8 @@ def get_coefficient_of_variation(
     Args:
         returns (pd.Series | pd.DataFrame): A Series or Dataframe of daily returns.
         period (str, optional): The period to calculate the CV for. Options are: "weekly", "monthly",
-            "quarterly", "yearly". Ignored when `groups` is provided; without both, one value is calculated
-            over all returns. Defaults to None.
+            "quarterly", "yearly". Not needed when `groups` is provided (a value given is still checked);
+            without both, one value is calculated over all returns. Defaults to None.
         groups (pd.Series | np.ndarray | None, optional): Explicit group labels, one
         per row of `returns`, to group by instead of deriving calendar periods from
         `returns.index` via `.asfreq()`. Use this when `returns` does not have a
@@ -2015,8 +2016,8 @@ def get_coefficient_of_variation(
             sample, 0 for the population (e.g. a distribution across simulated paths). Defaults to 1.
 
     Returns:
-        pd.Series | pd.DataFrame: Coefficient of Variation values with time (or
-        `groups`) as the index.
+        pd.Series | pd.DataFrame | float: Coefficient of Variation values with time (or
+        `groups`) as the index. Without either, one value per column (a float for a Series).
     """
     if not isinstance(returns, pd.Series | pd.DataFrame):
         raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")

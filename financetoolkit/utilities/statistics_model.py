@@ -1175,6 +1175,10 @@ def by_own_trading_days(
             if on_index(value) and (isinstance(value, pd.Series) or value is benchmark)
         ]
 
+        # Without a gap every column keeps every row, so there is nothing to look up per column.
+        if not any(value.isna().to_numpy().any() for value in (frame, *partners)):
+            return function(returns, *args, **kwargs)
+
         def own_rows(column) -> tuple[np.ndarray, np.ndarray]:
             has_value = frame[column].notna()
             for partner in partners:

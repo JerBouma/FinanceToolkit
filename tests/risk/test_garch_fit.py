@@ -1182,6 +1182,7 @@ def test_analytic_score_matches_finite_differences(method, mean, distribution):
         "aparch": [0.05, 0.08, 0.3, 0.85, 1.6],
         "tgarch": [0.05, 0.08, 0.3, 0.85],
         "ngarch": [0.05, 0.08, 0.85, 1.4],
+        "figarch": [0.1, 0.2, 0.4, 0.5],
     }[method]
     mean_weights = {"zero": [], "constant": [0.03], "arma": [0.02, 0.1, -0.05]}[mean]
     shape = {
@@ -1572,3 +1573,29 @@ def test_raw_moments_of_student_t_with_a_huge_shape_do_not_overflow():
     moments = garch_model.get_standardized_raw_moments("t", (400.0,), 4)
 
     np.testing.assert_allclose(moments[4], 3 * 398 / 396, rtol=1e-12)
+
+
+@pytest.mark.parametrize(
+    ("name", "best"), [("AAPL", 998.854), ("MSFT", 964.491), ("Benchmark", 879.114)]
+)
+def test_the_figarch_fit_does_not_move_with_the_last_digits_of_the_returns(name, best):
+    # The likelihood has more than one maximum; returns that differ by rounding noise, as between processors, must all reach the highest.  # noqa: E501
+    close = pd.read_pickle("tests/datasets/historical_dataset.pickle")["Adj Close"]
+    returns = close[name].pct_change(fill_method=None).dropna().to_numpy()
+    noise = np.random.default_rng(0).standard_normal((3, len(returns)))
+
+    for row in noise:
+        values = returns * (1 + 1e-12 * row)
+        weights = garch_model.get_garch_family_weights(values, method="figarch")
+        scale = 1 / np.std(values)
+        scaled = values * scale
+        negative_log_likelihood = -garch_model.get_garch_family_log_likelihood(
+            scaled,
+            garch_model._rescale_weights(weights, "figarch", "zero", scale),
+            "figarch",
+            "normal",
+            "zero",
+            garch_model.get_backcast(scaled),
+        )
+
+        assert negative_log_likelihood == pytest.approx(best, abs=1e-2)

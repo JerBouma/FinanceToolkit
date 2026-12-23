@@ -1845,6 +1845,9 @@ PERSISTENCE_STARTS = {
     "figarch": ([0.02, 0.1, 0.8, 0.7], [0.3, 0.1, 0.1, 0.1]),
 }
 
+# The variance weights a fit without starting weights searches from besides the spread of starting points: FIGARCH's likelihood often peaks near D = 0, where it is a GARCH(1,1) with Alpha = Phi - Beta and a high persistence Phi, a corner few spread points descend into.  # noqa: E501
+NESTED_STARTS = {"figarch": ([0.05, 0.95, 0.0, 0.85], [0.02, 0.95, 0.1, 0.88])}
+
 # The FIGARCH variance is the ARCH(∞) representation truncated at 1,000 lags, as in the arch package and R's rugarch; the squared residuals before the sample are the backcast.  # noqa: E501
 FIGARCH_TRUNCATION = 1000
 
@@ -2746,6 +2749,45 @@ def _figarch_weights(phi: float, d: float, beta: float) -> np.ndarray:
     return -g
 
 
+def _figarch_weight_derivatives(phi: float, d: float, beta: float) -> np.ndarray:
+    """
+    The derivatives of the ARCH(∞) weights of FIGARCH(1, d, 1) (see _figarch_weights) with respect
+    to Phi, D and Beta, one column each.
+
+    Each derivative follows the recursion of the weights themselves (see _figarch_weights): Beta
+    times the derivative of the previous lag, plus a driver of its own. The driver is minus the
+    previous fractional weight for Phi, the derivative of the polynomial's coefficient for D (the
+    fractional weights have a recursion of their own in D), and the previous value of the
+    weights' recursion for Beta.
+
+    Args:
+        phi (float): The Phi weight.
+        d (float): The fractional difference D.
+        beta (float): The Beta weight.
+
+    Returns:
+        np.ndarray: The derivatives, lags by (Phi, D, Beta).
+    """
+    from scipy import signal  # noqa: PLC0415
+
+    pi = _fractional_weights(d, FIGARCH_TRUNCATION + 1)
+    k = np.arange(1, FIGARCH_TRUNCATION + 1)
+    # dpi_k follows a first-order recursion with a coefficient per lag.  # noqa: E501
+    pi_slopes = np.zeros(FIGARCH_TRUNCATION + 1)
+    for lag in k:
+        pi_slopes[lag] = pi_slopes[lag - 1] * (lag - 1 - d) / lag - pi[lag - 1] / lag
+    weights = -_figarch_weights(phi, d, beta)
+    drivers = np.column_stack(
+        [
+            -pi[:-1],
+            pi_slopes[1:] - phi * pi_slopes[:-1],
+            np.concatenate(([1.0], weights[:-1])),
+        ]
+    )
+
+    return -signal.lfilter([1.0], [1.0, -beta], drivers, axis=0)
+
+
 def _figarch_variance(
     variance_weights, residuals: np.ndarray, backcast: float
 ) -> np.ndarray:
@@ -3072,8 +3114,16 @@ def _in_mean_filter(
     )
 
 
-# The models and means whose log-likelihood has an analytic gradient (see _garch_family_score): the variance recursions that are linear in the variance (GARCH, IGARCH and GJR-GARCH) or in a power of the volatility (APARCH, TGARCH and NGARCH), with a mean whose residuals follow a linear filter. The others (EGARCH, family GARCH, the component model, FIGARCH, the realized GARCH, GARCH-in-mean and the ARFIMA mean) are fitted with finite differences.  # noqa: E501
-ANALYTIC_SCORE_METHODS = ("garch", "igarch", "gjr", "aparch", "tgarch", "ngarch")
+# The models and means whose log-likelihood has an analytic gradient (see _garch_family_score): the variance recursions that are linear in the variance (GARCH, IGARCH and GJR-GARCH) or in a power of the volatility (APARCH, TGARCH and NGARCH) and FIGARCH, a weighted sum of past squared residuals, with a mean whose residuals follow a linear filter. The others (EGARCH, family GARCH, the component model, the realized GARCH, GARCH-in-mean and the ARFIMA mean) are fitted with finite differences.  # noqa: E501
+ANALYTIC_SCORE_METHODS = (
+    "garch",
+    "igarch",
+    "gjr",
+    "aparch",
+    "tgarch",
+    "ngarch",
+    "figarch",
+)
 ANALYTIC_SCORE_MEANS = ("zero", "constant", "arma")
 
 # The relative step of the central differences of the log density of the distributions without an analytic derivative (see _log_density_derivatives): the truncation error (step squared) and the rounding error (machine precision over the step) are then both of the order of 1e-10.  # noqa: E501
@@ -3208,6 +3258,58 @@ def _log_density_derivatives(
     return slope, np.column_stack(scores)
 
 
+def _figarch_variance_derivatives(
+    variance_weights,
+    residuals: np.ndarray,
+    residual_derivatives: np.ndarray,
+    backcast: float,
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    The FIGARCH variance of every residual (see _figarch_variance) and its derivatives with
+    respect to Omega, Phi, D, Beta and the mean weights, observations by weights.
+
+    Args:
+        variance_weights (Sequence[float]): Omega, Phi, D and Beta.
+        residuals (np.ndarray): The residuals of the mean model.
+        residual_derivatives (np.ndarray): Their derivatives to the mean weights.
+        backcast (float): The squared residual assumed before the sample.
+
+    Returns:
+        tuple[np.ndarray, np.ndarray]: The variances and their derivatives.
+    """
+    from scipy import signal  # noqa: PLC0415
+
+    omega, phi, d, beta = (float(weight) for weight in variance_weights)
+    observations = len(residuals)
+    window = slice(FIGARCH_TRUNCATION - 1, FIGARCH_TRUNCATION - 1 + observations)
+    squared = np.concatenate(
+        [np.full(FIGARCH_TRUNCATION, backcast), residuals * residuals]
+    )
+    slopes = signal.fftconvolve(
+        squared[:, None], _figarch_weight_derivatives(phi, d, beta), axes=0
+    )[window]
+    slopes[:, 2] += omega / (1 - beta) ** 2
+    # The mean weights move every squared residual of the sample; the backcast stays.
+    squared_slopes = np.vstack(
+        [
+            np.zeros((FIGARCH_TRUNCATION, residual_derivatives.shape[1])),
+            2 * residuals[:, None] * residual_derivatives,
+        ]
+    )
+    weights = _figarch_weights(phi, d, beta)
+    # A zero mean has no weights, which the convolution does not take.
+    mean_slopes = (
+        signal.fftconvolve(squared_slopes, weights[:, None], axes=0)[window]
+        if residual_derivatives.shape[1]
+        else residual_derivatives
+    )
+
+    return (
+        _figarch_variance(variance_weights, residuals, backcast)[:observations],
+        np.column_stack([np.full(observations, 1 / (1 - beta)), slopes, mean_slopes]),
+    )
+
+
 @np.errstate(over="ignore", invalid="ignore", divide="ignore")
 def _garch_family_score(
     returns: np.ndarray,
@@ -3237,6 +3339,7 @@ def _garch_family_score(
     `_linear_recursion_derivatives`), with Beta's own derivative driven by the previous
     value and the first one by the backcast (see `_first_variance`). The mean weights enter
     through the residuals (see `_mean_residual_derivatives`) and the shocks they drive.
+    FIGARCH is a weighted sum of past squared residuals (see `_figarch_variance_derivatives`).
     The indicator of GJR-GARCH has a derivative of zero wherever it is defined.
 
     Args:
@@ -3262,7 +3365,11 @@ def _garch_family_score(
     ones = np.ones(observations - 1)
     mean_first = [0.0] * residual_derivatives.shape[1]
 
-    if method in ("garch", "igarch", "gjr"):
+    if method == "figarch":
+        sigma2, derivatives = _figarch_variance_derivatives(
+            variance_weights, residuals, residual_derivatives, backcast
+        )
+    elif method in ("garch", "igarch", "gjr"):
         omega, alpha = variance_weights[0], variance_weights[1]
         if method == "gjr":
             gamma, beta = variance_weights[2], variance_weights[3]
@@ -3815,6 +3922,10 @@ def _fit_garch_family_weights(
             model_name,
             gradient=gradient,
             constraints=constraints,
+            additional_starts=[
+                start + mean_guess + distribution_guess
+                for start in NESTED_STARTS.get(method, ())
+            ],
         )
 
     return _rescale_weights(weights, method, mean, scale)

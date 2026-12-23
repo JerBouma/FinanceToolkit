@@ -1,21 +1,21 @@
 ,AAPL,MSFT,Benchmark
 Omega,0.0,0.0,0.0
-Phi,0.177,0.967,-0.054
-D,0.461,0.096,0.633
-Beta,0.542,0.887,0.402
-Persistence,1.0,1.0,1.0
-Half-Life,,,
-Unconditional Variance,,,
-Log-Likelihood,1846.525,1928.469,2263.607
-AIC,-4.868,-5.084,-5.97
-BIC,-4.844,-5.06,-5.945
-Shibata,-4.868,-5.085,-5.97
-Hannan-Quinn,-4.859,-5.075,-5.96
+Phi,0.954,0.967,-0.054
+D,0.0,0.096,0.633
+Beta,0.842,0.887,0.402
+Persistence,0.954,1.0,1.0
+Half-Life,14.64,,
+Unconditional Variance,0.001,,
+Log-Likelihood,1847.956,1928.469,2263.607
+AIC,-4.872,-5.084,-5.97
+BIC,-4.847,-5.06,-5.945
+Shibata,-4.872,-5.085,-5.97
+Hannan-Quinn,-4.862,-5.075,-5.96
 Omega Standard Error,0.0,0.0,0.0
-Phi Standard Error,0.108,0.02,0.124
-D Standard Error,0.168,0.08,0.118
-Beta Standard Error,0.18,0.044,0.172
+Phi Standard Error,0.022,0.02,0.124
+D Standard Error,0.084,0.08,0.118
+Beta Standard Error,0.051,0.044,0.172
 Omega Robust Standard Error,0.0,0.0,0.0
-Phi Robust Standard Error,0.136,0.023,0.135
-D Robust Standard Error,0.244,0.102,0.128
-Beta Robust Standard Error,0.252,0.047,0.177
+Phi Robust Standard Error,0.024,0.023,0.135
+D Robust Standard Error,0.1,0.102,0.128
+Beta Robust Standard Error,0.056,0.047,0.177

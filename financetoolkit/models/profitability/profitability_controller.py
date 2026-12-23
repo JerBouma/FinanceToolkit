@@ -1390,12 +1390,12 @@ class ProfitabilityModels:
         companies, not estimated thresholds. Outside such companies, where revenue does not recur and depends less
         on selling and marketing, neither measure has a basis.
 
-        The published magic number compares two consecutive quarters, which `trailing=1` gives on quarterly data. It
+        The published magic number compares two consecutive quarters, which a window of one period gives on quarterly data. It
         reacts sooner, but four times the change of one quarter also repeats the season: a company with a strong
         fourth quarter looks efficient in that quarter and wasteful in the next. The default compares
         whole years, which leaves the season out and, at the end of a fiscal year, equals the figure on yearly data.
         Published benchmarks are mostly on the quarterly form, with the spending of one quarter before and not
-        that of one year before, so compare those with `trailing=1`.
+        that of one year before, so compare those with the figures over a single quarter.
 
         For more information, see the following sources:
 
@@ -1550,7 +1550,7 @@ class ProfitabilityModels:
 
         Billings above the revenue mean that the deferred revenue grew: more was invoiced than recognized. Billings
         below it mean that the deferred revenue shrank: part of the revenue was drawn from earlier invoices without
-        new ones to replace them. `growth=True` gives the growth of both next to each other.
+        new ones to replace them. Their growth rates can be shown next to each other.
 
         The measure is not part of US GAAP or IFRS and companies define it differently. Smartsheet (2024) uses the
         formula above, while others also deduct the change in unbilled receivables or leave out the deferred revenue

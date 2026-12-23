@@ -2771,7 +2771,7 @@ def _figarch_weight_derivatives(phi: float, d: float, beta: float) -> np.ndarray
 
     pi = _fractional_weights(d, FIGARCH_TRUNCATION + 1)
     k = np.arange(1, FIGARCH_TRUNCATION + 1)
-    # dpi_k follows a first-order recursion with a coefficient per lag; pi has no zero there, as D is below 1.  # noqa: E501
+    # dpi_k follows a first-order recursion with a coefficient per lag.  # noqa: E501
     pi_slopes = np.zeros(FIGARCH_TRUNCATION + 1)
     for lag in k:
         pi_slopes[lag] = pi_slopes[lag - 1] * (lag - 1 - d) / lag - pi[lag - 1] / lag
@@ -3257,7 +3257,6 @@ def _log_density_derivatives(
     return slope, np.column_stack(scores)
 
 
-@np.errstate(over="ignore", invalid="ignore", divide="ignore")
 def _figarch_variance_derivatives(
     variance_weights,
     residuals: np.ndarray,
@@ -3310,6 +3309,7 @@ def _figarch_variance_derivatives(
     )
 
 
+@np.errstate(over="ignore", invalid="ignore", divide="ignore")
 def _garch_family_score(
     returns: np.ndarray,
     weights,

@@ -7,6 +7,7 @@ import pytest
 from financetoolkit.performance import (
     get_beta,
     get_correlation,
+    get_information_ratio,
     get_sharpe_ratio,
     get_standard_deviation,
     get_tracking_error,
@@ -168,3 +169,20 @@ def test_one_series_within_periods_and_explicit_groups():
     groups = np.repeat([1, 2], 60)
     for function in (get_mean_absolute_deviation, get_coefficient_of_variation):
         assert len(function(RETURNS, groups=groups)) == 2
+
+
+def test_the_information_ratio_of_one_series_is_given_per_period():
+    returns, benchmarks = within_period(RETURNS), within_period(BENCHMARKS)
+    np.testing.assert_allclose(
+        get_information_ratio(returns["a"], benchmarks["a"]),
+        get_information_ratio(returns[["a"]], benchmarks["a"])["a"],
+    )
+
+
+def test_a_frame_without_gaps_matches_the_column_by_column_path():
+    returns, benchmarks = RETURNS[["a"]], BENCHMARKS["a"]
+    gapped = pd.concat([returns, RETURNS[["c"]]], axis=1)
+    for function in (get_beta, get_tracking_error):
+        np.testing.assert_allclose(
+            function(returns, benchmarks)["a"], function(gapped, benchmarks)["a"]
+        )

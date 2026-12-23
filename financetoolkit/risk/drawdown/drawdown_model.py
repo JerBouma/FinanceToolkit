@@ -188,8 +188,10 @@ def get_average_drawdown(
 
     - Average Drawdown = sum(j=1..d, Trough_j) / d
     - Average Drawdown = sum(t=1..n, Drawdown_t) / n
+    - Average Drawdown = sum(t=1..n, Drawdown_t) / m
 
-    Where the first line is the episode average and the second the observation average, $$Trough_j$$ is the lowest
+    Where the first line is the episode average, the second the observation average and the third the average below
+    the peak, with m the number of observations below a peak. $$Trough_j$$ is the lowest
     drawdown of the j-th of the d episodes below the peak (an episode that has not recovered by the end included) and n
     the number of observations, those at a peak counting as 0.
 

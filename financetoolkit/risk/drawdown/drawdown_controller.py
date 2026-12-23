@@ -1868,7 +1868,7 @@ class DrawdownRisk:
         Calculate the Average Drawdown of an investment portfolio or asset's returns: how deep a typical setback
         is, or how far below its high the asset typically was.
 
-        The Average Drawdown has two definitions. Bacon (2008) averages the depth of the
+        The Average Drawdown has two common definitions. Bacon (2008) averages the depth of the
         drawdown episodes: every decline from a high until the asset is back at it counts once, with its deepest point.
         Chekhlov, Uryasev and Zabarankin (2005) average the drawdown of every period instead, the periods at a high
         counting as 0, which weighs a drawdown by how long it lasted. The Pain Index is this observation average of the
@@ -1890,6 +1890,12 @@ class DrawdownRisk:
         - Average Drawdown = sum(t=1..n, Drawdown_t) / n
 
         Where n is the number of returns.
+
+        The average below the high leaves the periods at a high out of the observation average:
+
+        - Average Drawdown = sum(t=1..n, Drawdown_t) / m
+
+        Where m is the number of periods with a Drawdown below 0.
 
         The episode average says how deep a typical setback is, the period average how far below its high the asset
         typically was. Both are less dominated by a single crash than the Maximum Drawdown.

@@ -4420,7 +4420,7 @@ def _with_unreported_periods(items, quarterly, unreported):
 
 
 UNREPORTED_PERIODS = {
-    "a year": (False, ["2016"]),
+    "a year": (False, ["2020"]),
     "a quarter": (True, ["2021Q2"]),
     "half-yearly": (
         True,
@@ -4464,7 +4464,7 @@ def test_a_company_scores_the_same_on_its_own_as_next_to_others(
     """
     quarterly, periods = UNREPORTED_PERIODS[unreported]
     alone, next_to_others = _with_unreported_periods(
-        _company_with_changing_growth(24 if quarterly else 16), quarterly, periods
+        _company_with_changing_growth(24 if quarterly else 20), quarterly, periods
     )
 
     result = getattr(alone, method)(**arguments).astype(float)

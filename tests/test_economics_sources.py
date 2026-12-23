@@ -5075,3 +5075,18 @@ def test_a_cut_off_bis_series_gives_no_year_end_rate(monkeypatch):
     assert pd.isna(rate.loc["2023", "Germany"])
     # A member the Global Macro Database lacks still has the euro area rate.
     assert rate.loc["2022", "Greece"] == 0.02
+
+
+def test_the_yearly_real_policy_rate_is_empty_without_inflation(monkeypatch):
+    from financetoolkit import Economics
+
+    _bis_policy_rates(monkeypatch, pd.DataFrame())
+    _gmd_policy_rates(monkeypatch)
+    monkeypatch.setattr(
+        gmdb_model, "get_inflation_rate", lambda gmd_dataset: pd.DataFrame()
+    )
+
+    economics = Economics(start_date="2005-01-01", end_date="2024-12-31")
+    rate = economics.get_real_interest_rate(period="yearly", rate_type="policy")
+
+    assert rate.isna().all().all()

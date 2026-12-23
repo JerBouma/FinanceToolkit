@@ -1921,7 +1921,7 @@ class RatesEconomics:
                 )
 
             inflation_rate = gmdb_model.get_inflation_rate(gmd_dataset=gmdb_dataset)
-            if rate_type == "policy":
+            if rate_type == "policy" and not inflation_rate.empty:
                 # The BIS adds the euro area and the current year, which have no real rate
                 # without an inflation rate.
                 if "Euro Area" not in inflation_rate:

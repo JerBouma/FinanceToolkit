@@ -1204,14 +1204,25 @@ class Ratios:
 
             formula_adjusted = formula
 
-            for formula_section in formula_names:
-                formula_section_stripped = formula_section.strip()
+            # Replace line-item names via placeholders, longest first, so a
+            # name that is a substring of another (e.g. "Net Income" inside
+            # "Net Income from Continuing Operations") cannot corrupt the
+            # longer name or the code inserted for it.
+            placeholders = {}
+            sections = sorted(
+                {section.strip() for section in formula_names},
+                key=len,
+                reverse=True,
+            )
+
+            for formula_section_stripped in sections:
                 if formula_section_stripped in total_financials.index.get_level_values(
                     1
                 ):
+                    placeholder = f"\x00{len(placeholders)}\x00"
+                    placeholders[placeholder] = formula_section_stripped
                     formula_adjusted = formula_adjusted.replace(
-                        formula_section_stripped,
-                        f"total_financials.loc[:, '{formula_section_stripped}', :]",
+                        formula_section_stripped, placeholder
                     )
                 else:
                     try:
@@ -1228,6 +1239,12 @@ class Ratios:
                         break
 
             if formula_adjusted:
+                for placeholder, section_name in placeholders.items():
+                    formula_adjusted = formula_adjusted.replace(
+                        placeholder,
+                        f"total_financials.loc[:, {section_name!r}, :]",
+                    )
+
                 calculation = eval(formula_adjusted)  # noqa
 
                 # A zero denominator is undefined (NaN), as in every other ratio.

@@ -3459,3 +3459,17 @@ def test_a_revenue_growth_rank_beyond_the_history_is_explained(ratios_module, ca
         rank = ratios_module.get_revenue_growth_rank(years=3)
     assert rank.notna().any().any()
     assert "No revenue growth rank data" not in caplog.text
+
+
+def test_custom_ratio_formula_with_substring_line_item_names(ratios_module):
+    # "Net Income" is a substring of "Net Income from Continuing Operations";
+    # using both in one formula must not corrupt the longer name (or vice versa).
+    for formula in [
+        "Net Income / Net Income from Continuing Operations",
+        "Net Income from Continuing Operations / Net Income",
+    ]:
+        result = copy.deepcopy(ratios_module).collect_custom_ratios(
+            custom_ratios_dict={"Substring Ratio": formula}
+        )
+        values = result.xs("Substring Ratio", level=1)
+        assert values.notna().any().any()

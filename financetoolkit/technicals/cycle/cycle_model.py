@@ -247,6 +247,10 @@ def get_hilbert_dominant_cycle_phase(prices: pd.Series) -> pd.Series:
         - Equals TA-Lib's `HT_DCPHASE`, in degrees as in TA-Lib and Ehlers: the recursion
           starts from zero on bar 37 of the series and the first 63 bars are NaN, TA-Lib's
           lookback.
+        - When the sine and cosine sums of a cycle are both zero, as for a sine whose period
+          divides the dominant cycle period, the phase is set by rounding noise and can differ
+          from TA-Lib's. Where the cosine sum is exactly zero, the phase turns 90 degrees towards
+          the sine sum from the bar before.
 
     Args:
         prices (pd.Series): Series of prices.
@@ -517,8 +521,8 @@ def get_mesa_adaptive_moving_average(
     Notes:
         - Equals TA-Lib's MAMA: the recursion, MAMA and FAMA start from zero on bar 12 of
           the series, as in TA-Lib and Ehlers' article, and the first 32 bars are NaN, TA-Lib's
-          lookback. FAMA is then still several percent below the price and settles to within
-          0.1% after about 80 bars.
+          lookback. The zero start keeps both below the price: after n bars the average is
+          short by (1 - Alpha)^n times the price, about 1.7% after 80 bars at the slow limit.
         - The phase is 0 on a bar whose in-phase component is 0 and before the first bar,
           the convention TA-Lib uses.
 
@@ -749,6 +753,7 @@ def get_super_smoother_filter(
     (2004). "Cybernetic Analysis for Stocks and Futures." John Wiley & Sons.
 
     Referenced against:
+    - TA-Lib, SSF: https://ta-lib.org/functions/ssf.html
     - pandas-ta-classic, ssf: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/ssf.py#L28
 
     Notes:
@@ -757,6 +762,9 @@ def get_super_smoother_filter(
         - pandas-ta-classic's two-pole ssf filters the price itself rather than the average of
           the last two prices; on that average the two are equal.
         - √2, √3 and π are exact, where Ehlers' listings write 1.414 and 3.14159.
+        - TA-Lib's two-pole SSF uses the same recursion with Ehlers' 1.414 for √2 and starts its
+          output on bar Window - 1 from the price. With 1.414 this filter matches TA-Lib to better than
+          1e-8 relative after bar 60; with the exact √2 the gap is about 4e-6 relative there.
 
     Args:
         prices (pd.Series): Series of prices.

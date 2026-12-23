@@ -9,7 +9,7 @@ from financetoolkit.risk.value_at_risk import evar_model
 from financetoolkit.utilities.error_model import InvalidArgumentError, check_option
 from financetoolkit.utilities.statistics_model import by_own_trading_days
 
-AVERAGE_DRAWDOWN_METHODS = ["episode", "observation"]
+AVERAGE_DRAWDOWN_METHODS = ["episode", "observation", "below_peak"]
 
 # A single return already has a drawdown (a loss from the starting wealth).
 MINIMUM_DRAWDOWN_OBSERVATIONS = 1
@@ -204,8 +204,8 @@ def get_average_drawdown(
         returns (pd.Series | pd.DataFrame): A Series or DataFrame of returns, optionally with
             a (period, date) index.
         method (str, optional): The average. Options are: "episode" (the average depth of the
-            drawdown episodes), "observation" (the average drawdown of every observation).
-            Defaults to "episode".
+            drawdown episodes), "observation" (the average drawdown of every observation),
+            "below_peak" (the average drawdown of the observations below a peak). Defaults to "episode".
         compound_returns (bool, optional): Whether to compound the returns. Defaults to True.
         window_size (int | None, optional): The size of the rolling window. Defaults to None.
 
@@ -219,6 +219,12 @@ def get_average_drawdown(
 
         if method == "observation":
             return drawdowns.mean(axis=1)
+        if method == "below_peak":
+            below_peak = drawdowns < 0
+            count = below_peak.sum(axis=1)
+            return np.where(below_peak, drawdowns, 0.0).sum(axis=1) / np.maximum(
+                count, 1
+            )
 
         troughs = [get_drawdown_troughs(row) for row in drawdowns]
 

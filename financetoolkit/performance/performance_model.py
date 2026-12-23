@@ -16,7 +16,9 @@ from financetoolkit.cache import policy_model
 from financetoolkit.cache.cache_controller import get_active_cache
 from financetoolkit.econometrics.least_squares_model import fit_least_squares
 from financetoolkit.performance.helpers import (
+    get_benchmark_frame,
     get_newey_west_lags,
+    match_benchmark_columns,
     remove_undefined_ratios,
 )
 from financetoolkit.risk.distribution import dispersion_model
@@ -111,7 +113,7 @@ def get_covariance(
 @by_own_trading_days(compound=True)
 def get_beta(
     returns: pd.Series | pd.DataFrame,
-    benchmark_returns: pd.Series,
+    benchmark_returns: pd.Series | pd.DataFrame,
     window: int | None = None,
 ) -> pd.Series | pd.DataFrame | float:
     """
@@ -137,7 +139,8 @@ def get_beta(
     Args:
         returns (pd.Series | pd.DataFrame): The asset returns, either a flat index or a
             'within period' MultiIndex (period, date) to get one beta per period.
-        benchmark_returns (pd.Series): The benchmark returns on the same index.
+        benchmark_returns (pd.Series | pd.DataFrame): The benchmark returns on the same index, one series for
+            all assets or one column per asset, with the same names (e.g. its own simulated path).
         window (int | None, optional): The number of observations of a rolling window, at least 2. Defaults
             to None, which estimates one beta over all returns (per period for a 'within period'
             index).
@@ -152,6 +155,7 @@ def get_beta(
     validate_window("window", window, 2)
     if not isinstance(returns, pd.DataFrame | pd.Series):
         raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
+    benchmark_returns = match_benchmark_columns(returns, benchmark_returns)
 
     frame = returns.to_frame() if isinstance(returns, pd.Series) else returns
 
@@ -164,7 +168,12 @@ def get_beta(
             # The benchmark variance is taken over the same dates as the covariance, those
             # on which the asset has a return: over every date it would mix in benchmark
             # volatility from days the asset did not trade (e.g. before a later listing).
-            benchmark = benchmark_returns.where(frame[column].notna())
+            own_benchmark = (
+                benchmark_returns[column]
+                if isinstance(benchmark_returns, pd.DataFrame)
+                else benchmark_returns
+            )
+            benchmark = own_benchmark.where(frame[column].notna())
             # A window in which the benchmark did not move (two equal returns) has no beta.
             variance = benchmark.rolling(window=window).var()
             rolling_beta.loc[:, column] = get_covariance(
@@ -177,11 +186,7 @@ def get_beta(
     # which both have a return. A benchmark variance over every date would bias the beta
     # of an asset with a shorter history (e.g. a later listing) towards the benchmark's
     # volatility in a period the asset was not part of.
-    benchmark = pd.DataFrame(
-        np.repeat(benchmark_returns.to_numpy()[:, None], frame.shape[1], axis=1),
-        index=frame.index,
-        columns=frame.columns,
-    )
+    benchmark = get_benchmark_frame(frame, benchmark_returns)
     both = frame.notna() & benchmark.notna()
     asset, benchmark = frame.where(both), benchmark.where(both)
 
@@ -210,6 +215,7 @@ def get_standard_deviation(
     returns: pd.Series | pd.DataFrame,
     benchmark_returns: pd.Series | None = None,
     window: int | None = None,
+    ddof: int = 1,
 ) -> pd.Series | pd.DataFrame | float:
     """
     Calculate the standard deviation of returns: how much the returns vary, over the whole
@@ -234,6 +240,8 @@ def get_standard_deviation(
             returns are taken on. Defaults to None, which uses every date of the column.
         window (int | None, optional): The number of observations of a rolling window, at least 2. Defaults
             to None, which calculates the standard deviation over all returns.
+        ddof (int, optional): The degrees of freedom taken from the number of observations: 1 for the
+            sample, 0 for the population (e.g. a distribution across simulated paths). Defaults to 1.
 
     Returns:
         pd.Series | pd.DataFrame | float: The standard deviation per column (a float for a
@@ -245,9 +253,9 @@ def get_standard_deviation(
         returns = returns.where(benchmark_returns.notna(), axis=0)
 
     if window is not None:
-        return returns.rolling(window=window).std()
+        return returns.rolling(window=window).std(ddof=ddof)
 
-    return returns.std()
+    return returns.std(ddof=ddof)
 
 
 @by_own_trading_days(compound=True)
@@ -1956,6 +1964,8 @@ def get_treynor_ratio(
 def get_sharpe_ratio(
     excess_returns: pd.Series | pd.DataFrame,
     window: int | None = None,
+    ddof: int = 1,
+    periods_per_year: float | None = None,
 ) -> pd.Series | pd.DataFrame | float:
     """
     Calculate the Sharpe ratio: the mean excess return per unit of total (upside and downside)
@@ -1998,6 +2008,10 @@ def get_sharpe_ratio(
             in observations of `excess_returns` (e.g. 12 for a year of monthly returns). Defaults
             to None, which calculates the ratio over all returns (per period for a 'within
             period' index).
+        ddof (int, optional): The degrees of freedom taken from the number of observations: 1 for the
+            sample, 0 for the population (e.g. a distribution across simulated paths). Defaults to 1.
+        periods_per_year (float, optional): The number of returns in a year (e.g. 252 for daily and 12 for
+            monthly returns), to annualise with its square root. Defaults to None, not annualised.
 
     Returns:
         pd.Series | pd.DataFrame: Sharpe Ratio values. If `excess_returns` has a "within
@@ -2007,21 +2021,25 @@ def get_sharpe_ratio(
         time as index.
     """
     validate_window("window", window, 2)
+    scale = 1.0 if periods_per_year is None else np.sqrt(periods_per_year)
     if window is not None:
         return remove_undefined_ratios(
             excess_returns.rolling(window=window).mean()
-            / excess_returns.rolling(window=window).std()
+            / excess_returns.rolling(window=window).std(ddof=ddof)
+            * scale
         )
 
     if isinstance(excess_returns, pd.Series | pd.DataFrame):
         if excess_returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
             return remove_undefined_ratios(
                 excess_returns.groupby(level=0).apply(
-                    lambda period: period.mean() / period.std()
+                    lambda period: period.mean() / period.std(ddof=ddof) * scale
                 )
             )
 
-        return remove_undefined_ratios(excess_returns.mean() / excess_returns.std())
+        return remove_undefined_ratios(
+            excess_returns.mean() / excess_returns.std(ddof=ddof) * scale
+        )
 
     raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
 
@@ -2632,7 +2650,8 @@ def get_ulcer_performance_index(
     Winning Strategies for Mutual Fund Investors." John Wiley & Sons. (Peter Martin's
     Ulcer Index, on which this ratio is based, was originally introduced in 1987.)
 
-    Without a drawdown the Ulcer Index is 0 and the ratio is undefined (NaN).
+    Without a drawdown the Ulcer Index is 0 and the ratio is undefined (NaN). A ratio of 10,000,000,000
+    or more in size, which only a drawdown of almost nothing gives, is NaN as well.
 
     Shares similar logic:
     - PerformanceAnalytics (R), MartinRatio: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/MartinRatio.R#L33
@@ -2838,8 +2857,10 @@ def get_m2_excess_return(
 @by_own_trading_days(compound=True)
 def get_tracking_error(
     asset_returns: pd.Series | pd.DataFrame,
-    benchmark_returns: pd.Series,
+    benchmark_returns: pd.Series | pd.DataFrame,
     window: int | None = None,
+    ddof: int = 1,
+    periods_per_year: float | None = None,
 ) -> pd.Series | pd.DataFrame | float:
     """
     Calculate the Tracking Error: how far the asset's return strays from the benchmark's, the
@@ -2855,10 +2876,15 @@ def get_tracking_error(
 
     Args:
         asset_returns (pd.Series | pd.DataFrame): A Series or DataFrame of asset returns.
-        benchmark_returns (pd.Series): The benchmark's returns over the same period.
+        benchmark_returns (pd.Series | pd.DataFrame): The benchmark returns, one series for all assets or one
+            column per asset, with the same names (e.g. its own simulated path).
         window (int | None, optional): The number of observations of a rolling window, at least 2. Defaults
             to None, which calculates the Tracking Error over all returns (per period for a
             'within period' index).
+        ddof (int, optional): The degrees of freedom taken from the number of observations: 1 for the
+            sample, 0 for the population (e.g. a distribution across simulated paths). Defaults to 1.
+        periods_per_year (float, optional): The number of returns in a year (e.g. 252 for daily and 12 for
+            monthly returns), to annualise with its square root. Defaults to None, not annualised.
 
     Returns:
         pd.Series | pd.DataFrame | float: Tracking Error values. With a "within period"
@@ -2867,8 +2893,15 @@ def get_tracking_error(
         window, the Tracking Error at the end of every window with time as index.
     """
     validate_window("window", window, 2)
+    benchmark_returns = match_benchmark_columns(asset_returns, benchmark_returns)
+    scale = 1.0 if periods_per_year is None else np.sqrt(periods_per_year)
     if window is not None:
-        return asset_returns.sub(benchmark_returns, axis=0).rolling(window=window).std()
+        return (
+            asset_returns.sub(benchmark_returns, axis=0)
+            .rolling(window=window)
+            .std(ddof=ddof)
+            * scale
+        )
 
     if isinstance(asset_returns, pd.DataFrame):
         if asset_returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
@@ -2877,14 +2910,15 @@ def get_tracking_error(
                 asset_returns.sub(benchmark_returns, axis=0)
                 .reindex(asset_returns.index)
                 .groupby(level=0)
-                .std()
+                .std(ddof=ddof)
+                * scale
             )
 
         # One value per asset over the whole series.
-        return asset_returns.sub(benchmark_returns, axis=0).std()
+        return asset_returns.sub(benchmark_returns, axis=0).std(ddof=ddof) * scale
 
     if isinstance(asset_returns, (pd.Series | float)):
-        tracking_error = (asset_returns - benchmark_returns).std()
+        tracking_error = (asset_returns - benchmark_returns).std(ddof=ddof) * scale
 
     return tracking_error
 
@@ -2989,7 +3023,8 @@ def get_calmar_ratio(
     their ratio. ffn counts the years in calendar days rather than in observations, which
     gives a slightly different annualized return.
 
-    Without a drawdown the ratio is undefined (NaN).
+    Without a drawdown the ratio is undefined (NaN). A ratio of 10,000,000,000 or more in size, which only a
+    drawdown of almost nothing gives, is NaN as well.
 
     Shares similar logic:
     - PerformanceAnalytics (R), CalmarRatio: https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/CalmarRatio.R#L50
@@ -3307,7 +3342,8 @@ def get_burke_ratio(
     - Bacon, C.R. (2008). "Practical Portfolio Performance Measurement and Attribution."
     2nd edition, John Wiley & Sons, pp. 90-91.
 
-    Without a drawdown the ratio is undefined (NaN).
+    Without a drawdown the ratio is undefined (NaN). A ratio of 10,000,000,000 or more in size, which only a
+    drawdown of almost nothing gives, is NaN as well.
 
     Shares similar logic:
     - PerformanceAnalytics (R), BurkeRatio (modified): https://github.com/braverock/PerformanceAnalytics/blob/v2.0.4/R/BurkeRatio.R#L37
@@ -4986,6 +5022,64 @@ def get_excess_return(
         return (1 + excess_return).cumprod()
 
     return excess_return
+
+
+@by_own_trading_days(rolling_only=True)
+def get_correlation(
+    returns: pd.Series | pd.DataFrame,
+    benchmark_returns: pd.Series | pd.DataFrame,
+    window: int | None = None,
+) -> pd.Series | pd.DataFrame | float:
+    """
+    Calculate the Pearson correlation of every asset with its benchmark, over the dates on which both have a
+    return. The benchmark is one series for all assets, or one column per asset (e.g. its own simulated path).
+
+    The formula is as follows:
+
+    - Correlation = Covariance(Asset Returns, Benchmark Returns) / (Standard Deviation(Asset Returns) *
+      Standard Deviation(Benchmark Returns))
+
+    Args:
+        returns (pd.Series | pd.DataFrame): The returns of the assets. With a (period, date) index, one
+            correlation is calculated per period.
+        benchmark_returns (pd.Series | pd.DataFrame): The benchmark returns on the same index.
+        window (int, optional): The number of observations of a rolling correlation. Defaults to None.
+
+    Returns:
+        pd.Series | pd.DataFrame | float: The correlation per asset, per period and asset, or per date and
+        asset for a rolling correlation. NaN with fewer than two shared dates or without variation.
+    """
+    validate_window("window", window, 2)
+    if not isinstance(returns, pd.DataFrame | pd.Series):
+        raise TypeError("Expects pd.DataFrame or pd.Series, no other value.")
+    benchmark_returns = match_benchmark_columns(returns, benchmark_returns)
+    frame = returns.to_frame() if isinstance(returns, pd.Series) else returns
+    benchmark = get_benchmark_frame(frame, benchmark_returns)
+    both = frame.notna() & benchmark.notna()
+    asset, benchmark = frame.where(both), benchmark.where(both)
+
+    if window is not None:
+        correlation = asset.rolling(window=window).corr(benchmark)
+        return drop_non_finite(correlation)
+
+    within_period = frame.index.nlevels == MULTI_PERIOD_INDEX_LEVELS
+    groups = frame.index.get_level_values(0) if within_period else np.zeros(len(frame))
+    asset_deviation = asset - asset.groupby(groups).transform("mean")
+    benchmark_deviation = benchmark - benchmark.groupby(groups).transform("mean")
+    covariance = (
+        (asset_deviation * benchmark_deviation).groupby(groups).sum(min_count=2)
+    )
+    spread = np.sqrt(
+        (asset_deviation**2).groupby(groups).sum(min_count=2)
+        * (benchmark_deviation**2).groupby(groups).sum(min_count=2)
+    )
+    correlation = drop_non_finite(covariance / spread)
+    if within_period:
+        return correlation
+    correlation = correlation.iloc[0]
+    return (
+        correlation if isinstance(returns, pd.DataFrame) else float(correlation.iloc[0])
+    )
 
 
 def get_correlation_matrix(

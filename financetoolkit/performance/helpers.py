@@ -6,6 +6,7 @@ __docformat__ = "google"
 import numpy as np
 import pandas as pd
 
+from financetoolkit.utilities.error_model import InvalidArgumentError
 from financetoolkit.utilities.statistics_model import (
     WHOLE_RANGE_PERIOD,
     WITHIN_PERIOD_TRANSLATION,
@@ -17,6 +18,59 @@ from financetoolkit.utilities.statistics_model import (
 # constant risk-free rate is subtracted), is undefined rather than infinite or astronomically large. No Sharpe,
 # Sortino, Treynor or drawdown ratio of real returns comes near this size.
 RATIO_LIMIT = 1e10
+
+
+def match_benchmark_columns(
+    returns: pd.Series | pd.DataFrame, benchmark_returns: pd.Series | pd.DataFrame
+) -> pd.Series | pd.DataFrame:
+    """
+    Order a benchmark with one column per asset as the returns are, so every asset is compared with its own
+    benchmark (e.g. its own simulated path). A single benchmark series is returned as it is.
+
+    Args:
+        returns (pd.Series | pd.DataFrame): The returns of the assets.
+        benchmark_returns (pd.Series | pd.DataFrame): The benchmark returns.
+
+    Returns:
+        pd.Series | pd.DataFrame: The benchmark returns.
+
+    Raises:
+        InvalidArgumentError: If the benchmark has columns and they are not those of the returns.
+    """
+    if not isinstance(benchmark_returns, pd.DataFrame):
+        return benchmark_returns
+    if (
+        not isinstance(returns, pd.DataFrame)
+        or not returns.columns.is_unique
+        or not benchmark_returns.columns.is_unique
+        or set(returns.columns) != set(benchmark_returns.columns)
+    ):
+        raise InvalidArgumentError(
+            "A benchmark with several columns needs one column per column of the returns, with the same names."
+        )
+    return benchmark_returns[returns.columns]
+
+
+def get_benchmark_frame(
+    returns: pd.DataFrame, benchmark_returns: pd.Series | pd.DataFrame
+) -> pd.DataFrame:
+    """
+    The benchmark of every asset, in the shape of the returns.
+
+    Args:
+        returns (pd.DataFrame): The returns of the assets.
+        benchmark_returns (pd.Series | pd.DataFrame): One benchmark for all assets, or one column per asset.
+
+    Returns:
+        pd.DataFrame: The benchmark returns, one column per asset.
+    """
+    if isinstance(benchmark_returns, pd.DataFrame):
+        return benchmark_returns.reindex(returns.index)
+    return pd.DataFrame(
+        np.repeat(benchmark_returns.to_numpy()[:, None], returns.shape[1], axis=1),
+        index=returns.index,
+        columns=returns.columns,
+    )
 
 
 def remove_undefined_ratios(

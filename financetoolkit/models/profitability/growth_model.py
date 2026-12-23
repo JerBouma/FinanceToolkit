@@ -438,6 +438,36 @@ def get_selling_and_marketing_payback_period(
     )
 
 
+def get_calculated_billings(
+    revenue: pd.Series | pd.DataFrame,
+    deferred_revenue: pd.Series | pd.DataFrame,
+    beginning_deferred_revenue: pd.Series | pd.DataFrame,
+) -> pd.Series | pd.DataFrame:
+    """
+    The calculated billings: the revenue of a period plus the change in deferred revenue, an
+    estimate of what a company invoiced its customers in the period.
+
+    The formula is as follows:
+
+        - Calculated Billings = Revenue + Deferred Revenue - Deferred Revenue(t-1)
+
+    Args:
+        revenue (pd.Series | pd.DataFrame): The revenue of the period.
+        deferred_revenue (pd.Series | pd.DataFrame): The current and non-current deferred
+            revenue at the end of the period.
+        beginning_deferred_revenue (pd.Series | pd.DataFrame): The current and non-current
+            deferred revenue at the start of the period.
+
+    Returns:
+        pd.Series | pd.DataFrame: The calculated billings, in the currency of the revenue.
+
+    References:
+    - Smartsheet Inc. (2024). Annual report on Form 10-K for the fiscal year ended January 31,
+      2024, "Calculated billings".
+    """
+    return revenue + deferred_revenue - beginning_deferred_revenue
+
+
 def get_analyst_growth_forecast(
     reported_eps: pd.Series,
     estimated_eps: pd.Series,

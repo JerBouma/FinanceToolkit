@@ -1518,3 +1518,140 @@ class ProfitabilityModels:
         return self._finalize_components(
             components, rounding, growth, lag, standardize, transform=transform
         )
+
+    @handle_errors
+    def get_calculated_billings(
+        self,
+        rounding: int | None = None,
+        growth: bool = False,
+        lag: int | list[int] = 1,
+        standardize: bool = False,
+        trailing: int | None = None,
+        transform: str | list[str] | None = None,
+        show_columns: str | list[str] | None = None,
+    ) -> pd.DataFrame:
+        """
+        Calculate the calculated billings of a company, its revenue plus the change in its deferred revenue: an
+        estimate of what it invoiced its customers.
+
+        A company that is paid in advance, such as for a yearly subscription, invoices the full amount at once but
+        recognizes it as revenue over the time it delivers. Until then the amount is deferred revenue, a liability on
+        the balance sheet. The revenue of a period therefore mostly reflects contracts sold earlier, while the
+        billings also hold what was invoiced now for later periods. So they can show that sales speed up or slow
+        down before the revenue does.
+
+        The formula for the Calculated Billings is as follows:
+
+        - Calculated Billings = Revenue + Deferred Revenue - Deferred Revenue(t-1)
+
+        Where Revenue is that of the income statement over one period, a year by default (the trailing four quarters
+        on quarterly data), Deferred Revenue is the current and the non-current deferred revenue of the balance sheet
+        at the end of that period and (t-1) is the end of the period before, so the start of this one.
+
+        Billings above the revenue mean that the deferred revenue grew: more was invoiced than recognized. Billings
+        below it mean that the deferred revenue shrank: part of the revenue was drawn from earlier invoices without
+        new ones to replace them. `growth=True` gives the growth of both next to each other.
+
+        The measure is not part of US GAAP or IFRS and companies define it differently. Smartsheet (2024) uses the
+        formula above, while others also deduct the change in unbilled receivables or leave out the deferred revenue
+        that came with an acquisition, neither of which the statements here hold. So the result can differ from the
+        billings a company publishes. It also moves with the timing and the length of the invoices: a customer that
+        goes from paying per year to paying per month lowers the billings without buying less.
+
+        For more information, see the following source:
+
+        - Smartsheet Inc. (2024). Annual report on Form 10-K for the fiscal year ended January 31, 2024, "Calculated
+          billings" (https://www.sec.gov/Archives/edgar/data/1366561/000136656124000062/smar-20240131.htm).
+
+        Also known as: billings, implied billings.
+
+        Args:
+            rounding (int, optional): The number of decimals to round the results to. Defaults to None.
+            growth (bool, optional): Whether to calculate the growth of the values. Defaults to False.
+            lag (int | list[int], optional): The lag to use for the growth calculation. Defaults to 1. Use 4 on
+                quarterly data for the growth over a year.
+            standardize (bool, optional): Whether to standardize (Z-Score) the result. When
+                combined with growth=True, standardizes the growth values instead of the raw
+                values. Defaults to False.
+            trailing (int | None, optional): The number of periods the billings cover: the revenue is summed
+                over them and the deferred revenue compared with that of as many periods before. The window
+                counts calendar periods, so a period without a report makes it NaN. Defaults to None, which
+                is 4 on quarterly data (a trailing twelve months) and single years on yearly data. Use 1 on
+                quarterly data for the billings of each quarter, which follow the season of the renewals.
+            transform (str | list[str] | None, optional): Time series steps applied in order, such as
+                "sma:12" (moving average), "ema:12", "std:12", "zscore:60", "percentile:120",
+                "yoy", "pct_change:3,annualize:3", "log", "diff", "cumsum" or "hp_trend" and
+                "hp_cycle" (Hodrick-Prescott), before growth. A window needs that many periods
+                of history, so the first periods can be empty. Defaults to None.
+            show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
+                on every column level, or the rows when no column has those names (such as the line
+                items of a financial statement). Names that do not exist are logged, and when none
+                exist the result is returned in full. Defaults to None, which keeps every column.
+
+        Returns:
+            pd.DataFrame: Per ticker the Revenue, the Deferred Revenue at the end of the period (current and
+            non-current) and the Calculated Billings.
+
+        Notes:
+        - Without any deferred revenue the data gives 0, which is read as not reported: the Deferred Revenue and
+        the Calculated Billings are NaN, with a warning naming the ticker, and not equal to the revenue.
+        - Deferred revenue that a company only states within its other liabilities is not in the data. For
+        Apple, for example, only the current part is.
+        - When the statements are converted to another currency, the balances are converted at the rate at the end
+        of the period and the revenue at the average rate, so the billings then include the effect of
+        the exchange rate on the deferred revenue.
+        - Related measures: the deferred revenue ratio (`Toolkit.ratios.get_deferred_revenue_ratio`) and the sales
+        efficiency (`Toolkit.models.get_sales_efficiency`).
+
+        As an example:
+
+        ```python
+        from financetoolkit import Toolkit
+
+        toolkit = Toolkit(
+            ["AAPL", "MSFT"],
+            api_key="FINANCIAL_MODELING_PREP_KEY",
+            start_date="2021-01-01",
+            end_date="2023-12-31",
+        )
+
+        toolkit.models.get_calculated_billings()
+        ```
+
+        Which returns:
+
+        |      |                     |        2021 |        2022 |        2023 |
+        |:-----|:--------------------|------------:|------------:|------------:|
+        | AAPL | Revenue             | 3.65817e+11 | 3.94328e+11 | 3.83285e+11 |
+        | AAPL | Deferred Revenue    |   7.612e+09 |   7.912e+09 |   8.061e+09 |
+        | AAPL | Calculated Billings | 3.66786e+11 | 3.94628e+11 | 3.83434e+11 |
+        | MSFT | Revenue             | 1.68088e+11 |  1.9827e+11 | 2.11915e+11 |
+        | MSFT | Deferred Revenue    |  4.4141e+10 |  4.8408e+10 |  5.3813e+10 |
+        | MSFT | Calculated Billings | 1.73049e+11 | 2.02537e+11 |  2.1732e+11 |
+        """
+        trailing, _ = self._annual_trailing(trailing)
+
+        # A total of 0 is unknown rather than nothing: the billings would silently equal the revenue.
+        deferred_revenue = unreported_as_missing(
+            self._rows(self._balance_sheet_statement, "Deferred Revenue")
+            + self._rows(self._balance_sheet_statement, "Deferred Revenue Non Current"),
+            "deferred revenue",
+            "calculated billings",
+            start_date=self._start_date,
+            end_date=self._end_date,
+        )
+
+        components = {}
+        components["Revenue"] = trailing_sum(
+            self._rows(self._income_statement, "Revenue"), trailing
+        )
+        components["Deferred Revenue"] = deferred_revenue
+        components["Calculated Billings"] = growth_model.get_calculated_billings(
+            revenue=components["Revenue"],
+            deferred_revenue=deferred_revenue,
+            beginning_deferred_revenue=shift_periods(deferred_revenue, trailing or 1),
+        )
+
+        return self._finalize_components(
+            components, rounding, growth, lag, standardize, transform=transform
+        )

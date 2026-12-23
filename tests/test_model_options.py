@@ -120,9 +120,9 @@ def test_correlation_matches_pandas():
 
 
 def test_a_benchmark_with_other_columns_is_refused():
-    with pytest.raises(ValueError, match="one column per column"):
+    with pytest.raises(ValueError, match="same column names"):
         get_beta(RETURNS, BENCHMARKS[["a", "b"]])
-    with pytest.raises(ValueError, match="one column per column"):
+    with pytest.raises(ValueError, match="same column names"):
         get_tracking_error(RETURNS["a"], BENCHMARKS)
 
 
@@ -157,3 +157,14 @@ def test_one_sample_needs_no_period():
     sample = pd.Series([1.0, 2.0, 6.0])
     assert get_mean_absolute_deviation(sample) == 2
     assert get_coefficient_of_variation(sample) == pytest.approx(sample.std() / 3)
+
+
+def test_one_series_within_periods_and_explicit_groups():
+    returns, benchmarks = within_period(RETURNS), within_period(BENCHMARKS)
+    np.testing.assert_allclose(
+        get_tracking_error(returns["a"], benchmarks["a"]),
+        get_tracking_error(returns[["a"]], benchmarks["a"])["a"],
+    )
+    groups = np.repeat([1, 2], 60)
+    for function in (get_mean_absolute_deviation, get_coefficient_of_variation):
+        assert len(function(RETURNS, groups=groups)) == 2

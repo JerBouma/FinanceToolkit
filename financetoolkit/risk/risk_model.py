@@ -280,8 +280,8 @@ def get_max_drawdown(
         series and measures the absolute decline, in the units of the input, from the
         running peak directly, well-defined even when the series can be zero or
         negative, where a percentage decline is not), "value" (the fraction a value series that is never
-        negative lies below its running peak; a value of zero is a drawdown of 100%, also when money is added
-        later). Defaults to "return".
+        negative lies below its running peak; a fall to zero is a drawdown of 100%, also when money is added
+        later, and the values before the first one above zero are left out). Defaults to "return".
 
     Returns:
         pd.Series | pd.DataFrame | float: MDD values as float if returns is a pd.Series,
@@ -1969,7 +1969,8 @@ def get_mean_absolute_deviation(
 
     if period is None and groups is None:
         return (returns - returns.mean()).abs().mean()
-    validate_period(period)
+    if period is not None or groups is None:
+        validate_period(period)
 
     dates = groups if groups is not None else get_period_labels(returns.index, period)
 
@@ -2031,7 +2032,8 @@ def get_coefficient_of_variation(
 
     if period is None and groups is None:
         return returns.std(ddof=ddof) / returns.mean()
-    validate_period(period)
+    if period is not None or groups is None:
+        validate_period(period)
 
     dates = groups if groups is not None else get_period_labels(returns.index, period)
 

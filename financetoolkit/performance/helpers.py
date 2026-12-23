@@ -46,7 +46,7 @@ def match_benchmark_columns(
         or set(returns.columns) != set(benchmark_returns.columns)
     ):
         raise InvalidArgumentError(
-            "A benchmark with several columns needs one column per column of the returns, with the same names."
+            "A benchmark given as a DataFrame needs the returns as a DataFrame with the same column names."
         )
     return benchmark_returns[returns.columns]
 

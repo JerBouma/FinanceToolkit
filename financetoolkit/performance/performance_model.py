@@ -2889,7 +2889,8 @@ def get_tracking_error(
     Returns:
         pd.Series | pd.DataFrame | float: Tracking Error values. With a "within period"
         (period, date) MultiIndex one value per period (rows) and asset (columns), for a
-        plain DataFrame one value per asset (a Series) and for a Series a float. With a
+        plain DataFrame one value per asset (a Series) and for a Series a float (one per period with such an index).
+        With a
         window, the Tracking Error at the end of every window with time as index.
     """
     validate_window("window", window, 2)
@@ -2903,7 +2904,7 @@ def get_tracking_error(
             * scale
         )
 
-    if isinstance(asset_returns, pd.DataFrame):
+    if isinstance(asset_returns, pd.DataFrame | pd.Series):
         if asset_returns.index.nlevels == MULTI_PERIOD_INDEX_LEVELS:
             # One standard deviation per period of all assets at once, rather than one per period.  # noqa: E501
             return (

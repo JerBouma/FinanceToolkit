@@ -753,10 +753,8 @@ def get_super_smoother_filter(
     (2004). "Cybernetic Analysis for Stocks and Futures." John Wiley & Sons.
 
     Referenced against:
-    - pandas-ta-classic, ssf: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/ssf.py#L28
-
-    Shares similar logic:
     - TA-Lib, SSF: https://ta-lib.org/functions/ssf.html
+    - pandas-ta-classic, ssf: https://github.com/xgboosted/pandas-ta-classic/blob/0.9.0/pandas_ta_classic/overlap/ssf.py#L28
 
     Notes:
         - The filter equals the price on its first two (three) prices and runs from there,
@@ -765,8 +763,8 @@ def get_super_smoother_filter(
           the last two prices; on that average the two are equal.
         - √2, √3 and π are exact, where Ehlers' listings write 1.414 and 3.14159.
         - TA-Lib's two-pole SSF uses the same recursion with Ehlers' 1.414 for √2 and starts its
-          output on bar Window - 1 from the price. With 1.414 this filter matches TA-Lib to about
-          1e-6 relative after bar 60; with the exact √2 the gap is about 3e-5 relative there.
+          output on bar Window - 1 from the price. With 1.414 this filter matches TA-Lib to better than
+          1e-8 relative after bar 60; with the exact √2 the gap is about 4e-6 relative there.
 
     Args:
         prices (pd.Series): Series of prices.

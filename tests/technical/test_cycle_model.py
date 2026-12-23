@@ -368,7 +368,7 @@ def test_super_smoother_two_poles_match_talib_up_to_the_root_two_rounding():
     result = cycle_model.get_super_smoother_filter(_cycle_prices(), 10, 2)
 
     # TA-Lib's SSF, which writes Ehlers' 1.414 for the square root of two; the exact root gives a
-    # gap of about 3e-5 relative after the start has settled.
+    # gap of about 4e-6 relative after the start has settled.
     assert result.iloc[[63, 149]].tolist() == pytest.approx(
         [103.75938583808883, 109.72085381176358], rel=1e-5
     )

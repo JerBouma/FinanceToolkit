@@ -2535,22 +2535,28 @@ def test_the_amihud_illiquidity_is_shown_per_billion_dollars(risk_module):
 
 def test_the_evt_backtests_take_the_threshold_percentile(risk_module):
     # At alpha 0.15 a 0.90 threshold leaves the VaR inside it; a 0.80 threshold does not.
+    # A long window leaves few days to forecast: the threshold is checked, not the figures.
+    quick = {"window": 600}
     with pytest.raises(InvalidArgumentError, match="threshold_percentile"):
-        risk_module.get_var_backtest(method="evt", alpha=0.15, test="kupiec")
+        risk_module.get_var_backtest(method="evt", alpha=0.15, test="kupiec", **quick)
 
     # An alpha of 1 - threshold_percentile reaches the threshold itself.
     assert (
-        risk_module.get_var_backtest(method="evt", alpha=0.1, test="kupiec")
+        risk_module.get_var_backtest(method="evt", alpha=0.1, test="kupiec", **quick)
         .notna()
         .any()
         .any()
     )
 
     backtest = risk_module.get_var_backtest(
-        method="evt", alpha=0.15, test="all", threshold_percentile=0.8
+        method="evt", alpha=0.15, test="all", threshold_percentile=0.8, **quick
     )
     acerbi_szekely = risk_module.get_acerbi_szekely_test(
-        method="evt", alpha=0.15, threshold_percentile=0.8
+        method="evt",
+        alpha=0.15,
+        threshold_percentile=0.8,
+        n_bootstrap=100,
+        **quick,
     )
 
     assert list(backtest.index).count("Breaches") == 1

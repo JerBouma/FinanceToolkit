@@ -539,19 +539,23 @@ def get_variance_ratio_test(
     The Chow-Denning test asks the question for several horizons at once without the
     multiple-testing bias of reading each one separately: it takes the largest robust statistic
     over the horizons 2, 4, 8 and 16 and compares it with the studentized maximum modulus
-    distribution (with infinite degrees of freedom):
+    distribution of the four statistics, whose correlation comes from the autocorrelations of the
+    squared deviations (Lo and MacKinlay, 1988):
 
     - CD = max over q in (2, 4, 8, 16) of |z*(q)|
-    - P-Value = 1 - (2 * Phi(CD) - 1)^4
+    - P-Value = 1 - P(max over q of |z*(q)| <= CD), the probability under the correlation of the
+      four statistics, computed exactly by inclusion and exclusion over the box [-CD, CD]^4
 
     Wright's tests replace the returns by their ranks or signs, which makes them exact in
     finite samples and robust to fat tails. With $$r(r_t)$$ the rank of $$r_t$$ among the n returns:
 
     - Rank R1: r1_t = (r(r_t) - (n + 1) / 2) / SQRT((n - 1) * (n + 1) / 12)
     - Rank R2: r2_t = Phi^-1(r(r_t) / (n + 1))
-    - Sign S1: s_t = 1 when r_t > 0 and -1 otherwise
-    - Statistic = (SUM_{t=q}^{n}(x_t + ... + x_(t-q+1))^2 / (n * q) / (SUM x_t^2 / n) - 1) / SQRT(phi(q))
-    - P-Value: two-sided, from the exact distribution under independence, simulated with 2,000
+    - Sign S1: s_t = 1 when r_t is above the median of the returns and -1 otherwise
+    - Statistic = (SUM_{t=q}^{n}(x_t + ... + x_(t-q+1))^2 / m / (SUM x_t^2 / (n - 1)) - 1) / SQRT(phi(q))
+      with m = q * (n - q + 1) * (1 - q / n) and x_t the demeaned transformed series
+    - Variance Ratio = 1 + Statistic * SQRT(phi(q))
+    - P-Value: two-sided, from the distribution under independence, simulated with 2,000
       random orderings of the ranks (R1, R2) or random signs (S1) with a fixed seed
 
     For more information about the method, see the following papers:
@@ -705,11 +709,64 @@ def get_chow_denning_test(returns: pd.Series) -> pd.Series:
 
     horizon = max(statistics, key=lambda key: abs(statistics[key]))
     statistic = abs(statistics[horizon])
-    p_value = 1 - (2 * stats.norm.cdf(statistic) - 1) ** len(statistics)
+    correlation = _horizon_correlation(
+        returns.dropna().to_numpy(dtype=float), CHOW_DENNING_HORIZONS
+    )
+    p_value = 1 - _probability_within_modulus(statistic, correlation)
 
     return pd.Series(
         {"Chow-Denning Statistic": statistic, "P-Value": p_value, "Horizon": horizon}
     )
+
+
+def _horizon_correlation(values: np.ndarray, horizons: tuple[int, ...]) -> np.ndarray:
+    """
+    The correlation of the robust variance ratio statistics of the horizons, from the
+    autocorrelations $$delta_j$$ of the squared deviations (Lo and MacKinlay, 1988): the
+    covariance of horizons $$q_i$$ and $$q_j$$ is the sum over j below $$min(q_i, q_j)$$ of
+    $$4 * (1 - j / q_i) * (1 - j / q_j) * delta_j$$.
+    """
+    squared = (values - values.mean()) ** 2
+    total = np.sum(squared) ** 2
+    lags = max(horizons) - 1
+    deltas = np.array(
+        [
+            len(values) * np.sum(squared[lag:] * squared[:-lag]) / total
+            for lag in range(1, lags + 1)
+        ]
+    )
+    covariance = np.zeros((len(horizons), len(horizons)))
+    for row, first in enumerate(horizons):
+        for column, second in enumerate(horizons):
+            lag = np.arange(1, min(first, second))
+            covariance[row, column] = np.sum(
+                4 * (1 - lag / first) * (1 - lag / second) * deltas[lag - 1]
+            )
+    scale = np.sqrt(np.diag(covariance))
+    return covariance / np.outer(scale, scale)
+
+
+def _probability_within_modulus(bound: float, correlation: np.ndarray) -> float:
+    """
+    The probability that every component of a normal vector with this correlation lies within
+    [-bound, bound], the studentized maximum modulus of Chow and Denning (1993), by inclusion
+    and exclusion over the corners of the box.
+    """
+    dimension = correlation.shape[0]
+    distribution = stats.multivariate_normal(
+        mean=np.zeros(dimension), cov=correlation, allow_singular=True
+    )
+    probability = 0.0
+    for corner in range(2**dimension):
+        upper = np.array(
+            [
+                -bound if (corner >> position) & 1 else bound
+                for position in range(dimension)
+            ]
+        )
+        sign = (-1) ** bin(corner).count("1")
+        probability += sign * distribution.cdf(upper)
+    return float(probability)
 
 
 def get_wright_statistics(transformed: np.ndarray, q: int) -> np.ndarray:
@@ -728,11 +785,17 @@ def get_wright_statistics(transformed: np.ndarray, q: int) -> np.ndarray:
         np.ndarray: The statistic per row.
     """
     n = transformed.shape[1]
+    centred = transformed - transformed.mean(axis=1, keepdims=True)
     cumulative = np.concatenate(
-        [np.zeros((transformed.shape[0], 1)), np.cumsum(transformed, axis=1)], axis=1
+        [np.zeros((centred.shape[0], 1)), np.cumsum(centred, axis=1)], axis=1
     )
     sums = cumulative[:, q:] - cumulative[:, :-q]
-    ratio = (np.sum(sums**2, axis=1) / (n * q)) / (np.sum(transformed**2, axis=1) / n)
+    # The Lo and MacKinlay (1988) estimators, as in get_variance_ratio_test: the single-period
+    # variance divides by n - 1 and the overlapping q-period sums by m.
+    overlapping = q * (n - q + 1) * (1 - q / n)
+    ratio = (np.sum(sums**2, axis=1) / overlapping) / (
+        np.sum(centred**2, axis=1) / (n - 1)
+    )
     phi = 2 * (2 * q - 1) * (q - 1) / (3 * q * n)
 
     return (ratio - 1) / np.sqrt(phi)
@@ -768,7 +831,7 @@ def get_wright_variance_ratio_test(
 
     generator = np.random.default_rng(WRIGHT_SEED)
     if method == "wright_sign":
-        transformed = np.where(values > 0, 1.0, -1.0)
+        transformed = np.sign(values - np.median(values))
         draws = generator.choice([-1.0, 1.0], size=(WRIGHT_DRAWS, n))
     else:
         ranks = stats.rankdata(values)

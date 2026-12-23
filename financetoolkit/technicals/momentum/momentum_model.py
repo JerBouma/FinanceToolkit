@@ -509,6 +509,10 @@ def get_ultimate_oscillator(
         ],
         axis=1,
     ).max(axis=1)
+    # A bar with a missing high, low or close counts for neither sum; skipping the missing
+    # component would give the bar a value from partial data.
+    complete_bar = prices_high.notna() & prices_low.notna() & prices_close.notna()
+    true_range = true_range.where(complete_bar)
 
     sum_true_range_1 = true_range.rolling(window=window_1).sum()
     sum_true_range_2 = true_range.rolling(window=window_2).sum()
@@ -518,6 +522,7 @@ def get_ultimate_oscillator(
     buying_pressure = prices_close - pd.concat(
         [prices_low, prices_close.shift(1)], axis=1
     ).min(axis=1)
+    buying_pressure = buying_pressure.where(complete_bar)
 
     avg_buying_pressure_1 = buying_pressure.rolling(window=window_1).sum()
     avg_buying_pressure_2 = buying_pressure.rolling(window=window_2).sum()

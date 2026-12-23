@@ -630,6 +630,8 @@ def compound_into_shared_dates(returns: pd.DataFrame) -> pd.DataFrame:
     Returns:
         pd.DataFrame: The compounded returns on the shared dates.
     """
+    # Combining columns with different dates can leave the dates out of order.
+    returns = returns.sort_index()
     shared = returns.notna().all(axis=1).to_numpy()
 
     if not shared.any():

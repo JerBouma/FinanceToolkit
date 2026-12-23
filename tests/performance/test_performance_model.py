@@ -2857,10 +2857,32 @@ def test_ledoit_wolf_sharpe_difference_matches_a_hac_delta_method(lags):
         first, second, "ledoit_wolf", lags=lags
     )
 
-    assert result["Sharpe Difference"] == pytest.approx(difference(moments), abs=1e-14)
+    # The point estimate is the difference of the Sharpe ratios with the sample standard
+    # deviation; the moments with the population variance only enter the standard error.
+    sharpe_difference = a.mean() / a.std(ddof=1) - b.mean() / b.std(ddof=1)
+    assert result["Sharpe Difference"] == pytest.approx(sharpe_difference, abs=1e-14)
     assert result["Standard Error"] == pytest.approx(standard_error, rel=1e-7)
     assert result["P-Value"] == pytest.approx(
-        2 * stats.norm.sf(abs(difference(moments) / standard_error)), rel=1e-6
+        2 * stats.norm.sf(abs(sharpe_difference / standard_error)), rel=1e-6
+    )
+
+
+def test_ledoit_wolf_sharpe_difference_is_the_difference_of_sharpe_ratios():
+    # The Sharpe ratios as get_sharpe_ratio takes them, mean over the sample standard deviation
+    # (ddof 1). Expected difference from plain Python statistics.mean and statistics.stdev of
+    # the two series below, the same as the Memmel test uses.
+    first = pd.Series([0.012, -0.008, 0.021, 0.003, -0.015, 0.009, 0.017, -0.004])
+    second = pd.Series([0.006, -0.002, 0.011, 0.001, -0.009, 0.004, 0.008, -0.001])
+
+    result = performance_model.get_sharpe_ratio_difference(first, second, "ledoit_wolf")
+
+    assert result["Sharpe Difference"] == pytest.approx(
+        -0.007040573342131706, abs=1e-15
+    )
+    assert result["Sharpe Difference"] == pytest.approx(
+        performance_model.get_sharpe_ratio(first)
+        - performance_model.get_sharpe_ratio(second),
+        abs=1e-15,
     )
 
 
@@ -3329,3 +3351,41 @@ def test_get_fama_and_french_model_multi_full_results_match_statsmodels():
         excess_returns=excess_returns, factor_dataset=factors
     )
     assert "Mkt-RF Standard Error" not in without_statistics
+
+
+def test_co_moment_matches_the_standardized_formula_worked_out_by_hand():
+    # Origin: numpy on six hand-written returns, co-moment = E[e_i * e_m^p] / (sqrt(E[e_i^2]) * E[e_m^2]^(p/2))
+    # with population moments and demeaned series (Harvey and Siddique, 2000), 0.09960524614951063 for p = 2
+    # and 1.5428342722702437 for p = 3.
+    index = pd.bdate_range("2021-01-04", periods=6)
+    asset = pd.Series([0.012, -0.015, 0.01, 0.0, 0.02, -0.02], index=index)
+    market = pd.Series([0.01, -0.02, 0.015, -0.005, 0.03, -0.01], index=index)
+
+    assert performance_model.get_co_moment(
+        asset, market, power=2, method="standardized"
+    ) == pytest.approx(0.09960524614951063, rel=1e-10)
+    assert performance_model.get_co_moment(
+        asset, market, power=3, method="standardized"
+    ) == pytest.approx(1.5428342722702437, rel=1e-10)
+
+
+def test_backtest_statistics_table_passes_each_columns_argument_to_its_statistic():
+    # Origin: the column means of the same six returns scaled by 2 (asset) and 3 (benchmark), computed by hand.
+    index = pd.bdate_range("2021-01-04", periods=6)
+    returns = pd.DataFrame(
+        {
+            "A": [0.012, -0.015, 0.01, 0.0, 0.02, -0.02],
+            "B": [0.01, -0.02, 0.015, -0.005, 0.03, -0.01],
+        },
+        index=index,
+    )
+
+    def scaled_mean(column_returns, scale):
+        return pd.Series({"Scaled Mean": column_returns.mean() * scale})
+
+    table = performance_model.get_backtest_statistics_table(
+        returns=returns, statistic=scaled_mean, scale=pd.Series({"A": 2.0, "B": 3.0})
+    )
+
+    assert table.loc["Scaled Mean", "A"] == pytest.approx(0.0023333333333333, rel=1e-9)
+    assert table.loc["Scaled Mean", "B"] == pytest.approx(0.01, rel=1e-9)

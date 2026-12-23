@@ -286,15 +286,15 @@ def get_number_of_shares_criteria(
 
     The formula is as follows:
 
-        - Number of Shares Criteria = 1 if Common Stock Issued = 0
+        - Number of Shares Criteria = 1 if Common Stock Issued <= 0
 
     Args:
         common_stock_issued (pd.DataFrame): The proceeds from common stock issued by
-        the company during the period, as a time-series.
+        the company during the period, as a time-series. Zero or negative values count as no issuance.
 
     Returns:
         pd.DataFrame: A boolean criteria that is True when the company issued no
-        common stock during the period (the favourable case, scoring 1) and False when it did
+        common stock during the period (the favourable case, scoring 1), and False when it did
         issue common stock (scoring 0).
 
     Notes:
@@ -304,7 +304,7 @@ def get_number_of_shares_criteria(
     (e.g. through stock-based compensation programmes), so this signal is only meaningful when
     comparing companies within the same sector.
     """
-    number_of_shares_criteria = common_stock_issued == 0
+    number_of_shares_criteria = common_stock_issued <= 0
 
     return number_of_shares_criteria
 

@@ -4886,3 +4886,64 @@ def test_un_education_completion_rate_pins_the_level_and_validates_it(
 
     assert upper.loc[pd.Period("2023", "Y"), "Netherlands"] == pytest.approx(0.88)
     assert primary.loc[pd.Period("2023", "Y"), "Netherlands"] == pytest.approx(0.99)
+
+
+def test_a_month_fred_does_not_publish_stays_empty_in_the_household_survey(monkeypatch):
+    from financetoolkit.economics.sources import fred_model
+
+    def fake_fred(series_ids, start_date, end_date, api_key):
+        # FRED publishes no value for October 2025 (the shutdown), so every series is empty that month.
+        index = pd.PeriodIndex(["2025-09-01", "2025-10-01", "2025-11-01"], freq="D")
+        return pd.DataFrame(
+            {
+                series: [value, None, value + 500.0]
+                for series, value in zip(
+                    ("CLF16OV", "CE16OV", "UNEMPLOY", "LNS15000000"),
+                    (170000.0, 163000.0, 7000.0, 103000.0),
+                )
+            },
+            index=index,
+        )
+
+    monkeypatch.setattr(fred_model, "get_fred_data", fake_fred)
+
+    survey = fred_model.get_household_survey("2025-09-01", "2025-11-30", "KEY")
+
+    assert survey.index.astype(str).tolist() == ["2025-09", "2025-10", "2025-11"]
+    assert survey.loc["2025-10"].isna().all()
+    assert survey.loc["2025-11", "Labour Force"] == 170500.0
+
+
+def test_get_fred_data_leaves_a_gap_empty_instead_of_interpolating(monkeypatch):
+    from financetoolkit.fixedincome.sources import fred_model
+
+    def fake_fetch(series_id, start_date, end_date, api_key, failures, unreachable):
+        values = {"A": [1.0, None, 3.0], "B": [1.0, 2.0, 3.0]}[series_id]
+        index = pd.to_datetime(["2025-09-01", "2025-10-01", "2025-11-01"])
+        return pd.DataFrame({series_id: values}, index=index)
+
+    monkeypatch.setattr(fred_model, "fetch_single_series", fake_fetch)
+
+    data = fred_model.get_fred_data(["A", "B"], "2025-09-01", "2025-11-30", "KEY")
+
+    assert data["A"].isna().tolist() == [False, True, False]
+    assert data.loc["2025-10-01", "A"] != data.loc["2025-10-01", "A"]  # NaN, not 2.0
+    assert data.loc["2025-10-01", "B"] == 2.0
+
+
+def test_an_empty_day_of_the_daily_spreads_is_not_an_observation(monkeypatch):
+    from financetoolkit.fixedincome.sources import fred_model
+
+    def fake_fetch(series_id, start_date, end_date, api_key, failures, unreachable):
+        # FRED has no value for the 24th on any series (a holiday), so that day is no observation.
+        index = pd.to_datetime(["2025-12-23", "2025-12-24", "2025-12-26"])
+        return pd.DataFrame({series_id: [0.005, None, 0.006]}, index=index)
+
+    monkeypatch.setattr(fred_model, "fetch_single_series", fake_fetch)
+
+    spreads = fred_model.get_maturity_option_adjusted_spread(
+        "2025-12-23", "2025-12-26", "KEY"
+    )
+
+    assert spreads.index.strftime("%Y-%m-%d").tolist() == ["2025-12-23", "2025-12-26"]
+    assert spreads["1-3 Years"].tolist() == pytest.approx([0.00005, 0.00006])

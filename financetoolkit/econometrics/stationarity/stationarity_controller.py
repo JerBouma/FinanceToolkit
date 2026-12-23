@@ -336,7 +336,7 @@ class StationarityEconometrics:
         427-431.
         - Augmented Dickey-Fuller Test: Said, S.E. and Dickey, D.A. (1984). "Testing for Unit Roots in
         Autoregressive-Moving Average Models of Unknown Order." Biometrika, 71(3), 599-607.
-        - Augmented Dickey-Fuller Test, Phillips-Perron Test, DF-GLS Test: MacKinnon, J.G. (1994). "Approximate
+        - Augmented Dickey-Fuller Test, Phillips-Perron Test: MacKinnon, J.G. (1994). "Approximate
         Asymptotic Distribution Functions for Unit-Root and Cointegration Tests." Journal of Business & Economic
         Statistics, 12(2), 167-176.
         - Augmented Dickey-Fuller Test, Phillips-Perron Test: Schwert, G.W. (1989). "Tests for Unit Roots: A Monte
@@ -436,6 +436,10 @@ class StationarityEconometrics:
         finite-sample MacKinnon (2010) ones.
         - The DF-GLS lag search follows the ADF test (the AIC on the sample of the largest lag), so
         its lag can differ from arch's DFGLS search; with the same lag the statistics are equal.
+        - The DF-GLS critical values and p-value with a constant come from our own simulation of random walks
+        with no lagged differences (1,000,000 per sample size, from 10 to 2,000 observations), fitted in $$1 / T$$.
+        They agree with arch's DFGLS critical values within about 0.01 at 200 observations; the lag search can
+        change the sample size, so the lagged cases use the same distribution as the simulation.
         - The point-optimal critical values are interpolated linearly in $$1 / T$$ between the sample
         sizes of Table I of Elliott, Rothenberg and Stock (1996) (50, 100, 200, 500 and infinity).
         - Requires statsmodels (`pip install financetoolkit[econometrics]`).

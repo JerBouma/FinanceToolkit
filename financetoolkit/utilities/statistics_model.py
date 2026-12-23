@@ -186,6 +186,7 @@ def get_period_labels(index: pd.Index, period: str) -> pd.PeriodIndex:
     Returns:
         pd.PeriodIndex: The period of every date, with the name of the index.
     """
+    validate_period(period)
     dates = to_period_index(index)
 
     if period != WHOLE_RANGE_PERIOD:
@@ -1255,8 +1256,8 @@ def get_returns_between_shared_dates(returns: pd.DataFrame) -> pd.DataFrame:
     next date all of them traded, so that no move is lost: $$R_u = prod(t=s+1..u, 1 + r_t) - 1$$
     for a shared date u, with s the previous shared one. Pairing each one's own daily return instead would compare,
     after a weekend, a coin's move since Sunday with a stock's move since Friday. The first
-    shared date keeps its own return, as the dates before it lie outside the common sample,
-    and the dates after the last shared date are left out.
+    shared date has no previous shared date to span from, so it is left out, as are the dates
+    before it and the dates after the last shared date.
 
     Args:
         returns (pd.DataFrame): The returns, one column per series, NaN on the dates a series
@@ -1280,7 +1281,17 @@ def get_returns_between_shared_dates(returns: pd.DataFrame) -> pd.DataFrame:
     carries.loc[shared.idxmax()] = False
     between = compounded.where(carries, returns)
 
-    return between[shared]
+    # The first shared date's own returns span from each column's previous return, which can lie
+    # before the shared sample; it is kept only when every column's span starts on the same date.
+    first = shared.idxmax()
+    starts = {
+        column: returns.loc[:first].iloc[:-1][column].last_valid_index()
+        for column in returns
+    }
+    keep_first = len({str(start) for start in starts.values()}) == 1
+    paired = shared & ((shared.cumsum() > 1) | keep_first)
+
+    return between[paired]
 
 
 def apply_rounding(

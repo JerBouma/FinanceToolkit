@@ -1458,7 +1458,13 @@ def get_historical_data(
                             ticker, paid
                         )
 
-                    historical_data["Dividends"] = paid
+                    # The history of the dividends covers the whole listing, so only its payments in
+                    # the range are matched to the days. A day without a payment is 0 when the
+                    # history is complete; otherwise it is unknown and stays NaN.
+                    dividends_on_days = paid.reindex(historical_data.index)
+                    if dividends_complete:
+                        dividends_on_days = dividends_on_days.fillna(0)
+                    historical_data["Dividends"] = dividends_on_days
                 else:
                     historical_data["Dividends"] = 0
             except KeyError:
@@ -1737,7 +1743,8 @@ def get_historical_statistics(ticker: str, api_key: str) -> pd.Series:
         profile_df.loc["Currency"] = profile.loc["Currency"]
         profile_df.loc["Symbol"] = profile.loc["Symbol"]
         profile_df.loc["Exchange Name"] = profile.loc["Exchange"]
-        profile_df.loc["IPO Date"] = profile.loc["IPO Date"]
+        # The IPO date is the first trading day the statistics name as the first trade date.
+        profile_df.loc["First Trade Date"] = profile.loc["IPO Date"]
 
     return profile_df
 

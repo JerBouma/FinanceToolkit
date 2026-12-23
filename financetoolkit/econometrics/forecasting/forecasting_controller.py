@@ -3278,9 +3278,9 @@ class ForecastingEconometrics:
 
         |                              |      QQQ |      TLT |      GLD |      USO |
         |:-----------------------------|---------:|---------:|---------:|---------:|
-        | Pesaran-Timmermann Statistic |   0.7683 |  -1.195  |   1.307  |  -0.9591 |
-        | P-Value                      |   0.2211 |   0.8839 |   0.0956 |   0.8312 |
-        | Directional Accuracy         |   0.6313 |   0.4581 |   0.5475 |   0.4637 |
+        | Pesaran-Timmermann Statistic |   0.7683 |  -1.195  |   1.307  |  -0.8086 |
+        | P-Value                      |   0.2211 |   0.8839 |   0.0956 |   0.7906 |
+        | Directional Accuracy         |   0.6313 |   0.4581 |   0.5475 |   0.4693 |
         | Observations                 | 179      | 179      | 179      | 179      |
         """
         period = period if period else "daily"

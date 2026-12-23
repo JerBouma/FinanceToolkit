@@ -30,8 +30,9 @@ def get_periodogram(
     frequency 0 and, for an even n, 0.5 are not doubled.
 
     So the density integrates to the variance (with n in the denominator) over the frequencies
-    0 to 0.5 cycles per period, and 2π·P(f) / 2 = π·P(f) is the two-sided periodogram per radian
-    I(λ) = |Xₖ|² / (2πn) at λ = 2πf that the long memory estimators use.
+    0 to 0.5 cycles per period. P(f) / (4π) is the periodogram per radian I(λ) = |Xₖ|² / (2πn) at
+    λ = 2πf that the long memory estimators use, at every frequency but 0 and, for an even n, 0.5, where
+    it is P(f) / (2π).
 
     - Schuster, A. (1898). "On the investigation of hidden periodicities with application to
       a supposed 26 day period of meteorological phenomena." Terrestrial Magnetism, 3(1), 13-41.

@@ -509,6 +509,36 @@ def test_long_run_asset_returns_require_accepting_the_licence(monkeypatch):
     assert real.loc[pd.Period("2020", "Y"), "Germany"] == pytest.approx(0.0, abs=1e-4)
 
 
+def test_long_run_dataset_keeps_the_text_variables_as_published(monkeypatch):
+    from financetoolkit.economics.sources import macrohistory_model
+
+    data = pd.DataFrame(
+        {
+            "year": [2019.0, 2020.0, 2019.0, 2020.0],
+            "country": ["USA", "USA", "Germany", "Germany"],
+            "iso": ["USA", "USA", "DEU", "DEU"],
+            "eq_tr": [0.30, 0.20, 0.25, 0.04],
+            "peg_type": ["PEG", "FLOAT", "BASE", "PEG"],
+        }
+    )
+    buffer = io.BytesIO()
+    data.to_stata(buffer, write_index=False)
+    monkeypatch.setattr(
+        macrohistory_model,
+        "get_request",
+        lambda url, timeout: FakeResponse(content=buffer.getvalue()),
+    )
+
+    dataset = macrohistory_model.get_dataset()
+
+    # The peg type is text in the file: it is kept, not turned into missing values.
+    assert dataset.loc[pd.Period("2020", "Y"), ("peg_type", "United States")] == "FLOAT"
+    assert dataset.loc[pd.Period("2019", "Y"), ("peg_type", "Germany")] == "BASE"
+    assert dataset.loc[pd.Period("2020", "Y"), ("eq_tr", "Germany")] == pytest.approx(
+        0.04
+    )
+
+
 def test_millennium_data_names_second_columns_by_their_unit(monkeypatch):
     from financetoolkit import Economics
     from financetoolkit.economics.sources import boe_model

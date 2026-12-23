@@ -50,3 +50,15 @@ def test_get_springate_score_type_error():
             ebt_to_current_liabilities_ratio=0.4,
             sales_to_total_assets_ratio=1.2,
         )
+
+
+def test_get_springate_score_uses_the_published_weights():
+    # Springate (1978) S = 1.03 A + 3.07 B + 0.66 C + 0.40 D, weights as listed by MetricGate
+    # (https://metricgate.com/docs/springate-score/), checked on unit ratios.
+    score = springate_model.get_springate_score(
+        working_capital_to_total_assets_ratio=1.0,
+        ebit_to_total_assets_ratio=2.0,
+        ebt_to_current_liabilities_ratio=3.0,
+        sales_to_total_assets_ratio=4.0,
+    )
+    assert score == pytest.approx(1.03 + 3.07 * 2 + 0.66 * 3 + 0.40 * 4)

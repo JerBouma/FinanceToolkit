@@ -583,7 +583,8 @@ def get_base_currency(currencies: dict[str, str], weights: dict[str, float]) -> 
     totals: dict[str, float] = {}
     for ticker, weight in weights.items():
         currency = currencies.get(ticker)
-        if currency:
+        # NaN (a missing currency in a pandas column) is truthy, so it is skipped explicitly.
+        if currency and not pd.isna(currency):
             major, _ = get_price_unit(currency)
             totals[major] = totals.get(major, 0.0) + abs(float(weight))
     return max(totals, key=lambda currency: totals[currency]) if totals else "USD"

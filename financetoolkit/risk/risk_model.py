@@ -775,8 +775,9 @@ def get_variance(
         returns (pd.Series | pd.DataFrame): A Series or Dataframe of daily returns, or with a
         window of returns of the given period.
         period (str): The period to calculate the variance for. Options are: "weekly", "monthly", "quarterly",
-        "yearly". Without a window only used to look up the scaling multiplier when `groups` is
-        not provided; with a window the period the returns are given in.
+        "yearly". Without a window it sets the scaling multiplier, also with `groups`, whose rows
+        are not dates: the trading days per period (252 a year, 252 / 52 a week, see `helpers.get_days_per_period`).
+        With a window the period the returns are given in.
         groups (pd.Series | np.ndarray | None, optional): Explicit group labels, one
         per row of `returns`, to group by instead of deriving calendar periods from
         `returns.index` via `.asfreq()`. Use this when `returns` does not have a
@@ -842,8 +843,9 @@ def get_volatility(
         returns (pd.Series | pd.DataFrame): A Series or Dataframe of daily returns, or with a
         window of returns of the given period.
         period (str): The period to calculate the Volatility for. Options are: "weekly", "monthly", "quarterly",
-        "yearly". Without a window only used to look up the scaling multiplier when `groups` is
-        not provided; with a window the period the returns are given in.
+        "yearly". Without a window it sets the scaling multiplier, also with `groups`, whose rows
+        are not dates: the trading days per period (252 a year, 252 / 52 a week, see `helpers.get_days_per_period`).
+        With a window the period the returns are given in.
         groups (pd.Series | np.ndarray | None, optional): Explicit group labels, one
         per row of `returns`, to group by instead of deriving calendar periods from
         `returns.index` via `.asfreq()`. Use this when `returns` does not have a

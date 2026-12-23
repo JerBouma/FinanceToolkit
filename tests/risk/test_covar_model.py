@@ -164,3 +164,35 @@ def test_get_srisk_share_adds_only_the_shortfalls():
 def test_get_marginal_expected_shortfall_invalid_type():
     with pytest.raises(TypeError):
         covar_model.get_marginal_expected_shortfall([0.01], pd.Series([0.01]))  # type: ignore
+
+
+def test_srisk_from_the_long_run_shortfall():
+    # Brownlees and Engle (2017): k D - (1 - k)(1 - LRMES) W, with the LRMES of a market
+    # decline d as 1 - (1 - d)^beta.
+    shortfall = covar_model.get_long_run_marginal_expected_shortfall(1.3, decline=0.4)
+
+    result = covar_model.get_srisk(900.0, 100.0, shortfall, capital_ratio=0.08)
+
+    np.testing.assert_allclose(shortfall, 0.6**1.3 - 1)
+    np.testing.assert_allclose(result, 0.08 * 900.0 - 0.92 * 0.6**1.3 * 100.0)
+
+
+def test_market_beta_with_different_trading_days():
+    # The asset misses a day the market has and the reverse: the price returns between the
+    # shared days are what remains, whatever the order in which the dates are combined.
+    index = pd.period_range("2024-01-01", periods=60, freq="D")
+    generator = np.random.default_rng(3)
+    prices = pd.DataFrame(
+        (1 + generator.normal(0, 0.02, (60, 2))).cumprod(axis=0), index=index
+    )
+    asset, market = prices[0].drop(index[10]), prices[1].drop(index[40])
+    shared = asset.index.intersection(market.index).sort_values()
+    expected = prices.loc[shared].pct_change().dropna()
+
+    result = covar_model.get_market_beta(
+        asset.pct_change().dropna(), market.pct_change().dropna(), period="yearly"
+    )
+
+    np.testing.assert_allclose(
+        result.iloc[-1], np.cov(expected[0], expected[1])[0, 1] / expected[1].var()
+    )

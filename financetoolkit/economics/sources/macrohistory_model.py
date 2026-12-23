@@ -29,6 +29,21 @@ ASSET_CLASSES = {
 NAMES = {"UK": "United Kingdom", "USA": "United States"}
 
 
+def _numeric_or_text(column: pd.Series) -> pd.Series:
+    """
+    Converts a variable to numbers, unless it is text: a text variable, such as the peg type, is kept as published.
+
+    Args:
+        column (pd.Series): A variable of the dataset.
+
+    Returns:
+        pd.Series: The numbers, with unreadable entries missing, or the variable as it is when it holds text.
+    """
+    numbers = pd.to_numeric(column, errors="coerce")
+
+    return numbers if numbers.notna().sum() == column.notna().sum() else column
+
+
 def get_dataset() -> pd.DataFrame:
     """
     Retrieves the Macrohistory Database with a column per variable and country.
@@ -54,7 +69,7 @@ def get_dataset() -> pd.DataFrame:
         numeric = data.drop(columns=["iso", "ifs"], errors="ignore").set_index(
             ["year", "country"]
         )
-        numeric = numeric.apply(pd.to_numeric, errors="coerce")
+        numeric = numeric.apply(_numeric_or_text)
         dataset = numeric.unstack(level=1).sort_index(axis=1)
         dataset.index.name = None
 

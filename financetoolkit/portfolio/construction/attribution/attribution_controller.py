@@ -9,11 +9,12 @@ import pandas as pd
 
 from financetoolkit.portfolio.construction.attribution import attribution_model
 from financetoolkit.portfolio.construction.optimization import estimation_model
-from financetoolkit.portfolio.helpers import WEIGHT_SUM_TOLERANCE
+from financetoolkit.portfolio.helpers import BENCHMARK_TICKER, WEIGHT_SUM_TOLERANCE
 from financetoolkit.utilities.dataframe_model import filter_shown_columns
 from financetoolkit.utilities.error_model import (
     InvalidArgumentError,
     check_option,
+    count_request_failures,
     handle_errors,
 )
 from financetoolkit.utilities.logger_model import get_logger
@@ -290,12 +291,15 @@ class AttributionConstruction:
         by: str,
         alternative: str = "",
         by_profile: list[str] | None = None,
+        asked_apart: str | None = None,
     ) -> dict[str, pd.Series]:
         """
         The sector, country or holding exposure of every asset; the alternative is named
         when the company profiles the sectors and countries of stocks come from are missing.
         The assets that have no fund data, and so the sector or country of their company
-        profile as a stock has, are added to `by_profile` when it is given.
+        profile as a stock has, are added to `by_profile` when it is given. Whether
+        `asked_apart` is a fund is left to the caller when it has no sector or country
+        weightings, so that a request for it that failed is known to be its own.
         """
         if self._fund_function is None:
             raise InvalidArgumentError(
@@ -328,6 +332,8 @@ class AttributionConstruction:
                     continue
             without_exposure.append(asset)
 
+        if by != "holdings" and asked_apart in without_exposure:
+            without_exposure.remove(asked_apart)
         if without_exposure and by != "holdings":
             # A fund without weightings of this kind (a gold fund has no countries) is not
             # classified by its profile, which holds where the fund itself is registered or
@@ -375,6 +381,7 @@ class AttributionConstruction:
         self,
         weights: dict[str, float] | None = None,
         by: str = "sector",
+        include_benchmark: bool = False,
         rounding: int | None = None,
         show_columns: str | list[str] | None = None,
     ) -> pd.DataFrame:
@@ -434,6 +441,12 @@ class AttributionConstruction:
                 Portfolio the Toolkit came from, or equal weights.
             by (str, optional): What to look through to. Options are: "sector" (the sectors), "country" (the
                 countries), "holdings" (the holdings). Defaults to "sector".
+            include_benchmark (bool, optional): Whether to include the benchmark, a fund, as an
+                asset as well, looked through as any other fund, with its weight under
+                "Benchmark" or its ticker. Without weights it has the weight the Portfolio
+                holds it at (none when it does not hold it, which leaves the result as it
+                is without the benchmark), or an equal share with the other assets when
+                there is no Portfolio. Defaults to False.
             rounding (int | None, optional): The number of decimals to round the results to.
                 Defaults to None, which uses the Toolkit's rounding.
             show_columns (str | list[str] | None): The columns to keep, a name or a list of names, matched
@@ -489,40 +502,109 @@ class AttributionConstruction:
         | Real Estate            |     0      |               0.0175 |           -0.0175 |
         """
         check_option("by", by, ("sector", "country", "holdings"))
+        if not isinstance(include_benchmark, bool | np.bool_):
+            # The rounding was the third argument, and a number of decimals given there
+            # would include the benchmark instead.
+            raise InvalidArgumentError(
+                "include_benchmark has to be True or False. It comes before rounding and "
+                "show_columns, so give those by name (rounding=2)."
+            )
 
         assets = self._get_assets()
+        name = self._benchmark_name
+        if include_benchmark:
+            if not name:
+                raise InvalidArgumentError(
+                    "Set benchmark_ticker to include the benchmark as an asset."
+                )
+            # An asset under its ticker, as the fund data and the weights of a Portfolio
+            # have it, so a fund that is held and the benchmark is one asset, not two.
+            if name not in assets:
+                assets.append(name)
+            if weights is not None and BENCHMARK_TICKER in weights:
+                if name in weights:
+                    raise InvalidArgumentError(
+                        f"{name} and {BENCHMARK_TICKER} are the same asset. Give its weight once."
+                    )
+                weights = weights.copy()
+                weights[name] = weights.pop(BENCHMARK_TICKER)
         resolved = self._resolve_weights(weights, assets)
+        if include_benchmark and resolved[name] == 0:
+            # Without a weight the benchmark adds nothing, so the result is the one
+            # without it, whether it is a fund or not.
+            include_benchmark = False
+            if name not in self._get_assets():
+                assets.remove(name)
+                resolved = resolved.drop(name)
+        exposures = self._get_exposures(
+            assets,
+            by,
+            'look through to the holdings with by="holdings"',
+            asked_apart=name if include_benchmark else None,
+        )
+        looked_through = exposures.get(name) if include_benchmark else None
+        if include_benchmark and (
+            looked_through is None or looked_through.index.tolist() == [name]
+        ):
+            # A fund without such weights is an asset as any other. An index or a stock
+            # is no fund, and the profile of the benchmark is not loaded. It is asked on
+            # its own, once, so that a request that failed is its own and not that of
+            # another asset.
+            with count_request_failures() as failed_requests:
+                information = self._fund_function("information", [name])
+            if information is None or name not in information.columns:
+                if failed_requests():
+                    # A request that failed (a rate limit) says nothing about the fund.
+                    raise ValueError(
+                        f"The fund data of the benchmark {name} could not be retrieved, "
+                        "as a request failed (such as on a rate limit), so it cannot be "
+                        "looked through as an asset now; try again later."
+                    )
+                raise InvalidArgumentError(
+                    f"No fund data is available for the benchmark {name}, so it cannot "
+                    "be looked through as an asset; set benchmark_ticker to a fund to "
+                    "include it."
+                )
+            if by != "holdings":
+                logger.warning(
+                    "No %s weightings data is available for %s, so its weight counts "
+                    "as Unclassified.",
+                    by,
+                    name,
+                )
         exposure = attribution_model.get_look_through_exposure(
-            resolved,
-            self._get_exposures(
-                assets, by, 'look through to the holdings with by="holdings"'
-            ),
+            resolved, exposures
         ).to_frame()
         cash = 1 - float(resolved.sum())
         if abs(cash) > WEIGHT_SUM_TOLERANCE:
             exposure.loc["Cash"] = cash
 
         if self._benchmark_name and by != "holdings" and self._fund_function:
-            benchmark = self._fund_function(by, [self._benchmark_name])
-            if benchmark is not None and self._benchmark_name in benchmark.columns:
-                weights_benchmark = self._get_fund_exposure(
-                    benchmark[self._benchmark_name], by
+            weights_benchmark = pd.Series(dtype=float)
+            if include_benchmark:
+                # Its weights as an asset, which are not asked a second time.
+                weights_benchmark = exposures.get(name, weights_benchmark)
+            else:
+                benchmark = self._fund_function(by, [self._benchmark_name])
+                if benchmark is not None and self._benchmark_name in benchmark.columns:
+                    weights_benchmark = self._get_fund_exposure(
+                        benchmark[self._benchmark_name], by
+                    )
+            if not weights_benchmark.empty:
+                # Spread as the weight of a fund that is held, so a fund against
+                # itself has no active exposure.
+                weights_benchmark = attribution_model.get_exposure_shares(
+                    weights_benchmark
                 )
-                if not weights_benchmark.empty:
-                    # Spread as the weight of a fund that is held, so a fund against
-                    # itself has no active exposure.
-                    weights_benchmark = attribution_model.get_exposure_shares(
-                        weights_benchmark
-                    )
-                    exposure["Benchmark Exposure"] = weights_benchmark.reindex(
-                        exposure.index
-                    ).fillna(0)
-                    for missing in weights_benchmark.index.difference(exposure.index):
-                        exposure.loc[missing] = [0.0, weights_benchmark[missing]]
-                    exposure["Active Exposure"] = (
-                        exposure["Exposure"] - exposure["Benchmark Exposure"]
-                    )
-                    exposure = exposure.sort_values("Exposure", ascending=False)
+                exposure["Benchmark Exposure"] = weights_benchmark.reindex(
+                    exposure.index
+                ).fillna(0)
+                for missing in weights_benchmark.index.difference(exposure.index):
+                    exposure.loc[missing] = [0.0, weights_benchmark[missing]]
+                exposure["Active Exposure"] = (
+                    exposure["Exposure"] - exposure["Benchmark Exposure"]
+                )
+                exposure = exposure.sort_values("Exposure", ascending=False)
 
         return self._round(exposure, rounding)
 

@@ -5,6 +5,7 @@ import json
 
 import pandas as pd
 import pytest
+from mcp.server.fastmcp.exceptions import ToolError
 
 from financetoolkit.mcp_server import mcp_controller
 from financetoolkit.mcp_server.registry.provider_model import ToolkitProvider
@@ -160,6 +161,126 @@ def test_a_portfolio_says_the_benchmark_is_no_asset_of_it(monkeypatch):
         "portfolio of the tickers; set benchmark_ticker to another ticker, or to None, "
         "to include it."
     ]
+
+
+@pytest.mark.parametrize(
+    ("indicator", "tickers"),
+    [
+        ("get_weight_limit_check", "AAPL,SPY"),
+        ("get_look_through_exposure", "AAPL,SPY"),
+        # Its rows do not show the benchmark, so a look-through says so either way.
+        ("get_look_through_exposure", "AAPL,MSFT"),
+    ],
+)
+def test_a_portfolio_can_include_the_benchmark(monkeypatch, indicator, tickers):
+    def answer(self, module_name, method_name, category, **kwargs):  # noqa: ARG001
+        assert kwargs["include_benchmark"] is True
+        assert kwargs["benchmark_ticker"] == "SPY"
+        return pd.DataFrame({"Exposure": [0.675]}, index=["Technology"])
+
+    monkeypatch.setattr(ToolkitProvider, "call_method", answer)
+    result = call(
+        "portfolio",
+        {
+            "indicator": indicator,
+            "tickers": tickers,
+            "benchmark_ticker": "SPY",
+            "weights": {"AAPL": 0.5, "Benchmark": 0.5},
+            "include_benchmark": True,
+        },
+    )
+    looked_through = indicator == "get_look_through_exposure"
+    assert (
+        "SPY is the benchmark and also has a weight in the portfolio." in result
+    ) == looked_through
+    assert (
+        "SPY is available as a portfolio asset under 'Benchmark'" in result
+    ) != looked_through
+    assert "left out as a ticker" not in result
+
+
+@pytest.mark.parametrize(
+    ("benchmark", "weights", "note"),
+    [
+        ("SPY", None, "SPY is the benchmark and also has a weight in the portfolio."),
+        (
+            " spy ",
+            {"AAPL": 0.5, "SPY": 0.5},
+            "SPY is the benchmark and also has a weight in the portfolio.",
+        ),
+        (
+            "SPY",
+            {"AAPL": 0.5, "MSFT": 0.5},
+            "SPY is the benchmark and has no weight in the portfolio.",
+        ),
+        # An index cannot be given a weight, so the note does not tell to give it one.
+        (
+            "^GSPC",
+            {"AAPL": 0.5, "MSFT": 0.5},
+            '^GSPC is the benchmark and has no weight in the portfolio."',
+        ),
+    ],
+)
+def test_a_look_through_says_whether_the_benchmark_has_a_weight(
+    monkeypatch, benchmark, weights, note
+):
+    monkeypatch.setattr(
+        ToolkitProvider,
+        "call_method",
+        lambda *_, **__: pd.DataFrame({"Exposure": [1.0]}, index=["Technology"]),
+    )
+    arguments = {"weights": weights} if weights else {}
+    result = call(
+        "portfolio",
+        {
+            "indicator": "get_look_through_exposure",
+            "tickers": "AAPL,MSFT",
+            "benchmark_ticker": benchmark,
+            "include_benchmark": True,
+            **arguments,
+        },
+    )
+    assert note in result
+    # An answer without data says nothing of what is in the portfolio.
+    monkeypatch.setattr(
+        ToolkitProvider, "call_method", lambda *_, **__: pd.Series(dtype=object)
+    )
+    assert "is the benchmark and" not in call(
+        "portfolio",
+        {
+            "indicator": "get_look_through_exposure",
+            "tickers": "AAPL,MSFT",
+            "benchmark_ticker": benchmark,
+            "include_benchmark": True,
+            **arguments,
+        },
+    )
+
+
+@pytest.mark.parametrize(
+    ("tickers", "benchmark", "replaced"),
+    [
+        ("AAPL,SPY", None, "so \\^GSPC.*To include SPY, set `benchmark_ticker` to SPY"),
+        ("AAPL,SPY,^GSPC", None, "SPY is one of the tickers, so QQQ is the benchmark"),
+        ("SPY", None, "SPY is one of the tickers.*give any weight under SPY itself"),
+        ("SPY", "SPY", "requested as both.*give any weight under SPY itself"),
+        # A stock is not told to set it as the benchmark, which is refused as no fund.
+        ("AAPL", "AAPL", "requested as both.*give any weight under AAPL itself\\.$"),
+    ],
+)
+def test_a_look_through_does_not_include_a_replaced_benchmark(
+    toolkit_calls, tickers, benchmark, replaced
+):
+    arguments = {"tickers": tickers, "include_benchmark": True}
+    if benchmark:
+        arguments["benchmark_ticker"] = benchmark
+    # The server names the benchmark it would use and asks nothing of the Toolkit.
+    with pytest.raises(ToolError, match=replaced):
+        call("portfolio", {"indicator": "get_look_through_exposure", **arguments})
+    assert toolkit_calls == []
+    # Another indicator takes the replaced benchmark as an asset, as before.
+    call("portfolio", {"indicator": "get_weight_limit_check", **arguments})
+    assert len(toolkit_calls) == 1
 
 
 def test_a_benchmark_metric_keeps_where_the_benchmark_data_went(monkeypatch):

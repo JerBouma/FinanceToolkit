@@ -1595,6 +1595,9 @@ class ProfitabilityModels:
         Notes:
         - Without any deferred revenue the data gives 0, which is read as not reported: the Deferred Revenue and
         the Calculated Billings are NaN, with a warning naming the ticker, and not equal to the revenue.
+        - Only a total of 0 is read as not reported. When a company states its current deferred revenue in some
+        periods only, next to a non-current part in all of them, the billings of the first period with both include
+        the whole current part.
         - Deferred revenue that a company only states within its other liabilities is not in the data. For
         Apple, for example, only the current part is.
         - When the statements are converted to another currency, the balances are converted at the rate at the end

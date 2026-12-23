@@ -902,9 +902,10 @@ class RatesEconomics:
         refinancing rate up to 17 September 2024 and the deposit facility rate from 18 September 2024, when the ECB began
         steering money markets with it; the European Central Bank rates have either rate throughout. Yearly data comes
         from the Global Macro Database (GMDB) instead, as its own annual figure, which has a column per country and none
-        for "Euro Area". From 1999 on, the column of a euro area member holds the ECB deposit facility rate averaged
-        over the ends of the four quarters: 3.625% for 2023, from 3.00%, 3.50%, 4.00% and 4.00%, against 4.00% for
-        that rate at the end of the year and 4.50% for the main refinancing rate.
+        for "Euro Area". From 1999 on (Greece from 2001), the column of a euro area member holds the ECB deposit facility
+        rate averaged over the ends of the four quarters: 3.625% for 2023, from 3.00%, 3.50%, 4.00% and 4.00%, against
+        4.00% for that rate at the end of the year and 4.50% for the main refinancing rate. The columns of Cyprus, Malta
+        and Croatia do not follow this rule.
 
         The rate is a decimal fraction per annum (0.05375 for 5.375%), like every other rate in the Finance Toolkit.
 

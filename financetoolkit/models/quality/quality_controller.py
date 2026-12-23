@@ -7,7 +7,12 @@ from typing import Literal
 import numpy as np
 import pandas as pd
 
-from financetoolkit.helpers import check_trailing, slice_periods, trailing_sum
+from financetoolkit.helpers import (
+    calendar_periods,
+    check_trailing,
+    slice_periods,
+    trailing_sum,
+)
 from financetoolkit.models.quality import beneish_model, piotroski_model, quality_model
 from financetoolkit.performance.performance_model import get_beta
 from financetoolkit.utilities.dataframe_model import concat_frames, filter_shown_columns
@@ -1501,10 +1506,13 @@ class QualityModels:
             "Altman Z-Score": self.get_altman_z_score(trailing=trailing)
             .xs("Altman Z-Score", level=1)
             .reindex(index=self._tickers, columns=total_assets.columns),
-            "Low Earnings Volatility": -profitability["Return on Equity"]
+            # Over every calendar period, so a window with a period that is not reported is empty.
+            "Low Earnings Volatility": -calendar_periods(
+                profitability["Return on Equity"]
+            )
             .T.rolling(growth_lag, min_periods=growth_lag)
             .std()
-            .T,
+            .T.reindex(columns=total_assets.columns),
         }
 
         # Logarithms of the change only exist between two positive values.

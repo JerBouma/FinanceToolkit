@@ -3097,6 +3097,86 @@ def test_the_sales_efficiency_leaves_out_quarters_that_are_not_reported():
     assert half_yearly.loc[["Magic Number", "Payback Period"]].isna().all().all()
 
 
+def test_get_calculated_billings(recorder, models_module):
+    recorder.capture(models_module.get_calculated_billings())
+    recorder.capture(models_module.get_calculated_billings(growth=True))
+
+    # Microsoft in 2023, in billions: revenue of 211.915 and deferred revenue from 45.538 current
+    # and 2.870 non-current to 50.901 and 2.912.
+    microsoft = models_module.get_calculated_billings().loc["MSFT"]["2023"]
+    assert microsoft["Deferred Revenue"] == pytest.approx(53.813e9)
+    assert microsoft["Calculated Billings"] == pytest.approx(217.320e9)
+
+
+# Five quarters with a strong fourth one, on deferred revenue that is mostly current.
+BILLINGS_QUARTERS = {
+    "Revenue": {"A": [100.0, 110.0, 120.0, 130.0, 140.0]},
+    "Deferred Revenue": {"A": [50.0, 45.0, 40.0, 90.0, 80.0]},
+    "Deferred Revenue Non Current": {"A": [10.0, 10.0, 15.0, 20.0, 25.0]},
+}
+
+
+def test_the_calculated_billings_of_quarters_add_up_to_the_year():
+    models = synthetic_models(BILLINGS_QUARTERS)
+
+    # Total deferred revenue of 60, 55, 55, 110 and 105, so 110 - 5, 120 + 0, 130 + 55, 140 - 5.
+    quarters = models.get_calculated_billings(trailing=1).loc["A"]
+    billings = quarters.loc["Calculated Billings"]
+    assert np.isnan(billings.iloc[0])
+    assert billings.iloc[1:].tolist() == pytest.approx([105, 120, 185, 135])
+
+    # The year is 500 of revenue and a deferred revenue from 60 to 105: 545, the four together.
+    year = models.get_calculated_billings().loc["A"]
+    assert year.loc["Calculated Billings"].dropna().tolist() == pytest.approx([545])
+    assert year.loc["Revenue"].iloc[-1] == pytest.approx(500)
+
+    yearly = synthetic_models(
+        {
+            "Revenue": {"A": [400.0, 500.0]},
+            "Deferred Revenue": {"A": [50.0, 80.0]},
+            "Deferred Revenue Non Current": {"A": [10.0, 25.0]},
+        },
+        quarterly=False,
+    ).get_calculated_billings()
+    assert yearly.loc[("A", "Calculated Billings")].iloc[-1] == pytest.approx(545)
+
+
+def test_the_calculated_billings_leave_out_a_quarter_that_is_not_reported():
+    models = synthetic_models(BILLINGS_QUARTERS)
+    columns = models._income_statement.columns
+    models._income_statement = models._income_statement[columns.delete(2)]
+    models._balance_sheet_statement = models._balance_sheet_statement[columns.delete(2)]
+
+    # Without 2019Q3 the change to 2019Q4 is that of half a year and not of the quarter.
+    billings = models.get_calculated_billings(trailing=1).loc[
+        ("A", "Calculated Billings")
+    ]
+    assert np.isnan(billings["2019Q4"])
+    assert billings["2020Q1"] == pytest.approx(135)
+    # A year of revenue that misses a quarter is not a year.
+    result = models.get_calculated_billings()
+    assert "Calculated Billings" not in result.dropna().index.get_level_values(1)
+
+
+def test_the_calculated_billings_without_reported_deferred_revenue(caplog):
+    models = synthetic_models(
+        {
+            "Revenue": {"LUMPED": [100.0] * 3, "NEW": [100.0] * 3},
+            "Deferred Revenue": {"LUMPED": [0.0] * 3, "NEW": [0.0, 30.0, 40.0]},
+            "Deferred Revenue Non Current": {"LUMPED": [0.0] * 3, "NEW": [0.0] * 3},
+        },
+        quarterly=False,
+    )
+    billings = models.get_calculated_billings().xs("Calculated Billings", level=1)
+
+    # A deferred revenue of 0 is unknown: no billings equal to the revenue, and none of 130 for
+    # the first year it is reported. A non-current part of 0 next to a current one is just 0.
+    assert billings.loc["LUMPED"].isna().all()
+    assert np.isnan(billings.loc["NEW", "2011"])
+    assert billings.loc["NEW", "2012"] == pytest.approx(110)
+    assert "No deferred revenue data is available for LUMPED, NEW in" in caplog.text
+
+
 def test_get_owner_earnings(recorder, models_module):
     recorder.capture(models_module.get_owner_earnings())
     recorder.capture(models_module.get_owner_earnings(method="greenwald"))
@@ -4374,6 +4454,7 @@ def _company_with_changing_growth(length):
         "Total Equity": 500,
         "Total Shareholder Equity": 490,
         "Preferred Stock": 5,
+        "Net Receivables": 40,
         "Prepaids": 5,
         "Accounts Payable": 30,
         "Gross Property, Plant and Equipment": 450,
@@ -4436,7 +4517,10 @@ UNREPORTED_PERIODS = {
         ("get_accrual_components", {}),
         ("get_accrual_quality", {"window": 5}),
         ("get_accrual_quality", {"method": "mcnichols", "window": 7}),
+        ("get_accounting_conservatism", {"years": 1}),
         ("get_accruals_ratio", {}),
+        ("get_beneish_m_score", {}),
+        ("get_earnings_consistency", {"window": 3}),
         ("get_capitalized_research_and_development", {"amortization_years": 2}),
         ("get_cash_flow_return_on_investment", {}),
         ("get_dechow_f_score", {}),
@@ -4622,3 +4706,52 @@ def test_the_quality_score_compares_calendar_years(monkeypatch):
         pd.testing.assert_frame_equal(
             result, next_to_others[component][name][result.columns]
         )
+
+
+def test_the_quality_score_leaves_out_years_that_are_not_reported(monkeypatch):
+    """
+    The five-year volatility and the changes of the quality score count calendar years, so a year
+    no ticker reports gives the same scores whether its column is missing or empty.
+    """
+    company = _company_with_changing_growth(20)
+    items = {
+        row: {
+            ticker: [
+                value * (1 + 0.05 * position * (i % 3))
+                for i, value in enumerate(values["A"])
+            ]
+            for position, ticker in enumerate(("A", "B", "C"))
+        }
+        for row, values in company.items()
+    }
+    scores = []
+    for models in _with_unreported_periods(items, False, ["2020"]):
+        columns = pd.period_range("2010", periods=20, freq="Y")
+        days = pd.MultiIndex.from_product([columns, range(20)])
+        noise = np.random.default_rng(1).normal(0, 0.1, (len(days), 4))
+        models._within_historical_data = {
+            "yearly": {
+                "Return": pd.DataFrame(
+                    noise, index=days, columns=["A", "B", "C", "Benchmark"]
+                )
+            }
+        }
+        models._benchmark_name = "Benchmark"
+        zeros = pd.DataFrame(
+            0.0,
+            index=pd.MultiIndex.from_product(
+                [["A", "B", "C"], ["Ohlson O-Score", "Altman Z-Score"]]
+            ),
+            columns=columns,
+        )
+        monkeypatch.setattr(
+            models, "get_ohlson_o_score", lambda zeros=zeros, **_: zeros
+        )
+        monkeypatch.setattr(
+            models, "get_altman_z_score", lambda zeros=zeros, **_: zeros
+        )
+        scores.append(models.get_quality_score().astype(float))
+
+    alone, next_to_others = scores
+    assert alone.notna().any(axis=None)
+    pd.testing.assert_frame_equal(alone, next_to_others[alone.columns])

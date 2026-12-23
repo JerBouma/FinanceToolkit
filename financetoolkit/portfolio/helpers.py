@@ -104,7 +104,9 @@ def read_yaml_file(location: str):
         raise type(exc)(f"An error occurred: {exc}") from exc
 
 
-def convert_to_float(value: str, decimal_comma: bool = True):
+def convert_to_float(
+    value: str, decimal_comma: bool = True, decimal_point: bool = True
+):
     """
     Convert a numeric string with locale-specific formatting to a float using a dot as the decimal separator.
 
@@ -114,10 +116,11 @@ def convert_to_float(value: str, decimal_comma: bool = True):
 
     Whole numbers with more than one thousands separator ("1,234,567" or "1.234.567") lose their
     separators, and spaces or apostrophes between the thousands are removed. A single dot is a
-    decimal point ("1.234" is 1.234). A single comma is a decimal comma ("2,500" is 2.5, as in a
-    semicolon-separated European file) unless `decimal_comma` is False, in which case a comma
-    followed by three digits separates thousands ("2,500" is 2500). `convert_column_to_float`
-    decides this per column.
+    decimal point ("1.234" is 1.234) unless `decimal_point` is False, in which case a dot followed
+    by three digits separates thousands ("1.234" is 1234). A single comma is a decimal comma
+    ("2,500" is 2.5, as in a semicolon-separated European file) unless `decimal_comma` is False, in
+    which case a comma followed by three digits separates thousands ("2,500" is 2500).
+    `convert_column_to_float` decides both per column.
 
     The function works as follows:
     1. If the input is a string, it checks its format using regular expressions.
@@ -132,6 +135,8 @@ def convert_to_float(value: str, decimal_comma: bool = True):
         value (str): The numeric string to convert to a float.
         decimal_comma (bool, optional): Whether a single comma followed by three digits is a decimal
             comma. Defaults to True.
+        decimal_point (bool, optional): Whether a single dot followed by three digits is a decimal
+            point. Defaults to True.
 
     Raises:
          ValueError: If the conversion fails or the input does not conform to the expected numeric formats.
@@ -146,6 +151,9 @@ def convert_to_float(value: str, decimal_comma: bool = True):
             # Match numbers like "2,500" and "-1,234,567" in a column that separates thousands with commas.  # noqa: E501
             if not decimal_comma and re.match(r"^-?\d{1,3}(,\d{3})+$", value):
                 value = value.replace(",", "")
+            # Match numbers like "2.500" in a column with decimal commas; "0.125" has no thousands.
+            elif not decimal_point and re.match(r"^-?[1-9]\d{0,2}\.\d{3}$", value):
+                value = value.replace(".", "")
             # Match numbers like "-4.587,24", "1234,56" and "2,500": a single comma is a decimal comma.
             elif re.match(r"^-?(\d{1,3}(\.\d{3})*|\d+),\d+$", value):
                 value = value.replace(".", "").replace(",", ".")
@@ -169,6 +177,10 @@ def convert_column_to_float(column: pd.Series) -> pd.Series:
     ("1,234,567") means the commas separate thousands, so "2,500" in that column is 2500. Otherwise a
     single comma is a decimal comma, as in a semicolon-separated European file.
 
+    "2.500" can be 2.5 or 2500 in the same way. A value with a decimal comma ("1.234,56" or "12,5") or
+    more than one dot ("1.234.567") means a dot separates thousands, so "2.500" in that column is 2500.
+    Otherwise a single dot is a decimal point.
+
     Args:
         column (pd.Series): The values to convert (strings, numbers or NaN).
 
@@ -178,16 +190,27 @@ def convert_column_to_float(column: pd.Series) -> pd.Series:
     Returns:
         pd.Series: The converted floating-point numbers.
     """
-    thousands_comma = any(
-        re.match(
-            r"^-?\d{1,3}((,\d{3})+\.\d+|(,\d{3}){2,})$",
-            re.sub(r"[\s\u00a0\u202f']", "", value),
-        )
+    values = [
+        re.sub(r"[\s\u00a0\u202f']", "", value)
         for value in column
         if isinstance(value, str)
+    ]
+    thousands_comma = any(
+        re.match(r"^-?\d{1,3}((,\d{3})+\.\d+|(,\d{3}){2,})$", value) for value in values
+    )
+    # A single comma before three digits ("2,500") may separate thousands, so it is no evidence.
+    thousands_dot = any(
+        re.match(
+            r"^-?(\d{1,3}((\.\d{3})+,\d+|(\.\d{3}){2,})|\d+,(\d{1,2}|\d{4,}))$", value
+        )
+        for value in values
     )
 
-    return column.apply(convert_to_float, decimal_comma=not thousands_comma)
+    return column.apply(
+        convert_to_float,
+        decimal_comma=not thousands_comma,
+        decimal_point=not thousands_dot,
+    )
 
 
 BENCHMARK_TICKER = "Benchmark"

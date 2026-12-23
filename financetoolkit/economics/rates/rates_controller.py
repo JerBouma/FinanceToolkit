@@ -88,6 +88,10 @@ NATURAL_RATE_MODELS = {
 # The New York Fed converts the 3-month bill rate to a bond-equivalent yield over 91 days.
 NEW_YORK_FED_BILL_DAYS = 91
 
+# The BIS updates its daily policy rates about once a week, so a series that stops longer ago than
+# this is incomplete.
+MAXIMUM_BIS_DELAY_DAYS = 21
+
 # The year each member of the euro area adopted the euro, from which the ECB sets its policy
 # rate; the BIS publishes that rate for the euro area only.
 EURO_ADOPTION_YEARS = {
@@ -168,17 +172,33 @@ class RatesEconomics:
                 "the euro area and its members are empty."
             )
         year_end = euro_area.groupby(euro_area.index.asfreq("Y")).last()
+        if not euro_area.empty:
+            # A series that stops well before the end of its last year (or of the requested
+            # range) is incomplete, and its last value is not that year's rate.
+            last_day = euro_area.index.max()
+            due = min(
+                pd.Timestamp(f"{last_day.year}-12-31"),
+                pd.Timestamp(self._end_date),
+                pd.Timestamp.today(),
+            )
+            if due - last_day.to_timestamp() > pd.Timedelta(
+                days=MAXIMUM_BIS_DELAY_DAYS
+            ):
+                year_end = year_end.iloc[:-1]
 
         years = yearly_rate.index.union(year_end.index).astype("period[Y-DEC]")
         yearly_rate = yearly_rate.reindex(years)
         for country, adoption_year in EURO_ADOPTION_YEARS.items():
-            if country not in yearly_rate:
-                continue
-            # Years after the last BIS year keep the Global Macro Database's projections.
             in_euro_area = years.year >= adoption_year
-            if not year_end.empty:
-                in_euro_area = in_euro_area & (years <= year_end.index.max())
-            yearly_rate[country] = yearly_rate[country].where(
+            # Future years keep the Global Macro Database's projections.
+            if gmdb_forecasts:
+                in_euro_area = in_euro_area & (years.year <= pd.Timestamp.today().year)
+            own_rate = (
+                yearly_rate[country]
+                if country in yearly_rate
+                else pd.Series(float("nan"), index=years)
+            )
+            yearly_rate[country] = own_rate.where(
                 ~in_euro_area, year_end.reindex(years)
             )
         if not year_end.empty:
@@ -964,7 +984,8 @@ class RatesEconomics:
         from the Global Macro Database (GMDB) instead, except for the euro area and, from the year they adopted the euro,
         its members: those are the BIS rate on the last day of each year (4.50% for 2023 and 3.00% for 2024). The fall
         between these two years is partly the change from the main refinancing rate to the deposit facility rate (3.15%
-        and 3.00% at the end of 2024). The current year holds the rate so far. When the BIS cannot be reached, the euro
+        and 3.00% at the end of 2024). The current year holds the rate so far. Projections are the Global Macro
+        Database's, which has none for the euro area as a whole. When the BIS cannot be reached, the euro
         area rates are empty.
 
         The rate is a decimal fraction per annum (0.05375 for 5.375%), like every other rate in the Finance Toolkit.
@@ -1037,11 +1058,11 @@ class RatesEconomics:
 
         |      |   Netherlands |   Germany |   United States |
         |:-----|--------------:|----------:|----------------:|
-        | 2021 |       -0.005  |   -0.005  |          0.0012 |
-        | 2022 |        0.0044 |    0.0044 |          0.0438 |
-        | 2023 |        0.0362 |    0.0362 |          0.0538 |
-        | 2024 |        0.0356 |    0.0356 |          0.0438 |
-        | 2025 |        0.0213 |    0.0213 |          0.0362 |
+        | 2021 |         0     |     0     |          0.0012 |
+        | 2022 |         0.025 |     0.025 |          0.0438 |
+        | 2023 |         0.045 |     0.045 |          0.0538 |
+        | 2024 |         0.03  |     0.03  |          0.0438 |
+        | 2025 |         0.02  |     0.02  |          0.0362 |
         """
         check_period_type(period)
 
@@ -1900,6 +1921,16 @@ class RatesEconomics:
                 )
 
             inflation_rate = gmdb_model.get_inflation_rate(gmd_dataset=gmdb_dataset)
+            if rate_type == "policy":
+                # The BIS adds the euro area and the current year, which have no real rate
+                # without an inflation rate.
+                if "Euro Area" not in inflation_rate:
+                    nominal_interest_rate = nominal_interest_rate.drop(
+                        columns="Euro Area", errors="ignore"
+                    )
+                nominal_interest_rate = nominal_interest_rate[
+                    nominal_interest_rate.index <= inflation_rate.index.max()
+                ]
 
         real_interest_rate = nominal_interest_rate - inflation_rate
 

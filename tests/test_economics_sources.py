@@ -5055,3 +5055,23 @@ def test_the_yearly_euro_area_policy_rate_is_empty_without_the_bis(monkeypatch, 
     assert rate["Germany"].isna().all()
     assert rate["Cyprus"].loc["2007"] == 0.07
     assert "could not be retrieved from the BIS" in caplog.text
+
+
+def test_a_cut_off_bis_series_gives_no_year_end_rate(monkeypatch):
+    from financetoolkit import Economics
+    from financetoolkit.fixedincome.sources import ecb_model as ecb_rates_model
+
+    days = pd.PeriodIndex(pd.bdate_range("1999-01-01", "2023-06-30"), freq="D")
+    _bis_policy_rates(monkeypatch, pd.DataFrame({"Euro Area": 0.02}, index=days))
+    monkeypatch.setattr(
+        ecb_rates_model, "get_deposit_facility", lambda: pd.Series(dtype=float)
+    )
+    _gmd_policy_rates(monkeypatch)
+
+    economics = Economics(start_date="2005-01-01", end_date="2024-12-31")
+    rate = economics.get_central_bank_policy_rate(period="yearly")
+
+    assert rate.loc["2022", "Germany"] == 0.02
+    assert pd.isna(rate.loc["2023", "Germany"])
+    # A member the Global Macro Database lacks still has the euro area rate.
+    assert rate.loc["2022", "Greece"] == 0.02

@@ -93,7 +93,7 @@ class DynamicsEconometrics:
         instead, so Regime 1 is the one with the lowest mean. Without a switching variance the fit also tries a wider
         search for starting values, with the regime means drawn from a window 10 standard deviations wide, and keeps
         that fit only if its log-likelihood is higher and every regime holds at least 5% of the dates on average
-        (the mean of its smoothed probabilities), so a regime of a few observations is not taken for a regime. The
+        (the mean of its smoothed probabilities), so the wider search adds no regime of a few observations (the other fits are not held to this). The
         smoothed probabilities are those of each regime per date given the whole sample. The Expected Duration is the
         average length of a regime in periods, the Share the fraction of dates in which the regime has the highest
         smoothed probability, and the Current Regime that regime on the last date, with its smoothed probability.

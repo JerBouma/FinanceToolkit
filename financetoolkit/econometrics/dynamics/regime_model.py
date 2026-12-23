@@ -22,7 +22,7 @@ WIDE_MEAN_SCALE = 10.0
 # The random starts of the wide search.
 WIDE_SEARCH_REPS = 20
 # A fit of the wide search is kept only if every regime holds at least this share of the periods,
-# so a regime of a single observation or a few outliers is not taken for a regime.
+# so that search adds no regime of a single observation or a few outliers.
 MINIMUM_REGIME_SHARE = 0.05
 
 

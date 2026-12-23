@@ -2752,12 +2752,13 @@ def _figarch_weights(phi: float, d: float, beta: float) -> np.ndarray:
 def _figarch_weight_derivatives(phi: float, d: float, beta: float) -> np.ndarray:
     """
     The derivatives of the ARCH(∞) weights of FIGARCH(1, d, 1) (see _figarch_weights) with respect
-    to Phi, D and Beta, one column each. Every weight is -g_k with g_k = c_k + Beta * g_(k-1), so:
+    to Phi, D and Beta, one column each.
 
-    - dg_k/dPhi = -pi_(k-1) + Beta * dg_(k-1)/dPhi
-    - dg_k/dD = dpi_k - Phi * dpi_(k-1) + Beta * dg_(k-1)/dD, with
-      dpi_k = dpi_(k-1) * (k - 1 - D) / k - pi_(k-1) / k
-    - dg_k/dBeta = g_(k-1) + Beta * dg_(k-1)/dBeta
+    Each derivative follows the recursion of the weights themselves (see _figarch_weights): Beta
+    times the derivative of the previous lag, plus a driver of its own. The driver is minus the
+    previous fractional weight for Phi, the derivative of the polynomial's coefficient for D (the
+    fractional weights have a recursion of their own in D), and the previous value of the
+    weights' recursion for Beta.
 
     Args:
         phi (float): The Phi weight.

@@ -3193,11 +3193,11 @@ class Performance:
 
         The formula for the Carhart four factor model is as follows:
 
-        - Excess Return = Daily Asset Return - RF
         - Excess Return = Intercept + Beta_1 * (Mkt - RF) + Beta_2 * SMB + Beta_3 * HML + Beta_4 * MOM + Residuals
 
-        Where RF is the daily risk free rate of the Fama and French dataset, so that Mkt - RF is the market
-        factor (Mkt-RF). The regression is fitted on the daily returns within each period (such as each quarter).
+        Where Excess Return is the daily asset return minus RF, the daily risk free rate of the Fama and French
+        dataset, so that Mkt - RF is the market factor (Mkt-RF). The regression is fitted on the daily returns within
+        each period (such as each quarter).
 
         For more information about the method, see the following paper:
 

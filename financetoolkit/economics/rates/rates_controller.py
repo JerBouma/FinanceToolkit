@@ -126,6 +126,66 @@ class RatesEconomics:
     Interest rates and money: policy, overnight, short and long-term and real interest rates, the natural rate of interest, the yield curve slope and the recession probability it implies, the Taylor rule, the 30-year mortgage rate, the rates of outstanding US mortgages, real yields, breakeven and expected inflation, the yield decomposition, the money supply, central bank balance sheets, US net liquidity and exchange rates.
     """
 
+    def _get_yearly_central_bank_policy_rate(
+        self,
+        countries: list[str] | str | None = None,
+        gmdb_forecasts: bool = False,
+    ) -> pd.DataFrame:
+        """
+        The policy rates at the end of every year: the Global Macro Database, with the euro area and,
+        from the year they adopted the euro, its members taken from the daily BIS rates, so the yearly
+        rate is the same rate as the daily one. The current year holds the rate so far.
+
+        Args:
+            countries (list[str] | str | None, optional): The requested countries, so the BIS is only
+                asked when one of them is in the euro area. Defaults to None, every country.
+            gmdb_forecasts (bool, optional): Whether to include the Global Macro Database's projections.
+                Defaults to False.
+
+        Returns:
+            pd.DataFrame: One column per country, indexed by year.
+        """
+        yearly_rate = gmdb_model.get_central_bank_policy_rate(
+            gmd_dataset=self._get_gmdb_dataset(gmdb_forecasts=gmdb_forecasts)
+        )
+        euro_countries = {"Euro Area", *EURO_ADOPTION_YEARS}
+        requested = normalize_requested_countries(countries, euro_countries)
+        if requested and not euro_countries.intersection(requested):
+            return yearly_rate
+
+        # From the first year of the euro, so growth and rolling windows have their history.
+        daily_rate = self._get_daily_central_bank_policy_rate(
+            "1999-01-01", ["Euro Area"]
+        )
+        euro_area = (
+            daily_rate["Euro Area"].dropna()
+            if "Euro Area" in daily_rate
+            else pd.Series(dtype=float, index=pd.PeriodIndex([], freq="D"))
+        )
+        if euro_area.empty:
+            logger.warning(
+                "The ECB policy rate could not be retrieved from the BIS, so the yearly rates of "
+                "the euro area and its members are empty."
+            )
+        year_end = euro_area.groupby(euro_area.index.asfreq("Y")).last()
+
+        years = yearly_rate.index.union(year_end.index).astype("period[Y-DEC]")
+        yearly_rate = yearly_rate.reindex(years)
+        for country, adoption_year in EURO_ADOPTION_YEARS.items():
+            if country not in yearly_rate:
+                continue
+            # Years after the last BIS year keep the Global Macro Database's projections.
+            in_euro_area = years.year >= adoption_year
+            if not year_end.empty:
+                in_euro_area = in_euro_area & (years <= year_end.index.max())
+            yearly_rate[country] = yearly_rate[country].where(
+                ~in_euro_area, year_end.reindex(years)
+            )
+        if not year_end.empty:
+            yearly_rate["Euro Area"] = year_end.reindex(years)
+
+        return yearly_rate
+
     def _get_daily_central_bank_policy_rate(
         self, start_date: str, countries: list[str] | str | None = None
     ) -> pd.DataFrame:
@@ -901,11 +961,11 @@ class RatesEconomics:
         range for the federal funds rate (0.03875 for a range of 3.75% to 4.00%). For the euro area it reports the main
         refinancing rate up to 17 September 2024 and the deposit facility rate from 18 September 2024, when the ECB began
         steering money markets with it; the European Central Bank rates have either rate throughout. Yearly data comes
-        from the Global Macro Database (GMDB) instead, as its own annual figure, which has a column per country and none
-        for "Euro Area". From 1999 on (Greece from 2001), the column of a euro area member holds the ECB deposit facility
-        rate averaged over the ends of the four quarters: 3.625% for 2023, from 3.00%, 3.50%, 4.00% and 4.00%, against
-        4.00% for that rate at the end of the year and 4.50% for the main refinancing rate. The columns of Cyprus, Malta
-        and Croatia do not follow this rule.
+        from the Global Macro Database (GMDB) instead, except for the euro area and, from the year they adopted the euro,
+        its members: those are the BIS rate on the last day of each year (4.50% for 2023 and 3.00% for 2024). The fall
+        between these two years is partly the change from the main refinancing rate to the deposit facility rate (3.15%
+        and 3.00% at the end of 2024). The current year holds the rate so far. When the BIS cannot be reached, the euro
+        area rates are empty.
 
         The rate is a decimal fraction per annum (0.05375 for 5.375%), like every other rate in the Finance Toolkit.
 
@@ -992,9 +1052,8 @@ class RatesEconomics:
         )
 
         if period == "yearly":
-
-            central_bank_policy_rate = gmdb_model.get_central_bank_policy_rate(
-                gmd_dataset=self._get_gmdb_dataset(gmdb_forecasts=gmdb_forecasts)
+            central_bank_policy_rate = self._get_yearly_central_bank_policy_rate(
+                countries, gmdb_forecasts
             )
         else:
             # Weeks, months and quarters are taken from the daily rates, which the BIS
@@ -1635,7 +1694,8 @@ class RatesEconomics:
         area these are the OECD's euro area 10-year yield and 3-month EURIBOR, or the ECB's policy rate (the main
         refinancing rate up to 17 September 2024 and the deposit facility rate from 18 September 2024), minus euro area
         inflation (Eurostat's HICP). Yearly, the annual inflation rate of the Global Macro Database (GMDB) is
-        subtracted from its annual long or short-term rate (or the OECD's as the source) or its end-of-year policy rate.
+        subtracted from its annual long or short-term rate (or the OECD's as the source) or the end-of-year policy rate
+        (from the BIS for the euro area and its members).
 
         This is the ex post real rate: the nominal rate minus the inflation realised in the same year, not the inflation
         investors expected when the rate was set. It shows how savers and borrowers actually fared; the ex ante real
@@ -1817,8 +1877,8 @@ class RatesEconomics:
             gmdb_source = gmdb_source if gmdb_source is not None else self._gmdb_source
 
             if rate_type == "policy":
-                nominal_interest_rate = gmdb_model.get_central_bank_policy_rate(
-                    gmd_dataset=gmdb_dataset
+                nominal_interest_rate = self._get_yearly_central_bank_policy_rate(
+                    countries, gmdb_forecasts
                 )
             elif gmdb_source:
                 nominal_interest_rate = (

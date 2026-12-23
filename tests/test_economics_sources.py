@@ -4997,3 +4997,61 @@ def test_an_empty_day_of_the_daily_spreads_is_not_an_observation(monkeypatch):
 
     assert spreads.index.strftime("%Y-%m-%d").tolist() == ["2025-12-23", "2025-12-26"]
     assert spreads["1-3 Years"].tolist() == pytest.approx([0.00005, 0.00006])
+
+
+def _gmd_policy_rates(monkeypatch):
+    from financetoolkit.economics import economics_controller
+
+    years = pd.period_range("2005", "2024", freq="Y")
+    countries = ["Germany", "Cyprus", "United States"]
+    monkeypatch.setattr(
+        economics_controller.Economics,
+        "_get_gmdb_dataset",
+        lambda self, gmdb_forecasts=False: None,
+    )
+    monkeypatch.setattr(
+        gmdb_model,
+        "get_central_bank_policy_rate",
+        lambda gmd_dataset: pd.DataFrame(0.07, index=years, columns=countries),
+    )
+
+
+def test_the_yearly_euro_area_policy_rate_is_the_bis_rate_at_the_end_of_the_year(
+    monkeypatch,
+):
+    from financetoolkit import Economics
+    from financetoolkit.fixedincome.sources import ecb_model as ecb_rates_model
+
+    days = pd.PeriodIndex(pd.bdate_range("1999-01-01", "2024-12-31"), freq="D")
+    daily = pd.DataFrame({"Euro Area": 0.02}, index=days)
+    daily.loc[days >= pd.Period("2007-06-01", "D"), "Euro Area"] = 0.03
+    _bis_policy_rates(monkeypatch, daily)
+    monkeypatch.setattr(
+        ecb_rates_model, "get_deposit_facility", lambda: pd.Series(dtype=float)
+    )
+    _gmd_policy_rates(monkeypatch)
+
+    economics = Economics(start_date="2005-01-01", end_date="2024-12-31")
+    rate = economics.get_central_bank_policy_rate(period="yearly")
+
+    assert rate.loc["2006", "Euro Area"] == 0.02
+    assert rate.loc["2007", "Germany"] == 0.03
+    # Cyprus adopted the euro in 2008 and keeps its own rate before.
+    assert rate.loc["2007", "Cyprus"] == 0.07
+    assert rate.loc["2008", "Cyprus"] == 0.03
+    assert rate.loc["2024", "United States"] == 0.07
+
+
+def test_the_yearly_euro_area_policy_rate_is_empty_without_the_bis(monkeypatch, caplog):
+    from financetoolkit import Economics
+
+    _bis_policy_rates(monkeypatch, pd.DataFrame())
+    _gmd_policy_rates(monkeypatch)
+
+    economics = Economics(start_date="2005-01-01", end_date="2024-12-31")
+    rate = economics.get_central_bank_policy_rate(period="yearly")
+
+    # Never the Global Macro Database's different figure in its place.
+    assert rate["Germany"].isna().all()
+    assert rate["Cyprus"].loc["2007"] == 0.07
+    assert "could not be retrieved from the BIS" in caplog.text

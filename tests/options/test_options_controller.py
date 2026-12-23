@@ -643,6 +643,44 @@ def test_trailing_dividend_yield_is_the_dividends_of_the_year_over_the_close():
     )
 
 
+def test_trailing_dividend_yield_in_the_first_year_uses_no_dividend_after_the_date():
+    from financetoolkit.options import options_model
+
+    dividends = {
+        "2020-03-02": 1.0,
+        "2020-09-01": 1.0,
+        "2021-03-01": 1.0,
+        "2021-09-01": 1.0,
+    }
+    close, adjusted_close = _prices_with_dividends(dividends)
+    dividend_yield = options_model.get_trailing_dividend_yield(close, adjusted_close)
+
+    # Without the dividends after 2020-06-01 the yield on that date is unchanged: a
+    # dividend after the date is not used, even in the first year of prices.
+    moment = pd.Period("2020-06-01", "D")
+    earlier = {
+        date: value
+        for date, value in dividends.items()
+        if pd.Timestamp(date) <= moment.to_timestamp()
+    }
+    close_earlier, adjusted_earlier = _prices_with_dividends(earlier)
+    without_later = options_model.get_trailing_dividend_yield(
+        close_earlier, adjusted_earlier
+    )
+
+    # The 2-for-1 split of 2021 halves the 2020 dividend in today's shares: 0.50 on the close.
+    assert dividend_yield.loc[moment, "ABC"] == pytest.approx(
+        0.5 / close.loc[moment, "ABC"], abs=2e-4
+    )
+    assert dividend_yield.loc[moment, "ABC"] == pytest.approx(
+        without_later.loc[moment, "ABC"], abs=2e-4
+    )
+    # Before the first dividend the yield is zero, not the yield of a later full year.
+    assert dividend_yield.loc[pd.Period("2020-01-15", "D"), "ABC"] == pytest.approx(
+        0, abs=2e-4
+    )
+
+
 def test_get_barrier_option_refuses_a_breached_barrier(options_module):
     # An up barrier at or below the spot and a down barrier at or above it are breached
     # before the option starts, a mistake in the call that is raised.
@@ -2634,6 +2672,7 @@ def test_less_than_a_year_of_prices_before_the_pricing_date_is_reported(
     historical.loc[historical.index[:-120], :] = np.nan
     module.__dict__["_daily_historical"] = historical
     last = historical.index[-1]
+    first = historical.index[-120]
 
     with caplog.at_level("WARNING", logger="financetoolkit"):
         table = module.get_black_scholes_model()
@@ -2642,12 +2681,31 @@ def test_less_than_a_year_of_prices_before_the_pricing_date_is_reported(
     for ticker in ("AAPL", "MSFT"):
         assert (
             f"There are 120 daily returns of {ticker} up to {last}, less than a year, so "
-            "the volatility is taken over them and the dividend yield is that of"
+            "the volatility is taken over them and the dividend yield sums the dividends from "
+            f"{first} to {last}, so it can understate a full year"
         ) in caplog.text
     assert "set start_date a year or more before the pricing date" in caplog.text
-    # Without a year of prices no date has a trailing dividend yield, so the annual one is used.
-    assert f"the dividend yield is that of 2022 up to {last};" in caplog.text
     assert "Benchmark" not in caplog.text
+
+
+def test_a_short_history_without_a_daily_yield_names_the_annual_yield(
+    test_toolkit, caplog
+):
+    module = test_toolkit.options
+    historical = module._daily_historical.astype(float)
+    historical.loc[historical.index[:-120], :] = np.nan
+    module.__dict__["_daily_historical"] = historical
+    # Without any daily yield the option inputs use the latest annual yield, and the warning says so.
+    module.__dict__["_daily_dividend_yield"] = pd.DataFrame()
+    last = historical.index[-1]
+
+    with caplog.at_level("WARNING", logger="financetoolkit"):
+        module.get_black_scholes_model()
+
+    assert (
+        f"There are 120 daily returns of AAPL up to {last}, less than a year, so the volatility "
+        "is taken over them and the dividend yield is that of 2022 up to"
+    ) in caplog.text
 
 
 def test_a_full_year_of_prices_is_not_reported(options_module, caplog):

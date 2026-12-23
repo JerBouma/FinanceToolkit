@@ -2303,7 +2303,9 @@ def _student_t_raw_moments(shape: float, order: int) -> np.ndarray:
     """
     moments = []
     for k in range(order + 1):
-        if k >= shape:
+        if k == 0:
+            moments.append(1.0)
+        elif k >= shape:
             moments.append(math.nan)
         elif k % 2:
             moments.append(0.0)

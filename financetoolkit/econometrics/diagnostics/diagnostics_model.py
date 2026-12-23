@@ -831,7 +831,7 @@ def get_wright_variance_ratio_test(
 
     generator = np.random.default_rng(WRIGHT_SEED)
     if method == "wright_sign":
-        transformed = np.sign(values - np.median(values))
+        transformed = np.where(values > np.median(values), 1.0, -1.0)
         draws = generator.choice([-1.0, 1.0], size=(WRIGHT_DRAWS, n))
     else:
         ranks = stats.rankdata(values)

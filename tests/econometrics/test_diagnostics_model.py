@@ -1293,3 +1293,25 @@ def test_wright_rank_variance_ratio_is_the_lo_mackinlay_ratio_of_the_ranks():
     assert wright["Variance Ratio"] == pytest.approx(
         lo_mackinlay["Variance Ratio"], rel=1e-9
     )
+
+
+def test_wright_sign_counts_the_median_return_as_below():
+    # For an odd number of returns one of them is the median, and a sign is +1 or -1.
+    returns = pd.Series([3.0, -1.0, 2.0, 0.5, -2.0, 4.0, -3.0, 1.0, 0.0])
+    signs = np.where(returns > returns.median(), 1.0, -1.0)
+
+    result = diagnostics_model.get_wright_variance_ratio_test(
+        returns, q=2, method="wright_sign"
+    )
+
+    assert result["Wright S1 Statistic"] == pytest.approx(
+        float(diagnostics_model.get_wright_statistics(signs[None, :], 2)[0])
+    )
+
+
+@pytest.mark.parametrize("shape", [2.0, 1.5])
+def test_student_t_raw_moments_of_a_shape_without_a_variance(shape):
+    moments = garch_model.get_standardized_raw_moments("t", (shape,), 4)
+
+    assert moments[0] == 1.0
+    assert np.isnan(moments[2]) and np.isnan(moments[4])

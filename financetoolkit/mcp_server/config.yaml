@@ -1195,7 +1195,7 @@ tool_groups:
 
   - tool_name:    "quality_models"
     display_name: "Quality Models"
-    description:  "Quality, earnings quality and profitability models of companies: Piotroski F, Beneish M, Dechow F, Montier C, Mohanram G, Quality Minus Junk, value composite score, accruals and their components, accrual quality, discretionary accruals, conservatism, earnings management (get_earnings_attributes method='leuz'), Benford's law, earnings streaks and consistency, Graham criteria, magic formula, the DuPont and Nissim-Penman decompositions of the return on equity, sustainable, internal and fundamental growth, return decomposition and the rule of 40. The scores that rank tickers against each other (magic formula, Mohanram G, quality and value scores) need the peers in tickers=. get_accrual_quality needs 10 years of history before start_date and get_discretionary_accruals 12. get_factor_analysis measures the predictive power of the models (of this tool, distress_models and models) across ten or more tickers (metrics='scores' by default, or 'all')."
+    description:  "Quality, earnings quality and profitability models of companies: Piotroski F, Beneish M, Dechow F, Montier C, Mohanram G, Quality Minus Junk, value composite score, accruals and their components, accrual quality, discretionary accruals, conservatism, earnings management (get_earnings_attributes method='leuz'), Benford's law, earnings streaks and consistency, Graham criteria, magic formula, the DuPont and Nissim-Penman decompositions of the return on equity, sustainable, internal and fundamental growth, return decomposition, the rule of 40 and sales efficiency (magic number, payback of selling and marketing). The scores that rank tickers against each other (magic formula, Mohanram G, quality and value scores) need the peers in tickers=. get_accrual_quality needs 10 years of history before start_date and get_discretionary_accruals 12. get_factor_analysis measures the predictive power of the models (of this tool, distress_models and models) across ten or more tickers (metrics='scores' by default, or 'all')."
     module_name:  "models"
     index_category: "models"
     category:     "ticker"
@@ -1227,6 +1227,7 @@ tool_groups:
       - "get_quality_score"
       - "get_return_decomposition"
       - "get_rule_of_40"
+      - "get_sales_efficiency"
       - "get_sustainable_growth_rate"
       - "get_value_score"
 

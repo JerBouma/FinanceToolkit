@@ -817,3 +817,22 @@ def test_an_unpublished_eex_year_is_a_warning(monkeypatch, caplog):
 
     assert [record.levelname for record in caplog.records] == ["WARNING"]
     assert "auctions of 2021, 2022 (the EEX has not published" in caplog.text
+
+
+def test_macrohistory_numbers_with_a_stray_entry_stay_numbers():
+    from financetoolkit.economics.sources import macrohistory_model
+
+    column = pd.Series([1.5, "n/a", 2.5, None], dtype=object)
+
+    result = macrohistory_model._numeric_or_text(column)
+
+    assert result.iloc[0] == 1.5 and result.iloc[2] == 2.5
+    assert result.iloc[[1, 3]].isna().all()
+
+
+def test_macrohistory_text_variable_stays_as_published():
+    from financetoolkit.economics.sources import macrohistory_model
+
+    column = pd.Series(["PEG", "BASE", "USD", None], dtype=object)
+
+    assert macrohistory_model._numeric_or_text(column) is column

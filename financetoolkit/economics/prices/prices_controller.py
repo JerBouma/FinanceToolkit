@@ -2007,7 +2007,8 @@ class PricesEconomics:
         The prices come from the commercial property price indices the Bank for International Settlements collects from
         national sources, for around twenty economies: the euro area, the United States (from 1945), Japan, Denmark, the
         Netherlands, Germany, France, Spain and around ten more. Per country the index is a nominal one of commercial
-        property, preferably of all commercial property in the whole country. When a FRED API key is set on the Economics
+        property, preferably of all commercial property in the whole country. The United Arab Emirates and Argentina publish
+        prices per square metre rather than an index, so they have no column. When a FRED API key is set on the Economics
         class, the United States comes from FRED's series sourced from the IMF's Financial Soundness Indicators instead.
 
         These are transaction-based indices rather than the appraisal-smoothed indices of institutional benchmarks such

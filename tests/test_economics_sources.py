@@ -2,6 +2,7 @@
 
 import importlib
 import json
+import logging
 
 import pandas as pd
 import pytest
@@ -995,8 +996,9 @@ def test_the_government_bond_yield_defaults_to_monthly(monkeypatch):
 
 
 def test_bis_commercial_property_leaves_out_dwellings_land_and_real_prices(monkeypatch):
+    header = "FREQ,REF_AREA,COVERED_AREA,RE_TYPE,RE_VINTAGE,COMPILING_ORG,PRICED_UNIT,ADJUST_CODED"
     text = (
-        "FREQ,REF_AREA,COVERED_AREA,RE_TYPE,RE_VINTAGE,COMPILING_ORG,PRICED_UNIT,ADJUST_CODED,TIME_PERIOD,OBS_VALUE\n"
+        f"{header},TIME_PERIOD,OBS_VALUE\n"
         # Switzerland only has rented dwellings and the Czech Republic only commercial land.
         "Q,CH,0,O,0,2,6,0,2025-Q4,100\nQ,CH,0,O,0,2,6,0,2026-Q1,101\n"
         "Q,CZ,0,M,0,2,6,0,2026-Q1,150\n"
@@ -1006,8 +1008,15 @@ def test_bis_commercial_property_leaves_out_dwellings_land_and_real_prices(monke
         # Turkey's offices: the whole country wins over the capital of the same length.
         "Q,TR,2,B,0,2,6,0,2026-Q1,300\nQ,TR,0,B,0,2,6,0,2026-Q1,200\n"
     )
+    keys = (
+        f"{header},UNIT_MEASURE\n"
+        "Q,CH,0,O,0,2,6,0,CHF\nQ,CZ,0,M,0,2,6,0,CZK\nQ,IS,3,A,0,2,8,0,319\n"
+        "Q,IS,3,A,0,2,1,0,319\nQ,TR,2,B,0,2,6,0,TRY\nQ,TR,0,B,0,2,6,0,923\n"
+    )
     monkeypatch.setattr(
-        bis_model, "get_request", lambda url, timeout: FakeResponse(text=text)
+        bis_model,
+        "get_request",
+        lambda url, timeout: FakeResponse(text=keys if "nodata" in url else text),
     )
 
     prices = bis_model.get_commercial_property_prices("2025-10-01", "2026-03-31")
@@ -1015,6 +1024,47 @@ def test_bis_commercial_property_leaves_out_dwellings_land_and_real_prices(monke
     assert sorted(prices.columns) == ["Iceland", "Turkey"]
     assert prices.loc[pd.Period("2026Q1", "Q"), "Iceland"] == 92  # noqa: PLR2004
     assert prices.loc[pd.Period("2026Q1", "Q"), "Turkey"] == 200  # noqa: PLR2004
+
+
+def test_commercial_property_takes_index_series_and_logs_countries_without_one(
+    monkeypatch, caplog
+):
+    # The BIS codes a series' UNIT_MEASURE as an index ("Index, 1995 = 100", a number) or as the currency
+    # of a price (AED, USD). The UAE and Argentina publish only prices per square metre, so they have no
+    # column; Iceland's nominal index is kept over its real one.
+    header = "FREQ,REF_AREA,COVERED_AREA,RE_TYPE,RE_VINTAGE,COMPILING_ORG,PRICED_UNIT,ADJUST_CODED"
+    keys = (
+        f"{header},UNIT_MEASURE\n"
+        "Q,AE,2,B,0,2,1,0,AED\nQ,AE,5,C,0,2,1,0,AED\nQ,AR,2,C,0,1,1,0,USD\n"
+        "Q,IS,3,A,0,0,1,0,319\nQ,IS,3,A,0,0,8,0,319\n"
+        "Q,SG,0,C,0,3,1,0,336\nQ,DK,0,A,0,1,5,0,556\nQ,XM,0,A,0,0,0,0,655\n"
+    )
+    observations = (
+        f"{header},TIME_PERIOD,OBS_VALUE\n"
+        "Q,AE,2,B,0,2,1,0,2026-Q1,13126.6\nQ,AE,5,C,0,2,1,0,2026-Q1,22515.9\n"
+        "Q,AR,2,C,0,1,1,0,2026-Q1,2193\n"
+        "Q,IS,3,A,0,0,1,0,2026-Q1,1249.1\nQ,IS,3,A,0,0,8,0,2026-Q1,340.2\n"
+        "Q,SG,0,C,0,3,1,0,2026-Q1,104.4\nQ,DK,0,A,0,1,5,0,2026-Q1,114.9\n"
+        "Q,XM,0,A,0,0,0,0,2026-Q1,111.3\n"
+    )
+    monkeypatch.setattr(
+        bis_model,
+        "get_request",
+        lambda url, timeout: FakeResponse(
+            text=keys if "nodata" in url else observations
+        ),
+    )
+
+    with caplog.at_level(logging.WARNING, logger="financetoolkit"):
+        prices = bis_model.get_commercial_property_prices("2026-01-01", "2026-03-31")
+
+    assert sorted(prices.columns) == sorted(
+        bis_model.COUNTRY_CODES[code] for code in ("IS", "SG", "DK", "XM")
+    )
+    assert prices.loc[pd.Period("2026Q1", "Q"), "Iceland"] == pytest.approx(1249.1)
+    messages = " ".join(record.getMessage() for record in caplog.records)
+    assert "United Arab Emirates" in messages
+    assert "Argentina" in messages
 
 
 def test_real_interest_rate_and_misery_index_line_up_oecd_and_gmdb_names(monkeypatch):
@@ -2656,8 +2706,8 @@ def test_commercial_property_series_do_not_depend_on_the_date_range(monkeypatch)
     # Saudi Arabia: a region from 2015 and the whole country from 2021; Slovenia's
     # offices, retail and office and retail indices are equally long.
     keys = (
-        f"{header}\nQ,SA,2,C,0,1,6,0\nQ,SA,0,C,0,1,6,0\n"
-        "Q,SI,0,D,0,1,6,0\nQ,SI,0,C,0,1,6,0\nQ,SI,0,B,0,1,6,0\n"
+        f"{header},UNIT_MEASURE\nQ,SA,2,C,0,1,6,0,923\nQ,SA,0,C,0,1,6,0,923\n"
+        "Q,SI,0,D,0,1,6,0,965\nQ,SI,0,C,0,1,6,0,965\nQ,SI,0,B,0,1,6,0,965\n"
     )
     observations = (
         f"{header},TIME_PERIOD,OBS_VALUE\n"
@@ -2669,7 +2719,7 @@ def test_commercial_property_series_do_not_depend_on_the_date_range(monkeypatch)
         bis_model,
         "get_request",
         lambda url, timeout: FakeResponse(
-            text=keys if "serieskeysonly" in url else observations
+            text=keys if "nodata" in url else observations
         ),
     )
 

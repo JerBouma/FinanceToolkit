@@ -2998,6 +2998,105 @@ def test_get_rule_of_40(recorder, models_module):
         models_module.get_rule_of_40(margin="operating")
 
 
+def test_get_sales_efficiency(recorder, models_module):
+    recorder.capture(models_module.get_sales_efficiency())
+    recorder.capture(models_module.get_sales_efficiency(growth=True))
+
+    result = models_module.get_sales_efficiency(rounding=10)
+    # Microsoft in 2023, in billions: revenue from 198.270 to 211.915, 21.825 of selling and
+    # marketing expenses in 2022 and a cost of goods sold of 65.863.
+    microsoft = result.loc["MSFT"]["2023"]
+    assert microsoft["Magic Number"] == pytest.approx(0.6252, abs=1e-4)
+    assert microsoft["Payback Period"] == pytest.approx(27.85, abs=0.005)
+    # Apple reports its selling and marketing expenses only within the SG&A (0 in the data).
+    assert result.loc["AAPL"].loc[["Magic Number", "Payback Period"]].isna().all().all()
+
+
+def test_the_sales_efficiency_between_two_quarters_by_hand(caplog):
+    models = synthetic_models(
+        {
+            "Revenue": {
+                "FLAT": [100.0, 100.0],
+                "GROW": [100.0, 110.0],
+                "LUMPED": [100.0, 110.0],
+                "SHRINK": [100.0, 95.0],
+            },
+            "Cost of Goods Sold": {
+                "FLAT": [20.0, 20.0],
+                "GROW": [20.0, 22.0],
+                "LUMPED": [20.0, 22.0],
+                "SHRINK": [20.0, 19.0],
+            },
+            "Selling and Marketing Expenses": {
+                "FLAT": [50.0, 50.0],
+                "GROW": [50.0, 60.0],
+                "LUMPED": [0.0, 0.0],
+                "SHRINK": [50.0, 50.0],
+            },
+        }
+    )
+    latest = models.get_sales_efficiency(trailing=1).iloc[:, -1].unstack()
+
+    # 10 * 4 / 50, and not 0.67 on the expenses of the same quarter (60) or 0.2 without
+    # annualizing. The gross profit of 40 * 0.8 a year earns the 50 back in 18.75 months.
+    assert latest.loc["GROW", "Magic Number"] == pytest.approx(0.8)
+    assert latest.loc["GROW", "Payback Period"] == pytest.approx(18.75)
+    # Revenue that does not grow never earns the expenses back.
+    assert latest.loc["SHRINK", "Magic Number"] == pytest.approx(-0.4)
+    assert latest.loc["FLAT", "Magic Number"] == pytest.approx(0)
+    assert latest.loc[["SHRINK", "FLAT"], "Payback Period"].isna().all()
+    # Expenses that are not reported are unknown, not zero, and the ticker is named.
+    assert latest.loc["LUMPED", ["Magic Number", "Payback Period"]].isna().all()
+    assert "expenses data is available for LUMPED in" in caplog.text
+
+
+def test_the_sales_efficiency_compares_whole_years_of_quarters():
+    # Every quarter of the second year is 10 above the first, with a strong fourth quarter.
+    revenue = [100.0, 100.0, 100.0, 180.0, 110.0, 110.0, 110.0, 190.0]
+    items = {
+        "Revenue": {"A": revenue},
+        "Cost of Goods Sold": {"A": [value * 0.2 for value in revenue]},
+        "Selling and Marketing Expenses": {"A": [10.0, 20.0, 20.0, 30.0] + [40.0] * 4},
+    }
+    models = synthetic_models(items)
+
+    # 520 against 480 a year on 80 of expenses in the first year, as on yearly data.
+    result = models.get_sales_efficiency().loc["A"]
+    assert result.loc["Magic Number"].dropna().index.astype(str).tolist() == ["2020Q4"]
+    assert result.loc["Magic Number"].iloc[-1] == pytest.approx(0.5)
+    assert result.loc["Payback Period"].iloc[-1] == pytest.approx(30)
+    years = {
+        row: {"A": [sum(values["A"][:4]), sum(values["A"][4:])]}
+        for row, values in items.items()
+    }
+    yearly = synthetic_models(years, quarterly=False).get_sales_efficiency().loc["A"]
+    assert yearly.iloc[:, -1].tolist() == pytest.approx(result.iloc[:, -1].tolist())
+
+    # Between two quarters the season dominates: 80 * 4 / 40 and before that -70 * 4 / 30.
+    quarters = models.get_sales_efficiency(trailing=1).loc["A"].loc["Magic Number"]
+    assert quarters["2020Q4"] == pytest.approx(8)
+    assert quarters["2020Q1"] == pytest.approx(-70 * 4 / 30)
+    # Two quarters against the two before: (300 - 220) * 2 / 80.
+    halves = models.get_sales_efficiency(trailing=2).loc["A"].loc["Magic Number"]
+    assert halves["2020Q4"] == pytest.approx(2)
+
+
+def test_the_sales_efficiency_leaves_out_quarters_that_are_not_reported():
+    models = synthetic_models(growing_company())
+    # 3% growth a quarter of 250 times four on 15 of expenses, with a gross margin of 40%.
+    complete = models.get_sales_efficiency(trailing=1).loc["A"]
+    assert complete.loc["Magic Number"].iloc[-1] == pytest.approx(2)
+    assert complete.loc["Payback Period"].iloc[-1] == pytest.approx(15)
+
+    # Half a year of growth is not taken for the growth of one quarter.
+    columns = models._income_statement.columns
+    models._income_statement = models._income_statement.loc[
+        :, columns[columns.quarter.isin([2, 4])]
+    ]
+    half_yearly = models.get_sales_efficiency(trailing=1).loc["A"]
+    assert half_yearly.loc[["Magic Number", "Payback Period"]].isna().all().all()
+
+
 def test_get_owner_earnings(recorder, models_module):
     recorder.capture(models_module.get_owner_earnings())
     recorder.capture(models_module.get_owner_earnings(method="greenwald"))

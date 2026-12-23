@@ -202,9 +202,8 @@ def get_continuously_compounded_rate(
     return compounding_per_year * np.log1p(bond_equivalent_yield / compounding_per_year)
 
 
-# The trailing window of the dividend yield, and the history a ticker needs before a full window is available.  # noqa: E501
+# The trailing window of the dividend yield.
 DIVIDEND_YIELD_WINDOW = "365D"
-DIVIDEND_YIELD_DAYS = 365
 # The recovered yield below which a window counts as showing no dividends: cent rounding of
 # the adjusted close leaves a few millionths where no dividend was adjusted for.
 MINIMUM_RECOVERED_DIVIDEND_YIELD = 1e-6
@@ -240,9 +239,9 @@ def get_trailing_dividend_yield(
     which cancels in a sum over a year but would add up to a yield of several tenths of a
     percent if only the increases were kept.
 
-    A date without a full year of history before it (the first year of a ticker's prices)
-    takes the yield of the first date that has one. That yield includes dividends paid after
-    the date, so within the first year the yield is not limited to what was known at the time.
+    In the first year of a ticker's prices the window is shorter than a year: the yield sums
+    the dividends from the first price up to the date, so it can understate a full year. No
+    dividend after the date is used.
 
     Some price histories carry dividends without adjusting the close for them (an Adj Close
     equal to the Close). The recovered dividends of such a window are zero, and when a
@@ -300,19 +299,7 @@ def get_trailing_dividend_yield(
             listed_dividends / close,
         )
 
-    # A window of a full year only exists from a year after a ticker's first close.
-    first_dates = pd.Series(
-        [dates[close[column].notna().to_numpy()].min() for column in close.columns],
-        index=close.columns,
-    )
-    full_year = pd.DataFrame(
-        dates.to_numpy()[:, None]
-        >= (first_dates + pd.Timedelta(days=DIVIDEND_YIELD_DAYS)).to_numpy()[None, :],
-        index=index,
-        columns=close.columns,
-    )
-
-    return dividend_yield.where(full_year).clip(lower=0).bfill().where(close.notna())
+    return dividend_yield.clip(lower=0).where(close.notna())
 
 
 @by_own_trading_days

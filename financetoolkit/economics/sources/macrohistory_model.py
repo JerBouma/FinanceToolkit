@@ -41,7 +41,8 @@ def _numeric_or_text(column: pd.Series) -> pd.Series:
     """
     numbers = pd.to_numeric(column, errors="coerce")
 
-    return numbers if numbers.notna().sum() == column.notna().sum() else column
+    # A variable is numeric when most of its entries are, a stray one does not make it text.
+    return numbers if 2 * numbers.notna().sum() >= column.notna().sum() else column
 
 
 def get_dataset() -> pd.DataFrame:

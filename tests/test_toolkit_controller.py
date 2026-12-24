@@ -1,11 +1,13 @@
 # ruff: noqa
 """Toolkit Controller Tests""" ""
 import inspect
+import logging
 
 import numpy as np
 import pandas as pd
 import pytest
 
+from financetoolkit.utilities import error_model
 from financetoolkit import Toolkit, yfinance_model
 from financetoolkit.utilities.error_model import InvalidArgumentError
 
@@ -3252,6 +3254,19 @@ def test_toolkit_says_when_fiscal_years_end_in_different_months(
     toolkit.get_income_statement()
 
     assert ("end in different months" in caplog.text) is warned
+
+
+def test_a_metric_reports_the_same_message_once(caplog):
+    logger = logging.getLogger("financetoolkit")
+
+    @error_model.handle_errors
+    def metric():
+        logger.warning("Said by every statement.")
+        logger.warning("Said by every statement.")
+
+    metric()
+
+    assert caplog.text.count("Said by every statement.") == 1
 
 
 def test_a_missing_treasury_yield_is_said(monkeypatch, caplog):

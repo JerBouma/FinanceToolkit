@@ -730,8 +730,19 @@ def is_known_free_key(url: str) -> bool:
     Returns:
         bool: True when the plan of the key was determined and is the Free plan.
     """
-    api_key = parse_qs(urlparse(url).query).get("apikey", [""])[0]
+    return is_free_plan_key(parse_qs(urlparse(url).query).get("apikey", [""])[0])
 
+
+def is_free_plan_key(api_key: str | None) -> bool:
+    """
+    Whether an API key is known to be on the Free plan.
+
+    Args:
+        api_key (str | None): The FinancialModelingPrep API key.
+
+    Returns:
+        bool: True when the plan of the key was determined and is the Free plan.
+    """
     return bool(api_key) and (
         KEY_PLANS.get(hashlib.sha256(api_key.encode()).hexdigest()) == "Free"
     )

@@ -288,7 +288,7 @@ ol.steps li { margin-bottom: 10px; }
     <div class="fact"><strong>Free</strong><span>hosted, MIT-licensed</span></div>
     <div class="fact"><strong>Your key</strong><span>encrypted, never stored</span></div>
   </div>
-  <div class="ask"><small>For example, ask:</small><p>Analyze Apple (AAPL): how have its margins, return on invested capital and free cash flow developed over the last five years, how does its valuation compare with Microsoft, and what does a discounted cash flow model say it is worth?</p></div>
+  <div class="ask"><small>For example, ask:</small><p>Analyze Alphabet (GOOGL): how have its margins, return on invested capital and free cash flow developed over the last five years, how does its valuation compare with Amazon, and what does a discounted cash flow model say it is worth?</p></div>
 </section>
 <h2>Add it to your assistant</h2>
 <p class="sub">Nothing to install. The first time your assistant uses it, a page asks for your <a href="https://www.jeroenbouma.com/fmp">FMP API key</a>, once.</p>

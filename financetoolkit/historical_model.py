@@ -3,6 +3,7 @@
 __docformat__ = "google"
 
 import contextlib
+import logging
 from datetime import datetime, timedelta
 
 import numpy as np
@@ -787,7 +788,8 @@ def get_historical_data(
         )
 
     # FinancialModelingPrep was asked first (a key, no source enforced) but Yahoo Finance
-    # answered for every ticker.
+    # answered for every ticker. The Free plan never holds these series, so there it is expected
+    # and does not qualify the answer.
     if (
         yf_tickers
         and not fmp_tickers
@@ -796,12 +798,14 @@ def get_historical_data(
         and fallback_subject
         and not show_errors
     ):
-        logger.warning(
+        free_plan = fmp_model.is_free_plan_key(api_key)
+        logger.log(
+            logging.INFO if free_plan else logging.WARNING,
             "%s (%s) came from Yahoo Finance, as Financial Modeling Prep gave none, usually due to "
             "its API limits or the Free plan.",
             fallback_subject[0].upper() + fallback_subject[1:],
             ", ".join(yf_tickers),
-            extra=QUALIFIES_ANSWER,
+            extra={} if free_plan else QUALIFIES_ANSWER,
         )
 
     if (

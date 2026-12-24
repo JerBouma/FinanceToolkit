@@ -3183,6 +3183,77 @@ def test_toolkit_statement_views_are_not_combined(method, arguments):
         getattr(toolkit, method)(**arguments)
 
 
+@pytest.mark.parametrize(
+    "arguments",
+    [{"api_key": ""}, {"api_key": "", "enforce_source": "YahooFinance"}],
+)
+def test_toolkit_calendar_years_need_a_paid_plan(arguments):
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        convert_currency=False,
+        sleep_timer=False,
+        progress_bar=False,
+        **arguments,
+    )
+
+    for method in (
+        toolkit.get_balance_sheet_statement,
+        toolkit.get_income_statement,
+        toolkit.get_cash_flow_statement,
+    ):
+        with pytest.raises(InvalidArgumentError, match="calendar_years"):
+            method(calendar_years=True)
+
+
+def test_toolkit_calendar_years_follow_the_source_of_the_call(monkeypatch):
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        api_key="",
+        enforce_source="YahooFinance",
+        convert_currency=False,
+        sleep_timer=False,
+        progress_bar=False,
+    )
+    # A paid key, without probing for its plan.
+    toolkit._api_key, toolkit._fmp_plan = "paid", "Premium"
+    asked = {}
+
+    def collect(*args, only_source=None, **kwargs):
+        asked["only_source"] = only_source
+        return pd.DataFrame(), None
+
+    monkeypatch.setattr(toolkit, "_get_quarterly_statement", collect)
+
+    toolkit.get_income_statement(
+        calendar_years=True, enforce_source="FinancialModelingPrep"
+    )
+
+    assert asked["only_source"] == "FinancialModelingPrep"
+
+
+@pytest.mark.parametrize(
+    ("end_dates", "warned"),
+    [(["2025-09-27", "2025-06-30"], True), (["2025-12-31", "2026-01-03"], False)],
+)
+def test_toolkit_says_when_fiscal_years_end_in_different_months(
+    end_dates, warned, caplog
+):
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        income=income_dataset,
+        convert_currency=False,
+        sleep_timer=False,
+    )
+    toolkit._statistics_statement = pd.DataFrame(
+        {pd.Period("2025", freq="Y"): end_dates},
+        index=pd.MultiIndex.from_product([["AAPL", "MSFT"], ["Period End Date"]]),
+    )
+
+    toolkit.get_income_statement()
+
+    assert ("end in different months" in caplog.text) is warned
+
+
 def test_a_missing_treasury_yield_is_said(monkeypatch, caplog):
     from financetoolkit import toolkit_controller
 

@@ -488,9 +488,10 @@ instructions: >-
   insurers are not judged on interest coverage, EBITDA ratios or the Altman Z-score.
   Calendar years of companies whose fiscal years end in different months come from their
   quarters: calendar_years=true on the statements gives January to December years (within a
-  month of it for quarters that do not end in March, June, September and December). Yahoo
-  Finance and the Free plan hold only the latest four to six quarters, which complete one
-  calendar year at most: use ttm=true there and say so instead of comparing fiscal years.
+  month of it for quarters that do not end in March, June, September and December). It needs
+  a paid FinancialModelingPrep plan: with Yahoo Finance or the Free plan, which hold only the
+  latest few quarters, it is refused, so tell the user, compare on ttm=true and say that
+  their fiscal years cover different months.
   For a backtest or a figure as known on a past end_date, pass point_in_time=true to the
   tools that take it: by default a fiscal year counts from its period end, with it from
   the day it was filed (and US FRED series as first published). Yearly labels are calendar
@@ -2049,7 +2050,7 @@ tool_groups:
   # Method list is populated at startup from toolkit_direct_methods above.
   - tool_name:                    "market_data"
     display_name:                 "Raw Financial Data"
-    description:                  "Raw data per ticker (currency and crypto pairs as EURUSD or BTCUSD): historical prices, income statement, balance sheet and cash flow statement (basket=true adds a 'Total'; ttm=true gives only the trailing twelve months; calendar_years=true gives January to December years built from the quarters; common_size=true gives the lines as shares of revenue, of total assets for the balance sheet; currency='EUR' gives prices, statements, quotes and estimates in that one currency), profile, quote, analyst estimates, price targets, grades, recommendations, earnings surprises, dividend and earnings calendars, executives, employees, share float, splits, mergers, insider statistics, institutional and major holders (13D/13G), mutual fund holders, trades by members of Congress (chamber='senate', 'house' or 'both'), short sale volume (daily) and short interest (twice a month), earnings call transcripts (one call of one ticker per request), the market risk premium by country, US Treasury rates and the CFTC Commitment of Traders (tickers= futures symbols such as 'GC'). Use the dedicated tools for ratios, performance, risk and models rather than computing them from this data. Fund holdings are in the etf tool. get_market_risk_premium and get_treasury_data need no tickers."
+    description:                  "Raw data per ticker (currency and crypto pairs as EURUSD or BTCUSD): historical prices, income statement, balance sheet and cash flow statement (basket=true adds a 'Total'; ttm=true gives only the trailing twelve months; calendar_years=true (paid FMP plan) gives January to December years built from the quarters; common_size=true gives the lines as shares of revenue, of total assets for the balance sheet; currency='EUR' gives prices, statements, quotes and estimates in that one currency), profile, quote, analyst estimates, price targets, grades, recommendations, earnings surprises, dividend and earnings calendars, executives, employees, share float, splits, mergers, insider statistics, institutional and major holders (13D/13G), mutual fund holders, trades by members of Congress (chamber='senate', 'house' or 'both'), short sale volume (daily) and short interest (twice a month), earnings call transcripts (one call of one ticker per request), the market risk premium by country, US Treasury rates and the CFTC Commitment of Traders (tickers= futures symbols such as 'GC'). Use the dedicated tools for ratios, performance, risk and models rather than computing them from this data. Fund holdings are in the etf tool. get_market_risk_premium and get_treasury_data need no tickers."
     module_name:                  "toolkit"
     index_category:               "market_data"
     category:                     "toolkit"

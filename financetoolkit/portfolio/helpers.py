@@ -61,12 +61,12 @@ def read_excel(location: str):
     if location.endswith(".xlsx") or location.endswith(".xls"):
         return read_workbook(location)
     if location.endswith(".csv"):
-        csv_dataset = pd.read_csv(location, delimiter=",")
+        # The header tells the separator: the rows of a semicolon-separated file have commas
+        # in their decimal numbers, which a comma-separated reading would split on.
+        header = pd.read_csv(location, delimiter=",", nrows=0)
+        delimiter = ";" if len(header.columns) == 1 else ","
 
-        if len(csv_dataset.columns) == 1:
-            csv_dataset = pd.read_csv(location, delimiter=";")
-
-        return csv_dataset
+        return pd.read_csv(location, delimiter=delimiter)
 
     raise InvalidArgumentError("File type not supported. Please use .xlsx or .csv")
 

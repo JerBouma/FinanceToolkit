@@ -449,7 +449,7 @@ _SCHEMA_PARAM_DESCRIPTIONS: dict[str, str] = {
     "rolling": "A rolling value over this many periods instead of one per period.",
     "trailing": "Sum over the trailing N periods (4 quarters for a TTM figure).",
     "ttm": "true returns only the trailing twelve months, one column.",
-    "calendar_years": "true builds January to December years from the quarters.",
+    "calendar_years": "true builds January to December years from the quarters (paid FMP plan).",
     "common_size": "true gives each line as a share of revenue (total assets for the balance sheet).",
     "threshold_percentile": "With method='evt', the loss percentile of the fit.",
     "minimum_acceptable_return": "The return below which returns count as downside.",

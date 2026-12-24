@@ -77,6 +77,7 @@ from financetoolkit.helpers import (
     common_size_statement,
     determine_availability_dates,
     determine_period_end_dates,
+    determine_period_end_months,
     fill_diluted_shares,
     latest_period_values,
     prepare_supplied_historical_data,
@@ -170,6 +171,13 @@ TTM_MESSAGE = (
     "ttm can not be combined with growth, transform, trailing or calendar_years: it returns the trailing twelve "
     "months as one column, not a series of periods. Use calendar_years=True, or trailing=4 on quarterly data, for a "
     "series."
+)
+
+CALENDAR_YEARS_PLAN_MESSAGE = (
+    "calendar_years is not available with Yahoo Finance or the Free plan of FinancialModelingPrep: comparing "
+    "companies by calendar year needs several years of quarterly statements and they only hold the latest few "
+    "quarters. A paid FinancialModelingPrep plan provides them (https://www.jeroenbouma.com/fmp). Use ttm=True "
+    "to compare companies on their latest twelve months."
 )
 
 CALENDAR_YEARS_TRAILING_MESSAGE = "calendar_years can not be combined with trailing: every column already is one calendar year of quarters."
@@ -7375,6 +7383,7 @@ class Toolkit:
         overwrite: bool = False,
         common_size: bool = False,
         trailing: int | None = None,
+        only_source: str | None = None,
     ) -> tuple[pd.DataFrame, "Toolkit | None"]:
         """
         Collect a statement by quarter, for the trailing twelve months and the calendar years.
@@ -7389,21 +7398,31 @@ class Toolkit:
             overwrite (bool, optional): Whether to collect the statement again. Defaults to False.
             common_size (bool, optional): Whether to return a common-size statement. Defaults to False.
             trailing (int | None, optional): The number of quarters to sum over. Defaults to None.
+            only_source (str | None, optional): The only source to collect from, without falling back
+                to another one. Defaults to None.
 
         Returns:
             tuple[pd.DataFrame, Toolkit | None]: The quarterly statement with the tickers and line items
             as index, and the Toolkit that collected it, or an empty frame and None without one.
         """
-        if self._quarterly:
+        custom_statements = any(self._custom_statements.values())
+
+        # A call limited to one source can not use statements that may come from another one.
+        if self._quarterly and (
+            custom_statements or only_source in (None, self._enforce_source)
+        ):
             source = self
-        elif any(self._custom_statements.values()):
+        elif custom_statements:
             logger.warning(
                 "Quarterly statements can not be collected next to the statements that were supplied.",
                 extra=logger_model.QUALIFIES_ANSWER,
             )
             return pd.DataFrame(), None
         else:
-            if getattr(self, "_quarterly_toolkit", None) is None:
+            attribute = f"_quarterly_toolkit_{only_source}"
+            source = getattr(self, attribute, None)
+
+            if source is None:
                 first_day = min(
                     datetime.strptime(self._start_date, "%Y-%m-%d").replace(
                         month=1, day=1
@@ -7411,7 +7430,7 @@ class Toolkit:
                     datetime.strptime(self._end_date, "%Y-%m-%d")
                     - timedelta(days=3 * 365),
                 )
-                self._quarterly_toolkit = Toolkit(
+                source = Toolkit(
                     tickers=[
                         ticker for ticker in self._tickers if ticker != "Portfolio"
                     ],
@@ -7420,7 +7439,7 @@ class Toolkit:
                     end_date=self._end_date,
                     quarterly=True,
                     use_cached_data=self._cache,
-                    enforce_source=self._enforce_source,
+                    enforce_source=only_source or self._enforce_source,
                     convert_currency=self._convert_currency,
                     benchmark_ticker=None,
                     rounding=None,
@@ -7430,12 +7449,11 @@ class Toolkit:
                     basket=self._basket,
                     currency=self._currency,
                 )
-
-            source = self._quarterly_toolkit
+                setattr(self, attribute, source)
 
         options = {"trailing": trailing} if trailing else {}
         quarters = getattr(source, method)(
-            enforce_source=enforce_source,
+            enforce_source=only_source or enforce_source,
             overwrite=overwrite,
             rounding=12,
             common_size=common_size,
@@ -7495,6 +7513,46 @@ class Toolkit:
                 what,
                 extra=logger_model.QUALIFIES_ANSWER,
             )
+
+    def _report_fiscal_year_ends(self) -> None:
+        """
+        Warn when the annual statements compare companies whose fiscal years end in different months.
+        """
+        statistics = self._statistics_statement
+
+        if (
+            self._quarterly
+            or statistics.empty
+            or "Period End Date" not in statistics.index.get_level_values(1)
+        ):
+            return
+
+        months = {}
+
+        for ticker, reported in statistics.xs("Period End Date", level=1).iterrows():
+            dates = pd.to_datetime(reported.dropna(), errors="coerce").dropna()
+
+            if ticker in self._tickers and ticker != "Portfolio" and not dates.empty:
+                latest = pd.DatetimeIndex([dates.max()])
+                months[ticker] = determine_period_end_months(latest)[0].strftime("%B")
+
+        if len(set(months.values())) < 2:  # noqa: PLR2004
+            return
+
+        remedy = (
+            ", which needs a paid FinancialModelingPrep plan. ttm=True compares their latest twelve months"
+            if self._fmp_plan == "Free" or self._enforce_source == "YahooFinance"
+            else ""
+        )
+
+        logger.warning(
+            "The fiscal years of these companies end in different months (%s), so the same year covers "
+            "different months. calendar_years=True on the balance sheet, income and cash flow statements "
+            "is required to align them%s.",
+            ", ".join(f"{ticker} {month}" for ticker, month in months.items()),
+            remedy,
+            extra=logger_model.QUALIFIES_ANSWER,
+        )
 
     def _get_ttm_statement(
         self,
@@ -7586,8 +7644,20 @@ class Toolkit:
         Returns:
             pd.DataFrame: The statement with the calendar years as columns.
         """
+        only_source = None
+
+        # Calendar years need the long quarterly history of a paid FinancialModelingPrep plan.
+        if not any(self._custom_statements.values()):
+            # A per-call enforce_source overrides the one the Toolkit was initialised with.
+            chosen = enforce_source or self._enforce_source
+
+            if self._fmp_plan == "Free" or chosen == "YahooFinance":
+                raise InvalidArgumentError(CALENDAR_YEARS_PLAN_MESSAGE)
+
+            only_source = "FinancialModelingPrep"
+
         quarters, source = self._get_quarterly_statement(
-            method, enforce_source, overwrite
+            method, enforce_source, overwrite, only_source=only_source
         )
 
         if source is None:
@@ -7636,7 +7706,10 @@ class Toolkit:
                 not_amounts = INCOME_STATEMENT_NOT_AMOUNTS
             else:
                 self._get_quarterly_statement(
-                    "get_income_statement", enforce_source, overwrite
+                    "get_income_statement",
+                    enforce_source,
+                    overwrite,
+                    only_source=only_source,
                 )
                 income = trailing_sum(source._income_statement, QUARTERS_PER_YEAR)
 
@@ -7810,9 +7883,9 @@ class Toolkit:
             calendar_years (bool): Defines whether to build calendar years from the quarterly statements, so that
             companies whose fiscal years end in different months cover the same months. Each year is the balance sheet
             of its fourth calendar quarter. A quarter counts toward the calendar quarter that holds most of it, so a
-            year can differ from the calendar by a month. A year without all of its quarters is left empty, and plans or
-            sources with only the latest few quarters, such as the FinancialModelingPrep free plan and Yahoo Finance,
-            give one year at most. Defaults to False.
+            year can differ from the calendar by a month. A year without all of its quarters is left empty. Not
+            available with Yahoo Finance or the FinancialModelingPrep Free plan, which only hold the latest few
+            quarters; statements you supply yourself work with any plan. Defaults to False.
 
         Returns:
             pd.DataFrame: A pandas DataFrame with the retrieved balance sheet statement data.
@@ -7969,6 +8042,8 @@ class Toolkit:
                 for ticker in self._tickers
                 if ticker not in self._invalid_tickers
             ]
+
+        self._report_fiscal_year_ends()
 
         balance_sheet_statement = self._balance_sheet_statement
 
@@ -8131,9 +8206,9 @@ class Toolkit:
             companies whose fiscal years end in different months cover the same months. Each year is its four calendar
             quarters summed, with the share counts and the tax rate averaged over them. A quarter counts toward the
             calendar quarter that holds most of it, so a year can differ from the calendar by a month. A year without
-            all of its quarters is left empty, and plans or sources with only the latest few quarters, such as the
-            FinancialModelingPrep free plan and Yahoo Finance, give one year at most. Can not be combined with trailing.
-            Defaults to False.
+            all of its quarters is left empty. Not available with Yahoo Finance or the FinancialModelingPrep Free plan,
+            which only hold the latest few quarters; statements you supply yourself work with any plan. Can not be
+            combined with trailing. Defaults to False.
 
         Returns:
             pd.DataFrame: A pandas DataFrame with the retrieved income statement data.
@@ -8300,6 +8375,8 @@ class Toolkit:
                 if ticker not in self._invalid_tickers
             ]
 
+        self._report_fiscal_year_ends()
+
         income_statement = self._income_statement
 
         if trailing:
@@ -8465,9 +8542,9 @@ class Toolkit:
             companies whose fiscal years end in different months cover the same months. Each year is its four calendar
             quarters summed, with the cash at the beginning of the first and the end of the last of them. A quarter
             counts toward the calendar quarter that holds most of it, so a year can differ from the calendar by a month.
-            A year without all of its quarters is left empty, and plans or sources with only the latest few quarters,
-            such as the FinancialModelingPrep free plan and Yahoo Finance, give one year at most. Can not be combined
-            with trailing. Defaults to False.
+            A year without all of its quarters is left empty. Not available with Yahoo Finance or the
+            FinancialModelingPrep Free plan, which only hold the latest few quarters; statements you supply yourself
+            work with any plan. Can not be combined with trailing. Defaults to False.
 
         Returns:
             pd.DataFrame: A pandas DataFrame with the retrieved cash flow statement data.
@@ -8647,6 +8724,8 @@ class Toolkit:
                 for ticker in self._tickers
                 if ticker not in self._invalid_tickers
             ]
+
+        self._report_fiscal_year_ends()
 
         cash_flow_statement = self._cash_flow_statement
 
@@ -8920,6 +8999,8 @@ class Toolkit:
 
             logger.info("Obtaining financial statements")
             getattr(self, f"get_{statement}")()
+        else:
+            self._report_fiscal_year_ends()
 
         if getattr(self, f"_{statement}").empty:
             statements = [

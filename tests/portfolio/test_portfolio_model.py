@@ -725,3 +725,14 @@ def test_transactions_with_a_time_are_in_the_order_they_were_made():
     assert dataset["Price"].tolist() == [129.41, 177.83, 182.01]
     assert dataset.attrs["ordered_by_time"]
     assert not _format(data.assign(Date=data["Date"].str[:10])).attrs["ordered_by_time"]
+
+
+def test_a_semicolon_file_with_decimal_commas_on_some_rows_is_read(tmp_path):
+    from financetoolkit.portfolio.helpers import read_excel
+
+    location = tmp_path / "transactions.csv"
+    location.write_text(
+        "Date;Price\n2024-01-02;650\n2024-01-03;1150,50\n2024-01-04;650,40\n"
+    )
+
+    assert read_excel(str(location))["Price"].tolist() == ["650", "1150,50", "650,40"]

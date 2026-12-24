@@ -402,7 +402,9 @@ def handle_errors(func):
 
     def wrapper(*args, **kwargs):
         try:
-            return func(*args, **kwargs)
+            # A metric collects several statements, which each report the same things.
+            with logger_model.log_each_message_once():
+                return func(*args, **kwargs)
         except InvalidArgumentError:
             raise
         except (KeyError, ValueError) as error:

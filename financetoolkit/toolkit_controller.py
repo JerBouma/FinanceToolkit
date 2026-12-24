@@ -70,8 +70,10 @@ from financetoolkit.fundamentals_model import collect_financial_statements
 from financetoolkit.helpers import (
     ANNUAL_FILING_DEADLINE_MONTHS,
     QUARTERLY_FILING_DEADLINE_MONTHS,
+    QUARTERS_PER_YEAR,
     LazyDict,
     add_basket_total,
+    calendar_periods,
     common_size_statement,
     determine_availability_dates,
     determine_period_end_dates,
@@ -79,6 +81,7 @@ from financetoolkit.helpers import (
     latest_period_values,
     prepare_supplied_historical_data,
     report_long_trailing,
+    trailing_cash_flow,
     trailing_sum,
 )
 from financetoolkit.historical_model import (
@@ -106,7 +109,6 @@ from financetoolkit.utilities.statistics_model import (
     apply_rounding,
     calculate_growth,
     get_period_labels,
-    shift_periods,
 )
 from financetoolkit.utilities.transform_model import (
     transform_result,
@@ -165,10 +167,19 @@ ANALYST_ESTIMATES_POINT_IN_TIME_DAYS = 7
 QUARTER_DAYS = 92
 
 TTM_MESSAGE = (
-    "ttm can not be combined with growth or transform: the trailing twelve months are one more column next to the "
-    "periods, not a period of their own. Leave ttm out, or use trailing=4 on quarterly data for the trailing "
-    "twelve months at every quarter."
+    "ttm can not be combined with growth, transform, trailing or calendar_years: it returns the trailing twelve "
+    "months as one column, not a series of periods. Use calendar_years=True, or trailing=4 on quarterly data, for a "
+    "series."
 )
+
+CALENDAR_YEARS_TRAILING_MESSAGE = "calendar_years can not be combined with trailing: every column already is one calendar year of quarters."
+
+# Rows of the income statement that are an average over a period rather than an amount earned in it.
+INCOME_STATEMENT_AVERAGES = [
+    "Weighted Average Shares",
+    "Weighted Average Shares Diluted",
+    "Tax Rate for Calcs",
+]
 
 # A common-size statement holds shares of the revenue or the total assets, whose growth is the growth of a ratio
 # rather than of an amount; the change in a share is its difference over time (percentage points).
@@ -7357,55 +7368,55 @@ class Toolkit:
             "Please choose from daily, weekly, monthly, quarterly or yearly as period."
         )
 
-    def _add_ttm_column(
+    def _get_quarterly_statement(
         self,
-        statement: pd.DataFrame,
         method: str,
-        rounding: int | None,
-        common_size: bool,
-        enforce_source: str | None,
-    ) -> pd.DataFrame:
+        enforce_source: str | None = None,
+        overwrite: bool = False,
+        common_size: bool = False,
+        trailing: int | None = None,
+    ) -> tuple[pd.DataFrame, "Toolkit | None"]:
         """
-        Adds the trailing twelve months (TTM) as the last column of a statement.
+        Collect a statement by quarter, for the trailing twelve months and the calendar years.
 
-        The TTM of an income or cash flow statement is its latest four quarters summed and the TTM of
-        a balance sheet is its latest quarter, each ticker taking the latest quarter it has reported.
-        A Toolkit with annual data collects the quarterly statements for it separately.
+        A Toolkit with annual data collects the quarterly statements with a second Toolkit, which
+        starts at the first day of the start year or three years before the end date, whichever is
+        earlier.
 
         Args:
-            statement (pd.DataFrame): The statement to add the column to.
             method (str): The name of the method that returns the statement.
-            rounding (int | None): The number of decimals to round the TTM to.
-            common_size (bool): Whether the statement is returned as a common-size statement.
-            enforce_source (str | None): The source of the call.
+            enforce_source (str | None, optional): The source of the call. Defaults to None.
+            overwrite (bool, optional): Whether to collect the statement again. Defaults to False.
+            common_size (bool, optional): Whether to return a common-size statement. Defaults to False.
+            trailing (int | None, optional): The number of quarters to sum over. Defaults to None.
 
         Returns:
-            pd.DataFrame: The statement with the TTM column, or the statement itself when there is no
-            quarterly data.
+            tuple[pd.DataFrame, Toolkit | None]: The quarterly statement with the tickers and line items
+            as index, and the Toolkit that collected it, or an empty frame and None without one.
         """
-        if statement.empty:
-            return statement
-
         if self._quarterly:
             source = self
+        elif any(self._custom_statements.values()):
+            logger.warning(
+                "Quarterly statements can not be collected next to the statements that were supplied.",
+                extra=logger_model.QUALIFIES_ANSWER,
+            )
+            return pd.DataFrame(), None
         else:
-            if any(self._custom_statements.values()):
-                logger.warning(
-                    "The TTM needs quarterly statements, which cannot be collected next to the "
-                    "statements that were supplied, so it is left out."
+            if getattr(self, "_quarterly_toolkit", None) is None:
+                first_day = min(
+                    datetime.strptime(self._start_date, "%Y-%m-%d").replace(
+                        month=1, day=1
+                    ),
+                    datetime.strptime(self._end_date, "%Y-%m-%d")
+                    - timedelta(days=3 * 365),
                 )
-                return statement
-
-            if getattr(self, "_ttm_toolkit", None) is None:
-                self._ttm_toolkit = Toolkit(
+                self._quarterly_toolkit = Toolkit(
                     tickers=[
                         ticker for ticker in self._tickers if ticker != "Portfolio"
                     ],
                     api_key=self._api_key,
-                    start_date=(
-                        datetime.strptime(self._end_date, "%Y-%m-%d")
-                        - timedelta(days=3 * 365)
-                    ).strftime("%Y-%m-%d"),
+                    start_date=first_day.strftime("%Y-%m-%d"),
                     end_date=self._end_date,
                     quarterly=True,
                     use_cached_data=self._cache,
@@ -7420,32 +7431,114 @@ class Toolkit:
                     currency=self._currency,
                 )
 
-            source = self._ttm_toolkit
+            source = self._quarterly_toolkit
 
-        options = {} if method == "get_balance_sheet_statement" else {"trailing": 4}
+        options = {"trailing": trailing} if trailing else {}
         quarters = getattr(source, method)(
-            rounding=None,
-            common_size=common_size,
             enforce_source=enforce_source,
+            overwrite=overwrite,
+            rounding=12,
+            common_size=common_size,
             **options,
         )
 
         if quarters is None or quarters.empty:
             logger.warning(
-                "No quarterly statements could be retrieved, so the TTM is left out."
+                "No quarterly statements could be retrieved.",
+                extra=logger_model.QUALIFIES_ANSWER,
             )
-            return statement
+            return pd.DataFrame(), None
 
         if not isinstance(quarters.index, pd.MultiIndex):
             quarters = pd.concat({source._tickers[0]: quarters})
+
+        return quarters, source
+
+    def _select_single_ticker(self, statement: pd.DataFrame) -> pd.DataFrame:
+        """
+        Return the statement of the only ticker without the ticker level, as the statements do.
+
+        Args:
+            statement (pd.DataFrame): The statement with the tickers and line items as index.
+
+        Returns:
+            pd.DataFrame: The statement.
+        """
+        if (
+            len(self._tickers) == 1
+            and not statement.empty
+            and self._tickers[0] in statement.index.get_level_values(0)
+        ):
+            return statement.loc[self._tickers[0]]
+
+        return statement
+
+    def _warn_about_missing_tickers(self, statement: pd.DataFrame, what: str) -> None:
+        """
+        Name the tickers that are absent from a statement built from quarters.
+
+        Args:
+            statement (pd.DataFrame): The statement with the tickers and line items as index.
+            what (str): What was built, as named in the warning.
+        """
+        missing = [
+            ticker
+            for ticker in self._tickers
+            if ticker != "Portfolio"
+            and ticker not in statement.index.get_level_values(0)
+        ]
+
+        if missing:
+            logger.warning(
+                "There are no quarterly statements for %s, so there is no %s.",
+                ", ".join(missing),
+                what,
+                extra=logger_model.QUALIFIES_ANSWER,
+            )
+
+    def _get_ttm_statement(
+        self,
+        method: str,
+        enforce_source: str | None,
+        overwrite: bool,
+        rounding: int | None,
+        common_size: bool,
+    ) -> pd.DataFrame:
+        """
+        The trailing twelve months of a statement: the latest four quarters summed for an income or
+        cash flow statement and the latest quarter for a balance sheet, each ticker taking the latest
+        quarter it has reported.
+
+        Args:
+            method (str): The name of the method that returns the statement.
+            enforce_source (str | None): The source of the call.
+            overwrite (bool): Whether to collect the statement again.
+            rounding (int | None): The number of decimals to round to.
+            common_size (bool): Whether to return a common-size statement.
+
+        Returns:
+            pd.DataFrame: One column, "TTM", or an empty frame without quarterly figures.
+        """
+        quarters, _ = self._get_quarterly_statement(
+            method,
+            enforce_source,
+            overwrite,
+            common_size,
+            trailing=(
+                None if method == "get_balance_sheet_statement" else QUARTERS_PER_YEAR
+            ),
+        )
+
+        if quarters.empty:
+            return quarters
 
         ttm, latest = latest_period_values(quarters)
 
         if ttm.shape[1] == 0:
             logger.warning(
-                "The quarterly statements hold no figures, so the TTM is left out."
+                "The quarterly statements hold no figures, so there is no TTM."
             )
-            return statement
+            return pd.DataFrame()
 
         ttm.columns = ["TTM"]
 
@@ -7456,9 +7549,168 @@ class Toolkit:
                 extra=logger_model.QUALIFIES_ANSWER,
             )
 
+        self._warn_about_missing_tickers(ttm, "TTM")
+
         ttm = apply_rounding(ttm, rounding if rounding is not None else self._rounding)
 
-        return pd.concat([statement, ttm.reindex(statement.index)], axis=1)
+        return self._select_single_ticker(ttm)
+
+    def _get_calendar_year_statement(
+        self,
+        method: str,
+        enforce_source: str | None,
+        overwrite: bool,
+        rounding: int | None,
+        common_size: bool,
+        growth: bool,
+        lag: int | list[int],
+        compound: bool,
+        transform: str | list[str] | None,
+    ) -> pd.DataFrame:
+        """
+        A statement by calendar year, built from the quarters: the four quarters summed for an income
+        or cash flow statement and the fourth quarter for a balance sheet. A year without all of them
+        is left empty.
+
+        Args:
+            method (str): The name of the method that returns the statement.
+            enforce_source (str | None): The source of the call.
+            overwrite (bool): Whether to collect the statement again.
+            rounding (int | None): The number of decimals to round to.
+            common_size (bool): Whether to return a common-size statement.
+            growth (bool): Whether to return the growth.
+            lag (int | list[int]): The number of years to lag the growth with.
+            compound (bool): Whether to return the compound annual growth.
+            transform (str | list[str] | None): Time series steps to apply over the years.
+
+        Returns:
+            pd.DataFrame: The statement with the calendar years as columns.
+        """
+        quarters, source = self._get_quarterly_statement(
+            method, enforce_source, overwrite
+        )
+
+        if source is None:
+            return quarters
+
+        # Every collected quarter, so that the year before the start date can be summed too.
+        if method == "get_balance_sheet_statement":
+            years = source._balance_sheet_statement
+        elif method == "get_cash_flow_statement":
+            years = trailing_cash_flow(source._cash_flow_statement, QUARTERS_PER_YEAR)
+        else:
+            raw = source._income_statement
+            years = trailing_sum(raw, QUARTERS_PER_YEAR)
+
+            # Share counts and the tax rate are averaged over the four quarters instead of summed.
+            averages = raw.index.get_level_values(1).isin(INCOME_STATEMENT_AVERAGES)
+            years.loc[averages] = years.loc[averages] / QUARTERS_PER_YEAR
+
+        years = years.loc[:, years.columns.quarter == QUARTERS_PER_YEAR]
+        years.columns = years.columns.asfreq("Y")
+        filled = years.columns[years.notna().any(axis=0)]
+
+        if filled.empty:
+            logger.warning(
+                "No ticker has all the quarters of a calendar year, so there are no calendar years.",
+                extra=logger_model.QUALIFIES_ANSWER,
+            )
+            return pd.DataFrame()
+
+        # Every year between the first and last, so a lag counts years.
+        years = calendar_periods(years.loc[:, filled[0] : filled[-1]])
+
+        self._warn_about_missing_tickers(years, "calendar year")
+        self._warn_about_missing_years(years)
+
+        if common_size:
+            if method == "get_balance_sheet_statement":
+                base_statement, base_item = years, "Total Assets"
+                not_amounts = [
+                    "Share Issued",
+                    "Ordinary Shares Number",
+                    "Treasury Shares Number",
+                ]
+            elif method == "get_income_statement":
+                base_statement, base_item = years, "Revenue"
+                not_amounts = INCOME_STATEMENT_NOT_AMOUNTS
+            else:
+                self._get_quarterly_statement(
+                    "get_income_statement", enforce_source, overwrite
+                )
+                income = trailing_sum(source._income_statement, QUARTERS_PER_YEAR)
+
+                if not income.empty:
+                    income = income.loc[:, income.columns.quarter == QUARTERS_PER_YEAR]
+                    income.columns = income.columns.asfreq("Y")
+
+                base_statement, base_item = income, "Revenue"
+                not_amounts = []
+
+            if base_statement.empty:
+                logger.warning(
+                    "The common-size statement needs the revenue of the income statement, which could "
+                    "not be retrieved, so it is left empty."
+                )
+                base = pd.DataFrame(columns=years.columns, dtype=float)
+            else:
+                base = base_statement.loc[
+                    base_statement.index.get_level_values(1) == base_item
+                ].droplevel(1)
+
+            years = common_size_statement(years, base, not_amounts=not_amounts)
+
+        if transform:
+            years = transform_time_series(years, transform)
+
+        if growth:
+            years = calculate_growth(
+                years,
+                lag=lag,
+                compound=compound,
+                rounding=rounding if rounding is not None else self._rounding,
+                axis="columns",
+            )
+        else:
+            years = apply_rounding(
+                years, rounding if rounding is not None else self._rounding
+            )
+
+        years = years.truncate(before=self._start_date, axis=1)
+
+        return self._select_single_ticker(years)
+
+    def _warn_about_missing_years(self, years: pd.DataFrame) -> None:
+        """
+        Name the calendar years within the date range that a ticker has no complete quarters for.
+
+        Args:
+            years (pd.DataFrame): The statement by calendar year.
+        """
+        end = pd.Timestamp(self._end_date)
+        last_year = end.year if (end.month, end.day) == (12, 31) else end.year - 1
+        expected = range(pd.Timestamp(self._start_date).year, last_year + 1)
+        incomplete = []
+
+        for ticker, rows in years.groupby(level=0, sort=False):
+            complete = {
+                period.year for period in rows.columns[rows.notna().any(axis=0)]
+            }
+            missing = [year for year in expected if year not in complete]
+
+            if missing:
+                incomplete.append(
+                    f"{ticker} {missing[0]}"
+                    if len(missing) == 1
+                    else f"{ticker} {missing[0]}-{missing[-1]}"
+                )
+
+        if incomplete:
+            logger.warning(
+                "The quarterly statements do not cover these calendar years, so they are empty: %s.",
+                ", ".join(incomplete),
+                extra=logger_model.QUALIFIES_ANSWER,
+            )
 
     def get_balance_sheet_statement(
         self,
@@ -7472,6 +7724,7 @@ class Toolkit:
         show_columns: str | list[str] | None = None,
         common_size: bool = False,
         ttm: bool = False,
+        calendar_years: bool = False,
     ):
         """
         Get the balance sheet statements of the tickers: their assets, liabilities and equity.
@@ -7551,9 +7804,15 @@ class Toolkit:
             common_size (bool): Defines whether to return the common-size balance sheet: every line as a decimal
             share of the total assets at the end of the same period. Can not be combined with growth.
             Defaults to False.
-            ttm (bool): Defines whether to add the trailing twelve months (TTM) as the last column: the balance sheet of
-            the latest quarter each ticker has reported. Toolkits with annual data collect the quarterly statements for
-            it. Can not be combined with growth or transform. Defaults to False.
+            ttm (bool): Defines whether to return only the trailing twelve months (TTM), as one column: the balance
+            sheet of the latest quarter each ticker has reported. Toolkits with annual data collect the quarterly
+            statements for it. Can not be combined with growth, transform or calendar_years. Defaults to False.
+            calendar_years (bool): Defines whether to build calendar years from the quarterly statements, so that
+            companies whose fiscal years end in different months cover the same months. Each year is the balance sheet
+            of its fourth calendar quarter. A quarter counts toward the calendar quarter that holds most of it, so a
+            year can differ from the calendar by a month. A year without all of its quarters is left empty, and plans or
+            sources with only the latest few quarters, such as the FinancialModelingPrep free plan and Yahoo Finance,
+            give one year at most. Defaults to False.
 
         Returns:
             pd.DataFrame: A pandas DataFrame with the retrieved balance sheet statement data.
@@ -7587,7 +7846,7 @@ class Toolkit:
         if common_size and growth:
             raise InvalidArgumentError(COMMON_SIZE_GROWTH_MESSAGE)
 
-        if ttm and (growth or transform):
+        if ttm and (growth or transform or calendar_years):
             raise InvalidArgumentError(TTM_MESSAGE)
 
         convert_currency = bool(
@@ -7622,6 +7881,28 @@ class Toolkit:
                 "above affiliate link which also supports the project."
             )
             return None
+
+        if ttm:
+            return self._get_ttm_statement(
+                "get_balance_sheet_statement",
+                enforce_source,
+                overwrite,
+                rounding,
+                common_size,
+            )
+
+        if calendar_years:
+            return self._get_calendar_year_statement(
+                "get_balance_sheet_statement",
+                enforce_source,
+                overwrite,
+                rounding,
+                common_size,
+                growth,
+                lag,
+                compound,
+                transform,
+            )
 
         # Correct for the case where a Portfolio ticker exists
         ticker_list = [ticker for ticker in self._tickers if ticker != "Portfolio"]
@@ -7730,15 +8011,6 @@ class Toolkit:
             before=self._start_date, axis=1
         )
 
-        if ttm:
-            balance_sheet_statement = self._add_ttm_column(
-                balance_sheet_statement,
-                "get_balance_sheet_statement",
-                rounding,
-                common_size,
-                enforce_source,
-            )
-
         if len(self._tickers) == 1 and not self._balance_sheet_statement.empty:
             result = (
                 self._balance_sheet_statement_growth.loc[self._tickers[0]]
@@ -7765,6 +8037,7 @@ class Toolkit:
         show_columns: str | list[str] | None = None,
         common_size: bool = False,
         ttm: bool = False,
+        calendar_years: bool = False,
     ):
         """
         Get the income statements of the tickers: their revenue, expenses and profit.
@@ -7849,11 +8122,18 @@ class Toolkit:
             common_size (bool): Defines whether to return the common-size income statement: every line as a decimal
             share of the revenue of the same period, or of the trailing revenue with a trailing window. Can not be
             combined with growth. Defaults to False.
-            ttm (bool): Defines whether to add the trailing twelve months (TTM) as the last column: the sum of the
-            latest four quarters each ticker has reported, without a gap, with the share counts and the tax rate
-            at their latest value. Toolkits with annual data collect the quarterly statements for it. When the
-            tickers' latest quarters differ, the quarter of each is reported. Can not be combined with growth or
-            transform. Defaults to False.
+            ttm (bool): Defines whether to return only the trailing twelve months (TTM), as one column: the latest four
+            quarters each ticker has reported summed, without a gap, with the share counts and the tax rate at their
+            latest value. Toolkits with annual data collect the quarterly statements for it. When the tickers' latest
+            quarters differ, the quarter of each is reported. Can not be combined with growth, transform, calendar_years
+            or trailing. Defaults to False.
+            calendar_years (bool): Defines whether to build calendar years from the quarterly statements, so that
+            companies whose fiscal years end in different months cover the same months. Each year is its four calendar
+            quarters summed, with the share counts and the tax rate averaged over them. A quarter counts toward the
+            calendar quarter that holds most of it, so a year can differ from the calendar by a month. A year without
+            all of its quarters is left empty, and plans or sources with only the latest few quarters, such as the
+            FinancialModelingPrep free plan and Yahoo Finance, give one year at most. Can not be combined with trailing.
+            Defaults to False.
 
         Returns:
             pd.DataFrame: A pandas DataFrame with the retrieved income statement data.
@@ -7896,8 +8176,11 @@ class Toolkit:
         if common_size and growth:
             raise InvalidArgumentError(COMMON_SIZE_GROWTH_MESSAGE)
 
-        if ttm and (growth or transform):
+        if ttm and (growth or transform or calendar_years or trailing):
             raise InvalidArgumentError(TTM_MESSAGE)
+
+        if calendar_years and trailing:
+            raise InvalidArgumentError(CALENDAR_YEARS_TRAILING_MESSAGE)
 
         convert_currency = bool(
             self._convert_currency
@@ -7931,6 +8214,24 @@ class Toolkit:
                 "above affiliate link which also supports the project."
             )
             return None
+
+        if ttm:
+            return self._get_ttm_statement(
+                "get_income_statement", enforce_source, overwrite, rounding, common_size
+            )
+
+        if calendar_years:
+            return self._get_calendar_year_statement(
+                "get_income_statement",
+                enforce_source,
+                overwrite,
+                rounding,
+                common_size,
+                growth,
+                lag,
+                compound,
+                transform,
+            )
 
         # Correct for the case where a Portfolio ticker exists
         ticker_list = [ticker for ticker in self._tickers if ticker != "Portfolio"]
@@ -8049,15 +8350,6 @@ class Toolkit:
 
         income_statement = income_statement.truncate(before=self._start_date, axis=1)
 
-        if ttm:
-            income_statement = self._add_ttm_column(
-                income_statement,
-                "get_income_statement",
-                rounding,
-                common_size,
-                enforce_source,
-            )
-
         if len(self._tickers) == 1 and not self._income_statement.empty:
             result = (
                 self._income_statement_growth.loc[self._tickers[0]]
@@ -8082,6 +8374,7 @@ class Toolkit:
         show_columns: str | list[str] | None = None,
         common_size: bool = False,
         ttm: bool = False,
+        calendar_years: bool = False,
     ):
         """
         Get the cash flow statements of the tickers: their cash flows from operations, investing and financing.
@@ -8163,11 +8456,18 @@ class Toolkit:
             common_size (bool): Defines whether to return the common-size cash flow statement: every line as a
             decimal share of the revenue of the same period from the income statement, or of the trailing revenue
             with a trailing window. Can not be combined with growth. Defaults to False.
-            ttm (bool): Defines whether to add the trailing twelve months (TTM) as the last column: the sum of the
-            latest four quarters each ticker has reported, without a gap, with the cash at the beginning of the first
-            and the end of the last of them. Toolkits with annual data collect the quarterly statements for it. When
-            the tickers' latest quarters differ, the quarter of each is reported. Can not be combined with growth or
-            transform. Defaults to False.
+            ttm (bool): Defines whether to return only the trailing twelve months (TTM), as one column: the latest four
+            quarters each ticker has reported summed, without a gap, with the cash at the beginning of the first and the
+            end of the last of them. Toolkits with annual data collect the quarterly statements for it. When the
+            tickers' latest quarters differ, the quarter of each is reported. Can not be combined with growth,
+            transform, calendar_years or trailing. Defaults to False.
+            calendar_years (bool): Defines whether to build calendar years from the quarterly statements, so that
+            companies whose fiscal years end in different months cover the same months. Each year is its four calendar
+            quarters summed, with the cash at the beginning of the first and the end of the last of them. A quarter
+            counts toward the calendar quarter that holds most of it, so a year can differ from the calendar by a month.
+            A year without all of its quarters is left empty, and plans or sources with only the latest few quarters,
+            such as the FinancialModelingPrep free plan and Yahoo Finance, give one year at most. Can not be combined
+            with trailing. Defaults to False.
 
         Returns:
             pd.DataFrame: A pandas DataFrame with the retrieved cash flow statement data.
@@ -8214,8 +8514,11 @@ class Toolkit:
         if common_size and growth:
             raise InvalidArgumentError(COMMON_SIZE_GROWTH_MESSAGE)
 
-        if ttm and (growth or transform):
+        if ttm and (growth or transform or calendar_years or trailing):
             raise InvalidArgumentError(TTM_MESSAGE)
+
+        if calendar_years and trailing:
+            raise InvalidArgumentError(CALENDAR_YEARS_TRAILING_MESSAGE)
 
         convert_currency = bool(
             self._convert_currency
@@ -8249,6 +8552,28 @@ class Toolkit:
                 "above affiliate link which also supports the project."
             )
             return None
+
+        if ttm:
+            return self._get_ttm_statement(
+                "get_cash_flow_statement",
+                enforce_source,
+                overwrite,
+                rounding,
+                common_size,
+            )
+
+        if calendar_years:
+            return self._get_calendar_year_statement(
+                "get_cash_flow_statement",
+                enforce_source,
+                overwrite,
+                rounding,
+                common_size,
+                growth,
+                lag,
+                compound,
+                transform,
+            )
 
         # Correct for the case where a Portfolio ticker exists
         ticker_list = [ticker for ticker in self._tickers if ticker != "Portfolio"]
@@ -8326,19 +8651,9 @@ class Toolkit:
         cash_flow_statement = self._cash_flow_statement
 
         if trailing:
-            cash_flow_statement = trailing_sum(self._cash_flow_statement, trailing)
-
-            # Cash held is a balance, not a flow: the window starts with the cash at the
-            # beginning of its first period and ends with the cash at the end of its last one.
-            items = cash_flow_statement.index.get_level_values(1)
-            cash_end = items == "Cash End of Period"
-            cash_beginning = items == "Cash Beginning of Period"
-            cash_flow_statement.loc[cash_end] = self._cash_flow_statement.loc[
-                cash_end
-            ].where(cash_flow_statement.loc[cash_end].notna())
-            cash_flow_statement.loc[cash_beginning] = shift_periods(
-                self._cash_flow_statement.loc[cash_beginning], trailing - 1
-            ).where(cash_flow_statement.loc[cash_beginning].notna())
+            cash_flow_statement = trailing_cash_flow(
+                self._cash_flow_statement, trailing
+            )
             report_long_trailing(
                 trailing, len(self._cash_flow_statement.columns), cash_flow_statement
             )
@@ -8384,15 +8699,6 @@ class Toolkit:
         cash_flow_statement = cash_flow_statement.truncate(
             before=self._start_date, axis=1
         )
-
-        if ttm:
-            cash_flow_statement = self._add_ttm_column(
-                cash_flow_statement,
-                "get_cash_flow_statement",
-                rounding,
-                common_size,
-                enforce_source,
-            )
 
         if len(self._tickers) == 1 and not self._cash_flow_statement.empty:
             result = (

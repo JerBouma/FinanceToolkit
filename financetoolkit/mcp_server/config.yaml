@@ -483,16 +483,14 @@ instructions: >-
   example. In any analysis: quarterly ratios take trailing=4 for a trailing
   year, growth on quarterly data takes lag=4 for the change on a year earlier, companies
   whose fiscal years end in different months are compared on the trailing twelve months
-  (ttm=true on the statements adds it next to the periods), a company
+  (ttm=true on the statements returns only that), a company
   outside the US is compared with its own index through benchmark_ticker, and banks and
   insurers are not judged on interest coverage, EBITDA ratios or the Altman Z-score.
   Calendar years of companies whose fiscal years end in different months come from their
-  quarters: quarterly=true with trailing=4 and sample='yearly' gives every year as its
-  four quarters summed (the 2025Q4 column is January to December 2025 for quarters that
-  end in March, June, September and December, and within a month of it for the others)
-  and the latest twelve months last. Yahoo Finance and the Free plan hold only the latest
-  four to six quarters, so there only the quarters and that last column exist: say so
-  instead of comparing fiscal years.
+  quarters: calendar_years=true on the statements gives January to December years (within a
+  month of it for quarters that do not end in March, June, September and December). Yahoo
+  Finance and the Free plan hold only the latest four to six quarters, which complete one
+  calendar year at most: use ttm=true there and say so instead of comparing fiscal years.
   For a backtest or a figure as known on a past end_date, pass point_in_time=true to the
   tools that take it: by default a fiscal year counts from its period end, with it from
   the day it was filed (and US FRED series as first published). Yearly labels are calendar
@@ -2051,7 +2049,7 @@ tool_groups:
   # Method list is populated at startup from toolkit_direct_methods above.
   - tool_name:                    "market_data"
     display_name:                 "Raw Financial Data"
-    description:                  "Raw data per ticker (currency and crypto pairs as EURUSD or BTCUSD): historical prices, income statement, balance sheet and cash flow statement (basket=true adds a 'Total'; ttm=true adds the trailing twelve months as a last column; common_size=true gives the lines as shares of revenue, of total assets for the balance sheet; currency='EUR' gives prices, statements, quotes and estimates in that one currency), profile, quote, analyst estimates, price targets, grades, recommendations, earnings surprises, dividend and earnings calendars, executives, employees, share float, splits, mergers, insider statistics, institutional and major holders (13D/13G), mutual fund holders, trades by members of Congress (chamber='senate', 'house' or 'both'), short sale volume (daily) and short interest (twice a month), earnings call transcripts (one call of one ticker per request), the market risk premium by country, US Treasury rates and the CFTC Commitment of Traders (tickers= futures symbols such as 'GC'). Use the dedicated tools for ratios, performance, risk and models rather than computing them from this data. Fund holdings are in the etf tool. get_market_risk_premium and get_treasury_data need no tickers."
+    description:                  "Raw data per ticker (currency and crypto pairs as EURUSD or BTCUSD): historical prices, income statement, balance sheet and cash flow statement (basket=true adds a 'Total'; ttm=true gives only the trailing twelve months; calendar_years=true gives January to December years built from the quarters; common_size=true gives the lines as shares of revenue, of total assets for the balance sheet; currency='EUR' gives prices, statements, quotes and estimates in that one currency), profile, quote, analyst estimates, price targets, grades, recommendations, earnings surprises, dividend and earnings calendars, executives, employees, share float, splits, mergers, insider statistics, institutional and major holders (13D/13G), mutual fund holders, trades by members of Congress (chamber='senate', 'house' or 'both'), short sale volume (daily) and short interest (twice a month), earnings call transcripts (one call of one ticker per request), the market risk premium by country, US Treasury rates and the CFTC Commitment of Traders (tickers= futures symbols such as 'GC'). Use the dedicated tools for ratios, performance, risk and models rather than computing them from this data. Fund holdings are in the etf tool. get_market_risk_premium and get_treasury_data need no tickers."
     module_name:                  "toolkit"
     index_category:               "market_data"
     category:                     "toolkit"

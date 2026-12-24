@@ -2945,10 +2945,14 @@ def test_the_first_days_of_a_range_take_the_last_quote_before_it(monkeypatch, ca
         Toolkit.get_cash_flow_statement,
     ],
 )
-def test_common_size_and_ttm_are_the_last_parameters_so_positional_calls_keep_working(
+def test_the_newest_statement_parameters_are_last_so_positional_calls_keep_working(
     method,
 ):
-    assert list(inspect.signature(method).parameters)[-2:] == ["common_size", "ttm"]
+    assert list(inspect.signature(method).parameters)[-3:] == [
+        "common_size",
+        "ttm",
+        "calendar_years",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -3001,7 +3005,7 @@ def quarterly_dataset(dataset):
 
 
 def test_toolkit_ttm_is_the_last_four_quarters_summed():
-    """The TTM column sums the flows of the latest four quarters and takes the latest balance sheet."""
+    """The TTM sums the flows of the latest four quarters and takes the latest balance sheet."""
     toolkit = Toolkit(
         tickers=["AAPL", "MSFT"],
         balance=quarterly_dataset(balance_dataset),
@@ -3017,7 +3021,7 @@ def test_toolkit_ttm_is_the_last_four_quarters_summed():
     income = toolkit.get_income_statement(rounding=12)
     with_ttm = toolkit.get_income_statement(ttm=True, rounding=12)
 
-    assert list(with_ttm.columns)[-1] == "TTM"
+    assert list(with_ttm.columns) == ["TTM"]
     assert with_ttm.loc[("AAPL", "Revenue"), "TTM"] == pytest.approx(
         income.loc[("AAPL", "Revenue")].sum()
     )
@@ -3031,7 +3035,7 @@ def test_toolkit_ttm_is_the_last_four_quarters_summed():
 
     cash = toolkit.get_cash_flow_statement(ttm=True, rounding=12)
 
-    assert list(cash.columns)[-1] == "TTM"
+    assert list(cash.columns) == ["TTM"]
 
 
 def test_toolkit_ttm_refuses_growth_and_transform():
@@ -3058,8 +3062,8 @@ def test_toolkit_ttm_refuses_growth_and_transform():
             method(ttm=True, transform="diff")
 
 
-def test_toolkit_ttm_without_any_quarterly_figure_is_left_out():
-    """Quarterly statements without a single figure leave the TTM out instead of failing the call."""
+def test_toolkit_ttm_without_any_quarterly_figure_is_empty():
+    """Quarterly statements without a single figure give an empty TTM, never the annual periods."""
     empty_balance = quarterly_dataset(balance_dataset) * np.nan
     empty_income = quarterly_dataset(income_dataset) * np.nan
     empty_cash = quarterly_dataset(cash_dataset) * np.nan
@@ -3083,7 +3087,100 @@ def test_toolkit_ttm_without_any_quarterly_figure_is_left_out():
     ):
         statement = method(ttm=True)
 
-        assert "TTM" not in list(statement.columns)
+        assert statement.empty
+
+
+def shifted_quarters(dataset, first_quarter):
+    """The four periods of a statement dataset as four consecutive quarters from the given one."""
+    quarters = dataset.copy()
+    quarters.columns = pd.period_range(first_quarter, periods=4, freq="Q")
+    return quarters
+
+
+def test_toolkit_calendar_years_sum_the_four_calendar_quarters():
+    """Flows are summed, share counts averaged and the balance sheet is that of the fourth quarter."""
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        balance=quarterly_dataset(balance_dataset),
+        income=quarterly_dataset(income_dataset),
+        cash=quarterly_dataset(cash_dataset),
+        quarterly=True,
+        convert_currency=False,
+        start_date="2022-01-01",
+        end_date="2022-12-31",
+        sleep_timer=False,
+    )
+
+    quarters = toolkit.get_income_statement(rounding=12)
+    income = toolkit.get_income_statement(calendar_years=True, rounding=12)
+
+    assert list(income.columns) == [pd.Period("2022", freq="Y")]
+    assert income.loc[("AAPL", "Revenue")].iloc[0] == pytest.approx(
+        quarters.loc[("AAPL", "Revenue")].sum()
+    )
+    assert income.loc[("AAPL", "Weighted Average Shares")].iloc[0] == pytest.approx(
+        quarters.loc[("AAPL", "Weighted Average Shares")].mean()
+    )
+
+    balance = toolkit.get_balance_sheet_statement(calendar_years=True, rounding=12)
+
+    assert balance.loc[("AAPL", "Total Assets")].iloc[0] == pytest.approx(
+        balance_dataset.loc[("AAPL", "Total Assets")].iloc[-1]
+    )
+
+    cash = toolkit.get_cash_flow_statement(calendar_years=True, rounding=12)
+    cash_quarters = quarterly_dataset(cash_dataset).loc["AAPL"]
+
+    assert cash.loc[("AAPL", "Cash Beginning of Period")].iloc[0] == pytest.approx(
+        cash_quarters.loc["Cash Beginning of Period"].iloc[0]
+    )
+    assert cash.loc[("AAPL", "Cash End of Period")].iloc[0] == pytest.approx(
+        cash_quarters.loc["Cash End of Period"].iloc[-1]
+    )
+
+
+def test_toolkit_calendar_years_without_four_quarters_are_empty():
+    """Quarters that span two calendar years complete neither of them."""
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        balance=shifted_quarters(balance_dataset, "2022Q3"),
+        income=shifted_quarters(income_dataset, "2022Q3"),
+        cash=shifted_quarters(cash_dataset, "2022Q3"),
+        quarterly=True,
+        convert_currency=False,
+        start_date="2022-01-01",
+        end_date="2023-12-31",
+        sleep_timer=False,
+    )
+
+    assert toolkit.get_income_statement(calendar_years=True).empty
+    assert toolkit.get_cash_flow_statement(calendar_years=True).empty
+
+
+@pytest.mark.parametrize(
+    "method",
+    ["get_income_statement", "get_cash_flow_statement"],
+)
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        {"ttm": True, "calendar_years": True},
+        {"ttm": True, "trailing": 4},
+        {"calendar_years": True, "trailing": 4},
+    ],
+)
+def test_toolkit_statement_views_are_not_combined(method, arguments):
+    toolkit = Toolkit(
+        tickers=["AAPL", "MSFT"],
+        balance=balance_dataset,
+        income=income_dataset,
+        cash=cash_dataset,
+        convert_currency=False,
+        sleep_timer=False,
+    )
+
+    with pytest.raises(InvalidArgumentError):
+        getattr(toolkit, method)(**arguments)
 
 
 def test_a_missing_treasury_yield_is_said(monkeypatch, caplog):

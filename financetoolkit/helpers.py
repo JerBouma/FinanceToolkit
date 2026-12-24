@@ -25,6 +25,7 @@ from financetoolkit.utilities.statistics_model import (
     apply_rounding,
     bounded_ffill,
     drop_non_finite,
+    shift_periods,
 )
 
 logger = logger_model.get_logger()
@@ -1461,6 +1462,33 @@ def trailing_sum(frame: pd.DataFrame, trailing: int | None) -> pd.DataFrame:
         .sum()
         .T.reindex(columns=frame.columns)
     )
+
+
+def trailing_cash_flow(statement: pd.DataFrame, trailing: int) -> pd.DataFrame:
+    """
+    Sums a cash flow statement over the trailing calendar periods.
+
+    Cash held is a balance rather than a flow: each window starts with the cash at the beginning of
+    its first period and ends with the cash at the end of its last one.
+
+    Args:
+        statement (pd.DataFrame): The cash flow statement, with the tickers and line items as index
+            and the periods as columns.
+        trailing (int): The number of periods to sum over.
+
+    Returns:
+        pd.DataFrame: The statement over the trailing periods on the columns of the data.
+    """
+    summed = trailing_sum(statement, trailing)
+    items = summed.index.get_level_values(1)
+    cash_end = items == "Cash End of Period"
+    cash_beginning = items == "Cash Beginning of Period"
+    summed.loc[cash_end] = statement.loc[cash_end].where(summed.loc[cash_end].notna())
+    summed.loc[cash_beginning] = shift_periods(
+        statement.loc[cash_beginning], trailing - 1
+    ).where(summed.loc[cash_beginning].notna())
+
+    return summed
 
 
 def latest_period_values(

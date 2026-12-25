@@ -116,6 +116,11 @@ class PricingOptions:
         Where $$d_1$$ and $$d_2$$ are those of the Black-Scholes formula on $$S_star$$ with $$q = 0$$, $$D_i$$ is the cash
         dividend with ex-date $$t_i$$ years after the pricing date and m is the number of dividends up to expiration.
 
+        The gap between the escrowed and yield values is the timing of the dividends. The yield spreads them evenly over
+        the year, while the escrowed model takes each one out of the stock price in full on its ex-date, so the two
+        differ most for an expiry shortly after an ex-date, where the escrowed model has removed the whole dividend and
+        the yield model only a small share.
+
         The Haug-Haug-Lewis Model of Haug, Haug and Lewis (2003) lets the stock price drop by $$D_i$$ at $$t_i$$ and
         integrates the option value over the lognormal stock price at each ex-date, from the Black-Scholes value after
         the last dividend backwards.
@@ -128,6 +133,10 @@ class PricingOptions:
         compounded risk free rate and E is the expectation over the lognormal stock price $$S(t_{i+1})$$ given
         $$S(t_i) = x$$. It applies the volatility to S, where the Escrowed Dividend Model applies it to $$S_star$$, so
         it gives slightly higher prices when the dividends are large.
+
+        Both the Haug-Haug-Lewis and the escrowed models use the same projected dividends, so a difference between their
+        values comes from how the dividend enters each model, not from the stock or its volatility. Values that nearly
+        agree say the dividends are too small for the choice to matter.
 
         For more information, see the following sources:
 
@@ -464,6 +473,9 @@ class PricingOptions:
         $$r - q$$ only approximately, and exactly in the limit of small steps. It converges at the same rate of $$1 / n$$
         as the Cox-Ross-Rubinstein Tree, with the same oscillations.
 
+        The gap between the Jarrow-Rudd and Cox-Ross-Rubinstein values at the same number of steps is convergence error,
+        since the two trees differ only in how the moves and probabilities are set. The gap shrinks as the steps grow.
+
         The Tian Tree (Tian, 1993) chooses the up move, the down move and the probability so that every step matches
         the first three moments of the lognormal distribution of the stock price, where the Cox-Ross-Rubinstein Tree
         matches two. Matching the third moment brings the distribution of the prices at expiration closer to the
@@ -485,6 +497,10 @@ class PricingOptions:
 
         As $$u * d$$ is not 1, the middle of the tree drifts away from today's price. Its price converges at a rate of
         $$1 / n$$ and still oscillates as the number of steps changes.
+
+        The gap between the Tian and Cox-Ross-Rubinstein values at the same step count comes from the moves and
+        probabilities of the two trees at that count, not from a different view of the option. Compare several step
+        counts before reading the result.
 
         The Trigeorgis Tree (Trigeorgis, 1991) works in the logarithm of the stock price: it takes equal up and down
         steps in the log price, sized to match the mean and the variance of the log price over a step, and puts the
@@ -541,6 +557,10 @@ class PricingOptions:
         the price no longer oscillates, a tree of few steps already gives a close European price, and the price of
         one number of steps can be compared with that of the next.
 
+        The Leisen-Reimer value is close to converged at a few steps, and a small change from one odd step count to the
+        next is the sign of convergence. Each strike has its own tree, so compare prices for one strike across step
+        counts, and read the up and down moves and the probabilities of the tree behind the value.
+
         The Exact Inversion Tree is the Leisen-Reimer Tree with the Peizer-Pratt inversion replaced by the exact
         inverse of the binomial distribution: the probability for which a tree of n steps ends above its middle with
         exactly the normal probability. Joshi (2010) studied this tree and gave a fourth-order expansion of the
@@ -567,6 +587,9 @@ class PricingOptions:
         - d = (exp((r - q) * Delta t) - p * u) / (1 - p)
 
         Like the Leisen-Reimer Tree it is built for one strike and needs an odd number of steps.
+
+        Use the Exact Inversion Tree at a few steps when a fast European price is needed, and compare it with Leisen-
+        Reimer to see how much the choice of inversion matters.
 
         For more information, see the following sources:
 
@@ -1484,6 +1507,10 @@ class PricingOptions:
         compounded risk-free rate, q is the continuously compounded dividend yield, $$sigma$$ is the annualized
         volatility, t is the time to expiration in years and N is the cumulative standard normal distribution.
 
+        The cash call and cash put add up to the discounted payout, so a rise in the stock price moves value from the
+        put to the call. The change in value around the strike shows how much the payoff depends on which side of it the
+        stock finishes.
+
         Also known as: digital option, all-or-nothing option, cash-or-nothing option,
         asset-or-nothing option.
 
@@ -1777,6 +1804,10 @@ class PricingOptions:
 
         It is fast and accurate for short maturities, but less so for long ones (Ju and Zhong, 1999).
 
+        Beyond the critical stock price the option is worth its exercise value, so the critical price marks where
+        exercising starts to pay. Below it, the value is the European value plus the early exercise premium that the
+        approximation adds.
+
         The Ju-Zhong Approximation (Ju and Zhong, 1999) corrects the Barone-Adesi-Whaley Approximation for the term
         it leaves out, the derivative of the early exercise premium to $$h = 1 - exp(-r * T)$$, which it keeps to first
         order. That divides the premium by $$1 - chi(S)$$, a quadratic in the log distance of the stock price from the
@@ -1819,6 +1850,9 @@ class PricingOptions:
         It is as fast as the Barone-Adesi-Whaley Approximation and more accurate, most of all for the longer
         maturities (Ju and Zhong, 1999).
 
+        The gap between the Ju-Zhong and Barone-Adesi-Whaley values is the size of that correction, not a separate
+        estimate of the American value.
+
         The QD Fixed Point Method (Andersen, Lake and Offengenden, 2016) solves the early exercise boundary rather
         than approximating it. At the boundary the put is worth its exercise value, which gives an integral equation
         in the boundary (Kim, 1990) that Andersen, Lake and Offengenden rewrite as a fixed point and iterate from the
@@ -1852,6 +1886,9 @@ class PricingOptions:
 
         It lies within about 1e-6 of the exact American value, and within 1e-8 for most options, at the cost of
         about 30 to 150 milliseconds per price, which makes it the slowest method and the reference for the others.
+
+        The early exercise premium is the value above the European Black-Scholes price, and each approximation tries to
+        recover it, so a gap between two methods is a gap in how well each recovers that premium.
 
         The Finite Difference Method solves the Black-Scholes partial differential equation of the option value
         backwards from the payoff at expiration on a grid of stock prices and times, and holds the value at or above
@@ -1927,6 +1964,9 @@ class PricingOptions:
         no flat trigger price describes and is priced on a binomial tree averaged over 1,000 and 1,001 steps. The flat
         trigger prices can undervalue the option when the risk free rate or the cost of carry is negative.
 
+        Set the 2002 value against the QD Fixed Point value: the shortfall is the approximation error of the flat
+        trigger prices, the part of the early exercise premium that this method misses.
+
         The Bjerksund-Stensland 1993 Approximation (Bjerksund and Stensland, 1993) is the original version: it values
         the American call as the strategy that exercises once the stock price reaches one flat trigger price over the
         option's whole life. It is faster than the 2002 version and lies slightly further below the exact American
@@ -1966,6 +2006,14 @@ class PricingOptions:
         except where the option has two exercise boundaries, priced on the binomial tree as in the 2002 version. Like
         the 2002 version, the flat trigger price can undervalue the option when the risk free rate or the cost of
         carry is negative.
+
+        The difference between the American and the European Black-Scholes values is the early exercise premium. The
+        premium is largest for a put deep in the money, and for a call it appears only where dividends make early
+        exercise worthwhile. The methods differ only in how they find that premium, so the spread between them is the
+        approximation error.
+
+        Where the 1993 and 2002 values agree closely, one trigger price describes this option well, and where they
+        differ the 2002 value is the more accurate of the two.
 
         For more information, see the following sources:
 
@@ -2371,6 +2419,12 @@ class PricingOptions:
         With β = 1 the values are those of the Black-Scholes model. At zero days to expiration the value is the exercise
         value.
 
+        The CEV values match Black-Scholes at an elasticity of 1, and as the elasticity falls the out-of-the-money puts
+        rise and the calls fall, so the gap by strike is the skew that the elasticity adds. The volatility is the local
+        volatility at today's price, so the at-the-money level stays close to Black-Scholes and the change across
+        strikes comes from the elasticity. A result that moves a lot with the elasticity is a model choice rather than a
+        finding from the data.
+
         For more information, see the following sources:
 
         - Cox, J. C. (1975). "Notes on Option Pricing I: Constant Elasticity of Variance Diffusions." Working paper,
@@ -2592,6 +2646,11 @@ class PricingOptions:
         Where F is the futures price, K is the strike price, r is the continuously compounded risk-free rate, $$sigma$$ is
         the annualized volatility of the futures price, t is the time to expiration in years and N is the standard
         normal distribution. At zero days to expiration the value is the exercise value.
+
+        The Black-76 value is the value of a call or put on the futures price itself, so a futures price above the
+        strike raises a call and lowers a put. The carry is already in the futures price, so the option discounts its
+        payoff at the risk-free rate alone. The volatility is that of the futures price, not of the spot price, so a
+        spot-based volatility sets the option wrongly for a contract that quotes futures.
 
         For more information, see the following sources:
 
@@ -3661,6 +3720,9 @@ class PricingOptions:
         distribution of the arithmetic average moves further from a lognormal one (off by up to 0.8 on a stock price
         of 100 at 60% volatility over two years).
 
+        Set the Turnbull-Wakeman value against the simulated value of the arithmetic average when the two differ much,
+        since the gap then measures the error of the lognormal assumption.
+
         The Curran Approximation (Curran, 1994) conditions on the geometric average G. On the paths where G ends above
         the strike, the arithmetic average does too (A >= G >= K), so that part of the price is exact; only the paths
         where G ends below the strike are approximated.
@@ -3696,6 +3758,9 @@ class PricingOptions:
         simulation with 200,000 paths on a stock price of 100 at volatilities up to 60% and maturities up to two
         years, and within 0.002 at 15% volatility.
 
+        Compare the Curran value with the Monte Carlo value for the same inputs, and read a gap within the Monte Carlo
+        standard error as no difference, since Curran itself carries no error bar.
+
         The Monte Carlo Simulation prices the arithmetic Asian option by simulating paths of the stock price, averaging
         each path arithmetically and discounting the mean payoff. It corrects the simulation error with the Geometric
         Average Option as control variate (Kemna and Vorst, 1990): its simulated and exact prices differ by an error that
@@ -3722,6 +3787,12 @@ class PricingOptions:
         The put is priced the same way with the put payoffs. The control variate makes the price about 50 to 100 times
         more precise than a plain simulation with the same paths; the remaining standard error falls with the square
         root of the number of paths.
+
+        Averaging lowers the variance of the payoff, so the arithmetic Asian call is worth less than the vanilla call
+        with the same strike and expiry, and the difference is the discount the average gives the buyer.
+
+        Read a small difference between two Monte Carlo runs as noise until a second seed confirms it, since the
+        estimate carries a standard error.
 
         For more information, see the following sources:
 
@@ -4087,6 +4158,10 @@ class PricingOptions:
         cumulative standard normal distribution. Where b = 0 the formulas are taken at b = ±0.00001 and averaged, which
         equals their limit to within O(b²).
 
+        The gap between a lookback value and a vanilla option with the same strike and expiry is what the holder gains
+        by settling on the best price of the path rather than the price at expiration. A floating strike value has no
+        strike and is a difference in the stock's own units, so compare it with the stock price rather than a strike.
+
         For more information, see the following sources:
 
         - Goldman, M. B., Sosin, H. B. and Gatto, M. A. (1979). "Path Dependent Options: Buy at the Low, Sell at the
@@ -4386,6 +4461,17 @@ class PricingOptions:
         from the method of images, summed until its terms are below machine precision; Hui (1996) writes the same
         probability as a sine series.
 
+        A touch value is the cash payout weighted by the probability that the barrier is reached, so a one-touch paid at
+        expiration near the discounted payout means the barrier is almost sure to be touched, and near zero means it
+        rarely is. The no-touch is the complement of the one-touch at expiration, so the two add up to the discounted
+        payout. A one-touch paid when the barrier is hit is worth more than the same payout at expiration, since it
+        arrives earlier.
+
+        The double value is the probability that the stock stays between the two barriers, applied to the discounted
+        payout: the double no-touch is that probability times the payout, and the double one-touch is the rest. A wider
+        band raises the probability of staying inside, and a barrier close to the stock price leaves little room, so the
+        value falls as either barrier moves towards the price.
+
         For more information, see the following sources:
 
         - Reiner, E. and Rubinstein, M. (1991). "Unscrambling the Binary Code." Risk, 4(9), 75-83.
@@ -4669,6 +4755,11 @@ class PricingOptions:
         annualized volatility, T is the time to expiration in years and N is the cumulative standard normal
         distribution.
 
+        The chooser value is bounded below by the bigger of the call and the put and above by their sum, both with the
+        same strike and expiry. A choice time of 0 gives the larger of the two, and a choice time at expiry gives the
+        straddle, which is their sum. A later choice is worth more, since the holder chooses with more of the path
+        known, and the excess over the bigger price is the value of waiting to choose.
+
         For more information, see the following sources:
 
         - Rubinstein, M. (1991). "Options for the Undecided." Risk, 4(4), 43.
@@ -4912,6 +5003,11 @@ class PricingOptions:
         rate, q is the continuously compounded dividend yield, $$sigma$$ is the annualized volatility, T is the time to
         expiration in years and N is the cumulative standard normal distribution. A performance option is a
         forward-start option divided by S only when $$r = q$$.
+
+        A forward-start option struck at a moneyness of 1 is at the money when it starts, and a higher moneyness puts
+        the strike further above the stock price at that date. For a cliquet, the value is the sum of the periods, so a
+        higher total can come from many small gains as well as from one large one. A performance value is a return per
+        unit of notional, a decimal, so compare it with other performance values rather than with the stock price.
 
         For more information, see the following sources:
 
@@ -5163,6 +5259,11 @@ class PricingOptions:
         L is the number of legs, K is the leg's strike price and the premium is the price paid (long) or received
         (short) for the leg, or the entry price of a stock leg, each for one unit per leg. The P&L (PnL) is not
         discounted.
+
+        The profile is the result at expiration only, before time value and before the financing of the premium. The
+        points where it crosses zero are the break-even prices. A net premium paid lowers the whole profile by that
+        amount and a net premium received raises it, so the premium shifts the profile rather than changing its shape.
+        Because the result is not discounted, compare strategies on the same expiry.
 
         Also known as: payoff diagram, profit and loss diagram.
 

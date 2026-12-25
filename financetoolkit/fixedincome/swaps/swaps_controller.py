@@ -179,6 +179,12 @@ class SwapsFixedIncome(MarketsFixedIncome):
         Shares similar logic:
         - FinancePy, IborSwap.swap_rate: https://github.com/domokane/FinancePy/blob/V1.1.2/financepy/products/rates/ibor_swap.py#L280
 
+        The swap rate is the fixed rate that the market exchanges for the floating rate over that term, so a higher rate
+        at a maturity means the fixed side of a new swap costs more on this curve. The annuity is the discounted value
+        of one unit a year on the fixed leg, and the PV01 is the annuity times the notional times 0.0001, the value of a
+        one basis point move in the rate. Compare a swap rate with the government yield of the same maturity: the
+        difference is the swap spread, which is a difference between two curves rather than a bond yield.
+
         Also known as: par swap rate, swap curve, interest rate swap rate, forward swap rate,
         PV01, swap annuity, PVBP.
 
@@ -299,6 +305,11 @@ class SwapsFixedIncome(MarketsFixedIncome):
         The default curve is the zero-coupon curve of the government bond yield curve of the
         day, whose bills price the first months. The EIOPA curve is EIOPA's swap-based
         risk-free rate term structure of the last month end, which starts at 1 year.
+
+        Read the FRA rate as the simple rate fixed today for the period, which is the rate the loan would pay: the
+        agreement settles the difference between it and the floating rate at the start. A rate above the current short
+        rate means the curve rises over that period, and it is simple interest on the day count, so compare it with
+        other simple rates on the same count and not with an annual yield.
 
         For more information, see the following book:
 
@@ -502,6 +513,12 @@ class SwapsFixedIncome(MarketsFixedIncome):
         Date. The government curve is the Treasury zero-coupon curve of the Price Date instead,
         which gives the asset swap spread over Treasuries.
 
+        Read the spread as the extra over the floating rate that the bond pays on top of the swap curve, so a higher
+        value means the bond is cheap against swaps. The par spread assumes the investor pays par, so for a bond priced
+        away from par the two versions differ, and the market value spread moves with the price. Compare the asset swap
+        spread with the I-spread of the same bond to see how much the choice of price convention and curve moves the
+        answer.
+
         For more information, see the following sources:
 
         - O'Kane, D. (2000). "Introduction to Asset Swaps." Lehman Brothers, Analytical Research Series.
@@ -649,6 +666,11 @@ class SwapsFixedIncome(MarketsFixedIncome):
 
         Also known as: interpolated spread, I-spread, spread over swaps, swap spread of a bond.
 
+        Read the I-spread as the yield a bond pays over the swap rate of its own maturity: a wider value means more
+        compensation for credit and liquidity against swaps, and a bond yielding less than its swap rate has a negative
+        spread. The spread compares a yield with a swap rate, so a move in the swap curve changes it even when the
+        bond's price is unchanged, and the comparison is only fair on the same curve date.
+
         For more information, see the following book:
 
         - Tuckman, B. and Serrat, A. (2022). "Fixed Income Securities: Tools for Today's Markets." Wiley, 4th edition.
@@ -790,6 +812,12 @@ class SwapsFixedIncome(MarketsFixedIncome):
         tenor uses the 1-year zero rate. The government curves are the zero-coupon curves of the
         government bond yield curves of the date, whose bills price the first months, for the
         countries that have one.
+
+        A forward below the spot means the country's rates are below the base country's, so its currency is at a forward
+        premium, and a forward above the spot means the reverse. The forward points carry that interest rate gap over
+        the tenor. The rates here are covered interest parity values, not traded forwards, so a traded forward that
+        departs from them by more than the costs of trading is a deviation of the kind the literature documents (Du,
+        Tepper and Verdelhan, 2018), not a profit.
 
         For more information, see the following sources:
 

@@ -247,6 +247,10 @@ class PolicyFixedIncome:
         below it. The main refinancing rate matters more when banks rely on the ECB's weekly
         operations for funding.
 
+        The corridor is the gap between the marginal lending rate and the deposit facility rate. A move in the deposit
+        facility rate is the signal of a policy decision, while a market rate that moves away from it points to
+        liquidity conditions rather than to a new decision.
+
         For more information, see the following sources:
 
         - European Central Bank, Main figures: https://data.ecb.europa.eu/main-figures/
@@ -407,6 +411,9 @@ class PolicyFixedIncome:
         it can jump at month and quarter ends and when reserves get scarce, so the
         spread between its 1st and 99th percentiles, or between SOFR and the EFFR, shows strain in
         the repo market.
+
+        The EFFR shows a move in the target range first, while a drift within the range without a decision points to
+        funding conditions in the federal funds market rather than to a new policy stance.
 
         For more information, see the following sources:
 

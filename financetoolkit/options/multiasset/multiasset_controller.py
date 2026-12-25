@@ -377,6 +377,10 @@ class MultiAssetOptions:
         approaches zero (a strike near minus the second asset's forward price): there the put can be worth several
         tenths where the exact value is close to zero.
 
+        The gap between the Kirk and Bjerksund-Stensland values is the cost of the Kirk lognormal shortcut, which grows
+        where that approximation is least accurate. At a strike of zero the two agree, so a gap there points to an input
+        problem rather than to the approximation.
+
         The Bjerksund-Stensland Approximation (Bjerksund and Stensland, 2014) values the spread option as the strategy
         that exercises when the first asset's forward price at expiration exceeds a boundary in the second asset's
         forward price, a boundary fitted to the exact exercise region. As that strategy is a feasible one, the price
@@ -411,6 +415,12 @@ class MultiAssetOptions:
         At a strike of zero the price is Margrabe's exact value. Both approximations take $$F_2 + K$$ as a lognormal price
         and lose accuracy as it approaches zero, but the Bjerksund-Stensland Approximation stays close to the exact
         value there, where the Kirk Approximation can overprice the put by several tenths.
+
+        The spread value is the price of the right to the difference between the two prices above the strike, so a call
+        rises with the first asset's forward price and falls with the second's. A higher correlation lowers the
+        volatility of the spread and so the value of both the call and the put, the opposite of a single asset, where
+        volatility raises value. Where the spread is near its intrinsic value with little time left, there is little
+        volatility left to pay for.
 
         For more information, see the following sources:
 

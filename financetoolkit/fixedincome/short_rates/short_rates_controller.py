@@ -101,6 +101,12 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
         difference between the model's and the market's zero-coupon rates over the maturities
         of the curve. The Hull-White model adds a time-varying mean that does.
 
+        The speed of reversion sets the half-life of a shock, and a half-life that is long against the length of the
+        sample means the rate barely reverted within it, so the long-run mean is poorly estimated and should not be
+        trusted as a level. Read the Feller ratio next to the CIR results, since a ratio below 1 means the model's rate
+        can reach zero. A large Curve RMSE means the model's curve misses today's market by that much, so check it
+        before pricing with the model.
+
         For more information, see the following papers:
 
         - Vasicek, O. (1977). "An Equilibrium Characterization of the Term Structure."
@@ -308,6 +314,11 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
         being cut off, which matters most when the Feller ratio is below 1.
 
         The simulated short rates are continuously compounded, the rate these models describe.
+
+        The percentiles are the range of rate outcomes the model allows under its assumptions, not a forecast of the
+        rate. The 5th and 95th percentiles bracket nine in ten simulated paths at each date, and a wide band comes from
+        volatility and a long horizon. Vasicek and Hull-White are normal, so their band is symmetric around the mean;
+        only the CIR band can be lopsided, from the skew of its distribution.
 
         For more information, see the following sources:
 
@@ -536,6 +547,12 @@ class ShortRatesFixedIncome(CurvesFixedIncome):
         The short rate and the model parameters are continuously compounded. The zero-coupon
         curve is annually compounded, and the strike is a nominal annual rate paid m times a
         year, with no day count.
+
+        A swaption price per unit of notional is the value today of the right to enter the swap, so multiplying it by
+        the notional gives the cost of that right. With no strike, each swaption is at the forward swap rate, so the
+        price is driven mostly by the fitted volatility and the time to expiry, and the grid is most useful when
+        compared across expiries and tenors. A Bermudan is at least as valuable as its European counterpart of the same
+        expiry, and the difference is the value of its extra exercise dates.
 
         For more information, see the following sources:
 

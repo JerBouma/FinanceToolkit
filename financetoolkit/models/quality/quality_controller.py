@@ -899,6 +899,10 @@ class QualityModels:
         intensities are scaled by the total assets at the start of the year, and the variances
         are taken over the past five years with at least three available.
 
+        A higher G-Score means more of the eight signals are met, which Mohanram (2005) built to separate winners from
+        losers among low book-to-market (growth) stocks. Each signal is relative to the median of the tickers given, so
+        the score changes when the group does, and two scores are comparable only within the same group and period.
+
         For more information, see the following paper:
 
         - Mohanram, P.S. (2005). "Separating Winners from Losers among Low Book-to-Market
@@ -1344,7 +1348,7 @@ class QualityModels:
 
         Every measure is ranked across the tickers given in each period and turned into a z-score, each of the
         four components is the z-score of the average of its measures, and the Quality Score is the z-score of
-        their sum. A positive score is a higher quality than the average of the tickers given.
+        their sum.
 
         A higher value of a measure is a higher quality, so the measures marked "low" enter with a
         minus sign. Profitability takes the Gross Profits to Assets (Novy-Marx 2013), Return on
@@ -1368,6 +1372,12 @@ class QualityModels:
             - Quality Score = Z(Profitability + Growth + Safety + Payout)
 
         Where Diluted Shares(t-1) are those of a year earlier and Z is the rank z-score across the tickers.
+
+        A positive Quality Score means the company is of higher quality than the average of the tickers given, and a
+        negative one lower. The score is relative to the group, so the same company moves when the other tickers
+        change. The four components show where the quality comes from: a company high on profitability but low on
+        payout scores differently from one high on safety, so read the components beside the total. Compare scores
+        only for the same tickers and period.
 
         Also known as: QMJ, Quality Minus Junk, quality factor, quality composite.
 
@@ -1579,8 +1589,7 @@ class QualityModels:
         Moskowitz and Pedersen (2013) find a value premium across markets and asset classes.
 
         Every yield is ranked across the tickers given in each period and turned into a z-score, and the Value
-        Score is the z-score of their average. A higher yield is cheaper, so a positive score is cheaper than
-        the average of the tickers given.
+        Score is the z-score of their average.
 
         The formula for the yields is as follows:
 
@@ -1592,6 +1601,12 @@ class QualityModels:
             - Cash Flow to Price = Operating Cash Flow / Market Capitalization
             - Shareholder Yield = (abs(Dividends Paid) + abs(Common Stock Purchased) -
               abs(Common Stock Issued)) / Market Capitalization
+
+        A higher Value Score means the company is cheaper than the average of the tickers given on its yields, so a
+        positive score is cheaper than the group and a negative one dearer. The score is relative to the group and the
+        period, so the same company can move in rank when the others change, and a negative yield, from a loss or a
+        net share issue, counts as expensive on that measure. Compare scores within the same group rather than across
+        different universes.
 
         For more information, see the following sources:
 
@@ -2168,6 +2183,11 @@ class QualityModels:
         when the condition of its line holds and 0 when not; Criteria Met adds the criteria that could be
         evaluated, and Criteria Evaluated is their number.
 
+        A higher Criteria Met means the stock passes more of Graham's tests, with seven the most. It is read against
+        Criteria Evaluated, because a company with less data is tested on fewer criteria and its count is not comparable
+        with a full one. Graham meant the criteria as a minimum, so a 0 in one of the seven columns names the test a
+        company failed.
+
         For more information, see the following sources:
 
         - Graham, B. (1973). "The Intelligent Investor." Harper & Row, 4th revised edition,
@@ -2299,7 +2319,12 @@ class QualityModels:
         extraordinary items minus cash flow from operations), and subtracting the investing
         cash flow as well counts the investment in long-term operating assets as an
         accrual, as the broad accruals of Richardson, Sloan, Soliman and Tuna (2005) do.
-        Values near zero or negative are a sign of high earnings quality.
+
+        A higher accruals ratio means more of the earnings are not backed by cash, and Sloan links high accruals to
+        lower future returns, so values near zero or negative are a sign of high earnings quality. The two versions
+        count different things: Hribar and Collins (2002) show that balance sheet changes misstate accruals when a
+        company acquires or divests, which the cash flow version avoids, so where they disagree the cash flow version is
+        the better guide.
 
         For more information, see the following papers:
 
@@ -2636,6 +2661,12 @@ class QualityModels:
         Total Assets - Total Liabilities - Preferred Stock - Cash, with the short term investments counted as
         financial assets.
 
+        Each component shows how much of the total accruals comes from that part of the balance sheet, scaled by the
+        average total assets, so the components add up to the total. Richardson et al. (2005) study how persistent each
+        part is in earnings, so the parts are worth reading one by one rather than only through their total. A negative
+        component offsets accruals from the other parts, and the total is the figure to compare with the balance sheet
+        accruals ratio.
+
         For more information, see the following papers:
 
         - Richardson, S.A., Sloan, R.G., Soliman, M.T. and Tuna, I. (2005). "Accrual
@@ -2896,6 +2927,12 @@ class QualityModels:
         FSD Score, and N is the number of items. The Critical Value is the Kolmogorov-Smirnov statistic above
         which the digits depart from Benford's law at the 5% level.
 
+        A higher Mean Absolute Deviation means the first digits of the company's items depart further from Benford's
+        law, which Amiram, Bozanic and Rouen link to restatements and lower earnings quality. A Kolmogorov-Smirnov
+        statistic above its critical value means the digits depart from the law at the 5% level, and the critical
+        value shrinks as the number of items grows, so a company with many items is flagged for smaller departures. A
+        departure is a reason to look at the statements, not evidence of misstatement.
+
         For more information, see the following papers and book:
 
         - Benford, F. (1938). "The Law of Anomalous Numbers." Proceedings of the American
@@ -3026,6 +3063,12 @@ class QualityModels:
         Where EPS(t-k) is the EPS a year earlier, so the streak counts the consecutive periods up to t with a
         rise, up to 8. The means run over the window of years up to t, so the consistency runs from -1 (every
         change a decline) to 1 (every change an increase).
+
+        A higher earnings consistency means the changes in EPS over the window were more often rises on balance: 1 when
+        every change is an increase, -1 when every change is a decline, and values near zero where rises and falls
+        offset each other. The streak is capped at 8 periods and resets to zero at the first period without a rise, so a
+        long run reads as 8. Read the two together, since the streak looks only at the latest run of rises while the
+        consistency looks at the whole window.
 
         For more information, see the following papers:
 

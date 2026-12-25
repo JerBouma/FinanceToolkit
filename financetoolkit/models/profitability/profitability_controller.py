@@ -338,6 +338,12 @@ class ProfitabilityModels:
             obligations plus the common equity (the operating assets minus the operating
             liabilities and the minority interest).
 
+        A positive leverage effect means the borrowing added to the return on common equity, which holds only while the
+        RNOA stays above the net borrowing cost. A negative FLEV, from net financial assets, makes the leverage effect a
+        drag whenever the RNOA is above that cost, that is, whenever those assets earn less than the operations. The
+        margin and turnover split shows which part of the RNOA moved: the margin shows what the operations keep from
+        each unit of revenue, and the turnover how much revenue each unit of net operating assets generates.
+
         Also known as: Nissim-Penman decomposition, ROCE decomposition, advanced DuPont analysis.
 
         For more information, see the following papers:
@@ -540,10 +546,6 @@ class ProfitabilityModels:
         of its Earnings per Share and the change of the multiple investors pay for those earnings, the
         Price-to-Earnings ratio. Adding the dividends paid over the window gives the total return.
 
-        It shows whether a share rose because the company earned more or because investors paid more for the
-        same earnings, e.g. a share whose earnings beat expectations but whose price fell because its multiple
-        contracted.
-
         Since the share price equals the Earnings per Share times the P/E ratio, the price
         relative over a window is the product of the earnings relative and the multiple
         relative, which is the earnings and valuation split of equity returns used in return
@@ -566,6 +568,12 @@ class ProfitabilityModels:
         The formula for the logarithmic form is as follows:
 
             - ln(1 + Total Return) = ln(1 + EPS Growth) + ln(1 + PE Change) + ln(1 + Window Dividends / Price)
+
+        A share can rise because the company earned more or because investors paid more for the same earnings: a share
+        whose earnings beat expectations but whose price fell because its multiple contracted is the case the split is
+        for. Read the EPS growth and the P/E change together, since the price return is their product and a large gain
+        in one can be cancelled by a fall in the other. The dividend return is added on top, so the total return can
+        be positive when the price return is slightly negative.
 
         Also known as: earnings and multiple decomposition, P/E expansion and contraction,
         multiple expansion, return attribution by earnings growth and re-rating.

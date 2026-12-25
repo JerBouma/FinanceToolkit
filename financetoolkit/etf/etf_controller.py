@@ -516,6 +516,11 @@ class ETF:
         - Cumulative Weight_i = sum(j=1..i, Weight_j)
         - Smallest Weight_n = Total Weight - Cumulative Weight_{N-n}
 
+        The cumulative weight shows how much of the fund the largest holdings make up, and reading down it shows how the
+        weight is spread. The smallest-weight line counts how many of the smallest holdings are needed to add up to the
+        largest one's weight, not what any single small holding weighs. Treat the weights as the positions at the date
+        Financial Modeling Prep published them, which can be weeks behind the fund.
+
         Also known as: fund holdings, ETF constituents, fund portfolio.
 
         Data source:
@@ -676,6 +681,12 @@ class ETF:
         The holders are those of the latest holdings Financial Modeling Prep publishes, whatever the Toolkit's dates.
         The tickers are the holdings here (companies, or funds held by other funds), not the funds: a ticker that no
         ETF or fund holds returns no data and stays among the Toolkit's tickers.
+
+        The weight of the ticker in each holder is how much of that fund it makes up, so a large weight means the fund
+        is concentrated in the company, while the shares and market value show how much buying and selling the holder
+        can move. A company held by funds shows index and fund exposure rather than a view on the company, which Ben-
+        David, Franzoni and Moussawi (2018) associate with higher volatility. Read the list as the latest publication,
+        which can be weeks old.
 
         Also known as: ETF holders, ETF ownership.
 
@@ -1029,6 +1040,11 @@ class ETF:
         date with the NAV (SEC Rule 6c-11), not the latest price. A NAV days older than the close mostly shows how the
         market moved since, not what the fund trades at.
 
+        A premium above zero means the price is above the NAV, so buying the fund costs more than its holdings are worth
+        at that close, and a discount below zero means the reverse. Read the premium beside the volume, since a wide
+        premium is harder to trade in a thinly traded fund, and the expense ratio is the yearly cost of holding the fund
+        whatever the premium.
+
         Also known as: ETF profile.
 
         Data source:
@@ -1345,6 +1361,11 @@ class ETF:
         benchmark can differ by the timing of their last trade or the hours of their exchanges, which adds noise to a
         daily tracking error; a tracking error from monthly returns avoids most of it.
 
+        A Tracking Difference below zero means the fund trailed its benchmark over the period, and the gap is usually
+        the costs its return carries, so compare it with the fund's expense ratio. A small Tracking Error with a large
+        difference says the fund follows its index closely but at a cost, while a large Tracking Error says it strays
+        from the index from one period to the next, whatever the difference over the whole period.
+
         Also known as: tracking difference, tracking error, index tracking.
 
         For more information, see the following paper:
@@ -1502,6 +1523,12 @@ class ETF:
         - Herfindahl Hirschman Index = sum(i=1..N, (w_i / sum(j=1..N, w_j))^2)
         - Effective Number of Holdings = 1 / Herfindahl Hirschman Index
 
+        A higher Herfindahl Hirschman Index means the weight sits in fewer holdings, and the Effective Number of
+        Holdings is the count of equal holdings that would give the same index. Read it beside the number of holdings: a
+        fund with many holdings and a small effective number is concentrated in a few of them, and the weight of the ten
+        largest shows the same from another side. Compare funds only on the same holdings publication, since the list
+        changes with each one.
+
         Also known as: fund concentration, portfolio concentration.
 
         For more information, see the following papers:
@@ -1604,6 +1631,11 @@ class ETF:
         The holdings are the latest Financial Modeling Prep publishes, whatever the Toolkit's dates. The date
         Financial Modeling Prep updated them can be weeks after the positions, which can be of
         different dates per fund, so two funds can be compared on positions some weeks apart.
+
+        An overlap near 1 means two funds hold almost the same assets, so holding both adds little diversification, and
+        an overlap near 0 means they share little. The overlap counts only the weights each fund lists, so a fund with
+        an incomplete holdings list shows a lower overlap than it has in fact; check the list's coverage before
+        comparing funds. The positions can be weeks apart, so treat small differences with caution.
 
         Also known as: ETF overlap, portfolio overlap, holdings overlap.
 
@@ -1767,6 +1799,11 @@ class ETF:
         coverage says how much of the fund the valuation rests on: the share of the fund's weight held in holdings
         with a usable, non-zero price-to-earnings ratio (or, without price-to-earnings ratios, the first other
         multiple there is).
+
+        A lower look-through multiple means the holdings are cheaper per unit of earnings, weighted by their size in the
+        fund. Read the coverage next to it, since a valuation resting on a small share of the fund says little about the
+        fund as a whole. Compare the figure with the same multiple of a benchmark index rather than with a fixed level,
+        since the multiples move with the sectors the fund holds.
 
         Also known as: look-through valuation, fund P/E, weighted average P/E.
 
@@ -2373,6 +2410,11 @@ class ETF:
         the drift of the rolled back weights) would otherwise all fall on the holdings that remain and, once most of the
         fund is excluded, dominate their return. The return of all priced holdings, the same calculation without excluding
         anything, is therefore the like-for-like comparison; for a stock index fund it is close to the fund's own return.
+
+        The return excluding some holdings is a return per unit of weight that stays in the fund. A value above the
+        return of all priced holdings means the excluded holdings were pulling the fund down, and a value below it means
+        they were carrying it up. Read it beside the contributions of the same period, since a few large holdings can
+        explain most of the gap.
 
         Also known as: ex-sector return, return excluding holdings.
 

@@ -1854,10 +1854,13 @@ class VolatilityTechnicals:
         - Upper Line = Middle Line + k * SMA(High - Low, n)
         - Lower Line = Middle Line - k * SMA(High - Low, n)
 
-        Keltner used $$n = 10$$ and $$k = 1$$. With such a short average and narrow channel the price leaves it often, so
-        the rule trades often and follows every trend from its start, at the cost of many false breakouts in a market
-        without a trend. The average high-low range leaves out the gaps between periods, so the channel is narrower than
-        one built on the Average True Range for an asset that gaps often.
+        Keltner used $$n = 10$$ and $$k = 1$$. The average high-low range leaves out the gaps between periods, so the
+        channel is narrower than one built on the Average True Range for an asset that gaps often.
+
+        A close above the upper line is a breakout the rule would buy, and a close below the lower line one it would
+        sell. With so short an average the price leaves the channel often, so the rule follows every trend from its
+        start and also gives many false breakouts in a market without a trend. Check a breakout against the price's
+        recent range before reading it as a signal, since a narrow channel is breached more often.
 
         The Aberration Bands place one Average True Range above and below a short simple moving average of the typical
         price. They come from Keith Fitschen's Aberration breakout system, a trend-following system for futures that
@@ -1875,9 +1878,10 @@ class VolatilityTechnicals:
         - Upper Band = Middle Band + ATR(a)
         - Lower Band = Middle Band - ATR(a)
 
-        A close outside the bands marks a breakout in that direction. With a short average the bands follow the price
-        closely, so they catch trends early and, like every breakout system, give false signals in a market that moves
-        sideways.
+        A close above the upper band is a breakout upwards and a close below the lower band one downwards. The bands sit
+        only one Average True Range from the average, so a breakout needs a move about the size of a typical range. With
+        a short average the bands follow the price closely, which catches trends early and gives false signals when the
+        price moves sideways.
 
         For more information, see the following sources:
 
@@ -3662,6 +3666,11 @@ class VolatilityTechnicals:
         Where $$b_0$$ and $$b_1$$ are the intercept and slope of the least-squares line through the n prices of the
         period, with time x from 0 to $$n - 1$$, k is each number of standard deviations, and StdDev(Close) the sample
         standard deviation (with $$n - 1$$ in the denominator) of the prices of the period.
+
+        A price near the upper band lies well above the least-squares line of the period, and one near the lower band
+        well below it. The slope of the line shows the trend of the period, and wider bands mean the prices spread
+        further from it. The bands describe the window the line was fitted on, so a price outside them is a move away
+        from that fit, not a forecast.
 
         For more information, see the following sources:
 

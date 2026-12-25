@@ -60,6 +60,12 @@ class SeasonalityTechnicals:
         A pattern needs many years and a high t-statistic before it says much, and even then it can fade once it is
         published (McLean and Pontiff, 2016).
 
+        A month or weekday whose average return sits above the others is a candidate for seasonality, but the
+        t-statistic and the number of observations show whether the average can be told from noise: a small t-statistic
+        or few years of data means the difference is not reliable. Read the hit rate beside the average, since an
+        average pulled up by a few large months differs from one most years share, and compare the median with the
+        average for the same reason.
+
         For more information, see the following papers:
 
         - Heston, S.L. and Sadka, R. (2008). "Seasonality in the Cross-Section of Stock
@@ -377,6 +383,11 @@ class SeasonalityTechnicals:
           score share the highest rank among them, so the rating reads as the share of the
           other tickers outperformed or matched and tied leaders both rate 99. It needs many
           tickers to be meaningful, such as the constituents of an index.
+
+        A Relative Strength line that rises means the ticker has outperformed the Benchmark since the first date, and
+        one that falls means it has lagged. Mansfield values above zero mean the ticker is above its own average of that
+        ratio, and the Rating is a rank, so a high Rating says the ticker beat most of the others over the last year
+        rather than how much it gained.
 
         For more information, see the following papers and books:
 

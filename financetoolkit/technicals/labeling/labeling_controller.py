@@ -152,6 +152,12 @@ class LabelingTechnicals:
 
         Each value uses the prices up to its date only.
 
+        An event is 1 on a date a rise through the threshold sets off and -1 for a fall, and 0 on every other date, so
+        count the events rather than the dates they fall on. A higher threshold gives fewer events, and the CUSUM
+        threshold is in daily volatilities while the z-score threshold is in standard deviations, so compare the two
+        filters only through the number of events they produce. An event picks a date to label and is not a signal of
+        direction.
+
         For more information, see the following books and papers:
 
         - López de Prado, M. (2018). "Advances in Financial Machine Learning." Wiley, section
@@ -478,6 +484,11 @@ class LabelingTechnicals:
         Prado points out that a fixed threshold ignores the volatility, so that quiet periods are labeled 0 and
         volatile ones rarely, which the scaled threshold and the triple-barrier labels address.
 
+        A label of 1 means the return over the next horizon periods beat the threshold, -1 that it fell beyond it, and 0
+        that it stayed within it, so a quiet series gets mostly 0. The label is a training target built from the future,
+        not a forecast, and a fixed threshold labels the same move differently in quiet and in volatile periods, which
+        is why the scaled threshold exists.
+
         For more information, see the following books:
 
         - López de Prado, M. (2018). "Advances in Financial Machine Learning." Wiley, section 3.2.
@@ -633,6 +644,11 @@ class LabelingTechnicals:
         Labels look forward by construction: the label of a date describes the prices of up to the longest window
         after it.
 
+        The Label is the sign of the trend and the t-Value its strength: a large absolute t-Value means the trend in the
+        chosen window is clear, while a small one means the window had no clear direction and its sign is little more
+        than noise. Choose the dates to train on by the t-Value rather than the label alone, and compare labels only at
+        the same range of lengths, since the Holding Period sets how far ahead each label looks.
+
         For more information, see the following book:
 
         - López de Prado, M. (2020). "Machine Learning for Asset Managers." Cambridge University
@@ -755,6 +771,11 @@ class LabelingTechnicals:
 
         Labels look forward by construction: the score of a date is the return of the periods after it, divided by
         the volatility known at the date.
+
+        A label of 1 means the ticker is among the top share of the universe on that date by volatility-adjusted return,
+        -1 among the bottom share, and 0 in the middle, which the tail set leaves out. The ranking runs across the
+        tickers of one date, so a universe with few tickers gives coarse labels, and the labels say which tickers did
+        better than the others, not whether the market rose.
 
         For more information, see the following sources:
 
@@ -887,6 +908,10 @@ class LabelingTechnicals:
 
         Unlike the other labels, the score looks back: it uses the prices of the window up to and
         including the date, so a flag is known at the close of the date.
+
+        A label of 1 means the score reached the threshold, so the prices of the window fit the flag template closely
+        enough, and 0 means they do not. The threshold sets how strict the match is, so compare labels only at the same
+        template and threshold, and a label of 1 says the shape fits, not that the move will continue.
 
         For more information, see the following papers:
 
@@ -1127,6 +1152,11 @@ class LabelingTechnicals:
 
         The weights look forward by construction, as the spans of the labels do.
 
+        A return attribution weight is relative to the number of labels, since the weights add up to that number: a
+        weight above 1 means the label counts for more than an average one in training and a weight below 1 for less.
+        With a decay factor d of 1 every label counts the same under time decay, and a lower d makes the oldest labels
+        count less, measured in unique information rather than in dates.
+
         For more information, see the following book:
 
         - López de Prado, M. (2018). "Advances in Financial Machine Learning." Wiley, sections
@@ -1271,6 +1301,11 @@ class LabelingTechnicals:
         standard normal distribution function, $$m_i$$ is 0 when $$p <= 0.5$$, and $$m_t$$ averages $$m_i$$ over the bets
         open on t (0 without an open bet). With a step size s, Steps is $$m_t / s$$ rounded to the nearest whole number
         and the Discrete $$m_t$$ is capped at -1 and 1. Here Step Size is the `step_size`.
+
+        A reserve bet size has the sign of the net open bets and grows with how far that net count sits from the count
+        the strategy usually holds, so a usual count gives a small bet and an unusually large one a bet close to 1 or
+        -1. Because it rests on the distribution fitted to the net count, compare it with the Budget bet size, which
+        spreads the budget over the bets open at their most, rather than treating the two as the same measure.
 
         The bets come from the meta-labels: the Side is the side of a bet, the Holding Period the periods until it
         closes at a barrier and the Label (1 or 0) whether it made money.

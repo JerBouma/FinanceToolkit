@@ -5490,6 +5490,11 @@ class MomentumTechnicals:
         another moving average can smooth the Rates of Change and the signal line instead. Here $$n_signal$$ is the
         `signal_window`.
 
+        A KST above zero means the four smoothed rates of change are on balance positive, so the price is rising across
+        the cycles it covers, and below zero the opposite. A crossing of the KST above its signal line is the bullish
+        crossover that the MACD is read with. The signal line is a smoothing of the KST itself, so it lags the KST, and
+        the weights and windows set the KST's scale, so compare it with its own history rather than a fixed level.
+
         For more information, see the following sources:
 
         - Pring, M.J. (1992). "Summed Rate of Change (KST)." Technical Analysis of Stocks & Commodities, 10(9),
@@ -6151,6 +6156,11 @@ class MomentumTechnicals:
 
         The KDJ has no single primary source; it extends Lane's stochastic.
 
+        Read J first: a J above 100 or below 0 is overbought or oversold before K and D reach those levels, and a
+        crossing of K over D is the signal, as with the stochastic. J is three times K minus two times D, so it moves
+        faster than K and D and is the noisier of the three lines. Compare the lines with the 0 to 100 range of the
+        stochastic, since J is not bounded by it.
+
         For more information, see the following sources:
 
         - Lane, G.C. (1984). "Lane's Stochastics." Technical Analysis of Stocks & Commodities, 2(3).
@@ -6656,6 +6666,11 @@ class MomentumTechnicals:
         and 10 by default, as Schaff uses), PF the smoothed first fraction and Factor the smoothing factor, the `factor`
         (0.5 by default, as Schaff uses). A fraction over a window without a range keeps its previous value and each
         smoothing starts on its first input, as in Schaff (2008).
+
+        A value near 100 means the MACD sits at the top of its range over the cycle, and a value near 0 at the bottom.
+        The Schaff Trend Cycle turns before the MACD line does, so a turn in it is read against the level it had come
+        from, and a crossover of the MACD is confirmed only once the cycle has turned too. A shorter cycle window makes
+        the value swing between its ends more often.
 
         With Fries' Elastic Volume Weighted Moving Average in place of the EMAs, the MACD is the Elastic Volume
         Weighted MACD and the result the Elastic Volume Weighted Schaff Trend Cycle (EVSTC): the averages move
@@ -7195,6 +7210,12 @@ class MomentumTechnicals:
         moves within it, and only the shape of the ASI, not its level, carries meaning. Here Limit Move is the
         `limit_move`.
 
+        A Swing Index above zero means the period's move was up on balance and below zero that it was down, and its size
+        is the strength of that move relative to the limit move. Read the Accumulative Swing Index for the direction of
+        the price: a breakout of the ASI through a previous high or low swing point confirms a breakout of the price, as
+        Wilder (1978) describes. Because the limit move scales the index, compare the shape of the ASI rather than its
+        level, and do not compare values across different limit moves.
+
         For more information, see the following sources:
 
         - Wilder, J.W. Jr. (1978). "New Concepts in Technical Trading Systems." Trend Research,
@@ -7346,6 +7367,12 @@ class MomentumTechnicals:
         above QQE and the Short Line while it stays below. On the period the RSI Moving Average crosses QQE, QQE
         restarts at $$RSI Moving Average - Distance$$ (crossing upwards) or $$RSI Moving Average + Distance$$ (crossing
         downwards). The EMA over $$2 * n - 1$$ periods has the smoothing constant $$1 / n$$ of Wilder's average.
+
+        The RSI Moving Average above the QQE is an uptrend and below it a downtrend, and the crossing of the two lines
+        is the change of trend that the QQE marks. The line trails at a multiple of the average move, so in a steady
+        rise or fall of the RSI it stays close to the RSI, while a stretch of little movement lets it sit far from the
+        RSI and the crossings come late. Compare the crossings with the price, since the RSI measures the momentum of
+        the price rather than its level.
 
         Also known as: QQE, QQE fast and slow line.
 
@@ -8578,6 +8605,11 @@ class MomentumTechnicals:
         Long Change is not zero, else 0. The Short Run is 1 when the Short Change is negative and the Long Change is not
         zero, else 0. Here $$n_short$$ is the `short_window`, $$n_long$$ the `long_window` and Lookback the `lookback`.
 
+        The Long Run and the Short Run cannot both be 1, since they need opposite signs of the Short Change, so the pair
+        shows the direction of the fast average over the lookback, and both at 0 means the short average is flat or the
+        long one did not move. The flags use only the change over the lookback, so a short lookback makes them flip on
+        small moves.
+
         For more information, see the following sources:
 
         - Archer's TradingView script "Archer Moving Averages Trends", which defines the indicator; there
@@ -9177,8 +9209,7 @@ class MomentumTechnicals:
         Projection Band is the highest of the projected highs and the lower band the lowest of
         the projected lows, so the bands follow the trend of the window rather than lying flat
         like the highest high and lowest low of the Stochastic Oscillator. The Projection
-        Oscillator is the stochastic within those bands: high readings mean the close is near
-        the top of its trend channel, and Widner reads turns from extreme readings as signals.
+        Oscillator is the stochastic within those bands.
 
         The formula for the Projection Oscillator is as follows:
 
@@ -9188,6 +9219,10 @@ class MomentumTechnicals:
 
         Where Slope High and Slope Low are the least-squares slopes of the highs and of the lows over the window of n
         periods, and the max and min run over i from 0 to $$n - 1$$.
+
+        A reading near 1 means the close sits at the top of the trend channel and near 0 at the bottom, and Widner reads
+        extreme readings as signals of a turn. The bands tilt with the least-squares slopes of the window, so the same
+        close can read differently under a rising or a falling window; compare readings only for the same window.
 
         For more information, see the following sources:
 
@@ -9615,12 +9650,10 @@ class MomentumTechnicals:
         Calculate Poulos' Random Walk Index (RWI): how much larger the move up (or down) is than a random walk would
         make over the same number of periods, so above 1 a trend.
 
-        The Random Walk Index of E.M. Poulos (1991) compares a move with the one a random walk would make. A random
-        walk moves on average by its average range times the square root of the number of periods. The index divides
-        the move from a low (high) k periods ago to the current high (low) by that expected move and takes the largest
-        ratio over the lookbacks from 2 to the window. An RWI High above 1 means the prices rose further than chance
-        would carry them, an uptrend; an RWI Low above 1 a downtrend. When both are below 1 the market moves at
-        random.
+        The Random Walk Index of E.M. Poulos (1991) compares a move with the one a random walk would make. A random walk
+        moves on average by its average range times the square root of the number of periods. The index divides the move
+        from a low (high) k periods ago to the current high (low) by that expected move and takes the largest ratio over
+        the lookbacks from 2 to the window.
 
         The formula for the Random Walk Index is as follows:
 
@@ -9629,6 +9662,11 @@ class MomentumTechnicals:
         - RWI Low = max((High(t-k) - Low) / (ATR_k * sqrt(k)))
 
         Where $$ATR_k$$ is the average True Range over the last k periods, and the max runs over k from 2 to the window.
+
+        An RWI High above 1 means the rise over some lookback is larger than a random walk would make over it, an
+        uptrend, and an RWI Low above 1 means the same for a fall, a downtrend. When both stay below 1 the prices move
+        no further than chance would carry them. Read the two together, since the index is a maximum over the lookbacks
+        and a single lookback can set it.
 
         For more information, see the following sources:
 

@@ -1396,6 +1396,10 @@ class Portfolio:
         benchmark ticker or for a benchmark per portfolio ticker, and aligned with the portfolio's historical data, so
         that every transaction has the benchmark price of the same date to compare with.
 
+        The benchmark return over a period is read on the same dates as the portfolio's own return, so the two can be
+        compared directly. A benchmark that does not hold the same assets or currencies compares a different set of
+        choices as well as the decisions, so its gap to the portfolio is not only a measure of skill.
+
         Data source:
         - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
           https://site.financialmodelingprep.com/developer/docs/stable/historical-price-eod-full
@@ -1769,6 +1773,10 @@ class Portfolio:
         holds, the basis of every position value and return. Prices quoted in another currency than the transactions
         are converted with the daily exchange rate, so that every asset is valued in the currency the investor paid
         in.
+
+        The prices are converted day by day, so the return of a foreign listing combines the asset's move with the
+        currency's. The daily and weekly series of one asset show the same move at two frequencies, so they agree in
+        direction but not in the size of each period's move.
 
         Data source:
         - FinancialModelingPrep, Stock Price and Volume Data (historical-price-eod/full):
@@ -3695,6 +3703,11 @@ class Portfolio:
 
         Where Direction is 1 for a long and -1 for a short trade and Size the number of units of the trade.
 
+        A trade's PnL is its result after its share of the costs, and its Return is that PnL over the value it entered
+        at, so the Return does not depend on the size of the trade. A short trade's Return is positive when the price
+        fell, since the Direction flips the gross result. Read the lots still held separately: their PnL is marked to
+        the latest close and is not yet realized.
+
         Also known as: round trips, closed trades, trade log, trade blotter.
 
         Shares similar logic:
@@ -4180,6 +4193,12 @@ class Portfolio:
         for any constant risk per trade, and with the average loss as the risk the Expectancy Ratio is the expectancy
         in R. Tharp's later scoring caps n at 100 (√min(n, 100)); here n is the number of trades.
 
+        A Profit Factor above one means the winning trades made more than the losing ones lost, and an Expectancy above
+        zero means the average trade made money after costs. Read the SQN with the Expectancy: it scales the mean trade
+        by the spread of the results, so a steady small profit scores higher than the same average from erratic results.
+        The Kelly Criterion is the share of the budget that the win rate and payoff would justify under Kelly's
+        assumptions, and a value at or below zero means no edge to bet on.
+
         For more information, see the following sources:
 
         - Tharp, V.K. (2008). "Van Tharp's Definitive Guide to Position Sizing." International
@@ -4324,6 +4343,12 @@ class Portfolio:
         Where $$p_t$$ is the position on date t, t the calendar days since the first date and $$Closed_t$$ the units
         closed on date t. The first line applies when the position grows or opens from flat (and not when it ends flat),
         the second when it flips; a position that shrinks keeps its average entry time.
+
+        The Average Holding Period is in calendar days: the time the units that were closed had been held since their
+        average entry. A short one means positions are closed quickly and a long one that the portfolio holds them, and
+        the number of bets counts how often a position was opened from flat or flipped, so many transactions over few
+        bets means one view was traded over and over. The holding period is weighted by units rather than by bets, so
+        compare it with the horizon the strategy intends, not with the count of trades.
 
         For more information, see the following source:
 
